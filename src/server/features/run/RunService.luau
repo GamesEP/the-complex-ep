@@ -583,10 +583,12 @@ end
 
 function RunService.debugSetSandbox(enabled: boolean): (boolean, string?)
 	waveDirector.setSandbox(enabled)
-	-- Entering Sandbox from the start screen leaves preparing so combat inputs work immediately.
-	if enabled and flow.status == "preparing" then
-		flow = RunFlow.jumpToRoom(flow, 1, now())
+	-- Entering Sandbox from preparing, victory, or defeat restores active fighting so debug
+	-- combat & spawner tests work immediately without remaining paused.
+	if enabled and flow.status ~= "fighting" then
+		flow = RunFlow.jumpToRoom(flow, math.max(flow.room, 1), now())
 		setBlastDoorOpen(false, true)
+		repositionPlayersToSpawn(true)
 		syncWorldAttributes()
 	end
 	return true, if enabled then "Sandbox ON" else "Sandbox OFF"

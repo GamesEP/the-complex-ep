@@ -311,6 +311,14 @@ local function syncPhase(enemy: Enemy, t: number)
 	enemy.model:SetAttribute("PhaseDuration", math.max((enemy.state.endsAt or 0) - t, 0))
 end
 
+local function resetBrainPreservingPhase2(enemy: Enemy, t: number)
+	local keepPhase2 = enemy.state.bossPhase2 == true
+	local keepPhase2Triggered = enemy.state.phase2Triggered == true
+	enemy.state = Brain.initial(t)
+	enemy.state.bossPhase2 = keepPhase2
+	enemy.state.phase2Triggered = keepPhase2Triggered
+end
+
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
@@ -430,6 +438,12 @@ local function healthBar(body: BasePart, height: number): Frame
 	return fill
 end
 
+local function attachSphereMesh(part: BasePart)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+end
+
 -- A short-lived visual the server owns, so every player sees it. Passing a distinct
 -- `verticalRadius` renders a non-uniform oval via SpecialMesh (PartType.Ball clamps to a sphere).
 local function burst(position: Vector3, radius: number, color: Color3, verticalRadius: number?)
@@ -437,9 +451,7 @@ local function burst(position: Vector3, radius: number, color: Color3, verticalR
 	local heightRadius = verticalRadius or radius
 	if math.abs(heightRadius - radius) > 1e-3 then
 		part.Shape = Enum.PartType.Block
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = part
+		attachSphereMesh(part)
 	else
 		part.Shape = Enum.PartType.Ball
 	end
@@ -447,13 +459,19 @@ local function burst(position: Vector3, radius: number, color: Color3, verticalR
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.Material = Enum.Material.Neon
+	part.CastShadow = false
+	part.Material = Enum.Material.ForceField
 	part.Color = color
+	part.Transparency = 0.18
 	part.Size = Vector3.one * 2
 	part.Position = position
 	part.Parent = folder
 	local targetSize = Vector3.new(radius * 2, heightRadius * 2, radius * 2)
-	TweenService:Create(part, TweenInfo.new(0.3), { Size = targetSize, Transparency = 1 }):Play()
+	TweenService:Create(
+		part,
+		TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = targetSize, Transparency = 1 }
+	):Play()
 	task.delay(0.35, function()
 		part:Destroy()
 	end)
@@ -545,6 +563,27 @@ local function clearBossEffects(enemy: Enemy)
 	end
 end
 
+local function tryTriggerPhase2(enemy: Enemy, t: number): boolean
+	if
+		enemy.kind ~= "bossOhMyGon"
+		or enemy.state.phase2Triggered
+		or enemy.health / math.max(enemy.spec.health, 1) > (enemy.spec.phase2Threshold or 0.5)
+	then
+		return false
+	end
+	local nextState, shifted = Brain.triggerPhase2(enemy.state, enemy.spec.phase2Duration or 1.5, t)
+	if not shifted then
+		return false
+	end
+	clearBossEffects(enemy)
+	enemy.state = nextState
+	setTelegraph(enemy, true, Color3.fromRGB(255, 42, 62))
+	syncPhase(enemy, t)
+	burst(enemy.body.Position, 16, Color3.fromRGB(255, 48, 68), 8)
+	Remotes.CombatSfx:FireAllClients("bossOhEntry", enemy.body.Position)
+	return true
+end
+
 local function clearActionState(enemy: Enemy, opts: ClearActionOpts?)
 	enemy.burstLeft = 0
 	enemy.lungeDirection = nil
@@ -617,20 +656,21 @@ local function createDroppedAxe(pos: Vector3): Model
 	local safeXZ = clampEnemyPos(pos, 1.8)
 	local base = Vector3.new(safeXZ.X, 0, safeXZ.Z)
 
-	-- Glowing pickup ring on the floor so players & the unarmed enemy clearly spot the dropped axe.
+	-- Soft glowing pickup field on the floor so players & the unarmed enemy spot the dropped axe.
 	local ring = Instance.new("Part")
 	ring.Name = "PickupRing"
-	ring.Shape = Enum.PartType.Cylinder
+	ring.Shape = Enum.PartType.Block
 	ring.Anchored = true
 	ring.CanCollide = false
 	ring.CanQuery = false
 	ring.CanTouch = false
 	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(255, 130, 45)
-	ring.Transparency = 0.45
-	ring.Size = Vector3.new(0.16, 4.4, 4.4)
-	ring.CFrame = CFrame.new(base.X, 0.1, base.Z) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Material = Enum.Material.ForceField
+	ring.Color = Color3.fromRGB(255, 145, 55)
+	ring.Transparency = 0.35
+	ring.Size = Vector3.new(4.4, 0.22, 4.4)
+	ring.CFrame = CFrame.new(base.X, 0.12, base.Z)
+	attachSphereMesh(ring)
 	ring.Parent = m
 
 	-- Clone the real `.rbxmx` battle-axe embedded blade-first diagonally into the arena floor.
@@ -781,8 +821,9 @@ local function fire(enemy: Enemy, target: BasePart)
 		if isTracer then
 			part.Shape = Enum.PartType.Block
 			part.Color = if isShotgun then Color3.fromRGB(115, 235, 255) else Color3.fromRGB(255, 205, 65)
-			part.Size = if isShotgun then Vector3.new(0.32, 0.32, 4.4) else Vector3.new(0.28, 0.28, 3.8)
+			part.Size = if isShotgun then Vector3.new(0.42, 0.42, 4.4) else Vector3.new(0.36, 0.36, 3.8)
 			part.CFrame = CFrame.lookAt(spawnPos, spawnPos + dir)
+			attachSphereMesh(part)
 		else
 			part.Shape = Enum.PartType.Ball
 			part.Color = enemy.spec.color
@@ -917,30 +958,33 @@ local function applyHeavyArcHit(
 end
 
 local function spawnShockRing(spec: ShockRingSpec)
+	local dur = math.max(spec.duration, 0.2)
 	local part = Instance.new("Part")
 	part.Name = "BossShockRing"
-	part.Shape = Enum.PartType.Cylinder
+	part.Shape = Enum.PartType.Block
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Material = Enum.Material.Neon
+	part.Material = Enum.Material.ForceField
 	part.Color = spec.color
-	part.Transparency = 0.22
-	part.Size = Vector3.new(0.45, 4, 4)
-	part.CFrame = CFrame.new(spec.origin.X, 0.35, spec.origin.Z) * CFrame.Angles(0, 0, math.rad(90))
+	part.Transparency = 0.62
+	part.Size = Vector3.new(4, 0.32, 4)
+	part.CFrame = CFrame.new(spec.origin.X, 0.28, spec.origin.Z)
+	attachSphereMesh(part)
 	part.Parent = folder
 	table.insert(shockRings, {
 		origin = Vector3.new(spec.origin.X, 0, spec.origin.Z),
 		startedAt = spec.t,
-		duration = math.max(spec.duration, 0.2),
+		duration = dur,
 		maxRadius = spec.maxRadius,
 		height = spec.height,
 		damage = spec.damage,
 		hit = {},
 		part = part,
 	})
+	Remotes.EnemyAnim:FireAllClients("bossShockRing", spec.origin, spec.maxRadius, dur, spec.color)
 	Remotes.CombatSfx:FireAllClients("enemyAreaDetonate", spec.origin)
 end
 
@@ -956,8 +1000,8 @@ local function stepShockRings(list: { { player: Player, root: BasePart } }, t: n
 		else
 			local curRadius = 2 + (ring.maxRadius - 2) * u
 			local diam = curRadius * 2
-			ring.part.Size = Vector3.new(0.42, diam, diam)
-			ring.part.Transparency = 0.22 + 0.72 * (u * u)
+			ring.part.Size = Vector3.new(diam, 0.28, diam)
+			ring.part.Transparency = 0.62 + 0.36 * (u * u)
 			local innerR = math.max(curRadius - 2.6, 0)
 			local outerR = curRadius + 2.6
 			for _, candidate in ipairs(list) do
@@ -1007,17 +1051,18 @@ local function launchAreaHazard(
 	local diam = radius * 2
 	local outer = Instance.new("Part")
 	outer.Name = "AreaHazardOuter"
-	outer.Shape = Enum.PartType.Cylinder
+	outer.Shape = Enum.PartType.Block
 	outer.Anchored = true
 	outer.CanCollide = false
 	outer.CanQuery = false
 	outer.CanTouch = false
 	outer.CastShadow = false
-	outer.Material = Enum.Material.Neon
+	outer.Material = Enum.Material.ForceField
 	outer.Color = Color3.fromRGB(255, 165, 45)
-	outer.Transparency = 0.68
-	outer.Size = Vector3.new(0.14, diam, diam)
-	outer.CFrame = CFrame.new(landPos.X, 0.14, landPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+	outer.Transparency = 0.56
+	outer.Size = Vector3.new(diam, 0.22, diam)
+	outer.CFrame = CFrame.new(landPos.X, 0.14, landPos.Z)
+	attachSphereMesh(outer)
 	outer:SetAttribute("HazardZone", true)
 	outer:SetAttribute("HazardRadius", radius)
 	outer:SetAttribute("HazardActive", false)
@@ -1026,17 +1071,18 @@ local function launchAreaHazard(
 
 	local inner = Instance.new("Part")
 	inner.Name = "AreaHazardInner"
-	inner.Shape = Enum.PartType.Cylinder
+	inner.Shape = Enum.PartType.Block
 	inner.Anchored = true
 	inner.CanCollide = false
 	inner.CanQuery = false
 	inner.CanTouch = false
 	inner.CastShadow = false
-	inner.Material = Enum.Material.Neon
+	inner.Material = Enum.Material.ForceField
 	inner.Color = Color3.fromRGB(165, 255, 70)
-	inner.Transparency = 0.58
-	inner.Size = Vector3.new(0.2, 2.0, 2.0)
-	inner.CFrame = CFrame.new(landPos.X, 0.2, landPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+	inner.Transparency = 0.48
+	inner.Size = Vector3.new(2.0, 0.26, 2.0)
+	inner.CFrame = CFrame.new(landPos.X, 0.2, landPos.Z)
+	attachSphereMesh(inner)
 	inner.Parent = folder
 
 	local shellOrigin = enemy.body.Position + Vector3.new(0, 2.2, 0)
@@ -1104,9 +1150,9 @@ local function stepHazardZones(list: { { player: Player, root: BasePart } }, t: 
 			local u = math.clamp((t - zone.launchedAt) / math.max(zone.telegraphDuration, 0.05), 0, 1)
 			local diam = zone.radius * 2
 			local fillDiam = math.max(diam * u, 1.8)
-			zone.partInner.Size = Vector3.new(0.2, fillDiam, fillDiam)
-			zone.partInner.Transparency = 0.66 - 0.34 * u
-			zone.partOuter.Transparency = 0.72 - 0.16 * math.abs(math.sin(t * 20))
+			zone.partInner.Size = Vector3.new(fillDiam, 0.26, fillDiam)
+			zone.partInner.Transparency = 0.56 - 0.34 * u
+			zone.partOuter.Transparency = 0.58 - 0.16 * math.abs(math.sin(t * 20))
 			if zone.partShell and zone.partShell.Parent then
 				local arcHeight = 22
 				local sx = zone.shellOrigin.X + (zone.position.X - zone.shellOrigin.X) * u
@@ -1120,15 +1166,16 @@ local function stepHazardZones(list: { { player: Player, root: BasePart } }, t: 
 					zone.partShell:Destroy()
 					zone.partShell = nil
 				end
-				-- Dark toxic sludge base + subtle inner slick; client EnemyAnimator adds swirling
-				-- surface ripples, rising/popping acid bubbles, and toxic mist over `HazardActive`.
+				-- Soft organic toxic sludge ellipsoid + translucent ForceField inner slick; client
+				-- EnemyAnimator layers smooth swirling currents, undulating rim, bubbles, and mist.
 				zone.partOuter.Material = Enum.Material.SmoothPlastic
 				zone.partOuter.Color = Color3.fromRGB(34, 96, 26)
-				zone.partOuter.Transparency = 0.22
+				zone.partOuter.Transparency = 0.28
 				zone.partOuter:SetAttribute("HazardActive", true)
+				zone.partInner.Material = Enum.Material.ForceField
 				zone.partInner.Color = Color3.fromRGB(120, 240, 52)
-				zone.partInner.Size = Vector3.new(0.2, diam * 0.88, diam * 0.88)
-				zone.partInner.Transparency = 0.66
+				zone.partInner.Size = Vector3.new(diam * 0.88, 0.26, diam * 0.88)
+				zone.partInner.Transparency = 0.56
 				Remotes.EnemyAnim:FireAllClients("toxicSplash", zone.position, zone.radius)
 				Remotes.CombatSfx:FireAllClients("enemyAreaDetonate", zone.position)
 				for _, target in ipairs(list) do
@@ -1143,9 +1190,9 @@ local function stepHazardZones(list: { { player: Player, root: BasePart } }, t: 
 			local fade = if remain < 0.5 then 1 - remain / 0.5 else 0
 			local pulse = 0.84 + 0.08 * math.sin(t * 7.5)
 			local diam = zone.radius * 2
-			zone.partInner.Size = Vector3.new(0.2, diam * pulse, diam * pulse)
-			zone.partOuter.Transparency = 0.22 + 0.78 * fade
-			zone.partInner.Transparency = 0.66 + 0.34 * fade
+			zone.partInner.Size = Vector3.new(diam * pulse, 0.26, diam * pulse)
+			zone.partOuter.Transparency = 0.28 + 0.72 * fade
+			zone.partInner.Transparency = 0.56 + 0.44 * fade
 			zone.partOuter:SetAttribute("HazardFade", fade)
 			if t >= zone.nextTickAt then
 				zone.nextTickAt = t + zone.tickEvery
@@ -1320,7 +1367,7 @@ local function stepNoTarget(enemy: Enemy, grabbedPositions: { Vector3 }, dt: num
 	-- enemy cannot fire a buffered attack or hover mid-air when all players are grabbed.
 	enemy.burstLeft = 0
 	if NO_TARGET_CANCEL_PHASES[enemy.state.phase] then
-		enemy.state = Brain.initial(t)
+		resetBrainPreservingPhase2(enemy, t)
 		clearActionState(enemy, CLEAR_NO_TARGET_OPTS)
 		syncPhase(enemy, t)
 	end
@@ -1515,6 +1562,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			ctx.position = snapPos
 
 			local strikeDamage = enemy.spec.phantomStepDamage or enemy.spec.damage
+			Remotes.EnemyAnim:FireAllClients("phantomSlash", snapPos, flatDirTo(snapPos, target.root.Position))
 			local _, outcome = hurt(target.player, strikeDamage, {
 				canDodge = false,
 				canBlock = false,
@@ -1903,8 +1951,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			blade.CanTouch = false
 			blade.Material = Enum.Material.Neon
 			blade.Color = if b % 2 == 0 then Color3.fromRGB(70, 242, 255) else Color3.fromRGB(224, 78, 255)
-			blade.Size = Vector3.new(2.2, 0.32, 3.6)
+			blade.Size = Vector3.new(2.4, 0.36, 3.8)
 			blade.CFrame = CFrame.lookAt(spawnPos, spawnPos + dir)
+			attachSphereMesh(blade)
 			blade.Parent = folder
 			table.insert(projectiles, {
 				part = blade,
@@ -1953,31 +2002,46 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local coreR = enemy.spec.gonGravityCoreRadius or 12
 		local ring = Instance.new("Part")
 		ring.Name = "GonGravityWell"
-		ring.Shape = Enum.PartType.Cylinder
+		ring.Shape = Enum.PartType.Block
 		ring.Anchored = true
 		ring.CanCollide = false
 		ring.CanQuery = false
 		ring.CanTouch = false
-		ring.Material = Enum.Material.Neon
+		ring.CastShadow = false
+		ring.Material = Enum.Material.ForceField
 		ring.Color = Color3.fromRGB(68, 255, 145)
-		ring.Transparency = 0.68
-		ring.Size = Vector3.new(0.22, pullR * 2, pullR * 2)
-		ring.CFrame = CFrame.new(gPos.X, 0.18, gPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Transparency = 0.55
+		ring.Size = Vector3.new(pullR * 2, 0.32, pullR * 2)
+		ring.CFrame = CFrame.new(gPos.X, 0.18, gPos.Z)
+		attachSphereMesh(ring)
 		ring.Parent = folder
 		enemy.gonGravityRing = ring
 
 		local core = Instance.new("Part")
 		core.Name = "GonGravityCore"
-		core.Shape = Enum.PartType.Cylinder
+		core.Shape = Enum.PartType.Block
 		core.Anchored = true
 		core.CanCollide = false
 		core.CanQuery = false
 		core.CanTouch = false
-		core.Material = Enum.Material.Neon
+		core.CastShadow = false
+		core.Material = Enum.Material.ForceField
 		core.Color = Color3.fromRGB(230, 255, 95)
-		core.Transparency = 0.45
-		core.Size = Vector3.new(0.28, coreR * 2, coreR * 2)
-		core.CFrame = CFrame.new(gPos.X, 0.24, gPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+		core.Transparency = 0.34
+		core.Size = Vector3.new(coreR * 2, 0.38, coreR * 2)
+		core.CFrame = CFrame.new(gPos.X, 0.24, gPos.Z)
+		attachSphereMesh(core)
+		local vortex = Instance.new("ParticleEmitter")
+		vortex.Color = ColorSequence.new(Color3.fromRGB(220, 255, 115), Color3.fromRGB(68, 255, 145))
+		vortex.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0.1) })
+		vortex.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+		vortex.Lifetime = NumberRange.new(0.45, 0.85)
+		vortex.Speed = NumberRange.new(3, 7)
+		vortex.Rate = 28
+		vortex.SpreadAngle = Vector2.new(35, 35)
+		vortex.LightEmission = 0.85
+		vortex.Parent = core
 		core.Parent = folder
 		enemy.gonGravityCore = core
 		return nil
@@ -2865,7 +2929,7 @@ local function step(dt: number)
 			if enemy.passive == true then
 				-- Passive training dummies stay anchored in place, recovering cleanly from hitstun.
 				if enemy.state.phase == "hitstun" and t >= enemy.state.endsAt then
-					enemy.state = Brain.initial(t)
+					resetBrainPreservingPhase2(enemy, t)
 					enemy.staggerStacks = 0
 					enemy.model:SetAttribute("DazeStacks", 0)
 					syncPhase(enemy, t)
@@ -2902,7 +2966,21 @@ local function step(dt: number)
 					enemy.state.nextRushAt = t + 1
 					enemy.state.nextLeapAt = t + 1
 					enemy.state.nextNovaAt = t + 1
-					if enemy.kind == "exploder" or enemy.kind == "grabber" or enemy.kind == "bossOh" then
+					enemy.state.nextAreaAt = t + 1
+					enemy.state.nextContactAt = t + 1
+					enemy.state.nextMyDashAt = t + 1
+					enemy.state.nextMySweepAt = t + 1
+					enemy.state.nextMyBladesAt = t + 1
+					enemy.state.nextGonRainAt = t + 1
+					enemy.state.nextGonGravityAt = t + 1
+					enemy.state.nextGonRingsAt = t + 1
+					if
+						enemy.kind == "exploder"
+						or enemy.kind == "grabber"
+						or enemy.kind == "area"
+						or enemy.kind == "contact"
+						or enemy.spec.isBoss == true
+					then
 						dist = math.max(dist, 999)
 					end
 				end
@@ -3257,7 +3335,7 @@ function EnemyService.stun(enemy: Enemy, duration: number)
 		releaseGrab(enemy, t, true)
 	end
 	clearActionState(enemy, CLEAR_STUN_OPTS)
-	enemy.state = Brain.initial(t)
+	resetBrainPreservingPhase2(enemy, t)
 	local baseY = enemy.spec.size.Y / 2
 	local pos = enemy.body.Position
 	if math.abs(pos.Y - baseY) > 0.05 then
@@ -3307,21 +3385,8 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 	end
 	local t = now()
 	-- Boss OhMyGon Phase 2 transformation at <= 50% HP (single-fire, invulnerable 1.5 s beat).
-	if
-		enemy.kind == "bossOhMyGon"
-		and not enemy.state.phase2Triggered
-		and enemy.health / math.max(enemy.spec.health, 1) <= (enemy.spec.phase2Threshold or 0.5)
-	then
-		local nextState, shifted = Brain.triggerPhase2(enemy.state, enemy.spec.phase2Duration or 1.5, t)
-		if shifted then
-			clearBossEffects(enemy)
-			enemy.state = nextState
-			setTelegraph(enemy, true, Color3.fromRGB(255, 42, 62))
-			syncPhase(enemy, t)
-			syncBossHud(enemy)
-			burst(enemy.body.Position, 16, Color3.fromRGB(255, 48, 68), 8)
-			Remotes.CombatSfx:FireAllClients("bossOhEntry", enemy.body.Position)
-		end
+	if tryTriggerPhase2(enemy, t) then
+		syncBossHud(enemy)
 	end
 	-- Teammates attacking a grabber contribute toward breaking the trapped player free even if
 	-- the trapped player is not pressing the escape button (plans/gdd/content.md).
@@ -3455,11 +3520,13 @@ end
 
 function EnemyService.debugSetBossHpPercent(percent: number): (boolean, string?)
 	local clamped = math.clamp(percent, 0.01, 1)
+	local t = now()
 	for _, enemy in ipairs(enemies) do
 		if not enemy.dead and enemy.spec.isBoss == true then
 			enemy.health = math.max(1, math.floor(enemy.spec.health * clamped + 0.5))
 			enemy.model:SetAttribute("Health", enemy.health)
 			enemy.fill.Size = UDim2.fromScale(math.clamp(enemy.health / enemy.spec.health, 0, 1), 1)
+			tryTriggerPhase2(enemy, t)
 			syncBossHud(enemy)
 			return true, `Boss HP -> {math.floor(clamped * 100 + 0.5)}% ({enemy.health}/{enemy.spec.health})`
 		end
@@ -3469,7 +3536,7 @@ end
 
 function EnemyService.debugSpawnDummy(position: Vector3): (boolean, string?)
 	local clamped = Waves.clamp(position, Config.ROOM_SIZE, WALL_MARGIN + 2)
-	local safePos = Waves.avoidObstacles(clamped, 3.5, Config.ARENA_PILLARS)
+	local safePos = Waves.avoidObstacles(clamped, 3.5, activeObstacles())
 	local dummy = EnemyService.spawn("melee", safePos, "normal", {
 		weapon = "sword",
 		passive = true,

@@ -22,16 +22,14 @@ local SoundPlayer = require(script.Parent.SoundPlayer)
 
 local Effects = {}
 
-local chargeRing: Part? = nil
+local chargeArcs: { Part }? = nil
+local chargeAura: Part? = nil
 local chargeOrb: Part? = nil
 local chargeConn: RBXScriptConnection? = nil
 local chargeSoundStop: (() -> ())? = nil
 local activeBolts: { [number]: { model: Model, conn: RBXScriptConnection } } = {}
-local lockOuterRing: Part? = nil
-local lockInnerRing: Part? = nil
-
--- A cylinder's axis is X, so turning it on its side makes it lie flat as a disc.
-local DISC_ROT = CFrame.Angles(0, 0, math.rad(90))
+local lockArcs: { Part }? = nil
+local lockCenterGlow: Part? = nil
 
 local function flatUnit(direction: Vector3, fallback: Vector3?): Vector3
 	local flat = Vector3.new(direction.X, 0, direction.Z)
@@ -57,11 +55,34 @@ local function ghost(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.P
 	return part
 end
 
+-- Spawns a smooth tapered ellipsoid part (zero boxy or pointed edges) for silky arcs, trails,
+-- shockwave rims, and energy streaks.
+local function smoothPart(size: Vector3, cframe: CFrame, color: Color3, transparency: number): Part
+	local part = Instance.new("Part")
+	part.Shape = Enum.PartType.Block
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = transparency
+	part.Size = size
+	part.CFrame = cframe
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	part.Parent = workspace
+	return part
+end
+
 type TweenedPartSpec = {
 	size: Vector3,
 	cframe: CFrame,
 	color: Color3,
 	shape: Enum.PartType?,
+	smooth: boolean?,
 	transparency: number?,
 	material: Enum.Material?,
 	duration: number,
@@ -72,11 +93,18 @@ type TweenedPartSpec = {
 }
 
 local function spawnTweenedPart(spec: TweenedPartSpec): Part
-	local part = ghost(spec.size, spec.cframe, spec.color, spec.shape)
+	local part = if spec.smooth
+		then smoothPart(
+			spec.size,
+			spec.cframe,
+			spec.color,
+			if spec.transparency ~= nil then spec.transparency else 0.25
+		)
+		else ghost(spec.size, spec.cframe, spec.color, spec.shape)
 	if spec.material then
 		part.Material = spec.material
 	end
-	if spec.transparency ~= nil then
+	if not spec.smooth and spec.transparency ~= nil then
 		part.Transparency = spec.transparency
 	end
 	local info =
@@ -86,33 +114,101 @@ local function spawnTweenedPart(spec: TweenedPartSpec): Part
 	return part
 end
 
--- Crisp impact spark burst on confirmed hitstop (bright gold-white on normal hits, metallic
--- amber-cyan ring on super-armored Boss hits so the player reads armor immediately).
+type HollowRingSpec = {
+	position: Vector3,
+	startRadius: number,
+	endRadius: number,
+	color: Color3,
+	duration: number,
+	thickness: number?,
+	segCount: number?,
+	driftY: number?,
+}
+
+-- Spawns a silky, hollow expanding 3D ring built from overlapping smooth tapered ellipsoids
+-- (zero flat solid pancake discs or hard cylinder edges).
+local function smoothHollowRing(spec: HollowRingSpec)
+	local count = spec.segCount or 12
+	local thick = spec.thickness or 0.48
+	local yOffset = spec.driftY or 0
+	local startR = math.max(spec.startRadius, 0.75)
+	local endR = math.max(spec.endRadius, startR + 0.5)
+	local startChord = (2 * math.pi * startR) / count * 1.42
+	local endChord = (2 * math.pi * endR) / count * 1.42
+
+	for i = 1, count do
+		local angle = (i / count) * math.pi * 2
+		local cosA, sinA = math.cos(angle), math.sin(angle)
+		local dir = Vector3.new(cosA, 0, sinA)
+		local tangent = Vector3.new(-sinA, 0, cosA)
+		local pStart = spec.position + dir * startR
+		local pEnd = spec.position + dir * endR + Vector3.new(0, yOffset, 0)
+		spawnTweenedPart({
+			size = Vector3.new(thick, thick * 0.62, startChord),
+			cframe = CFrame.lookAt(pStart, pStart + tangent),
+			color = spec.color,
+			smooth = true,
+			transparency = 0.18,
+			duration = spec.duration,
+			goal = {
+				Size = Vector3.new(thick * 0.42, thick * 0.34, endChord),
+				CFrame = CFrame.lookAt(pEnd, pEnd + tangent),
+				Transparency = 1,
+			},
+			lifetime = spec.duration + 0.05,
+		})
+	end
+end
+
+-- Soft, silky impact burst on confirmed hitstop: glowing core flash + translucent ForceField
+-- ripple + smooth tapered radial spark streaks (zero flat cylinder discs).
 function Effects.hitSpark(position: Vector3, tier: string, armored: boolean?)
 	local scale = if tier == "heavy" then 1.55 elseif tier == "medium" then 1.2 else 0.9
 	local coreColor = if armored then Color3.fromRGB(255, 225, 110) else Color3.fromRGB(255, 248, 220)
-	local ringColor = if armored then Color3.fromRGB(110, 215, 255) else Color3.fromRGB(255, 155, 65)
+	local ringColor = if armored then Color3.fromRGB(110, 215, 255) else Color3.fromRGB(255, 165, 78)
 
 	spawnTweenedPart({
-		size = Vector3.one * (1.2 * scale),
+		size = Vector3.one * (1.15 * scale),
 		cframe = CFrame.new(position),
 		color = coreColor,
 		shape = Enum.PartType.Ball,
-		transparency = 0.08,
-		duration = 0.14,
-		goal = { Size = Vector3.one * (3.1 * scale), Transparency = 1 },
+		transparency = 0.14,
+		duration = 0.15,
+		goal = { Size = Vector3.one * (2.8 * scale), Transparency = 1 },
 	})
 
 	spawnTweenedPart({
-		size = Vector3.new(0.18, 1.8 * scale, 1.8 * scale),
-		cframe = CFrame.new(position)
-			* CFrame.Angles(math.rad(math.random(-25, 25)), math.rad(math.random(0, 180)), math.rad(90)),
+		size = Vector3.one * (1.5 * scale),
+		cframe = CFrame.new(position),
 		color = ringColor,
-		shape = Enum.PartType.Cylinder,
-		transparency = 0.16,
-		duration = 0.18,
-		goal = { Size = Vector3.new(0.08, 5.2 * scale, 5.2 * scale), Transparency = 1 },
+		shape = Enum.PartType.Ball,
+		material = Enum.Material.ForceField,
+		transparency = 0.2,
+		duration = 0.2,
+		goal = { Size = Vector3.one * (4.6 * scale), Transparency = 1 },
 	})
+
+	local sparkCount = if tier == "heavy" then 6 else 4
+	for i = 1, sparkCount do
+		local yaw = (i / sparkCount) * math.pi * 2 + math.random() * 0.55
+		local pitch = (math.random() - 0.35) * 0.85
+		local dir = Vector3.new(math.cos(yaw) * math.cos(pitch), math.sin(pitch), math.sin(yaw) * math.cos(pitch)).Unit
+		local startPos = position + dir * (0.45 * scale)
+		local endPos = position + dir * ((2.6 + math.random() * 1.3) * scale)
+		spawnTweenedPart({
+			size = Vector3.new(0.22 * scale, 0.22 * scale, 1.35 * scale),
+			cframe = CFrame.lookAt(startPos, endPos),
+			color = if i % 2 == 0 then coreColor else ringColor,
+			smooth = true,
+			transparency = 0.1,
+			duration = 0.18,
+			goal = {
+				Size = Vector3.new(0.06 * scale, 0.06 * scale, 0.35 * scale),
+				CFrame = CFrame.lookAt(endPos, endPos + dir),
+				Transparency = 1,
+			},
+		})
+	end
 end
 
 -- Plays only the local attack pose (used when a lunge starts so the windup plays during the
@@ -121,14 +217,60 @@ function Effects.attackWindup(step: number)
 	PlayerAnimator.playLocal("attack", step)
 end
 
--- No placeholder block hitbox visual: the equipped sword and PlayerAnimator combo pose carry
--- the swing visually.
-function Effects.slash(_root: BasePart, _direction: Vector3, step: number, animStarted: boolean?)
+-- Sleek, translucent curved blade-trail crescent for basic 3-hit melee combos so every swing feels
+-- silky and fluid without obstructing the camera.
+local function spawnLightSlashArc(root: BasePart, direction: Vector3, step: number)
+	local dir = flatUnit(direction)
+	local isFinisher = step >= Config.COMBO_HITS
+	local arcDeg = if isFinisher then 135 else 102
+	local radius = if isFinisher then 5.2 else 4.3
+	local roll = if step == 1 then math.rad(22) elseif step == 2 then math.rad(-22) else math.rad(4)
+	local outerColor = if isFinisher then Color3.fromRGB(255, 195, 95) else Color3.fromRGB(175, 225, 255)
+	local coreColor = if isFinisher then Color3.fromRGB(255, 248, 215) else Color3.fromRGB(240, 250, 255)
+	local duration = if isFinisher then 0.2 else 0.16
+
+	local halfSpan = math.rad(arcDeg * 0.5)
+	local segCount = 6
+	local stepRad = (halfSpan * 2) / math.max(segCount - 1, 1)
+	local origin = root.Position + Vector3.new(0, 0.15, 0)
+	local baseCf = CFrame.lookAt(origin, origin + dir) * CFrame.Angles(0, 0, roll)
+
+	for i = 1, segCount do
+		local frac = (i - 1) / math.max(segCount - 1, 1)
+		local theta = -halfSpan + frac * (halfSpan * 2)
+		local taper = math.max(math.sin(frac * math.pi), 0.18)
+		local r0 = radius * 0.84
+		local r1 = radius * 1.12
+		local chord0 = r0 * stepRad * 1.48
+		local chord1 = r1 * stepRad * 1.48
+
+		local cf0 = baseCf * CFrame.new(math.sin(theta) * r0, 0, -math.cos(theta) * r0) * CFrame.Angles(0, -theta, 0)
+		local cf1 = baseCf * CFrame.new(math.sin(theta) * r1, 0, -math.cos(theta) * r1) * CFrame.Angles(0, -theta, 0)
+		spawnTweenedPart({
+			size = Vector3.new(chord0, 0.16 * taper + 0.05, (if isFinisher then 1.35 else 0.95) * taper),
+			cframe = cf0,
+			color = if frac > 0.3 and frac < 0.7 then coreColor else outerColor,
+			smooth = true,
+			transparency = if isFinisher then 0.22 else 0.34,
+			duration = duration,
+			goal = {
+				Size = Vector3.new(chord1, 0.06, 0.24 * taper),
+				CFrame = cf1,
+				Transparency = 1,
+			},
+		})
+	end
+end
+
+function Effects.slash(root: BasePart, direction: Vector3, step: number, animStarted: boolean?)
 	-- Local player's own kit plays non-spatially (nil position) so it is always crisp regardless
 	-- of camera distance or respawn timing; teammates receive a 3D broadcast from CombatService.
 	SoundPlayer.play(CombatAudio.attackCue(step, Config.COMBO_HITS), nil, step)
 	if not animStarted then
 		PlayerAnimator.playLocal("attack", step)
+	end
+	if root and root.Parent then
+		spawnLightSlashArc(root, direction, step)
 	end
 end
 
@@ -149,66 +291,172 @@ function Effects.staffAttack(root: BasePart, direction: Vector3, step: number)
 	})
 end
 
+-- Silky 360° whirlwind spin: twin opposing curved golden-amber blade ribbons + smooth hollow
+-- floor shock ring + soft ForceField wind dome (zero flat solid pancake cylinder).
 function Effects.spin(root: BasePart)
-	local diameter = Config.SPIN_RADIUS * 2
-	spawnTweenedPart({
-		size = Vector3.new(0.4, 4, 4),
-		cframe = CFrame.new(root.Position - Vector3.new(0, 2, 0)) * DISC_ROT,
+	local radius = Config.SPIN_RADIUS
+	local origin = root.Position - Vector3.new(0, 1.8, 0)
+	smoothHollowRing({
+		position = origin,
+		startRadius = 2.2,
+		endRadius = radius,
 		color = Color3.fromRGB(255, 200, 90),
-		shape = Enum.PartType.Cylinder,
 		duration = 0.36,
-		goal = { Size = Vector3.new(0.4, diameter, diameter), Transparency = 1 },
-		lifetime = 0.42,
+		thickness = 0.55,
+		segCount = 14,
 	})
+
+	spawnTweenedPart({
+		size = Vector3.one * 3.2,
+		cframe = CFrame.new(root.Position),
+		color = Color3.fromRGB(255, 215, 120),
+		shape = Enum.PartType.Ball,
+		material = Enum.Material.ForceField,
+		transparency = 0.32,
+		duration = 0.34,
+		goal = { Size = Vector3.one * (radius * 1.65), Transparency = 1 },
+	})
+
+	local model = Instance.new("Model")
+	model.Name = "PlayerSpinRibbons"
+	model.Parent = workspace
+
+	local segs: { Part } = {}
+	for i = 1, 12 do
+		local segIdx = ((i - 1) % 6) + 1
+		local color = if segIdx == 1
+			then Color3.fromRGB(255, 250, 225)
+			elseif segIdx <= 3 then Color3.fromRGB(255, 205, 90)
+			else Color3.fromRGB(255, 130, 48)
+		local p = smoothPart(Vector3.new(1.2, 0.22, 1.4), CFrame.new(root.Position), color, 0.14)
+		p.Parent = model
+		table.insert(segs, p)
+	end
+
+	local startedAt = os.clock()
+	local duration = 0.36
+	local segStep = math.rad(22)
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local elapsed = os.clock() - startedAt
+		local u = elapsed / duration
+		if u >= 1 or not model.Parent or not root.Parent then
+			conn:Disconnect()
+			model:Destroy()
+			return
+		end
+		local pos = root.Position
+		local baseAngle = elapsed * 20
+		local curR = radius * (0.45 + 0.55 * (1 - (1 - u) * (1 - u)))
+		local fade = if u > 0.55 then (u - 0.55) / 0.45 else 0
+		for bladeIdx = 0, 1 do
+			local bladeBase = baseAngle + bladeIdx * math.pi
+			local tilt = if bladeIdx == 0 then 1 else -1
+			for seg = 1, 6 do
+				local p = segs[bladeIdx * 6 + seg]
+				local a0 = bladeBase - (seg - 1) * segStep
+				local a1 = bladeBase - seg * segStep
+				local frac = (seg - 1) / 5
+				local rSeg = curR * (1 - frac * 0.14)
+				local pt0 = Vector3.new(
+					pos.X + math.cos(a0) * rSeg,
+					pos.Y + math.sin(a0) * 0.35 * tilt,
+					pos.Z + math.sin(a0) * rSeg
+				)
+				local pt1 = Vector3.new(
+					pos.X + math.cos(a1) * rSeg,
+					pos.Y + math.sin(a1) * 0.35 * tilt,
+					pos.Z + math.sin(a1) * rSeg
+				)
+				local mid = (pt0 + pt1) * 0.5
+				local chord = math.max((pt1 - pt0).Magnitude * 1.38, 0.45)
+				p.Size = Vector3.new(1.35 * (1 - frac * 0.65), 0.22 * (1 - frac * 0.5), chord)
+				p.CFrame = CFrame.lookAt(mid, pt0) * CFrame.Angles(0, 0, math.rad(14 * tilt))
+				p.Transparency = math.clamp(0.1 + frac * 0.65 + fade * 0.85, 0, 1)
+			end
+		end
+	end)
+
 	SoundPlayer.play("playerSpin")
 	PlayerAnimator.playLocal("spin")
 end
 
--- Client-only DMC-style ground lock-on indicator beneath the currently locked enemy body.
--- Parented directly to `workspace` (never `World.Enemies`) so target picking never latches onto it.
+-- Client-only DMC-style ground lock-on indicator beneath the currently locked enemy body:
+-- 4 smooth curved orbiting bracket arcs + faint ForceField floor sheen (hollow center, no flat
+-- solid pancake). Parented directly to `workspace` so target picking never latches onto it.
 function Effects.updateLockIndicator(targetBody: BasePart?)
 	if not targetBody or not targetBody:IsDescendantOf(workspace) then
-		if lockOuterRing then
-			lockOuterRing:Destroy()
-			lockOuterRing = nil
+		if lockArcs then
+			for _, seg in ipairs(lockArcs) do
+				if seg.Parent then
+					seg:Destroy()
+				end
+			end
+			lockArcs = nil
 		end
-		if lockInnerRing then
-			lockInnerRing:Destroy()
-			lockInnerRing = nil
+		if lockCenterGlow then
+			lockCenterGlow:Destroy()
+			lockCenterGlow = nil
 		end
 		return
 	end
 
-	local outer = lockOuterRing
-	if not outer or not outer.Parent then
-		outer = ghost(Vector3.new(0.12, 4, 4), CFrame.identity, Color3.fromRGB(255, 90, 90), Enum.PartType.Cylinder)
-		outer.Name = "TargetLockOuter"
-		lockOuterRing = outer
+	local arcs: { Part }
+	if lockArcs then
+		arcs = lockArcs
+	else
+		arcs = {}
+		for i = 1, 8 do
+			local isOuter = i <= 4
+			local col = if isOuter then Color3.fromRGB(255, 92, 92) else Color3.fromRGB(255, 228, 120)
+			local seg = smoothPart(Vector3.new(0.28, 0.14, 1.4), CFrame.identity, col, 0.25)
+			seg.Name = `TargetLockArc_{i}`
+			table.insert(arcs, seg)
+		end
+		lockArcs = arcs
 	end
-	local inner = lockInnerRing
-	if not inner or not inner.Parent then
-		inner =
-			ghost(Vector3.new(0.16, 2.5, 2.5), CFrame.identity, Color3.fromRGB(255, 225, 110), Enum.PartType.Cylinder)
-		inner.Name = "TargetLockInner"
-		lockInnerRing = inner
+
+	local glow = lockCenterGlow
+	if not glow or not glow.Parent then
+		local created = smoothPart(Vector3.new(2, 0.08, 2), CFrame.identity, Color3.fromRGB(255, 110, 95), 0.78)
+		created.Material = Enum.Material.ForceField
+		created.Name = "TargetLockGlow"
+		glow = created
+		lockCenterGlow = created
 	end
 
 	local pos = targetBody.Position
 	local baseRadius = math.max(targetBody.Size.X, targetBody.Size.Z) * 0.5
-	local pulse = 0.28 * math.sin(os.clock() * 10)
-	local outerDiam = baseRadius * 2 + 2.2 + pulse
-	local innerDiam = baseRadius * 2 + 0.9 - pulse * 0.5
-	local floorY = math.max(pos.Y - targetBody.Size.Y * 0.5 + 0.14, 0.14)
+	local t = os.clock()
+	local pulse = 0.16 * math.sin(t * 9)
+	local outerR = baseRadius + 1.15 + pulse
+	local innerR = baseRadius + 0.55 - pulse * 0.5
+	local floorY = math.max(pos.Y - targetBody.Size.Y * 0.5 + 0.16, 0.16)
 
-	if outer then
-		outer.Size = Vector3.new(0.12, outerDiam, outerDiam)
-		outer.CFrame = CFrame.new(pos.X, floorY, pos.Z) * DISC_ROT
-		outer.Transparency = 0.42
+	for i = 1, 4 do
+		local outerSeg = arcs[i]
+		if outerSeg and outerSeg.Parent then
+			local a = t * 2.2 + (i - 1) * (math.pi * 0.5)
+			local pt = Vector3.new(pos.X + math.cos(a) * outerR, floorY, pos.Z + math.sin(a) * outerR)
+			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+			outerSeg.Size = Vector3.new(0.34, 0.16, math.max(outerR * 0.92, 1.6))
+			outerSeg.CFrame = CFrame.lookAt(pt, pt + tangent)
+			outerSeg.Transparency = 0.24
+		end
+		local innerSeg = arcs[i + 4]
+		if innerSeg and innerSeg.Parent then
+			local a = -t * 3.0 + (i - 1) * (math.pi * 0.5) + math.pi * 0.25
+			local pt = Vector3.new(pos.X + math.cos(a) * innerR, floorY + 0.04, pos.Z + math.sin(a) * innerR)
+			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+			innerSeg.Size = Vector3.new(0.24, 0.12, math.max(innerR * 0.78, 1.15))
+			innerSeg.CFrame = CFrame.lookAt(pt, pt + tangent)
+			innerSeg.Transparency = 0.18
+		end
 	end
-	if inner then
-		inner.Size = Vector3.new(0.16, innerDiam, innerDiam)
-		inner.CFrame = CFrame.new(pos.X, floorY + 0.04, pos.Z) * DISC_ROT
-		inner.Transparency = 0.25
+	if glow and glow.Parent then
+		local diam = outerR * 1.95
+		glow.Size = Vector3.new(diam, 0.1, diam)
+		glow.CFrame = CFrame.new(pos.X, floorY - 0.02, pos.Z)
 	end
 end
 
@@ -302,37 +550,43 @@ function Effects.dash(root: BasePart)
 	PlayerAnimator.playLocal("dash")
 end
 
--- Crisp air-ring burst + upward breeze echo when the player triggers the Double Jump passive.
+-- Soft billowing air-ring + gentle wind-cloud puffs when triggering the Double Jump passive.
 function Effects.doubleJump(root: BasePart)
 	local origin = root.Position - Vector3.new(0, 2.2, 0)
-	spawnTweenedPart({
-		size = Vector3.new(0.18, 2.2, 2.2),
-		cframe = CFrame.new(origin) * DISC_ROT,
-		color = Color3.fromRGB(130, 225, 255),
-		shape = Enum.PartType.Cylinder,
-		transparency = 0.22,
+	smoothHollowRing({
+		position = origin,
+		startRadius = 1.0,
+		endRadius = 3.8,
+		color = Color3.fromRGB(145, 232, 255),
 		duration = 0.28,
-		goal = {
-			Size = Vector3.new(0.10, 7.6, 7.6),
-			CFrame = CFrame.new(origin - Vector3.new(0, 0.8, 0)) * DISC_ROT,
-			Transparency = 1,
-		},
+		thickness = 0.36,
+		segCount = 12,
+		driftY = -0.75,
 	})
 
-	spawnTweenedPart({
-		size = Vector3.new(0.14, 1.4, 1.4),
-		cframe = CFrame.new(origin + Vector3.new(0, 0.15, 0)) * DISC_ROT,
-		color = Color3.fromRGB(230, 250, 255),
-		shape = Enum.PartType.Cylinder,
-		transparency = 0.15,
-		duration = 0.22,
-		goal = { Size = Vector3.new(0.08, 4.8, 4.8), Transparency = 1 },
-	})
+	for i = 1, 6 do
+		local a = (i / 6) * math.pi * 2 + math.random() * 0.35
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		spawnTweenedPart({
+			size = Vector3.one * (0.65 + math.random() * 0.3),
+			cframe = CFrame.new(origin + dir * 0.9),
+			color = if i % 2 == 0 then Color3.fromRGB(230, 250, 255) else Color3.fromRGB(130, 225, 255),
+			shape = Enum.PartType.Ball,
+			transparency = 0.34,
+			duration = 0.26,
+			goal = {
+				Position = origin + dir * (2.6 + math.random() * 0.8) - Vector3.new(0, 0.9, 0),
+				Size = Vector3.one * 1.45,
+				Transparency = 1,
+			},
+		})
+	end
 
 	SoundPlayer.play("doubleJump")
 end
 
--- Role-tinted energy ring (and arcane orb for Support) while charging Heavy Attack.
+-- Role-tinted smooth orbiting energy arcs + soft ForceField floor sheen (and arcane orb for
+-- Support) while charging Heavy Attack.
 function Effects.startCharge(root: BasePart, classId: string?)
 	Effects.stopCharge()
 	local startedAt = os.clock()
@@ -346,14 +600,29 @@ function Effects.startCharge(root: BasePart, classId: string?)
 		startColor, endColor = Color3.fromRGB(80, 240, 165), Color3.fromRGB(90, 230, 255)
 	end
 
-	local ring = ghost(
-		Vector3.new(0.3, 5, 5),
-		CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * DISC_ROT,
-		startColor,
-		Enum.PartType.Cylinder
-	)
-	ring.Transparency = 0.45
-	chargeRing = ring
+	local arcs: { Part } = {}
+	for i = 1, 6 do
+		local seg = smoothPart(Vector3.new(0.32, 0.16, 1.6), CFrame.new(root.Position), startColor, 0.42)
+		seg.Name = `ChargeArc_{i}`
+		table.insert(arcs, seg)
+	end
+	chargeArcs = arcs
+
+	local aura =
+		smoothPart(Vector3.new(4.2, 0.12, 4.2), CFrame.new(root.Position - Vector3.new(0, 2.45, 0)), startColor, 0.78)
+	aura.Material = Enum.Material.ForceField
+	aura.Name = "ChargeFloorSheen"
+	local motes = Instance.new("ParticleEmitter")
+	motes.Color = ColorSequence.new(startColor, endColor)
+	motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.05) })
+	motes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	motes.Lifetime = NumberRange.new(0.35, 0.6)
+	motes.Speed = NumberRange.new(4, 8)
+	motes.SpreadAngle = Vector2.new(20, 20)
+	motes.Rate = 22
+	motes.LightEmission = 0.9
+	motes.Parent = aura
+	chargeAura = aura
 
 	local orb: Part? = nil
 	if classId == "support" then
@@ -370,18 +639,34 @@ function Effects.startCharge(root: BasePart, classId: string?)
 	chargeSoundStop = SoundPlayer.play("playerHeavyCharge")
 
 	chargeConn = RunService.RenderStepped:Connect(function()
-		if not ring.Parent or not root.Parent then
+		if not aura.Parent or not root.Parent then
 			Effects.stopCharge()
 			return
 		end
 		local elapsed = os.clock() - startedAt
 		local progress = math.clamp(elapsed / duration, 0, 1)
-		local pulse = 0.65 * math.sin(elapsed * (7 + progress * 10))
-		local diameter = 4.5 + progress * 4.5 + pulse
-		ring.Size = Vector3.new(0.25 + progress * 0.15, diameter, diameter)
-		ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * DISC_ROT
-		ring.Color = startColor:Lerp(endColor, progress)
-		ring.Transparency = 0.55 - progress * 0.35
+		local pulse = 0.28 * math.sin(elapsed * (7 + progress * 10))
+		local radius = 2.3 + progress * 1.9 + pulse
+		local tint = startColor:Lerp(endColor, progress)
+		local floorPos = root.Position - Vector3.new(0, 2.42, 0)
+
+		aura.Size = Vector3.new(radius * 2, 0.12, radius * 2)
+		aura.CFrame = CFrame.new(floorPos)
+		aura.Color = tint
+		aura.Transparency = 0.84 - progress * 0.24
+
+		for i, seg in ipairs(arcs) do
+			if seg.Parent then
+				local a = elapsed * (3.6 + progress * 4.2) + (i / 6) * math.pi * 2
+				local pt =
+					Vector3.new(floorPos.X + math.cos(a) * radius, floorPos.Y + 0.08, floorPos.Z + math.sin(a) * radius)
+				local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+				seg.Size = Vector3.new(0.28 + progress * 0.16, 0.16 + progress * 0.08, radius * 0.88)
+				seg.CFrame = CFrame.lookAt(pt, pt + tangent)
+				seg.Color = tint
+				seg.Transparency = 0.5 - progress * 0.34
+			end
+		end
 		if orb and orb.Parent then
 			local dir = flatUnit(root.CFrame.LookVector)
 			local s = 0.8 + progress * 2.0 + math.sin(elapsed * 18) * 0.18
@@ -402,35 +687,22 @@ function Effects.stopCharge()
 		chargeConn:Disconnect()
 		chargeConn = nil
 	end
-	if chargeRing then
-		chargeRing:Destroy()
-		chargeRing = nil
+	if chargeArcs then
+		for _, seg in ipairs(chargeArcs) do
+			if seg.Parent then
+				seg:Destroy()
+			end
+		end
+		chargeArcs = nil
+	end
+	if chargeAura then
+		chargeAura:Destroy()
+		chargeAura = nil
 	end
 	if chargeOrb then
 		chargeOrb:Destroy()
 		chargeOrb = nil
 	end
-end
-
--- Spawns a smooth tapered ellipsoid part (zero boxy edges) for razor slashes and spear tips.
-local function smoothPart(size: Vector3, cframe: CFrame, color: Color3, transparency: number): Part
-	local part = Instance.new("Part")
-	part.Shape = Enum.PartType.Block
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = color
-	part.Transparency = transparency
-	part.Size = size
-	part.CFrame = cframe
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = part
-	part.Parent = workspace
-	return part
 end
 
 type CrescentArcSpec = {
@@ -509,55 +781,71 @@ local function spawnCrescentArc(spec: CrescentArcSpec)
 	end)
 end
 
--- Tank heavy: greatsword seismic ground slam (double shockwaves + smash pillar + rock sparks).
+-- Tank heavy: greatsword seismic ground slam (double hollow shockwaves + ForceField dome +
+-- smooth smash pillar + radial seismic streaks).
 local function tankHeavyVfx(_root: BasePart, origin: Vector3, dir: Vector3)
 	local impact = origin + dir * Config.TANK_HEAVY_OFFSET
-	local ground = Vector3.new(impact.X, 0.18, impact.Z)
-	local diam = Config.TANK_HEAVY_RADIUS * 2
+	local ground = Vector3.new(impact.X, 0.24, impact.Z)
+	local r = Config.TANK_HEAVY_RADIUS
 
-	spawnTweenedPart({
-		size = Vector3.new(0.45, 4, 4),
-		cframe = CFrame.new(ground) * DISC_ROT,
+	smoothHollowRing({
+		position = ground,
+		startRadius = 1.8,
+		endRadius = r,
 		color = Color3.fromRGB(255, 195, 70),
-		shape = Enum.PartType.Cylinder,
-		transparency = 0.18,
-		duration = 0.36,
-		goal = { Size = Vector3.new(0.18, diam, diam), Transparency = 1 },
+		duration = 0.38,
+		thickness = 0.65,
+		segCount = 14,
+	})
+	smoothHollowRing({
+		position = ground + Vector3.new(0, 0.08, 0),
+		startRadius = 1.4,
+		endRadius = r * 0.72,
+		color = Color3.fromRGB(115, 195, 255),
+		duration = 0.3,
+		thickness = 0.48,
+		segCount = 12,
 	})
 
 	spawnTweenedPart({
-		size = Vector3.new(0.32, 3, 3),
-		cframe = CFrame.new(ground + Vector3.new(0, 0.08, 0)) * DISC_ROT,
-		color = Color3.fromRGB(115, 195, 255),
-		shape = Enum.PartType.Cylinder,
+		size = Vector3.one * 3.0,
+		cframe = CFrame.new(ground + Vector3.new(0, 0.8, 0)),
+		color = Color3.fromRGB(255, 205, 95),
+		shape = Enum.PartType.Ball,
+		material = Enum.Material.ForceField,
+		transparency = 0.24,
+		duration = 0.34,
+		goal = { Size = Vector3.one * (r * 1.55), Transparency = 1 },
+	})
+
+	spawnTweenedPart({
+		size = Vector3.new(2.8, 6.2, 2.8),
+		cframe = CFrame.new(ground + Vector3.new(0, 2.8, 0)),
+		color = Color3.fromRGB(255, 238, 175),
+		smooth = true,
 		transparency = 0.22,
 		duration = 0.28,
-		goal = { Size = Vector3.new(0.14, diam * 0.72, diam * 0.72), Transparency = 1 },
+		goal = { Size = Vector3.new(0.35, 9.6, 0.35), Transparency = 1 },
 	})
 
-	spawnTweenedPart({
-		size = Vector3.new(6.5, 3.2, 3.2),
-		cframe = CFrame.new(ground + Vector3.new(0, 3.2, 0)) * DISC_ROT,
-		color = Color3.fromRGB(255, 235, 165),
-		shape = Enum.PartType.Cylinder,
-		transparency = 0.25,
-		duration = 0.26,
-		goal = { Size = Vector3.new(9.5, 0.4, 0.4), Transparency = 1 },
-	})
-
-	-- Radial seismic sparks flying outward from the greatsword slam point.
+	-- Radial smooth seismic sparks flying outward from the greatsword slam point.
 	for i = 1, 10 do
 		local angle = (i / 10) * math.pi * 2 + math.random() * 0.25
 		local outDir = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local dest = ground + outDir * (Config.TANK_HEAVY_RADIUS * 0.88) + Vector3.new(0, 1.8 + math.random() * 1.4, 0)
+		local startP = ground + outDir * 1.8 + Vector3.new(0, 0.45, 0)
+		local dest = ground + outDir * (r * 0.88) + Vector3.new(0, 1.8 + math.random() * 1.4, 0)
 		spawnTweenedPart({
-			size = Vector3.one * 0.85,
-			cframe = CFrame.new(ground + outDir * 2 + Vector3.new(0, 0.5, 0)),
+			size = Vector3.new(0.45, 0.45, 1.4),
+			cframe = CFrame.lookAt(startP, dest),
 			color = if i % 2 == 0 then Color3.fromRGB(255, 200, 80) else Color3.fromRGB(140, 205, 255),
-			shape = Enum.PartType.Ball,
+			smooth = true,
 			transparency = 0.15,
 			duration = 0.32,
-			goal = { Position = dest, Size = Vector3.one * 0.15, Transparency = 1 },
+			goal = {
+				CFrame = CFrame.lookAt(dest, dest + outDir),
+				Size = Vector3.new(0.12, 0.12, 0.4),
+				Transparency = 1,
+			},
 		})
 	end
 end
@@ -606,18 +894,17 @@ local function supportHeavyVfx(_root: BasePart, origin: Vector3, dir: Vector3)
 	})
 end
 
--- Default heavy: classic curved golden horizontal crescent cleave + ground shock ring.
+-- Default heavy: classic curved golden horizontal crescent cleave + hollow ground shock ring.
 local function defaultHeavyVfx(_root: BasePart, origin: Vector3, dir: Vector3)
-	local ringDiameter = Config.HEAVY_ATTACK_RANGE * 1.65
 	local groundPos = origin - Vector3.new(0, 2.2, 0)
-	spawnTweenedPart({
-		size = Vector3.new(0.32, 5, 5),
-		cframe = CFrame.new(groundPos) * DISC_ROT,
-		color = Color3.fromRGB(255, 115, 45),
-		shape = Enum.PartType.Cylinder,
-		transparency = 0.22,
+	smoothHollowRing({
+		position = groundPos,
+		startRadius = 2.2,
+		endRadius = Config.HEAVY_ATTACK_RANGE * 0.84,
+		color = Color3.fromRGB(255, 130, 52),
 		duration = 0.28,
-		goal = { Size = Vector3.new(0.22, ringDiameter, ringDiameter), Transparency = 1 },
+		thickness = 0.48,
+		segCount = 12,
 	})
 
 	spawnCrescentArc({
@@ -762,18 +1049,15 @@ function Effects.stinger(root: BasePart, direction: Vector3, isLocal: boolean?)
 				spawnCharacterEcho(character, tint, 0.52, 0.28)
 			end
 			-- Faint ground footprint / skid streak left behind the lunge.
-			local skid = smoothPart(
-				Vector3.new(0.85, 0.06, 2.8),
-				CFrame.lookAt(curPos - Vector3.new(0, 2.45, 0), curPos - Vector3.new(0, 2.45, 0) + aimDir),
-				tint,
-				0.55
-			)
-			TweenService:Create(
-				skid,
-				TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Size = Vector3.new(0.3, 0.04, 3.6), Transparency = 1 }
-			):Play()
-			Debris:AddItem(skid, 0.36)
+			spawnTweenedPart({
+				size = Vector3.new(0.85, 0.06, 2.8),
+				cframe = CFrame.lookAt(curPos - Vector3.new(0, 2.45, 0), curPos - Vector3.new(0, 2.45, 0) + aimDir),
+				color = tint,
+				smooth = true,
+				transparency = 0.55,
+				duration = 0.32,
+				goal = { Size = Vector3.new(0.3, 0.04, 3.6), Transparency = 1 },
+			})
 		end
 	end)
 
@@ -784,46 +1068,62 @@ function Effects.stinger(root: BasePart, direction: Vector3, isLocal: boolean?)
 	end
 end
 
--- DMC-style Over Drive channeling aura: sleek converging energy rings around the swordsman.
+-- DMC-style Over Drive channeling aura: sleek converging counter-rotating curved energy arcs
+-- around the swordsman (zero solid neon discs).
 function Effects.playOverDriveCharge(root: BasePart, duration: number)
 	local startedAt = os.clock()
 	local dur = math.max(duration, 0.1)
-	local ring = ghost(
-		Vector3.new(0.2, 6, 6),
-		CFrame.new(root.Position - Vector3.new(0, 2.45, 0)) * DISC_ROT,
-		Color3.fromRGB(215, 65, 255),
-		Enum.PartType.Cylinder
-	)
-	ring.Transparency = 0.48
+	local model = Instance.new("Model")
+	model.Name = "OverDriveChargeAura"
+	model.Parent = workspace
 
-	local innerRing = ghost(
-		Vector3.new(0.16, 3.5, 3.5),
-		CFrame.new(root.Position - Vector3.new(0, 2.4, 0)) * DISC_ROT,
-		Color3.fromRGB(255, 195, 255),
-		Enum.PartType.Cylinder
-	)
-	innerRing.Transparency = 0.35
+	local outerArcs: { Part } = {}
+	local innerArcs: { Part } = {}
+	for _ = 1, 4 do
+		local o =
+			smoothPart(Vector3.new(0.34, 0.18, 2.2), CFrame.new(root.Position), Color3.fromRGB(215, 65, 255), 0.38)
+		o.Parent = model
+		table.insert(outerArcs, o)
+		local n =
+			smoothPart(Vector3.new(0.24, 0.14, 1.4), CFrame.new(root.Position), Color3.fromRGB(255, 195, 255), 0.28)
+		n.Parent = model
+		table.insert(innerArcs, n)
+	end
 
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
-		if elapsed >= dur or not root.Parent or not ring.Parent then
+		if elapsed >= dur or not root.Parent or not model.Parent then
 			conn:Disconnect()
-			ring:Destroy()
-			innerRing:Destroy()
+			model:Destroy()
 			return
 		end
 		local p = math.clamp(elapsed / dur, 0, 1)
-		local diam = 7.5 - p * 3.2 + math.sin(elapsed * 28) * 0.65
-		ring.Size = Vector3.new(0.18, diam, diam)
-		ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.45, 0)) * DISC_ROT
-		ring.Color = Color3.fromRGB(255, math.round(65 + p * 85), math.round(245 - p * 165))
-		ring.Transparency = 0.52 - p * 0.28
+		local floorY = root.Position.Y - 2.4
+		local outerR = 3.8 - p * 1.6 + math.sin(elapsed * 26) * 0.28
+		local innerR = 1.3 + p * 1.8 + math.cos(elapsed * 30) * 0.18
+		local outerCol = Color3.fromRGB(255, math.round(65 + p * 85), math.round(245 - p * 165))
+		for i = 1, 4 do
+			local oa = elapsed * (5.2 + p * 4.5) + (i - 1) * (math.pi * 0.5)
+			local opt =
+				Vector3.new(root.Position.X + math.cos(oa) * outerR, floorY, root.Position.Z + math.sin(oa) * outerR)
+			local otan = Vector3.new(-math.sin(oa), 0, math.cos(oa))
+			outerArcs[i].Size = Vector3.new(0.32, 0.18, outerR * 1.05)
+			outerArcs[i].CFrame = CFrame.lookAt(opt, opt + otan)
+			outerArcs[i].Color = outerCol
+			outerArcs[i].Transparency = 0.48 - p * 0.28
 
-		local innerDiam = 2.6 + p * 3.6 + math.cos(elapsed * 32) * 0.35
-		innerRing.Size = Vector3.new(0.14, innerDiam, innerDiam)
-		innerRing.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.4, 0)) * DISC_ROT
-		innerRing.Transparency = 0.45 - p * 0.25
+			local ia = -elapsed * (6.8 + p * 5.0) + (i - 1) * (math.pi * 0.5) + math.pi * 0.25
+			local ipt = Vector3.new(
+				root.Position.X + math.cos(ia) * innerR,
+				floorY + 0.08,
+				root.Position.Z + math.sin(ia) * innerR
+			)
+			local itan = Vector3.new(-math.sin(ia), 0, math.cos(ia))
+			innerArcs[i].Size = Vector3.new(0.24, 0.14, innerR * 0.95)
+			innerArcs[i].CFrame = CFrame.lookAt(ipt, ipt + itan)
+			innerArcs[i].Transparency = 0.42 - p * 0.24
+		end
 	end)
 end
 
@@ -1001,17 +1301,29 @@ local function rootOfPlayer(target: any): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
--- A flat disc on the floor growing from nothing to `radius` and fading: the shape every area
--- ability here is read by.
+-- A silky hollow expanding ring on the floor plus subtle ForceField pulse: reads area abilities
+-- crisply without ever drawing a flat solid neon pancake.
 local function floorRing(position: Vector3, radius: number, color: Color3, seconds: number)
-	spawnTweenedPart({
-		size = Vector3.new(0.2, 2, 2),
-		cframe = CFrame.new(position.X, 0.15, position.Z) * DISC_ROT,
+	local ground = Vector3.new(position.X, 0.22, position.Z)
+	smoothHollowRing({
+		position = ground,
+		startRadius = math.min(1.4, radius * 0.2),
+		endRadius = radius,
 		color = color,
-		shape = Enum.PartType.Cylinder,
-		transparency = 0.35,
 		duration = seconds,
-		goal = { Size = Vector3.new(0.2, radius * 2, radius * 2), Transparency = 1 },
+		thickness = 0.46,
+		segCount = 14,
+	})
+
+	spawnTweenedPart({
+		size = Vector3.new(2.2, 0.14, 2.2),
+		cframe = CFrame.new(ground),
+		color = color,
+		smooth = true,
+		material = Enum.Material.ForceField,
+		transparency = 0.62,
+		duration = seconds,
+		goal = { Size = Vector3.new(radius * 2, 0.1, radius * 2), Transparency = 1 },
 		lifetime = seconds + 0.05,
 	})
 end
@@ -1118,14 +1430,10 @@ local function boomerangVfx(caster: any, startPos: Vector3, apexPos: Vector3)
 	bladeA.Parent = model
 	local bladeB = smoothPart(Vector3.new(4.4, 0.2, 0.38), CFrame.new(startPos), Color3.fromRGB(255, 195, 225), 0.08)
 	bladeB.Parent = model
-	local ring = ghost(
-		Vector3.new(0.14, 5.2, 5.2),
-		CFrame.new(startPos) * DISC_ROT,
-		Color3.fromRGB(255, 70, 125),
-		Enum.PartType.Cylinder
-	)
-	ring.Transparency = 0.45
-	ring.Parent = model
+	local arcA = smoothPart(Vector3.new(0.36, 0.16, 3.2), CFrame.new(startPos), Color3.fromRGB(255, 75, 130), 0.26)
+	arcA.Parent = model
+	local arcB = smoothPart(Vector3.new(0.36, 0.16, 3.2), CFrame.new(startPos), Color3.fromRGB(255, 175, 220), 0.26)
+	arcB.Parent = model
 
 	local att0 = Instance.new("Attachment")
 	att0.Position = Vector3.new(-1.8, 0, 0)
@@ -1163,7 +1471,8 @@ local function boomerangVfx(caster: any, startPos: Vector3, apexPos: Vector3)
 			trail.Enabled = false
 			bladeA.Transparency = 1
 			bladeB.Transparency = 1
-			ring.Transparency = 1
+			arcA.Transparency = 1
+			arcB.Transparency = 1
 			Debris:AddItem(model, 0.24)
 			return
 		end
@@ -1171,16 +1480,17 @@ local function boomerangVfx(caster: any, startPos: Vector3, apexPos: Vector3)
 		local livePos = if casterRoot then Vector3.new(casterRoot.Position.X, 2.4, casterRoot.Position.Z) else startPos
 		local pos = Classes.boomerangPosition(startPos, apexPos, livePos, progress)
 		local spinAngle = elapsed * 26
-		hub.CFrame = CFrame.new(pos) * CFrame.Angles(0, spinAngle, 0)
-		bladeA.CFrame = CFrame.new(pos) * CFrame.Angles(0, spinAngle, 0)
-		bladeB.CFrame = CFrame.new(pos) * CFrame.Angles(0, spinAngle, 0)
-		ring.CFrame = CFrame.new(pos) * CFrame.Angles(0, spinAngle, math.rad(90))
+		local spinCf = CFrame.new(pos) * CFrame.Angles(0, spinAngle, 0)
+		hub.CFrame = spinCf
+		bladeA.CFrame = spinCf
+		bladeB.CFrame = spinCf
+		arcA.CFrame = spinCf * CFrame.new(2.35, 0, 0)
+		arcB.CFrame = spinCf * CFrame.new(-2.35, 0, 0)
 	end)
 end
 
 type ActiveHealZone = {
-	disc: Part,
-	rim: Part,
+	model: Model,
 	conn: RBXScriptConnection,
 }
 local activeHealZones: { ActiveHealZone } = {}
@@ -1188,36 +1498,39 @@ local activeHealZones: { ActiveHealZone } = {}
 local function clearHealZones()
 	for _, zone in ipairs(activeHealZones) do
 		zone.conn:Disconnect()
-		if zone.disc.Parent then
-			zone.disc:Destroy()
-		end
-		if zone.rim.Parent then
-			zone.rim:Destroy()
+		if zone.model.Parent then
+			zone.model:Destroy()
 		end
 	end
 	table.clear(activeHealZones)
 end
 
--- Support persistent 10 s Healing Zone: glowing emerald ground circle + rising heal orbs.
+-- Support persistent 10 s Healing Zone: soft ForceField emerald floor veil + smooth orbiting
+-- curved perimeter arcs + gently rising healing motes (zero flat solid neon pancake).
 local function healZoneVfx(position: Vector3, radius: number, seconds: number)
 	floorRing(position, radius, Color3.fromRGB(85, 245, 145), 0.45)
 
-	local disc = ghost(
-		Vector3.new(0.14, radius * 2, radius * 2),
-		CFrame.new(position.X, 0.1, position.Z) * DISC_ROT,
-		Color3.fromRGB(70, 235, 130),
-		Enum.PartType.Cylinder
-	)
-	disc.Transparency = 0.72
+	local model = Instance.new("Model")
+	model.Name = "SupportHealZone"
+	model.Parent = workspace
 
-	local rim = ghost(
-		Vector3.new(0.24, radius * 2 + 0.5, radius * 2 + 0.5),
-		CFrame.new(position.X, 0.14, position.Z) * DISC_ROT,
-		Color3.fromRGB(145, 255, 185),
-		Enum.PartType.Cylinder
+	local veil = smoothPart(
+		Vector3.new(radius * 2, 0.14, radius * 2),
+		CFrame.new(position.X, 0.14, position.Z),
+		Color3.fromRGB(70, 235, 135),
+		0.76
 	)
-	rim.Material = Enum.Material.ForceField
-	rim.Transparency = 0.2
+	veil.Material = Enum.Material.ForceField
+	veil.Parent = model
+
+	local arcCount = 12
+	local rimArcs: { Part } = {}
+	for i = 1, arcCount do
+		local col = if i % 2 == 0 then Color3.fromRGB(155, 255, 195) else Color3.fromRGB(80, 245, 145)
+		local seg = smoothPart(Vector3.new(0.38, 0.18, 2.2), CFrame.new(position.X, 0.22, position.Z), col, 0.28)
+		seg.Parent = model
+		table.insert(rimArcs, seg)
+	end
 
 	local startedAt = os.clock()
 	local lastParticleAt = -1
@@ -1225,26 +1538,36 @@ local function healZoneVfx(position: Vector3, radius: number, seconds: number)
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
-		if elapsed >= seconds or not disc.Parent then
+		if elapsed >= seconds or not model.Parent then
 			conn:Disconnect()
 			local idx = table.find(activeHealZones, entry)
 			if idx then
 				table.remove(activeHealZones, idx)
 			end
-			if disc.Parent then
-				TweenService:Create(disc, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			for _, p in ipairs(model:GetChildren()) do
+				if p:IsA("BasePart") then
+					TweenService:Create(p, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+				end
 			end
-			if rim.Parent then
-				TweenService:Create(rim, TweenInfo.new(0.35), { Transparency = 1 }):Play()
-			end
-			Debris:AddItem(disc, 0.4)
-			Debris:AddItem(rim, 0.4)
+			Debris:AddItem(model, 0.4)
 			return
 		end
-		local pulse = 0.5 + 0.5 * math.sin(elapsed * 5.5)
-		disc.Transparency = 0.68 + 0.12 * pulse
-		local diam = radius * 2 + math.sin(elapsed * 4.5) * 0.35
-		rim.Size = Vector3.new(0.24, diam, diam)
+		local pulse = 0.5 + 0.5 * math.sin(elapsed * 5.2)
+		veil.Transparency = 0.72 + 0.12 * pulse
+		local rimLen = (2 * math.pi * radius) / arcCount * 1.18
+		for i, seg in ipairs(rimArcs) do
+			local a = elapsed * 0.65 + (i / arcCount) * math.pi * 2
+			local rWobble = radius + math.sin(elapsed * 4.2 + i) * 0.18
+			local pt = Vector3.new(
+				position.X + math.cos(a) * rWobble,
+				0.22 + math.sin(elapsed * 3 + i) * 0.05,
+				position.Z + math.sin(a) * rWobble
+			)
+			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+			seg.Size = Vector3.new(0.38, 0.18, rimLen)
+			seg.CFrame = CFrame.lookAt(pt, pt + tangent)
+			seg.Transparency = 0.24 + 0.16 * math.sin(elapsed * 5 + i)
+		end
 
 		if elapsed - lastParticleAt >= 0.22 then
 			lastParticleAt = elapsed
@@ -1267,7 +1590,7 @@ local function healZoneVfx(position: Vector3, radius: number, seconds: number)
 			})
 		end
 	end)
-	entry = { disc = disc, rim = rim, conn = conn }
+	entry = { model = model, conn = conn }
 	table.insert(activeHealZones, entry)
 end
 

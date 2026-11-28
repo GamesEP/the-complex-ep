@@ -22,6 +22,7 @@ local PARTS = {
 	"Difficulty",
 	"Drops",
 	"Enemies",
+	"EnemyAttacks",
 	"Environments",
 	"Flags",
 	"Floors",

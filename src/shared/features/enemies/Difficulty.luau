@@ -92,6 +92,74 @@ function Difficulty.scaleWave(wave: { [string]: number }, diffId: any, playerCou
 	return out
 end
 
+local ATTACK_DAMAGE_FIELDS = {
+	"damage",
+	"impactDamage",
+	"tickDamage",
+	"enemyDamage",
+}
+
+local ATTACK_SPEED_FIELDS = {
+	"speed",
+	"projectileSpeed",
+}
+
+local function scaleDamage(value: number, mult: number): number
+	return math.max(1, math.round(value * mult * 10) / 10)
+end
+
+-- Returns a deep-scaled copy of a `ResolvedEnemySpec` (produced by `EnemySpecs.resolveRaw`),
+-- scaling base health, passive/grab damage, movement speed, and every phase's attack damage &
+-- speed uniformly for `diffId` and `playerCount`.
+function Difficulty.scaleResolvedSpec(resolved: { [string]: any }, diffId: any, playerCount: number?): { [string]: any }
+	local diff = Difficulty.get(diffId)
+	local scaled = table.clone(resolved)
+	if type(scaled.health) == "number" then
+		local coopHp = if scaled.isBoss == true then Difficulty.coopBossHealthMultiplier(playerCount) else 1.0
+		scaled.health = math.max(1, math.round(scaled.health * diff.healthMultiplier * coopHp))
+	end
+	if type(scaled.speed) == "number" then
+		scaled.speed = scaled.speed * diff.speedMultiplier
+	end
+	if type(scaled.grabDamagePerSecond) == "number" and scaled.grabDamagePerSecond > 0 then
+		scaled.grabDamagePerSecond = scaleDamage(scaled.grabDamagePerSecond, diff.damageMultiplier)
+	end
+	if type(scaled.passiveContactDamage) == "number" and scaled.passiveContactDamage > 0 then
+		scaled.passiveContactDamage = scaleDamage(scaled.passiveContactDamage, diff.damageMultiplier)
+	end
+
+	local scaledPhases = {}
+	for i, phase in ipairs(resolved.phases or {}) do
+		local nextPhase = table.clone(phase)
+		if type(nextPhase.speed) == "number" then
+			nextPhase.speed = nextPhase.speed * diff.speedMultiplier
+		end
+		local nextAttacks = {}
+		local nextById: { [string]: any } = {}
+		for _, atk in ipairs(phase.attacks or {}) do
+			local nextAtk = table.clone(atk)
+			nextAtk.params = if atk.params then table.clone(atk.params) else {}
+			for _, key in ipairs(ATTACK_DAMAGE_FIELDS) do
+				if type(nextAtk[key]) == "number" and nextAtk[key] > 0 then
+					nextAtk[key] = scaleDamage(nextAtk[key], diff.damageMultiplier)
+				end
+			end
+			for _, key in ipairs(ATTACK_SPEED_FIELDS) do
+				if type(nextAtk[key]) == "number" and nextAtk[key] > 0 then
+					nextAtk[key] = nextAtk[key] * diff.speedMultiplier
+				end
+			end
+			table.insert(nextAttacks, nextAtk)
+			nextById[nextAtk.id] = nextAtk
+		end
+		nextPhase.attacks = nextAttacks
+		nextPhase.attacksById = nextById
+		scaledPhases[i] = nextPhase
+	end
+	scaled.phases = scaledPhases
+	return scaled
+end
+
 -- Returns a shallow-cloned enemy spec with health, movement/charge speeds, and all damage fields
 -- calibrated for `diffId` and `playerCount` (boss HP scales for 1-4 player co-op).
 function Difficulty.scaleSpec(spec: { [string]: any }, diffId: any, playerCount: number?): { [string]: any }

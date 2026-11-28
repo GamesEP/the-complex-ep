@@ -12,11 +12,15 @@ sequential milestones, divided into small, independently verifiable tasks for th
    remaining **2 enemy types** (completing all 6), **5 floors × 5 randomized rooms**, Bosses **My**,
    **Gon**, and 2-phase **OhMyGon**, plus **1–4 player Co-op** (isolated Hub, Open/Private Parties,
    reserved private Run servers, and Downed / 5 s Ally Revive).
-3. **Phase 3 — Almost Ready-to-Publish (`RP-01`–`RP-21`):** Add **permanent meta-progression &
+3. **Phase 3 — Almost Ready-to-Publish (`RP-01`–`RP-24`):** Add **permanent meta-progression &
    DataStore persistence** (permanent currency, Skill Tree, unlockable abilities, run perks), full
    asset upload & audio/UX polish, settings, exploit/memory/FPS hardening, and staging deployment
    readiness — **explicitly excluding monetization, Robux dev products/passes, and cosmetics** for
-   now, while leaving clean hook points for them.
+   now, while leaving clean hook points for them. It closes with the Run place publish pipeline,
+   localization, and analytics (`RP-22`–`RP-24`).
+
+Structural clean-up that is not a feature — module splits, quality gates, dead code — is tracked
+separately in [`plans/structure-hardening.md`](structure-hardening.md).
 
 ---
 
@@ -838,7 +842,8 @@ monetization pass.
     gated behavior within `FLAG_REFRESH_SECONDS` (60 s) without republishing.
 
 - [ ] **RP-20 · Live Staging publish & end-to-end multi-device smoke test**
-  - **Area:** Ops / QA · **Depends on:** `RP-17`, `RP-18`, `RP-19`
+  - **Area:** Ops / QA · **Depends on:** `RP-17`, `RP-18`, `RP-19`, `RP-22` (the real
+    `ReserveServer` teleport below needs the Run place published)
   - **Work:** Publish the release candidate to the `staging` universe and run a real multi-device
     playtest (PC + real mobile phone + console/gamepad): Hub isolation → Party invite → real
     `ReserveServer` teleport → full 5-floor co-op run → Downed & Ally Revive → OhMyGon victory →
@@ -859,6 +864,58 @@ monetization pass.
   - **Verify:** Reviewed by team; Phase 3 build is 100% shippable as a non-monetized public beta /
     release candidate, and Phase 4 can plug in without refactoring core systems.
 
+### 3F. Run Place Publishing, Localization & Analytics
+
+- [ ] **RP-22 · Publish the Run place from CI (`publish.yml`, `Makefile`, `make.ps1`)**
+  - **Area:** Ops / CI · **Depends on:** `RP-18`
+  - **Work:** `RunTeleport.isMultiPlaceLive()` only reserves a private server when `RUN_PLACE_ID`
+    is registered **and differs from the Hub's place id** — otherwise a published server falls back
+    to the single-server Studio path and the whole Hub server becomes the run. Today
+    `.github/workflows/publish.yml` uploads `default.project.json` to one place
+    (`vars.ROBLOX_PLACE_ID`), so the Run place never receives a build. Create the Run place in both
+    universes, add a `ROBLOX_RUN_PLACE_ID` variable to the `staging` and `main` GitHub environments
+    (and to the deployment-configuration check), and publish the **same stamped build** to both
+    places in one job — the server mode is resolved at runtime (`RunTeleport.currentServerMode`), so
+    one project file serves both. Publish the Run place first and fail the job if either upload
+    fails: a Hub that teleports into a Run place one commit behind is the failure to avoid. Mirror
+    the second place in `make upload` and `.\make.ps1 upload`, and document the setup in
+    `docs/environments.md` and `docs/hub-and-party.md`.
+  - **Verify:** A push to `staging` publishes both places; a Hub server and a Run server report the
+    same build stamp in `make logs`; a 2-player party launched from the staging Hub lands alone in
+    a reserved Run server.
+
+- [ ] **RP-23 · Localization (design lock, string table & translated builds)**
+  - **Area:** Design / UI · **Depends on:** `RP-13`
+  - **Work:** Localization is not in `plans/gdd/` yet — lock it there first (`technical.md` and
+    `ui.md`): the source language, the launch languages, and whether enemy, boss and ability names
+    are translated or kept as proper names. Then move every player-facing string out of the code:
+    today they are Spanish literals in React components (`ClassSelect`, `WipeReviveModal`,
+    `RunResult`, `HubPartyUi`, `CombatHud`), in `Config` (ability, enemy, difficulty and upgrade
+    card copy), and in sentences the **server** composes and pushes to a client (e.g. the
+    `Teletransporte fallido: …` notice wired in `Bootstrap.server.luau`). Introduce one string table
+    keyed by stable ids with a single lookup in the UI kit; have the server send a code plus
+    arguments instead of a finished sentence; and add an offline suite that fails on a string
+    literal in a `Text` prop and on a key missing from any launch language. Re-run the phone layout
+    checks with the longest translation of each label, since `VS-09` tuned wrapping for Spanish.
+  - **Verify:** `make check` passes with the new suite; switching the Studio locale changes every
+    screen with zero untranslated strings and zero clipped labels at 667×375.
+
+- [ ] **RP-24 · Analytics & funnel instrumentation**
+  - **Area:** Ops / Analytics · **Depends on:** `RP-05`, `RP-18`
+  - **Work:** Analytics is not in `plans/gdd/` yet — lock the questions first (in
+    `progression.md`, next to what brings a player back): where players leave the
+    Hub → party → run start → floor → boss → victory funnel, which enemy and room kill them, which
+    1-of-3 cards are picked or skipped, and how the permanent currency is earned and spent.
+    `LogSink` answers "what broke"; nothing answers "what players do". Add a server feature that
+    takes those moments as dependencies from the bootstrap (no feature requires it by path) and
+    reports them through Roblox's analytics events, name it so it does not shadow the engine's
+    `AnalyticsService`, and keep event names and funnel steps in `Config` so the dashboard and the
+    code cannot disagree. Analytics are universe-scoped like DataStores, so staging data never
+    pollutes production; put the feature behind a flag (`RP-19`) so it can be switched off without
+    a publish. Add `docs/analytics.md` and its row in `docs/README.md`.
+  - **Verify:** A full staging run produces every funnel step once, in order, on the Creator Hub
+    analytics dashboard; the pure event-mapping rules pass `selfTest`; `make check` passes.
+
 ---
 
 ## Summary of Milestone Exit Gates
@@ -867,4 +924,4 @@ monetization pass.
 |---|---|---|
 | **1. Polished Vertical Slice** | 25 (`VS-01`–`VS-25`) | 1 complete floor (5 fixed rooms + zero-pause 1-of-3 upgrades + Boss Oh + `RunResult` + Retry) verified on PC, mobile, and gamepad with uploaded `.ogg` audio, polished class VFX, and ≥30 FPS mobile / ≥60 FPS PC. |
 | **2. Polished Horizontal Slice** | 32 (`HS-01`–`HS-32`) | Full 5 floors × 5 randomized rooms (~15–20 min), all 6 enemy types, all 4 bosses (Oh, My, Gon, 2-phase OhMyGon), and 1–4 player Co-op (isolated Hub, Open/Private Parties, reserved private Run servers, 5 s Ally Revive). |
-| **3. Almost Ready-to-Publish** | 21 (`RP-01`–`RP-21`) | Permanent currency, Skill Tree, unlockable abilities, Run Perks, resilient DataStore persistence, Settings, dynamic PC/Gamepad/Touch prompts, exploit/leak/FPS sign-off, live Staging smoke test, and zero monetization/dev items (with clean Phase 4 hook points). |
+| **3. Almost Ready-to-Publish** | 24 (`RP-01`–`RP-24`) | Permanent currency, Skill Tree, unlockable abilities, Run Perks, resilient DataStore persistence, Settings, dynamic PC/Gamepad/Touch prompts, exploit/leak/FPS sign-off, live Staging smoke test, and zero monetization/dev items (with clean Phase 4 hook points) — plus both places published from CI, localized strings, and funnel analytics. |

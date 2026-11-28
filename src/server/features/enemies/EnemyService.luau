@@ -307,14 +307,18 @@ local function moveEnemy(enemy: Enemy, nextCFrame: CFrame)
 	end
 end
 
-local function syncPhase(enemy: Enemy, t: number)
-	enemy.model:SetAttribute("Phase", enemy.state.phase)
-	enemy.model:SetAttribute("PhaseStartedAt", t)
-	enemy.model:SetAttribute("PhaseDuration", math.max((enemy.state.endsAt or 0) - t, 0))
-end
-
 local function activePhaseSpec(enemy: Enemy): EnemySpecs.ResolvedPhaseSpec
 	return enemy.spec.phases[enemy.state.bossPhase] or enemy.spec.phases[1]
+end
+
+local function syncPhase(enemy: Enemy, t: number)
+	local state = enemy.state
+	local activeAtk = if state.activeAttackId then activePhaseSpec(enemy).attacksById[state.activeAttackId] else nil
+	enemy.model:SetAttribute("Phase", state.phase)
+	enemy.model:SetAttribute("PhaseStartedAt", t)
+	enemy.model:SetAttribute("PhaseDuration", math.max((state.endsAt or 0) - t, 0))
+	enemy.model:SetAttribute("AttackId", state.activeAttackId)
+	enemy.model:SetAttribute("AttackPose", EnemySpecs.attackPoseForStage(activeAtk, state.stage))
 end
 
 local function resetBrainPreservingPhase(enemy: Enemy, t: number)
@@ -1323,75 +1327,6 @@ local NO_TARGET_CANCEL_PHASES: { [string]: boolean } = {
 	contactActive = true,
 }
 
-local PHASE_TELEGRAPH_COLOR: { [string]: Color3 } = {
-	phantomStep = Color3.fromRGB(70, 235, 255),
-	slamWindup = Color3.fromRGB(255, 165, 55),
-	axeThrowWindup = Color3.fromRGB(255, 165, 55),
-	spin = Color3.fromRGB(255, 85, 120),
-	beamCharge = Color3.fromRGB(90, 225, 255),
-	fuse = Color3.fromRGB(255, 110, 45),
-	-- Red, not the grab's amber: a different tell for a different answer (dash sideways out
-	-- of the line, rather than away).
-	rushWindup = Color3.fromRGB(255, 60, 60),
-	rush = Color3.fromRGB(255, 60, 60),
-	bossConeWindup = Color3.fromRGB(255, 130, 45),
-	bossLeapWindup = Color3.fromRGB(255, 55, 70),
-	bossLeap = Color3.fromRGB(255, 55, 70),
-	bossNovaWindup = Color3.fromRGB(215, 85, 255),
-	areaWindup = Color3.fromRGB(170, 255, 65),
-	contactWindup = Color3.fromRGB(255, 232, 75),
-	contactActive = Color3.fromRGB(55, 240, 255),
-	myDashWindup = Color3.fromRGB(220, 75, 255),
-	myDash = Color3.fromRGB(220, 75, 255),
-	myBladesWindup = Color3.fromRGB(220, 75, 255),
-	mySweepWindup = Color3.fromRGB(75, 240, 255),
-	mySweep = Color3.fromRGB(75, 240, 255),
-	gonRainWindup = Color3.fromRGB(78, 255, 138),
-	gonGravityWindup = Color3.fromRGB(78, 255, 138),
-	gonGravity = Color3.fromRGB(78, 255, 138),
-	gonRingsWindup = Color3.fromRGB(78, 255, 138),
-	bossPhaseShift = Color3.fromRGB(255, 42, 62),
-	windup = Color3.fromRGB(255, 190, 85),
-	lunge = Color3.fromRGB(255, 190, 85),
-}
-
-local GRAB_ALERT_PHASES: { [string]: boolean } = {
-	windup = true,
-	lunge = true,
-	rushWindup = true,
-	rush = true,
-}
-
-local BOSS_ALERT_PHASES: { [string]: boolean } = {
-	bossConeWindup = true,
-	bossLeapWindup = true,
-	bossNovaWindup = true,
-	myDashWindup = true,
-	mySweepWindup = true,
-	gonGravityWindup = true,
-	gonRingsWindup = true,
-}
-
-local PHASE_WINDUP_SFX: { [string]: string } = {
-	bossConeWindup = "enemyGrabberWindup",
-	bossLeapWindup = "enemyGrabberWindup",
-	bossNovaWindup = "playerHeavyCharge",
-	myDashWindup = "enemyGrabberWindup",
-	mySweepWindup = "playerHeavyCharge",
-	gonGravityWindup = "playerHeavyCharge",
-	gonRainWindup = "enemyMeleeWindup",
-	gonRingsWindup = "enemyMeleeWindup",
-	myBladesWindup = "enemyMeleeWindup",
-	slamWindup = "enemyMeleeWindup",
-	axeThrowWindup = "enemyMeleeWindup",
-	rushWindup = "enemyGrabberWindup",
-	spin = "playerSpin",
-	beamCharge = "playerHeavyCharge",
-	fuse = "enemyExploderFuse",
-	areaWindup = "enemyMeleeWindup",
-	contactWindup = "enemyContactSurge",
-}
-
 local function stepNoTarget(enemy: Enemy, grabbedPositions: { Vector3 }, dt: number, t: number)
 	-- Cancel any in-progress windup/spin/beamCharge/evade/lunge/fuse/burst so an ignored
 	-- enemy cannot fire a buffered attack or hover mid-air when all players are grabbed.
@@ -1440,16 +1375,28 @@ local function onPhaseChanged(ctx: StepContext)
 	local state = ctx.state
 	local before = ctx.before
 	local phase = state.phase
+	local stage = state.stage
 	local target = ctx.target
 	local position = ctx.position
 	local t = ctx.t
 	local phaseSpec = ctx.phaseSpec
+	local activeAtk = if state.activeAttackId then phaseSpec.attacksById[state.activeAttackId] else nil
 
-	local isPhantomPrep = state.stage == "windup" and state.activeAttackId == "phantomStep"
-	local isPhantomFinisher = state.stage == "finisherWindup" and state.activeAttackId == "phantomStep"
-	local telegraphColor: Color3? = if isPhantomPrep or isPhantomFinisher
-		then Color3.fromRGB(70, 235, 255)
-		else PHASE_TELEGRAPH_COLOR[phase]
+	-- Telegraph color, overhead alert icon, parry highlight, and windup/active SFX all come
+	-- straight from the active attack's resolved metadata (`Config/EnemyAttacks.luau`).
+	local telegraphColor: Color3? = nil
+	if stage == "bossPhaseShift" then
+		local shiftPhase = enemy.spec.phases[state.pendingBossPhase or (state.bossPhase + 1)]
+		telegraphColor = if shiftPhase then shiftPhase.telegraphColor else Color3.fromRGB(255, 42, 62)
+	elseif activeAtk then
+		if stage == "windup" then
+			telegraphColor = activeAtk.windupColor
+		elseif stage == "active" then
+			telegraphColor = activeAtk.activeColor
+		elseif stage == "finisherWindup" then
+			telegraphColor = activeAtk.finisherColor
+		end
+	end
 	setTelegraph(enemy, telegraphColor ~= nil, telegraphColor)
 	syncPhase(enemy, t)
 
@@ -1459,12 +1406,17 @@ local function onPhaseChanged(ctx: StepContext)
 		enemy.phantomTarget = nil
 	end
 
-	local isPhantomAbility = phase == "phantomStep" or isPhantomPrep or isPhantomFinisher
-	local isGrabAlert = enemy.kind == "grabber" and GRAB_ALERT_PHASES[phase] == true
-	local isBossAlert = enemy.spec.isBoss == true and BOSS_ALERT_PHASES[phase] == true
-	local isAxeAlert = phase == "axeThrowWindup"
-	enemy.model:SetAttribute("ParryTelegraph", isPhantomFinisher)
-	enemy.model:SetAttribute("AlertIcon", isPhantomAbility or isGrabAlert or isBossAlert or isAxeAlert)
+	local parryTelegraph = stage == "finisherWindup"
+		and activeAtk ~= nil
+		and activeAtk.parryTelegraphInFinisher == true
+	local showAlert = activeAtk ~= nil
+		and (
+			(stage == "windup" and activeAtk.alertInWindup)
+			or (stage == "active" and activeAtk.alertInActive)
+			or (stage == "finisherWindup" and activeAtk.alertInFinisher)
+		)
+	enemy.model:SetAttribute("ParryTelegraph", parryTelegraph)
+	enemy.model:SetAttribute("AlertIcon", showAlert)
 	local slamAtk = phaseSpec.attacksById.slam
 	enemy.model:SetAttribute("SlamRadius", if phase == "slamWindup" then ((slamAtk and slamAtk.radius) or 15.5) else nil)
 
@@ -1527,27 +1479,19 @@ local function onPhaseChanged(ctx: StepContext)
 		end
 	end
 
-	if phase == "windup" then
-		if enemy.kind == "grabber" then
-			local grabAtk = phaseSpec.attacksById.grab
-			Remotes.CombatSfx:FireAllClients("enemyGrabberWindup", position)
-			if warnGrab then
-				warnGrab(target.player, state.endsAt + (grabAtk and grabAtk.activeDuration or 0))
-			end
-		elseif isPhantomPrep then
-			Remotes.CombatSfx:FireAllClients("playerHeavyCharge", position)
-		elseif isPhantomFinisher then
-			Remotes.CombatSfx:FireAllClients("enemyMeleeWindup", position)
-			if warnParry then
-				warnParry(target.player, state.endsAt)
-			end
-		else
-			Remotes.CombatSfx:FireAllClients("enemyMeleeWindup", position)
-		end
-	else
-		local sfx = PHASE_WINDUP_SFX[phase]
+	if activeAtk then
+		local sfx: string? = if stage == "windup"
+			then activeAtk.windupSfx
+			elseif stage == "active" then activeAtk.activeSfx
+			elseif stage == "finisherWindup" then activeAtk.finisherSfx
+			else nil
 		if sfx then
 			Remotes.CombatSfx:FireAllClients(sfx, position)
+		end
+		if activeAtk.warnHud == "grab" and stage == "windup" and warnGrab then
+			warnGrab(target.player, state.endsAt + activeAtk.activeDuration)
+		elseif activeAtk.warnHud == "parry" and stage == "finisherWindup" and warnParry then
+			warnParry(target.player, state.endsAt)
 		end
 	end
 end
@@ -3404,6 +3348,8 @@ function EnemyService.stun(enemy: Enemy, duration: number)
 	enemy.model:SetAttribute("Phase", "stunned")
 	enemy.model:SetAttribute("PhaseStartedAt", t)
 	enemy.model:SetAttribute("PhaseDuration", untilAt - t)
+	enemy.model:SetAttribute("AttackId", nil)
+	enemy.model:SetAttribute("AttackPose", nil)
 	setTelegraph(enemy, true, Color3.fromRGB(255, 225, 75))
 end
 

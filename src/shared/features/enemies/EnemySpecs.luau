@@ -12,6 +12,7 @@
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
 local Difficulty = require(script.Parent.Difficulty)
+local EnemyAnim = require(script.Parent.EnemyAnim)
 
 local EnemySpecs = {}
 
@@ -78,6 +79,20 @@ export type ResolvedAttack = {
 	hitstunPolicy: "interrupt" | "delayFuse",
 	immuneInActive: boolean,
 	immuneInFinisher: boolean,
+	windupColor: Color3?,
+	activeColor: Color3?,
+	finisherColor: Color3?,
+	windupSfx: string?,
+	activeSfx: string?,
+	finisherSfx: string?,
+	alertInWindup: boolean,
+	alertInActive: boolean,
+	alertInFinisher: boolean,
+	parryTelegraphInFinisher: boolean,
+	warnHud: ("grab" | "parry")?,
+	windupPose: string?,
+	activePose: string?,
+	finisherPose: string?,
 	damage: number?,
 	impactDamage: number?,
 	tickDamage: number?,
@@ -231,6 +246,20 @@ function EnemySpecs.resolveAttack(entry: AttackEntry, keepAway: number?, catalog
 		hitstunPolicy = merged.hitstunPolicy or "interrupt",
 		immuneInActive = merged.immuneInActive == true,
 		immuneInFinisher = merged.immuneInFinisher == true,
+		windupColor = merged.windupColor,
+		activeColor = merged.activeColor,
+		finisherColor = merged.finisherColor,
+		windupSfx = merged.windupSfx,
+		activeSfx = merged.activeSfx,
+		finisherSfx = merged.finisherSfx,
+		alertInWindup = merged.alertInWindup == true,
+		alertInActive = merged.alertInActive == true,
+		alertInFinisher = merged.alertInFinisher == true,
+		parryTelegraphInFinisher = merged.parryTelegraphInFinisher == true,
+		warnHud = merged.warnHud,
+		windupPose = merged.windupPose,
+		activePose = merged.activePose,
+		finisherPose = merged.finisherPose,
 		damage = merged.damage,
 		impactDamage = merged.impactDamage,
 		tickDamage = merged.tickDamage,
@@ -461,18 +490,48 @@ function EnemySpecs.findAttack(specOrPhase: any, attackId: string): ResolvedAtta
 	return nil
 end
 
+-- Returns the limb pose key for an active attack at `stage` (`windup` / `active` / `finisherWindup`).
+function EnemySpecs.attackPoseForStage(atk: ResolvedAttack?, stage: string): string?
+	if not atk then
+		return nil
+	end
+	if stage == "windup" then
+		return atk.windupPose
+	elseif stage == "active" then
+		return atk.activePose
+	elseif stage == "finisherWindup" then
+		return atk.finisherPose
+	end
+	return nil
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
 
 function EnemySpecs.selfTest()
-	-- 1. Every entry in Config.ENEMY_ATTACKS resolves cleanly.
+	-- 1. Every entry in Config.ENEMY_ATTACKS resolves cleanly and references valid SFX & pose keys.
 	local attackCount = 0
 	for id, def in pairs(Config.ENEMY_ATTACKS) do
 		assert(def.id == id, `Config.ENEMY_ATTACKS["{id}"].id must match its key`)
 		local resolved = EnemySpecs.resolveAttack({ ref = id }, 28)
 		assert(resolved.id == id, `resolved attack id mismatch for "{id}"`)
 		assert(resolved.maxRange > 0, `attack "{id}" must have positive maxRange`)
+		for _, sfxField in ipairs({ "windupSfx", "activeSfx", "finisherSfx" }) do
+			local cue = (resolved :: any)[sfxField]
+			if cue ~= nil then
+				assert(Config.SFX[cue] ~= nil, `attack "{id}".{sfxField} names unknown Config.SFX cue "{cue}"`)
+			end
+		end
+		for _, poseField in ipairs({ "windupPose", "activePose", "finisherPose" }) do
+			local poseKey = (resolved :: any)[poseField]
+			if poseKey ~= nil then
+				assert(
+					EnemyAnim.isValidAttackPose(poseKey),
+					`attack "{id}".{poseField} names unknown EnemyAnim pose "{poseKey}"`
+				)
+			end
+		end
 		attackCount += 1
 	end
 	assert(attackCount >= 21, `expected at least 21 attack templates, got {attackCount}`)

@@ -726,6 +726,101 @@ function EnemyAnim.deathPose(progress: number): (CFrame, LimbPose, number)
 	return rootDelta, limbs, fadeAlpha
 end
 
+-- Data-driven pose registry keyed by `AttackDef.windupPose` / `activePose` / `finisherPose`.
+-- Replicated via the `AttackPose` attribute so EnemyAnimator dispatches any attack variation
+-- in O(1) without hardcoded `Phase` branches.
+type AttackPoseEvaluator = (progress: number, clock: number, walkPhase: number, weapon: string) -> LimbPose
+
+local ATTACK_POSE_EVALUATORS: { [string]: AttackPoseEvaluator } = {
+	windup = function(progress, _clock, _walkPhase, weapon)
+		return EnemyAnim.windupPose(progress, weapon)
+	end,
+	grabWindup = function(progress)
+		return EnemyAnim.grabWindupPose(progress)
+	end,
+	grabLunge = function()
+		return EnemyAnim.grabLungePose()
+	end,
+	spin = function(_progress, clock)
+		return EnemyAnim.spinPose(clock)
+	end,
+	phantomStep = function()
+		return EnemyAnim.phantomStepPose()
+	end,
+	slamWindup = function(progress, clock)
+		return EnemyAnim.slamWindupPose(progress, clock)
+	end,
+	axeThrowWindup = function(progress, clock)
+		return EnemyAnim.axeThrowWindupPose(progress, clock)
+	end,
+	evade = function(progress)
+		return EnemyAnim.evadeJumpPose(progress)
+	end,
+	beamCharge = function(progress, clock)
+		return EnemyAnim.beamChargePose(clock, progress)
+	end,
+	rushWindup = function(progress, clock)
+		return EnemyAnim.rushWindupPose(progress, clock)
+	end,
+	rush = function(_progress, clock)
+		return EnemyAnim.rushPose(clock)
+	end,
+	fuse = function(progress, clock)
+		return EnemyAnim.fusePose(clock, progress)
+	end,
+	areaWindup = function(progress, clock)
+		return EnemyAnim.areaWindupPose(progress, clock)
+	end,
+	contactWindup = function(progress, clock)
+		return EnemyAnim.contactWindupPose(progress, clock)
+	end,
+	contactActive = function(_progress, clock, walkPhase)
+		return EnemyAnim.contactActivePose(walkPhase, clock)
+	end,
+	bossConeWindup = function(progress, clock)
+		return EnemyAnim.bossConeWindupPose(progress, clock)
+	end,
+	bossLeapWindup = function(progress, clock)
+		return EnemyAnim.bossLeapWindupPose(progress, clock)
+	end,
+	bossLeapAir = function(progress)
+		return EnemyAnim.bossLeapAirPose(progress)
+	end,
+	bossNovaWindup = function(progress, clock)
+		return EnemyAnim.bossNovaWindupPose(progress, clock)
+	end,
+	bossMyDashWindup = function(progress, clock)
+		return EnemyAnim.bossMyDashWindupPose(progress, clock)
+	end,
+	bossMyDash = function()
+		return EnemyAnim.bossMyDashPose()
+	end,
+	bossMySweep = function(_progress, clock)
+		return EnemyAnim.bossMySweepPose(clock)
+	end,
+	bossGonChannel = function(progress, clock)
+		return EnemyAnim.bossGonChannelPose(progress, clock)
+	end,
+}
+
+function EnemyAnim.isValidAttackPose(poseKey: string): boolean
+	return ATTACK_POSE_EVALUATORS[poseKey] ~= nil
+end
+
+function EnemyAnim.evaluateAttackPose(
+	poseKey: string,
+	progress: number,
+	clock: number,
+	walkPhase: number,
+	weapon: string
+): LimbPose?
+	local evaluator = ATTACK_POSE_EVALUATORS[poseKey]
+	if not evaluator then
+		return nil
+	end
+	return evaluator(progress, clock, walkPhase, weapon)
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
@@ -823,6 +918,14 @@ function EnemyAnim.selfTest()
 	for _, name in ipairs(GROUPS) do
 		assert((walkA :: any)[name] ~= nil, `walk pose must include {name}`)
 	end
+
+	-- Every registered attack pose key evaluates cleanly and returns all required limb groups.
+	for poseKey in pairs(ATTACK_POSE_EVALUATORS) do
+		assert(EnemyAnim.isValidAttackPose(poseKey), `pose key "{poseKey}" must report valid`)
+		local evaluated = EnemyAnim.evaluateAttackPose(poseKey, 0.5, 0.25, 1.0, "sword")
+		assert(evaluated ~= nil and (evaluated :: any).torso ~= nil, `attack pose "{poseKey}" must return a LimbPose`)
+	end
+	assert(not EnemyAnim.isValidAttackPose("nonexistentPose"), "unknown pose key rejected")
 end
 
 return EnemyAnim

@@ -190,17 +190,21 @@ counted from the start of the windup (`cooldownOn = "start"`). Measured in Studi
 
 **Data-driven attacks & multi-phase bosses (`Config/EnemyAttacks.luau` + `EnemySpecs`).** Reusable
 attack templates (range, token gating, windup/active/recover timings, cooldown trigger, emitted
-`Phase`/actions, hitstun immunity, and standardized numeric tunables) live in
-`Config/EnemyAttacks.luau`. Each entry in `Config.ENEMY_KINDS` declares a `locomotion` policy, an
-ordered `attacks` array referencing templates with only its own overrides, optional `variants`
-(which override `health` and add/patch attacks), and optional `phases[2..N]` entries for multi-phase
-encounters. Each phase entry can scale cadence/speed, modify existing attacks (`modifyAttacks`),
-unlock new attacks (`unlockAttacks`), retire obsolete attacks (`disableAttacks`), and schedule
-opening `resetCooldowns`. At spawn time `EnemySpecs.resolve` compiles all phases and applies
-`Difficulty.scaleResolvedSpec` once, so `Brain.step` and `EnemyService` read the active phase's
-pre-resolved attacks with zero per-frame merging. For 3+ phase bosses, `tryTriggerPhaseShift`
-advances sequentially one phase at a time (clamping HP just above the following threshold if a
-single burst would otherwise skip a phase) and mirrors `enemy.state.bossPhase` onto `BossPhase`.
+`Phase`/actions, hitstun immunity, telegraph colors, SFX cues, alert/HUD flags, limb pose keys,
+and standardized numeric tunables) live in `Config/EnemyAttacks.luau`. `EnemyService` reads
+telegraphs, alerts, and SFX directly from the active resolved attack and replicates `AttackId` and
+`AttackPose` alongside `Phase` so `EnemyAnimator` dispatches attack poses via
+`EnemyAnim.evaluateAttackPose` without hardcoded phase switches. Each entry in `Config.ENEMY_KINDS`
+declares a `locomotion` policy, an ordered `attacks` array referencing templates with only its own
+overrides, optional `variants` (which override `health` and add/patch attacks), and optional
+`phases[2..N]` entries for multi-phase encounters. Each phase entry can scale cadence/speed, modify
+existing attacks (`modifyAttacks`), unlock new attacks (`unlockAttacks`), retire obsolete attacks
+(`disableAttacks`), and schedule opening `resetCooldowns`. At spawn time `EnemySpecs.resolve`
+compiles all phases and applies `Difficulty.scaleResolvedSpec` once, so `Brain.step` and
+`EnemyService` read the active phase's pre-resolved attacks with zero per-frame merging. For 3+
+phase bosses, `tryTriggerPhaseShift` advances sequentially one phase at a time (clamping HP just
+above the following threshold if a single burst would otherwise skip a phase) and mirrors
+`enemy.state.bossPhase` onto `BossPhase`.
 
 **Difficulty scaling (`Config/Difficulty.luau` + `shared/features/enemies/Difficulty`).** Players
 select one of 4 tiers (`easy`, `normal`, `hard`, `deadzone` — *Fácil*, *Normal*, *Difícil*, *Zona

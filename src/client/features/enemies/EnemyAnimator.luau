@@ -1312,6 +1312,7 @@ end
 local function resolveTargetPose(
 	rig: Rig,
 	phase: any,
+	attackPose: any,
 	phaseProgress: number,
 	duration: any,
 	hitCount: number,
@@ -1322,27 +1323,6 @@ local function resolveTargetPose(
 ): EnemyAnim.LimbPose
 	if isStunned then
 		return EnemyAnim.stunPose(clock)
-	elseif phase == "bossConeWindup" then
-		return EnemyAnim.bossConeWindupPose(phaseProgress, clock)
-	elseif phase == "bossLeapWindup" then
-		return EnemyAnim.bossLeapWindupPose(phaseProgress, clock)
-	elseif phase == "bossLeap" then
-		return EnemyAnim.bossLeapAirPose(phaseProgress)
-	elseif phase == "bossNovaWindup" then
-		return EnemyAnim.bossNovaWindupPose(phaseProgress, clock)
-	elseif phase == "myDashWindup" or phase == "myBladesWindup" then
-		return EnemyAnim.bossMyDashWindupPose(phaseProgress, clock)
-	elseif phase == "myDash" then
-		return EnemyAnim.bossMyDashPose()
-	elseif phase == "mySweepWindup" or phase == "mySweep" then
-		return EnemyAnim.bossMySweepPose(clock)
-	elseif
-		phase == "gonRainWindup"
-		or phase == "gonGravityWindup"
-		or phase == "gonGravity"
-		or phase == "gonRingsWindup"
-	then
-		return EnemyAnim.bossGonChannelPose(phaseProgress, clock)
 	elseif phase == "bossPhaseShift" then
 		return EnemyAnim.bossPhaseShiftPose(phaseProgress, clock)
 	elseif phase == "holding" then
@@ -1351,44 +1331,37 @@ local function resolveTargetPose(
 		local stunDur = if type(duration) == "number" and duration > 0 then duration else Config.ENEMY_HITSTUN_LIGHT
 		local stunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, 0.1), 0, 1)
 		return EnemyAnim.hitstunPose(stunU, hitCount)
-	elseif phase == "spin" then
-		return EnemyAnim.spinPose(clock)
-	elseif phase == "phantomStep" then
-		return EnemyAnim.phantomStepPose()
-	elseif phase == "slamWindup" then
-		return EnemyAnim.slamWindupPose(phaseProgress, clock)
-	elseif phase == "axeThrowWindup" then
-		return EnemyAnim.axeThrowWindupPose(phaseProgress, clock)
 	elseif phase == "axeRetrieve" then
 		return EnemyAnim.axeRetrievePose(rig.walkPhase)
-	elseif phase == "evade" then
-		return EnemyAnim.evadeJumpPose(phaseProgress)
-	elseif phase == "beamCharge" then
-		return EnemyAnim.beamChargePose(clock, phaseProgress)
-	elseif phase == "lunge" then
-		return EnemyAnim.grabLungePose()
-	elseif phase == "rushWindup" then
-		return EnemyAnim.rushWindupPose(phaseProgress, clock)
-	elseif phase == "rush" then
-		return EnemyAnim.rushPose(clock)
-	elseif phase == "fuse" then
-		return EnemyAnim.fusePose(clock, phaseProgress)
-	elseif phase == "areaWindup" then
-		return EnemyAnim.areaWindupPose(phaseProgress, clock)
-	elseif phase == "contactWindup" then
-		return EnemyAnim.contactWindupPose(phaseProgress, clock)
-	elseif phase == "contactActive" then
-		return EnemyAnim.contactActivePose(rig.walkPhase, clock)
-	elseif strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
+	end
+
+	-- Attack-specific poses (declared on `Config.ENEMY_ATTACKS` and replicated via `AttackPose`)
+	-- take priority over recoil animations, except generic windups which yield to active strikes.
+	local hasAttackPose = type(attackPose) == "string" and attackPose ~= ""
+	local isGenericWindup = attackPose == "windup" or attackPose == "grabWindup"
+	if hasAttackPose and not isGenericWindup then
+		local evaluated = EnemyAnim.evaluateAttackPose(attackPose, phaseProgress, clock, rig.walkPhase, rig.weapon)
+		if evaluated then
+			return evaluated
+		end
+	end
+
+	if strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
 		return EnemyAnim.strikePose(strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS, rig.weapon)
 	elseif fireElapsed >= 0 and fireElapsed < Config.ENEMY_FIRE_ANIM_SECONDS then
 		return EnemyAnim.firePose(fireElapsed / Config.ENEMY_FIRE_ANIM_SECONDS, rig.weapon)
+	elseif hasAttackPose then
+		local evaluated = EnemyAnim.evaluateAttackPose(attackPose, phaseProgress, clock, rig.walkPhase, rig.weapon)
+		if evaluated then
+			return evaluated
+		end
 	elseif phase == "windup" then
 		if rig.kind == "grabber" then
 			return EnemyAnim.grabWindupPose(phaseProgress)
 		end
 		return EnemyAnim.windupPose(phaseProgress, rig.weapon)
 	end
+
 	return EnemyAnim.walkPose(rig.walkPhase, rig.speedFactor, rig.weapon, rig.kind)
 end
 
@@ -2043,6 +2016,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, 0.35)
 
 	local phase = model:GetAttribute("Phase")
+	local attackPose = model:GetAttribute("AttackPose")
 	local startedAt = model:GetAttribute("PhaseStartedAt")
 	local duration = model:GetAttribute("PhaseDuration")
 	local phaseProgress = if type(startedAt) == "number"
@@ -2064,8 +2038,18 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	local isStunned = phase == "stunned" or (type(stunnedUntil) == "number" and serverNow < stunnedUntil)
 	local parryTelegraph = model:GetAttribute("ParryTelegraph") == true
 
-	local targetPose =
-		resolveTargetPose(rig, phase, phaseProgress, duration, hitCount, strikeElapsed, fireElapsed, isStunned, clock)
+	local targetPose = resolveTargetPose(
+		rig,
+		phase,
+		attackPose,
+		phaseProgress,
+		duration,
+		hitCount,
+		strikeElapsed,
+		fireElapsed,
+		isStunned,
+		clock
+	)
 
 	updateBeamTelegraph(rig, model, pos, phase, phaseProgress, clock)
 	updateSlamTelegraph(rig, model, pos, phase, phaseProgress, clock)

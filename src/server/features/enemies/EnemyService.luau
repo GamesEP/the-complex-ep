@@ -20,7 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Brain = require(Shared.features.enemies.Brain)
-local Difficulty = require(Shared.features.enemies.Difficulty)
+local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 local Hitbox = require(Shared.features.enemies.Hitbox)
 local Melee = require(Shared.features.combat.Melee)
 local SpatialGrid = require(Shared.features.enemies.SpatialGrid)
@@ -40,7 +40,7 @@ export type Enemy = {
 	modelName: string?,
 	weapon: string?,
 	hasJoints: boolean,
-	spec: any,
+	spec: EnemySpecs.ResolvedEnemySpec,
 	model: Model,
 	body: BasePart,
 	visuals: { PartVisual },
@@ -205,6 +205,8 @@ type StepContext = {
 	position: Vector3,
 	state: Brain.State,
 	intent: Brain.Intent,
+	phaseSpec: EnemySpecs.ResolvedPhaseSpec,
+	attack: EnemySpecs.ResolvedAttack?,
 }
 
 -- How far inside the walls an enemy is kept.
@@ -311,12 +313,14 @@ local function syncPhase(enemy: Enemy, t: number)
 	enemy.model:SetAttribute("PhaseDuration", math.max((enemy.state.endsAt or 0) - t, 0))
 end
 
-local function resetBrainPreservingPhase2(enemy: Enemy, t: number)
-	local keepPhase2 = enemy.state.bossPhase2 == true
-	local keepPhase2Triggered = enemy.state.phase2Triggered == true
-	enemy.state = Brain.initial(t)
-	enemy.state.bossPhase2 = keepPhase2
-	enemy.state.phase2Triggered = keepPhase2Triggered
+local function activePhaseSpec(enemy: Enemy): EnemySpecs.ResolvedPhaseSpec
+	return enemy.spec.phases[enemy.state.bossPhase] or enemy.spec.phases[1]
+end
+
+local function resetBrainPreservingPhase(enemy: Enemy, t: number)
+	local keepPhase = enemy.state.bossPhase
+	local phaseSpec = enemy.spec.phases[keepPhase] or enemy.spec.phases[1]
+	enemy.state = Brain.initial(t, phaseSpec, keepPhase)
 end
 
 local function now(): number
@@ -533,7 +537,7 @@ local function syncBossHud(enemy: Enemy?)
 		worldRef:SetAttribute("BossName", enemy.spec.bossTitle or enemy.spec.displayName or "JEFE")
 		worldRef:SetAttribute("BossHealth", math.max(enemy.health, 0))
 		worldRef:SetAttribute("BossMaxHealth", enemy.spec.health)
-		worldRef:SetAttribute("BossPhase", if enemy.state.bossPhase2 then 2 else 1)
+		worldRef:SetAttribute("BossPhase", enemy.state.bossPhase)
 	else
 		worldRef:SetAttribute("BossName", "")
 		worldRef:SetAttribute("BossHealth", 0)
@@ -563,24 +567,37 @@ local function clearBossEffects(enemy: Enemy)
 	end
 end
 
-local function tryTriggerPhase2(enemy: Enemy, t: number): boolean
+local function tryTriggerPhaseShift(enemy: Enemy, t: number): boolean
+	local nextPhase = enemy.spec.phases[enemy.state.bossPhase + 1]
 	if
-		enemy.kind ~= "bossOhMyGon"
-		or enemy.state.phase2Triggered
-		or enemy.health / math.max(enemy.spec.health, 1) > (enemy.spec.phase2Threshold or 0.5)
+		not nextPhase
+		or not nextPhase.hpThreshold
+		or enemy.state.stage == "bossPhaseShift"
+		or enemy.health / math.max(enemy.spec.health, 1) > nextPhase.hpThreshold
 	then
 		return false
 	end
-	local nextState, shifted = Brain.triggerPhase2(enemy.state, enemy.spec.phase2Duration or 1.5, t)
+	-- Sequential burst-damage guard for 3+ phase bosses: if a single massive hit would also cross
+	-- the *following* phase's threshold, clamp HP just above it so no boss phase is ever skipped.
+	local followingPhase = enemy.spec.phases[enemy.state.bossPhase + 2]
+	if followingPhase and followingPhase.hpThreshold then
+		local floorHp = math.floor(enemy.spec.health * followingPhase.hpThreshold) + 1
+		if enemy.health < floorHp then
+			enemy.health = floorHp
+			enemy.model:SetAttribute("Health", enemy.health)
+			enemy.fill.Size = UDim2.fromScale(math.clamp(enemy.health / enemy.spec.health, 0, 1), 1)
+		end
+	end
+	local nextState, shifted = Brain.triggerPhaseShift(enemy.state, nextPhase.phaseIndex, nextPhase.shiftDuration, t)
 	if not shifted then
 		return false
 	end
 	clearBossEffects(enemy)
 	enemy.state = nextState
-	setTelegraph(enemy, true, Color3.fromRGB(255, 42, 62))
+	setTelegraph(enemy, true, nextPhase.telegraphColor)
 	syncPhase(enemy, t)
-	burst(enemy.body.Position, 16, Color3.fromRGB(255, 48, 68), 8)
-	Remotes.CombatSfx:FireAllClients("bossOhEntry", enemy.body.Position)
+	burst(enemy.body.Position, 16, nextPhase.burstColor, 8)
+	Remotes.CombatSfx:FireAllClients(nextPhase.sfx, enemy.body.Position)
 	return true
 end
 
@@ -685,16 +702,17 @@ local function createDroppedAxe(pos: Vector3): Model
 	return m
 end
 
-local function throwAxe(enemy: Enemy, target: BasePart)
+local function throwAxe(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedAttack?)
 	local origin = enemy.body.Position
 	local aim = Vector3.new(target.Position.X - origin.X, 0, target.Position.Z - origin.Z)
 	if aim.Magnitude < 1e-3 then
 		return
 	end
 	local dir = aim.Unit
-	local speed = enemy.spec.axeThrowSpeed or 54
-	local damage = enemy.spec.axeThrowDamage or 18
-	local maxDist = enemy.spec.axeThrowMaxDistance or 40
+	local atk = attack or activePhaseSpec(enemy).attacksById.axeThrow
+	local speed = (atk and atk.projectileSpeed) or 54
+	local damage = (atk and atk.damage) or 18
+	local maxDist = (atk and atk.params.maxDistance) or 40
 	local spawnPos = Vector3.new(origin.X + dir.X * 2.2, Config.PROJECTILE_HEIGHT + 0.5, origin.Z + dir.Z * 2.2)
 
 	enemy.axeInFlight = true
@@ -780,22 +798,25 @@ local function kill(enemy: Enemy)
 	end
 end
 
-local function fire(enemy: Enemy, target: BasePart)
+local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedAttack?)
 	local origin = enemy.body.Position
 	local aim = Vector3.new(target.Position.X - origin.X, 0, target.Position.Z - origin.Z)
 	if aim.Magnitude < 1e-3 then
 		return
 	end
 	local baseDir = aim.Unit
-	local pelletCount = math.max(enemy.spec.pelletCount or 1, 1)
-	local pelletSpreadDeg = enemy.spec.pelletSpreadDeg or 0
-	local spreadDeg = enemy.spec.burstSpreadDeg or 0
-	local isTracer = enemy.spec.projectileStyle == "tracer"
+	local atk = attack or activePhaseSpec(enemy).attacksById.rangedFire
+	local params = if atk then atk.params else {}
+	local pelletCount = math.max(params.pelletCount or 1, 1)
+	local pelletSpreadDeg = params.pelletSpreadDeg or 0
+	local spreadDeg = params.burstSpreadDeg or 0
+	local isTracer = params.projectileStyle == "tracer"
 	local isShotgun = enemy.weapon == "shotgun"
-	local speed = enemy.spec.projectileSpeed or 45
-	local damage = enemy.spec.projectileDamage or enemy.spec.damage or 8
+	local speed = (atk and atk.projectileSpeed) or 45
+	local damage = (atk and atk.damage) or 8
 	local spawnPos = Vector3.new(origin.X, Config.PROJECTILE_HEIGHT, origin.Z)
-	local canParry = if enemy.spec.canParry ~= nil then enemy.spec.canParry else true
+	local canParry = if params.canParry ~= nil then params.canParry else true
+	local projectileLife = params.life or 2.5
 
 	for p = 1, pelletCount do
 		local dir = baseDir
@@ -835,7 +856,7 @@ local function fire(enemy: Enemy, target: BasePart)
 			part = part,
 			position = spawnPos,
 			velocity = dir * speed,
-			expiresAt = now() + (enemy.spec.projectileLife or 2.5),
+			expiresAt = now() + projectileLife,
 			damage = damage,
 			reflected = false,
 			isTracer = isTracer,
@@ -850,10 +871,12 @@ local function fire(enemy: Enemy, target: BasePart)
 	Remotes.CombatSfx:FireAllClients("enemyRangedFire", origin)
 end
 
-local function explode(enemy: Enemy, list: { { player: Player, root: BasePart } })
+local function explode(enemy: Enemy, list: { { player: Player, root: BasePart } }, attack: EnemySpecs.ResolvedAttack?)
 	local origin = enemy.body.Position
-	local blastRadius = enemy.spec.blastRadius
-	local blastHeight = enemy.spec.blastHeight or blastRadius
+	local atk = attack or activePhaseSpec(enemy).attacksById.explode
+	local blastRadius = (atk and atk.radius) or 10
+	local blastHeight = (atk and atk.height) or blastRadius
+	local blastDamage = (atk and atk.damage) or 30
 
 	-- Mark and remove before applying splash damage so the exploder never hits itself.
 	enemy.dead = true
@@ -862,11 +885,11 @@ local function explode(enemy: Enemy, list: { { player: Player, root: BasePart } 
 
 	for _, target in ipairs(list) do
 		if Hitbox.inEllipsoid(origin, target.root.Position, blastRadius, blastHeight) then
-			hurt(target.player, enemy.spec.damage, { canBlock = true, canParry = false, heavy = true })
+			hurt(target.player, blastDamage, { canBlock = true, canParry = false, heavy = true })
 		end
 	end
 
-	local enemyDamage = enemy.spec.enemyDamage or enemy.spec.damage
+	local enemyDamage = (atk and atk.enemyDamage) or blastDamage
 	if enemyDamage and enemyDamage > 0 then
 		-- Query only the spatial grid cells overlapping the blast instead of scanning all enemies.
 		local candidates = grid:queryRadius(origin.X, origin.Z, blastRadius + maxEnemyRadius)
@@ -1031,15 +1054,17 @@ local function launchAreaHazard(
 	targetPos: Vector3,
 	grabbedPositions: { Vector3 },
 	t: number,
-	overrides: { radius: number?, telegraph: number?, duration: number?, impactDamage: number?, tickDamage: number? }?
+	attack: EnemySpecs.ResolvedAttack?
 )
-	local radius = (overrides and overrides.radius) or enemy.spec.areaRadius or 11
-	local height = enemy.spec.areaHeight or 3.6
-	local telegraphDur = (overrides and overrides.telegraph) or enemy.spec.areaTelegraph or 1.05
-	local activeDur = (overrides and overrides.duration) or enemy.spec.areaDuration or 3.5
-	local tickEvery = enemy.spec.areaTickEvery or 0.5
-	local impactDmg = (overrides and overrides.impactDamage) or enemy.spec.areaImpactDamage or 14
-	local tickDmg = (overrides and overrides.tickDamage) or enemy.spec.areaTickDamage or 10
+	local atk = attack or activePhaseSpec(enemy).attacksById.areaMortar
+	local params = if atk then atk.params else {}
+	local radius = (atk and atk.radius) or 11
+	local height = (atk and atk.height) or 3.6
+	local telegraphDur = params.telegraph or 1.05
+	local activeDur = params.duration or 3.5
+	local tickEvery = params.tickEvery or 0.5
+	local impactDmg = (atk and atk.impactDamage) or 14
+	local tickDmg = (atk and atk.tickDamage) or 10
 
 	local rawLand = Vector3.new(targetPos.X, 0, targetPos.Z)
 	local clamped = Waves.clamp(rawLand, Config.ROOM_SIZE, math.max(WALL_MARGIN, radius * 0.45))
@@ -1213,11 +1238,16 @@ local function applyContactDamage(enemy: Enemy, pos: Vector3, list: { { player: 
 	if not isActive and enemy.state.phase ~= "chase" then
 		return
 	end
-	local radius = if isActive then (enemy.spec.contactRadius or 5.5) else (enemy.spec.passiveContactRadius or 2.9)
-	local height = enemy.spec.contactHeight or 4.6
-	local dmg = if isActive then (enemy.spec.contactDamage or 10) else (enemy.spec.passiveContactDamage or 5)
+	local surgeAtk = activePhaseSpec(enemy).attacksById.contactSurge
+	local radius = if isActive
+		then ((surgeAtk and surgeAtk.radius) or 5.5)
+		else (enemy.spec.passiveContactRadius or 2.9)
+	local height = (surgeAtk and surgeAtk.height) or 4.6
+	local dmg = if isActive
+		then ((surgeAtk and surgeAtk.tickDamage) or 10)
+		else (enemy.spec.passiveContactDamage or 5)
 	local tickEvery = if isActive
-		then (enemy.spec.contactTickEvery or 0.6)
+		then ((surgeAtk and surgeAtk.params.tickEvery) or 0.6)
 		else (enemy.spec.passiveContactTickEvery or 0.75)
 
 	for _, candidate in ipairs(list) do
@@ -1367,7 +1397,7 @@ local function stepNoTarget(enemy: Enemy, grabbedPositions: { Vector3 }, dt: num
 	-- enemy cannot fire a buffered attack or hover mid-air when all players are grabbed.
 	enemy.burstLeft = 0
 	if NO_TARGET_CANCEL_PHASES[enemy.state.phase] then
-		resetBrainPreservingPhase2(enemy, t)
+		resetBrainPreservingPhase(enemy, t)
 		clearActionState(enemy, CLEAR_NO_TARGET_OPTS)
 		syncPhase(enemy, t)
 	end
@@ -1387,8 +1417,9 @@ local function stepNoTarget(enemy: Enemy, grabbedPositions: { Vector3 }, dt: num
 	local roamDir =
 		Brain.wanderDirection(position, enemy.wanderHeading, grabbedPositions, Config.ENEMY_GRAB_AVOID_RADIUS)
 	local push = separationPush(enemy, position)
-	local roamSpeed = enemy.spec.speed * Config.ENEMY_WANDER_SPEED_FACTOR
-	local candidate = position + (roamDir * roamSpeed + push * enemy.spec.speed) * dt
+	local baseSpeed = activePhaseSpec(enemy).speed
+	local roamSpeed = baseSpeed * Config.ENEMY_WANDER_SPEED_FACTOR
+	local candidate = position + (roamDir * roamSpeed + push * baseSpeed) * dt
 	local moved = clampEnemyPos(candidate, enemy.radius)
 	if moved.X ~= candidate.X or moved.Z ~= candidate.Z then
 		-- Hit a room wall while roaming: steer smoothly back toward the room interior.
@@ -1412,9 +1443,11 @@ local function onPhaseChanged(ctx: StepContext)
 	local target = ctx.target
 	local position = ctx.position
 	local t = ctx.t
+	local phaseSpec = ctx.phaseSpec
 
-	local telegraphColor: Color3? = if phase == "windup"
-			and (state.phantomStepFinisher or state.pendingPhantomStep)
+	local isPhantomPrep = state.stage == "windup" and state.activeAttackId == "phantomStep"
+	local isPhantomFinisher = state.stage == "finisherWindup" and state.activeAttackId == "phantomStep"
+	local telegraphColor: Color3? = if isPhantomPrep or isPhantomFinisher
 		then Color3.fromRGB(70, 235, 255)
 		else PHASE_TELEGRAPH_COLOR[phase]
 	setTelegraph(enemy, telegraphColor ~= nil, telegraphColor)
@@ -1426,22 +1459,22 @@ local function onPhaseChanged(ctx: StepContext)
 		enemy.phantomTarget = nil
 	end
 
-	local isPhantomFinisher = phase == "windup" and state.phantomStepFinisher == true
-	local isPhantomAbility = phase == "phantomStep"
-		or (phase == "windup" and (state.pendingPhantomStep == true or state.phantomStepFinisher == true))
+	local isPhantomAbility = phase == "phantomStep" or isPhantomPrep or isPhantomFinisher
 	local isGrabAlert = enemy.kind == "grabber" and GRAB_ALERT_PHASES[phase] == true
 	local isBossAlert = enemy.spec.isBoss == true and BOSS_ALERT_PHASES[phase] == true
 	local isAxeAlert = phase == "axeThrowWindup"
 	enemy.model:SetAttribute("ParryTelegraph", isPhantomFinisher)
 	enemy.model:SetAttribute("AlertIcon", isPhantomAbility or isGrabAlert or isBossAlert or isAxeAlert)
-	enemy.model:SetAttribute("SlamRadius", if phase == "slamWindup" then (enemy.spec.slamRadius or 15.5) else nil)
+	local slamAtk = phaseSpec.attacksById.slam
+	enemy.model:SetAttribute("SlamRadius", if phase == "slamWindup" then ((slamAtk and slamAtk.radius) or 15.5) else nil)
 
 	if phase == "bossConeWindup" then
 		local dir = flatDirTo(position, target.root.Position)
+		local coneAtk = phaseSpec.attacksById.bossCone
 		enemy.bossConeDir = dir
 		enemy.model:SetAttribute("BossConeDir", dir)
-		enemy.model:SetAttribute("BossConeRange", enemy.spec.coneRange or 24)
-		enemy.model:SetAttribute("BossConeArc", enemy.spec.coneArc or 115)
+		enemy.model:SetAttribute("BossConeRange", (coneAtk and coneAtk.radius) or 24)
+		enemy.model:SetAttribute("BossConeArc", (coneAtk and coneAtk.arc) or 115)
 	elseif before == "bossConeWindup" then
 		enemy.model:SetAttribute("BossConeDir", nil)
 	end
@@ -1450,9 +1483,10 @@ local function onPhaseChanged(ctx: StepContext)
 		local rawLand = Vector3.new(target.root.Position.X, enemy.spec.size.Y / 2, target.root.Position.Z)
 		local clampedLand = Waves.clamp(rawLand, Config.ROOM_SIZE, WALL_MARGIN + enemy.radius)
 		local safeLand = Waves.avoidObstacles(clampedLand, enemy.radius, activeObstacles())
+		local leapAtk = phaseSpec.attacksById.bossLeap
 		enemy.bossLeapTarget = safeLand
 		enemy.model:SetAttribute("BossLeapTarget", Vector3.new(safeLand.X, 0.15, safeLand.Z))
-		enemy.model:SetAttribute("BossLeapRadius", enemy.spec.leapRadius or 18)
+		enemy.model:SetAttribute("BossLeapRadius", (leapAtk and leapAtk.radius) or 18)
 	elseif phase ~= "bossLeap" and (before == "bossLeapWindup" or before == "bossLeap") then
 		enemy.model:SetAttribute("BossLeapTarget", nil)
 	end
@@ -1467,10 +1501,11 @@ local function onPhaseChanged(ctx: StepContext)
 
 	if phase == "mySweepWindup" then
 		local dir = flatDirTo(position, target.root.Position)
+		local sweepAtk = phaseSpec.attacksById.mySweep
 		enemy.mySweepBaseDir = dir
 		enemy.mySweepSign = if math.random() < 0.5 then 1 else -1
 		enemy.model:SetAttribute("SweepDir", dir)
-		enemy.model:SetAttribute("SweepRange", enemy.spec.mySweepRange or 42)
+		enemy.model:SetAttribute("SweepRange", (sweepAtk and sweepAtk.radius) or 42)
 		enemy.model:SetAttribute("SweepActive", false)
 	elseif before == "mySweep" or (before == "mySweepWindup" and phase ~= "mySweep") then
 		enemy.model:SetAttribute("SweepDir", nil)
@@ -1494,13 +1529,14 @@ local function onPhaseChanged(ctx: StepContext)
 
 	if phase == "windup" then
 		if enemy.kind == "grabber" then
+			local grabAtk = phaseSpec.attacksById.grab
 			Remotes.CombatSfx:FireAllClients("enemyGrabberWindup", position)
 			if warnGrab then
-				warnGrab(target.player, state.endsAt + (enemy.spec.lungeDuration or 0))
+				warnGrab(target.player, state.endsAt + (grabAtk and grabAtk.activeDuration or 0))
 			end
-		elseif state.pendingPhantomStep then
+		elseif isPhantomPrep then
 			Remotes.CombatSfx:FireAllClients("playerHeavyCharge", position)
-		elseif state.phantomStepFinisher then
+		elseif isPhantomFinisher then
 			Remotes.CombatSfx:FireAllClients("enemyMeleeWindup", position)
 			if warnParry then
 				warnParry(target.player, state.endsAt)
@@ -1532,7 +1568,8 @@ local function latchGrab(enemy: Enemy, victim: Player, t: number)
 end
 
 local function tryGrabCatch(enemy: Enemy, pos: Vector3, list: { TargetEntry }, t: number): boolean
-	local catchRadius = enemy.spec.grabRadius or 4.6
+	local grabAtk = activePhaseSpec(enemy).attacksById.grab
+	local catchRadius = (grabAtk and grabAtk.radius) or 4.6
 	for _, candidate in ipairs(list) do
 		local dXZ = Vector3.new(candidate.root.Position.X - pos.X, 0, candidate.root.Position.Z - pos.Z).Magnitude
 		if dXZ <= catchRadius and (not canGrab or canGrab(candidate.player)) then
@@ -1548,11 +1585,12 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local enemy = ctx.enemy
 		local target = ctx.target
 		local position = ctx.position
+		local atk = ctx.attack
 		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", position)
 		if enemy.hasJoints then
 			Remotes.EnemyAnim:FireAllClients("strike", enemy.model, enemy.weapon)
 		end
-		if enemy.state.phantomStepFinisher then
+		if ctx.intent.attackId == "phantomStep" then
 			-- Paso Fantasma ambush finisher is unavoidable at hyper-speed: even if the player runs,
 			-- jumps, or Dashes, the swordsman stays locked on them and only a timed Parry stops it.
 			local baseY = enemy.spec.size.Y / 2
@@ -1561,7 +1599,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			placeAndTrack(enemy, snapPos, Vector3.new(target.root.Position.X, baseY, target.root.Position.Z))
 			ctx.position = snapPos
 
-			local strikeDamage = enemy.spec.phantomStepDamage or enemy.spec.damage
+			local strikeDamage = (atk and atk.damage) or 15
 			Remotes.EnemyAnim:FireAllClients("phantomSlash", snapPos, flatDirTo(snapPos, target.root.Position))
 			local _, outcome = hurt(target.player, strikeDamage, {
 				canDodge = false,
@@ -1575,10 +1613,13 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		else
 			-- Checked in 3D at the moment of the strike: dashing out or jumping over during the windup
 			-- both earn the miss.
-			local strikeRadius = (enemy.spec.reach + enemy.radius) * 1.2
-			local strikeHeight = enemy.spec.strikeHeight or enemy.spec.size.Y
+			local strikeAtk = atk or ctx.phaseSpec.attacksById.meleeStrike
+			local reach = (strikeAtk and (strikeAtk.radius or strikeAtk.maxRange)) or 6
+			local strikeRadius = (reach + enemy.radius) * 1.2
+			local strikeHeight = (strikeAtk and strikeAtk.height) or enemy.spec.size.Y
+			local strikeDamage = (strikeAtk and strikeAtk.damage) or 10
 			if Hitbox.inEllipsoid(position, target.root.Position, strikeRadius, strikeHeight) then
-				local _, outcome = hurt(target.player, enemy.spec.damage, { canBlock = true, canParry = true })
+				local _, outcome = hurt(target.player, strikeDamage, { canBlock = true, canParry = true })
 				if outcome == "parry" then
 					-- Parrying a melee strike hard-stuns the attacker in place with dazed visuals.
 					EnemyService.stun(enemy, Config.PARRY_STUN_SECONDS)
@@ -1593,10 +1634,11 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		-- `slamRadius` (jumping over `slamHeight` or Dashing with i-frames cleanly avoids it).
 		local enemy = ctx.enemy
 		local position = ctx.position
-		local slamRadius = enemy.spec.slamRadius or 15.5
-		local slamHeight = enemy.spec.slamHeight or 4.2
-		local slamDamage = enemy.spec.slamDamage or 14
-		local slamStun = enemy.spec.slamStunDuration or 1.6
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.slam
+		local slamRadius = (atk and atk.radius) or 15.5
+		local slamHeight = (atk and atk.height) or 4.2
+		local slamDamage = (atk and atk.damage) or 14
+		local slamStun = (atk and atk.stunDuration) or 1.6
 		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", position)
 		Remotes.EnemyAnim:FireAllClients("slamImpact", enemy.model, position, slamRadius)
 		applyHeavyEllipsoidHit(ctx.list, position, slamRadius, slamHeight, slamDamage, slamStun, nil)
@@ -1608,10 +1650,11 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		-- Parrying a tick interrupts the spin and staggers the attacker into `recover`.
 		local enemy = ctx.enemy
 		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.spin
 		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", position)
-		local spinRadius = enemy.spec.spinRadius or 8.0
-		local strikeHeight = enemy.spec.strikeHeight or enemy.spec.size.Y
-		local tickDamage = enemy.spec.spinTickDamage or 6
+		local spinRadius = (atk and atk.radius) or 8.0
+		local strikeHeight = (atk and atk.height) or enemy.spec.size.Y
+		local tickDamage = (atk and atk.tickDamage) or 6
 		for _, candidate in ipairs(ctx.list) do
 			if Hitbox.inEllipsoid(position, candidate.root.Position, spinRadius, strikeHeight) then
 				local _, outcome = hurt(candidate.player, tickDamage, { canBlock = true, canParry = true })
@@ -1627,7 +1670,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 	grab = function(ctx)
 		local enemy = ctx.enemy
 		local target = ctx.target
-		if ctx.distance <= (enemy.spec.reach + enemy.radius) * 1.2 and (not canGrab or canGrab(target.player)) then
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.grab
+		local reach = (atk and atk.maxRange) or 13
+		if ctx.distance <= (reach + enemy.radius) * 1.2 and (not canGrab or canGrab(target.player)) then
 			latchGrab(enemy, target.player, ctx.t)
 			return true
 		end
@@ -1658,24 +1703,26 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	beamStart = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.beam
 		local dir = flatDirTo(ctx.position, ctx.target.root.Position)
 		enemy.beamDirection = dir
 		enemy.beamLocked = false
 		enemy.model:SetAttribute("BeamDir", dir)
 		enemy.model:SetAttribute("BeamLocked", false)
-		enemy.model:SetAttribute("BeamRange", enemy.spec.beamRange or 55)
+		enemy.model:SetAttribute("BeamRange", (atk and (atk.params.range or atk.maxRange)) or 55)
 		return nil
 	end,
 
 	beamFire = function(ctx)
 		local enemy = ctx.enemy
 		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.beam
 		local dir = enemy.beamDirection or flatDirTo(position, ctx.target.root.Position)
 		local beamOrigin = Vector3.new(position.X, 2.4, position.Z)
-		local beamRange = enemy.spec.beamRange or 65
-		local beamRadius = enemy.spec.beamRadius or 2.6
-		local beamHeight = enemy.spec.beamHeight or 3.4
-		local beamDamage = enemy.spec.beamDamage or 32
+		local beamRange = (atk and (atk.params.range or atk.maxRange)) or 65
+		local beamRadius = (atk and atk.radius) or 2.6
+		local beamHeight = (atk and atk.height) or 3.4
+		local beamDamage = (atk and atk.damage) or 32
 
 		enemy.beamDirection = nil
 		enemy.beamLocked = false
@@ -1702,10 +1749,11 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		-- clearest lateral escape path along the room edge so the unit never leaps into a wall.
 		local enemy = ctx.enemy
 		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.evade
 		enemy.burstLeft = 0
 		local awayUnit = flatDirTo(ctx.target.root.Position, position, Vector3.new(0, 0, 1))
 		local side = Vector3.new(-awayUnit.Z * enemy.orbitSign, 0, awayUnit.X * enemy.orbitSign)
-		local leapDist = enemy.spec.evadeDistance or 20
+		local leapDist = (atk and atk.params.distance) or 20
 		local baseY = enemy.spec.size.Y / 2
 
 		local candidates = {
@@ -1730,7 +1778,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.evadeOrigin = Vector3.new(position.X, baseY, position.Z)
 		enemy.evadeTarget = Vector3.new(bestLanding.X, baseY, bestLanding.Z)
 		enemy.evadeStartedAt = ctx.t
-		enemy.evadeDuration = enemy.spec.evadeDuration or 0.34
+		enemy.evadeDuration = (atk and atk.activeDuration) or 0.34
 		Remotes.CombatSfx:FireAllClients("playerDash", position)
 		return nil
 	end,
@@ -1741,12 +1789,13 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local enemy = ctx.enemy
 		local position = ctx.position
 		local target = ctx.target
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.phantomStep
 		if ctx.before ~= "phantomStep" then
 			enemy.phantomStepIndex = 1
 		else
 			enemy.phantomStepIndex += 1
 		end
-		local totalSteps = math.max(enemy.spec.phantomStepCount or 3, 3)
+		local totalSteps = math.max((atk and atk.steps) or 3, 3)
 		local rawWaypoint = Tactics.phantomStepWaypoint(
 			position,
 			target.root.Position,
@@ -1760,25 +1809,27 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.phantomOrigin = Vector3.new(position.X, baseY, position.Z)
 		enemy.phantomTarget = Vector3.new(clamped.X, baseY, clamped.Z)
 		enemy.phantomStartedAt = ctx.t
-		enemy.phantomDuration = enemy.spec.phantomStepDuration or 0.15
+		enemy.phantomDuration = (atk and atk.activeDuration) or 0.15
 		Remotes.CombatSfx:FireAllClients("playerDash", position)
 		return nil
 	end,
 
 	axeThrow = function(ctx)
-		throwAxe(ctx.enemy, ctx.target.root)
+		throwAxe(ctx.enemy, ctx.target.root, ctx.attack)
 		return nil
 	end,
 
 	fire = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.rangedFire
+		local params = if atk then atk.params else {}
 		lastRangedShotAt[ctx.target.player] = ctx.t
-		local burstCount = enemy.spec.burstCount or 1
+		local burstCount = params.burstCount or 1
 		if burstCount > 1 then
 			enemy.burstLeft = burstCount - 1
-			enemy.nextBurstAt = ctx.t + (enemy.spec.burstInterval or 0.18)
+			enemy.nextBurstAt = ctx.t + (params.burstInterval or 0.18)
 		end
-		fire(enemy, ctx.target.root)
+		fire(enemy, ctx.target.root, atk)
 		return nil
 	end,
 
@@ -1786,11 +1837,12 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		-- Boss Oh: massive frontal cone smash with Titanic Maul.
 		local enemy = ctx.enemy
 		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.bossCone
 		local dir = enemy.bossConeDir or flatDirTo(position, ctx.target.root.Position)
-		local coneRange = enemy.spec.coneRange or 24
-		local coneArc = enemy.spec.coneArc or 115
-		local coneDamage = enemy.spec.coneDamage or 26
-		local coneStun = enemy.spec.coneStunDuration or 0.9
+		local coneRange = (atk and atk.radius) or 24
+		local coneArc = (atk and atk.arc) or 115
+		local coneDamage = (atk and atk.damage) or 26
+		local coneStun = (atk and atk.stunDuration) or 0.9
 		enemy.bossConeDir = nil
 		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", position)
 		Remotes.EnemyAnim:FireAllClients("bossConeSmash", enemy.model, position, dir, coneRange)
@@ -1800,9 +1852,10 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	bossLeapLaunch = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.bossLeap
 		enemy.bossLeapOrigin = ctx.position
 		enemy.bossLeapStartedAt = ctx.t
-		enemy.bossLeapDuration = enemy.spec.leapDuration or 0.72
+		enemy.bossLeapDuration = (atk and atk.activeDuration) or 0.72
 		if not enemy.bossLeapTarget then
 			local rawLand = Vector3.new(ctx.target.root.Position.X, enemy.spec.size.Y / 2, ctx.target.root.Position.Z)
 			enemy.bossLeapTarget = Waves.avoidObstacles(
@@ -1817,6 +1870,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	bossLeapLand = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.bossLeap
 		local baseY = enemy.spec.size.Y / 2
 		local land = enemy.bossLeapTarget or Vector3.new(ctx.position.X, baseY, ctx.position.Z)
 		local landPos = Vector3.new(land.X, baseY, land.Z)
@@ -1826,10 +1880,10 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.bossLeapTarget = nil
 		enemy.model:SetAttribute("BossLeapTarget", nil)
 
-		local leapRadius = enemy.spec.leapRadius or 18
-		local leapHeight = enemy.spec.leapHeight or 5.0
-		local leapDamage = enemy.spec.leapDamage or 32
-		local leapStun = enemy.spec.leapStunDuration or 1.2
+		local leapRadius = (atk and atk.radius) or 18
+		local leapHeight = (atk and atk.height) or 5.0
+		local leapDamage = (atk and atk.damage) or 32
+		local leapStun = (atk and atk.stunDuration) or 1.2
 		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", landPos)
 		Remotes.EnemyAnim:FireAllClients("slamImpact", enemy.model, landPos, leapRadius)
 		applyHeavyEllipsoidHit(ctx.list, landPos, leapRadius, leapHeight, leapDamage, leapStun, landPos)
@@ -1839,10 +1893,12 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 	bossNovaFire = function(ctx)
 		-- Boss Oh / OhMyGon: fires staggered 360-deg rings of plasma orbs (jumpable, cover-blockable, and parriable!).
 		local enemy = ctx.enemy
-		local wavesCount = (enemy.spec.novaWaves or 2) + (if enemy.state.bossPhase2 then 1 else 0)
-		local orbCount = enemy.spec.novaOrbCount or 10
-		local orbSpeed = enemy.spec.novaOrbSpeed or 34
-		local orbDamage = enemy.spec.novaDamage or 18
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.bossNova
+		local params = if atk then atk.params else {}
+		local wavesCount = params.waves or 2
+		local orbCount = params.orbCount or 10
+		local orbSpeed = (atk and atk.projectileSpeed) or 34
+		local orbDamage = (atk and atk.damage) or 18
 		local function emitRing(angleOffset: number)
 			if enemy.dead then
 				return
@@ -1894,13 +1950,13 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 	end,
 
 	explode = function(ctx)
-		explode(ctx.enemy, ctx.list)
+		explode(ctx.enemy, ctx.list, ctx.attack)
 		return true
 	end,
 
 	areaLaunch = function(ctx)
 		lastAreaLaunchAt[ctx.target.player] = ctx.t
-		launchAreaHazard(ctx.enemy, ctx.target.root.Position, ctx.grabbedPositions, ctx.t)
+		launchAreaHazard(ctx.enemy, ctx.target.root.Position, ctx.grabbedPositions, ctx.t, ctx.attack)
 		return nil
 	end,
 
@@ -1921,8 +1977,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	mySweepStart = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.mySweep
 		enemy.mySweepStartedAt = ctx.t
-		enemy.mySweepDuration = enemy.spec.mySweepDuration or 1.15
+		enemy.mySweepDuration = (atk and atk.activeDuration) or 1.15
 		table.clear(enemy.mySweepHitAt)
 		enemy.model:SetAttribute("SweepActive", true)
 		Remotes.CombatSfx:FireAllClients("playerHeavyAttack", ctx.position)
@@ -1932,11 +1989,13 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 	myBladesFire = function(ctx)
 		local enemy = ctx.enemy
 		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.myBlades
+		local params = if atk then atk.params else {}
 		local baseDir = flatDirTo(position, ctx.target.root.Position)
-		local count = (enemy.spec.myBladesCount or 4) + (if enemy.state.bossPhase2 then 2 else 0)
-		local spread = enemy.spec.myBladesSpreadDeg or 54
-		local speed = enemy.spec.myBladeSpeed or 56
-		local dmg = enemy.spec.myBladeDamage or 16
+		local count = params.count or 4
+		local spread = params.spreadDeg or 54
+		local speed = (atk and atk.projectileSpeed) or 56
+		local dmg = (atk and atk.damage) or 16
 		local spawnPos = Vector3.new(position.X, Config.PROJECTILE_HEIGHT + 0.3, position.Z)
 		for b = 1, count do
 			local frac = if count > 1 then ((b - 1) / (count - 1) - 0.5) else 0
@@ -1973,33 +2032,28 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	gonRainFire = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.gonRain
 		local targetPos = ctx.target.root.Position
-		local count = (enemy.spec.gonRainCount or 4) + (if enemy.state.bossPhase2 then 1 else 0)
-		local overrides = {
-			radius = enemy.spec.gonRainRadius or 10,
-			telegraph = enemy.spec.gonRainTelegraph or 1.1,
-			duration = enemy.spec.gonRainDuration or 4.0,
-			impactDamage = enemy.spec.gonRainImpactDamage or 18,
-			tickDamage = enemy.spec.gonRainTickDamage or 10,
-		}
+		local count = (atk and atk.params.count) or 4
 		-- First zone targets player; remaining zones form a tactical ring cutting off escape lanes.
-		launchAreaHazard(enemy, targetPos, ctx.grabbedPositions, ctx.t, overrides)
+		launchAreaHazard(enemy, targetPos, ctx.grabbedPositions, ctx.t, atk)
 		for k = 2, count do
 			local angle = ((k - 2) / math.max(count - 1, 1)) * math.pi * 2 + math.random() * 0.5
 			local dist = 16 + math.random() * 14
 			local spot = targetPos + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist)
-			launchAreaHazard(enemy, spot, ctx.grabbedPositions, ctx.t, overrides)
+			launchAreaHazard(enemy, spot, ctx.grabbedPositions, ctx.t, atk)
 		end
 		return nil
 	end,
 
 	gonGravityStart = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.gonGravity
 		local gPos = enemy.gonGravityPos or Vector3.new(ctx.target.root.Position.X, 0, ctx.target.root.Position.Z)
 		enemy.gonGravityPos = gPos
 		enemy.gonGravityNextPullAt = ctx.t
-		local pullR = enemy.spec.gonGravityPullRadius or 24
-		local coreR = enemy.spec.gonGravityCoreRadius or 12
+		local pullR = (atk and atk.params.pullRadius) or 24
+		local coreR = (atk and (atk.params.coreRadius or atk.radius)) or 12
 		local ring = Instance.new("Part")
 		ring.Name = "GonGravityWell"
 		ring.Shape = Enum.PartType.Block
@@ -2049,11 +2103,12 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	gonGravityEnd = function(ctx)
 		local enemy = ctx.enemy
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.gonGravity
 		local gPos = enemy.gonGravityPos
 		clearBossEffects(enemy)
 		if gPos then
-			local coreR = enemy.spec.gonGravityCoreRadius or 12
-			local dmg = enemy.spec.gonGravityDamage or 28
+			local coreR = (atk and (atk.params.coreRadius or atk.radius)) or 12
+			local dmg = (atk and atk.damage) or 28
 			burst(gPos + Vector3.new(0, 1, 0), coreR, Color3.fromRGB(85, 255, 145), 6)
 			Remotes.CombatSfx:FireAllClients("enemyExploderBlast", gPos)
 			applyHeavyEllipsoidHit(ctx.list, gPos, coreR, 5.5, dmg, 0.85, gPos, 0.4)
@@ -2063,11 +2118,13 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	gonRingsFire = function(ctx)
 		local enemy = ctx.enemy
-		local count = (enemy.spec.gonRingsCount or 2) + (if enemy.state.bossPhase2 then 1 else 0)
-		local maxR = enemy.spec.gonRingMaxRadius or 46
-		local dur = enemy.spec.gonRingDuration or 1.25
-		local h = enemy.spec.gonRingHeight or 3.2
-		local dmg = enemy.spec.gonRingDamage or 20
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.gonRings
+		local params = if atk then atk.params else {}
+		local count = params.count or 2
+		local maxR = (atk and atk.radius) or 46
+		local dur = params.duration or 1.25
+		local h = (atk and atk.height) or 3.2
+		local dmg = (atk and atk.damage) or 20
 		local color = if enemy.kind == "bossOhMyGon" then Color3.fromRGB(255, 85, 72) else Color3.fromRGB(85, 255, 145)
 		spawnShockRing({
 			origin = ctx.position,
@@ -2115,7 +2172,7 @@ local function stepHitstun(ctx: StepContext)
 		recoil = enemy.knockbackDir * (enemy.knockbackSpeed * remain)
 	end
 	local push = separationPush(enemy, standPos) * Config.ENEMY_HITSTUN_SEPARATION_SCALE
-	local candidate = standPos + (recoil + push * enemy.spec.speed) * ctx.dt
+	local candidate = standPos + (recoil + push * ctx.phaseSpec.speed) * ctx.dt
 	local moved = clampEnemyPos(candidate, enemy.radius)
 	placeAndTrack(enemy, moved, Vector3.new(ctx.target.root.Position.X, baseY, ctx.target.root.Position.Z))
 end
@@ -2130,7 +2187,8 @@ local function stepPhantomStep(ctx: StepContext)
 	local baseY = enemy.spec.size.Y / 2
 	local rawDash = Vector3.new(origin.X + (dest.X - origin.X) * ease, baseY, origin.Z + (dest.Z - origin.Z) * ease)
 	local dashPos = clampEnemyPos(rawDash, enemy.radius)
-	local totalSteps = math.max(enemy.spec.phantomStepCount or 3, 3)
+	local phantomAtk = ctx.attack or ctx.phaseSpec.attacksById.phantomStep
+	local totalSteps = math.max((phantomAtk and phantomAtk.steps) or 3, 3)
 	local travel = Vector3.new(dest.X - origin.X, 0, dest.Z - origin.Z)
 	local lookTarget: Vector3
 	if enemy.phantomStepIndex >= totalSteps and u >= 0.65 then
@@ -2190,8 +2248,9 @@ local function stepBeamCharge(ctx: StepContext)
 	-- jump over, or dash out of the locked red rail-beam line.
 	local enemy = ctx.enemy
 	local position = ctx.position
+	local atk = ctx.attack or ctx.phaseSpec.attacksById.beam
 	local toward = Vector3.new(ctx.target.root.Position.X - position.X, 0, ctx.target.root.Position.Z - position.Z)
-	local lockWindow = enemy.spec.beamLockTime or 0.4
+	local lockWindow = (atk and atk.params.lockTime) or 0.4
 	if not enemy.beamLocked then
 		if ctx.state.endsAt - ctx.t <= lockWindow then
 			enemy.beamLocked = true
@@ -2210,19 +2269,21 @@ end
 local function stepMyDash(ctx: StepContext)
 	-- Boss My / OhMyGon high-speed photonic dash slash: parriable at crossing!
 	local enemy = ctx.enemy
+	local atk = ctx.attack or ctx.phaseSpec.attacksById.myDash
 	local dashDir = enemy.myDashDir or flatDirTo(ctx.position, ctx.target.root.Position)
-	local dashSpeed = enemy.spec.myDashSpeed or 82
+	local dashSpeed = (atk and atk.speed) or 82
 	local moved = clampEnemyPos(ctx.position + dashDir * dashSpeed * ctx.dt, enemy.radius)
 	placeAndTrack(enemy, moved, Vector3.new(moved.X + dashDir.X, moved.Y, moved.Z + dashDir.Z))
 	local hitSet = enemy.myDashHit or {}
 	enemy.myDashHit = hitSet
-	local hitRadius = enemy.spec.myDashRadius or 5.4
+	local hitRadius = (atk and atk.radius) or 5.4
+	local dashDamage = (atk and atk.damage) or 20
 	for _, candidate in ipairs(ctx.list) do
 		if not hitSet[candidate.player] and Hitbox.inEllipsoid(moved, candidate.root.Position, hitRadius, 5.2) then
 			hitSet[candidate.player] = true
 			local _, outcome = hurt(
 				candidate.player,
-				enemy.spec.myDashDamage or 20,
+				dashDamage,
 				{ canBlock = true, canParry = true, heavy = true, origin = moved }
 			)
 			if outcome == "parry" then
@@ -2238,10 +2299,11 @@ local function stepMySweep(ctx: StepContext)
 	local enemy = ctx.enemy
 	local position = ctx.position
 	local t = ctx.t
+	local atk = ctx.attack or ctx.phaseSpec.attacksById.mySweep
 	local baseDir = enemy.mySweepBaseDir or flatDirTo(position, ctx.target.root.Position)
 	local dur = math.max(enemy.mySweepDuration, 0.2)
 	local u = math.clamp((t - enemy.mySweepStartedAt) / dur, 0, 1)
-	local halfArc = math.rad((enemy.spec.mySweepArc or 140) * 0.5)
+	local halfArc = math.rad(((atk and atk.arc) or 140) * 0.5)
 	local theta = (-halfArc + u * halfArc * 2) * enemy.mySweepSign
 	local c, s = math.cos(theta), math.sin(theta)
 	local curDir = Vector3.new(baseDir.X * c - baseDir.Z * s, 0, baseDir.X * s + baseDir.Z * c).Unit
@@ -2250,9 +2312,9 @@ local function stepMySweep(ctx: StepContext)
 	local standPos = Vector3.new(position.X, baseY, position.Z)
 	moveEnemy(enemy, CFrame.lookAt(standPos, standPos + curDir))
 	local beamOrigin = Vector3.new(standPos.X, 2.4, standPos.Z)
-	local range = enemy.spec.mySweepRange or 42
-	local height = enemy.spec.mySweepHeight or 3.5
-	local dmg = enemy.spec.mySweepDamage or 18
+	local range = (atk and atk.radius) or 42
+	local height = (atk and atk.height) or 3.5
+	local dmg = (atk and atk.damage) or 18
 	for _, candidate in ipairs(ctx.list) do
 		local nextAt = enemy.mySweepHitAt[candidate.player] or 0
 		if t >= nextAt and Hitbox.inBeam(beamOrigin, curDir, range, candidate.root.Position, 2.4, height) then
@@ -2265,8 +2327,9 @@ end
 local function stepGonGravity(ctx: StepContext)
 	-- Active Gravity Well gently pulls free players inward toward the core before detonation.
 	local enemy = ctx.enemy
+	local atk = ctx.attack or ctx.phaseSpec.attacksById.gonGravity
 	local gPos = enemy.gonGravityPos :: Vector3
-	local pullR = enemy.spec.gonGravityPullRadius or 24
+	local pullR = (atk and atk.params.pullRadius) or 24
 	if ctx.t >= enemy.gonGravityNextPullAt then
 		enemy.gonGravityNextPullAt = ctx.t + 0.25
 		for _, candidate in ipairs(ctx.list) do
@@ -2287,27 +2350,31 @@ end
 
 local function stepRush(ctx: StepContext)
 	local enemy = ctx.enemy
+	local atk = ctx.attack or ctx.phaseSpec.attacksById.rush
+	local params = if atk then atk.params else {}
 	local rushDir = enemy.rushDirection or flatDirTo(ctx.position, ctx.target.root.Position)
-	local rushSpeed = enemy.spec.rushSpeed or (enemy.spec.speed * 4)
+	local rushSpeed = (atk and atk.speed) or (ctx.phaseSpec.speed * 4)
 	local candidatePos = ctx.position + rushDir * rushSpeed * ctx.dt
 	local moved = clampEnemyPos(candidatePos, enemy.radius)
 	placeAndTrack(enemy, moved, Vector3.new(moved.X + rushDir.X, moved.Y, moved.Z + rushDir.Z))
 	-- Checked after this frame's step, so a 58 stud/s charge cannot tunnel past a player.
 	local hitAlready = enemy.rushHit or {}
 	enemy.rushHit = hitAlready
+	local hitRadius = (atk and atk.radius) or 5.2
+	local hitHeight = (atk and atk.height) or 5
+	local rushDamage = (atk and atk.damage) or 12
+	local kbSpeed = params.knockbackSpeed or 55
+	local kbUp = params.knockbackUp or 28
+	local kbSeconds = params.knockbackSeconds or 0.32
+	local stunDur = (atk and atk.stunDuration) or 1.3
 	for _, candidate in ipairs(ctx.list) do
 		if
 			not hitAlready[candidate.player]
-			and Hitbox.inEllipsoid(
-				moved,
-				candidate.root.Position,
-				enemy.spec.rushHitRadius or 5.2,
-				enemy.spec.rushHitHeight or 5
-			)
+			and Hitbox.inEllipsoid(moved, candidate.root.Position, hitRadius, hitHeight)
 		then
 			hitAlready[candidate.player] = true
 			local landed, outcome =
-				hurt(candidate.player, enemy.spec.rushDamage or 12, { canBlock = true, canParry = false, heavy = true })
+				hurt(candidate.player, rushDamage, { canBlock = true, canParry = false, heavy = true })
 			if landed then
 				-- Flung along the charge, bent away from the grabber's centre line so a
 				-- player clipped on the side flies off to that side.
@@ -2317,15 +2384,12 @@ local function stepRush(ctx: StepContext)
 				Remotes.Knockback:FireClient(
 					candidate.player,
 					fling.Unit,
-					(enemy.spec.rushKnockbackSpeed or 55) * share,
-					(enemy.spec.rushKnockbackUp or 28) * share,
-					enemy.spec.rushKnockbackSeconds or 0.32
+					kbSpeed * share,
+					kbUp * share,
+					kbSeconds
 				)
 				if stunPlayer then
-					stunPlayer(
-						candidate.player,
-						(enemy.spec.rushStunDuration or 1.3) * (if outcome == "block" then 0.45 else 1)
-					)
+					stunPlayer(candidate.player, stunDur * (if outcome == "block" then 0.45 else 1))
 				end
 				Remotes.CombatSfx:FireAllClients("enemyExploderBlast", candidate.root.Position)
 			end
@@ -2334,7 +2398,7 @@ local function stepRush(ctx: StepContext)
 	-- A wall ends the charge early, straight into recovery: it must not grind along the wall
 	-- for the rest of the rush.
 	if moved.X ~= candidatePos.X or moved.Z ~= candidatePos.Z then
-		enemy.state = Brain.endRush(enemy.state, enemy.spec.rushRecover or enemy.spec.recover or 1.1, ctx.t)
+		enemy.state = Brain.endRush(enemy.state, (atk and atk.recover) or ctx.phaseSpec.recover or 1.1, ctx.t)
 		enemy.rushDirection = nil
 		enemy.rushHit = nil
 		setTelegraph(enemy, false)
@@ -2345,8 +2409,9 @@ end
 
 local function stepLunge(ctx: StepContext)
 	local enemy = ctx.enemy
+	local atk = ctx.attack or ctx.phaseSpec.attacksById.grab
 	local chargeDir = enemy.lungeDirection or flatDirTo(ctx.position, ctx.target.root.Position)
-	local lungeSpeed = enemy.spec.lungeSpeed or (enemy.spec.speed * 3.5)
+	local lungeSpeed = (atk and atk.speed) or (ctx.phaseSpec.speed * 3.5)
 	local moved = clampEnemyPos(ctx.position + chargeDir * lungeSpeed * ctx.dt, enemy.radius)
 	placeAndTrack(enemy, moved, Vector3.new(moved.X + chargeDir.X, moved.Y, moved.Z + chargeDir.Z))
 	-- Check again after advancing this frame's lunge step so high-speed dashes never tunnel past.
@@ -2356,24 +2421,26 @@ end
 local function stepAxeRetrieve(ctx: StepContext)
 	-- Unarmed axe enemy sprints straight to its dropped battle-axe on the floor and picks it up.
 	local enemy = ctx.enemy
+	local axeAtk = ctx.phaseSpec.attacksById.axeThrow
+	local axeCooldown = (axeAtk and axeAtk.cooldown) or 6.5
 	local axePos = enemy.droppedAxePos
 	if not axePos then
 		enemy.model:SetAttribute("AxeThrown", false)
-		enemy.state = Brain.finishAxeRetrieve(enemy.state, 0.2, enemy.spec.axeThrowCooldown or 6.5, ctx.t)
+		enemy.state = Brain.finishAxeRetrieve(enemy.state, 0.2, axeCooldown, ctx.t)
 		syncPhase(enemy, ctx.t)
 		return
 	end
 	local toAxe = Vector3.new(axePos.X - ctx.position.X, 0, axePos.Z - ctx.position.Z)
-	local pickupRadius = enemy.spec.axePickupRadius or 4.2
+	local pickupRadius = (axeAtk and axeAtk.params.pickupRadius) or 4.2
 	if toAxe.Magnitude <= pickupRadius then
 		clearDroppedAxe(enemy)
 		enemy.model:SetAttribute("AxeThrown", false)
-		enemy.state = Brain.finishAxeRetrieve(enemy.state, 0.45, enemy.spec.axeThrowCooldown or 6.5, ctx.t)
+		enemy.state = Brain.finishAxeRetrieve(enemy.state, 0.45, axeCooldown, ctx.t)
 		syncPhase(enemy, ctx.t)
 		Remotes.CombatSfx:FireAllClients("playerBlock", ctx.position)
 		return
 	end
-	local retrieveSpeed = enemy.spec.speed * (enemy.spec.axeRetrieveSpeedFactor or 1.28)
+	local retrieveSpeed = ctx.phaseSpec.speed * ((axeAtk and axeAtk.params.retrieveSpeedFactor) or 1.28)
 	local moved = clampEnemyPos(ctx.position + toAxe.Unit * retrieveSpeed * ctx.dt, enemy.radius)
 	placeAndTrack(enemy, moved, Vector3.new(axePos.X, moved.Y, axePos.Z))
 end
@@ -2387,11 +2454,14 @@ local function resolveSteeringDirection(ctx: StepContext): (Vector3, number)
 
 	if move == "spin" then
 		-- Dual-blade spin slowly tracks the player while whirling so players must Dash or Parry.
+		local spinAtk = ctx.phaseSpec.attacksById.spin
 		local dir = if toward.Magnitude > 1e-3 then toward.Unit else Vector3.zero
-		return dir, enemy.spec.spinMoveFactor or 0.65
+		return dir, (spinAtk and spinAtk.params.moveFactor) or 0.65
 	elseif move == "contactSurge" then
 		-- Voltaico electrified surge: high-tempo spiral pursuit sweeping into contact radius.
-		return Tactics.spiralApproach(position, targetPos, enemy.orbitSign, 0.58), enemy.spec.contactSpeedFactor or 1.18
+		local surgeAtk = ctx.phaseSpec.attacksById.contactSurge
+		return Tactics.spiralApproach(position, targetPos, enemy.orbitSign, 0.58),
+			(surgeAtk and surgeAtk.params.speedFactor) or 1.18
 	elseif move == "flank" then
 		-- Melee units without an attack token peel off to their own angular sector around the
 		-- player so waiting enemies surround from every side instead of clumping together.
@@ -2433,7 +2503,7 @@ local function resolveSteeringDirection(ctx: StepContext): (Vector3, number)
 				position,
 				targetPos,
 				ctx.sectorAngle,
-				(enemy.spec.keepAway or 28) + enemy.radiusBias,
+				(enemy.spec.locomotion.keepAway or 28) + enemy.radiusBias,
 				3.5,
 				enemy.orbitSign,
 				0.35
@@ -2462,7 +2532,7 @@ local function resolveSteeringDirection(ctx: StepContext): (Vector3, number)
 				position,
 				targetPos,
 				ctx.sectorAngle,
-				(enemy.spec.keepAway or 28) + enemy.radiusBias,
+				(enemy.spec.locomotion.keepAway or 28) + enemy.radiusBias,
 				4,
 				enemy.orbitSign,
 				0.48
@@ -2496,18 +2566,19 @@ local function stepMovement(ctx: StepContext)
 	if intent.move == "phantomStep" and enemy.phantomOrigin and enemy.phantomTarget then
 		stepPhantomStep(ctx)
 		return
-	elseif enemy.state.phase == "windup" and enemy.state.phantomStepFinisher then
+	elseif enemy.state.stage == "finisherWindup" and enemy.state.activeAttackId == "phantomStep" then
 		stepPhantomFinisherLock(ctx)
 		return
 	elseif intent.move == "bossLeap" and enemy.bossLeapOrigin and enemy.bossLeapTarget then
 		-- Parabolic meteor leap arc across the arena straight onto the locked red target circle.
+		local leapAtk = ctx.attack or ctx.phaseSpec.attacksById.bossLeap
 		stepParabolicArc(
 			enemy,
 			enemy.bossLeapOrigin,
 			enemy.bossLeapTarget,
 			enemy.bossLeapStartedAt,
 			math.max(enemy.bossLeapDuration, 0.1),
-			enemy.spec.leapArcHeight or 16,
+			(leapAtk and leapAtk.params.arcHeight) or 16,
 			enemy.bossLeapTarget,
 			"linear",
 			t
@@ -2515,13 +2586,14 @@ local function stepMovement(ctx: StepContext)
 		return
 	elseif intent.move == "evade" and enemy.evadeOrigin and enemy.evadeTarget then
 		-- Parabolic backstep leap: fast horizontal ease-out + real aerial jump arc, facing the player.
+		local evadeAtk = ctx.attack or ctx.phaseSpec.attacksById.evade
 		stepParabolicArc(
 			enemy,
 			enemy.evadeOrigin,
 			enemy.evadeTarget,
 			enemy.evadeStartedAt,
 			math.max(enemy.evadeDuration, 0.05),
-			enemy.spec.evadeArcHeight or 5.5,
+			(evadeAtk and evadeAtk.params.arcHeight) or 5.5,
 			ctx.target.root.Position,
 			"easeOutClamped",
 			t
@@ -2556,7 +2628,8 @@ local function stepMovement(ctx: StepContext)
 	speedScale *= moveScale
 	-- Separation via the spatial grid, so a wave spreads into a crowd in O(local) rather than O(N^2).
 	local push = separationPush(enemy, ctx.position)
-	local candidate = ctx.position + (direction * (enemy.spec.speed * speedScale) + push * enemy.spec.speed) * ctx.dt
+	local baseSpeed = ctx.phaseSpec.speed
+	local candidate = ctx.position + (direction * (baseSpeed * speedScale) + push * baseSpeed) * ctx.dt
 	local moved = clampEnemyPos(candidate, enemy.radius)
 	if
 		(moved.X ~= candidate.X or moved.Z ~= candidate.Z)
@@ -2610,8 +2683,10 @@ local function stepEnemy(
 	end
 
 	local before = enemy.state.phase
-	local state, intent = Brain.step(enemy.kind, enemy.spec, enemy.state, distance, t, canAttack)
+	local state, intent = Brain.step(enemy.spec, enemy.state, distance, t, canAttack)
 	enemy.state = state
+	local phaseSpec = activePhaseSpec(enemy)
+	local atkId = intent.attackId or state.activeAttackId
 
 	stepCtx.enemy = enemy
 	stepCtx.list = list
@@ -2626,6 +2701,8 @@ local function stepEnemy(
 	stepCtx.position = enemy.body.Position
 	stepCtx.state = state
 	stepCtx.intent = intent
+	stepCtx.phaseSpec = phaseSpec
+	stepCtx.attack = if atkId then phaseSpec.attacksById[atkId] else nil
 
 	if state.phase ~= before then
 		onPhaseChanged(stepCtx)
@@ -2641,8 +2718,9 @@ local function stepEnemy(
 	-- Continue any in-progress multi-shot burst (double-shot shotgun/plasma or 6-round minigun).
 	if enemy.burstLeft > 0 and t >= enemy.nextBurstAt then
 		enemy.burstLeft -= 1
-		enemy.nextBurstAt = t + (enemy.spec.burstInterval or 0.18)
-		fire(enemy, target.root)
+		local fireAtk = phaseSpec.attacksById.rangedFire
+		enemy.nextBurstAt = t + ((fireAtk and fireAtk.params.burstInterval) or 0.18)
+		fire(enemy, target.root, fireAtk)
 	end
 
 	stepMovement(stepCtx)
@@ -2929,7 +3007,7 @@ local function step(dt: number)
 			if enemy.passive == true then
 				-- Passive training dummies stay anchored in place, recovering cleanly from hitstun.
 				if enemy.state.phase == "hitstun" and t >= enemy.state.endsAt then
-					resetBrainPreservingPhase2(enemy, t)
+					resetBrainPreservingPhase(enemy, t)
 					enemy.staggerStacks = 0
 					enemy.model:SetAttribute("DazeStacks", 0)
 					syncPhase(enemy, t)
@@ -2957,23 +3035,7 @@ local function step(dt: number)
 			if debugAiMode == "noAttack" then
 				canAttack = false
 				if enemy.state.phase == "chase" then
-					enemy.state.nextFireAt = t + 1
-					enemy.state.nextBeamAt = t + 1
-					enemy.state.nextSpinAt = t + 1
-					enemy.state.nextPhantomStepAt = t + 1
-					enemy.state.nextSlamAt = t + 1
-					enemy.state.nextAxeThrowAt = t + 1
-					enemy.state.nextRushAt = t + 1
-					enemy.state.nextLeapAt = t + 1
-					enemy.state.nextNovaAt = t + 1
-					enemy.state.nextAreaAt = t + 1
-					enemy.state.nextContactAt = t + 1
-					enemy.state.nextMyDashAt = t + 1
-					enemy.state.nextMySweepAt = t + 1
-					enemy.state.nextMyBladesAt = t + 1
-					enemy.state.nextGonRainAt = t + 1
-					enemy.state.nextGonGravityAt = t + 1
-					enemy.state.nextGonRingsAt = t + 1
+					enemy.state = Brain.delayCooldowns(enemy.state, t + 1)
 					if
 						enemy.kind == "exploder"
 						or enemy.kind == "grabber"
@@ -3099,17 +3161,9 @@ function EnemyService.spawn(kind: string, position: Vector3, diffId: string?, op
 	local model: Model
 	local body: BasePart
 	local modelName, weapon, variantSpec = pickVariant(kind, spec, options and options.weapon)
-	-- Merge variant-specific combat overrides onto a per-enemy copy of `spec`, then apply the
-	-- active difficulty & co-op multipliers (`Fácil`, `Normal`, `Difícil`, `Zona Muerta`, 1-4 players).
-	local mergedSpec = table.clone(spec)
-	if variantSpec then
-		for k, v in pairs(variantSpec) do
-			if k ~= "model" and k ~= "weapon" and k ~= "weight" then
-				mergedSpec[k] = v
-			end
-		end
-	end
-	local effectiveSpec = Difficulty.scaleSpec(mergedSpec, diffId, partySize)
+	-- Resolve attack templates, weapon variant overrides, multi-phase deltas, and difficulty/co-op
+	-- multipliers once at spawn time (`EnemySpecs.resolve`).
+	local effectiveSpec = EnemySpecs.resolve(kind, variantSpec, diffId, partySize)
 	if options and type(options.maxHealth) == "number" and options.maxHealth > 0 then
 		effectiveSpec = table.clone(effectiveSpec)
 		effectiveSpec.health = options.maxHealth
@@ -3146,7 +3200,8 @@ function EnemyService.spawn(kind: string, position: Vector3, diffId: string?, op
 			model:SetAttribute("Weapon", weapon)
 		end
 		if kind == "contact" then
-			model:SetAttribute("ContactRadius", effectiveSpec.contactRadius or 5.5)
+			local contactAtk = EnemySpecs.findAttack(effectiveSpec, "contactSurge")
+			model:SetAttribute("ContactRadius", (contactAtk and contactAtk.radius) or 5.5)
 		end
 		local spawnCFrame = CFrame.new(position.X, spec.size.Y / 2, position.Z)
 		if hasJoints then
@@ -3208,7 +3263,7 @@ function EnemyService.spawn(kind: string, position: Vector3, diffId: string?, op
 		fill = healthBar(body, effectiveSpec.size.Y),
 		radius = math.max(effectiveSpec.size.X, effectiveSpec.size.Z) / 2,
 		health = effectiveSpec.health,
-		state = Brain.initial(spawnNow),
+		state = Brain.initial(spawnNow, effectiveSpec.phases[1]),
 		dead = false,
 		grabTarget = nil,
 		grabProgress = 0,
@@ -3335,7 +3390,7 @@ function EnemyService.stun(enemy: Enemy, duration: number)
 		releaseGrab(enemy, t, true)
 	end
 	clearActionState(enemy, CLEAR_STUN_OPTS)
-	resetBrainPreservingPhase2(enemy, t)
+	resetBrainPreservingPhase(enemy, t)
 	local baseY = enemy.spec.size.Y / 2
 	local pos = enemy.body.Position
 	if math.abs(pos.Y - baseY) > 0.05 then
@@ -3384,8 +3439,8 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		return
 	end
 	local t = now()
-	-- Boss OhMyGon Phase 2 transformation at <= 50% HP (single-fire, invulnerable 1.5 s beat).
-	if tryTriggerPhase2(enemy, t) then
+	-- Multi-phase boss transition (invulnerable shift beat when HP crosses the next phase threshold).
+	if tryTriggerPhaseShift(enemy, t) then
 		syncBossHud(enemy)
 	end
 	-- Teammates attacking a grabber contribute toward breaking the trapped player free even if
@@ -3417,7 +3472,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		local currentStacks = if t < enemy.dazeUntil or enemy.state.phase == "hitstun" then enemy.staggerStacks else 0
 		local nextStacks = math.min(currentStacks + 1, Config.ENEMY_HITSTUN_MAX_STACKS)
 		local stunDuration = baseStun + (nextStacks - 1) * Config.ENEMY_HITSTUN_STACK_BONUS
-		local nextState, stunned = Brain.applyHitstun(enemy.kind, enemy.state, stunDuration, t, Config.ENEMY_HIT_ACTION_DELAY)
+		local nextState, stunned = Brain.applyHitstun(enemy.spec, enemy.state, stunDuration, t, Config.ENEMY_HIT_ACTION_DELAY)
 		if stunned then
 			enemy.staggerStacks = nextStacks
 			enemy.hitCount += 1
@@ -3526,7 +3581,7 @@ function EnemyService.debugSetBossHpPercent(percent: number): (boolean, string?)
 			enemy.health = math.max(1, math.floor(enemy.spec.health * clamped + 0.5))
 			enemy.model:SetAttribute("Health", enemy.health)
 			enemy.fill.Size = UDim2.fromScale(math.clamp(enemy.health / enemy.spec.health, 0, 1), 1)
-			tryTriggerPhase2(enemy, t)
+			tryTriggerPhaseShift(enemy, t)
 			syncBossHud(enemy)
 			return true, `Boss HP -> {math.floor(clamped * 100 + 0.5)}% ({enemy.health}/{enemy.spec.health})`
 		end
@@ -3549,14 +3604,23 @@ function EnemyService.debugSpawnDummy(position: Vector3): (boolean, string?)
 	return true, "Spawned passive training dummy"
 end
 
+local DEBUG_MOVE_ALIASES: { [string]: string } = {
+	cone = "bossCone",
+	leap = "bossLeap",
+	nova = "bossNova",
+}
+
 function EnemyService.debugForceSpecial(nearPos: Vector3, moveName: string?): (boolean, string?)
 	local targetEnemy: Enemy? = nil
 	local bestDist = math.huge
-	local wantBoss = moveName ~= nil and moveName ~= ""
+	local wantMove = moveName ~= nil and moveName ~= ""
+	local resolvedMoveId = if wantMove and moveName then (DEBUG_MOVE_ALIASES[moveName] or moveName) else nil
 	for _, enemy in ipairs(enemies) do
 		if not enemy.dead and enemy.passive ~= true then
-			if wantBoss and enemy.kind ~= "bossOh" then
-				continue
+			if wantMove and resolvedMoveId then
+				if activePhaseSpec(enemy).attacksById[resolvedMoveId] == nil then
+					continue
+				end
 			end
 			local d = (enemy.body.Position - nearPos).Magnitude
 			if d < bestDist then
@@ -3566,42 +3630,26 @@ function EnemyService.debugForceSpecial(nearPos: Vector3, moveName: string?): (b
 		end
 	end
 	if not targetEnemy then
-		return false, if wantBoss then "no active Boss Oh" else "no live enemy"
+		return false, if wantMove then `no active enemy with move "{moveName}"` else "no live enemy"
 	end
 
 	local t = now()
 	local st = targetEnemy.state
-	st.nextFireAt = 0
-	st.nextSpinAt = 0
-	st.nextBeamAt = 0
-	st.nextEvadeAt = 0
-	st.nextPhantomStepAt = 0
-	st.nextSlamAt = 0
-	st.nextAxeThrowAt = 0
-	st.nextRushAt = 0
-	st.nextLeapAt = 0
-	st.nextNovaAt = 0
-
-	if targetEnemy.kind == "bossOh" and wantBoss then
-		if moveName == "cone" then
-			st.nextLeapAt = t + 10
-			st.nextNovaAt = t + 10
-		elseif moveName == "leap" then
-			st.nextLeapAt = 0
-			st.nextNovaAt = t + 10
-		elseif moveName == "nova" then
-			st.nextLeapAt = t + 10
-			st.nextNovaAt = 0
-		end
+	local cds = table.clone(st.cooldowns)
+	for _, atk in ipairs(activePhaseSpec(targetEnemy).attacks) do
+		cds[atk.id] = if resolvedMoveId and atk.id ~= resolvedMoveId then t + 10 else 0
 	end
+	st.cooldowns = cds
 
 	if st.phase == "recover" or st.phase == "hitstun" then
 		st.phase = "chase"
+		st.stage = "chase"
+		st.activeAttackId = nil
 		st.endsAt = 0
 		syncPhase(targetEnemy, t)
 	end
 	local label = targetEnemy.weapon or targetEnemy.kind
-	return true, if wantBoss then `Queued Boss Oh "{moveName}"` else `Reset specials on {label}`
+	return true, if wantMove then `Queued {label} "{moveName}"` else `Reset specials on {label}`
 end
 
 return EnemyService

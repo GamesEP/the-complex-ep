@@ -16,6 +16,7 @@ local Charm = require(Packages.charm)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 
 local DebugStore = require(script.Parent.stores.DebugStore)
 
@@ -31,6 +32,20 @@ local enabled = false
 local started = false
 local overlayFolder: Folder? = nil
 local stepConn: RBXScriptConnection? = nil
+local resolvedKindCache: { [string]: EnemySpecs.ResolvedEnemySpec } = {}
+
+local function getResolvedKind(kind: string): EnemySpecs.ResolvedEnemySpec?
+	local cached = resolvedKindCache[kind]
+	if cached then
+		return cached
+	end
+	if Config.ENEMY_KINDS[kind] then
+		local resolved = EnemySpecs.resolve(kind)
+		resolvedKindCache[kind] = resolved
+		return resolved
+	end
+	return nil
+end
 
 type ActiveAttackVisual = {
 	owner: Player,
@@ -320,22 +335,32 @@ local function stepDynamic()
 				local body = model.PrimaryPart or model:FindFirstChild("Body")
 				if body and body:IsA("BasePart") then
 					local kind = tostring(model:GetAttribute("Kind") or model.Name)
-					local spec = Config.ENEMY_KINDS[kind]
+					local resolved = getResolvedKind(kind)
 					local radius = 5
 					local color = colors.enemyReach
-					if kind == "exploder" and spec then
-						radius = spec.blastRadius or 10
-						color = colors.blastOval
-					elseif kind == "bossOh" and spec then
-						local phase = model:GetAttribute("Phase")
-						radius = if phase == "bossLeapWindup" or phase == "bossLeap"
-							then (spec.leapRadius or 18)
-							else (spec.coneRange or 24)
-						color = colors.bossHazard
-					elseif spec and spec.reach then
-						radius = spec.reach
-					elseif spec and spec.keepAway then
-						radius = 4.5
+					if resolved then
+						local p1 = resolved.phases[1]
+						if kind == "exploder" then
+							local blast = p1.attacksById.explode
+							radius = (blast and blast.radius) or 10
+							color = colors.blastOval
+						elseif resolved.isBoss then
+							local phase = model:GetAttribute("Phase")
+							local leap = p1.attacksById.bossLeap
+							local cone = p1.attacksById.bossCone
+							radius = if (phase == "bossLeapWindup" or phase == "bossLeap") and leap
+								then (leap.radius or 18)
+								elseif cone then (cone.radius or 24)
+								else 16
+							color = colors.bossHazard
+						elseif resolved.locomotion.mode == "keepAway" then
+							radius = 4.5
+						else
+							local primary = p1.attacksById.meleeStrike or p1.attacksById.grab or p1.attacks[1]
+							if primary and primary.maxRange < math.huge then
+								radius = primary.maxRange
+							end
+						end
 					end
 					used += 1
 					local ring = enemyRings[used]

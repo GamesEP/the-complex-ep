@@ -64,7 +64,7 @@ type AbilitySlotSpec = {
 	fallbackColor: Color3,
 	touchAction: () -> (),
 	desktopPos: UDim2,
-	touchPos: UDim2,
+	touchPos: (number) -> UDim2,
 }
 
 local ROOM_ATTRIBUTES = {
@@ -130,8 +130,6 @@ local BUFF_SPECS: { BuffSpec } = {
 	},
 }
 
-local JUMP_CLEAR = Config.TOUCH_BUTTON + Config.TOUCH_MARGIN
-
 local ABILITY_SLOT_SPECS: { AbilitySlotSpec } = {
 	{
 		slot = 1,
@@ -140,7 +138,9 @@ local ABILITY_SLOT_SPECS: { AbilitySlotSpec } = {
 		fallbackColor = ui.ABILITY_1,
 		touchAction = CombatInput.spin,
 		desktopPos = UDim2.new(1, -124, 1, -76),
-		touchPos = UDim2.new(1, -(JUMP_CLEAR + 60), 1, -98),
+		touchPos = function(clear: number)
+			return UDim2.new(1, -(clear + 26), 1, -74)
+		end,
 	},
 	{
 		slot = 2,
@@ -149,7 +149,9 @@ local ABILITY_SLOT_SPECS: { AbilitySlotSpec } = {
 		fallbackColor = ui.BUFF_DAMAGE,
 		touchAction = CombatInput.stinger,
 		desktopPos = UDim2.new(1, -72, 1, -116),
-		touchPos = UDim2.new(1, -(JUMP_CLEAR + 14), 1, -158),
+		touchPos = function(clear: number)
+			return UDim2.new(1, -(clear - 30), 1, -(clear + 14))
+		end,
 	},
 	{
 		slot = 3,
@@ -158,7 +160,9 @@ local ABILITY_SLOT_SPECS: { AbilitySlotSpec } = {
 		fallbackColor = ui.ABILITY_3,
 		touchAction = CombatInput.overDrive,
 		desktopPos = UDim2.new(1, -10, 1, -92),
-		touchPos = UDim2.new(1, -16, 1, -(JUMP_CLEAR + 98)),
+		touchPos = function(clear: number)
+			return UDim2.new(1, -10, 1, -(clear + 90))
+		end,
 	},
 }
 
@@ -970,16 +974,18 @@ end
 
 local function HazardArc(props)
 	-- Bottom-right radial arc geometry: on touch devices the 6 actuators wrap cleanly around
-	-- Roblox's built-in bottom-right jump button (Config.TOUCH_BUTTON + Config.TOUCH_MARGIN) so
-	-- jump is never obscured; on PC/console they fan tightly in the corner as compact telemetry.
+	-- Roblox's built-in bottom-right jump button using real-pixel-compensated `Layout.jumpClearance()`
+	-- so jump is never obscured at any UIScale; on PC/console they fan tightly in the corner.
 	local touch = props.touch
-	local atkSize = if touch then 76 else 64
-	local moveSize = if touch then 58 else 46
-	local skillSize = if touch then 58 else 52
+	local arcMargin = if touch then 12 else ui.MARGIN
+	local clear = if touch then math.max(props.jumpClear - arcMargin, 90) else 0
+	local atkSize = if touch then 74 else 64
+	local moveSize = if touch then 60 else 46
+	local skillSize = if touch then 60 else 52
 
-	local atkPos = if touch then UDim2.new(1, -8, 1, -(JUMP_CLEAR + 10)) else UDim2.new(1, -4, 1, -4)
-	local dashPos = if touch then UDim2.new(1, -(JUMP_CLEAR + 12), 1, -10) else UDim2.new(1, -82, 1, -6)
-	local blockPos = if touch then UDim2.new(1, -(JUMP_CLEAR + 78), 1, -30) else UDim2.new(1, -138, 1, -20)
+	local atkPos = if touch then UDim2.new(1, 0, 1, -(clear + 6)) else UDim2.new(1, -4, 1, -4)
+	local dashPos = if touch then UDim2.new(1, -(clear + 6), 1, -4) else UDim2.new(1, -82, 1, -6)
+	local blockPos = if touch then UDim2.new(1, -(clear + 74), 1, -12) else UDim2.new(1, -138, 1, -20)
 
 	local children: { [string]: any } = {
 		Attack = React.createElement(ui.Actuator, {
@@ -1052,7 +1058,7 @@ local function HazardArc(props)
 			children[spec.name] = React.createElement(ui.Actuator, {
 				name = spec.name,
 				size = skillSize,
-				position = if touch then spec.touchPos else spec.desktopPos,
+				position = if touch then spec.touchPos(clear) else spec.desktopPos,
 				ringColor = color,
 				fillColor = color,
 				fill = timer.charge,
@@ -1080,8 +1086,8 @@ local function HazardArc(props)
 	return React.createElement("Frame", {
 		Name = "ActionArc",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -ui.MARGIN, 1, -ui.MARGIN),
-		Size = UDim2.fromOffset(if touch then 276 else 220, if touch then 274 else 188),
+		Position = UDim2.new(1, -arcMargin, 1, -arcMargin),
+		Size = UDim2.fromOffset(if touch then clear + 145 else 220, if touch then clear + 165 else 188),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 	}, children)
@@ -1229,8 +1235,8 @@ local function CombatHud(props)
 	local sectorText, sectorAccent = roomLabel(room, metrics.compact)
 
 	local vitalsWidth = math.min(if metrics.compact then 176 else 214, math.floor(metrics.room.X * 0.34))
-	local urgentWidth = math.min(340, metrics.room.X - 2 * ui.MARGIN)
-	local urgentBottom = if metrics.touch then -(ui.MARGIN + 22) else -(ui.MARGIN + 10)
+	local urgentWidth = math.min(if metrics.touch then 250 else 340, metrics.room.X - 2 * ui.MARGIN)
+	local urgentBottom = if metrics.touch then -(ui.MARGIN + 12) else -(ui.MARGIN + 10)
 
 	local bossName = if type(room.BossName) == "string" and room.BossName ~= "" then room.BossName else nil
 	local bossHealth = if type(room.BossHealth) == "number" then room.BossHealth else 0
@@ -1239,8 +1245,12 @@ local function CombatHud(props)
 		else 0
 	local bossPhase = if type(room.BossPhase) == "number" then math.floor(room.BossPhase) else 1
 	local showBossBar = bossName ~= nil and bossMaxHealth > 0 and bossHealth > 0
-	local bossWidth = math.min(if metrics.compact then 280 else 440, metrics.room.X - 2 * ui.MARGIN)
+	local bossWidth = math.min(
+		if metrics.compact then (if metrics.touch then 240 else 280) else 440,
+		metrics.room.X - 2 * ui.MARGIN
+	)
 	local urgentOffset = if showBossBar then urgentBottom - 62 else urgentBottom
+	local jumpClear = if metrics.touch then Layout.jumpClearance() else 0
 
 	return React.createElement(Scaled.Frame, nil, {
 		Vitals = React.createElement(VitalsPanel, {
@@ -1287,6 +1297,7 @@ local function CombatHud(props)
 		}),
 		ActionArc = React.createElement(HazardArc, {
 			touch = metrics.touch,
+			jumpClear = jumpClear,
 			grabbed = grabbed,
 			grabProgress = grabProgress,
 			grabGoal = grabGoal,

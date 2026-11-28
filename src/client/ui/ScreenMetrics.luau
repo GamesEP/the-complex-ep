@@ -78,13 +78,54 @@ local function viewportNow(): Vector2
 	return camera.ViewportSize
 end
 
+-- Pure touch-mode predicate: true on touch-only devices, and also on Studio's Device Emulator or
+-- hybrid touch devices (tablets with keyboards, 2-in-1s) whenever the active/preferred input is
+-- touch rather than keyboard/mouse.
+function Layout.isTouchInput(
+	touchEnabled: boolean,
+	keyboardEnabled: boolean,
+	lastInputIsTouch: boolean,
+	preferredIsTouch: boolean
+): boolean
+	if not touchEnabled then
+		return false
+	end
+	if not keyboardEnabled then
+		return true
+	end
+	return lastInputIsTouch or preferredIsTouch
+end
+
+-- Pure design-unit clearance needed in the bottom-right corner so our touch actuators never cover
+-- Roblox's built-in TouchJump button (which is sized in real pixels outside our UIScale).
+function Layout.jumpClearanceDesign(viewport: Vector2, scale: number, liveJumpExtentPx: number?): number
+	local safeScale = math.max(scale, Config.UI_MIN_SCALE)
+	local jumpPx: number
+	if type(liveJumpExtentPx) == "number" and liveJumpExtentPx > 0 then
+		jumpPx = liveJumpExtentPx + 8
+	elseif math.min(viewport.X, viewport.Y) <= 500 then
+		jumpPx = Config.ROBLOX_JUMP_CLEARANCE_PX
+	else
+		jumpPx = Config.ROBLOX_JUMP_CLEARANCE_TABLET_PX
+	end
+	return math.ceil(jumpPx / safeScale)
+end
+
 local function touchNow(): boolean
 	if forcedTouch ~= nil then
 		return forcedTouch
 	end
-	-- A tablet with a keyboard attached is a desktop as far as the HUD is concerned: it has
-	-- hotkeys, a cursor and room, and handing it a thumbstick would be worse on every count.
-	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local lastIsTouch = UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+	local prefIsTouch = false
+	pcall(function()
+		prefIsTouch = (UserInputService :: any).PreferredInput == (Enum :: any).PreferredInput.Touch
+	end)
+	return Layout.isTouchInput(
+		UserInputService.TouchEnabled,
+		UserInputService.KeyboardEnabled,
+		lastIsTouch,
+		prefIsTouch
+	)
 end
 
 -- `room` counts, even though nothing restructures on it: it is the size of the container every
@@ -162,6 +203,25 @@ function Layout.ring(preferred: number, button: number): number
 	local room = Layout.room()
 	local shorter = math.min(room.X, room.Y - Layout.inset())
 	return math.max(math.min(preferred, (shorter - button - 24) / 2), button * 0.7)
+end
+
+-- Bottom-right clearance in design units around Roblox's built-in TouchJump button. Measures the
+-- live `TouchGui.JumpButton` footprint when mounted, falling back to `Config.ROBLOX_JUMP_CLEARANCE_*`.
+function Layout.jumpClearance(): number
+	local viewport = viewportNow()
+	local scale = Layout.scale()
+	local liveExtent: number? = nil
+	local localPlayer = Players.LocalPlayer
+	local pgui = if localPlayer then localPlayer:FindFirstChildOfClass("PlayerGui") else nil
+	local touchGui = if pgui then pgui:FindFirstChild("TouchGui") else nil
+	local jumpBtn = if touchGui then touchGui:FindFirstChild("JumpButton", true) else nil
+	if jumpBtn and jumpBtn:IsA("GuiObject") and jumpBtn.Visible and jumpBtn.AbsoluteSize.X > 0 then
+		local insetY = GuiService:GetGuiInset().Y
+		local fromRight = viewport.X - jumpBtn.AbsolutePosition.X
+		local fromBottom = viewport.Y - (jumpBtn.AbsolutePosition.Y + insetY)
+		liveExtent = math.max(fromRight, fromBottom)
+	end
+	return Layout.jumpClearanceDesign(viewport, scale, liveExtent)
 end
 
 -- The rectangles the touch controls occupy, in *real* pixels, so a test can check that nothing
@@ -247,13 +307,21 @@ function Layout.start()
 	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
 	watchCamera()
 
-	-- Both of these flip under Studio's device emulator, and a real tablet can gain a keyboard
-	-- mid-session. Either one changes the entire shape of the HUD.
+	-- These flip under Studio's device emulator, and a hybrid tablet/laptop can switch between
+	-- touch and keyboard mid-session. Any of them changes the shape of the HUD.
 	UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(function()
 		recompute()
 	end)
 	UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(function()
 		recompute()
+	end)
+	UserInputService.LastInputTypeChanged:Connect(function()
+		recompute()
+	end)
+	pcall(function()
+		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+			recompute()
+		end)
 	end)
 
 	if RunService:IsStudio() then
@@ -302,6 +370,22 @@ function Layout.selfTest()
 	local phone = Layout.metrics(Vector2.new(667, 375), true)
 	assert(phone.room.X > 667, "room is design units, not pixels")
 	assert(math.abs(phone.room.X * phone.scale - 667) < 0.01, "room round-trips through scale")
+
+	-- Touch detection covers pure phones, hybrid/Studio emulator when last or preferred input is
+	-- touch, and stays desktop on keyboard-attached tablets using mouse/keyboard.
+	assert(Layout.isTouchInput(true, false, false, false) == true, "pure phone is touch")
+	assert(Layout.isTouchInput(true, true, true, false) == true, "emulator/hybrid with touch input is touch")
+	assert(Layout.isTouchInput(true, true, false, true) == true, "preferred touch is touch")
+	assert(Layout.isTouchInput(true, true, false, false) == false, "keyboard tablet stays desktop")
+	assert(Layout.isTouchInput(false, false, true, true) == false, "non-touch stays desktop")
+
+	-- Jump clearance scales inversely with UIScale so actuators always clear Roblox's real-pixel
+	-- TouchJump button on phones.
+	local phoneJump = Layout.jumpClearanceDesign(Vector2.new(750, 381), Config.UI_MIN_SCALE, nil)
+	assert(
+		phoneJump * Config.UI_MIN_SCALE >= Config.ROBLOX_JUMP_CLEARANCE_PX,
+		"phone jump clearance must cover Roblox JumpButton in real pixels"
+	)
 end
 
 return Layout

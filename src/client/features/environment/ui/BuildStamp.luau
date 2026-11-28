@@ -9,6 +9,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 local Client = script:FindFirstAncestor("Client")
 
 local UI = require(Client.ui.Mount)
+local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local ui = require(Client.ui.theme.Widgets)
 
@@ -36,6 +37,14 @@ local function BuildStamp()
 		label ..= " · unregistered universe"
 	end
 
+	-- Desktop keeps BuildStamp in the bottom-left corner; on touch screens that corner belongs
+	-- to Roblox's thumbstick, so move BuildStamp to the open top-right corner below the topbar.
+	local touch = metrics.touch
+	local anchor = if touch then Vector2.new(1, 0) else Vector2.new(0, 1)
+	local pos = if touch
+		then UDim2.fromOffset(metrics.room.X - ui.MARGIN, Layout.inset() + ui.MARGIN)
+		else UDim2.fromOffset(ui.MARGIN, metrics.room.Y - ui.MARGIN)
+
 	return React.createElement(Scaled.Frame, nil, {
 		Card = React.createElement(ui.Panel, {
 			name = "BuildStamp",
@@ -44,10 +53,8 @@ local function BuildStamp()
 			transparency = ROLLED_UP,
 			accentColor = ui.HAZARD,
 			accent = "left",
-			-- Bottom left, the one corner a HUD rarely wants. No inset(): IgnoreGuiInset is on
-			-- and Roblox's own bar is at the top, so the bottom edge is the bottom edge.
-			anchorPoint = Vector2.new(0, 1),
-			position = UDim2.fromOffset(ui.MARGIN, metrics.room.Y - ui.MARGIN),
+			anchorPoint = anchor,
+			position = pos,
 		}, {
 			Layout = React.createElement("UIListLayout", {
 				Padding = UDim.new(0, 2),

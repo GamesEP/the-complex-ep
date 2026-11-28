@@ -7,8 +7,9 @@ local Config = {}
 -- screen. Above that the scale is capped at 1 — a 4K monitor gets more room, not bigger buttons.
 Config.UI_REFERENCE = Vector2.new(1280, 720)
 -- Floor rather than shrinking forever: past this a button is smaller than a fingertip, and the
--- answer to a screen that small is the compact layout below, not more shrinking.
-Config.UI_MIN_SCALE = 0.55
+-- answer to a screen that small is the compact layout below, not more shrinking. 0.70 keeps phone
+-- HUD plates readable and touch targets >= 40 px without clipping at 667x375 or 750x381.
+Config.UI_MIN_SCALE = 0.70
 -- Quantised so dragging a window edge does not re-lay-out on every frame it passes through.
 Config.UI_SCALE_STEP = 0.05
 -- Below either of these the HUD restructures instead of only shrinking: docks collapse to a
@@ -24,5 +25,10 @@ Config.UI_COMPACT_HEIGHT = 500
 Config.THUMBSTICK_RADIUS = 74
 Config.TOUCH_BUTTON = 78
 Config.TOUCH_MARGIN = 26
+-- Roblox's built-in TouchJump button is positioned in real screen pixels (not under our UIScale):
+-- ~70x70 px (~95x90 corner footprint) on phones (min viewport axis <= 500 px) and ~120x120 px on
+-- tablets. `ScreenMetrics.jumpClearance()` divides these by `scale` into design units.
+Config.ROBLOX_JUMP_CLEARANCE_PX = 102
+Config.ROBLOX_JUMP_CLEARANCE_TABLET_PX = 148
 
 return Config

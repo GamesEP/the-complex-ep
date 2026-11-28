@@ -259,19 +259,20 @@ local function DifficultySelector(props: DifficultySelectorProps)
 		}),
 	}
 	local diffBtnW = math.floor((props.panelWidth - 44) / math.max(#Config.DIFFICULTY_ORDER, 1))
+	local diffBtnH = if props.compact then 38 else 36
 	for idx, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local d = Config.DIFFICULTIES[diffId]
 		if d then
 			local selected = diffId == props.selectedDifficulty
 			buttons[diffId] = React.createElement("TextButton", {
 				LayoutOrder = idx,
-				Size = UDim2.fromOffset(diffBtnW, 34),
+				Size = UDim2.fromOffset(diffBtnW, diffBtnH),
 				BackgroundColor3 = if selected then d.color else ui.STEEL,
 				BackgroundTransparency = if not props.isLeader and not selected then 0.45 else 0,
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 				Font = ui.DISPLAY_FONT,
-				TextSize = if props.compact then 10 else 12,
+				TextSize = if props.compact then 11 else 12,
 				TextColor3 = if selected then ui.INK else ui.TEXT,
 				Text = d.shortName,
 				[React.Event.Activated] = function()
@@ -291,7 +292,7 @@ local function DifficultySelector(props: DifficultySelectorProps)
 
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, 36),
+		Size = UDim2.new(1, 0, 0, diffBtnH + 2),
 		BackgroundTransparency = 1,
 	}, buttons)
 end
@@ -303,12 +304,14 @@ type SquadSlotListProps = {
 	inParty: boolean,
 	isLeader: boolean,
 	isLocked: boolean,
+	compact: boolean,
 }
 
 local function SquadSlotList(props: SquadSlotListProps)
+	local rowH = if props.compact then 28 else 32
 	local slots: { [string]: any } = {
 		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 5),
+			Padding = UDim.new(0, if props.compact then 4 else 5),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
@@ -321,7 +324,7 @@ local function SquadSlotList(props: SquadSlotListProps)
 			and member.userId ~= props.localUserId
 		slots[`Slot{slotIdx}`] = React.createElement("Frame", {
 			LayoutOrder = slotIdx,
-			Size = UDim2.new(1, 0, 0, 32),
+			Size = UDim2.new(1, 0, 0, rowH),
 			BackgroundColor3 = if member then ui.STEEL else ui.INK,
 			BackgroundTransparency = if member then 0.2 else 0.55,
 			BorderSizePixel = 0,
@@ -403,22 +406,24 @@ local function SquadPanel(props: SquadPanelProps)
 	local view = props.view
 	local diffDef = Difficulty.get(view.myDifficulty)
 
+	local headerBtnH = if props.compact then 32 else 28
+
 	return React.createElement(ui.Panel, {
 		name = "SquadPanel",
 		order = 1,
 		size = UDim2.new(0, props.width, 0, 0),
-		padding = 14,
+		padding = if props.compact then 11 else 14,
 		accentColor = diffDef.color,
 		accent = "left",
 		strokeColor = diffDef.color,
 	}, {
 		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 10),
+			Padding = UDim.new(0, if props.compact then 7 else 10),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		HeaderRow = React.createElement("Frame", {
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 26),
+			Size = UDim2.new(1, 0, 0, headerBtnH),
 			BackgroundTransparency = 1,
 		}, {
 			Title = React.createElement("TextLabel", {
@@ -446,11 +451,11 @@ local function SquadPanel(props: SquadPanelProps)
 				PrivacyBtn = if not view.inParty
 					then React.createElement("TextButton", {
 						LayoutOrder = 1,
-						Size = UDim2.fromOffset(108, 26),
+						Size = UDim2.fromOffset(118, headerBtnH),
 						BackgroundColor3 = ui.KINETIC,
 						BorderSizePixel = 0,
 						Font = ui.MONO_FONT,
-						TextSize = 10,
+						TextSize = 11,
 						TextColor3 = ui.INK,
 						Text = "CREAR GRUPO",
 						[React.Event.Activated] = function()
@@ -461,11 +466,11 @@ local function SquadPanel(props: SquadPanelProps)
 					}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) })
 					elseif view.isLeader then React.createElement("TextButton", {
 						LayoutOrder = 1,
-						Size = UDim2.fromOffset(92, 26),
+						Size = UDim2.fromOffset(98, headerBtnH),
 						BackgroundColor3 = if view.myPrivacy == "open" then ui.VITAL else ui.HAZARD,
 						BorderSizePixel = 0,
 						Font = ui.MONO_FONT,
-						TextSize = 10,
+						TextSize = 11,
 						TextColor3 = ui.INK,
 						Text = if view.myPrivacy == "open" then "ABIERTO" else "PRIVADO",
 						[React.Event.Activated] = function()
@@ -480,11 +485,11 @@ local function SquadPanel(props: SquadPanelProps)
 				LeaveBtn = if view.inParty
 					then React.createElement("TextButton", {
 						LayoutOrder = 2,
-						Size = UDim2.fromOffset(68, 26),
+						Size = UDim2.fromOffset(74, headerBtnH),
 						BackgroundColor3 = ui.STEEL,
 						BorderSizePixel = 0,
 						Font = ui.MONO_FONT,
-						TextSize = 10,
+						TextSize = 11,
 						TextColor3 = ui.STRIKE,
 						Text = "SALIR",
 						[React.Event.Activated] = function()
@@ -506,6 +511,7 @@ local function SquadPanel(props: SquadPanelProps)
 			inParty = view.inParty,
 			isLeader = view.isLeader,
 			isLocked = view.isLocked,
+			compact = props.compact,
 		}),
 		DiffHeader = React.createElement("TextLabel", {
 			LayoutOrder = 3,
@@ -690,6 +696,7 @@ end
 type HubRosterPanelProps = {
 	width: number,
 	twoColumn: boolean,
+	compact: boolean,
 	roster: { PlayerSnapshot },
 	localUserId: number,
 	view: HubViewState,
@@ -751,7 +758,7 @@ local function HubRosterPanel(props: HubRosterPanelProps)
 		-- Active = true sinks touch/mouse scroll input instead of handing drags to the camera.
 		Scroll = React.createElement("ScrollingFrame", {
 			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, if props.twoColumn then 280 else 190),
+			Size = UDim2.new(1, 0, 0, if props.twoColumn then (if props.compact then 240 else 280) else 190),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Active = true,
@@ -895,10 +902,13 @@ local function HubPartyUi(props): any
 	local compact = metrics.compact
 	local topOffset = ui.MARGIN + Layout.inset()
 	local availableW = metrics.room.X - 2 * ui.MARGIN
-	local twoColumn = not compact and availableW >= 780
+	-- Landscape phones have >= 900 design units of room at UI_MIN_SCALE, so side-by-side panels
+	-- keep both Squad + Start Run and Hub Roster visible without vertical scrolling or clipping.
+	local twoColumn = availableW >= 780
 	local leftW = if twoColumn then math.min(math.floor(availableW * 0.56), 540) else math.min(availableW, 560)
 	local rightW = if twoColumn then math.min(availableW - leftW - 14, 380) else leftW
-	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + 64 + ui.MARGIN))
+	local headerClear = if compact then 46 else 64
+	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + headerClear + ui.MARGIN))
 
 	local bodyChildren = {
 		Layout = React.createElement("UIListLayout", {
@@ -917,6 +927,7 @@ local function HubPartyUi(props): any
 		Players = React.createElement(HubRosterPanel, {
 			width = rightW,
 			twoColumn = twoColumn,
+			compact = compact,
 			roster = roster,
 			localUserId = localPlayer.UserId,
 			view = view,
@@ -970,8 +981,8 @@ local function HubPartyUi(props): any
 		Body = if twoColumn
 			then React.createElement("Frame", {
 				Name = "HubBody",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, math.floor((topOffset + 32) * 0.5)),
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, topOffset + headerClear),
 				Size = bodySize,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,

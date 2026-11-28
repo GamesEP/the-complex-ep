@@ -50,7 +50,7 @@ and a single `UIScale` shrinks them together. `client/ui/ScreenMetrics.luau` own
 about the screen and builds no instances; `DesignScale.luau` is the frame and the context.
 
 **A `UIScale` scales the object it is parented to, not only its descendants.** A full-screen frame
-at `fromScale(1, 1)` with a 0.55 scale on it is 55% of the screen pinned to the top left, and
+at `fromScale(1, 1)` with a 0.70 scale on it is 70% of the screen pinned to the top left, and
 every edge-anchored panel lands in the middle of the window. `Scaled.Frame` sizes the container
 in *design units* — `room`, the viewport divided by the scale — and lets the scale multiply it
 back. That is what keeps an edge an edge.
@@ -59,16 +59,19 @@ back. That is what keeps an edge an edge.
 multiplying by `Layout.scale()` again shrinks twice. What a panel measuring itself wants is
 `useLayout().room` (or `.safe`, which takes the top bar and the control band out) — the screen
 expressed in the units the panel is already written in. On a phone `room` is *larger* than the
-viewport: 667 real pixels at 0.55 is 1212 units of room.
+viewport: 667 real pixels at 0.70 is 953 units of room.
 
-The scale is floored at `UI_MIN_SCALE` rather than shrinking forever — past that a button is
+The scale is floored at `UI_MIN_SCALE` (`0.70`) rather than shrinking forever — past that a button is
 smaller than a fingertip — and quantised to `UI_SCALE_STEP` so dragging a window edge does not
 re-lay-out on every frame it passes through. Below `UI_COMPACT_WIDTH`/`HEIGHT` the metrics report
 `compact`, and the UI is expected to *restructure* rather than only shrink.
 
-Both the viewport and the input mode are live: Studio's device emulator flips `TouchEnabled`
-under a running session and a window drag changes the viewport. Consumers read the
-`Layout.state` atom instead of branching once at build time.
+Both the viewport and the input mode are live: Studio's device emulator flips `TouchEnabled` /
+`LastInputType` under a running session and a window drag changes the viewport. `Layout.isTouchInput`
+treats hybrid/emulated touch devices as touch whenever the last or preferred input is touch, and
+`Layout.jumpClearance()` converts Roblox's real-pixel `TouchJump` footprint into design units so
+touch actuators never overlap Jump at any scale. Consumers read the `Layout.state` atom instead of
+branching once at build time.
 
 ---
 

@@ -18,6 +18,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 local UI = require(Client.ui.Mount)
+local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
@@ -87,7 +88,7 @@ local function RunResult(props)
 		else Config.ROOMS_PER_FLOOR * floorCount
 	local elapsed = if type(state.RunElapsed) == "number" then state.RunElapsed else 0
 	local kills = if type(state.RunKills) == "number" then math.floor(state.RunKills) else 0
-	local panelWidth = math.min(if metrics.compact then 320 else 420, metrics.room.X - 2 * ui.MARGIN)
+	local panelWidth = math.min(if metrics.compact then 360 else 420, metrics.room.X - 2 * ui.MARGIN)
 	local floorTag = string.format("PISO %02d/%02d", floor, floorCount)
 
 	local function onRetry()
@@ -119,17 +120,17 @@ local function RunResult(props)
 		Plate = React.createElement(ui.Panel, {
 			name = "RunResultPlate",
 			width = panelWidth,
-			padding = 20,
+			padding = if metrics.compact then 14 else 20,
 			accentColor = accent,
 			accent = "left",
 			accentWidth = 5,
 			strokeColor = accent,
 			strokeThickness = 2,
 			anchorPoint = Vector2.new(0.5, 0.5),
-			position = UDim2.fromScale(0.5, 0.5),
+			position = UDim2.new(0.5, 0, 0.5, if metrics.compact then math.floor(Layout.inset() * 0.35) else 0),
 		}, {
 			List = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, 10),
+				Padding = UDim.new(0, if metrics.compact then 7 else 10),
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
@@ -144,19 +145,21 @@ local function RunResult(props)
 			}),
 			Heading = React.createElement("TextLabel", {
 				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 34),
+				Size = UDim2.new(1, 0, 0, if metrics.compact then 28 else 34),
 				BackgroundTransparency = 1,
 				Font = ui.TITLE_FONT,
-				TextSize = if metrics.compact then 26 else 32,
+				TextSize = if metrics.compact then 24 else 32,
 				TextColor3 = ui.TEXT,
 				Text = if isVictory then "COMPLEJO DESPEJADO" else "CAÍDA EN COMBATE",
 			}),
 			Subtitle = React.createElement("TextLabel", {
 				LayoutOrder = 3,
-				Size = UDim2.new(1, 0, 0, 18),
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 				Font = ui.BODY_FONT,
 				TextSize = 13,
+				TextWrapped = true,
 				TextColor3 = ui.MUTED,
 				Text = if isVictory
 					then (if floorCount > 1

@@ -214,16 +214,20 @@ local function DevPanelApp(props: { world: Instance, player: Player })
 		})
 	end
 
-	-- Bottom-left pills sit cleanly beside BuildStamp (190px wide) so mobile testers can reach them.
-	local pillX = math.min(ui.MARGIN + 198, metrics.room.X - 140)
-	local pillY = metrics.room.Y - ui.MARGIN
+	-- Desktop places pills beside bottom-left BuildStamp; on touch screens move them to top-right
+	-- directly beneath BuildStamp so the bottom-left thumbstick stays completely unobstructed.
+	local touch = metrics.touch
+	local pillAnchor = if touch then Vector2.new(1, 0) else Vector2.new(0, 1)
+	local pillPos = if touch
+		then UDim2.fromOffset(metrics.room.X - ui.MARGIN, Layout.inset() + ui.MARGIN + 48)
+		else UDim2.fromOffset(math.min(ui.MARGIN + 198, metrics.room.X - 140), metrics.room.Y - ui.MARGIN)
 
 	return React.createElement(Scaled.Frame, nil, {
 		TogglePills = React.createElement("Frame", {
 			Size = UDim2.fromOffset(0, 0),
 			AutomaticSize = Enum.AutomaticSize.XY,
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromOffset(pillX, pillY),
+			AnchorPoint = pillAnchor,
+			Position = pillPos,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 		}, {

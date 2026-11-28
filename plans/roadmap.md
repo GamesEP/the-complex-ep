@@ -158,7 +158,7 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
     tablet). Fix any overlapping touch buttons around Roblox's jump button, `Layout.inset()` top-bar
     collisions, or cramped `ClassSelect` cards on phone.
   - **Verify:** Full fight + Boss Oh playable end-to-end on all three input methods; zero clipped or
-    unclickable buttons on phone emulation; `make test ONLY=layout` and `make test ONLY=ui` pass. *(Desktop `1350×576` verified live: 0 overlap across `Vitals`, `SectorBar` y2=41, `UpgradeBanner` y1=49..133, `BossBar` y1=453..494, all `ScreenGui`s `ResetOnSpawn=false` & `IgnoreGuiInset=true`, `layout` & `ui` tests pass; interactive physical Gamepad & Studio Mobile Emulator touch check still pending.)*
+    unclickable buttons on phone emulation; `make test ONLY=layout` and `make test ONLY=ui` pass. *(Desktop `1350×576` verified live + Mobile Phone Emulator `750×381` & iPhone SE `667×375` verified live at `UIScale=0.70`: touch HUD auto-activates on `LastInput=Touch`, 0 overlap across `Vitals`, `SectorBar`, `UpgradeBanner`, `ActionArc` (`ATK` 52×52 / 5 buttons 42×42), live Roblox `JumpButton` & `Thumbstick`, `HubPartyUi` side-by-side panels, and `RunResult` wrapped subtitle; `make check` passes; interactive physical Gamepad check still pending.)*
 
 ### 1C. Single-Floor Run Loop (5 Fixed Rooms + Boss Oh + RunResult)
 

@@ -828,7 +828,7 @@ local function stepShockRings(list: { { player: Player, root: BasePart } }, t: n
 						local dist = math.sqrt(dx * dx + dz * dz)
 						if dist >= innerR and dist <= outerR then
 							ring.hit[candidate.player] = true
-							hurt(candidate.player, ring.damage, { canBlock = true, canParry = false, origin = ring.origin })
+							hurt(candidate.player, ring.damage, { canBlock = true, canParry = false, heavy = true, origin = ring.origin })
 						end
 					end
 				end
@@ -998,7 +998,7 @@ local function stepHazardZones(list: { { player: Player, root: BasePart } }, t: 
 				Remotes.CombatSfx:FireAllClients("enemyAreaDetonate", zone.position)
 				for _, target in ipairs(list) do
 					if Hitbox.inGroundZone(zone.position, target.root.Position, zone.radius, zone.height) then
-						hurt(target.player, zone.impactDamage, { canBlock = true, canParry = false, origin = zone.position })
+						hurt(target.player, zone.impactDamage, { canBlock = true, canParry = false, heavy = true, origin = zone.position })
 					end
 				end
 			end
@@ -1058,7 +1058,14 @@ local function stepHeldGrab(enemy: Enemy, t: number)
 	local character = victim.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not victim.Parent or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+	if
+		not victim.Parent
+		or not humanoid
+		or humanoid.Health <= 0
+		or victim:GetAttribute("Downed") == true
+		or not root
+		or not root:IsA("BasePart")
+	then
 		releaseGrab(enemy, t, false)
 		return
 	end
@@ -1081,7 +1088,7 @@ local function stepHeldGrab(enemy: Enemy, t: number)
 		enemy.nextGrabDamageAt = t + Config.GRAB_DAMAGE_TICK_SECONDS
 		local dps = enemy.spec.grabDamagePerSecond or 8
 		hurt(victim, dps * Config.GRAB_DAMAGE_TICK_SECONDS, { canBlock = false, canParry = false })
-		if humanoid.Health <= 0 then
+		if humanoid.Health <= 0 or victim:GetAttribute("Downed") == true then
 			releaseGrab(enemy, t, false)
 		end
 	end
@@ -1842,7 +1849,7 @@ local function stepEnemy(
 			Remotes.CombatSfx:FireAllClients("enemyExploderBlast", gPos)
 			for _, candidate in ipairs(list) do
 				if Hitbox.inEllipsoid(gPos, candidate.root.Position, coreR, 5.5) then
-					local landed, outcome = hurt(candidate.player, dmg, { canBlock = true, canParry = false, origin = gPos })
+					local landed, outcome = hurt(candidate.player, dmg, { canBlock = true, canParry = false, heavy = true, origin = gPos })
 					if landed and stunPlayer then
 						stunPlayer(candidate.player, if outcome == "block" then 0.4 else 0.85)
 					end
@@ -2024,7 +2031,7 @@ local function stepEnemy(
 		for _, candidate in ipairs(list) do
 			if not hitSet[candidate.player] and Hitbox.inEllipsoid(moved, candidate.root.Position, hitRadius, 5.2) then
 				hitSet[candidate.player] = true
-				local _, outcome = hurt(candidate.player, enemy.spec.myDashDamage or 20, { canBlock = true, canParry = true, origin = moved })
+				local _, outcome = hurt(candidate.player, enemy.spec.myDashDamage or 20, { canBlock = true, canParry = true, heavy = true, origin = moved })
 				if outcome == "parry" then
 					EnemyService.stun(enemy, Config.PARRY_STUN_SECONDS)
 					return
@@ -2053,7 +2060,7 @@ local function stepEnemy(
 			local nextAt = enemy.mySweepHitAt[candidate.player] or 0
 			if t >= nextAt and Hitbox.inBeam(beamOrigin, curDir, range, candidate.root.Position, 2.4, height) then
 				enemy.mySweepHitAt[candidate.player] = t + 0.45
-				hurt(candidate.player, dmg, { canBlock = true, canParry = false, origin = beamOrigin })
+				hurt(candidate.player, dmg, { canBlock = true, canParry = false, heavy = true, origin = beamOrigin })
 			end
 		end
 		return

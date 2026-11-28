@@ -208,8 +208,9 @@ local function onStepped(_time: number, step: number)
 	local now = os.clock()
 	local dt = math.clamp(step or 0, 0, 0.05)
 	for player, rig in pairs(rigs) do
-		if rig.humanoid.Health <= 0 then
+		if rig.humanoid.Health <= 0 or player:GetAttribute("Downed") == true then
 			rig.action = nil
+			rig.step = nil
 			rig.airborne = false
 			rig.hitstopUntil = 0
 			continue
@@ -251,10 +252,14 @@ local function onStepped(_time: number, step: number)
 			)
 			applyPose(rig, CombatAnim.overdriveChargePose(progress))
 		elseif player:GetAttribute("ChargingHeavy") == true then
+			local heavyMultAttr = player:GetAttribute("UpgradeHeavyChargeMult")
+			local heavyMult = if type(heavyMultAttr) == "number" and heavyMultAttr > 0
+				then math.max(heavyMultAttr, Config.MIN_HEAVY_CHARGE_MULT or 0.45)
+				else 1
 			local progress = Melee.chargeProgress(
 				player:GetAttribute("HeavyChargeStart"),
 				serverNow,
-				Config.HEAVY_CHARGE_SECONDS
+				Config.HEAVY_CHARGE_SECONDS * heavyMult
 			)
 			applyPose(rig, CombatAnim.chargePose(progress))
 		end
@@ -322,7 +327,12 @@ function PlayerAnimator.start()
 	end)
 
 	Remotes.CombatAnim.OnClientEvent:Connect(function(source: Player, action: string, step: number?)
-		if typeof(source) ~= "Instance" or not source:IsA("Player") or type(action) ~= "string" then
+		if
+			typeof(source) ~= "Instance"
+			or not source:IsA("Player")
+			or type(action) ~= "string"
+			or source:GetAttribute("Downed") == true
+		then
 			return
 		end
 		local rig = rigs[source]

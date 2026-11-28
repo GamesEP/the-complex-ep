@@ -312,6 +312,10 @@ local function isStunned(): boolean
 	return type(stunnedUntil) == "number" and now() < stunnedUntil
 end
 
+local function isDowned(): boolean
+	return player:GetAttribute("Downed") == true
+end
+
 local function classId(): string?
 	local current = player:GetAttribute("Class")
 	return if type(current) == "string" and current ~= "" then current else nil
@@ -449,6 +453,9 @@ local function selectTarget(
 end
 
 local function currentPhase(clock: number): CombatState.Phase
+	if isDowned() then
+		return "downed"
+	end
 	if player:GetAttribute("Grabbed") == true then
 		return "grabbed"
 	end
@@ -766,6 +773,7 @@ local function beginMeleeStartup(
 		if
 			currentRoot ~= root
 			or not currentHumanoid
+			or isDowned()
 			or blocking
 			or player:GetAttribute("Blocking") == true
 			or player:GetAttribute("Grabbed") == true
@@ -954,7 +962,8 @@ local function releaseHeavyAttack()
 	Effects.stopCharge()
 
 	if
-		player:GetAttribute("Grabbed") == true
+		isDowned()
+		or player:GetAttribute("Grabbed") == true
 		or blocking
 		or player:GetAttribute("Blocking") == true
 		or isStunned()
@@ -1076,7 +1085,8 @@ local function beginAttackHold()
 			return
 		end
 		if
-			player:GetAttribute("Grabbed") == true
+			isDowned()
+			or player:GetAttribute("Grabbed") == true
 			or blocking
 			or player:GetAttribute("Blocking") == true
 			or isStunned()
@@ -1176,7 +1186,8 @@ end
 
 local function spin()
 	if
-		player:GetAttribute("Grabbed") == true
+		isDowned()
+		or player:GetAttribute("Grabbed") == true
 		or player:GetAttribute("OverDriveCharging") == true
 		or blocking
 		or player:GetAttribute("Blocking") == true
@@ -1247,7 +1258,8 @@ end
 
 local function stinger()
 	if
-		player:GetAttribute("Grabbed") == true
+		isDowned()
+		or player:GetAttribute("Grabbed") == true
 		or player:GetAttribute("OverDriveCharging") == true
 		or blocking
 		or player:GetAttribute("Blocking") == true
@@ -1312,7 +1324,8 @@ end
 
 local function overDrive()
 	if
-		player:GetAttribute("Grabbed") == true
+		isDowned()
+		or player:GetAttribute("Grabbed") == true
 		or player:GetAttribute("OverDriveCharging") == true
 		or blocking
 		or player:GetAttribute("Blocking") == true
@@ -1383,6 +1396,7 @@ local function castClassAbility(abilityId: string)
 	local ability = Config.ABILITIES[abilityId]
 	if
 		not ability
+		or isDowned()
 		or player:GetAttribute("Grabbed") == true
 		or player:GetAttribute("OverDriveCharging") == true
 		or blocking
@@ -1685,6 +1699,22 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 			Effects.updateLockIndicator(nil)
 		end
 	end)
+	player:GetAttributeChangedSignal("Downed"):Connect(function()
+		if isDowned() then
+			cancelHeavyCharge(false)
+			clearAllMotion(true)
+			blocking = false
+			activeAction = nil
+			bufferedAction = nil
+			parryCounterEndsAt = 0
+			lockedTarget = nil
+			Effects.updateLockIndicator(nil)
+			local _, humanoid = body()
+			if humanoid then
+				syncMovementPolicy(humanoid, os.clock(), false)
+			end
+		end
+	end)
 
 	-- Server-confirmed impact feedback: hitstop freeze, hit-confirm cancelAt upgrade, kill
 	-- auto-retargeting, parry counter window, and Paso Fantasma unparried flinch interrupt.
@@ -1922,8 +1952,8 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 			return
 		end
 
-		if player:GetAttribute("Grabbed") == true or isStunned() or clock < knockbackEndsAt then
-			if activeAction and clock >= activeAction.endsAt then
+		if isDowned() or player:GetAttribute("Grabbed") == true or isStunned() or clock < knockbackEndsAt then
+			if isDowned() or (activeAction and clock >= activeAction.endsAt) then
 				activeAction = nil
 			end
 			bufferedAction = nil

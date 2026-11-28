@@ -512,6 +512,7 @@ function CombatService.onPlayerDowned(player: Player)
 	cancelOverDrive(player)
 	player:SetAttribute("Blocking", false)
 	player:SetAttribute("ParryUntil", 0)
+	player:SetAttribute("StunnedUntil", 0)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid and humanoid.Health > 0 then
@@ -954,7 +955,7 @@ end
 -- Staggers and stuns `player` (e.g. hit by a Mace enemy's seismic ground slam): cancels active
 -- channels/guard, locks movement and jumping for `duration` seconds, then restores cleanly.
 function CombatService.stun(player: Player, duration: number)
-	if duration <= 0 then
+	if duration <= 0 or player:GetAttribute("Downed") == true then
 		return
 	end
 	local character = player.Character
@@ -979,6 +980,11 @@ function CombatService.stun(player: Player, duration: number)
 	humanoid.JumpPower = 0
 	task.delay(duration + 0.05, function()
 		if not player.Parent or not humanoid.Parent or humanoid.Health <= 0 then
+			return
+		end
+		if player:GetAttribute("Downed") == true then
+			humanoid.WalkSpeed = 0
+			humanoid.JumpPower = 0
 			return
 		end
 		if not isStunned(player) and player:GetAttribute("Grabbed") ~= true then
@@ -1020,7 +1026,9 @@ function CombatService.setGrabbed(player: Player, grabbed: boolean, progress: nu
 		humanoid.JumpPower = 0
 	else
 		refreshWalkSpeed(player, humanoid)
-		humanoid.JumpPower = Config.JUMP_POWER
+		if player:GetAttribute("Downed") ~= true and not isStunned(player) then
+			humanoid.JumpPower = Config.JUMP_POWER
+		end
 	end
 end
 

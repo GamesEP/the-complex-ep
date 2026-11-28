@@ -63,7 +63,7 @@ local function fling(direction: Vector3, speed: number, upSpeed: number, seconds
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not humanoid or humanoid.Health <= 0 or not root then
+	if not humanoid or humanoid.Health <= 0 or player:GetAttribute("Downed") == true or not root then
 		return
 	end
 	-- The server sent a unit vector, but this is the boundary where a bad value would turn into a
@@ -120,7 +120,15 @@ function Knockback.start()
 		local root = active.root
 		local safeDt = math.min(dt, 1 / 30)
 		local checkDist = math.clamp(active.speed * safeDt * 1.15, 1.2, 2.6)
-		if not root.Parent or hitsWallAhead(root, active.direction, checkDist) then
+		if not root.Parent or player:GetAttribute("Downed") == true or hitsWallAhead(root, active.direction, checkDist) then
+			token += 1
+			clear(true)
+			CombatInput.endKnockback()
+		end
+	end)
+	-- Entering Co-op Downed immediately cancels any active knockback velocity.
+	player:GetAttributeChangedSignal("Downed"):Connect(function()
+		if player:GetAttribute("Downed") == true then
 			token += 1
 			clear(true)
 			CombatInput.endKnockback()

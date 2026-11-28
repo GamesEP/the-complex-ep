@@ -951,7 +951,12 @@ local function CombatHud(props)
 		end
 
 		local stunnedUntil = player:GetAttribute("StunnedUntil")
-		if player:GetAttribute("Grabbed") ~= true and type(stunnedUntil) == "number" and now < stunnedUntil then
+		if
+			player:GetAttribute("Downed") ~= true
+			and player:GetAttribute("Grabbed") ~= true
+			and type(stunnedUntil) == "number"
+			and now < stunnedUntil
+		then
 			setStunRemaining(stunnedUntil - now)
 		else
 			setStunRemaining(0)
@@ -1010,7 +1015,8 @@ local function CombatHud(props)
 	end
 
 	local topOffset = ui.MARGIN + Layout.inset()
-	local hpRatio = math.clamp(health / math.max(maxHealth, 1), 0, 1)
+	local displayHealth = if downed then 0 else health
+	local hpRatio = math.clamp(displayHealth / math.max(maxHealth, 1), 0, 1)
 	local hpTone = healthColor(hpRatio)
 	local sectorText, sectorAccent = roomLabel(room, metrics.compact)
 
@@ -1186,7 +1192,7 @@ local function CombatHud(props)
 						TextSize = 12,
 						TextColor3 = ui.TEXT,
 						TextXAlignment = Enum.TextXAlignment.Right,
-						Text = `{math.ceil(health)} / {maxHealth}`,
+						Text = `{math.ceil(displayHealth)} / {maxHealth}`,
 					}),
 				}),
 				HealthBar = React.createElement(ProgressTrack, {

@@ -100,7 +100,14 @@ local function useHubRoster(): { PlayerSnapshot }
 		local function watchPlayer(p: Player)
 			local list: { RBXScriptConnection } = {}
 			playerConns[p] = list
-			for _, attr in ipairs({ "PartyId", "PartyRole", "PartyPrivacy", "PartyDifficulty", "PartyLocked", "PartyOrder" }) do
+			for _, attr in ipairs({
+				"PartyId",
+				"PartyRole",
+				"PartyPrivacy",
+				"PartyDifficulty",
+				"PartyLocked",
+				"PartyOrder",
+			}) do
 				table.insert(list, p:GetAttributeChangedSignal(attr):Connect(refresh))
 			end
 		end
@@ -108,20 +115,26 @@ local function useHubRoster(): { PlayerSnapshot }
 		for _, p in ipairs(Players:GetPlayers()) do
 			watchPlayer(p)
 		end
-		table.insert(conns, Players.PlayerAdded:Connect(function(p)
-			watchPlayer(p)
-			refresh()
-		end))
-		table.insert(conns, Players.PlayerRemoving:Connect(function(p)
-			local list = playerConns[p]
-			if list then
-				for _, c in ipairs(list) do
-					c:Disconnect()
+		table.insert(
+			conns,
+			Players.PlayerAdded:Connect(function(p)
+				watchPlayer(p)
+				refresh()
+			end)
+		)
+		table.insert(
+			conns,
+			Players.PlayerRemoving:Connect(function(p)
+				local list = playerConns[p]
+				if list then
+					for _, c in ipairs(list) do
+						c:Disconnect()
+					end
+					playerConns[p] = nil
 				end
-				playerConns[p] = nil
-			end
-			task.defer(refresh)
-		end))
+				task.defer(refresh)
+			end)
+		)
 		refresh()
 
 		return function()
@@ -139,13 +152,7 @@ local function useHubRoster(): { PlayerSnapshot }
 	return roster
 end
 
-local function HubPartyUi(props)
-	local metrics = Scaled.useLayout()
-	local serverMode = hooks.useAttribute(props.world, "ServerMode")
-	local roster = useHubRoster()
-	local invites = hooks.useAtom(PartyStore.invites)
-	local notice = hooks.useAtom(PartyStore.notice)
-	local launching = hooks.useAtom(PartyStore.launching)
+local function useHubClock(serverMode: any): number
 	local clockNow, setClockNow = React.useState(function()
 		return workspace:GetServerTimeNow()
 	end)
@@ -172,15 +179,26 @@ local function HubPartyUi(props)
 		end
 	end, { serverMode })
 
-	if serverMode ~= "hub" then
-		return nil
-	end
+	return clockNow
+end
 
-	-- Resolve local player snapshot and party counts.
+type HubViewState = {
+	me: PlayerSnapshot?,
+	partyCounts: { [string]: number },
+	myPartyId: string,
+	inParty: boolean,
+	isLeader: boolean,
+	myPrivacy: string,
+	myDifficulty: string,
+	isLocked: boolean,
+	squadMembers: { PlayerSnapshot },
+}
+
+local function resolveHubViewState(roster: { PlayerSnapshot }, localUserId: number, launching: boolean): HubViewState
 	local me: PlayerSnapshot? = nil
 	local partyCounts: { [string]: number } = {}
 	for _, entry in ipairs(roster) do
-		if entry.userId == localPlayer.UserId then
+		if entry.userId == localUserId then
 			me = entry
 		end
 		if entry.partyId ~= "" then
@@ -194,7 +212,6 @@ local function HubPartyUi(props)
 	local myPrivacy = if me and me.partyPrivacy ~= "" then me.partyPrivacy else "open"
 	local myDifficulty = if me then me.partyDifficulty else Config.DEFAULT_DIFFICULTY
 	local isLocked = (me ~= nil and me.partyLocked) or launching
-	local diffDef = Difficulty.get(myDifficulty)
 
 	local squadMembers: { PlayerSnapshot } = {}
 	if inParty then
@@ -210,15 +227,30 @@ local function HubPartyUi(props)
 		table.insert(squadMembers, me)
 	end
 
-	local compact = metrics.compact
-	local topOffset = ui.MARGIN + Layout.inset()
-	local availableW = metrics.room.X - 2 * ui.MARGIN
-	local twoColumn = not compact and availableW >= 780
-	local leftW = if twoColumn then math.min(math.floor(availableW * 0.56), 540) else math.min(availableW, 560)
-	local rightW = if twoColumn then math.min(availableW - leftW - 14, 380) else leftW
+	return {
+		me = me,
+		partyCounts = partyCounts,
+		myPartyId = myPartyId,
+		inParty = inParty,
+		isLeader = isLeader,
+		myPrivacy = myPrivacy,
+		myDifficulty = myDifficulty,
+		isLocked = isLocked,
+		squadMembers = squadMembers,
+	}
+end
 
-	-- Build difficulty buttons.
-	local diffButtons: { [string]: any } = {
+type DifficultySelectorProps = {
+	layoutOrder: number,
+	panelWidth: number,
+	selectedDifficulty: string,
+	isLeader: boolean,
+	isLocked: boolean,
+	compact: boolean,
+}
+
+local function DifficultySelector(props: DifficultySelectorProps)
+	local buttons: { [string]: any } = {
 		List = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -226,24 +258,24 @@ local function HubPartyUi(props)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
-	local diffBtnW = math.floor((leftW - 44) / math.max(#Config.DIFFICULTY_ORDER, 1))
+	local diffBtnW = math.floor((props.panelWidth - 44) / math.max(#Config.DIFFICULTY_ORDER, 1))
 	for idx, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local d = Config.DIFFICULTIES[diffId]
 		if d then
-			local selected = diffId == myDifficulty
-			diffButtons[diffId] = React.createElement("TextButton", {
+			local selected = diffId == props.selectedDifficulty
+			buttons[diffId] = React.createElement("TextButton", {
 				LayoutOrder = idx,
 				Size = UDim2.fromOffset(diffBtnW, 34),
 				BackgroundColor3 = if selected then d.color else ui.STEEL,
-				BackgroundTransparency = if not isLeader and not selected then 0.45 else 0,
+				BackgroundTransparency = if not props.isLeader and not selected then 0.45 else 0,
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 				Font = ui.DISPLAY_FONT,
-				TextSize = if compact then 10 else 12,
+				TextSize = if props.compact then 10 else 12,
 				TextColor3 = if selected then ui.INK else ui.TEXT,
 				Text = d.shortName,
 				[React.Event.Activated] = function()
-					if isLeader and not isLocked then
+					if props.isLeader and not props.isLocked then
 						Remotes.ChooseDifficulty:FireServer(diffId)
 					end
 				end,
@@ -257,17 +289,37 @@ local function HubPartyUi(props)
 		end
 	end
 
-	-- Build 4 squad slots.
-	local squadSlots: { [string]: any } = {
+	return React.createElement("Frame", {
+		LayoutOrder = props.layoutOrder,
+		Size = UDim2.new(1, 0, 0, 36),
+		BackgroundTransparency = 1,
+	}, buttons)
+end
+
+type SquadSlotListProps = {
+	layoutOrder: number,
+	squadMembers: { PlayerSnapshot },
+	localUserId: number,
+	inParty: boolean,
+	isLeader: boolean,
+	isLocked: boolean,
+}
+
+local function SquadSlotList(props: SquadSlotListProps)
+	local slots: { [string]: any } = {
 		Stack = React.createElement("UIListLayout", {
 			Padding = UDim.new(0, 5),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
 	for slotIdx = 1, Config.PARTY_MAX_PLAYERS do
-		local member = squadMembers[slotIdx]
-		local canKick = inParty and isLeader and not isLocked and member ~= nil and member.userId ~= localPlayer.UserId
-		squadSlots[`Slot{slotIdx}`] = React.createElement("Frame", {
+		local member = props.squadMembers[slotIdx]
+		local canKick = props.inParty
+			and props.isLeader
+			and not props.isLocked
+			and member ~= nil
+			and member.userId ~= props.localUserId
+		slots[`Slot{slotIdx}`] = React.createElement("Frame", {
 			LayoutOrder = slotIdx,
 			Size = UDim2.new(1, 0, 0, 32),
 			BackgroundColor3 = if member then ui.STEEL else ui.INK,
@@ -292,7 +344,7 @@ local function HubPartyUi(props)
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Text = if member
-					then (if member.userId == localPlayer.UserId then `{member.name} (TÚ)` else member.name)
+					then (if member.userId == props.localUserId then `{member.name} (TÚ)` else member.name)
 					else `RANURA 0{slotIdx}  ·  LIBRE`,
 			}),
 			RoleBadge = if member and not canKick
@@ -303,9 +355,12 @@ local function HubPartyUi(props)
 					BackgroundTransparency = 1,
 					Font = ui.MONO_FONT,
 					TextSize = 10,
-					TextColor3 = if member.partyRole == "leader" or not inParty then ui.HAZARD else ui.KINETIC,
+					TextColor3 = if member.partyRole == "leader" or not props.inParty then ui.HAZARD else ui.KINETIC,
 					TextXAlignment = Enum.TextXAlignment.Right,
-					Text = if not inParty then "SOLO" elseif member.partyRole == "leader" then "LÍDER" else "MIEMBRO",
+					Text = if not props.inParty
+						then "SOLO"
+						elseif member.partyRole == "leader" then "LÍDER"
+						else "MIEMBRO",
 				})
 				else nil,
 			KickBtn = if canKick and member
@@ -329,147 +384,29 @@ local function HubPartyUi(props)
 		})
 	end
 
-	-- Build Hub server player list rows (`Active = true` for touch/mouse scroll sinking).
-	local playerRows: { [string]: any } = {
-		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	}
-	local otherCount = 0
-	for idx, entry in ipairs(roster) do
-		if entry.userId ~= localPlayer.UserId then
-			otherCount += 1
-			local sameParty = inParty and entry.partyId == myPartyId
-			local targetCount = if entry.partyId ~= "" then (partyCounts[entry.partyId] or 1) else 0
-			local canJoinOpen = entry.partyId ~= ""
-				and not sameParty
-				and entry.partyPrivacy == "open"
-				and not entry.partyLocked
-				and targetCount < Config.PARTY_MAX_PLAYERS
-				and not isLocked
-			local canInvite = not sameParty
-				and isLeader
-				and #squadMembers < Config.PARTY_MAX_PLAYERS
-				and not entry.partyLocked
-				and not isLocked
+	return React.createElement("Frame", {
+		LayoutOrder = props.layoutOrder,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	}, slots)
+end
 
-			local statusText = if sameParty
-				then "EN TU GRUPO"
-				elseif entry.partyId == "" then "SOLO EN HUB"
-				elseif entry.partyPrivacy == "open" then `ABIERTO ({targetCount}/{Config.PARTY_MAX_PLAYERS})`
-				else `PRIVADO ({targetCount}/{Config.PARTY_MAX_PLAYERS})`
+type SquadPanelProps = {
+	width: number,
+	compact: boolean,
+	localUserId: number,
+	view: HubViewState,
+}
 
-			playerRows[`P_{entry.userId}`] = React.createElement("Frame", {
-				LayoutOrder = idx,
-				Size = UDim2.new(1, 0, 0, 44),
-				BackgroundColor3 = ui.STEEL,
-				BackgroundTransparency = 0.25,
-				BorderSizePixel = 0,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
-				Pad = React.createElement("UIPadding", {
-					PaddingLeft = UDim.new(0, 10),
-					PaddingRight = UDim.new(0, 8),
-				}),
-				Info = React.createElement("Frame", {
-					Size = UDim2.new(1, -138, 1, 0),
-					BackgroundTransparency = 1,
-				}, {
-					Name = React.createElement("TextLabel", {
-						Position = UDim2.fromOffset(0, 5),
-						Size = UDim2.new(1, 0, 0, 16),
-						BackgroundTransparency = 1,
-						Font = ui.DISPLAY_FONT,
-						TextSize = 12,
-						TextColor3 = ui.TEXT,
-						TextXAlignment = Enum.TextXAlignment.Left,
-						TextTruncate = Enum.TextTruncate.AtEnd,
-						Text = entry.name,
-					}),
-					Status = React.createElement("TextLabel", {
-						Position = UDim2.fromOffset(0, 22),
-						Size = UDim2.new(1, 0, 0, 14),
-						BackgroundTransparency = 1,
-						Font = ui.MONO_FONT,
-						TextSize = 10,
-						TextColor3 = if sameParty then ui.VITAL elseif canJoinOpen then ui.KINETIC else ui.MUTED,
-						TextXAlignment = Enum.TextXAlignment.Left,
-						Text = statusText,
-					}),
-				}),
-				Actions = React.createElement("Frame", {
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, 0, 0.5, 0),
-					Size = UDim2.fromOffset(132, 26),
-					BackgroundTransparency = 1,
-				}, {
-					Row = React.createElement("UIListLayout", {
-						FillDirection = Enum.FillDirection.Horizontal,
-						HorizontalAlignment = Enum.HorizontalAlignment.Right,
-						Padding = UDim.new(0, 5),
-					}),
-					JoinBtn = if canJoinOpen
-						then React.createElement("TextButton", {
-							LayoutOrder = 1,
-							Size = UDim2.fromOffset(62, 26),
-							BackgroundColor3 = ui.VITAL,
-							BorderSizePixel = 0,
-							Font = ui.MONO_FONT,
-							TextSize = 10,
-							TextColor3 = ui.INK,
-							Text = "UNIRSE",
-							[React.Event.Activated] = function()
-								Remotes.JoinParty:FireServer(entry.partyId)
-							end,
-						}, {
-							Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-						})
-						else nil,
-					InviteBtn = if canInvite
-						then React.createElement("TextButton", {
-							LayoutOrder = 2,
-							Size = UDim2.fromOffset(64, 26),
-							BackgroundColor3 = ui.KINETIC,
-							BorderSizePixel = 0,
-							Font = ui.MONO_FONT,
-							TextSize = 10,
-							TextColor3 = ui.INK,
-							Text = "INVITAR",
-							[React.Event.Activated] = function()
-								Remotes.InvitePlayer:FireServer(entry.userId)
-							end,
-						}, {
-							Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-						})
-						else nil,
-				}),
-			})
-		end
-	end
-	if otherCount == 0 then
-		playerRows.Empty = React.createElement("TextLabel", {
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 48),
-			BackgroundTransparency = 1,
-			Font = ui.BODY_FONT,
-			TextSize = 12,
-			TextColor3 = ui.MUTED,
-			TextWrapped = true,
-			Text = "No hay otros agentes en este Hub todavía. Puedes iniciar en solitario o crear un grupo abierto.",
-		})
-	end
+local function SquadPanel(props: SquadPanelProps)
+	local view = props.view
+	local diffDef = Difficulty.get(view.myDifficulty)
 
-	-- Active invite toast (top-center).
-	local activeInvite = invites[1]
-	local inviteRemain = if activeInvite then math.max(activeInvite.expiresAt - clockNow, 0) else 0
-	local inviteRatio = math.clamp(inviteRemain / math.max(Config.PARTY_INVITE_SECONDS, 1), 0, 1)
-
-	local squadPanel = React.createElement(ui.Panel, {
+	return React.createElement(ui.Panel, {
 		name = "SquadPanel",
 		order = 1,
-		size = UDim2.new(0, leftW, 0, 0),
+		size = UDim2.new(0, props.width, 0, 0),
 		padding = 14,
 		accentColor = diffDef.color,
 		accent = "left",
@@ -491,8 +428,8 @@ local function HubPartyUi(props)
 				TextSize = 14,
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = if inParty
-					then `ESCUADRÓN ({#squadMembers}/{Config.PARTY_MAX_PLAYERS})`
+				Text = if view.inParty
+					then `ESCUADRÓN ({#view.squadMembers}/{Config.PARTY_MAX_PLAYERS})`
 					else "DESPLIEGUE EN SOLITARIO",
 			}),
 			Controls = React.createElement("Frame", {
@@ -506,7 +443,7 @@ local function HubPartyUi(props)
 					HorizontalAlignment = Enum.HorizontalAlignment.Right,
 					Padding = UDim.new(0, 6),
 				}),
-				PrivacyBtn = if not inParty
+				PrivacyBtn = if not view.inParty
 					then React.createElement("TextButton", {
 						LayoutOrder = 1,
 						Size = UDim2.fromOffset(108, 26),
@@ -517,28 +454,30 @@ local function HubPartyUi(props)
 						TextColor3 = ui.INK,
 						Text = "CREAR GRUPO",
 						[React.Event.Activated] = function()
-							if not isLocked then
+							if not view.isLocked then
 								Remotes.CreateParty:FireServer("open")
 							end
 						end,
 					}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) })
-					elseif isLeader then React.createElement("TextButton", {
+					elseif view.isLeader then React.createElement("TextButton", {
 						LayoutOrder = 1,
 						Size = UDim2.fromOffset(92, 26),
-						BackgroundColor3 = if myPrivacy == "open" then ui.VITAL else ui.HAZARD,
+						BackgroundColor3 = if view.myPrivacy == "open" then ui.VITAL else ui.HAZARD,
 						BorderSizePixel = 0,
 						Font = ui.MONO_FONT,
 						TextSize = 10,
 						TextColor3 = ui.INK,
-						Text = if myPrivacy == "open" then "ABIERTO" else "PRIVADO",
+						Text = if view.myPrivacy == "open" then "ABIERTO" else "PRIVADO",
 						[React.Event.Activated] = function()
-							if not isLocked then
-								Remotes.SetPartyPrivacy:FireServer(if myPrivacy == "open" then "private" else "open")
+							if not view.isLocked then
+								Remotes.SetPartyPrivacy:FireServer(
+									if view.myPrivacy == "open" then "private" else "open"
+								)
 							end
 						end,
 					}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) })
 					else nil,
-				LeaveBtn = if inParty
+				LeaveBtn = if view.inParty
 					then React.createElement("TextButton", {
 						LayoutOrder = 2,
 						Size = UDim2.fromOffset(68, 26),
@@ -549,7 +488,7 @@ local function HubPartyUi(props)
 						TextColor3 = ui.STRIKE,
 						Text = "SALIR",
 						[React.Event.Activated] = function()
-							if not isLocked then
+							if not view.isLocked then
 								Remotes.LeaveParty:FireServer()
 							end
 						end,
@@ -560,12 +499,14 @@ local function HubPartyUi(props)
 					else nil,
 			}),
 		}),
-		SquadList = React.createElement("Frame", {
-			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-		}, squadSlots),
+		SquadList = React.createElement(SquadSlotList, {
+			layoutOrder = 2,
+			squadMembers = view.squadMembers,
+			localUserId = props.localUserId,
+			inParty = view.inParty,
+			isLeader = view.isLeader,
+			isLocked = view.isLocked,
+		}),
 		DiffHeader = React.createElement("TextLabel", {
 			LayoutOrder = 3,
 			Size = UDim2.new(1, 0, 0, 14),
@@ -576,11 +517,14 @@ local function HubPartyUi(props)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = `DIFICULTAD  ·  {Config.FLOORS_PER_RUN} PLANTAS ({Config.FLOORS_PER_RUN * Config.ROOMS_PER_FLOOR} SALAS)`,
 		}),
-		DiffRow = React.createElement("Frame", {
-			LayoutOrder = 4,
-			Size = UDim2.new(1, 0, 0, 36),
-			BackgroundTransparency = 1,
-		}, diffButtons),
+		DiffRow = React.createElement(DifficultySelector, {
+			layoutOrder = 4,
+			panelWidth = props.width,
+			selectedDifficulty = view.myDifficulty,
+			isLeader = view.isLeader,
+			isLocked = view.isLocked,
+			compact = props.compact,
+		}),
 		DiffDesc = React.createElement("TextLabel", {
 			LayoutOrder = 5,
 			Size = UDim2.new(1, 0, 0, 0),
@@ -603,18 +547,18 @@ local function HubPartyUi(props)
 			Name = "HubStartRunButton",
 			LayoutOrder = 6,
 			Size = UDim2.new(1, 0, 0, 46),
-			BackgroundColor3 = if isLeader then diffDef.color else ui.STEEL,
+			BackgroundColor3 = if view.isLeader then diffDef.color else ui.STEEL,
 			BorderSizePixel = 0,
 			Font = ui.DISPLAY_FONT,
 			TextSize = 16,
-			TextColor3 = if isLeader then ui.INK else ui.MUTED,
-			Text = if isLocked
+			TextColor3 = if view.isLeader then ui.INK else ui.MUTED,
+			Text = if view.isLocked
 				then "DESPLEGANDO ESCUADRÓN..."
-				elseif not isLeader then "ESPERANDO AL LÍDER..."
-				elseif inParty then `INICIAR RUN ({#squadMembers} JUG.)`
+				elseif not view.isLeader then "ESPERANDO AL LÍDER..."
+				elseif view.inParty then `INICIAR RUN ({#view.squadMembers} JUG.)`
 				else "INICIAR RUN EN SOLITARIO",
 			[React.Event.Activated] = function()
-				if isLeader and not isLocked then
+				if view.isLeader and not view.isLocked then
 					PartyStore.setLaunching(true)
 					Remotes.StartRun:FireServer()
 				end
@@ -624,11 +568,168 @@ local function HubPartyUi(props)
 			Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
 		}),
 	})
+end
 
-	local playersPanel = React.createElement(ui.Panel, {
+type HubRosterRowProps = {
+	layoutOrder: number,
+	entry: PlayerSnapshot,
+	view: HubViewState,
+}
+
+local function HubRosterRow(props: HubRosterRowProps)
+	local entry = props.entry
+	local view = props.view
+	local sameParty = view.inParty and entry.partyId == view.myPartyId
+	local targetCount = if entry.partyId ~= "" then (view.partyCounts[entry.partyId] or 1) else 0
+	local canJoinOpen = entry.partyId ~= ""
+		and not sameParty
+		and entry.partyPrivacy == "open"
+		and not entry.partyLocked
+		and targetCount < Config.PARTY_MAX_PLAYERS
+		and not view.isLocked
+	local canInvite = not sameParty
+		and view.isLeader
+		and #view.squadMembers < Config.PARTY_MAX_PLAYERS
+		and not entry.partyLocked
+		and not view.isLocked
+
+	local statusText = if sameParty
+		then "EN TU GRUPO"
+		elseif entry.partyId == "" then "SOLO EN HUB"
+		elseif entry.partyPrivacy == "open" then `ABIERTO ({targetCount}/{Config.PARTY_MAX_PLAYERS})`
+		else `PRIVADO ({targetCount}/{Config.PARTY_MAX_PLAYERS})`
+
+	return React.createElement("Frame", {
+		LayoutOrder = props.layoutOrder,
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundColor3 = ui.STEEL,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
+		Pad = React.createElement("UIPadding", {
+			PaddingLeft = UDim.new(0, 10),
+			PaddingRight = UDim.new(0, 8),
+		}),
+		Info = React.createElement("Frame", {
+			Size = UDim2.new(1, -138, 1, 0),
+			BackgroundTransparency = 1,
+		}, {
+			Name = React.createElement("TextLabel", {
+				Position = UDim2.fromOffset(0, 5),
+				Size = UDim2.new(1, 0, 0, 16),
+				BackgroundTransparency = 1,
+				Font = ui.DISPLAY_FONT,
+				TextSize = 12,
+				TextColor3 = ui.TEXT,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Text = entry.name,
+			}),
+			Status = React.createElement("TextLabel", {
+				Position = UDim2.fromOffset(0, 22),
+				Size = UDim2.new(1, 0, 0, 14),
+				BackgroundTransparency = 1,
+				Font = ui.MONO_FONT,
+				TextSize = 10,
+				TextColor3 = if sameParty then ui.VITAL elseif canJoinOpen then ui.KINETIC else ui.MUTED,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = statusText,
+			}),
+		}),
+		Actions = React.createElement("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(132, 26),
+			BackgroundTransparency = 1,
+		}, {
+			Row = React.createElement("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				Padding = UDim.new(0, 5),
+			}),
+			JoinBtn = if canJoinOpen
+				then React.createElement("TextButton", {
+					LayoutOrder = 1,
+					Size = UDim2.fromOffset(62, 26),
+					BackgroundColor3 = ui.VITAL,
+					BorderSizePixel = 0,
+					Font = ui.MONO_FONT,
+					TextSize = 10,
+					TextColor3 = ui.INK,
+					Text = "UNIRSE",
+					[React.Event.Activated] = function()
+						Remotes.JoinParty:FireServer(entry.partyId)
+					end,
+				}, {
+					Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+				})
+				else nil,
+			InviteBtn = if canInvite
+				then React.createElement("TextButton", {
+					LayoutOrder = 2,
+					Size = UDim2.fromOffset(64, 26),
+					BackgroundColor3 = ui.KINETIC,
+					BorderSizePixel = 0,
+					Font = ui.MONO_FONT,
+					TextSize = 10,
+					TextColor3 = ui.INK,
+					Text = "INVITAR",
+					[React.Event.Activated] = function()
+						Remotes.InvitePlayer:FireServer(entry.userId)
+					end,
+				}, {
+					Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+				})
+				else nil,
+		}),
+	})
+end
+
+type HubRosterPanelProps = {
+	width: number,
+	twoColumn: boolean,
+	roster: { PlayerSnapshot },
+	localUserId: number,
+	view: HubViewState,
+}
+
+local function HubRosterPanel(props: HubRosterPanelProps)
+	local playerRows: { [string]: any } = {
+		Stack = React.createElement("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	}
+	local otherCount = 0
+	for idx, entry in ipairs(props.roster) do
+		if entry.userId ~= props.localUserId then
+			otherCount += 1
+			playerRows[`P_{entry.userId}`] = React.createElement(HubRosterRow, {
+				layoutOrder = idx,
+				entry = entry,
+				view = props.view,
+			})
+		end
+	end
+	if otherCount == 0 then
+		playerRows.Empty = React.createElement("TextLabel", {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 48),
+			BackgroundTransparency = 1,
+			Font = ui.BODY_FONT,
+			TextSize = 12,
+			TextColor3 = ui.MUTED,
+			TextWrapped = true,
+			Text = "No hay otros agentes en este Hub todavía. Puedes iniciar en solitario o crear un grupo abierto.",
+		})
+	end
+
+	return React.createElement(ui.Panel, {
 		name = "HubPlayersPanel",
 		order = 2,
-		size = UDim2.new(0, rightW, 0, 0),
+		size = UDim2.new(0, props.width, 0, 0),
 		padding = 14,
 		accentColor = ui.KINETIC,
 		accent = "left",
@@ -645,11 +746,12 @@ local function HubPartyUi(props)
 			TextSize = 13,
 			TextColor3 = ui.KINETIC,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = `AGENTES EN EL HUB ({#roster}/{Config.HUB_MAX_PLAYERS})`,
+			Text = `AGENTES EN EL HUB ({#props.roster}/{Config.HUB_MAX_PLAYERS})`,
 		}),
+		-- Active = true sinks touch/mouse scroll input instead of handing drags to the camera.
 		Scroll = React.createElement("ScrollingFrame", {
 			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, if twoColumn then 280 else 190),
+			Size = UDim2.new(1, 0, 0, if props.twoColumn then 280 else 190),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Active = true,
@@ -658,6 +760,168 @@ local function HubPartyUi(props)
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		}, playerRows),
 	})
+end
+
+type InviteToastStackProps = {
+	invites: { PartyStore.InviteItem },
+	clockNow: number,
+	availableWidth: number,
+}
+
+local function InviteToastStack(props: InviteToastStackProps): any
+	local activeInvite = props.invites[1]
+	if not activeInvite then
+		return nil
+	end
+	local inviteRemain = math.max(activeInvite.expiresAt - props.clockNow, 0)
+	local inviteRatio = math.clamp(inviteRemain / math.max(Config.PARTY_INVITE_SECONDS, 1), 0, 1)
+
+	return React.createElement(ui.Panel, {
+		name = "InviteToast",
+		order = 2,
+		width = math.min(props.availableWidth, 420),
+		padding = 10,
+		accentColor = ui.HAZARD,
+		accent = "left",
+		strokeColor = ui.HAZARD,
+		strokeThickness = 2,
+	}, {
+		Stack = React.createElement("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Label = React.createElement("TextLabel", {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 18),
+			BackgroundTransparency = 1,
+			Font = ui.DISPLAY_FONT,
+			TextSize = 13,
+			TextColor3 = ui.TEXT,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = `{activeInvite.fromName} te invita a su escuadrón ({math.ceil(inviteRemain)}s)`,
+		}),
+		TimerTrack = React.createElement("Frame", {
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, 4),
+			BackgroundColor3 = ui.INK,
+			BorderSizePixel = 0,
+		}, {
+			Fill = React.createElement("Frame", {
+				Size = UDim2.fromScale(inviteRatio, 1),
+				BackgroundColor3 = ui.HAZARD,
+				BorderSizePixel = 0,
+			}),
+		}),
+		Btns = React.createElement("Frame", {
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 28),
+			BackgroundTransparency = 1,
+		}, {
+			Row = React.createElement("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 8),
+			}),
+			Accept = React.createElement("TextButton", {
+				LayoutOrder = 1,
+				Size = UDim2.new(0.5, -4, 1, 0),
+				BackgroundColor3 = ui.VITAL,
+				BorderSizePixel = 0,
+				Font = ui.DISPLAY_FONT,
+				TextSize = 12,
+				TextColor3 = ui.INK,
+				Text = "ACEPTAR",
+				[React.Event.Activated] = function()
+					Remotes.RespondInvite:FireServer(activeInvite.partyId, true)
+				end,
+			}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) }),
+			Decline = React.createElement("TextButton", {
+				LayoutOrder = 2,
+				Size = UDim2.new(0.5, -4, 1, 0),
+				BackgroundColor3 = ui.STEEL,
+				BorderSizePixel = 0,
+				Font = ui.DISPLAY_FONT,
+				TextSize = 12,
+				TextColor3 = ui.TEXT,
+				Text = "RECHAZAR",
+				[React.Event.Activated] = function()
+					Remotes.RespondInvite:FireServer(activeInvite.partyId, false)
+				end,
+			}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) }),
+		}),
+	})
+end
+
+type NoticeBannerProps = {
+	notice: PartyStore.NoticeItem,
+}
+
+local function NoticeBanner(props: NoticeBannerProps)
+	local notice = props.notice
+	return React.createElement(ui.Panel, {
+		name = "HubNoticeBar",
+		order = 3,
+		size = UDim2.fromOffset(0, 0),
+		automaticSize = Enum.AutomaticSize.XY,
+		padding = 7,
+		accentColor = if notice.tone == "error" then ui.STRIKE elseif notice.tone == "warn" then ui.HAZARD else ui.VITAL,
+		accent = "left",
+	}, {
+		Text = React.createElement("TextLabel", {
+			Size = UDim2.fromOffset(0, 16),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = ui.TEXT,
+			Text = notice.text,
+		}),
+	})
+end
+
+local function HubPartyUi(props): any
+	local metrics = Scaled.useLayout()
+	local serverMode = hooks.useAttribute(props.world, "ServerMode")
+	local roster = useHubRoster()
+	local invites = hooks.useAtom(PartyStore.invites)
+	local notice = hooks.useAtom(PartyStore.notice)
+	local launching = hooks.useAtom(PartyStore.launching)
+	local clockNow = useHubClock(serverMode)
+
+	if serverMode ~= "hub" then
+		return nil
+	end
+
+	local view = resolveHubViewState(roster, localPlayer.UserId, launching)
+	local compact = metrics.compact
+	local topOffset = ui.MARGIN + Layout.inset()
+	local availableW = metrics.room.X - 2 * ui.MARGIN
+	local twoColumn = not compact and availableW >= 780
+	local leftW = if twoColumn then math.min(math.floor(availableW * 0.56), 540) else math.min(availableW, 560)
+	local rightW = if twoColumn then math.min(availableW - leftW - 14, 380) else leftW
+	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + 64 + ui.MARGIN))
+
+	local bodyChildren = {
+		Layout = React.createElement("UIListLayout", {
+			FillDirection = if twoColumn then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = if twoColumn then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
+			Padding = UDim.new(0, 14),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Squad = React.createElement(SquadPanel, {
+			width = leftW,
+			compact = compact,
+			localUserId = localPlayer.UserId,
+			view = view,
+		}),
+		Players = React.createElement(HubRosterPanel, {
+			width = rightW,
+			twoColumn = twoColumn,
+			roster = roster,
+			localUserId = localPlayer.UserId,
+			view = view,
+		}),
+	}
 
 	return React.createElement(Scaled.Frame, nil, {
 		-- Subtle dark top header banner leaving the 3D Hub visible behind the side/bottom cards.
@@ -693,105 +957,14 @@ local function HubPartyUi(props)
 					Text = "EL COMPLEJO  //  VESTÍBULO AISLADO DE DESPLIEGUE",
 				}),
 			}),
-			InviteToast = if activeInvite
-				then React.createElement(ui.Panel, {
-					name = "InviteToast",
-					order = 2,
-					width = math.min(availableW, 420),
-					padding = 10,
-					accentColor = ui.HAZARD,
-					accent = "left",
-					strokeColor = ui.HAZARD,
-					strokeThickness = 2,
-				}, {
-					Stack = React.createElement("UIListLayout", {
-						Padding = UDim.new(0, 6),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-					Label = React.createElement("TextLabel", {
-						LayoutOrder = 1,
-						Size = UDim2.new(1, 0, 0, 18),
-						BackgroundTransparency = 1,
-						Font = ui.DISPLAY_FONT,
-						TextSize = 13,
-						TextColor3 = ui.TEXT,
-						TextXAlignment = Enum.TextXAlignment.Left,
-						Text = `{activeInvite.fromName} te invita a su escuadrón ({math.ceil(inviteRemain)}s)`,
-					}),
-					TimerTrack = React.createElement("Frame", {
-						LayoutOrder = 2,
-						Size = UDim2.new(1, 0, 0, 4),
-						BackgroundColor3 = ui.INK,
-						BorderSizePixel = 0,
-					}, {
-						Fill = React.createElement("Frame", {
-							Size = UDim2.fromScale(inviteRatio, 1),
-							BackgroundColor3 = ui.HAZARD,
-							BorderSizePixel = 0,
-						}),
-					}),
-					Btns = React.createElement("Frame", {
-						LayoutOrder = 3,
-						Size = UDim2.new(1, 0, 0, 28),
-						BackgroundTransparency = 1,
-					}, {
-						Row = React.createElement("UIListLayout", {
-							FillDirection = Enum.FillDirection.Horizontal,
-							Padding = UDim.new(0, 8),
-						}),
-						Accept = React.createElement("TextButton", {
-							LayoutOrder = 1,
-							Size = UDim2.new(0.5, -4, 1, 0),
-							BackgroundColor3 = ui.VITAL,
-							BorderSizePixel = 0,
-							Font = ui.DISPLAY_FONT,
-							TextSize = 12,
-							TextColor3 = ui.INK,
-							Text = "ACEPTAR",
-							[React.Event.Activated] = function()
-								Remotes.RespondInvite:FireServer(activeInvite.partyId, true)
-							end,
-						}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) }),
-						Decline = React.createElement("TextButton", {
-							LayoutOrder = 2,
-							Size = UDim2.new(0.5, -4, 1, 0),
-							BackgroundColor3 = ui.STEEL,
-							BorderSizePixel = 0,
-							Font = ui.DISPLAY_FONT,
-							TextSize = 12,
-							TextColor3 = ui.TEXT,
-							Text = "RECHAZAR",
-							[React.Event.Activated] = function()
-								Remotes.RespondInvite:FireServer(activeInvite.partyId, false)
-							end,
-						}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) }),
-					}),
+			InviteToast = if #invites > 0
+				then React.createElement(InviteToastStack, {
+					invites = invites,
+					clockNow = clockNow,
+					availableWidth = availableW,
 				})
 				else nil,
-			NoticeBar = if notice
-				then React.createElement(ui.Panel, {
-					name = "HubNoticeBar",
-					order = 3,
-					size = UDim2.fromOffset(0, 0),
-					automaticSize = Enum.AutomaticSize.XY,
-					padding = 7,
-					accentColor = if notice.tone == "error"
-						then ui.STRIKE
-						elseif notice.tone == "warn" then ui.HAZARD
-						else ui.VITAL,
-					accent = "left",
-				}, {
-					Text = React.createElement("TextLabel", {
-						Size = UDim2.fromOffset(0, 16),
-						AutomaticSize = Enum.AutomaticSize.X,
-						BackgroundTransparency = 1,
-						Font = ui.MONO_FONT,
-						TextSize = 12,
-						TextColor3 = ui.TEXT,
-						Text = notice.text,
-					}),
-				})
-				else nil,
+			NoticeBar = if notice then React.createElement(NoticeBanner, { notice = notice }) else nil,
 		}),
 
 		Body = if twoColumn
@@ -799,42 +972,22 @@ local function HubPartyUi(props)
 				Name = "HubBody",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(0.5, 0, 0.5, math.floor((topOffset + 32) * 0.5)),
-				Size = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + 64 + ui.MARGIN)),
+				Size = bodySize,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
-			}, {
-				Layout = React.createElement("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 14),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				Squad = squadPanel,
-				Players = playersPanel,
-			})
+			}, bodyChildren)
 			else React.createElement("ScrollingFrame", {
 				Name = "HubBody",
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = UDim2.new(0.5, 0, 1, -ui.MARGIN),
-				Size = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + 64 + ui.MARGIN)),
+				Size = bodySize,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				Active = true,
 				ScrollBarThickness = 4,
 				CanvasSize = UDim2.fromScale(0, 0),
 				AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			}, {
-				Layout = React.createElement("UIListLayout", {
-					FillDirection = Enum.FillDirection.Vertical,
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					VerticalAlignment = Enum.VerticalAlignment.Top,
-					Padding = UDim.new(0, 14),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				Squad = squadPanel,
-				Players = playersPanel,
-			}),
+			}, bodyChildren),
 	})
 end
 
@@ -850,7 +1003,9 @@ function screen.start()
 				partyId = payload.partyId,
 				fromUserId = payload.fromUserId or 0,
 				fromName = tostring(payload.fromName or "Agente"),
-				expiresAt = if type(payload.expiresAt) == "number" then payload.expiresAt else t + Config.PARTY_INVITE_SECONDS,
+				expiresAt = if type(payload.expiresAt) == "number"
+					then payload.expiresAt
+					else t + Config.PARTY_INVITE_SECONDS,
 			})
 		elseif kind == "inviteCleared" and type(payload) == "table" and type(payload.partyId) == "string" then
 			PartyStore.removeInvite(payload.partyId)

@@ -28,6 +28,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `client/features/combat/Effects` | The local player's own swing, dash and spin visuals, local SFX and local animation triggers. |
 | `client/features/combat/PlayerAnimator` | Procedural `Stepped` joint animator for every player's character (`AnimationConstraint` and `Motor6D`). |
 | `client/features/combat/SoundPlayer` | 3D spatial combat audio player, preloading, and `CombatSfx` listener. |
+| `client/features/combat/ui/AbilityEmblems` | Geometric vector icon builders for each ability emblem rendered inside `CombatHud`'s actuators. |
 | `client/features/combat/ui/CombatHud` | Health, cooldowns, active buff timers, wave. |
 | `client/features/drops/DropVisuals` | Client-only bobbing and rotation for drops in `workspace.World.Drops`. |
 | `client/features/enemies/EnemyAnimator` | Client-side 60 FPS `Motor6D.C0` animator for rigged `.rbxmx` enemies (walking, weapon attacks, axe throw/retrieve, ranged recoil, and client-side death collapses). |

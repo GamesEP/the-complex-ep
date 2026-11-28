@@ -30,6 +30,14 @@ local activeBolts: { [number]: { model: Model, conn: RBXScriptConnection } } = {
 local lockOuterRing: Part? = nil
 local lockInnerRing: Part? = nil
 
+-- A cylinder's axis is X, so turning it on its side makes it lie flat as a disc.
+local DISC_ROT = CFrame.Angles(0, 0, math.rad(90))
+
+local function flatUnit(direction: Vector3, fallback: Vector3?): Vector3
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	return if flat.Magnitude > 1e-3 then flat.Unit else (fallback or Vector3.new(0, 0, -1))
+end
+
 local function ghost(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType?): Part
 	local part = Instance.new("Part")
 	part.Anchored = true
@@ -49,6 +57,35 @@ local function ghost(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.P
 	return part
 end
 
+type TweenedPartSpec = {
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	shape: Enum.PartType?,
+	transparency: number?,
+	material: Enum.Material?,
+	duration: number,
+	style: Enum.EasingStyle?,
+	direction: Enum.EasingDirection?,
+	goal: { [string]: any },
+	lifetime: number?,
+}
+
+local function spawnTweenedPart(spec: TweenedPartSpec): Part
+	local part = ghost(spec.size, spec.cframe, spec.color, spec.shape)
+	if spec.material then
+		part.Material = spec.material
+	end
+	if spec.transparency ~= nil then
+		part.Transparency = spec.transparency
+	end
+	local info =
+		TweenInfo.new(spec.duration, spec.style or Enum.EasingStyle.Quad, spec.direction or Enum.EasingDirection.Out)
+	TweenService:Create(part, info, spec.goal):Play()
+	Debris:AddItem(part, spec.lifetime or (spec.duration + 0.04))
+	return part
+end
+
 -- Crisp impact spark burst on confirmed hitstop (bright gold-white on normal hits, metallic
 -- amber-cyan ring on super-armored Boss hits so the player reads armor immediately).
 function Effects.hitSpark(position: Vector3, tier: string, armored: boolean?)
@@ -56,28 +93,26 @@ function Effects.hitSpark(position: Vector3, tier: string, armored: boolean?)
 	local coreColor = if armored then Color3.fromRGB(255, 225, 110) else Color3.fromRGB(255, 248, 220)
 	local ringColor = if armored then Color3.fromRGB(110, 215, 255) else Color3.fromRGB(255, 155, 65)
 
-	local flash = ghost(Vector3.one * (1.2 * scale), CFrame.new(position), coreColor, Enum.PartType.Ball)
-	flash.Transparency = 0.08
-	TweenService:Create(
-		flash,
-		TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * (3.1 * scale), Transparency = 1 }
-	):Play()
-	Debris:AddItem(flash, 0.18)
+	spawnTweenedPart({
+		size = Vector3.one * (1.2 * scale),
+		cframe = CFrame.new(position),
+		color = coreColor,
+		shape = Enum.PartType.Ball,
+		transparency = 0.08,
+		duration = 0.14,
+		goal = { Size = Vector3.one * (3.1 * scale), Transparency = 1 },
+	})
 
-	local ring = ghost(
-		Vector3.new(0.18, 1.8 * scale, 1.8 * scale),
-		CFrame.new(position) * CFrame.Angles(math.rad(math.random(-25, 25)), math.rad(math.random(0, 180)), math.rad(90)),
-		ringColor,
-		Enum.PartType.Cylinder
-	)
-	ring.Transparency = 0.16
-	TweenService:Create(
-		ring,
-		TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.08, 5.2 * scale, 5.2 * scale), Transparency = 1 }
-	):Play()
-	Debris:AddItem(ring, 0.22)
+	spawnTweenedPart({
+		size = Vector3.new(0.18, 1.8 * scale, 1.8 * scale),
+		cframe = CFrame.new(position)
+			* CFrame.Angles(math.rad(math.random(-25, 25)), math.rad(math.random(0, 180)), math.rad(90)),
+		color = ringColor,
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.16,
+		duration = 0.18,
+		goal = { Size = Vector3.new(0.08, 5.2 * scale, 5.2 * scale), Transparency = 1 },
+	})
 end
 
 -- Plays only the local attack pose (used when a lunge starts so the windup plays during the
@@ -102,30 +137,29 @@ end
 function Effects.staffAttack(root: BasePart, direction: Vector3, step: number)
 	SoundPlayer.play(CombatAudio.attackCue(step, Config.COMBO_HITS), nil, step)
 	PlayerAnimator.playLocal("attack", step)
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
-	local muzzle = ghost(
-		Vector3.one * (if step >= Config.COMBO_HITS then 1.9 else 1.25),
-		CFrame.new(root.Position + dir * 2.2 + Vector3.new(0, 0.2, 0)),
-		if step >= Config.COMBO_HITS then Color3.fromRGB(115, 255, 225) else Color3.fromRGB(90, 240, 175),
-		Enum.PartType.Ball
-	)
-	muzzle.Transparency = 0.2
-	TweenService:Create(
-		muzzle,
-		TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * 0.2, Transparency = 1 }
-	):Play()
-	Debris:AddItem(muzzle, 0.2)
+	local dir = flatUnit(direction)
+	spawnTweenedPart({
+		size = Vector3.one * (if step >= Config.COMBO_HITS then 1.9 else 1.25),
+		cframe = CFrame.new(root.Position + dir * 2.2 + Vector3.new(0, 0.2, 0)),
+		color = if step >= Config.COMBO_HITS then Color3.fromRGB(115, 255, 225) else Color3.fromRGB(90, 240, 175),
+		shape = Enum.PartType.Ball,
+		transparency = 0.2,
+		duration = 0.16,
+		goal = { Size = Vector3.one * 0.2, Transparency = 1 },
+	})
 end
 
 function Effects.spin(root: BasePart)
 	local diameter = Config.SPIN_RADIUS * 2
-	-- A cylinder's axis is X, so it is turned on its side to lie flat as a disc.
-	local cframe = CFrame.new(root.Position - Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	local part = ghost(Vector3.new(0.4, 4, 4), cframe, Color3.fromRGB(255, 200, 90), Enum.PartType.Cylinder)
-	TweenService:Create(part, TweenInfo.new(0.36), { Size = Vector3.new(0.4, diameter, diameter), Transparency = 1 }):Play()
-	Debris:AddItem(part, 0.42)
+	spawnTweenedPart({
+		size = Vector3.new(0.4, 4, 4),
+		cframe = CFrame.new(root.Position - Vector3.new(0, 2, 0)) * DISC_ROT,
+		color = Color3.fromRGB(255, 200, 90),
+		shape = Enum.PartType.Cylinder,
+		duration = 0.36,
+		goal = { Size = Vector3.new(0.4, diameter, diameter), Transparency = 1 },
+		lifetime = 0.42,
+	})
 	SoundPlayer.play("playerSpin")
 	PlayerAnimator.playLocal("spin")
 end
@@ -153,7 +187,8 @@ function Effects.updateLockIndicator(targetBody: BasePart?)
 	end
 	local inner = lockInnerRing
 	if not inner or not inner.Parent then
-		inner = ghost(Vector3.new(0.16, 2.5, 2.5), CFrame.identity, Color3.fromRGB(255, 225, 110), Enum.PartType.Cylinder)
+		inner =
+			ghost(Vector3.new(0.16, 2.5, 2.5), CFrame.identity, Color3.fromRGB(255, 225, 110), Enum.PartType.Cylinder)
 		inner.Name = "TargetLockInner"
 		lockInnerRing = inner
 	end
@@ -164,16 +199,15 @@ function Effects.updateLockIndicator(targetBody: BasePart?)
 	local outerDiam = baseRadius * 2 + 2.2 + pulse
 	local innerDiam = baseRadius * 2 + 0.9 - pulse * 0.5
 	local floorY = math.max(pos.Y - targetBody.Size.Y * 0.5 + 0.14, 0.14)
-	local flatRot = CFrame.Angles(0, 0, math.rad(90))
 
 	if outer then
 		outer.Size = Vector3.new(0.12, outerDiam, outerDiam)
-		outer.CFrame = CFrame.new(pos.X, floorY, pos.Z) * flatRot
+		outer.CFrame = CFrame.new(pos.X, floorY, pos.Z) * DISC_ROT
 		outer.Transparency = 0.42
 	end
 	if inner then
 		inner.Size = Vector3.new(0.16, innerDiam, innerDiam)
-		inner.CFrame = CFrame.new(pos.X, floorY + 0.04, pos.Z) * flatRot
+		inner.CFrame = CFrame.new(pos.X, floorY + 0.04, pos.Z) * DISC_ROT
 		inner.Transparency = 0.25
 	end
 end
@@ -271,33 +305,29 @@ end
 -- Crisp air-ring burst + upward breeze echo when the player triggers the Double Jump passive.
 function Effects.doubleJump(root: BasePart)
 	local origin = root.Position - Vector3.new(0, 2.2, 0)
-	local ring = ghost(
-		Vector3.new(0.18, 2.2, 2.2),
-		CFrame.new(origin) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(130, 225, 255),
-		Enum.PartType.Cylinder
-	)
-	ring.Transparency = 0.22
-	TweenService:Create(
-		ring,
-		TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.10, 7.6, 7.6), CFrame = CFrame.new(origin - Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 1 }
-	):Play()
-	Debris:AddItem(ring, 0.32)
+	spawnTweenedPart({
+		size = Vector3.new(0.18, 2.2, 2.2),
+		cframe = CFrame.new(origin) * DISC_ROT,
+		color = Color3.fromRGB(130, 225, 255),
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.22,
+		duration = 0.28,
+		goal = {
+			Size = Vector3.new(0.10, 7.6, 7.6),
+			CFrame = CFrame.new(origin - Vector3.new(0, 0.8, 0)) * DISC_ROT,
+			Transparency = 1,
+		},
+	})
 
-	local inner = ghost(
-		Vector3.new(0.14, 1.4, 1.4),
-		CFrame.new(origin + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(230, 250, 255),
-		Enum.PartType.Cylinder
-	)
-	inner.Transparency = 0.15
-	TweenService:Create(
-		inner,
-		TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.08, 4.8, 4.8), Transparency = 1 }
-	):Play()
-	Debris:AddItem(inner, 0.26)
+	spawnTweenedPart({
+		size = Vector3.new(0.14, 1.4, 1.4),
+		cframe = CFrame.new(origin + Vector3.new(0, 0.15, 0)) * DISC_ROT,
+		color = Color3.fromRGB(230, 250, 255),
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.15,
+		duration = 0.22,
+		goal = { Size = Vector3.new(0.08, 4.8, 4.8), Transparency = 1 },
+	})
 
 	SoundPlayer.play("doubleJump")
 end
@@ -318,7 +348,7 @@ function Effects.startCharge(root: BasePart, classId: string?)
 
 	local ring = ghost(
 		Vector3.new(0.3, 5, 5),
-		CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * DISC_ROT,
 		startColor,
 		Enum.PartType.Cylinder
 	)
@@ -327,14 +357,15 @@ function Effects.startCharge(root: BasePart, classId: string?)
 
 	local orb: Part? = nil
 	if classId == "support" then
-		orb = ghost(
+		local supportOrb = ghost(
 			Vector3.one * 0.8,
 			CFrame.new(root.Position + Vector3.new(0, 3.2, 0)),
 			Color3.fromRGB(130, 255, 225),
 			Enum.PartType.Ball
 		)
-		orb.Transparency = 0.25
-		chargeOrb = orb
+		supportOrb.Transparency = 0.25
+		orb = supportOrb
+		chargeOrb = supportOrb
 	end
 	chargeSoundStop = SoundPlayer.play("playerHeavyCharge")
 
@@ -348,12 +379,11 @@ function Effects.startCharge(root: BasePart, classId: string?)
 		local pulse = 0.65 * math.sin(elapsed * (7 + progress * 10))
 		local diameter = 4.5 + progress * 4.5 + pulse
 		ring.Size = Vector3.new(0.25 + progress * 0.15, diameter, diameter)
-		ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.5, 0)) * DISC_ROT
 		ring.Color = startColor:Lerp(endColor, progress)
 		ring.Transparency = 0.55 - progress * 0.35
 		if orb and orb.Parent then
-			local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-			local dir = if look.Magnitude > 1e-3 then look.Unit else Vector3.new(0, 0, -1)
+			local dir = flatUnit(root.CFrame.LookVector)
 			local s = 0.8 + progress * 2.0 + math.sin(elapsed * 18) * 0.18
 			orb.Size = Vector3.one * s
 			orb.Position = root.Position + dir * 2.2 + Vector3.new(0, 1.5 + progress * 0.8, 0)
@@ -403,8 +433,7 @@ local function smoothPart(size: Vector3, cframe: CFrame, color: Color3, transpar
 	return part
 end
 
--- Helper: curved razor crescent cleave built from smooth tapered ellipsoids (zero boxes).
-local function spawnCrescentArc(
+type CrescentArcSpec = {
 	origin: Vector3,
 	dir: Vector3,
 	rollRad: number,
@@ -412,20 +441,23 @@ local function spawnCrescentArc(
 	arcDeg: number,
 	outerColor: Color3,
 	coreColor: Color3,
-	duration: number
-)
+	duration: number,
+}
+
+-- Helper: curved razor crescent cleave built from smooth tapered ellipsoids (zero boxes).
+local function spawnCrescentArc(spec: CrescentArcSpec)
 	local arcModel = Instance.new("Model")
 	arcModel.Name = "HeavyCleaveArc"
 	arcModel.Parent = workspace
 
-	local halfSpan = math.rad(math.min(arcDeg * 0.46, 76))
+	local halfSpan = math.rad(math.min(spec.arcDeg * 0.46, 76))
 	local segmentCount = 9
 	local startRadius = 3.0
-	local endRadius = range * 0.96
+	local endRadius = spec.range * 0.96
 	local baseCf = CFrame.lookAt(
-		Vector3.new(origin.X, origin.Y - 0.25, origin.Z),
-		Vector3.new(origin.X + dir.X, origin.Y - 0.25, origin.Z + dir.Z)
-	) * CFrame.Angles(0, 0, rollRad)
+		Vector3.new(spec.origin.X, spec.origin.Y - 0.25, spec.origin.Z),
+		Vector3.new(spec.origin.X + spec.dir.X, spec.origin.Y - 0.25, spec.origin.Z + spec.dir.Z)
+	) * CFrame.Angles(0, 0, spec.rollRad)
 	local stepRad = (halfSpan * 2) / math.max(segmentCount - 1, 1)
 
 	type ArcSeg = { outer: Part, core: Part, theta: number, taper: number }
@@ -435,9 +467,9 @@ local function spawnCrescentArc(
 		local theta = -halfSpan + frac * (halfSpan * 2)
 		local taper = math.max(math.cos(theta * 1.15), 0.16)
 
-		local outer = smoothPart(Vector3.new(1, 0.36, 1), CFrame.identity, outerColor, 0.16)
+		local outer = smoothPart(Vector3.new(1, 0.36, 1), CFrame.identity, spec.outerColor, 0.16)
 		outer.Parent = arcModel
-		local core = smoothPart(Vector3.new(1, 0.16, 1), CFrame.identity, coreColor, 0.04)
+		local core = smoothPart(Vector3.new(1, 0.16, 1), CFrame.identity, spec.coreColor, 0.04)
 		core.Parent = arcModel
 
 		table.insert(segs, { outer = outer, core = core, theta = theta, taper = taper })
@@ -464,7 +496,7 @@ local function spawnCrescentArc(
 	local startedAt = os.clock()
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
-		local u = (os.clock() - startedAt) / duration
+		local u = (os.clock() - startedAt) / spec.duration
 		if u >= 1 or not arcModel.Parent then
 			conn:Disconnect()
 			arcModel:Destroy()
@@ -477,157 +509,146 @@ local function spawnCrescentArc(
 	end)
 end
 
--- Role-specific Heavy Attack VFX:
--- - tank: greatsword seismic ground slam (double golden-steel shockwaves + central smash pillar + rock sparks)
--- - dps: dual-dagger X-shaped crimson-magenta twin crescent slashes + afterimage echo
--- - support: staff arcane release flash (the giant flying orb itself comes from `staffBolt` step 4)
--- - default: classic curved golden horizontal crescent cleave
+-- Tank heavy: greatsword seismic ground slam (double shockwaves + smash pillar + rock sparks).
+local function tankHeavyVfx(_root: BasePart, origin: Vector3, dir: Vector3)
+	local impact = origin + dir * Config.TANK_HEAVY_OFFSET
+	local ground = Vector3.new(impact.X, 0.18, impact.Z)
+	local diam = Config.TANK_HEAVY_RADIUS * 2
+
+	spawnTweenedPart({
+		size = Vector3.new(0.45, 4, 4),
+		cframe = CFrame.new(ground) * DISC_ROT,
+		color = Color3.fromRGB(255, 195, 70),
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.18,
+		duration = 0.36,
+		goal = { Size = Vector3.new(0.18, diam, diam), Transparency = 1 },
+	})
+
+	spawnTweenedPart({
+		size = Vector3.new(0.32, 3, 3),
+		cframe = CFrame.new(ground + Vector3.new(0, 0.08, 0)) * DISC_ROT,
+		color = Color3.fromRGB(115, 195, 255),
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.22,
+		duration = 0.28,
+		goal = { Size = Vector3.new(0.14, diam * 0.72, diam * 0.72), Transparency = 1 },
+	})
+
+	spawnTweenedPart({
+		size = Vector3.new(6.5, 3.2, 3.2),
+		cframe = CFrame.new(ground + Vector3.new(0, 3.2, 0)) * DISC_ROT,
+		color = Color3.fromRGB(255, 235, 165),
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.25,
+		duration = 0.26,
+		goal = { Size = Vector3.new(9.5, 0.4, 0.4), Transparency = 1 },
+	})
+
+	-- Radial seismic sparks flying outward from the greatsword slam point.
+	for i = 1, 10 do
+		local angle = (i / 10) * math.pi * 2 + math.random() * 0.25
+		local outDir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local dest = ground + outDir * (Config.TANK_HEAVY_RADIUS * 0.88) + Vector3.new(0, 1.8 + math.random() * 1.4, 0)
+		spawnTweenedPart({
+			size = Vector3.one * 0.85,
+			cframe = CFrame.new(ground + outDir * 2 + Vector3.new(0, 0.5, 0)),
+			color = if i % 2 == 0 then Color3.fromRGB(255, 200, 80) else Color3.fromRGB(140, 205, 255),
+			shape = Enum.PartType.Ball,
+			transparency = 0.15,
+			duration = 0.32,
+			goal = { Position = dest, Size = Vector3.one * 0.15, Transparency = 1 },
+		})
+	end
+end
+
+-- DPS heavy: twin crimson-magenta diagonal X-shaped crescent slashes with rapid follow-up echo.
+local function dpsHeavyVfx(root: BasePart, origin: Vector3, dir: Vector3)
+	local character = root.Parent
+	if character and character:IsA("Model") then
+		spawnCharacterEcho(character, Color3.fromRGB(255, 55, 105), 0.48, 0.26)
+	end
+	spawnCrescentArc({
+		origin = origin,
+		dir = dir,
+		rollRad = math.rad(36),
+		range = Config.DPS_HEAVY_RANGE,
+		arcDeg = Config.DPS_HEAVY_ARC,
+		outerColor = Color3.fromRGB(255, 45, 95),
+		coreColor = Color3.fromRGB(255, 230, 240),
+		duration = 0.24,
+	})
+	task.delay(Config.DPS_HEAVY_SECOND_DELAY, function()
+		local currentOrigin = if root.Parent then root.Position else origin
+		spawnCrescentArc({
+			origin = currentOrigin,
+			dir = dir,
+			rollRad = math.rad(-36),
+			range = Config.DPS_HEAVY_RANGE * 1.06,
+			arcDeg = Config.DPS_HEAVY_ARC,
+			outerColor = Color3.fromRGB(235, 55, 215),
+			coreColor = Color3.fromRGB(255, 240, 255),
+			duration = 0.26,
+		})
+	end)
+end
+
+-- Support heavy: muzzle arcane release flash (the giant flying orb itself comes from `staffBolt` step 4).
+local function supportHeavyVfx(_root: BasePart, origin: Vector3, dir: Vector3)
+	spawnTweenedPart({
+		size = Vector3.one * 3.2,
+		cframe = CFrame.new(origin + dir * 2.2 + Vector3.new(0, 0.4, 0)),
+		color = Color3.fromRGB(110, 255, 225),
+		shape = Enum.PartType.Ball,
+		transparency = 0.15,
+		duration = 0.24,
+		goal = { Size = Vector3.one * 0.4, Transparency = 1 },
+	})
+end
+
+-- Default heavy: classic curved golden horizontal crescent cleave + ground shock ring.
+local function defaultHeavyVfx(_root: BasePart, origin: Vector3, dir: Vector3)
+	local ringDiameter = Config.HEAVY_ATTACK_RANGE * 1.65
+	local groundPos = origin - Vector3.new(0, 2.2, 0)
+	spawnTweenedPart({
+		size = Vector3.new(0.32, 5, 5),
+		cframe = CFrame.new(groundPos) * DISC_ROT,
+		color = Color3.fromRGB(255, 115, 45),
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.22,
+		duration = 0.28,
+		goal = { Size = Vector3.new(0.22, ringDiameter, ringDiameter), Transparency = 1 },
+	})
+
+	spawnCrescentArc({
+		origin = origin,
+		dir = dir,
+		rollRad = 0,
+		range = Config.HEAVY_ATTACK_RANGE,
+		arcDeg = Config.HEAVY_ATTACK_ARC,
+		outerColor = Color3.fromRGB(255, 130, 45),
+		coreColor = Color3.fromRGB(255, 240, 165),
+		duration = 0.26,
+	})
+end
+
+type HeavyVfxFn = (root: BasePart, origin: Vector3, dir: Vector3) -> ()
+
+local HEAVY_VFX: { [string]: HeavyVfxFn } = {
+	tank = tankHeavyVfx,
+	dps = dpsHeavyVfx,
+	support = supportHeavyVfx,
+}
+
 function Effects.heavyAttack(root: BasePart, direction: Vector3, classId: string?, isLocal: boolean?)
 	if isLocal ~= false then
 		Effects.stopCharge()
 	end
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	local dir = flatUnit(direction)
 	local origin = root.Position
 
-	if classId == "tank" then
-		local impact = origin + dir * Config.TANK_HEAVY_OFFSET
-		local ground = Vector3.new(impact.X, 0.18, impact.Z)
-		local diam = Config.TANK_HEAVY_RADIUS * 2
-
-		local outer = ghost(
-			Vector3.new(0.45, 4, 4),
-			CFrame.new(ground) * CFrame.Angles(0, 0, math.rad(90)),
-			Color3.fromRGB(255, 195, 70),
-			Enum.PartType.Cylinder
-		)
-		outer.Transparency = 0.18
-		TweenService:Create(
-			outer,
-			TweenInfo.new(0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.new(0.18, diam, diam), Transparency = 1 }
-		):Play()
-		Debris:AddItem(outer, 0.4)
-
-		local inner = ghost(
-			Vector3.new(0.32, 3, 3),
-			CFrame.new(ground + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color3.fromRGB(115, 195, 255),
-			Enum.PartType.Cylinder
-		)
-		inner.Transparency = 0.22
-		TweenService:Create(
-			inner,
-			TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.new(0.14, diam * 0.72, diam * 0.72), Transparency = 1 }
-		):Play()
-		Debris:AddItem(inner, 0.32)
-
-		local pillar = ghost(
-			Vector3.new(6.5, 3.2, 3.2),
-			CFrame.new(ground + Vector3.new(0, 3.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color3.fromRGB(255, 235, 165),
-			Enum.PartType.Cylinder
-		)
-		pillar.Transparency = 0.25
-		TweenService:Create(
-			pillar,
-			TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.new(9.5, 0.4, 0.4), Transparency = 1 }
-		):Play()
-		Debris:AddItem(pillar, 0.3)
-
-		-- Radial seismic sparks flying outward from the greatsword slam point.
-		for i = 1, 10 do
-			local angle = (i / 10) * math.pi * 2 + math.random() * 0.25
-			local outDir = Vector3.new(math.cos(angle), 0, math.sin(angle))
-			local spark = ghost(
-				Vector3.one * 0.85,
-				CFrame.new(ground + outDir * 2 + Vector3.new(0, 0.5, 0)),
-				if i % 2 == 0 then Color3.fromRGB(255, 200, 80) else Color3.fromRGB(140, 205, 255),
-				Enum.PartType.Ball
-			)
-			spark.Transparency = 0.15
-			local dest = ground + outDir * (Config.TANK_HEAVY_RADIUS * 0.88) + Vector3.new(0, 1.8 + math.random() * 1.4, 0)
-			TweenService:Create(
-				spark,
-				TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Position = dest, Size = Vector3.one * 0.15, Transparency = 1 }
-			):Play()
-			Debris:AddItem(spark, 0.36)
-		end
-	elseif classId == "dps" then
-		-- Twin crimson-magenta diagonal X-shaped crescent slashes with rapid follow-up echo.
-		local character = root.Parent
-		if character and character:IsA("Model") then
-			spawnCharacterEcho(character, Color3.fromRGB(255, 55, 105), 0.48, 0.26)
-		end
-		spawnCrescentArc(
-			origin,
-			dir,
-			math.rad(36),
-			Config.DPS_HEAVY_RANGE,
-			Config.DPS_HEAVY_ARC,
-			Color3.fromRGB(255, 45, 95),
-			Color3.fromRGB(255, 230, 240),
-			0.24
-		)
-		task.delay(Config.DPS_HEAVY_SECOND_DELAY, function()
-			local currentOrigin = if root.Parent then root.Position else origin
-			spawnCrescentArc(
-				currentOrigin,
-				dir,
-				math.rad(-36),
-				Config.DPS_HEAVY_RANGE * 1.06,
-				Config.DPS_HEAVY_ARC,
-				Color3.fromRGB(235, 55, 215),
-				Color3.fromRGB(255, 240, 255),
-				0.26
-			)
-		end)
-	elseif classId == "support" then
-		-- Muzzle arcane release flash (the traveling explosive orb is synced from the server).
-		local flash = ghost(
-			Vector3.one * 3.2,
-			CFrame.new(origin + dir * 2.2 + Vector3.new(0, 0.4, 0)),
-			Color3.fromRGB(110, 255, 225),
-			Enum.PartType.Ball
-		)
-		flash.Transparency = 0.15
-		TweenService:Create(
-			flash,
-			TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.one * 0.4, Transparency = 1 }
-		):Play()
-		Debris:AddItem(flash, 0.28)
-	else
-		local ringDiameter = Config.HEAVY_ATTACK_RANGE * 1.65
-		local groundPos = origin - Vector3.new(0, 2.2, 0)
-		local ring = ghost(
-			Vector3.new(0.32, 5, 5),
-			CFrame.new(groundPos) * CFrame.Angles(0, 0, math.rad(90)),
-			Color3.fromRGB(255, 115, 45),
-			Enum.PartType.Cylinder
-		)
-		ring.Transparency = 0.22
-		TweenService:Create(
-			ring,
-			TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.new(0.22, ringDiameter, ringDiameter), Transparency = 1 }
-		):Play()
-		Debris:AddItem(ring, 0.32)
-
-		spawnCrescentArc(
-			origin,
-			dir,
-			0,
-			Config.HEAVY_ATTACK_RANGE,
-			Config.HEAVY_ATTACK_ARC,
-			Color3.fromRGB(255, 130, 45),
-			Color3.fromRGB(255, 240, 165),
-			0.26
-		)
-	end
+	local runVfx = (if classId then HEAVY_VFX[classId] else nil) or defaultHeavyVfx
+	runVfx(root, origin, dir)
 
 	if isLocal ~= false then
 		SoundPlayer.play("playerHeavyAttack")
@@ -638,11 +659,7 @@ end
 -- DMC-style Stinger piercing thrust: leaves crisp character afterimage echoes, a silky tapered
 -- ribbon trail, a slim needle-tip glint ahead of the blade, and faint floor skid marks (no boxes).
 function Effects.stinger(root: BasePart, direction: Vector3, isLocal: boolean?)
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if flat.Magnitude < 1e-3 then
-		flat = Vector3.new(0, 0, -1)
-	end
-	local dir = flat.Unit
+	local dir = flatUnit(direction)
 	local duration = Config.STINGER_DURATION
 	local character = root.Parent
 
@@ -733,8 +750,7 @@ function Effects.stinger(root: BasePart, direction: Vector3, isLocal: boolean?)
 		end
 
 		local curPos = root.Position
-		local curDir = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-		local aimDir = if curDir.Magnitude > 1e-3 then curDir.Unit else dir
+		local aimDir = flatUnit(root.CFrame.LookVector, dir)
 		needle.CFrame = CFrame.lookAt(curPos + aimDir * 3.2, curPos + aimDir * 12)
 		halo.CFrame = CFrame.lookAt(curPos + aimDir * 2.8, curPos + aimDir * 12)
 
@@ -774,7 +790,7 @@ function Effects.playOverDriveCharge(root: BasePart, duration: number)
 	local dur = math.max(duration, 0.1)
 	local ring = ghost(
 		Vector3.new(0.2, 6, 6),
-		CFrame.new(root.Position - Vector3.new(0, 2.45, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame.new(root.Position - Vector3.new(0, 2.45, 0)) * DISC_ROT,
 		Color3.fromRGB(215, 65, 255),
 		Enum.PartType.Cylinder
 	)
@@ -782,7 +798,7 @@ function Effects.playOverDriveCharge(root: BasePart, duration: number)
 
 	local innerRing = ghost(
 		Vector3.new(0.16, 3.5, 3.5),
-		CFrame.new(root.Position - Vector3.new(0, 2.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame.new(root.Position - Vector3.new(0, 2.4, 0)) * DISC_ROT,
 		Color3.fromRGB(255, 195, 255),
 		Enum.PartType.Cylinder
 	)
@@ -800,13 +816,13 @@ function Effects.playOverDriveCharge(root: BasePart, duration: number)
 		local p = math.clamp(elapsed / dur, 0, 1)
 		local diam = 7.5 - p * 3.2 + math.sin(elapsed * 28) * 0.65
 		ring.Size = Vector3.new(0.18, diam, diam)
-		ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.45, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		ring.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.45, 0)) * DISC_ROT
 		ring.Color = Color3.fromRGB(255, math.round(65 + p * 85), math.round(245 - p * 165))
 		ring.Transparency = 0.52 - p * 0.28
 
 		local innerDiam = 2.6 + p * 3.6 + math.cos(elapsed * 32) * 0.35
 		innerRing.Size = Vector3.new(0.14, innerDiam, innerDiam)
-		innerRing.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.4, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		innerRing.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.4, 0)) * DISC_ROT
 		innerRing.Transparency = 0.45 - p * 0.25
 	end)
 end
@@ -896,12 +912,8 @@ function Effects.overDriveWave(origin: Vector3, direction: Vector3, waveIndex: n
 		-- Tilt each segment tangent to the curve in the Y-Z plane (leading bow faces -Z).
 		local localCf = CFrame.new(0, localY, localZ) * CFrame.Angles(-theta, 0, 0)
 
-		local outer = smoothPart(
-			Vector3.new(0.28 * scale, segChord, 2.3 * scale * taper),
-			CFrame.identity,
-			primaryColor,
-			0.18
-		)
+		local outer =
+			smoothPart(Vector3.new(0.28 * scale, segChord, 2.3 * scale * taper), CFrame.identity, primaryColor, 0.18)
 		outer.Parent = waveModel
 
 		local core = smoothPart(
@@ -992,14 +1004,54 @@ end
 -- A flat disc on the floor growing from nothing to `radius` and fading: the shape every area
 -- ability here is read by.
 local function floorRing(position: Vector3, radius: number, color: Color3, seconds: number)
-	local cframe = CFrame.new(position.X, 0.15, position.Z) * CFrame.Angles(0, 0, math.rad(90))
-	local part = ghost(Vector3.new(0.2, 2, 2), cframe, color, Enum.PartType.Cylinder)
-	part.Transparency = 0.35
-	TweenService:Create(part, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(0.2, radius * 2, radius * 2),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(part, seconds + 0.05)
+	spawnTweenedPart({
+		size = Vector3.new(0.2, 2, 2),
+		cframe = CFrame.new(position.X, 0.15, position.Z) * DISC_ROT,
+		color = color,
+		shape = Enum.PartType.Cylinder,
+		transparency = 0.35,
+		duration = seconds,
+		goal = { Size = Vector3.new(0.2, radius * 2, radius * 2), Transparency = 1 },
+		lifetime = seconds + 0.05,
+	})
+end
+
+type AuraShellSpec = {
+	root: BasePart,
+	name: string,
+	color: Color3,
+	transparency: number,
+	diameter: number,
+	seconds: number,
+}
+
+-- Welds a translucent ForceField sphere around a player's root that fades out cleanly at expiry.
+local function spawnAuraShell(spec: AuraShellSpec)
+	local shell = Instance.new("Part")
+	shell.Name = spec.name
+	shell.Shape = Enum.PartType.Ball
+	shell.Anchored = false
+	shell.Massless = true
+	shell.CanCollide = false
+	shell.CanQuery = false
+	shell.CanTouch = false
+	shell.CastShadow = false
+	shell.Material = Enum.Material.ForceField
+	shell.Color = spec.color
+	shell.Transparency = spec.transparency
+	shell.Size = Vector3.one * spec.diameter
+	shell.CFrame = spec.root.CFrame
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = spec.root
+	weld.Part1 = shell
+	weld.Parent = shell
+	shell.Parent = spec.root.Parent
+	task.delay(math.max(spec.seconds - 0.35, 0), function()
+		if shell.Parent then
+			TweenService:Create(shell, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+		end
+	end)
+	Debris:AddItem(shell, spec.seconds)
 end
 
 -- Tank War Cry: triple expanding golden-amber & crimson sonic roar rings + rising shock halo.
@@ -1016,20 +1068,16 @@ local function tauntVfx(target: any, radius: number)
 	task.delay(0.18, function()
 		floorRing(origin, radius * 0.65, Color3.fromRGB(255, 235, 130), 0.38)
 	end)
-	local pulse = ghost(
-		Vector3.one * 3.5,
-		CFrame.new(origin),
-		Color3.fromRGB(255, 200, 80),
-		Enum.PartType.Ball
-	)
-	pulse.Material = Enum.Material.ForceField
-	pulse.Transparency = 0.25
-	TweenService:Create(
-		pulse,
-		TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * (radius * 1.4), Transparency = 1 }
-	):Play()
-	Debris:AddItem(pulse, 0.42)
+	spawnTweenedPart({
+		size = Vector3.one * 3.5,
+		cframe = CFrame.new(origin),
+		color = Color3.fromRGB(255, 200, 80),
+		shape = Enum.PartType.Ball,
+		material = Enum.Material.ForceField,
+		transparency = 0.25,
+		duration = 0.38,
+		goal = { Size = Vector3.one * (radius * 1.4), Transparency = 1 },
+	})
 end
 
 -- Tank Muralla (-75% all incoming damage): sleek pulsing armored ForceField shell hugging the Tank.
@@ -1039,31 +1087,14 @@ local function bulwarkVfx(target: any, seconds: number)
 		return
 	end
 	floorRing(root.Position, 7.5, Color3.fromRGB(115, 190, 255), 0.36)
-	local shell = Instance.new("Part")
-	shell.Name = "BulwarkAura"
-	shell.Shape = Enum.PartType.Ball
-	shell.Anchored = false
-	shell.Massless = true
-	shell.CanCollide = false
-	shell.CanQuery = false
-	shell.CanTouch = false
-	shell.CastShadow = false
-	shell.Material = Enum.Material.ForceField
-	shell.Color = Color3.fromRGB(125, 200, 255)
-	shell.Transparency = 0.18
-	shell.Size = Vector3.one * 7.2
-	shell.CFrame = root.CFrame
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = shell
-	weld.Parent = shell
-	shell.Parent = root.Parent
-	task.delay(math.max(seconds - 0.35, 0), function()
-		if shell.Parent then
-			TweenService:Create(shell, TweenInfo.new(0.35), { Transparency = 1 }):Play()
-		end
-	end)
-	Debris:AddItem(shell, seconds)
+	spawnAuraShell({
+		root = root,
+		name = "BulwarkAura",
+		color = Color3.fromRGB(125, 200, 255),
+		transparency = 0.18,
+		diameter = 7.2,
+		seconds = seconds,
+	})
 end
 
 -- Damage Boomerang Daggers: twin spinning glowing blades flying out and curving back to the caster.
@@ -1089,7 +1120,7 @@ local function boomerangVfx(caster: any, startPos: Vector3, apexPos: Vector3)
 	bladeB.Parent = model
 	local ring = ghost(
 		Vector3.new(0.14, 5.2, 5.2),
-		CFrame.new(startPos) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame.new(startPos) * DISC_ROT,
 		Color3.fromRGB(255, 70, 125),
 		Enum.PartType.Cylinder
 	)
@@ -1137,9 +1168,7 @@ local function boomerangVfx(caster: any, startPos: Vector3, apexPos: Vector3)
 			return
 		end
 		local casterRoot = rootOfPlayer(caster)
-		local livePos = if casterRoot
-			then Vector3.new(casterRoot.Position.X, 2.4, casterRoot.Position.Z)
-			else startPos
+		local livePos = if casterRoot then Vector3.new(casterRoot.Position.X, 2.4, casterRoot.Position.Z) else startPos
 		local pos = Classes.boomerangPosition(startPos, apexPos, livePos, progress)
 		local spinAngle = elapsed * 26
 		hub.CFrame = CFrame.new(pos) * CFrame.Angles(0, spinAngle, 0)
@@ -1175,7 +1204,7 @@ local function healZoneVfx(position: Vector3, radius: number, seconds: number)
 
 	local disc = ghost(
 		Vector3.new(0.14, radius * 2, radius * 2),
-		CFrame.new(position.X, 0.1, position.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame.new(position.X, 0.1, position.Z) * DISC_ROT,
 		Color3.fromRGB(70, 235, 130),
 		Enum.PartType.Cylinder
 	)
@@ -1183,7 +1212,7 @@ local function healZoneVfx(position: Vector3, radius: number, seconds: number)
 
 	local rim = ghost(
 		Vector3.new(0.24, radius * 2 + 0.5, radius * 2 + 0.5),
-		CFrame.new(position.X, 0.14, position.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame.new(position.X, 0.14, position.Z) * DISC_ROT,
 		Color3.fromRGB(145, 255, 185),
 		Enum.PartType.Cylinder
 	)
@@ -1222,19 +1251,20 @@ local function healZoneVfx(position: Vector3, radius: number, seconds: number)
 			local angle = math.random() * math.pi * 2
 			local dist = math.sqrt(math.random()) * (radius * 0.85)
 			local startP = Vector3.new(position.X + math.cos(angle) * dist, 0.5, position.Z + math.sin(angle) * dist)
-			local mote = ghost(
-				Vector3.one * (0.45 + math.random() * 0.3),
-				CFrame.new(startP),
-				Color3.fromRGB(130, 255, 175),
-				Enum.PartType.Ball
-			)
-			mote.Transparency = 0.2
-			TweenService:Create(
-				mote,
-				TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Position = startP + Vector3.new(0, 4.2 + math.random() * 1.6, 0), Size = Vector3.one * 0.1, Transparency = 1 }
-			):Play()
-			Debris:AddItem(mote, 0.9)
+			spawnTweenedPart({
+				size = Vector3.one * (0.45 + math.random() * 0.3),
+				cframe = CFrame.new(startP),
+				color = Color3.fromRGB(130, 255, 175),
+				shape = Enum.PartType.Ball,
+				transparency = 0.2,
+				duration = 0.85,
+				goal = {
+					Position = startP + Vector3.new(0, 4.2 + math.random() * 1.6, 0),
+					Size = Vector3.one * 0.1,
+					Transparency = 1,
+				},
+				lifetime = 0.9,
+			})
 		end
 	end)
 	entry = { disc = disc, rim = rim, conn = conn }
@@ -1247,31 +1277,14 @@ local function protectBuffVfx(seconds: number)
 		local root = rootOfPlayer(targetPlayer)
 		if root then
 			floorRing(root.Position, 8, Color3.fromRGB(90, 215, 255), 0.42)
-			local aura = Instance.new("Part")
-			aura.Name = "SquadProtectAura"
-			aura.Shape = Enum.PartType.Ball
-			aura.Anchored = false
-			aura.Massless = true
-			aura.CanCollide = false
-			aura.CanQuery = false
-			aura.CanTouch = false
-			aura.CastShadow = false
-			aura.Material = Enum.Material.ForceField
-			aura.Color = Color3.fromRGB(90, 215, 255)
-			aura.Transparency = 0.38
-			aura.Size = Vector3.one * 6.8
-			aura.CFrame = root.CFrame
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = root
-			weld.Part1 = aura
-			weld.Parent = aura
-			aura.Parent = root.Parent
-			task.delay(math.max(seconds - 0.35, 0), function()
-				if aura.Parent then
-					TweenService:Create(aura, TweenInfo.new(0.35), { Transparency = 1 }):Play()
-				end
-			end)
-			Debris:AddItem(aura, seconds)
+			spawnAuraShell({
+				root = root,
+				name = "SquadProtectAura",
+				color = Color3.fromRGB(90, 215, 255),
+				transparency = 0.38,
+				diameter = 6.8,
+				seconds = seconds,
+			})
 		end
 	end
 end
@@ -1282,26 +1295,21 @@ local function shockwaveVfx(position: Vector3, radius: number)
 	task.delay(0.08, function()
 		floorRing(position, radius * 0.85, Color3.fromRGB(240, 240, 255), 0.32)
 	end)
-	local dome = ghost(
-		Vector3.one * 4,
-		CFrame.new(position.X, 1.5, position.Z),
-		Color3.fromRGB(190, 160, 255),
-		Enum.PartType.Ball
-	)
-	dome.Material = Enum.Material.ForceField
-	dome.Transparency = 0.2
-	TweenService:Create(
-		dome,
-		TweenInfo.new(0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * (radius * 2), Transparency = 1 }
-	):Play()
-	Debris:AddItem(dome, 0.4)
+	spawnTweenedPart({
+		size = Vector3.one * 4,
+		cframe = CFrame.new(position.X, 1.5, position.Z),
+		color = Color3.fromRGB(190, 160, 255),
+		shape = Enum.PartType.Ball,
+		material = Enum.Material.ForceField,
+		transparency = 0.2,
+		duration = 0.36,
+		goal = { Size = Vector3.one * (radius * 2), Transparency = 1 },
+	})
 end
 
 -- Support ranged staff energy bolt (steps 1..3) and Heavy Arcane Orb (step 4).
 local function spawnStaffBoltVfx(boltId: number, origin: Vector3, direction: Vector3, step: number)
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	local dir = flatUnit(direction)
 	local isHeavy = step >= 4
 	local isFinisher = step == Config.COMBO_HITS
 	local speed = if isHeavy then Config.SUPPORT_HEAVY_SPEED else Config.STAFF_BOLT_SPEED
@@ -1321,7 +1329,8 @@ local function spawnStaffBoltVfx(boltId: number, origin: Vector3, direction: Vec
 	orb.Transparency = 0.18
 	orb.Parent = model
 
-	local core = ghost(Vector3.one * (outerSize * 0.55), CFrame.new(origin), Color3.fromRGB(235, 255, 255), Enum.PartType.Ball)
+	local core =
+		ghost(Vector3.one * (outerSize * 0.55), CFrame.new(origin), Color3.fromRGB(235, 255, 255), Enum.PartType.Ball)
 	core.Transparency = 0.02
 	core.Parent = model
 
@@ -1386,33 +1395,38 @@ local function boltImpactVfx(boltId: number, position: Vector3, boltKind: string
 		local r = if splashRadius > 0 then splashRadius else Config.SUPPORT_HEAVY_BLAST_RADIUS
 		floorRing(position, r, Color3.fromRGB(85, 235, 255), 0.38)
 		floorRing(position, r * 0.72, Color3.fromRGB(120, 255, 195), 0.3)
-		local burst = ghost(Vector3.one * 3.5, CFrame.new(position), Color3.fromRGB(100, 245, 255), Enum.PartType.Ball)
-		burst.Material = Enum.Material.ForceField
-		burst.Transparency = 0.15
-		TweenService:Create(
-			burst,
-			TweenInfo.new(0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.one * (r * 2), Transparency = 1 }
-		):Play()
-		Debris:AddItem(burst, 0.4)
+		spawnTweenedPart({
+			size = Vector3.one * 3.5,
+			cframe = CFrame.new(position),
+			color = Color3.fromRGB(100, 245, 255),
+			shape = Enum.PartType.Ball,
+			material = Enum.Material.ForceField,
+			transparency = 0.15,
+			duration = 0.36,
+			goal = { Size = Vector3.one * (r * 2), Transparency = 1 },
+		})
 	elseif boltKind == "staffFinisher" then
 		local r = if splashRadius > 0 then splashRadius else Config.STAFF_BOLT_FINISHER_SPLASH
 		floorRing(position, r, Color3.fromRGB(95, 255, 215), 0.26)
-		local pop = ghost(Vector3.one * 2.2, CFrame.new(position), Color3.fromRGB(130, 255, 225), Enum.PartType.Ball)
-		TweenService:Create(
-			pop,
-			TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.one * (r * 1.4), Transparency = 1 }
-		):Play()
-		Debris:AddItem(pop, 0.25)
+		spawnTweenedPart({
+			size = Vector3.one * 2.2,
+			cframe = CFrame.new(position),
+			color = Color3.fromRGB(130, 255, 225),
+			shape = Enum.PartType.Ball,
+			duration = 0.22,
+			goal = { Size = Vector3.one * (r * 1.4), Transparency = 1 },
+			lifetime = 0.25,
+		})
 	else
-		local pop = ghost(Vector3.one * 1.4, CFrame.new(position), Color3.fromRGB(115, 255, 185), Enum.PartType.Ball)
-		TweenService:Create(
-			pop,
-			TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Size = Vector3.one * 3.4, Transparency = 1 }
-		):Play()
-		Debris:AddItem(pop, 0.2)
+		spawnTweenedPart({
+			size = Vector3.one * 1.4,
+			cframe = CFrame.new(position),
+			color = Color3.fromRGB(115, 255, 185),
+			shape = Enum.PartType.Ball,
+			duration = 0.18,
+			goal = { Size = Vector3.one * 3.4, Transparency = 1 },
+			lifetime = 0.2,
+		})
 	end
 end
 
@@ -1422,10 +1436,9 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		if typeof(arg1) == "Instance" and arg1 == Players.LocalPlayer then
 			return
 		end
-		if typeof(arg1) == "Instance" and arg1:IsA("Player") and typeof(arg3) == "Vector3" then
-			local char = arg1.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
+		if typeof(arg3) == "Vector3" then
+			local root = rootOfPlayer(arg1)
+			if root then
 				Effects.stinger(root, arg3, false)
 			end
 		end
@@ -1433,17 +1446,16 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		if typeof(arg1) == "Instance" and arg1 == Players.LocalPlayer then
 			return
 		end
-		if typeof(arg1) == "Instance" and arg1:IsA("Player") and typeof(arg3) == "Vector3" then
+		if typeof(arg3) == "Vector3" then
 			local root = rootOfPlayer(arg1)
 			if root then
 				Effects.heavyAttack(root, arg3, if type(arg4) == "string" then arg4 else nil, false)
 			end
 		end
 	elseif kind == "overdriveCharge" then
-		if typeof(arg1) == "Instance" and arg1:IsA("Player") and type(arg2) == "number" then
-			local char = arg1.Character
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
+		if type(arg2) == "number" then
+			local root = rootOfPlayer(arg1)
+			if root then
 				Effects.playOverDriveCharge(root, arg2)
 			end
 		end
@@ -1452,11 +1464,21 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 			Effects.overDriveWave(arg1, arg2, arg3)
 		end
 	elseif kind == "staffBolt" then
-		if type(arg1) == "number" and typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" and type(arg4) == "number" then
+		if
+			type(arg1) == "number"
+			and typeof(arg2) == "Vector3"
+			and typeof(arg3) == "Vector3"
+			and type(arg4) == "number"
+		then
 			spawnStaffBoltVfx(arg1, arg2, arg3, arg4)
 		end
 	elseif kind == "boltImpact" then
-		if type(arg1) == "number" and typeof(arg2) == "Vector3" and type(arg3) == "string" and type(arg4) == "number" then
+		if
+			type(arg1) == "number"
+			and typeof(arg2) == "Vector3"
+			and type(arg3) == "string"
+			and type(arg4) == "number"
+		then
 			boltImpactVfx(arg1, arg2, arg3, arg4)
 		end
 	elseif kind == "taunt" then

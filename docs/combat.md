@@ -12,9 +12,10 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `shared/features/combat/Defense` | Pure: hit resolution priority (`invulnerable > parry > block > hit`), 50% defense buff stacking, and WalkSpeed calculation (including `attackLocked`). |
 | `shared/features/combat/Melee` | Pure: the combo, the swing arc, the spin radius, forward target selection and attack lunge math. Both realms call it. |
 | `shared/features/drops/Drops` | Pure: 30% drop roll, weighted kind selection, heal clamp, and damage/speed buff math. |
-| `shared/features/enemies/Brain` | Pure: what an enemy (including Boss Oh) does each frame, as a state machine. |
-| `shared/features/enemies/Difficulty` | Pure: 4-tier difficulty scaling (`easy`, `normal`, `hard`, `deadzone`) for wave counts (bosses stay at 1), health, damage, and speed. |
+| `shared/features/enemies/Brain` | Pure: data-driven multi-phase state machine deciding what an enemy or boss does each frame from its pre-resolved `EnemySpecs`. |
+| `shared/features/enemies/Difficulty` | Pure: 4-tier difficulty scaling (`easy`, `normal`, `hard`, `deadzone`) for wave counts (bosses stay at 1), health, damage, and speed across every resolved phase. |
 | `shared/features/enemies/EnemyAnim` | Pure: procedural enemy limb poses for walking, weapon-specific melee windup/strike (`sword`, `dual`, `axe`, `mace`), Boss Oh attacks, and death collapse. |
+| `shared/features/enemies/EnemySpecs` | Pure: compiles `Config.ENEMY_KINDS` + `Config.ENEMY_ATTACKS` + weapon variants + multi-phase `phases[2..N]` overrides + `Difficulty` scaling once at spawn time. |
 | `shared/features/enemies/Hitbox` | Pure: 3D ellipsoid hit checks for projectiles, melee strikes and oval explosions. |
 | `shared/features/enemies/SpatialGrid` | Pure: uniform 2D spatial hash grid for local enemy lookups without full-list scans. |
 | `shared/features/enemies/Tactics` | Pure: squad AI coordination (melee attack tokens, flanking orbit, ranged stagger/strafe, exploder intercept lead, grabber flank bias, co-op spread). |
@@ -34,7 +35,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `client/features/enemies/EnemyAnimator` | Client-side 60 FPS `Motor6D.C0` animator for rigged `.rbxmx` enemies (walking, weapon attacks, axe throw/retrieve, ranged recoil, and client-side death collapses). |
 | `client/features/world/ArenaTheme` | Smoothly tweens `ComplexArena` neon accents, PointLights, and `Lighting` ambient across `Config.WAVE_THEMES` as `World.Wave` advances. |
 
-Every number is in `Config/Combat.luau`, `Config/Drops.luau`, `Config/Enemies.luau`, `Config/Difficulty.luau`, `Config/World.luau`, `Config/Audio.luau` and `Config/Animations.luau`.
+Every number is in `Config/Combat.luau`, `Config/Drops.luau`, `Config/Enemies.luau`, `Config/EnemyAttacks.luau`, `Config/Difficulty.luau`, `Config/World.luau`, `Config/Audio.luau` and `Config/Animations.luau`.
 
 ## Who decides what
 
@@ -172,33 +173,43 @@ when no free target exists (solo or full-party grab) they keep prowling the room
 freezing, and any active enemy windup resets cleanly. Grabbers enter `Config.WAVES` starting on
 wave 4 of 5.
 
-**Grabber rush (embestida).** When the target is beyond grab reach but inside
-`rushMinRange..rushMaxRange` and `nextRushAt` has passed, `Brain` puts the grabber into
+**Grabber rush (embestida).** When the target is beyond grab reach (`grab.maxRange`) and inside
+`rush`'s `minRange..maxRange` off cooldown, `Brain` puts the grabber into
 `rushWindup` (red telegraph, `AlertIcon`, `EnemyAnim.rushWindupPose`), then `rush`: `EnemyService`
-locks the heading at `rushLaunch` and drives the body at `rushSpeed` for `rushDuration`,
+locks the heading at `rushLaunch` and drives the body at `rush.speed` for `rush.activeDuration`,
 checking `Hitbox.inEllipsoid` after each frame's step so the charge cannot tunnel past anyone.
 Each player is hit at most once per rush (`enemy.rushHit`); a wall ends the rush early through
 `Brain.endRush`. A hit goes through `CombatService.hurt` (`canBlock = true, canParry = false`, so
 Dash i-frames dodge it), then `CombatService.stun` and a **`Remotes.Knockback`** to that one
 client. The knockback is applied by `client/features/combat/Knockback`, not the server: the client
 owns its character's physics, so a velocity set on the server would be overwritten by the next
-client physics update. It holds a horizontal `LinearVelocity` for `rushKnockbackSeconds` and kicks
-`rushKnockbackUp` upward; a block halves the fling and scales the stun to 45%. The cooldown is
-counted from the start of the windup. Measured in Studio from 25 studs: 0.72 s windup, contact
-0.33 s into the charge, 1.27 s stun, player flung 19.5 studs.
+client physics update. It holds a horizontal `LinearVelocity` for `rush.params.knockbackSeconds` and kicks
+`rush.params.knockbackUp` upward; a block halves the fling and scales the stun to 45%. The cooldown is
+counted from the start of the windup (`cooldownOn = "start"`). Measured in Studio from 25 studs:
+0.72 s windup, contact 0.33 s into the charge, 1.27 s stun, player flung 19.5 studs.
 
-**Health per variant.** A variant entry may set `health`; `EnemyService.spawn` already merges every
-variant field except `model`, `weapon` and `weight` over its kind, so it overrides the kind's
-value. The ladder and the reasoning are in `plans/gdd/content.md`.
+**Data-driven attacks & multi-phase bosses (`Config/EnemyAttacks.luau` + `EnemySpecs`).** Reusable
+attack templates (range, token gating, windup/active/recover timings, cooldown trigger, emitted
+`Phase`/actions, hitstun immunity, and standardized numeric tunables) live in
+`Config/EnemyAttacks.luau`. Each entry in `Config.ENEMY_KINDS` declares a `locomotion` policy, an
+ordered `attacks` array referencing templates with only its own overrides, optional `variants`
+(which override `health` and add/patch attacks), and optional `phases[2..N]` entries for multi-phase
+encounters. Each phase entry can scale cadence/speed, modify existing attacks (`modifyAttacks`),
+unlock new attacks (`unlockAttacks`), retire obsolete attacks (`disableAttacks`), and schedule
+opening `resetCooldowns`. At spawn time `EnemySpecs.resolve` compiles all phases and applies
+`Difficulty.scaleResolvedSpec` once, so `Brain.step` and `EnemyService` read the active phase's
+pre-resolved attacks with zero per-frame merging. For 3+ phase bosses, `tryTriggerPhaseShift`
+advances sequentially one phase at a time (clamping HP just above the following threshold if a
+single burst would otherwise skip a phase) and mirrors `enemy.state.bossPhase` onto `BossPhase`.
 
 **Difficulty scaling (`Config/Difficulty.luau` + `shared/features/enemies/Difficulty`).** Players
 select one of 4 tiers (`easy`, `normal`, `hard`, `deadzone` — *Fácil*, *Normal*, *Difícil*, *Zona
 Muerta*) via the contracted `ChooseDifficulty` remote in `ClassSelect`, stored on
 `workspace.World:GetAttribute("Difficulty")`. `WaveDirector` scales non-boss wave counts with
-`Difficulty.scaleWave` (reserving bosses at `1`), and `EnemyService.spawn` runs
-`Difficulty.scaleSpec` on every enemy's merged spec to scale `health`, movement/charge/projectile
-speeds, and all damage fields cleanly. Changing difficulty while the room is paused resets the
-queued wave cleanly.
+`Difficulty.scaleWave` (reserving bosses at `1`), and `EnemySpecs.resolve` runs
+`Difficulty.scaleResolvedSpec` on every enemy's resolved spec to scale `health`, movement speeds,
+and every phase's attack damage and speed fields uniformly. Changing difficulty while the room is
+paused resets the queued wave cleanly.
 
 **Boss "Oh" (Wave 6, `assets/models/BossOh.rbxmx`).** An 11-stud rigged mechanical titan spawning
 near the North Blast Door with `650` base HP (scaled by difficulty) and 50% stun duration
@@ -466,7 +477,7 @@ FPS without Humanoids.
 
 ## What is not verified offline
 
-`make test` covers `CombatAnim`, `CombatAudio`, `Defense`, `Drops`, `Melee`, `Brain`, `Difficulty`, `EnemyAnim`, `Hitbox`, `SpatialGrid`, `Tactics` and `Waves`. Everything that needs a DataModel — the camera,
+`make test` covers `CombatAnim`, `CombatAudio`, `Defense`, `Drops`, `Melee`, `Brain`, `Difficulty`, `EnemyAnim`, `EnemySpecs`, `Hitbox`, `SpatialGrid`, `Tactics` and `Waves`. Everything that needs a DataModel — the camera,
 the dash's feel, the touch buttons' placement, enemies moving, 3D audio playback and volume balance, animation silhouettes and feel, sword grip alignment, drop pickup feel, the HUD — only shows up in Studio.
 The touch buttons in particular sit where `ContextActionService` puts them by default; check them
 with phone emulation before relying on them.

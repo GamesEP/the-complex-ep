@@ -437,17 +437,17 @@ local function selectTarget(
 	local assistRange = if Classes.isRanged(classId()) then Config.STAFF_AIM_ASSIST_RANGE else Config.AIM_ASSIST_RANGE
 	local hasMoveInput = moveDir ~= nil
 	local facing = moveDir or fallbackFacing
-	local pick = Melee.pickTarget(
-		root.Position,
-		facing,
-		targets,
-		assistRange,
-		Config.AIM_ASSIST_CONE,
-		Config.AIM_ASSIST_ANGLE_WEIGHT,
-		preferredIndex,
-		Config.TARGET_LOCK_CONE,
-		hasMoveInput
-	)
+	local pick = Melee.pickTarget({
+		origin = root.Position,
+		facing = facing,
+		targets = targets,
+		range = assistRange,
+		cone = Config.AIM_ASSIST_CONE,
+		angleWeight = Config.AIM_ASSIST_ANGLE_WEIGHT,
+		preferredIndex = preferredIndex,
+		lockCone = Config.TARGET_LOCK_CONE,
+		hasMoveInput = hasMoveInput,
+	})
 	local targetBody: BasePart? = if pick then bodies[pick.index] else nil
 	return pick, targetBody
 end
@@ -495,6 +495,31 @@ local function currentPhase(clock: number): CombatState.Phase
 	return "locomotion"
 end
 
+-- Reused per-frame scratch tables for `RenderStepped` movement-policy and soft-lock queries so
+-- the 60 fps combat loop allocates zero tables per frame.
+local walkSpeedCtx: Defense.WalkSpeedContext = {
+	baseSpeed = 0,
+	now = 0,
+	speedBuffUntil = 0,
+	speedMultiplier = Config.BUFF_SPEED_MULTIPLIER,
+	blocking = false,
+	blockMultiplier = Config.BLOCK_MOVE_MULTIPLIER,
+	grabbed = false,
+	charging = false,
+	chargeMultiplier = 1,
+	stunned = false,
+	attackLocked = false,
+}
+
+local lockQuery: Melee.LockQuery = {
+	origin = Vector3.zero,
+	targetPosition = Vector3.zero,
+	targetRadius = 0,
+	moveInput = nil,
+	maxRange = Config.TARGET_LOCK_BREAK_RANGE,
+	lockCone = Config.TARGET_LOCK_CONE,
+}
+
 -- Enforces `CombatState.movementPolicy` on the local Humanoid every frame so MoveDir never causes
 -- sideways/backward skating during Startup, Active, Lunge, Hitstop, Ability, Dash, or Recovery.
 -- Only exits Recovery early when `allowRecoveryMoveCancel` is explicitly true (steering away with
@@ -517,19 +542,18 @@ local function syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecove
 	local chargeMult = if chargingOverDrive
 		then Config.OVERDRIVE_CHARGE_MOVE_MULTIPLIER
 		else Config.HEAVY_CHARGE_MOVE_MULTIPLIER
-	local targetSpeed = Defense.walkSpeed(
-		baseSpeed,
-		player:GetAttribute("SpeedBuffUntil"),
-		blocking or player:GetAttribute("Blocking") == true,
-		player:GetAttribute("Grabbed") == true,
-		t,
-		Config.BUFF_SPEED_MULTIPLIER,
-		Config.BLOCK_MOVE_MULTIPLIER,
-		chargingOverDrive or chargingHeavyAttr,
-		chargeMult,
-		isStunned(),
-		not policy.allowMoveInput
-	)
+	walkSpeedCtx.baseSpeed = baseSpeed
+	walkSpeedCtx.now = t
+	walkSpeedCtx.speedBuffUntil = player:GetAttribute("SpeedBuffUntil")
+	walkSpeedCtx.speedMultiplier = Config.BUFF_SPEED_MULTIPLIER
+	walkSpeedCtx.blocking = blocking or player:GetAttribute("Blocking") == true
+	walkSpeedCtx.blockMultiplier = Config.BLOCK_MOVE_MULTIPLIER
+	walkSpeedCtx.grabbed = player:GetAttribute("Grabbed") == true
+	walkSpeedCtx.charging = chargingOverDrive or chargingHeavyAttr
+	walkSpeedCtx.chargeMultiplier = chargeMult
+	walkSpeedCtx.stunned = isStunned()
+	walkSpeedCtx.attackLocked = not policy.allowMoveInput
+	local targetSpeed = Defense.walkSpeed(walkSpeedCtx)
 	if math.abs(humanoid.WalkSpeed - targetSpeed) > 0.05 then
 		humanoid.WalkSpeed = targetSpeed
 	end
@@ -2020,19 +2044,17 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 				lockedTarget = nil
 			else
 				local targetRadius = math.max(lockedTarget.Size.X, lockedTarget.Size.Z) * 0.5
-				if
-					not activeLunge
-					and not Melee.shouldKeepLock(
-						root.Position,
-						lockedTarget.Position,
-						targetRadius,
-						moveDirNow,
-						Config.TARGET_LOCK_BREAK_RANGE,
-						Config.TARGET_LOCK_CONE
-					)
-				then
-					lockedTarget = nil
-					brokeLockThisFrame = moveDirNow ~= nil
+				if not activeLunge then
+					lockQuery.origin = root.Position
+					lockQuery.targetPosition = lockedTarget.Position
+					lockQuery.targetRadius = targetRadius
+					lockQuery.moveInput = moveDirNow
+					lockQuery.maxRange = Config.TARGET_LOCK_BREAK_RANGE
+					lockQuery.lockCone = Config.TARGET_LOCK_CONE
+					if not Melee.shouldKeepLock(lockQuery) then
+						lockedTarget = nil
+						brokeLockThisFrame = moveDirNow ~= nil
+					end
 				end
 			end
 		end

@@ -27,6 +27,35 @@ export type TargetPick = {
 
 export type HitboxShape = "arc" | "radius" | "corridor"
 
+export type HitboxVolume = {
+	shape: HitboxShape,
+	facing: Vector3,
+	range: number,
+	arc: number?,
+	halfWidth: number?,
+}
+
+export type LockQuery = {
+	origin: Vector3,
+	targetPosition: Vector3,
+	targetRadius: number,
+	moveInput: Vector3?,
+	maxRange: number,
+	lockCone: number,
+}
+
+export type TargetQuery = {
+	origin: Vector3,
+	facing: Vector3,
+	targets: { Target },
+	range: number,
+	cone: number,
+	angleWeight: number?,
+	preferredIndex: number?,
+	lockCone: number?,
+	hasMoveInput: boolean?,
+}
+
 -- Which hit of the combo this press is. A press inside `window` of the last one continues the
 -- chain and wraps after the last hit; anything later, or a first press, starts it at 1.
 function Melee.nextStep(step: number, lastAt: number, now: number, hits: number, window: number): number
@@ -99,23 +128,14 @@ end
 
 -- Unified active-hitbox membership test used across multi-frame lingering melee windows
 -- (arc swings, 360-degree spins/slams, and piercing corridors).
-function Melee.inHitbox(
-	shape: HitboxShape,
-	origin: Vector3,
-	facing: Vector3,
-	target: Vector3,
-	targetRadius: number,
-	range: number,
-	arc: number?,
-	halfWidth: number?
-): boolean
+function Melee.inHitbox(volume: HitboxVolume, origin: Vector3, target: Vector3, targetRadius: number): boolean
 	local pad = math.max(targetRadius, 0)
-	if shape == "radius" then
-		return Melee.inRadius(origin, target, range + pad)
-	elseif shape == "corridor" then
-		return Melee.inCorridor(origin, facing, target, range, math.max(halfWidth or 0, 0) + pad)
+	if volume.shape == "radius" then
+		return Melee.inRadius(origin, target, volume.range + pad)
+	elseif volume.shape == "corridor" then
+		return Melee.inCorridor(origin, volume.facing, target, volume.range, math.max(volume.halfWidth or 0, 0) + pad)
 	end
-	return Melee.inArc(origin, facing, target, range + pad, arc or 120)
+	return Melee.inArc(origin, volume.facing, target, volume.range + pad, volume.arc or 120)
 end
 
 -- Minimum time before the next swing may start (entering recovery cancel). The heavy combo
@@ -136,33 +156,26 @@ end
 -- target is within `maxRange + targetRadius` and the player is either pressing no direction
 -- (`moveInput == nil` or degenerate) OR steering in the general direction of the target
 -- (`lockCone`). Pressing any other direction breaks the lock immediately.
-function Melee.shouldKeepLock(
-	origin: Vector3,
-	targetPosition: Vector3,
-	targetRadius: number,
-	moveInput: Vector3?,
-	maxRange: number,
-	lockCone: number
-): boolean
-	if maxRange <= 0 or lockCone <= 0 then
+function Melee.shouldKeepLock(query: LockQuery): boolean
+	if query.maxRange <= 0 or query.lockCone <= 0 then
 		return false
 	end
-	local offset = Vector3.new(targetPosition.X - origin.X, 0, targetPosition.Z - origin.Z)
+	local offset = Vector3.new(query.targetPosition.X - query.origin.X, 0, query.targetPosition.Z - query.origin.Z)
 	local distance = offset.Magnitude
-	if distance > maxRange + math.max(targetRadius, 0) then
+	if distance > query.maxRange + math.max(query.targetRadius, 0) then
 		return false
 	end
-	if not moveInput then
+	if not query.moveInput then
 		return true
 	end
-	local flatMove = Melee.flat(moveInput)
+	local flatMove = Melee.flat(query.moveInput)
 	if not flatMove then
 		return true
 	end
 	if distance < 1e-3 then
 		return true
 	end
-	local minDot = math.cos(math.rad(math.clamp(lockCone, 0, 360) / 2)) - 1e-6
+	local minDot = math.cos(math.rad(math.clamp(query.lockCone, 0, 360) / 2)) - 1e-6
 	return (offset / distance):Dot(flatMove) >= minDot
 end
 
@@ -172,34 +185,35 @@ end
 -- When `preferredIndex` is given (locked target), that target stays locked while in range if no
 -- directional input is pressed (`hasMoveInput == false`) OR the input stays inside `lockCone`.
 -- Steering outside `lockCone` drops the lock and searches for a new target in `facing`.
-function Melee.pickTarget(
-	origin: Vector3,
-	facing: Vector3,
-	targets: { Target },
-	range: number,
-	cone: number,
-	angleWeight: number?,
-	preferredIndex: number?,
-	lockCone: number?,
-	hasMoveInput: boolean?
-): TargetPick?
-	local forward = Melee.flat(facing)
+function Melee.pickTarget(query: TargetQuery): TargetPick?
+	local origin = query.origin
+	local range = query.range
+	local cone = query.cone
+	local forward = Melee.flat(query.facing)
 	if not forward or range <= 0 or cone <= 0 then
 		return nil
 	end
 
+	local preferredIndex = query.preferredIndex
 	if preferredIndex ~= nil then
-		local preferred = targets[preferredIndex]
+		local preferred = query.targets[preferredIndex]
 		if preferred then
 			local radius = preferred.radius or 0
 			local offset = Vector3.new(preferred.position.X - origin.X, 0, preferred.position.Z - origin.Z)
 			local distance = offset.Magnitude
 			if distance <= range + radius then
 				local dir = if distance < 1e-3 then forward else offset / distance
-				local keepCone = if lockCone ~= nil then lockCone else cone
-				local keep = if hasMoveInput == false
+				local keepCone = if query.lockCone ~= nil then query.lockCone else cone
+				local keep = if query.hasMoveInput == false
 					then keepCone > 0
-					else Melee.shouldKeepLock(origin, preferred.position, radius, forward, range, keepCone)
+					else Melee.shouldKeepLock({
+						origin = origin,
+						targetPosition = preferred.position,
+						targetRadius = radius,
+						moveInput = forward,
+						maxRange = range,
+						lockCone = keepCone,
+					})
 				if keep then
 					return {
 						index = preferredIndex,
@@ -214,7 +228,7 @@ function Melee.pickTarget(
 
 	local halfRad = math.rad(math.clamp(cone, 0, 360) / 2)
 	local minDot = math.cos(halfRad) - 1e-6
-	local weight = math.clamp(if angleWeight ~= nil then angleWeight else 0.65, 0, 1)
+	local weight = math.clamp(if query.angleWeight ~= nil then query.angleWeight else 0.65, 0, 1)
 
 	local bestIndex: number? = nil
 	local bestDirection: Vector3 = forward
@@ -222,7 +236,7 @@ function Melee.pickTarget(
 	local bestRadius = 0
 	local bestScore = math.huge
 
-	for index, target in ipairs(targets) do
+	for index, target in ipairs(query.targets) do
 		local radius = target.radius or 0
 		local offset = Vector3.new(target.position.X - origin.X, 0, target.position.Z - origin.Z)
 		local distance = offset.Magnitude
@@ -338,45 +352,85 @@ function Melee.selfTest()
 
 	-- Forward target picking: aligned ahead beats closer off-angle, never snaps behind or sideways.
 	local offAngle = Vector3.new(math.sin(math.rad(55)), 0, -math.cos(math.rad(55))) * 6
-	local pickAligned = Melee.pickTarget(origin, north, {
-		{ position = offAngle, radius = 2 },
-		{ position = Vector3.new(0, 0, -10), radius = 2 },
-	}, 15, 120, 0.65)
+	local pickAligned = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = {
+			{ position = offAngle, radius = 2 },
+			{ position = Vector3.new(0, 0, -10), radius = 2 },
+		},
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+	})
 	assert(pickAligned ~= nil and pickAligned.index == 2, "aligned enemy ahead beats closer off-angle enemy")
 
-	local pickCloser = Melee.pickTarget(origin, north, {
-		{ position = Vector3.new(0, 0, -13), radius = 2 },
-		{ position = Vector3.new(0, 0, -5), radius = 2 },
-	}, 15, 120, 0.65)
+	local pickCloser = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = {
+			{ position = Vector3.new(0, 0, -13), radius = 2 },
+			{ position = Vector3.new(0, 0, -5), radius = 2 },
+		},
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+	})
 	assert(pickCloser ~= nil and pickCloser.index == 2, "closer enemy on the same line wins")
 
 	-- 120-degree cone means +/-60 degrees: 59 deg is picked, 65 deg is ignored.
 	local insideCone = Vector3.new(math.sin(math.rad(59)), 0, -math.cos(math.rad(59))) * 6
 	local outsideCone = Vector3.new(math.sin(math.rad(65)), 0, -math.cos(math.rad(65))) * 6
-	local pickConeEdge = Melee.pickTarget(origin, north, {
-		{ position = insideCone, radius = 2 },
-	}, 15, 120, 0.65)
+	local pickConeEdge = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = {
+			{ position = insideCone, radius = 2 },
+		},
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+	})
 	assert(pickConeEdge ~= nil and pickConeEdge.index == 1, "enemy inside +/-60 deg window is picked")
 
-	local pickNone = Melee.pickTarget(origin, north, {
-		{ position = Vector3.new(0, 0, 3), radius = 2 }, -- directly behind
-		{ position = outsideCone, radius = 2 }, -- 65 degrees off (> 60 deg half-cone)
-		{ position = Vector3.new(4, 0, 0), radius = 2 }, -- 90 degrees to the side
-		{ position = Vector3.new(0, 0, -20), radius = 2 }, -- beyond range + radius
-	}, 15, 120, 0.65)
+	local pickNone = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = {
+			{ position = Vector3.new(0, 0, 3), radius = 2 }, -- directly behind
+			{ position = outsideCone, radius = 2 }, -- 65 degrees off (> 60 deg half-cone)
+			{ position = Vector3.new(4, 0, 0), radius = 2 }, -- 90 degrees to the side
+			{ position = Vector3.new(0, 0, -20), radius = 2 }, -- beyond range + radius
+		},
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+	})
 	assert(pickNone == nil, "enemies behind, outside +/-60 deg cone, or out of range are ignored")
 
-	local pickPointBlank = Melee.pickTarget(origin, north, {
-		{ position = Vector3.new(0, 4, 0), radius = 2 },
-	}, 15, 120, 0.65)
+	local pickPointBlank = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = {
+			{ position = Vector3.new(0, 4, 0), radius = 2 },
+		},
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+	})
 	assert(
 		pickPointBlank ~= nil and pickPointBlank.index == 1 and pickPointBlank.direction:Dot(north) > 0.999,
 		"point-blank enemy keeps forward facing regardless of height"
 	)
 
 	assert(
-		Melee.pickTarget(origin, Vector3.new(0, -1, 0), { { position = Vector3.new(0, 0, -5), radius = 2 } }, 15, 120)
-			== nil,
+		Melee.pickTarget({
+			origin = origin,
+			facing = Vector3.new(0, -1, 0),
+			targets = { { position = Vector3.new(0, 0, -5), radius = 2 } },
+			range = 15,
+			cone = 120,
+		}) == nil,
 		"vertical facing picks nothing"
 	)
 
@@ -386,21 +440,48 @@ function Melee.selfTest()
 		{ position = Vector3.new(0, 0, -5), radius = 2 }, -- dead ahead and closer
 		{ position = Vector3.new(math.sin(math.rad(35)), 0, -math.cos(math.rad(35))) * 10, radius = 2 }, -- locked, 35 deg off
 	}
-	local kept = Melee.pickTarget(origin, north, stickyTargets, 15, 120, 0.65, 2, 110)
+	local kept = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = stickyTargets,
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+		preferredIndex = 2,
+		lockCone = 110,
+	})
 	assert(kept ~= nil and kept.index == 2, "keeps locked target while still within lock cone")
 
 	-- Turning 75 degrees left puts target 2 at 110 degrees off facing (> 55 deg half-cone).
 	local westish = Vector3.new(-math.sin(math.rad(75)), 0, -math.cos(math.rad(75)))
-	local switched = Melee.pickTarget(origin, westish, {
-		{ position = westish * 6, radius = 2 },
-		stickyTargets[2],
-	}, 15, 120, 0.65, 2, 110)
+	local switched = Melee.pickTarget({
+		origin = origin,
+		facing = westish,
+		targets = {
+			{ position = westish * 6, radius = 2 },
+			stickyTargets[2],
+		},
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+		preferredIndex = 2,
+		lockCone = 110,
+	})
 	assert(switched ~= nil and switched.index == 1, "drops lock and switches when player steers away")
 
-	local droppedRange = Melee.pickTarget(origin, north, {
-		{ position = Vector3.new(0, 0, -6), radius = 2 },
-		{ position = Vector3.new(0, 0, -25), radius = 2 },
-	}, 15, 120, 0.65, 2, 110)
+	local droppedRange = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = {
+			{ position = Vector3.new(0, 0, -6), radius = 2 },
+			{ position = Vector3.new(0, 0, -25), radius = 2 },
+		},
+		range = 15,
+		cone = 120,
+		angleWeight = 0.65,
+		preferredIndex = 2,
+		lockCone = 110,
+	})
 	assert(droppedRange ~= nil and droppedRange.index == 1, "drops lock when locked target leaves range")
 
 	-- Lunge distance: zero when already stuck to target, exact gap in mid-range, clamped at max.
@@ -419,27 +500,88 @@ function Melee.selfTest()
 	-- Soft-lock persistence: neutral input keeps lock even if target shifts sideways/behind;
 	-- steering in general direction keeps lock; steering elsewhere or leaving range breaks lock.
 	local sideEnemy = Vector3.new(8, 0, 0)
-	assert(Melee.shouldKeepLock(origin, sideEnemy, 2, nil, 22, 120), "neutral input keeps target lock")
-	assert(Melee.shouldKeepLock(origin, sideEnemy, 2, Vector3.zero, 22, 120), "zero move input keeps target lock")
 	assert(
-		Melee.shouldKeepLock(origin, sideEnemy, 2, Vector3.new(0.8, 0, -0.5), 22, 120),
+		Melee.shouldKeepLock({
+			origin = origin,
+			targetPosition = sideEnemy,
+			targetRadius = 2,
+			moveInput = nil,
+			maxRange = 22,
+			lockCone = 120,
+		}),
+		"neutral input keeps target lock"
+	)
+	assert(
+		Melee.shouldKeepLock({
+			origin = origin,
+			targetPosition = sideEnemy,
+			targetRadius = 2,
+			moveInput = Vector3.zero,
+			maxRange = 22,
+			lockCone = 120,
+		}),
+		"zero move input keeps target lock"
+	)
+	assert(
+		Melee.shouldKeepLock({
+			origin = origin,
+			targetPosition = sideEnemy,
+			targetRadius = 2,
+			moveInput = Vector3.new(0.8, 0, -0.5),
+			maxRange = 22,
+			lockCone = 120,
+		}),
 		"input in general direction of target keeps lock"
 	)
 	assert(
-		not Melee.shouldKeepLock(origin, sideEnemy, 2, Vector3.new(-1, 0, 0), 22, 120),
+		not Melee.shouldKeepLock({
+			origin = origin,
+			targetPosition = sideEnemy,
+			targetRadius = 2,
+			moveInput = Vector3.new(-1, 0, 0),
+			maxRange = 22,
+			lockCone = 120,
+		}),
 		"input in opposite direction breaks lock"
 	)
 	assert(
-		not Melee.shouldKeepLock(origin, sideEnemy, 2, north, 22, 120),
+		not Melee.shouldKeepLock({
+			origin = origin,
+			targetPosition = sideEnemy,
+			targetRadius = 2,
+			moveInput = north,
+			maxRange = 22,
+			lockCone = 120,
+		}),
 		"input 90 degrees off target breaks 120-deg lock"
 	)
-	assert(not Melee.shouldKeepLock(origin, Vector3.new(30, 0, 0), 2, nil, 22, 120), "out of range breaks lock")
+	assert(
+		not Melee.shouldKeepLock({
+			origin = origin,
+			targetPosition = Vector3.new(30, 0, 0),
+			targetRadius = 2,
+			moveInput = nil,
+			maxRange = 22,
+			lockCone = 120,
+		}),
+		"out of range breaks lock"
+	)
 
 	-- Neutral pickTarget keeps locked target even when character look vector drifted off-angle.
-	local neutralKept = Melee.pickTarget(origin, north, {
-		{ position = Vector3.new(0, 0, -5), radius = 2 },
-		{ position = Vector3.new(8, 0, 2), radius = 2 },
-	}, 18, 120, 0.65, 2, 120, false)
+	local neutralKept = Melee.pickTarget({
+		origin = origin,
+		facing = north,
+		targets = {
+			{ position = Vector3.new(0, 0, -5), radius = 2 },
+			{ position = Vector3.new(8, 0, 2), radius = 2 },
+		},
+		range = 18,
+		cone = 120,
+		angleWeight = 0.65,
+		preferredIndex = 2,
+		lockCone = 120,
+		hasMoveInput = false,
+	})
 	assert(neutralKept ~= nil and neutralKept.index == 2, "neutral input keeps locked target regardless of look angle")
 
 	-- Finisher attack interval uses longer cadence only after the final combo hit.
@@ -447,10 +589,27 @@ function Melee.selfTest()
 	assert(Melee.attackInterval(3, 3, 0.36, 0.50) == 0.50, "combo finisher uses finisher interval")
 
 	-- Unified lingering hitbox shapes (arc, radius, corridor) respect target radius padding.
-	assert(Melee.inHitbox("arc", origin, north, Vector3.new(0, 0, -9.5), 2, 8, 120), "arc hitbox includes target radius")
-	assert(not Melee.inHitbox("arc", origin, north, Vector3.new(0, 0, 4), 2, 8, 120), "arc hitbox excludes behind")
-	assert(Melee.inHitbox("radius", origin, north, Vector3.new(0, 0, 13.5), 2, 12), "radius hitbox hits 360 with radius")
-	assert(Melee.inHitbox("corridor", origin, north, Vector3.new(4.5, 0, -15), 2, 26, nil, 3.25), "corridor hitbox includes target radius")
+	assert(
+		Melee.inHitbox({ shape = "arc", facing = north, range = 8, arc = 120 }, origin, Vector3.new(0, 0, -9.5), 2),
+		"arc hitbox includes target radius"
+	)
+	assert(
+		not Melee.inHitbox({ shape = "arc", facing = north, range = 8, arc = 120 }, origin, Vector3.new(0, 0, 4), 2),
+		"arc hitbox excludes behind"
+	)
+	assert(
+		Melee.inHitbox({ shape = "radius", facing = north, range = 12 }, origin, Vector3.new(0, 0, 13.5), 2),
+		"radius hitbox hits 360 with radius"
+	)
+	assert(
+		Melee.inHitbox(
+			{ shape = "corridor", facing = north, range = 26, halfWidth = 3.25 },
+			origin,
+			Vector3.new(4.5, 0, -15),
+			2
+		),
+		"corridor hitbox includes target radius"
+	)
 end
 
 return Melee

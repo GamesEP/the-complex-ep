@@ -26,6 +26,20 @@ export type HitContext = {
 	defenseReduction: number,
 }
 
+export type WalkSpeedContext = {
+	baseSpeed: number,
+	now: number,
+	speedBuffUntil: any,
+	speedMultiplier: number,
+	blocking: boolean,
+	blockMultiplier: number,
+	grabbed: boolean,
+	charging: boolean?,
+	chargeMultiplier: number?,
+	stunned: boolean?,
+	attackLocked: boolean?,
+}
+
 -- Resolves incoming damage against Dash i-frames, Parry window, Block guard, and Defense buff.
 function Defense.resolveHit(rawDamage: number, ctx: HitContext): (number, HitOutcome)
 	if rawDamage <= 0 then
@@ -57,30 +71,18 @@ end
 
 -- Computes WalkSpeed combining base speed, speed buff, blocking slowdown, heavy-attack charge
 -- slowdown, grab lock, seismic stun lock, and active attack/ability lock.
-function Defense.walkSpeed(
-	baseSpeed: number,
-	speedBuffUntil: any,
-	blocking: boolean,
-	grabbed: boolean,
-	now: number,
-	speedMultiplier: number,
-	blockMultiplier: number,
-	charging: boolean?,
-	chargeMultiplier: number?,
-	stunned: boolean?,
-	attackLocked: boolean?
-): number
-	if grabbed or stunned or attackLocked then
+function Defense.walkSpeed(ctx: WalkSpeedContext): number
+	if ctx.grabbed or ctx.stunned or ctx.attackLocked then
 		return 0
 	end
-	local speed = baseSpeed
-	if type(speedBuffUntil) == "number" and now < speedBuffUntil then
-		speed *= speedMultiplier
+	local speed = ctx.baseSpeed
+	if type(ctx.speedBuffUntil) == "number" and ctx.now < ctx.speedBuffUntil then
+		speed *= ctx.speedMultiplier
 	end
-	if blocking then
-		speed *= blockMultiplier
-	elseif charging then
-		speed *= (chargeMultiplier or 1)
+	if ctx.blocking then
+		speed *= ctx.blockMultiplier
+	elseif ctx.charging then
+		speed *= (ctx.chargeMultiplier or 1)
 	end
 	return speed
 end
@@ -170,18 +172,47 @@ function Defense.selfTest()
 	assert(dmg == 0 and out == "parry", "parry negates parry-only strike completely")
 
 	-- WalkSpeed combinations.
-	assert(Defense.walkSpeed(26, 0, false, true, 10, 1.35, 0.55) == 0, "grabbed player has 0 WalkSpeed")
-	assert(Defense.walkSpeed(26, 20, false, false, 10, 1.35, 0.55, false, 1, true) == 0, "stunned player has 0 WalkSpeed")
-	assert(math.abs(Defense.walkSpeed(26, 0, true, false, 10, 1.35, 0.55) - 26 * 0.55) < 1e-6, "blocking slows WalkSpeed")
-	assert(math.abs(Defense.walkSpeed(26, 20, true, false, 10, 1.35, 0.55) - 26 * 1.35 * 0.55) < 1e-6, "speed buff stacks with blocking")
-	assert(
-		math.abs(Defense.walkSpeed(26, 0, false, false, 10, 1.35, 0.55, true, 0.6) - 26 * 0.6) < 1e-6,
-		"charging heavy attack slows WalkSpeed"
-	)
-	assert(
-		Defense.walkSpeed(26, 20, false, false, 10, 1.35, 0.55, false, 1, false, true) == 0,
-		"attack-locked player has 0 WalkSpeed regardless of speed buff"
-	)
+	local baseWalk: WalkSpeedContext = {
+		baseSpeed = 26,
+		now = 10,
+		speedBuffUntil = 0,
+		speedMultiplier = 1.35,
+		blocking = false,
+		blockMultiplier = 0.55,
+		grabbed = false,
+	}
+
+	local grabbedWalk = table.clone(baseWalk)
+	grabbedWalk.grabbed = true
+	assert(Defense.walkSpeed(grabbedWalk) == 0, "grabbed player has 0 WalkSpeed")
+
+	local stunnedWalk = table.clone(baseWalk)
+	stunnedWalk.speedBuffUntil = 20
+	stunnedWalk.charging = false
+	stunnedWalk.chargeMultiplier = 1
+	stunnedWalk.stunned = true
+	assert(Defense.walkSpeed(stunnedWalk) == 0, "stunned player has 0 WalkSpeed")
+
+	local blockingWalk = table.clone(baseWalk)
+	blockingWalk.blocking = true
+	assert(math.abs(Defense.walkSpeed(blockingWalk) - 26 * 0.55) < 1e-6, "blocking slows WalkSpeed")
+
+	local buffedBlockingWalk = table.clone(blockingWalk)
+	buffedBlockingWalk.speedBuffUntil = 20
+	assert(math.abs(Defense.walkSpeed(buffedBlockingWalk) - 26 * 1.35 * 0.55) < 1e-6, "speed buff stacks with blocking")
+
+	local chargingWalk = table.clone(baseWalk)
+	chargingWalk.charging = true
+	chargingWalk.chargeMultiplier = 0.6
+	assert(math.abs(Defense.walkSpeed(chargingWalk) - 26 * 0.6) < 1e-6, "charging heavy attack slows WalkSpeed")
+
+	local attackLockedWalk = table.clone(baseWalk)
+	attackLockedWalk.speedBuffUntil = 20
+	attackLockedWalk.charging = false
+	attackLockedWalk.chargeMultiplier = 1
+	attackLockedWalk.stunned = false
+	attackLockedWalk.attackLocked = true
+	assert(Defense.walkSpeed(attackLockedWalk) == 0, "attack-locked player has 0 WalkSpeed regardless of speed buff")
 end
 
 return Defense

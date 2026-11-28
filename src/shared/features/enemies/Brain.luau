@@ -246,57 +246,22 @@ function Brain.initial(now: number): State
 	}
 end
 
-local function with(
-	state: State,
-	phase: Phase,
-	endsAt: number,
-	nextSpinAt: number?,
-	nextSpinTickAt: number?,
-	pendingSpin: boolean?,
-	nextBeamAt: number?,
-	nextEvadeAt: number?,
-	nextPhantomStepAt: number?,
-	phantomStepLeft: number?,
-	pendingPhantomStep: boolean?,
-	phantomStepFinisher: boolean?,
-	nextSlamAt: number?,
-	nextRushAt: number?,
-	nextLeapAt: number?,
-	nextNovaAt: number?,
-	nextAxeThrowAt: number?,
-	nextAreaAt: number?,
-	nextContactAt: number?
-): State
-	return {
-		phase = phase,
-		endsAt = endsAt,
-		nextFireAt = state.nextFireAt,
-		nextSpinAt = if nextSpinAt ~= nil then nextSpinAt else state.nextSpinAt,
-		nextSpinTickAt = if nextSpinTickAt ~= nil then nextSpinTickAt else state.nextSpinTickAt,
-		pendingSpin = if pendingSpin ~= nil then pendingSpin else false,
-		nextBeamAt = if nextBeamAt ~= nil then nextBeamAt else state.nextBeamAt,
-		nextEvadeAt = if nextEvadeAt ~= nil then nextEvadeAt else state.nextEvadeAt,
-		nextPhantomStepAt = if nextPhantomStepAt ~= nil then nextPhantomStepAt else state.nextPhantomStepAt,
-		phantomStepLeft = if phantomStepLeft ~= nil then phantomStepLeft else 0,
-		pendingPhantomStep = if pendingPhantomStep ~= nil then pendingPhantomStep else false,
-		phantomStepFinisher = if phantomStepFinisher ~= nil then phantomStepFinisher else false,
-		nextSlamAt = if nextSlamAt ~= nil then nextSlamAt else state.nextSlamAt,
-		nextAxeThrowAt = if nextAxeThrowAt ~= nil then nextAxeThrowAt else state.nextAxeThrowAt,
-		nextRushAt = if nextRushAt ~= nil then nextRushAt else state.nextRushAt,
-		nextLeapAt = if nextLeapAt ~= nil then nextLeapAt else state.nextLeapAt,
-		nextNovaAt = if nextNovaAt ~= nil then nextNovaAt else state.nextNovaAt,
-		nextAreaAt = if nextAreaAt ~= nil then nextAreaAt else state.nextAreaAt,
-		nextContactAt = if nextContactAt ~= nil then nextContactAt else state.nextContactAt,
-		myDashLeft = state.myDashLeft,
-		nextMyDashAt = state.nextMyDashAt,
-		nextMySweepAt = state.nextMySweepAt,
-		nextMyBladesAt = state.nextMyBladesAt,
-		nextGonRainAt = state.nextGonRainAt,
-		nextGonGravityAt = state.nextGonGravityAt,
-		nextGonRingsAt = state.nextGonRingsAt,
-		bossPhase2 = state.bossPhase2,
-		phase2Triggered = state.phase2Triggered,
-	}
+-- Transitions `state` to a new phase/end time and resets the four transient spin/phantomStep
+-- flags so they never leak across phases unless explicitly set in `overrides`.
+local function transition(state: State, phase: Phase, endsAt: number, overrides: { [string]: any }?): State
+	local copy = table.clone(state) :: any
+	copy.phase = phase
+	copy.endsAt = endsAt
+	copy.pendingSpin = false
+	copy.phantomStepLeft = 0
+	copy.pendingPhantomStep = false
+	copy.phantomStepFinisher = false
+	if overrides then
+		for k, v in pairs(overrides) do
+			copy[k] = v
+		end
+	end
+	return copy :: State
 end
 
 local function patch(state: State, updates: { [string]: any }): State
@@ -317,7 +282,7 @@ local function melee(kind: Kind, state: State, distance: number, now: number, ca
 		if now >= state.endsAt then
 			local cd = kind.axeThrowCooldown or 6.5
 			local rec = (kind.recover or 0.8) * 0.9
-			return with(state, "recover", now + rec, nil, nil, false, nil, nil, nil, 0, false, false, nil, nil, nil, nil, now + cd),
+			return transition(state, "recover", now + rec, { nextAxeThrowAt = now + cd }),
 				{ move = "hold", action = "axeThrow" }
 		end
 		return state, { move = "hold" }
@@ -326,7 +291,7 @@ local function melee(kind: Kind, state: State, distance: number, now: number, ca
 		if now >= state.endsAt then
 			local slamCd = kind.slamCooldown or 6.5
 			local rec = (kind.recover or 0.8) * 1.45
-			return with(state, "recover", now + rec, nil, nil, false, nil, nil, nil, 0, false, false, now + slamCd),
+			return transition(state, "recover", now + rec, { nextSlamAt = now + slamCd }),
 				{ move = "hold", action = "slam" }
 		end
 		return state, { move = "hold" }
@@ -336,13 +301,16 @@ local function melee(kind: Kind, state: State, distance: number, now: number, ca
 			local left = (state.phantomStepLeft or 1) - 1
 			if left > 0 then
 				local stepDur = kind.phantomStepDuration or 0.15
-				return with(state, "phantomStep", now + stepDur, nil, nil, false, nil, nil, nil, left, false, false),
+				return transition(state, "phantomStep", now + stepDur, { phantomStepLeft = left }),
 					{ move = "phantomStep", action = "phantomStepHop" }
 			end
 			-- Finished all rapid hops: brief ambush windup before the surprise slash.
 			local strikeWindup = kind.phantomStepStrikeWindup or 0.38
 			local cd = kind.phantomStepCooldown or 7.0
-			return with(state, "windup", now + strikeWindup, nil, nil, false, nil, nil, now + cd, 0, false, true),
+			return transition(state, "windup", now + strikeWindup, {
+				nextPhantomStepAt = now + cd,
+				phantomStepFinisher = true,
+			}),
 				{ move = "hold" }
 		end
 		return state, { move = "phantomStep" }
@@ -350,12 +318,15 @@ local function melee(kind: Kind, state: State, distance: number, now: number, ca
 	if state.phase == "spin" then
 		if now >= state.endsAt then
 			local spinCooldown = kind.spinCooldown or 6.5
-			return with(state, "recover", now + (kind.recover or 0.8) * 1.4, now + spinCooldown, 0, false),
+			return transition(state, "recover", now + (kind.recover or 0.8) * 1.4, {
+				nextSpinAt = now + spinCooldown,
+				nextSpinTickAt = 0,
+			}),
 				{ move = "hold" }
 		end
 		local tickEvery = kind.spinTickEvery or 0.25
 		if now >= (state.nextSpinTickAt or 0) then
-			return with(state, "spin", state.endsAt, state.nextSpinAt, now + tickEvery, false),
+			return transition(state, "spin", state.endsAt, { nextSpinTickAt = now + tickEvery }),
 				{ move = "spin", action = "spinTick" }
 		end
 		return state, { move = "spin" }
@@ -365,24 +336,24 @@ local function melee(kind: Kind, state: State, distance: number, now: number, ca
 			if state.pendingPhantomStep and kind.canPhantomStep then
 				local steps = math.max(kind.phantomStepCount or 3, 3)
 				local stepDur = kind.phantomStepDuration or 0.15
-				return with(state, "phantomStep", now + stepDur, nil, nil, false, nil, nil, nil, steps, false, false),
+				return transition(state, "phantomStep", now + stepDur, { phantomStepLeft = steps }),
 					{ move = "phantomStep", action = "phantomStepHop" }
 			end
 			if state.pendingSpin and kind.canSpin then
 				local spinDur = kind.spinDuration or 1.6
 				local tickEvery = kind.spinTickEvery or 0.25
-				return with(state, "spin", now + spinDur, state.nextSpinAt, now + tickEvery, false),
+				return transition(state, "spin", now + spinDur, { nextSpinTickAt = now + tickEvery }),
 					{ move = "spin", action = "spinTick" }
 			end
 			local rec = if state.phantomStepFinisher then (kind.recover or 0.8) * 1.3 else (kind.recover or 0)
-			return with(state, "recover", now + rec, nil, nil, false, nil, nil, nil, 0, false, state.phantomStepFinisher),
+			return transition(state, "recover", now + rec, { phantomStepFinisher = state.phantomStepFinisher }),
 				{ move = "hold", action = "strike" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "recover" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "hold" }
 	end
@@ -392,7 +363,7 @@ local function melee(kind: Kind, state: State, distance: number, now: number, ca
 	local axeMax = kind.axeThrowMaxRange or 42
 	if kind.canAxeThrow == true and now >= (state.nextAxeThrowAt or 0) and distance >= axeMin and distance <= axeMax then
 		local throwWindup = kind.axeThrowWindup or 0.65
-		return with(state, "axeThrowWindup", now + throwWindup), { move = "hold" }
+		return transition(state, "axeThrowWindup", now + throwWindup), { move = "hold" }
 	end
 	if not canAttack then
 		return state, { move = "flank" }
@@ -401,20 +372,20 @@ local function melee(kind: Kind, state: State, distance: number, now: number, ca
 	local slamRange = kind.slamRange or 13
 	if kind.canSlam == true and now >= (state.nextSlamAt or 0) and distance <= slamRange then
 		local slamWindup = kind.slamWindup or 0.78
-		return with(state, "slamWindup", now + slamWindup), { move = "hold" }
+		return transition(state, "slamWindup", now + slamWindup), { move = "hold" }
 	end
 	-- Single-sword Paso Fantasma: activates from mid-range to chain 3+ rapid multi-directional
 	-- dashes into a surprise parry-only ambush strike.
 	local phantomRange = kind.phantomStepRange or 24
 	if kind.canPhantomStep == true and now >= (state.nextPhantomStepAt or 0) and distance <= phantomRange then
 		local prepWindup = (kind.windup or 0.45) * 0.85
-		return with(state, "windup", now + prepWindup, nil, nil, false, nil, nil, nil, 0, true, false),
-			{ move = "hold" }
+		return transition(state, "windup", now + prepWindup, { pendingPhantomStep = true }), { move = "hold" }
 	end
 	if distance <= reach then
 		local wantsSpin = kind.canSpin == true and now >= (state.nextSpinAt or 0)
 		local windupTime = if wantsSpin then (kind.windup or 0.45) * 1.2 else (kind.windup or 0)
-		return with(state, "windup", now + windupTime, state.nextSpinAt, 0, wantsSpin), { move = "hold" }
+		return transition(state, "windup", now + windupTime, { nextSpinTickAt = 0, pendingSpin = wantsSpin }),
+			{ move = "hold" }
 	end
 	return state, { move = "toward" }
 end
@@ -422,7 +393,7 @@ end
 local function ranged(kind: Kind, state: State, distance: number, now: number, canAttack: boolean): (State, Intent)
 	if state.phase == "evade" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "evade" }
 	end
@@ -430,14 +401,14 @@ local function ranged(kind: Kind, state: State, distance: number, now: number, c
 		if now >= state.endsAt then
 			local beamCooldown = kind.beamCooldown or 7.5
 			local beamRecover = kind.beamRecover or 1.05
-			return with(state, "recover", now + beamRecover, nil, nil, false, now + beamCooldown),
+			return transition(state, "recover", now + beamRecover, { nextBeamAt = now + beamCooldown }),
 				{ move = "hold", action = "beamFire" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "recover" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "hold" }
 	end
@@ -447,7 +418,7 @@ local function ranged(kind: Kind, state: State, distance: number, now: number, c
 	local evadeDuration = kind.evadeDuration or 0
 	if evadeTrigger > 0 and evadeDuration > 0 and distance <= evadeTrigger and now >= (state.nextEvadeAt or 0) then
 		local evadeCooldown = math.max(kind.evadeCooldown or 5.5, 5.0)
-		return with(state, "evade", now + evadeDuration, nil, nil, false, nil, now + evadeCooldown),
+		return transition(state, "evade", now + evadeDuration, { nextEvadeAt = now + evadeCooldown }),
 			{ move = "evade", action = "evade" }
 	end
 
@@ -462,7 +433,7 @@ local function ranged(kind: Kind, state: State, distance: number, now: number, c
 		and distance > evadeTrigger
 	then
 		local chargeTime = kind.beamCharge or 1.4
-		return with(state, "beamCharge", now + chargeTime), { move = "hold", action = "beamStart" }
+		return transition(state, "beamCharge", now + chargeTime), { move = "hold", action = "beamStart" }
 	end
 
 	local keepAway = kind.keepAway or 0
@@ -473,17 +444,7 @@ local function ranged(kind: Kind, state: State, distance: number, now: number, c
 		move = "toward"
 	end
 	if canAttack and now >= state.nextFireAt and distance <= keepAway * Brain.FIRE_REACH then
-		local fired = {
-			phase = state.phase,
-			endsAt = state.endsAt,
-			nextFireAt = now + (kind.fireEvery or 1),
-			nextSpinAt = state.nextSpinAt,
-			nextSpinTickAt = state.nextSpinTickAt,
-			pendingSpin = state.pendingSpin,
-			nextBeamAt = state.nextBeamAt,
-			nextEvadeAt = state.nextEvadeAt,
-		}
-		return fired, { move = move, action = "fire" }
+		return patch(state, { nextFireAt = now + (kind.fireEvery or 1) }), { move = move, action = "fire" }
 	end
 	return state, { move = move }
 end
@@ -494,12 +455,12 @@ local function exploder(kind: Kind, state: State, distance: number, now: number,
 	end
 	if state.phase == "fuse" then
 		if now >= state.endsAt then
-			return with(state, "spent", 0), { move = "hold", action = "explode" }
+			return transition(state, "spent", 0), { move = "hold", action = "explode" }
 		end
 		return state, { move = "hold" }
 	end
 	if distance <= (kind.trigger or 0) then
-		return with(state, "fuse", now + (kind.fuse or 0)), { move = "hold" }
+		return transition(state, "fuse", now + (kind.fuse or 0)), { move = "hold" }
 	end
 	return state, { move = "toward" }
 end
@@ -510,13 +471,13 @@ local function grabber(kind: Kind, state: State, distance: number, now: number, 
 	end
 	if state.phase == "rushWindup" then
 		if now >= state.endsAt then
-			return with(state, "rush", now + (kind.rushDuration or 0)), { move = "rush", action = "rushLaunch" }
+			return transition(state, "rush", now + (kind.rushDuration or 0)), { move = "rush", action = "rushLaunch" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "rush" then
 		if now >= state.endsAt then
-			return with(state, "recover", now + (kind.rushRecover or kind.recover or 0)), { move = "hold" }
+			return transition(state, "recover", now + (kind.rushRecover or kind.recover or 0)), { move = "hold" }
 		end
 		return state, { move = "rush", action = "rushCheck" }
 	end
@@ -525,26 +486,26 @@ local function grabber(kind: Kind, state: State, distance: number, now: number, 
 		if now >= state.endsAt then
 			local lungeDuration = kind.lungeDuration or 0
 			if lungeDuration > 0 then
-				return with(state, "lunge", now + lungeDuration), { move = "lunge", action = "grabLunge" }
+				return transition(state, "lunge", now + lungeDuration), { move = "lunge", action = "grabLunge" }
 			end
-			return with(state, "recover", now + (kind.recover or 0)), { move = "hold", action = "grab" }
+			return transition(state, "recover", now + (kind.recover or 0)), { move = "hold", action = "grab" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "lunge" then
 		if now >= state.endsAt then
-			return with(state, "recover", now + (kind.recover or 0)), { move = "hold" }
+			return transition(state, "recover", now + (kind.recover or 0)), { move = "hold" }
 		end
 		return state, { move = "lunge", action = "grabCheck" }
 	end
 	if state.phase == "recover" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "hold" }
 	end
 	if distance <= reach then
-		return with(state, "windup", now + (kind.windup or 0)), { move = "hold" }
+		return transition(state, "windup", now + (kind.windup or 0)), { move = "hold" }
 	end
 	-- Out of grab reach but inside charging distance: the rush. Grab wins when both apply, so a
 	-- player who walks into the grabber is still grabbed rather than merely shoved.
@@ -555,7 +516,7 @@ local function grabber(kind: Kind, state: State, distance: number, now: number, 
 		and distance <= (kind.rushMaxRange or 0)
 	then
 		local cooldownFrom = now + (kind.rushCooldown or 0)
-		return with(state, "rushWindup", now + (kind.rushWindup or 0), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, cooldownFrom),
+		return transition(state, "rushWindup", now + (kind.rushWindup or 0), { nextRushAt = cooldownFrom }),
 			{ move = "hold" }
 	end
 	return state, { move = "toward" }
@@ -564,31 +525,34 @@ end
 local function bossOh(kind: Kind, state: State, distance: number, now: number, _canAttack: boolean): (State, Intent)
 	if state.phase == "bossConeWindup" then
 		if now >= state.endsAt then
-			return with(state, "recover", now + (kind.recover or 1.2)), { move = "hold", action = "bossConeSmash" }
+			return transition(state, "recover", now + (kind.recover or 1.2)),
+				{ move = "hold", action = "bossConeSmash" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "bossLeapWindup" then
 		if now >= state.endsAt then
-			return with(state, "bossLeap", now + (kind.leapDuration or 0.72)), { move = "bossLeap", action = "bossLeapLaunch" }
+			return transition(state, "bossLeap", now + (kind.leapDuration or 0.72)),
+				{ move = "bossLeap", action = "bossLeapLaunch" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "bossLeap" then
 		if now >= state.endsAt then
-			return with(state, "recover", now + (kind.recover or 1.25)), { move = "hold", action = "bossLeapLand" }
+			return transition(state, "recover", now + (kind.recover or 1.25)),
+				{ move = "hold", action = "bossLeapLand" }
 		end
 		return state, { move = "bossLeap" }
 	end
 	if state.phase == "bossNovaWindup" then
 		if now >= state.endsAt then
-			return with(state, "recover", now + (kind.recover or 1.2)), { move = "hold", action = "bossNovaFire" }
+			return transition(state, "recover", now + (kind.recover or 1.2)), { move = "hold", action = "bossNovaFire" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "recover" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "hold" }
 	end
@@ -596,18 +560,18 @@ local function bossOh(kind: Kind, state: State, distance: number, now: number, _
 	-- 1. 360-deg plasma nova when off cooldown and within arena combat reach.
 	if now >= (state.nextNovaAt or 0) and distance <= 52 then
 		local nextNova = now + (kind.novaCooldown or 9.0)
-		return with(state, "bossNovaWindup", now + (kind.novaWindup or 1.0), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nextNova),
+		return transition(state, "bossNovaWindup", now + (kind.novaWindup or 1.0), { nextNovaAt = nextNova }),
 			{ move = "hold" }
 	end
 	-- 2. Seismic meteor leap to close mid/long range gaps dramatically.
 	if now >= (state.nextLeapAt or 0) and distance >= (kind.leapMinRange or 16) and distance <= (kind.leapMaxRange or 55) then
 		local nextLeap = now + (kind.leapCooldown or 7.5)
-		return with(state, "bossLeapWindup", now + (kind.leapWindup or 0.65), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nextLeap, nil),
+		return transition(state, "bossLeapWindup", now + (kind.leapWindup or 0.65), { nextLeapAt = nextLeap }),
 			{ move = "hold" }
 	end
 	-- 3. Heavy frontal cone smash up close.
 	if distance <= (kind.reach or 18) then
-		return with(state, "bossConeWindup", now + (kind.coneWindup or 0.85)), { move = "hold" }
+		return transition(state, "bossConeWindup", now + (kind.coneWindup or 0.85)), { move = "hold" }
 	end
 	return state, { move = "toward" }
 end
@@ -617,14 +581,14 @@ local function area(kind: Kind, state: State, distance: number, now: number, can
 		if now >= state.endsAt then
 			local cd = kind.areaCooldown or 4.2
 			local rec = kind.recover or 0.75
-			return with(state, "recover", now + rec, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, now + cd, nil),
+			return transition(state, "recover", now + rec, { nextAreaAt = now + cd }),
 				{ move = "hold", action = "areaLaunch" }
 		end
 		return state, { move = "hold" }
 	end
 	if state.phase == "recover" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "hold" }
 	end
@@ -633,7 +597,7 @@ local function area(kind: Kind, state: State, distance: number, now: number, can
 	local maxRange = kind.areaMaxRange or (keepAway * Brain.FIRE_REACH)
 	if canAttack and now >= (state.nextAreaAt or 0) and distance <= maxRange then
 		local windup = kind.areaWindup or 0.65
-		return with(state, "areaWindup", now + windup), { move = "hold" }
+		return transition(state, "areaWindup", now + windup), { move = "hold" }
 	end
 
 	local move: "toward" | "away" | "hold" = "hold"
@@ -649,7 +613,8 @@ local function contact(kind: Kind, state: State, distance: number, now: number, 
 	if state.phase == "contactWindup" then
 		if now >= state.endsAt then
 			local dur = kind.contactDuration or 2.8
-			return with(state, "contactActive", now + dur), { move = "contactSurge", action = "contactSurgeStart" }
+			return transition(state, "contactActive", now + dur),
+				{ move = "contactSurge", action = "contactSurgeStart" }
 		end
 		return state, { move = "hold" }
 	end
@@ -657,14 +622,13 @@ local function contact(kind: Kind, state: State, distance: number, now: number, 
 		if now >= state.endsAt then
 			local cd = kind.contactCooldown or 3.2
 			local rec = kind.recover or 0.65
-			return with(state, "recover", now + rec, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, now + cd),
-				{ move = "hold" }
+			return transition(state, "recover", now + rec, { nextContactAt = now + cd }), { move = "hold" }
 		end
 		return state, { move = "contactSurge" }
 	end
 	if state.phase == "recover" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "hold" }
 	end
@@ -672,7 +636,7 @@ local function contact(kind: Kind, state: State, distance: number, now: number, 
 	local triggerRange = kind.contactTriggerRange or 18
 	if now >= (state.nextContactAt or 0) and distance <= triggerRange then
 		local windup = kind.contactWindup or 0.55
-		return with(state, "contactWindup", now + windup), { move = "hold" }
+		return transition(state, "contactWindup", now + windup), { move = "hold" }
 	end
 	return state, { move = "toward" }
 end
@@ -945,27 +909,27 @@ end
 
 -- Transitions a grabber into `holding` once EnemyService confirms the target was caught.
 function Brain.enterHolding(state: State): State
-	return with(state, "holding", 0)
+	return transition(state, "holding", 0)
 end
 
 -- Transitions a grabber out of `holding` into `recover` so it cannot re-grab on the next frame.
 function Brain.releaseGrab(state: State, recover: number, now: number): State
-	return with(state, "recover", now + recover)
+	return transition(state, "recover", now + recover)
 end
 
 -- Ends a rush early (it hit a wall), straight into the grabber's post-rush recovery.
 function Brain.endRush(state: State, recover: number, now: number): State
-	return with(state, "recover", now + recover)
+	return transition(state, "recover", now + recover)
 end
 
 -- Transitions an axe enemy into `axeRetrieve` when its thrown axe misses and lands on the floor.
 function Brain.enterAxeRetrieve(state: State): State
-	return with(state, "axeRetrieve", 0)
+	return transition(state, "axeRetrieve", 0)
 end
 
 -- Finishes retrieving a dropped axe from the floor, entering a brief recovery before resuming melee.
 function Brain.finishAxeRetrieve(state: State, recover: number, cooldown: number, now: number): State
-	return with(state, "recover", now + recover, nil, nil, false, nil, nil, nil, 0, false, false, nil, nil, nil, nil, now + cooldown)
+	return transition(state, "recover", now + recover, { nextAxeThrowAt = now + cooldown })
 end
 
 -- Applies DMC-style hitstun when an enemy takes a player hit: interrupts active windups/abilities,
@@ -1000,34 +964,25 @@ function Brain.applyHitstun(
 	-- A fusing exploder jolts slightly without resetting its detonation forever.
 	if kindName == "exploder" and state.phase == "fuse" then
 		local delay = math.min(duration * 0.25, 0.2)
-		return with(state, "fuse", state.endsAt + delay), true
+		return transition(state, "fuse", state.endsAt + delay), true
 	end
 
 	local nextEndsAt = if state.phase == "hitstun" then math.max(state.endsAt, now + duration) else now + duration
 	local readyAfter = nextEndsAt + math.max(actionDelay or 0, 0)
-	local pushed = with(
-		state,
-		"hitstun",
-		nextEndsAt,
-		math.max(state.nextSpinAt or 0, readyAfter),
-		0,
-		false,
-		math.max(state.nextBeamAt or 0, readyAfter),
-		math.max(state.nextEvadeAt or 0, readyAfter),
-		math.max(state.nextPhantomStepAt or 0, readyAfter),
-		0,
-		false,
-		false,
-		math.max(state.nextSlamAt or 0, readyAfter),
-		math.max(state.nextRushAt or 0, readyAfter),
-		nil,
-		nil,
-		math.max(state.nextAxeThrowAt or 0, readyAfter),
-		math.max(state.nextAreaAt or 0, readyAfter),
-		math.max(state.nextContactAt or 0, readyAfter)
-	)
-	pushed.nextFireAt = math.max(state.nextFireAt, readyAfter)
-	return pushed, true
+	return transition(state, "hitstun", nextEndsAt, {
+		nextFireAt = math.max(state.nextFireAt, readyAfter),
+		nextSpinAt = math.max(state.nextSpinAt or 0, readyAfter),
+		nextSpinTickAt = 0,
+		nextBeamAt = math.max(state.nextBeamAt or 0, readyAfter),
+		nextEvadeAt = math.max(state.nextEvadeAt or 0, readyAfter),
+		nextPhantomStepAt = math.max(state.nextPhantomStepAt or 0, readyAfter),
+		nextSlamAt = math.max(state.nextSlamAt or 0, readyAfter),
+		nextRushAt = math.max(state.nextRushAt or 0, readyAfter),
+		nextAxeThrowAt = math.max(state.nextAxeThrowAt or 0, readyAfter),
+		nextAreaAt = math.max(state.nextAreaAt or 0, readyAfter),
+		nextContactAt = math.max(state.nextContactAt or 0, readyAfter),
+	}),
+		true
 end
 
 -- Movement speed multiplier while dazed after taking consecutive combo hits.
@@ -1061,7 +1016,7 @@ function Brain.step(
 ): (State, Intent)
 	if state.phase == "hitstun" then
 		if now >= state.endsAt then
-			return with(state, "chase", 0), { move = "hold" }
+			return transition(state, "chase", 0), { move = "hold" }
 		end
 		return state, { move = "hold" }
 	end

@@ -2854,17 +2854,25 @@ function EnemyService.taunt(enemy: Enemy, player: Player, untilAt: number)
 	end
 end
 
+export type ShoveSpec = {
+	direction: Vector3,
+	distance: number,
+	seconds: number,
+	slowFactor: number?,
+	slowUntil: number?,
+}
+
 -- Support shockwave: push `distance` studs along `direction` over `seconds`, then run at
 -- `slowFactor` of real time until `slowUntil`.
-function EnemyService.shove(enemy: Enemy, direction: Vector3, distance: number, seconds: number, slowFactor: number, slowUntil: number)
-	if enemy.dead or seconds <= 0 then
+function EnemyService.shove(enemy: Enemy, spec: ShoveSpec)
+	if enemy.dead or spec.seconds <= 0 then
 		return
 	end
 	local t = now()
-	enemy.shoveVelocity = direction * (distance / seconds)
-	enemy.shoveUntil = t + seconds
-	enemy.slowFactor = slowFactor
-	enemy.slowUntil = slowUntil
+	enemy.shoveVelocity = spec.direction * (spec.distance / spec.seconds)
+	enemy.shoveUntil = t + spec.seconds
+	enemy.slowFactor = spec.slowFactor or 1
+	enemy.slowUntil = spec.slowUntil or 0
 end
 
 -- Hard-stuns an enemy for `duration` seconds: interrupts windups, abilities, beams, fuses, and

@@ -34,11 +34,18 @@ local COOLDOWN_SLACK = 0.1
 type Enemy = { body: BasePart, model: Model?, radius: number, health: number, dead: boolean?, spec: any, state: any }
 type HitTier = "light" | "medium" | "heavy"
 type HitInfo = { tier: HitTier?, sourcePos: Vector3? }
+type ShoveSpec = {
+	direction: Vector3,
+	distance: number,
+	seconds: number,
+	slowFactor: number?,
+	slowUntil: number?,
+}
 type Enemies = {
 	list: () -> { Enemy },
 	damage: (Enemy, number, HitInfo?) -> (),
 	taunt: (Enemy, Player, number) -> (),
-	shove: (Enemy, Vector3, number, number, number, number) -> (),
+	shove: (Enemy, ShoveSpec) -> (),
 	stun: (Enemy, number) -> (),
 }
 
@@ -72,6 +79,19 @@ type PlayerBolt = {
 	expiresAt: number,
 	kind: string,
 }
+type PlayerBoltSpec = {
+	owner: Player,
+	origin: Vector3,
+	facing: Vector3,
+	speed: number,
+	range: number,
+	radius: number,
+	damage: number,
+	splashRadius: number?,
+	stunDuration: number?,
+	kind: string,
+	step: number,
+}
 type Boomerang = {
 	owner: Player,
 	startPos: Vector3,
@@ -101,6 +121,21 @@ type ActiveHitbox = {
 	notifiedHit: boolean,
 	stunDuration: number?,
 	pushDistance: number?,
+}
+type HitboxSpec = {
+	owner: Player,
+	shape: Melee.HitboxShape,
+	facing: Vector3,
+	fixedOrigin: Vector3?,
+	range: number,
+	arc: number?,
+	halfWidth: number?,
+	damage: number,
+	tier: HitTier,
+	duration: number,
+	startedAt: number?,
+	pushDistance: number?,
+	stunDuration: number?,
 }
 
 local healZones: { HealZone } = {}
@@ -347,18 +382,18 @@ local function refreshWalkSpeed(player: Player, humanoid: Humanoid?)
 		else Config.HEAVY_CHARGE_MOVE_MULTIPLIER
 	local class = Classes.get(classIdOf(player))
 	local baseSpeed = (if class then class.moveSpeed else Config.MOVE_SPEED) * upgradeSpeedMult(player)
-	targetHumanoid.WalkSpeed = Defense.walkSpeed(
-		baseSpeed,
-		player:GetAttribute("SpeedBuffUntil"),
-		player:GetAttribute("Blocking") == true,
-		player:GetAttribute("Grabbed") == true,
-		t,
-		Config.BUFF_SPEED_MULTIPLIER,
-		Config.BLOCK_MOVE_MULTIPLIER,
-		chargingOverDrive or chargingHeavy,
-		chargeMultiplier,
-		stunned
-	)
+	targetHumanoid.WalkSpeed = Defense.walkSpeed({
+		baseSpeed = baseSpeed,
+		now = t,
+		speedBuffUntil = player:GetAttribute("SpeedBuffUntil"),
+		speedMultiplier = Config.BUFF_SPEED_MULTIPLIER,
+		blocking = player:GetAttribute("Blocking") == true,
+		blockMultiplier = Config.BLOCK_MOVE_MULTIPLIER,
+		grabbed = player:GetAttribute("Grabbed") == true,
+		charging = chargingOverDrive or chargingHeavy,
+		chargeMultiplier = chargeMultiplier,
+		stunned = stunned,
+	})
 end
 
 local function cancelOverDrive(player: Player)
@@ -746,7 +781,7 @@ local function evaluateActiveHitbox(hb: ActiveHitbox, t: number, enemyList: { En
 		if
 			not enemy.dead
 			and not hb.hitSet[enemy]
-			and Melee.inHitbox(hb.shape, origin, hb.facing, enemy.body.Position, enemy.radius, hb.range, hb.arc, hb.halfWidth)
+			and Melee.inHitbox(hb, origin, enemy.body.Position, enemy.radius)
 		then
 			hb.hitSet[enemy] = true
 			frameHitAt = frameHitAt or enemy.body.Position
@@ -755,7 +790,11 @@ local function evaluateActiveHitbox(hb: ActiveHitbox, t: number, enemyList: { En
 			frameAllArmored = frameAllArmored and armored
 			if hb.pushDistance and hb.pushDistance > 0 then
 				local away = Melee.flat(enemy.body.Position - origin) or hb.facing
-				enemies.shove(enemy, away, hb.pushDistance, 0.2, 1, t)
+				enemies.shove(enemy, {
+					direction = away,
+					distance = hb.pushDistance,
+					seconds = 0.2,
+				})
 			end
 			if hb.stunDuration and hb.stunDuration > 0 then
 				enemies.stun(enemy, hb.stunDuration)
@@ -777,7 +816,25 @@ end
 -- Spawns a lingering server-authoritative active hitbox (arc / radius / corridor), broadcasts
 -- its exact shape & duration for the debug HitboxVisualizer (including air whiffs), evaluates
 -- frame 0 immediately, and queues it for subsequent Heartbeat ticks until `endsAt`.
-local function spawnActiveHitbox(hb: ActiveHitbox)
+local function spawnActiveHitbox(spec: HitboxSpec)
+	local startedAt = spec.startedAt or now()
+	local hb: ActiveHitbox = {
+		owner = spec.owner,
+		shape = spec.shape,
+		facing = spec.facing,
+		fixedOrigin = spec.fixedOrigin,
+		range = spec.range,
+		arc = if spec.arc ~= nil then spec.arc elseif spec.shape == "radius" then 360 else 0,
+		halfWidth = spec.halfWidth or 0,
+		damage = spec.damage,
+		tier = spec.tier,
+		startedAt = startedAt,
+		endsAt = startedAt + spec.duration,
+		hitSet = {},
+		notifiedHit = false,
+		pushDistance = spec.pushDistance,
+		stunDuration = spec.stunDuration,
+	}
 	cancelActiveHitboxes(hb.owner)
 	local root = rootOf(hb.owner)
 	local visualOrigin = hb.fixedOrigin or (if root then root.Position else Vector3.zero)
@@ -795,6 +852,46 @@ local function spawnActiveHitbox(hb: ActiveHitbox)
 	)
 	if evaluateActiveHitbox(hb, hb.startedAt, enemies.list()) then
 		table.insert(activeHitboxes, hb)
+	end
+end
+
+type AreaHitSpec = {
+	player: Player,
+	origin: Vector3,
+	volume: Melee.HitboxVolume,
+	damage: number,
+	tier: HitTier,
+	beforeHit: ((Enemy) -> ())?,
+	afterHit: ((Enemy) -> ())?,
+	afterSweep: (() -> ())?,
+}
+
+-- Sweeps every enemy inside `spec.volume`, applies damage and optional per-enemy hooks, runs
+-- `afterSweep` (for ability VFX/SFX that fire before hit-confirm), and emits hit feedback once.
+local function applyAreaHit(spec: AreaHitSpec)
+	local hitAt: Vector3? = nil
+	local anyKilled = false
+	local allArmored = true
+	for _, enemy in ipairs(enemies.list()) do
+		if Melee.inHitbox(spec.volume, spec.origin, enemy.body.Position, enemy.radius) then
+			hitAt = hitAt or enemy.body.Position
+			if spec.beforeHit then
+				spec.beforeHit(enemy)
+			end
+			local killed, armored = hitEnemy(spec.player, enemy, spec.damage, spec.origin, spec.tier)
+			anyKilled = anyKilled or killed
+			allArmored = allArmored and armored
+			if spec.afterHit then
+				spec.afterHit(enemy)
+			end
+		end
+	end
+	if spec.afterSweep then
+		spec.afterSweep()
+	end
+	if hitAt then
+		Remotes.CombatSfx:FireAllClients("playerHit", hitAt)
+		notifyHitConfirm(spec.player, spec.tier, hitAt, anyKilled, allArmored)
 	end
 end
 
@@ -1141,36 +1238,24 @@ function CombatService.heavyCharge(player: Player, active: boolean)
 end
 
 -- Spawns a server-authoritative player projectile (Support basic energy bolt or Heavy arcane orb).
-local function spawnPlayerBolt(
-	owner: Player,
-	origin: Vector3,
-	facing: Vector3,
-	speed: number,
-	range: number,
-	radius: number,
-	damage: number,
-	splashRadius: number,
-	stunDuration: number,
-	kind: string,
-	step: number
-)
+local function spawnPlayerBolt(spec: PlayerBoltSpec)
 	nextBoltId += 1
 	local boltId = nextBoltId
-	local spawnPos = Vector3.new(origin.X + facing.X * 2.2, 2.5, origin.Z + facing.Z * 2.2)
-	local life = math.max(range / math.max(speed, 1), 0.1)
+	local spawnPos = Vector3.new(spec.origin.X + spec.facing.X * 2.2, 2.5, spec.origin.Z + spec.facing.Z * 2.2)
+	local life = math.max(spec.range / math.max(spec.speed, 1), 0.1)
 	table.insert(playerBolts, {
 		id = boltId,
-		owner = owner,
+		owner = spec.owner,
 		position = spawnPos,
-		velocity = facing * speed,
-		radius = radius,
-		damage = damage,
-		splashRadius = splashRadius,
-		stunDuration = stunDuration,
+		velocity = spec.facing * spec.speed,
+		radius = spec.radius,
+		damage = spec.damage,
+		splashRadius = spec.splashRadius or 0,
+		stunDuration = spec.stunDuration or 0,
 		expiresAt = now() + life,
-		kind = kind,
+		kind = spec.kind,
 	})
-	Remotes.CombatVfx:FireAllClients("staffBolt", boltId, spawnPos, facing, step)
+	Remotes.CombatVfx:FireAllClients("staffBolt", boltId, spawnPos, spec.facing, spec.step)
 end
 
 -- Remote "HeavyAttack": unleashes a role- and weapon-specific heavy strike once the server
@@ -1220,13 +1305,10 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 			fixedOrigin = impactPos,
 			range = Config.TANK_HEAVY_RADIUS,
 			arc = 360,
-			halfWidth = 0,
 			damage = damage,
 			tier = "heavy",
 			startedAt = t,
-			endsAt = t + 0.20,
-			hitSet = {},
-			notifiedHit = false,
+			duration = 0.20,
 			pushDistance = Config.TANK_HEAVY_PUSH_DISTANCE,
 			stunDuration = Config.TANK_HEAVY_STUN_DURATION,
 		})
@@ -1238,16 +1320,12 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 				owner = player,
 				shape = "arc",
 				facing = slashFacing,
-				fixedOrigin = nil,
 				range = Config.DPS_HEAVY_RANGE,
 				arc = Config.DPS_HEAVY_ARC,
-				halfWidth = 0,
 				damage = hitDamage,
 				tier = "heavy",
 				startedAt = startAt,
-				endsAt = startAt + 0.14,
-				hitSet = {},
-				notifiedHit = false,
+				duration = 0.14,
 			})
 		end
 		doSlash(facing, t)
@@ -1263,19 +1341,19 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 	elseif classId == "support" then
 		-- Support (Energy Staff): launches a long-range explosive arcane orb that stuns in an AoE.
 		local damage = Config.SUPPORT_HEAVY_DAMAGE * dmgMult
-		spawnPlayerBolt(
-			player,
-			root.Position,
-			facing,
-			Config.SUPPORT_HEAVY_SPEED,
-			Config.SUPPORT_HEAVY_RANGE,
-			Config.SUPPORT_HEAVY_ORB_RADIUS,
-			damage,
-			Config.SUPPORT_HEAVY_BLAST_RADIUS,
-			Config.SUPPORT_HEAVY_STUN_DURATION,
-			"supportHeavy",
-			4
-		)
+		spawnPlayerBolt({
+			owner = player,
+			origin = root.Position,
+			facing = facing,
+			speed = Config.SUPPORT_HEAVY_SPEED,
+			range = Config.SUPPORT_HEAVY_RANGE,
+			radius = Config.SUPPORT_HEAVY_ORB_RADIUS,
+			damage = damage,
+			splashRadius = Config.SUPPORT_HEAVY_BLAST_RADIUS,
+			stunDuration = Config.SUPPORT_HEAVY_STUN_DURATION,
+			kind = "supportHeavy",
+			step = 4,
+		})
 	else
 		-- Default (no class yet / test sword): lingering wide horizontal crescent cleave.
 		local damage = Config.HEAVY_ATTACK_DAMAGE * dmgMult
@@ -1284,16 +1362,12 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 			owner = player,
 			shape = "arc",
 			facing = facing,
-			fixedOrigin = nil,
 			range = Config.HEAVY_ATTACK_RANGE,
 			arc = Config.HEAVY_ATTACK_ARC,
-			halfWidth = 0,
 			damage = damage,
 			tier = "heavy",
 			startedAt = t,
-			endsAt = t + CombatState.activeHitboxDuration("heavyAttack"),
-			hitSet = {},
-			notifiedHit = false,
+			duration = CombatState.activeHitboxDuration("heavyAttack"),
 		})
 	end
 end
@@ -1338,19 +1412,19 @@ function CombatService.attack(player: Player, aim: Vector3)
 	-- Support fights at range with energy bolts from its staff instead of swinging in melee.
 	if Classes.isRanged(classIdOf(player)) then
 		local isFinisher = step >= Config.COMBO_HITS
-		spawnPlayerBolt(
-			player,
-			root.Position,
-			facing,
-			Config.STAFF_BOLT_SPEED,
-			Config.STAFF_BOLT_RANGE,
-			if isFinisher then Config.STAFF_BOLT_FINISHER_RADIUS else Config.STAFF_BOLT_RADIUS,
-			damage,
-			if isFinisher then Config.STAFF_BOLT_FINISHER_SPLASH else 0,
-			0,
-			if isFinisher then "staffFinisher" else "staffBolt",
-			step
-		)
+		spawnPlayerBolt({
+			owner = player,
+			origin = root.Position,
+			facing = facing,
+			speed = Config.STAFF_BOLT_SPEED,
+			range = Config.STAFF_BOLT_RANGE,
+			radius = if isFinisher then Config.STAFF_BOLT_FINISHER_RADIUS else Config.STAFF_BOLT_RADIUS,
+			damage = damage,
+			splashRadius = if isFinisher then Config.STAFF_BOLT_FINISHER_SPLASH else 0,
+			stunDuration = 0,
+			kind = if isFinisher then "staffFinisher" else "staffBolt",
+			step = step,
+		})
 		return
 	end
 
@@ -1359,16 +1433,12 @@ function CombatService.attack(player: Player, aim: Vector3)
 		owner = player,
 		shape = "arc",
 		facing = facing,
-		fixedOrigin = nil,
 		range = Config.ATTACK_RANGE,
 		arc = Config.ATTACK_ARC,
-		halfWidth = 0,
 		damage = damage,
 		tier = hitTier,
 		startedAt = t,
-		endsAt = t + CombatState.activeHitboxDuration("attack", step),
-		hitSet = {},
-		notifiedHit = false,
+		duration = CombatState.activeHitboxDuration("attack", step),
 	})
 end
 
@@ -1407,11 +1477,26 @@ function CombatService.dash(player: Player)
 	broadcastAnimOthers(player, "dash")
 end
 
--- Remote "Spin". Everything around the player, once per cooldown.
-function CombatService.spin(player: Player)
-	local level = ownedAbilityLevel(player, "spin")
+type AbilityCast = {
+	root: BasePart,
+	facing: Vector3,
+	t: number,
+	level: number,
+}
+
+-- Shared ability cast gate: verifies ownership, combat state, living root, aim facing (when `aim`
+-- is passed), and cooldown (with `COOLDOWN_SLACK`), then cancels any heavy charge and commits the
+-- cooldown. Returns nil on any refusal.
+local function tryBeginAbilityCast(
+	player: Player,
+	abilityId: string,
+	readyAttribute: string,
+	baseCooldown: number,
+	aim: Vector3?
+): AbilityCast?
+	local level = ownedAbilityLevel(player, abilityId)
 	if not level then
-		return
+		return nil
 	end
 	if
 		paused()
@@ -1421,139 +1506,103 @@ function CombatService.spin(player: Player)
 		or player:GetAttribute("OverDriveCharging") == true
 		or isStunned(player)
 	then
-		return
+		return nil
 	end
 	local root = rootOf(player)
 	if not root then
-		return
+		return nil
+	end
+	local facing: Vector3? = nil
+	if aim ~= nil then
+		facing = Melee.flat(aim) or Melee.flat(root.CFrame.LookVector)
+		if not facing then
+			return nil
+		end
 	end
 	local t = now()
-	local readyAt = player:GetAttribute("SpinReadyAt") or 0
+	local readyAt = player:GetAttribute(readyAttribute) or 0
 	if t < readyAt - COOLDOWN_SLACK then
-		return
+		return nil
 	end
 	cancelCharge(player)
-	player:SetAttribute("SpinReadyAt", t + abilityCooldown(player, Config.SPIN_COOLDOWN, level))
-	broadcastOthers(player, "playerSpin", root.Position)
+	player:SetAttribute(readyAttribute, t + abilityCooldown(player, baseCooldown, level))
+	return {
+		root = root,
+		facing = facing or Melee.flat(root.CFrame.LookVector) or Vector3.new(0, 0, -1),
+		t = t,
+		level = level,
+	}
+end
+
+-- Remote "Spin". Everything around the player, once per cooldown.
+function CombatService.spin(player: Player)
+	local cast = tryBeginAbilityCast(player, "spin", "SpinReadyAt", Config.SPIN_COOLDOWN, nil)
+	if not cast then
+		return
+	end
+	broadcastOthers(player, "playerSpin", cast.root.Position)
 	broadcastAnimOthers(player, "spin")
 	local spinDamage = Config.SPIN_DAMAGE
-		* abilityDamageScale(level)
-		* Drops.damageMultiplier(player:GetAttribute("DamageBuffUntil"), t, Config.BUFF_DAMAGE_MULTIPLIER)
-	local facing = Melee.flat(root.CFrame.LookVector) or Vector3.new(0, 0, -1)
+		* abilityDamageScale(cast.level)
+		* Drops.damageMultiplier(player:GetAttribute("DamageBuffUntil"), cast.t, Config.BUFF_DAMAGE_MULTIPLIER)
 	spawnActiveHitbox({
 		owner = player,
 		shape = "radius",
-		facing = facing,
-		fixedOrigin = nil,
+		facing = cast.facing,
 		range = Config.SPIN_RADIUS,
 		arc = 360,
-		halfWidth = 0,
 		damage = spinDamage,
 		tier = "medium",
-		startedAt = t,
-		endsAt = t + CombatState.activeHitboxDuration("spin"),
-		hitSet = {},
-		notifiedHit = false,
+		startedAt = cast.t,
+		duration = CombatState.activeHitboxDuration("spin"),
 	})
 end
 
 -- Remote "Stinger" (Slot 2): DMC-style piercing forward thrust hitting every enemy in the lunge corridor.
 function CombatService.stinger(player: Player, aim: Vector3)
-	local level = ownedAbilityLevel(player, "stinger")
-	if not level then
+	local cast = tryBeginAbilityCast(player, "stinger", "StingerReadyAt", Config.STINGER_COOLDOWN, aim)
+	if not cast then
 		return
 	end
-	if
-		paused()
-		or player:GetAttribute("Downed") == true
-		or player:GetAttribute("Grabbed") == true
-		or player:GetAttribute("Blocking") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or isStunned(player)
-	then
-		return
-	end
-	local root = rootOf(player)
-	if not root then
-		return
-	end
-	local facing = Melee.flat(aim) or Melee.flat(root.CFrame.LookVector)
-	if not facing then
-		return
-	end
-	local t = now()
-	local readyAt = player:GetAttribute("StingerReadyAt") or 0
-	if t < readyAt - COOLDOWN_SLACK then
-		return
-	end
-	cancelCharge(player)
-	player:SetAttribute("StingerReadyAt", t + abilityCooldown(player, Config.STINGER_COOLDOWN, level))
-	broadcastOthers(player, "playerDash", root.Position)
-	broadcastOthers(player, "playerAttackHeavy", root.Position)
+	broadcastOthers(player, "playerDash", cast.root.Position)
+	broadcastOthers(player, "playerAttackHeavy", cast.root.Position)
 	broadcastAnimOthers(player, "stinger")
-	Remotes.CombatVfx:FireAllClients("stinger", player, root.Position, facing)
+	Remotes.CombatVfx:FireAllClients("stinger", player, cast.root.Position, cast.facing)
 
 	local damage = Config.STINGER_DAMAGE
-		* abilityDamageScale(level)
-		* Drops.damageMultiplier(player:GetAttribute("DamageBuffUntil"), t, Config.BUFF_DAMAGE_MULTIPLIER)
+		* abilityDamageScale(cast.level)
+		* Drops.damageMultiplier(player:GetAttribute("DamageBuffUntil"), cast.t, Config.BUFF_DAMAGE_MULTIPLIER)
 	local halfWidth = Config.STINGER_WIDTH / 2
 	spawnActiveHitbox({
 		owner = player,
 		shape = "corridor",
-		facing = facing,
-		fixedOrigin = root.Position,
+		facing = cast.facing,
+		fixedOrigin = cast.root.Position,
 		range = Config.STINGER_DISTANCE,
-		arc = 0,
 		halfWidth = halfWidth,
 		damage = damage,
 		tier = "heavy",
-		startedAt = t,
-		endsAt = t + CombatState.activeHitboxDuration("stinger"),
-		hitSet = {},
-		notifiedHit = false,
+		startedAt = cast.t,
+		duration = CombatState.activeHitboxDuration("stinger"),
 	})
 end
 
 -- Remote "OverDrive" (Slot 3, Ultimate): channels energy into the blade for OVERDRIVE_CHARGE_SECONDS,
 -- then unleashes 3 devastating piercing crescent slash waves downrange.
 function CombatService.overDrive(player: Player, aim: Vector3)
-	local level = ownedAbilityLevel(player, "overdrive")
-	if not level then
+	local cast = tryBeginAbilityCast(player, "overdrive", "OverDriveReadyAt", Config.OVERDRIVE_COOLDOWN, aim)
+	if not cast then
 		return
 	end
-	if
-		paused()
-		or player:GetAttribute("Downed") == true
-		or player:GetAttribute("Grabbed") == true
-		or player:GetAttribute("Blocking") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or isStunned(player)
-	then
-		return
-	end
-	local root = rootOf(player)
-	if not root then
-		return
-	end
-	local initialFacing = Melee.flat(aim) or Melee.flat(root.CFrame.LookVector)
-	if not initialFacing then
-		return
-	end
-	local t = now()
-	local readyAt = player:GetAttribute("OverDriveReadyAt") or 0
-	if t < readyAt - COOLDOWN_SLACK then
-		return
-	end
-	cancelCharge(player)
-	player:SetAttribute("OverDriveReadyAt", t + abilityCooldown(player, Config.OVERDRIVE_COOLDOWN, level))
+	local initialFacing = cast.facing
 
 	overDriveTokens[player] = (overDriveTokens[player] or 0) + 1
 	local myToken = overDriveTokens[player]
-	local lvlScale = abilityDamageScale(level)
+	local lvlScale = abilityDamageScale(cast.level)
 	player:SetAttribute("OverDriveCharging", true)
-	player:SetAttribute("OverDriveChargeStart", t)
+	player:SetAttribute("OverDriveChargeStart", cast.t)
 	refreshWalkSpeed(player)
-	Remotes.CombatSfx:FireAllClients("playerHeavyCharge", root.Position)
+	Remotes.CombatSfx:FireAllClients("playerHeavyCharge", cast.root.Position)
 	Remotes.CombatVfx:FireAllClients("overdriveCharge", player, Config.OVERDRIVE_CHARGE_SECONDS)
 
 	task.spawn(function()
@@ -1589,29 +1638,18 @@ function CombatService.overDrive(player: Player, aim: Vector3)
 			Remotes.CombatSfx:FireAllClients("playerHeavyAttack", waveRoot.Position, wave)
 			Remotes.CombatVfx:FireAllClients("overdriveWave", waveRoot.Position, waveFacing, wave)
 
-			local hitAt: Vector3? = nil
-			local anyKilled = false
-			local allArmored = true
-			for _, enemy in ipairs(enemies.list()) do
-				if
-					Melee.inCorridor(
-						waveRoot.Position,
-						waveFacing,
-						enemy.body.Position,
-						Config.OVERDRIVE_WAVE_RANGE,
-						halfWidth + enemy.radius
-					)
-				then
-					hitAt = hitAt or enemy.body.Position
-					local killed, armored = hitEnemy(player, enemy, waveDmg, waveRoot.Position, "heavy")
-					anyKilled = anyKilled or killed
-					allArmored = allArmored and armored
-				end
-			end
-			if hitAt then
-				Remotes.CombatSfx:FireAllClients("playerHit", hitAt)
-				notifyHitConfirm(player, "heavy", hitAt, anyKilled, allArmored)
-			end
+			applyAreaHit({
+				player = player,
+				origin = waveRoot.Position,
+				volume = {
+					shape = "corridor",
+					facing = waveFacing,
+					range = Config.OVERDRIVE_WAVE_RANGE,
+					halfWidth = halfWidth,
+				},
+				damage = waveDmg,
+				tier = "heavy",
+			})
 			if wave < waveCount then
 				task.wait(Config.OVERDRIVE_WAVE_INTERVAL)
 			end
@@ -1653,30 +1691,30 @@ end
 -- cooldown) have passed and the cooldown has started. `level` (1..3) scales damage/heal/duration.
 local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) -> () } = {
 	-- Rugido: deafening war cry that stuns every enemy in radius, interrupts windups/grabs, and draws aggro.
-	taunt = function(player, root, _facing, t, level)
+	taunt = function(player, root, facing, t, level)
 		local tauntUntil = t + Config.TAUNT_DURATION
 		local shockDamage = buffed(player, Config.TAUNT_DAMAGE * abilityDamageScale(level), t)
-		local hitAt: Vector3? = nil
-		local anyKilled = false
-		local allArmored = true
-		for _, enemy in ipairs(enemies.list()) do
-			if Melee.inRadius(root.Position, enemy.body.Position, Config.TAUNT_RADIUS + enemy.radius) then
-				hitAt = hitAt or enemy.body.Position
+		applyAreaHit({
+			player = player,
+			origin = root.Position,
+			volume = {
+				shape = "radius",
+				facing = facing,
+				range = Config.TAUNT_RADIUS,
+			},
+			damage = shockDamage,
+			tier = "medium",
+			beforeHit = function(enemy)
 				enemies.stun(enemy, Config.TAUNT_STUN_DURATION)
 				enemies.taunt(enemy, player, tauntUntil)
-				local killed, armored = hitEnemy(player, enemy, shockDamage, root.Position, "medium")
-				anyKilled = anyKilled or killed
-				allArmored = allArmored and armored
-			end
-		end
-		broadcastAnimOthers(player, "taunt")
-		Remotes.CombatSfx:FireAllClients("enemyGrabberWindup", root.Position)
-		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", root.Position)
-		Remotes.CombatVfx:FireAllClients("taunt", player, Config.TAUNT_RADIUS)
-		if hitAt then
-			Remotes.CombatSfx:FireAllClients("playerHit", hitAt)
-			notifyHitConfirm(player, "medium", hitAt, anyKilled, allArmored)
-		end
+			end,
+			afterSweep = function()
+				broadcastAnimOthers(player, "taunt")
+				Remotes.CombatSfx:FireAllClients("enemyGrabberWindup", root.Position)
+				Remotes.CombatSfx:FireAllClients("enemyExploderBlast", root.Position)
+				Remotes.CombatVfx:FireAllClients("taunt", player, Config.TAUNT_RADIUS)
+			end,
+		})
 	end,
 
 	-- Coraza: personal armored self-buff cutting ALL incoming damage by 75% (see `classReduction`).
@@ -1748,38 +1786,37 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 	end,
 
 	-- Repulsión: expanding shockwave that damages, shoves away, and hard-stuns every enemy around the caster.
-	shockwave = function(player, root, _facing, t, level)
+	shockwave = function(player, root, facing, t, level)
 		local damage = buffed(player, Config.SHOCKWAVE_DAMAGE * abilityDamageScale(level), t)
-		local hitAt: Vector3? = nil
-		local anyKilled = false
-		local allArmored = true
-		for _, enemy in ipairs(enemies.list()) do
-			if Melee.inRadius(root.Position, enemy.body.Position, Config.SHOCKWAVE_RADIUS + enemy.radius) then
-				hitAt = hitAt or enemy.body.Position
-				local killed, armored = hitEnemy(player, enemy, damage, root.Position, "heavy")
-				anyKilled = anyKilled or killed
-				allArmored = allArmored and armored
+		applyAreaHit({
+			player = player,
+			origin = root.Position,
+			volume = {
+				shape = "radius",
+				facing = facing,
+				range = Config.SHOCKWAVE_RADIUS,
+			},
+			damage = damage,
+			tier = "heavy",
+			afterHit = function(enemy)
 				local away = Melee.flat(enemy.body.Position - root.Position) or Melee.flat(root.CFrame.LookVector)
 				if away then
-					enemies.shove(
-						enemy,
-						away,
-						Config.SHOCKWAVE_PUSH_DISTANCE,
-						Config.SHOCKWAVE_PUSH_SECONDS,
-						Config.SHOCKWAVE_SLOW_FACTOR,
-						t + Config.SHOCKWAVE_SLOW_SECONDS
-					)
+					enemies.shove(enemy, {
+						direction = away,
+						distance = Config.SHOCKWAVE_PUSH_DISTANCE,
+						seconds = Config.SHOCKWAVE_PUSH_SECONDS,
+						slowFactor = Config.SHOCKWAVE_SLOW_FACTOR,
+						slowUntil = t + Config.SHOCKWAVE_SLOW_SECONDS,
+					})
 				end
 				enemies.stun(enemy, Config.SHOCKWAVE_STUN_DURATION)
-			end
-		end
-		broadcastAnimOthers(player, "shockwave")
-		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", root.Position)
-		Remotes.CombatVfx:FireAllClients("shockwave", root.Position, Config.SHOCKWAVE_RADIUS)
-		if hitAt then
-			Remotes.CombatSfx:FireAllClients("playerHit", hitAt)
-			notifyHitConfirm(player, "heavy", hitAt, anyKilled, allArmored)
-		end
+			end,
+			afterSweep = function()
+				broadcastAnimOthers(player, "shockwave")
+				Remotes.CombatSfx:FireAllClients("enemyExploderBlast", root.Position)
+				Remotes.CombatVfx:FireAllClients("shockwave", root.Position, Config.SHOCKWAVE_RADIUS)
+			end,
+		})
 	end,
 }
 
@@ -1789,36 +1826,14 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 function CombatService.useAbility(player: Player, abilityId: string, aim: Vector3)
 	local handler = ABILITY_HANDLERS[abilityId]
 	local ability = Config.ABILITIES[abilityId]
-	local level = ownedAbilityLevel(player, abilityId)
-	if not handler or not ability or not level then
+	if not handler or not ability then
 		return
 	end
-	if
-		paused()
-		or player:GetAttribute("Downed") == true
-		or player:GetAttribute("Grabbed") == true
-		or player:GetAttribute("Blocking") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or isStunned(player)
-	then
+	local cast = tryBeginAbilityCast(player, abilityId, ability.readyAttribute, ability.cooldown, aim)
+	if not cast then
 		return
 	end
-	local root = rootOf(player)
-	if not root then
-		return
-	end
-	local facing = Melee.flat(aim) or Melee.flat(root.CFrame.LookVector)
-	if not facing then
-		return
-	end
-	local t = now()
-	local readyAt = player:GetAttribute(ability.readyAttribute) or 0
-	if t < readyAt - COOLDOWN_SLACK then
-		return
-	end
-	cancelCharge(player)
-	player:SetAttribute(ability.readyAttribute, t + abilityCooldown(player, ability.cooldown, level))
-	handler(player, root, facing, t, level)
+	handler(player, cast.root, cast.facing, cast.t, cast.level)
 end
 
 -- A staff bolt flinches like a light swing; its combo finisher and the charged orb hit as hard as

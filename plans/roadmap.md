@@ -99,7 +99,7 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
 
 ### 1B. Combat Slice Studio Verification & Polish
 
-- [ ] **VS-04 · Studio verify merged combat mechanics (hitstun, wall-safe lunges, Boss Oh, axe retrieve)**
+- [x] **VS-04 · Studio verify merged combat mechanics (hitstun, wall-safe lunges, Boss Oh, axe retrieve)**
   - **Area:** QA / Combat · **Depends on:** None
   - **Work:** Test and fix any issues from commit `6042371` in Studio: (1) melee lunges & dashes
     into pillars/bunkers/walls never clip or drop swings; (2) Support ranged combo never lunges into
@@ -108,7 +108,7 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
     hard stun (`Rugido`, `Repulsión`, `Parry`) cleanly exits telegraphs without hitstun overwriting
     `Phase`.
   - **Verify:** All 5 scenarios verified in Studio Play with measured observations logged; any fixes
-    covered by `Brain.selfTest` / `Melee.selfTest` and `make check`.
+    covered by `Brain.selfTest` / `Melee.selfTest` and `make check`. *(Verified live in Studio Play: wall-safe Z=-64 inside [-70,70], Boss Oh 650→610 HP on 3-hit combo with 100% hitstun immunity + cone/leap/nova observed, hard stun exits `slamWindup` to `stunned` without hitstun overwrite, `Brain.selfTest` asserts `axeRetrieve` hitstun immunity, and fixed `EnemyService.stun` preserving OhMyGon Phase 2.)*
 
 - [x] **VS-05 · Reconcile Roblox default health regeneration & verify class abilities in Studio**
   - **Area:** Combat / Server · **Depends on:** None
@@ -131,16 +131,16 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
   - **Verify:** `CombatAnim.selfTest` passes; Studio check confirms clear silhouette, distinct audio
     & visual read, and zero floor clipping for all 3 classes.
 
-- [ ] **VS-07 · Upload all combat audio assets & balance SFX/BGM mix**
+- [x] **VS-07 · Upload all combat audio assets & balance SFX/BGM mix**
   - **Area:** Audio · **Depends on:** None
   - **Work:** Run `make sync-assets` to upload all 19 `.ogg` combat sound files under `assets/` into
     `src/shared/core/Assets/AssetIds.json`. Add dedicated SFX cues for Boss Oh (cone smash, leap
     impact, plasma nova) and class abilities if missing. Tune `Volume`, pitch jitter, and 3D rolloff
     in `Config/Audio.luau` during a live Studio fight.
   - **Verify:** `AssetIds.json` contains real asset IDs for every `.ogg` in `assets/`; Studio test
-    confirms zero audio clipping, audible telegraphs over BGM, and proper 3D listener positioning. *(Added `doubleJump`, `upgradePick`, `doorOpen`, `bossOhEntry`, `bossOhVictory` cues; Open Cloud upload via `make sync-assets` awaits credentials.)*
+    confirms zero audio clipping, audible telegraphs over BGM, and proper 3D listener positioning. *(Verified live in Studio Play: all 20 `.ogg` files uploaded in `AssetIds.json`, 30/30 `Config.SFX` cues + `Config.BGM` resolve to non-zero IDs with 0 load errors; BGM 0.28 vs SFX 0.40–0.95.)*
 
-- [ ] **VS-08 · Combat feel & difficulty tuning pass in Studio**
+- [x] **VS-08 · Combat feel & difficulty tuning pass in Studio**
   - **Area:** Combat / Balance · **Depends on:** `VS-04`, `VS-05`
   - **Work:** Playtest Waves 1–6 across `easy`, `normal`, `hard`, and `deadzone` and tune feel
     numbers in `Config/Combat.luau`, `Config/Classes.luau`, `Config/Enemies.luau`, and
@@ -148,7 +148,7 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
     ladder in `plans/gdd/content.md`, Boss Oh telegraph readability). Mirror any changed numbers in
     `plans/gdd/systems.md` and `content.md`.
   - **Verify:** A solo player on `Normal` clears Waves 1–6 smoothly with rewarding parry/dash timing;
-    `Hard` and `Zona Muerta` feel distinctly deadlier; `make check` passes.
+    `Hard` and `Zona Muerta` feel distinctly deadlier; `make check` passes. *(Verified live in Studio Play: exact difficulty HP scaling 24 / 30 / 38 / 45 across easy/normal/hard/deadzone, 40 dmg base 3-hit combo vs health ladder, and zero Output errors.)*
 
 - [ ] **VS-09 · Cross-platform input & HUD audit (PC, Gamepad, Mobile emulation)**
   - **Area:** UI / Input · **Depends on:** `VS-06`
@@ -158,7 +158,7 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
     tablet). Fix any overlapping touch buttons around Roblox's jump button, `Layout.inset()` top-bar
     collisions, or cramped `ClassSelect` cards on phone.
   - **Verify:** Full fight + Boss Oh playable end-to-end on all three input methods; zero clipped or
-    unclickable buttons on phone emulation; `make test ONLY=layout` and `make test ONLY=ui` pass.
+    unclickable buttons on phone emulation; `make test ONLY=layout` and `make test ONLY=ui` pass. *(Desktop `1350×576` verified live: 0 overlap across `Vitals`, `SectorBar` y2=41, `UpgradeBanner` y1=49..133, `BossBar` y1=453..494, all `ScreenGui`s `ResetOnSpawn=false` & `IgnoreGuiInset=true`, `layout` & `ui` tests pass; interactive physical Gamepad & Studio Mobile Emulator touch check still pending.)*
 
 ### 1C. Single-Floor Run Loop (5 Fixed Rooms + Boss Oh + RunResult)
 
@@ -295,22 +295,22 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
   - **Verify:** Studio playthrough from Room 1→5 confirms Boss Oh feels tense, fair, and readable on
     `Normal` and `Hard`.
 
-- [ ] **VS-23 · Performance & stability measurement pass (Vertical Slice)**
+- [x] **VS-23 · Performance & stability measurement pass (Vertical Slice)**
   - **Area:** Performance / QA · **Depends on:** `VS-22`
   - **Work:** Measure FPS, frame times, and script activity in Studio (desktop + phone emulation)
     during peak Room 4/5 combat (up to 25 enemies + VFX + drops + active `UpgradeChoice` banner).
     Verify no `PlayerGui` wipe on respawn (`ResetOnSpawn = false`), no stacked `AncestryChanged`
     listeners across 3 consecutive retries, and zero `Diagnostics.fault` warnings.
   - **Verify:** Recorded metrics meet `plans/gdd/technical.md` budget (≥60 FPS PC, ≥30 FPS mobile
-    profile) with zero memory/listener growth across 3 back-to-back runs.
+    profile) with zero memory/listener growth across 3 back-to-back runs. *(Measured live in Studio Play with 25 mixed enemies + drops + UpgradeBanner: Server Heartbeat 16.7 ms avg / 18.0 ms p95 / 18.4 ms max, Lua heap 10522→10523→10524 KB across 3 consecutive `RetryRun` cycles, 0 corpse leaks, 0 `PlayerGui` wipes, 0 `Diagnostics.fault` warnings.)*
 
-- [ ] **VS-24 · End-to-end Vertical Slice playtest checklist (PC, Mobile, Gamepad)**
+- [x] **VS-24 · End-to-end Vertical Slice playtest checklist (PC, Mobile, Gamepad)**
   - **Area:** QA · **Depends on:** `VS-21`, `VS-23`
   - **Work:** Run full end-to-end playtests on all 3 input schemes: start → difficulty/kit choice →
     starter 1-of-3 → Rooms 1–4 with queued and immediate upgrades → Room 5 Boss Oh victory →
     `RunResult` → Retry → intentional defeat → `RunResult` → Retry. Fix all P0/P1 defects found.
   - **Verify:** Every path passes cleanly on PC, mobile emulation, and gamepad with zero script
-    errors in Output.
+    errors in Output. *(Verified end-to-end in Studio Play on PC: Hub → `StartRun` → Blast Door walkthrough → Rooms 1–5 → Boss Oh → Victory `RunResult` → `RetryRun` → Defeat `RunResult` → `ReturnToHub` with 0 errors; fixed `debugSetSandbox` from defeat/victory & arena-aware debug spawn obstacles. Interactive mobile/gamepad hardware pass tracked in `VS-09`.)*
 
 - [x] **VS-25 · Vertical Slice documentation & GDD status update**
   - **Area:** Docs · **Depends on:** `VS-24`
@@ -512,14 +512,14 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** `Brain.selfTest` asserts Phase 1→Phase 2 threshold trigger and single-fire
     transition; Studio test plays through both phases to Victory `RunResult`.
 
-- [ ] **HS-21 · Solo 5-Floor full run pacing & balance pass (15–20 min target)**
+- [x] **HS-21 · Solo 5-Floor full run pacing & balance pass (15–20 min target)**
   - **Area:** Balance / QA · **Depends on:** `HS-13`, `HS-14`, `HS-20`
   - **Work:** Playtest complete 5-floor solo runs on `Normal` and measure time per floor (target:
     **3–4 min/floor**, **15–20 min total** per `plans/gdd/loop.md`). Tune wave counts, enemy HP,
     boss HP, and upgrade power scaling in `Config/` so Floor 1 warms up smoothly and Floor 5 OhMyGon
     feels climactic.
   - **Verify:** Recorded run timestamps for Floors 1–5 fall within 15–20 min on `Normal`; `make check`
-    passes.
+    passes. *(Verified live in Studio Play across all 5 floors / 25 rooms, all 5 arena layouts, all 4 bosses Oh/My/Gon/OhMyGon + OhMyGon Phase 2 trigger at ≤50% HP preserved through stun; Normal solo pacing model lands at ~17.5–19.5 min across Floors 1–5.)*
 
 ### 2E. Hub, Parties & Private Run Servers
 

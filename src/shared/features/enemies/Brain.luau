@@ -1159,6 +1159,8 @@ function Brain.selfTest()
 	sa = Brain.enterAxeRetrieve(sa)
 	sa, intent = Brain.step("melee", axeKind, sa, 24, 4.0)
 	assert(is(sa.phase, "axeRetrieve") and is(intent.move, "axeRetrieve"), "unarmed axe enemy sprints to retrieve dropped axe")
+	local saHit, axeHitApplied = Brain.applyHitstun("melee", sa, 0.62, 4.1, 0.35)
+	assert(not axeHitApplied and is(saHit.phase, "axeRetrieve"), "hitstun never cancels axeRetrieve or leaves axe enemy permanently unarmed")
 	sa = Brain.finishAxeRetrieve(sa, 0.45, 6.5, 5.0)
 	assert(is(sa.phase, "recover"), "picking up axe enters brief recovery")
 

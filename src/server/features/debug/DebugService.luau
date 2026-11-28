@@ -211,7 +211,8 @@ function DebugService.start(dependencies: Dependencies)
 				rawPos = Waves.spawnPoint(i, count, Config.ROOM_SIZE, 13, 0)
 			end
 			local clamped = Waves.clamp(rawPos, Config.ROOM_SIZE, 6)
-			local safePos = Waves.avoidObstacles(clamped, 3.5, Config.ARENA_PILLARS)
+			local obstacles = Config.getArenaObstacles(dependencies.world:GetAttribute("ArenaModel"))
+			local safePos = Waves.avoidObstacles(clamped, 3.5, obstacles)
 			if dependencies.enemyService.spawn(kind, safePos, diffId, { weapon = weapon }) then
 				spawned += 1
 			end

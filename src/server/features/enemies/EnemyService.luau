@@ -1125,7 +1125,11 @@ local function stepEnemy(
 			or enemy.state.phase == "contactWindup"
 			or enemy.state.phase == "contactActive"
 		then
-			enemy.state = Brain.initial(t)
+			local keepPhase2 = enemy.state.bossPhase2 == true
+	local keepPhase2Triggered = enemy.state.phase2Triggered == true
+	enemy.state = Brain.initial(t)
+	enemy.state.bossPhase2 = keepPhase2
+	enemy.state.phase2Triggered = keepPhase2Triggered
 			enemy.lungeDirection = nil
 			enemy.rushDirection = nil
 			enemy.rushHit = nil
@@ -2538,7 +2542,11 @@ local function step(dt: number)
 			if enemy.passive == true then
 				-- Passive training dummies stay anchored in place, recovering cleanly from hitstun.
 				if enemy.state.phase == "hitstun" and t >= enemy.state.endsAt then
-					enemy.state = Brain.initial(t)
+					local keepPhase2 = enemy.state.bossPhase2 == true
+	local keepPhase2Triggered = enemy.state.phase2Triggered == true
+	enemy.state = Brain.initial(t)
+	enemy.state.bossPhase2 = keepPhase2
+	enemy.state.phase2Triggered = keepPhase2Triggered
 					enemy.staggerStacks = 0
 					enemy.model:SetAttribute("DazeStacks", 0)
 					syncPhase(enemy, t)
@@ -2575,7 +2583,21 @@ local function step(dt: number)
 					enemy.state.nextRushAt = t + 1
 					enemy.state.nextLeapAt = t + 1
 					enemy.state.nextNovaAt = t + 1
-					if enemy.kind == "exploder" or enemy.kind == "grabber" or enemy.kind == "bossOh" then
+					enemy.state.nextAreaAt = t + 1
+					enemy.state.nextContactAt = t + 1
+					enemy.state.nextMyDashAt = t + 1
+					enemy.state.nextMySweepAt = t + 1
+					enemy.state.nextMyBladesAt = t + 1
+					enemy.state.nextGonRainAt = t + 1
+					enemy.state.nextGonGravityAt = t + 1
+					enemy.state.nextGonRingsAt = t + 1
+					if
+						enemy.kind == "exploder"
+						or enemy.kind == "grabber"
+						or enemy.kind == "area"
+						or enemy.kind == "contact"
+						or enemy.spec.isBoss == true
+					then
 						dist = math.max(dist, 999)
 					end
 				end
@@ -2935,7 +2957,11 @@ function EnemyService.stun(enemy: Enemy, duration: number)
 	clearBossEffects(enemy)
 	enemy.model:SetAttribute("BossConeDir", nil)
 	enemy.model:SetAttribute("BossLeapTarget", nil)
+	local keepPhase2 = enemy.state.bossPhase2 == true
+	local keepPhase2Triggered = enemy.state.phase2Triggered == true
 	enemy.state = Brain.initial(t)
+	enemy.state.bossPhase2 = keepPhase2
+	enemy.state.phase2Triggered = keepPhase2Triggered
 	local baseY = enemy.spec.size.Y / 2
 	local pos = enemy.body.Position
 	if math.abs(pos.Y - baseY) > 0.05 then
@@ -3146,11 +3172,27 @@ end
 
 function EnemyService.debugSetBossHpPercent(percent: number): (boolean, string?)
 	local clamped = math.clamp(percent, 0.01, 1)
+	local t = now()
 	for _, enemy in ipairs(enemies) do
 		if not enemy.dead and enemy.spec.isBoss == true then
 			enemy.health = math.max(1, math.floor(enemy.spec.health * clamped + 0.5))
 			enemy.model:SetAttribute("Health", enemy.health)
 			enemy.fill.Size = UDim2.fromScale(math.clamp(enemy.health / enemy.spec.health, 0, 1), 1)
+			if
+				enemy.kind == "bossOhMyGon"
+				and not enemy.state.phase2Triggered
+				and enemy.health / math.max(enemy.spec.health, 1) <= (enemy.spec.phase2Threshold or 0.5)
+			then
+				local nextState, shifted = Brain.triggerPhase2(enemy.state, enemy.spec.phase2Duration or 1.5, t)
+				if shifted then
+					clearBossEffects(enemy)
+					enemy.state = nextState
+					setTelegraph(enemy, true, Color3.fromRGB(255, 42, 62))
+					syncPhase(enemy, t)
+					burst(enemy.body.Position, 16, Color3.fromRGB(255, 48, 68), 8)
+					Remotes.CombatSfx:FireAllClients("bossOhEntry", enemy.body.Position)
+				end
+			end
 			syncBossHud(enemy)
 			return true, `Boss HP -> {math.floor(clamped * 100 + 0.5)}% ({enemy.health}/{enemy.spec.health})`
 		end
@@ -3160,7 +3202,7 @@ end
 
 function EnemyService.debugSpawnDummy(position: Vector3): (boolean, string?)
 	local clamped = Waves.clamp(position, Config.ROOM_SIZE, WALL_MARGIN + 2)
-	local safePos = Waves.avoidObstacles(clamped, 3.5, Config.ARENA_PILLARS)
+	local safePos = Waves.avoidObstacles(clamped, 3.5, activeObstacles())
 	local dummy = EnemyService.spawn("melee", safePos, "normal", {
 		weapon = "sword",
 		passive = true,

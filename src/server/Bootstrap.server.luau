@@ -139,6 +139,7 @@ CombatService.start({
 })
 CombatService.startSupportTick()
 ReviveService.start({
+	world = world,
 	isInRun = RunDirector.isInRun,
 	onSquadWipe = RunDirector.triggerWipe,
 	onPlayerDowned = CombatService.onPlayerDowned,
@@ -184,6 +185,8 @@ RunDirector.start({
 	end,
 	getTeleportDifficulty = RunTeleport.extractTeleportDifficulty,
 	isAnyoneStanding = ReviveService.isAnyoneStanding,
+	isWipeOfferActive = ReviveService.isWipeOfferActive,
+	onPlayerDied = ReviveService.onCharacterDied,
 	resetReviveAll = ReviveService.resetAll,
 	reviveDownedAll = ReviveService.reviveDownedAll,
 })
@@ -250,6 +253,7 @@ Dispatcher.connect("ChooseDifficulty", RunDirector.chooseDifficulty)
 Dispatcher.connect("StartRun", RunDirector.startRun)
 Dispatcher.connect("RetryRun", RunDirector.retryRun)
 Dispatcher.connect("ReturnToHub", RunDirector.returnToHub)
+Dispatcher.connect("SurrenderWipe", ReviveService.surrenderWipe)
 Dispatcher.connect("CreateParty", PartyService.createParty)
 Dispatcher.connect("SetPartyPrivacy", PartyService.setPartyPrivacy)
 Dispatcher.connect("JoinParty", PartyService.joinParty)

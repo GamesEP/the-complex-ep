@@ -36,11 +36,12 @@ return {
 	-- Rapid attack presses while trapped by a grabber; metered separately so 10 quick presses
 	-- feel responsive without opening an unbounded channel.
 	GrabEscape = { rate = Config.GRAB_ESCAPE_RATE },
-	-- Start screen / Hub difficulty, run start/retry, and return-to-hub.
+	-- Start screen / Hub difficulty, run start/retry, wipe surrender, and return-to-hub.
 	ChooseDifficulty = { rate = 4, args = { Validate.string } },
 	StartRun = { rate = 2 },
 	RetryRun = { rate = 2 },
 	ReturnToHub = { rate = 2 },
+	SurrenderWipe = { rate = 4 },
 	-- Hub & Co-op Party actions (docs/hub-and-party.md).
 	CreateParty = { rate = 4, args = { Validate.string } },
 	SetPartyPrivacy = { rate = 4, args = { Validate.string } },

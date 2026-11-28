@@ -37,11 +37,12 @@ return {
 	Block = remote("Block"),
 	GrabEscape = remote("GrabEscape"),
 
-	-- Run start, retry, difficulty, return-to-hub, and active ability dispatch.
+	-- Run start, retry, difficulty, return-to-hub, wipe surrender, and active ability dispatch.
 	ChooseDifficulty = remote("ChooseDifficulty"),
 	StartRun = remote("StartRun"),
 	RetryRun = remote("RetryRun"),
 	ReturnToHub = remote("ReturnToHub"),
+	SurrenderWipe = remote("SurrenderWipe"),
 	UseAbility = remote("UseAbility"),
 
 	-- Hub & Co-op Party lifecycle (docs/hub-and-party.md, plans/roadmap.md HS-25).

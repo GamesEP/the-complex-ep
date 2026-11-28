@@ -355,6 +355,19 @@ local function isDowned(): boolean
 	return player:GetAttribute("Downed") == true
 end
 
+-- Locks locomotion during the wipe-revive countdown and on the defeat screen so a living character
+-- (e.g. downed at 1 HP or admin-forced defeat) can never walk around behind the modal.
+local function isMovementLockedByRunState(): boolean
+	local world = workspace:FindFirstChild("World")
+	if not world then
+		return false
+	end
+	if world:GetAttribute("WipeReviveActive") == true then
+		return true
+	end
+	return world:GetAttribute("RunState") == "defeat"
+end
+
 local function isActionBlocked(): boolean
 	return isDowned()
 		or player:GetAttribute("Grabbed") == true
@@ -404,6 +417,9 @@ local function isChoosingClass(): boolean
 		return true
 	end
 	local world = workspace:FindFirstChild("World")
+	if world and world:GetAttribute("WipeReviveActive") == true then
+		return true
+	end
 	if world and world:GetAttribute("ServerMode") == "hub" then
 		return true
 	end
@@ -502,7 +518,7 @@ local function selectTarget(
 end
 
 local function currentPhase(clock: number): CombatState.Phase
-	if isDowned() then
+	if isDowned() or isMovementLockedByRunState() then
 		return "downed"
 	end
 	if player:GetAttribute("Grabbed") == true then
@@ -609,6 +625,10 @@ local function syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecove
 	local targetSpeed = Defense.walkSpeed(walkSpeedCtx)
 	if math.abs(humanoid.WalkSpeed - targetSpeed) > 0.05 then
 		humanoid.WalkSpeed = targetSpeed
+	end
+	local targetJump = if phase == "downed" or phase == "dead" then 0 else Config.JUMP_POWER
+	if math.abs(humanoid.JumpPower - targetJump) > 0.05 then
+		humanoid.JumpPower = targetJump
 	end
 end
 
@@ -2025,8 +2045,8 @@ local function stepCombatFrame(dt: number)
 		return
 	end
 
-	if isDowned() or player:GetAttribute("Grabbed") == true or isStunned() or clock < knockbackEndsAt then
-		if isDowned() or (activeAction and clock >= activeAction.endsAt) then
+	if isDowned() or isMovementLockedByRunState() or player:GetAttribute("Grabbed") == true or isStunned() or clock < knockbackEndsAt then
+		if isDowned() or isMovementLockedByRunState() or (activeAction and clock >= activeAction.endsAt) then
 			activeAction = nil
 		end
 		bufferedAction = nil

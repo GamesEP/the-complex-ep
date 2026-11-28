@@ -208,11 +208,20 @@ local function onStepped(_time: number, step: number)
 	local now = os.clock()
 	local dt = math.clamp(step or 0, 0, 0.05)
 	for player, rig in pairs(rigs) do
-		if rig.humanoid.Health <= 0 or player:GetAttribute("Downed") == true then
+		if rig.humanoid.Health <= 0 then
 			rig.action = nil
 			rig.step = nil
 			rig.airborne = false
 			rig.hitstopUntil = 0
+			continue
+		end
+
+		if player:GetAttribute("Downed") == true then
+			rig.action = nil
+			rig.step = nil
+			rig.airborne = false
+			rig.hitstopUntil = 0
+			applyPose(rig, CombatAnim.downedPose(now))
 			continue
 		end
 

@@ -28,6 +28,7 @@ local IsoCamera = require(Client.features.camera.IsoCamera)
 local Knockback = require(Client.features.combat.Knockback)
 local PlayerAnimator = require(Client.features.combat.PlayerAnimator)
 local ReviveVisuals = require(Client.features.revive.ReviveVisuals)
+local WipeReviveModal = require(Client.features.revive.ui.WipeReviveModal)
 local RunResult = require(Client.features.run.ui.RunResult)
 local SoundPlayer = require(Client.features.combat.SoundPlayer)
 local TonemapperController = require(Client.features.tonemapping.TonemapperController)
@@ -64,7 +65,9 @@ end
 CombatHud.start()
 -- Zero-pause 1-of-3 upgrade banner sits over the HUD without blocking combat.
 UpgradeChoice.start()
--- Start-run & difficulty screen opens while RunState == "preparing"; RunResult opens on victory/defeat.
+-- Start-run & difficulty screen opens while RunState == "preparing"; WipeReviveModal opens on
+-- full-squad downed countdown; RunResult opens on victory/defeat.
 HubPartyUi.start()
 ClassSelect.start()
+WipeReviveModal.start()
 RunResult.start()

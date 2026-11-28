@@ -491,6 +491,7 @@ local function onCharacter(player: Player, character: Model)
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("ReviveProgress", 0)
 	player:SetAttribute("ReviveHelpers", 0)
+	player:SetAttribute("WipeSurrendered", false)
 	player:SetAttribute("GrabProgress", 0)
 	player:SetAttribute("GrabGoal", Config.GRAB_ESCAPE_PRESSES)
 	player:SetAttribute("GrabWarningUntil", 0)
@@ -518,6 +519,14 @@ local function onPlayer(player: Player)
 	end)
 	if player.Character then
 		task.spawn(onCharacter, player, player.Character)
+	else
+		-- `Players.CharacterAutoLoads` is disabled so fallen players stay dead on the defeat screen;
+		-- load their initial avatar explicitly on join.
+		task.spawn(function()
+			if player.Parent and not player.Character then
+				player:LoadCharacter()
+			end
+		end)
 	end
 end
 
@@ -533,6 +542,9 @@ function CombatService.start(dependencies: {
 	worldRef = dependencies.world
 	isPaused = dependencies.isPaused
 	onLethalDamage = dependencies.onLethalDamage
+	-- Disable Roblox auto-respawn so dead players never respawn mid-run or behind the defeat screen;
+	-- RunService and HubService call `player:LoadCharacter()` explicitly on retry / hub / join.
+	Players.CharacterAutoLoads = false
 	Players.RespawnTime = Config.RESPAWN_SECONDS
 	Players.PlayerAdded:Connect(onPlayer)
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -648,6 +660,7 @@ function CombatService.resetPlayerForRun(player: Player)
 	player:SetAttribute("Downed", false)
 	player:SetAttribute("ReviveProgress", 0)
 	player:SetAttribute("ReviveHelpers", 0)
+	player:SetAttribute("WipeSurrendered", false)
 	player:SetAttribute("GrabProgress", 0)
 	player:SetAttribute("GrabWarningUntil", 0)
 	player:SetAttribute("ParryWarningUntil", 0)

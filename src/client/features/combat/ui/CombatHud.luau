@@ -84,6 +84,7 @@ local ROOM_ATTRIBUTES = {
 	"BossMaxHealth",
 	"BossPhase",
 	"ServerMode",
+	"WipeReviveActive",
 }
 
 local BUFF_SPECS: { BuffSpec } = {
@@ -1275,7 +1276,7 @@ local function CombatHud(props)
 			width = urgentWidth,
 			bottomOffset = urgentOffset,
 			compact = metrics.compact,
-			downed = downed,
+			downed = downed and room.WipeReviveActive ~= true,
 			reviveProgress = reviveProgress,
 			chargingHeavy = chargingHeavy,
 			heavyCharge = heavyCharge,

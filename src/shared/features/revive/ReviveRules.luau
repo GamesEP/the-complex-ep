@@ -1,16 +1,19 @@
 --!strict
 --[[
-	Pure Co-op Downed & Ally Revive rules (`plans/gdd/systems.md`, `plans/roadmap.md HS-04 / HS-28`).
+	Pure Co-op Downed, Ally Revive & Wipe Countdown rules (`plans/gdd/systems.md`,
+	`plans/roadmap.md HS-04 / HS-28`).
 
 	No Roblox services:
-	  - Solo player (0 standing teammates) triggers immediate squad wipe.
-	  - In 2-4 player co-op, lethal damage puts the player into `Downed` while >= 1 teammate stands.
-	  - Standing within `Config.ALLY_REVIVE_RADIUS` (8 studs) channels for `Config.ALLY_REVIVE_SECONDS`
-	    (5 s) to revive at `Config.ALLY_REVIVE_HEALTH_FRACTION` (50%) HP.
+	  - Lethal damage during a run puts the player into `Downed` at 1 HP (solo or co-op).
+	  - While >= 1 teammate stands (`canAllyRevive`), teammates within `Config.ALLY_REVIVE_RADIUS`
+	    (8 studs) channel for `Config.ALLY_REVIVE_SECONDS` (5 s) to revive at
+	    `Config.ALLY_REVIVE_HEALTH_FRACTION` (50%) HP.
 	  - Normal damage on the rescuer does NOT reset the channel (`HS-04`); only leaving the radius,
 	    getting hard-stunned, grabbed, or downed interrupts and resets progress to 0.
-	  - `resolveWipe(onWipeOffer)` provides a clean extension hook for future monetization/wipe offers
-	    while going straight to `"defeat"` in Phase 2.
+	  - Once 0 teammates stand (`shouldStartWipeCountdown` / `isSquadWiped`), the squad enters the
+	    `Config.WIPE_REVIVE_SECONDS` (20 s) wipe-revive countdown. When it expires (or everyone
+	    surrenders via `allSurrendered`), `resolveWipe(onWipeOffer)` resolves to `"defeat"` (or
+	    `"revived"` once monetization is wired).
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
@@ -21,8 +24,15 @@ export type MemberStatus = {
 	standing: boolean,
 }
 
-function ReviveRules.canEnterDowned(standingOtherCount: number): boolean
+-- True when at least one other squad member is still standing and able to channel an ally revive.
+function ReviveRules.canAllyRevive(standingOtherCount: number): boolean
 	return standingOtherCount >= 1
+end
+
+-- True when going downed leaves zero standing teammates (solo or last standing in co-op),
+-- opening the wipe-revive countdown before defeat.
+function ReviveRules.shouldStartWipeCountdown(standingOtherCount: number): boolean
+	return standingOtherCount <= 0
 end
 
 function ReviveRules.inReviveRadius(rescuerPos: Vector3, downedPos: Vector3, radius: number?): boolean
@@ -85,8 +95,26 @@ function ReviveRules.isSquadWiped(members: { MemberStatus }): boolean
 	return true
 end
 
+-- Computes remaining seconds, normalized remaining fraction (`0..1`), and expiration flag for an
+-- active wipe-revive countdown (`endsAt` and `now` in matching clock units).
+function ReviveRules.wipeCountdownRemaining(
+	endsAt: number,
+	now: number,
+	duration: number?
+): (number, number, boolean)
+	local total = math.max(duration or Config.WIPE_REVIVE_SECONDS, 0.1)
+	local remaining = math.max(endsAt - now, 0)
+	local fraction = math.clamp(remaining / total, 0, 1)
+	return remaining, fraction, remaining <= 0
+end
+
+-- True when every active squad member has chosen to surrender during the wipe countdown.
+function ReviveRules.allSurrendered(surrenderedCount: number, squadCount: number): boolean
+	return squadCount > 0 and surrenderedCount >= squadCount
+end
+
 -- Extension point for future wipe-revive offer flow (`HS-04` / `HS-28`).
--- In Phase 2 (`onWipeOffer == nil`), always resolves straight to `"defeat"`.
+-- Without a paid revive handler (`onWipeOffer == nil`), resolves to `"defeat"`.
 function ReviveRules.resolveWipe(onWipeOffer: (() -> string)?): string
 	if onWipeOffer then
 		local decision = onWipeOffer()
@@ -102,10 +130,12 @@ end
 --=============================================================================
 
 function ReviveRules.selfTest()
-	-- 1. Solo instant wipe vs co-op downed transition.
-	assert(not ReviveRules.canEnterDowned(0), "solo player (0 standing teammates) cannot enter downed")
-	assert(ReviveRules.canEnterDowned(1), "2-player squad allows downed when 1 teammate stands")
-	assert(ReviveRules.canEnterDowned(3), "4-player squad allows downed when teammates stand")
+	-- 1. Solo / last standing opens wipe countdown vs co-op ally revive while teammates stand.
+	assert(not ReviveRules.canAllyRevive(0), "solo player (0 standing teammates) has no ally reviver")
+	assert(ReviveRules.shouldStartWipeCountdown(0), "solo / last standing opens wipe countdown")
+	assert(ReviveRules.canAllyRevive(1), "2-player squad allows ally revive when 1 teammate stands")
+	assert(not ReviveRules.shouldStartWipeCountdown(1), "2-player squad does not open wipe countdown while 1 stands")
+	assert(ReviveRules.canAllyRevive(3), "4-player squad allows ally revive when teammates stand")
 
 	-- 2. Rescuer proximity & interruption rules (stun/grab/downed/distance interrupt; normal damage does not).
 	local downedPos = Vector3.new(10, 0, 10)
@@ -132,10 +162,19 @@ function ReviveRules.selfTest()
 	assert(ReviveRules.reviveHealth(100) == 50, "restores 50% of 100 HP")
 	assert(ReviveRules.reviveHealth(140) == 70, "restores 50% of 140 HP")
 
-	-- 5. Simultaneous all-downed wipe detection & extension hook.
+	-- 5. Wipe countdown remaining, unanimous surrender, and squad wipe detection.
+	local remMid, fracMid, expMid = ReviveRules.wipeCountdownRemaining(120, 110, 20)
+	assert(math.abs(remMid - 10) < 1e-5 and math.abs(fracMid - 0.5) < 1e-5 and not expMid, "halfway through 20s wipe countdown")
+	local remEnd, fracEnd, expEnd = ReviveRules.wipeCountdownRemaining(120, 121, 20)
+	assert(remEnd == 0 and fracEnd == 0 and expEnd, "expired wipe countdown clamps cleanly to 0")
+	assert(not ReviveRules.allSurrendered(0, 1), "solo has not surrendered at 0/1")
+	assert(ReviveRules.allSurrendered(1, 1), "solo surrenders immediately at 1/1")
+	assert(not ReviveRules.allSurrendered(1, 2), "co-op requires unanimous surrender")
+	assert(ReviveRules.allSurrendered(2, 2), "co-op surrenders when all members agree")
+
 	assert(not ReviveRules.isSquadWiped({ { standing = true }, { standing = false } }), "not wiped while 1 stands")
 	assert(ReviveRules.isSquadWiped({ { standing = false }, { standing = false } }), "wiped when all members are downed")
-	assert(ReviveRules.resolveWipe(nil) == "defeat", "default wipe hook goes straight to defeat in Phase 2")
+	assert(ReviveRules.resolveWipe(nil) == "defeat", "default wipe hook resolves to defeat")
 	assert(ReviveRules.resolveWipe(function()
 		return "revived"
 	end) == "revived", "custom wipe offer hook can override decision")

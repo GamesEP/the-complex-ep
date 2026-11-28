@@ -739,6 +739,30 @@ function CombatAnim.jumpPose(verticalSpeed: number): Pose
 	}
 end
 
+-- Continuous collapsed-kneeling pose while a player is `Downed` (waiting for ally revive or during
+-- the wipe-revive countdown). Once `Humanoid.Health <= 0`, `PlayerAnimator` stops applying poses
+-- so Roblox's full death animation / joint break plays unimpeded.
+function CombatAnim.downedPose(clock: number): Pose
+	local breath = math.sin(clock * 2.8)
+	return {
+		active = true,
+		weight = 1,
+		joints = {
+			Root = CFrame.new(0, -1.65 + breath * 0.03, 0.25) * CFrame.Angles(-0.32 + breath * 0.03, 0, 0.08),
+			Waist = CFrame.Angles(-0.42 + breath * 0.04, 0, -0.06),
+			Neck = CFrame.Angles(-0.48 + breath * 0.03, 0.12, 0),
+			RightShoulder = CFrame.Angles(0.65, 0.15, 0.35),
+			RightElbow = CFrame.Angles(0.55, 0, 0),
+			LeftShoulder = CFrame.Angles(0.75, -0.18, -0.4),
+			LeftElbow = CFrame.Angles(0.6, 0, 0),
+			RightHip = CFrame.Angles(1.35, 0, 0.14),
+			RightKnee = CFrame.Angles(-2.05, 0, 0),
+			LeftHip = CFrame.Angles(0.45, 0, -0.14),
+			LeftKnee = CFrame.Angles(-1.85, 0, 0),
+		},
+	}
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
@@ -818,6 +842,10 @@ function CombatAnim.selfTest()
 	local stgA = CombatAnim.staggerPose(0)
 	local stgB = CombatAnim.staggerPose(0.2)
 	assert(stgA.active and stgA.joints.Root ~= stgB.joints.Root, "stagger pose sways body while stunned")
+	local dwnA = CombatAnim.downedPose(0)
+	local dwnB = CombatAnim.downedPose(0.5)
+	assert(dwnA.active and dwnA.joints.Root.Position.Y < -1.0, "downed pose drops character low to the ground")
+	assert(dwnA.joints.Root ~= dwnB.joints.Root, "downed pose breathes subtly over time")
 	local pry = CombatAnim.evaluate("parry", nil, Config.ANIMATIONS.parry.duration * 0.4)
 	assert(pry.active and pry.joints.RightShoulder ~= nil, "parry animates deflect sweep")
 	local chg0 = CombatAnim.chargePose(0)

@@ -34,6 +34,8 @@ local onHubStartRequest: ((Player) -> ())? = nil
 local onReturnHubRequest: ((Player) -> ())? = nil
 local getTeleportDifficulty: ((Player) -> string?)? = nil
 local isAnyoneStandingFn: (() -> boolean)? = nil
+local isWipeOfferActiveFn: (() -> boolean)? = nil
+local onPlayerDiedFn: ((Player) -> ())? = nil
 local resetReviveAll: (() -> ())? = nil
 local reviveDownedAll: (() -> ())? = nil
 
@@ -182,20 +184,29 @@ local function repositionPlayersToSpawn(fullHeal: boolean)
 	local spawnCF = getArenaPivot() * Config.SPAWN_OFFSET
 	local players = Players:GetPlayers()
 	for idx, player in ipairs(players) do
+		local offset = Vector3.new(((idx - 1) % 2 - 0.5) * 4, 0, math.floor((idx - 1) / 2) * 4)
+		if #players == 1 then
+			offset = Vector3.zero
+		end
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
 			if fullHeal then
 				task.spawn(function()
+					if not player.Parent then
+						return
+					end
 					player:LoadCharacter()
+					local freshChar = player.Character
+					local freshRoot = freshChar and freshChar:FindFirstChild("HumanoidRootPart")
+					if freshRoot and freshRoot:IsA("BasePart") then
+						freshRoot.AssemblyLinearVelocity = Vector3.zero
+						freshRoot.CFrame = spawnCF * CFrame.new(offset)
+					end
 				end)
 			end
 		else
-			local offset = Vector3.new(((idx - 1) % 2 - 0.5) * 4, 0, math.floor((idx - 1) / 2) * 4)
-			if #players == 1 then
-				offset = Vector3.zero
-			end
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.CFrame = spawnCF * CFrame.new(offset)
 			if fullHeal and combatService and combatService.resetPlayerForRun then
@@ -292,6 +303,9 @@ end
 
 function RunService.isPaused(): boolean
 	if isHubMode and isHubMode() then
+		return true
+	end
+	if isWipeOfferActiveFn and isWipeOfferActiveFn() then
 		return true
 	end
 	return flow.status == "preparing" or flow.status == "victory" or flow.status == "defeat"
@@ -576,6 +590,8 @@ function RunService.debugForceState(status: "preparing" | "victory" | "defeat"):
 	if status == "victory" and upgradeService then
 		upgradeService.autoResolveAll()
 		Remotes.CombatSfx:FireAllClients("bossOhVictory", Vector3.new(0, 4, 0))
+	elseif status == "preparing" then
+		repositionPlayersToSpawn(true)
 	end
 	syncWorldAttributes()
 	return true, `RunState -> {status}`
@@ -616,8 +632,33 @@ end
 local function watchCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
-		if (flow.status == "fighting" or flow.status == "transition") and not anyoneAlive() then
-			RunService.triggerWipe()
+		local player = Players:GetPlayerFromCharacter(character)
+		-- Auto-respawn is disabled (`Players.CharacterAutoLoads = false`) so fallen players stay
+		-- dead on the defeat screen; only respawn manually if someone dies in Hub or `preparing`.
+		if (isHubMode and isHubMode()) or flow.status == "preparing" then
+			if player then
+				task.delay(Config.RESPAWN_SECONDS, function()
+					if not player.Parent then
+						return
+					end
+					if not ((isHubMode and isHubMode()) or flow.status == "preparing") then
+						return
+					end
+					local curChar = player.Character
+					local curHum = curChar and curChar:FindFirstChildOfClass("Humanoid")
+					if not curChar or not curHum or curHum.Health <= 0 then
+						player:LoadCharacter()
+					end
+				end)
+			end
+			return
+		end
+		if flow.status == "fighting" or flow.status == "transition" then
+			if player and onPlayerDiedFn then
+				onPlayerDiedFn(player)
+			elseif not anyoneAlive() then
+				RunService.triggerWipe()
+			end
 		end
 	end)
 end
@@ -657,6 +698,8 @@ function RunService.start(dependencies: {
 	onReturnHubRequest: ((Player) -> ())?,
 	getTeleportDifficulty: ((Player) -> string?)?,
 	isAnyoneStanding: (() -> boolean)?,
+	isWipeOfferActive: (() -> boolean)?,
+	onPlayerDied: ((Player) -> ())?,
 	resetReviveAll: (() -> ())?,
 	reviveDownedAll: (() -> ())?,
 })
@@ -673,6 +716,8 @@ function RunService.start(dependencies: {
 	onReturnHubRequest = dependencies.onReturnHubRequest
 	getTeleportDifficulty = dependencies.getTeleportDifficulty
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
+	isWipeOfferActiveFn = dependencies.isWipeOfferActive
+	onPlayerDiedFn = dependencies.onPlayerDied
 	resetReviveAll = dependencies.resetReviveAll
 	reviveDownedAll = dependencies.reviveDownedAll
 

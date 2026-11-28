@@ -49,7 +49,19 @@ function HubService.enterHub()
 		pivot = worldBuilder.swapHub(world, Config.HUB_MODEL)
 	end
 	for _, player in ipairs(Players:GetPlayers()) do
-		placeAtHubSpawn(player, pivot)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not character or not humanoid or humanoid.Health <= 0 then
+			-- Auto-respawn is disabled during runs, so players returning to the Hub from the
+			-- defeat screen need an explicit `LoadCharacter()` (repositioned by `CharacterAdded`).
+			task.spawn(function()
+				if player.Parent then
+					player:LoadCharacter()
+				end
+			end)
+		else
+			placeAtHubSpawn(player, pivot)
+		end
 	end
 end
 

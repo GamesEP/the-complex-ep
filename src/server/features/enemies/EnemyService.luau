@@ -378,13 +378,15 @@ local function burst(position: Vector3, radius: number, color: Color3, verticalR
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.Material = Enum.Material.Neon
+	part.CastShadow = false
+	part.Material = Enum.Material.ForceField
 	part.Color = color
+	part.Transparency = 0.18
 	part.Size = Vector3.one * 2
 	part.Position = position
 	part.Parent = folder
 	local targetSize = Vector3.new(radius * 2, heightRadius * 2, radius * 2)
-	TweenService:Create(part, TweenInfo.new(0.3), { Size = targetSize, Transparency = 1 }):Play()
+	TweenService:Create(part, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = targetSize, Transparency = 1 }):Play()
 	task.delay(0.35, function()
 		part:Destroy()
 	end)
@@ -516,20 +518,23 @@ local function createDroppedAxe(pos: Vector3): Model
 	local safeXZ = clampEnemyPos(pos, 1.8)
 	local base = Vector3.new(safeXZ.X, 0, safeXZ.Z)
 
-	-- Glowing pickup ring on the floor so players & the unarmed enemy clearly spot the dropped axe.
+	-- Soft glowing pickup field on the floor so players & the unarmed enemy spot the dropped axe.
 	local ring = Instance.new("Part")
 	ring.Name = "PickupRing"
-	ring.Shape = Enum.PartType.Cylinder
+	ring.Shape = Enum.PartType.Block
 	ring.Anchored = true
 	ring.CanCollide = false
 	ring.CanQuery = false
 	ring.CanTouch = false
 	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(255, 130, 45)
-	ring.Transparency = 0.45
-	ring.Size = Vector3.new(0.16, 4.4, 4.4)
-	ring.CFrame = CFrame.new(base.X, 0.1, base.Z) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Material = Enum.Material.ForceField
+	ring.Color = Color3.fromRGB(255, 145, 55)
+	ring.Transparency = 0.35
+	ring.Size = Vector3.new(4.4, 0.22, 4.4)
+	ring.CFrame = CFrame.new(base.X, 0.12, base.Z)
+	local ringMesh = Instance.new("SpecialMesh")
+	ringMesh.MeshType = Enum.MeshType.Sphere
+	ringMesh.Parent = ring
 	ring.Parent = m
 
 	-- Clone the real `.rbxmx` battle-axe embedded blade-first diagonally into the arena floor.
@@ -680,8 +685,11 @@ local function fire(enemy: Enemy, target: BasePart)
 		if isTracer then
 			part.Shape = Enum.PartType.Block
 			part.Color = if isShotgun then Color3.fromRGB(115, 235, 255) else Color3.fromRGB(255, 205, 65)
-			part.Size = if isShotgun then Vector3.new(0.32, 0.32, 4.4) else Vector3.new(0.28, 0.28, 3.8)
+			part.Size = if isShotgun then Vector3.new(0.42, 0.42, 4.4) else Vector3.new(0.36, 0.36, 3.8)
 			part.CFrame = CFrame.lookAt(spawnPos, spawnPos + dir)
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = part
 		else
 			part.Shape = Enum.PartType.Ball
 			part.Color = enemy.spec.color
@@ -762,30 +770,35 @@ function destroyHazardZone(zone: HazardZone)
 end
 
 local function spawnShockRing(origin: Vector3, maxRadius: number, duration: number, height: number, damage: number, color: Color3, t: number)
+	local dur = math.max(duration, 0.2)
 	local part = Instance.new("Part")
 	part.Name = "BossShockRing"
-	part.Shape = Enum.PartType.Cylinder
+	part.Shape = Enum.PartType.Block
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Material = Enum.Material.Neon
+	part.Material = Enum.Material.ForceField
 	part.Color = color
-	part.Transparency = 0.22
-	part.Size = Vector3.new(0.45, 4, 4)
-	part.CFrame = CFrame.new(origin.X, 0.35, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
+	part.Transparency = 0.62
+	part.Size = Vector3.new(4, 0.32, 4)
+	part.CFrame = CFrame.new(origin.X, 0.28, origin.Z)
+	local ringMesh = Instance.new("SpecialMesh")
+	ringMesh.MeshType = Enum.MeshType.Sphere
+	ringMesh.Parent = part
 	part.Parent = folder
 	table.insert(shockRings, {
 		origin = Vector3.new(origin.X, 0, origin.Z),
 		startedAt = t,
-		duration = math.max(duration, 0.2),
+		duration = dur,
 		maxRadius = maxRadius,
 		height = height,
 		damage = damage,
 		hit = {},
 		part = part,
 	})
+	Remotes.EnemyAnim:FireAllClients("bossShockRing", origin, maxRadius, dur, color)
 	Remotes.CombatSfx:FireAllClients("enemyAreaDetonate", origin)
 end
 
@@ -801,8 +814,8 @@ local function stepShockRings(list: { { player: Player, root: BasePart } }, t: n
 		else
 			local curRadius = 2 + (ring.maxRadius - 2) * u
 			local diam = curRadius * 2
-			ring.part.Size = Vector3.new(0.42, diam, diam)
-			ring.part.Transparency = 0.22 + 0.72 * (u * u)
+			ring.part.Size = Vector3.new(diam, 0.28, diam)
+			ring.part.Transparency = 0.62 + 0.36 * (u * u)
 			local innerR = math.max(curRadius - 2.6, 0)
 			local outerR = curRadius + 2.6
 			for _, candidate in ipairs(list) do
@@ -852,17 +865,20 @@ local function launchAreaHazard(
 	local diam = radius * 2
 	local outer = Instance.new("Part")
 	outer.Name = "AreaHazardOuter"
-	outer.Shape = Enum.PartType.Cylinder
+	outer.Shape = Enum.PartType.Block
 	outer.Anchored = true
 	outer.CanCollide = false
 	outer.CanQuery = false
 	outer.CanTouch = false
 	outer.CastShadow = false
-	outer.Material = Enum.Material.Neon
+	outer.Material = Enum.Material.ForceField
 	outer.Color = Color3.fromRGB(255, 165, 45)
-	outer.Transparency = 0.68
-	outer.Size = Vector3.new(0.14, diam, diam)
-	outer.CFrame = CFrame.new(landPos.X, 0.14, landPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+	outer.Transparency = 0.56
+	outer.Size = Vector3.new(diam, 0.22, diam)
+	outer.CFrame = CFrame.new(landPos.X, 0.14, landPos.Z)
+	local outerMesh = Instance.new("SpecialMesh")
+	outerMesh.MeshType = Enum.MeshType.Sphere
+	outerMesh.Parent = outer
 	outer:SetAttribute("HazardZone", true)
 	outer:SetAttribute("HazardRadius", radius)
 	outer:SetAttribute("HazardActive", false)
@@ -871,17 +887,20 @@ local function launchAreaHazard(
 
 	local inner = Instance.new("Part")
 	inner.Name = "AreaHazardInner"
-	inner.Shape = Enum.PartType.Cylinder
+	inner.Shape = Enum.PartType.Block
 	inner.Anchored = true
 	inner.CanCollide = false
 	inner.CanQuery = false
 	inner.CanTouch = false
 	inner.CastShadow = false
-	inner.Material = Enum.Material.Neon
+	inner.Material = Enum.Material.ForceField
 	inner.Color = Color3.fromRGB(165, 255, 70)
-	inner.Transparency = 0.58
-	inner.Size = Vector3.new(0.2, 2.0, 2.0)
-	inner.CFrame = CFrame.new(landPos.X, 0.2, landPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+	inner.Transparency = 0.48
+	inner.Size = Vector3.new(2.0, 0.26, 2.0)
+	inner.CFrame = CFrame.new(landPos.X, 0.2, landPos.Z)
+	local innerMesh = Instance.new("SpecialMesh")
+	innerMesh.MeshType = Enum.MeshType.Sphere
+	innerMesh.Parent = inner
 	inner.Parent = folder
 
 	local shellOrigin = enemy.body.Position + Vector3.new(0, 2.2, 0)
@@ -949,9 +968,9 @@ local function stepHazardZones(list: { { player: Player, root: BasePart } }, t: 
 			local u = math.clamp((t - zone.launchedAt) / math.max(zone.telegraphDuration, 0.05), 0, 1)
 			local diam = zone.radius * 2
 			local fillDiam = math.max(diam * u, 1.8)
-			zone.partInner.Size = Vector3.new(0.2, fillDiam, fillDiam)
-			zone.partInner.Transparency = 0.66 - 0.34 * u
-			zone.partOuter.Transparency = 0.72 - 0.16 * math.abs(math.sin(t * 20))
+			zone.partInner.Size = Vector3.new(fillDiam, 0.26, fillDiam)
+			zone.partInner.Transparency = 0.56 - 0.34 * u
+			zone.partOuter.Transparency = 0.58 - 0.16 * math.abs(math.sin(t * 20))
 			if zone.partShell and zone.partShell.Parent then
 				local arcHeight = 22
 				local sx = zone.shellOrigin.X + (zone.position.X - zone.shellOrigin.X) * u
@@ -965,15 +984,16 @@ local function stepHazardZones(list: { { player: Player, root: BasePart } }, t: 
 					zone.partShell:Destroy()
 					zone.partShell = nil
 				end
-				-- Dark toxic sludge base + subtle inner slick; client EnemyAnimator adds swirling
-				-- surface ripples, rising/popping acid bubbles, and toxic mist over `HazardActive`.
+				-- Soft organic toxic sludge ellipsoid + translucent ForceField inner slick; client
+				-- EnemyAnimator layers smooth swirling currents, undulating rim, bubbles, and mist.
 				zone.partOuter.Material = Enum.Material.SmoothPlastic
 				zone.partOuter.Color = Color3.fromRGB(34, 96, 26)
-				zone.partOuter.Transparency = 0.22
+				zone.partOuter.Transparency = 0.28
 				zone.partOuter:SetAttribute("HazardActive", true)
+				zone.partInner.Material = Enum.Material.ForceField
 				zone.partInner.Color = Color3.fromRGB(120, 240, 52)
-				zone.partInner.Size = Vector3.new(0.2, diam * 0.88, diam * 0.88)
-				zone.partInner.Transparency = 0.66
+				zone.partInner.Size = Vector3.new(diam * 0.88, 0.26, diam * 0.88)
+				zone.partInner.Transparency = 0.56
 				Remotes.EnemyAnim:FireAllClients("toxicSplash", zone.position, zone.radius)
 				Remotes.CombatSfx:FireAllClients("enemyAreaDetonate", zone.position)
 				for _, target in ipairs(list) do
@@ -988,9 +1008,9 @@ local function stepHazardZones(list: { { player: Player, root: BasePart } }, t: 
 			local fade = if remain < 0.5 then 1 - remain / 0.5 else 0
 			local pulse = 0.84 + 0.08 * math.sin(t * 7.5)
 			local diam = zone.radius * 2
-			zone.partInner.Size = Vector3.new(0.2, diam * pulse, diam * pulse)
-			zone.partOuter.Transparency = 0.22 + 0.78 * fade
-			zone.partInner.Transparency = 0.66 + 0.34 * fade
+			zone.partInner.Size = Vector3.new(diam * pulse, 0.26, diam * pulse)
+			zone.partOuter.Transparency = 0.28 + 0.72 * fade
+			zone.partInner.Transparency = 0.56 + 0.44 * fade
 			zone.partOuter:SetAttribute("HazardFade", fade)
 			if t >= zone.nextTickAt then
 				zone.nextTickAt = t + zone.tickEvery
@@ -1373,6 +1393,12 @@ local function stepEnemy(
 			position = snapPos
 
 			local strikeDamage = enemy.spec.phantomStepDamage or enemy.spec.damage
+			local slashDir = Vector3.new(lookAtPlayer.X - snapPos.X, 0, lookAtPlayer.Z - snapPos.Z)
+			Remotes.EnemyAnim:FireAllClients(
+				"phantomSlash",
+				snapPos,
+				if slashDir.Magnitude > 1e-3 then slashDir.Unit else Vector3.new(0, 0, -1)
+			)
 			local _, outcome = hurt(target.player, strikeDamage, {
 				canDodge = false,
 				canBlock = false,
@@ -1713,8 +1739,11 @@ local function stepEnemy(
 			blade.CanTouch = false
 			blade.Material = Enum.Material.Neon
 			blade.Color = if b % 2 == 0 then Color3.fromRGB(70, 242, 255) else Color3.fromRGB(224, 78, 255)
-			blade.Size = Vector3.new(2.2, 0.32, 3.6)
+			blade.Size = Vector3.new(2.4, 0.36, 3.8)
 			blade.CFrame = CFrame.lookAt(spawnPos, spawnPos + dir)
+			local bladeMesh = Instance.new("SpecialMesh")
+			bladeMesh.MeshType = Enum.MeshType.Sphere
+			bladeMesh.Parent = blade
 			blade.Parent = folder
 			table.insert(projectiles, {
 				part = blade,
@@ -1754,31 +1783,49 @@ local function stepEnemy(
 		local coreR = enemy.spec.gonGravityCoreRadius or 12
 		local ring = Instance.new("Part")
 		ring.Name = "GonGravityWell"
-		ring.Shape = Enum.PartType.Cylinder
+		ring.Shape = Enum.PartType.Block
 		ring.Anchored = true
 		ring.CanCollide = false
 		ring.CanQuery = false
 		ring.CanTouch = false
-		ring.Material = Enum.Material.Neon
+		ring.CastShadow = false
+		ring.Material = Enum.Material.ForceField
 		ring.Color = Color3.fromRGB(68, 255, 145)
-		ring.Transparency = 0.68
-		ring.Size = Vector3.new(0.22, pullR * 2, pullR * 2)
-		ring.CFrame = CFrame.new(gPos.X, 0.18, gPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Transparency = 0.55
+		ring.Size = Vector3.new(pullR * 2, 0.32, pullR * 2)
+		ring.CFrame = CFrame.new(gPos.X, 0.18, gPos.Z)
+		local wellMesh = Instance.new("SpecialMesh")
+		wellMesh.MeshType = Enum.MeshType.Sphere
+		wellMesh.Parent = ring
 		ring.Parent = folder
 		enemy.gonGravityRing = ring
 
 		local core = Instance.new("Part")
 		core.Name = "GonGravityCore"
-		core.Shape = Enum.PartType.Cylinder
+		core.Shape = Enum.PartType.Block
 		core.Anchored = true
 		core.CanCollide = false
 		core.CanQuery = false
 		core.CanTouch = false
-		core.Material = Enum.Material.Neon
+		core.CastShadow = false
+		core.Material = Enum.Material.ForceField
 		core.Color = Color3.fromRGB(230, 255, 95)
-		core.Transparency = 0.45
-		core.Size = Vector3.new(0.28, coreR * 2, coreR * 2)
-		core.CFrame = CFrame.new(gPos.X, 0.24, gPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+		core.Transparency = 0.34
+		core.Size = Vector3.new(coreR * 2, 0.38, coreR * 2)
+		core.CFrame = CFrame.new(gPos.X, 0.24, gPos.Z)
+		local coreMesh = Instance.new("SpecialMesh")
+		coreMesh.MeshType = Enum.MeshType.Sphere
+		coreMesh.Parent = core
+		local vortex = Instance.new("ParticleEmitter")
+		vortex.Color = ColorSequence.new(Color3.fromRGB(220, 255, 115), Color3.fromRGB(68, 255, 145))
+		vortex.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0.1) })
+		vortex.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+		vortex.Lifetime = NumberRange.new(0.45, 0.85)
+		vortex.Speed = NumberRange.new(3, 7)
+		vortex.Rate = 28
+		vortex.SpreadAngle = Vector2.new(35, 35)
+		vortex.LightEmission = 0.85
+		vortex.Parent = core
 		core.Parent = folder
 		enemy.gonGravityCore = core
 	elseif intent.action == "gonGravityEnd" then

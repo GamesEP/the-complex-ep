@@ -70,6 +70,9 @@ type Rig = {
 	boltSeeds: { { angle: number, distFrac: number, jitter1: Vector3, jitter2: Vector3, colorIdx: number } },
 	bossSweepBeam: Part?,
 	bossDashLine: Part?,
+	phantomBodyTrail: Trail?,
+	phantomBladeTrail: Trail?,
+	phantomTrailAttachments: { Attachment }?,
 	lastAfterimageAt: number,
 	afterimageIndex: number,
 }
@@ -220,7 +223,8 @@ local function makeVfxPart(
 	color: Color3,
 	material: Enum.Material?,
 	shape: Enum.PartType?,
-	transparency: number?
+	transparency: number?,
+	smooth: boolean?
 ): Part
 	local p = Instance.new("Part")
 	p.Name = name
@@ -234,9 +238,53 @@ local function makeVfxPart(
 	p.Transparency = transparency or 0
 	if shape then
 		p.Shape = shape
+	elseif smooth ~= false then
+		-- Smooth tapered ellipsoid mesh eliminates sharp 90-degree boxy edges on ribbons,
+		-- lightning bolts, shockwave rims, sparks, and slash arcs.
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
 	end
 	p.Parent = getCorpseFolder()
 	return p
+end
+
+-- Spawns a silky, hollow expanding 3D ring built from overlapping smooth tapered ellipsoids
+-- (zero flat solid neon pancake cylinders).
+local function spawnSmoothShockRing(
+	origin: Vector3,
+	startRadius: number,
+	endRadius: number,
+	duration: number,
+	color: Color3,
+	thickness: number?,
+	segCount: number?
+)
+	local count = segCount or 14
+	local thick = thickness or 0.58
+	local startR = math.max(startRadius, 1.0)
+	local endR = math.max(endRadius, startR + 1.0)
+	local startChord = (2 * math.pi * startR) / count * 1.42
+	local endChord = (2 * math.pi * endR) / count * 1.42
+	local base = Vector3.new(origin.X, math.max(origin.Y, 0.28), origin.Z)
+
+	for i = 1, count do
+		local angle = (i / count) * math.pi * 2
+		local cosA, sinA = math.cos(angle), math.sin(angle)
+		local dir = Vector3.new(cosA, 0, sinA)
+		local tangent = Vector3.new(-sinA, 0, cosA)
+		local pStart = base + dir * startR
+		local pEnd = base + dir * endR
+		local seg = makeVfxPart("SmoothShockRim", color, Enum.Material.Neon, nil, 0.14)
+		seg.Size = Vector3.new(thick, thick * 0.62, startChord)
+		seg.CFrame = CFrame.lookAt(pStart, pStart + tangent)
+		TweenService:Create(seg, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(thick * 0.45, thick * 0.36, endChord),
+			CFrame = CFrame.lookAt(pEnd, pEnd + tangent),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(seg, duration + 0.06)
+	end
 end
 
 local function positionSegment(part: Part, p0: Vector3, p1: Vector3, thickness: number)
@@ -286,10 +334,10 @@ local function attachToxicPool(source: BasePart)
 		return
 	end
 	local radAttr = source:GetAttribute("HazardRadius")
-	local radius = if type(radAttr) == "number" and radAttr > 0 then radAttr else (source.Size.Y * 0.5)
+	local radius = if type(radAttr) == "number" and radAttr > 0 then radAttr else (source.Size.X * 0.5)
 	local center = Vector3.new(source.Position.X, 0.25, source.Position.Z)
 
-	local anchor = makeVfxPart("ToxicPoolVaporAnchor", Color3.fromRGB(115, 255, 65), Enum.Material.SmoothPlastic, nil, 1)
+	local anchor = makeVfxPart("ToxicPoolVaporAnchor", Color3.fromRGB(115, 255, 65), Enum.Material.SmoothPlastic, nil, 1, false)
 	anchor.Size = Vector3.new(radius * 1.45, 0.2, radius * 1.45)
 	anchor.CFrame = CFrame.new(center)
 
@@ -364,19 +412,20 @@ end
 local function spawnToxicSplash(origin: Vector3, radius: number)
 	local base = Vector3.new(origin.X, 0.35, origin.Z)
 	-- Expanding hollow toxic splash rim (10 arc segments).
-	local segCount = 10
-	local arcLen = (2 * math.pi * radius) / segCount * 0.82
+	local segCount = 12
+	local arcLen = (2 * math.pi * radius) / segCount * 1.34
 	for i = 1, segCount do
 		local angle = (i / segCount) * math.pi * 2
 		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 		local seg = makeVfxPart("ToxicSplashRim", Color3.fromRGB(165, 255, 65), Enum.Material.Neon, nil, 0.15)
 		local startPos = base + dir * 1.5
 		local endPos = base + dir * (radius * 1.02)
-		seg.Size = Vector3.new(1.4, 0.35, 0.75)
-		seg.CFrame = CFrame.lookAt(startPos, startPos + dir)
+		seg.Size = Vector3.new(0.72, 0.34, 1.45)
+		seg.CFrame = CFrame.lookAt(startPos, startPos + tangent)
 		TweenService:Create(seg, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = Vector3.new(arcLen, 0.14, 0.45),
-			CFrame = CFrame.lookAt(endPos, endPos + dir),
+			Size = Vector3.new(0.42, 0.14, arcLen),
+			CFrame = CFrame.lookAt(endPos, endPos + tangent),
 			Transparency = 1,
 		}):Play()
 		Debris:AddItem(seg, 0.38)
@@ -490,20 +539,21 @@ local function spawnExplosion(origin: Vector3, blastRadius: number, accentColor:
 		Debris:AddItem(smoke, dur + 0.08)
 	end
 
-	-- 4. Hollow segmented ground shockwave ring racing across the floor to blastRadius.
-	local segCount = 12
-	local segWidth = (2 * math.pi * blastRadius) / segCount * 0.86
+	-- 4. Hollow smooth segmented ground shockwave ring racing across the floor to blastRadius.
+	local segCount = 14
+	local segWidth = (2 * math.pi * blastRadius) / segCount * 1.38
 	for i = 1, segCount do
 		local angle = (i / segCount) * math.pi * 2
 		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
 		local startPos = floorBase + dir * 1.4
 		local endPos = floorBase + dir * blastRadius
 		local rim = makeVfxPart("ExploderShockRim", Color3.fromRGB(255, 195, 72), Enum.Material.Neon, nil, 0.1)
-		rim.Size = Vector3.new(1.5, 0.55, 0.9)
-		rim.CFrame = CFrame.lookAt(startPos, startPos + dir)
+		rim.Size = Vector3.new(0.85, 0.48, 1.55)
+		rim.CFrame = CFrame.lookAt(startPos, startPos + tangent)
 		TweenService:Create(rim, TweenInfo.new(0.34, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = Vector3.new(segWidth, 0.14, 0.55),
-			CFrame = CFrame.lookAt(endPos, endPos + dir),
+			Size = Vector3.new(0.48, 0.16, segWidth),
+			CFrame = CFrame.lookAt(endPos, endPos + tangent),
 			Color = Color3.fromRGB(255, 72, 28),
 			Transparency = 1,
 		}):Play()
@@ -537,7 +587,7 @@ local function spawnExplosion(origin: Vector3, blastRadius: number, accentColor:
 	end
 
 	-- 6. One-shot rising glowing ember & ash burst.
-	local emitterHost = makeVfxPart("ExploderEmberHost", hotColor, Enum.Material.SmoothPlastic, nil, 1)
+	local emitterHost = makeVfxPart("ExploderEmberHost", hotColor, Enum.Material.SmoothPlastic, nil, 1, false)
 	emitterHost.Size = Vector3.new(2, 1, 2)
 	emitterHost.Position = center
 	local embers = Instance.new("ParticleEmitter")
@@ -563,6 +613,174 @@ local function spawnExplosion(origin: Vector3, blastRadius: number, accentColor:
 	embers.Parent = emitterHost
 	embers:Emit(22)
 	Debris:AddItem(emitterHost, 1.1)
+end
+
+local function ensurePhantomTrails(rig: Rig)
+	if rig.phantomBodyTrail and rig.phantomBodyTrail.Parent then
+		return
+	end
+	local attachments: { Attachment } = {}
+
+	-- 1. Continuous speed ribbon behind the body tracing every Paso Fantasma zigzag hop.
+	local a0 = Instance.new("Attachment")
+	a0.Name = "PhantomBodyTrailTop"
+	a0.Position = Vector3.new(0, 1.45, 0)
+	a0.Parent = rig.body
+	local a1 = Instance.new("Attachment")
+	a1.Name = "PhantomBodyTrailBot"
+	a1.Position = Vector3.new(0, -0.85, 0)
+	a1.Parent = rig.body
+	table.insert(attachments, a0)
+	table.insert(attachments, a1)
+
+	local bodyTrail = Instance.new("Trail")
+	bodyTrail.Name = "PhantomBodyRibbon"
+	bodyTrail.Attachment0 = a0
+	bodyTrail.Attachment1 = a1
+	bodyTrail.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 252, 255)),
+		ColorSequenceKeypoint.new(0.28, Color3.fromRGB(65, 240, 255)),
+		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(185, 78, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 25, 145)),
+	})
+	bodyTrail.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.08),
+		NumberSequenceKeypoint.new(0.45, 0.34),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	bodyTrail.WidthScale = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.65),
+		NumberSequenceKeypoint.new(1, 0.05),
+	})
+	bodyTrail.Lifetime = 0.36
+	bodyTrail.MinLength = 0.08
+	bodyTrail.LightEmission = 0.92
+	bodyTrail.FaceCamera = false
+	bodyTrail.Enabled = false
+	bodyTrail.Parent = rig.body
+	rig.phantomBodyTrail = bodyTrail
+
+	-- 2. Razor-sharp sword-blade ribbon attached along the single sword (`BladeBody` -> `BladeTip`).
+	local bladeBody = rig.model:FindFirstChild("BladeBody")
+	local bladeTip = rig.model:FindFirstChild("BladeTip")
+	if bladeBody and bladeBody:IsA("BasePart") then
+		local b0 = Instance.new("Attachment")
+		b0.Name = "PhantomBladeTrailHilt"
+		b0.Position = Vector3.new(0, 0, 0.65)
+		b0.Parent = bladeBody
+		local b1 = Instance.new("Attachment")
+		b1.Name = "PhantomBladeTrailTip"
+		if bladeTip and bladeTip:IsA("BasePart") then
+			b1.Position = Vector3.new(0, 0, -0.35)
+			b1.Parent = bladeTip
+		else
+			b1.Position = Vector3.new(0, 0, -1.6)
+			b1.Parent = bladeBody
+		end
+		table.insert(attachments, b0)
+		table.insert(attachments, b1)
+
+		local bladeTrail = Instance.new("Trail")
+		bladeTrail.Name = "PhantomBladeRibbon"
+		bladeTrail.Attachment0 = b0
+		bladeTrail.Attachment1 = b1
+		bladeTrail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(75, 245, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 65, 255)),
+		})
+		bladeTrail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.02),
+			NumberSequenceKeypoint.new(0.55, 0.38),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		bladeTrail.Lifetime = 0.28
+		bladeTrail.MinLength = 0.05
+		bladeTrail.LightEmission = 1
+		bladeTrail.Enabled = false
+		bladeTrail.Parent = bladeBody
+		rig.phantomBladeTrail = bladeTrail
+	end
+
+	rig.phantomTrailAttachments = attachments
+end
+
+-- Dramatic curved cyan-white crescent slash arc spawned when Paso Fantasma executes its
+-- hyper-speed ambush finisher cut.
+local function spawnPhantomSlash(origin: Vector3, facing: Vector3)
+	local dir = Vector3.new(facing.X, 0, facing.Z)
+	if dir.Magnitude < 1e-3 then
+		dir = Vector3.new(0, 0, -1)
+	else
+		dir = dir.Unit
+	end
+	local baseAngle = math.atan2(dir.Z, dir.X)
+	local center = Vector3.new(origin.X, math.max(origin.Y, 2.2), origin.Z)
+	local segCount = 8
+	local totalArc = math.rad(152)
+	local startRadius = 4.6
+	local endRadius = 6.4
+
+	for i = 1, segCount do
+		local frac0 = (i - 1) / segCount
+		local frac1 = i / segCount
+		local midFrac = (frac0 + frac1) * 0.5
+		local a0 = baseAngle - totalArc * 0.5 + frac0 * totalArc
+		local a1 = baseAngle - totalArc * 0.5 + frac1 * totalArc
+
+		local taper = math.sin(midFrac * math.pi)
+		local yTilt = (midFrac - 0.5) * 1.35
+		local p0 = center + Vector3.new(math.cos(a0) * startRadius, yTilt, math.sin(a0) * startRadius)
+		local p1 = center + Vector3.new(math.cos(a1) * startRadius, yTilt, math.sin(a1) * startRadius)
+		local midStart = (p0 + p1) * 0.5
+		local chordStart = (p1 - p0).Magnitude
+
+		local e0 = center + Vector3.new(math.cos(a0) * endRadius, yTilt * 1.25, math.sin(a0) * endRadius)
+		local e1 = center + Vector3.new(math.cos(a1) * endRadius, yTilt * 1.25, math.sin(a1) * endRadius)
+		local midEnd = (e0 + e1) * 0.5
+		local chordEnd = (e1 - e0).Magnitude
+
+		local color = if midFrac > 0.35 and midFrac < 0.72
+			then Color3.fromRGB(230, 254, 255)
+			else Color3.fromRGB(70, 238, 255)
+		local seg = makeVfxPart("PhantomSlashArc", color, Enum.Material.Neon, nil, 0.05)
+		seg.Size = Vector3.new(1.55 * math.max(taper, 0.25), 0.24, math.max(chordStart * 1.38, 0.55))
+		seg.CFrame = CFrame.lookAt(midStart, p1) * CFrame.Angles(0, 0, math.rad(-14))
+		TweenService:Create(seg, TweenInfo.new(0.28, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Size = Vector3.new(0.35 * math.max(taper, 0.2), 0.1, math.max(chordEnd * 1.38, 0.55)),
+			CFrame = CFrame.lookAt(midEnd, e1) * CFrame.Angles(0, 0, math.rad(-14)),
+			Color = Color3.fromRGB(165, 72, 255),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(seg, 0.34)
+	end
+
+	-- Bright cyan-white spark streaks radiating from the cut.
+	local t = os.clock()
+	for i = 1, 6 do
+		local a = baseAngle + ((i - 3.5) / 3.5) * (totalArc * 0.45)
+		local spd = 22 + math.random() * 14
+		local spark = makeVfxPart(
+			"PhantomSlashSpark",
+			if i % 2 == 0 then Color3.fromRGB(255, 245, 160) else Color3.fromRGB(75, 245, 255),
+			Enum.Material.Neon,
+			nil,
+			0.08
+		)
+		local baseSz = Vector3.new(0.18, 0.18, 1.35)
+		spark.Size = baseSz
+		spark.Position = center + Vector3.new(math.cos(a) * 3.8, 0.2, math.sin(a) * 3.8)
+		table.insert(ballistics, {
+			part = spark,
+			velocity = Vector3.new(math.cos(a) * spd, 7 + math.random() * 7, math.sin(a) * spd),
+			gravity = 38,
+			startedAt = t,
+			duration = 0.28 + math.random() * 0.14,
+			baseSize = baseSz,
+			stretch = true,
+		})
+	end
 end
 
 local function detachEnemy(inst: Instance)
@@ -649,6 +867,22 @@ local function detachEnemy(inst: Instance)
 			rig.bossDashLine:Destroy()
 			rig.bossDashLine = nil
 		end
+		if rig.phantomBodyTrail and rig.phantomBodyTrail.Parent then
+			rig.phantomBodyTrail:Destroy()
+		end
+		rig.phantomBodyTrail = nil
+		if rig.phantomBladeTrail and rig.phantomBladeTrail.Parent then
+			rig.phantomBladeTrail:Destroy()
+		end
+		rig.phantomBladeTrail = nil
+		if rig.phantomTrailAttachments then
+			for _, att in ipairs(rig.phantomTrailAttachments) do
+				if att.Parent then
+					att:Destroy()
+				end
+			end
+			rig.phantomTrailAttachments = nil
+		end
 		for _, conn in ipairs(rig.connections) do
 			conn:Disconnect()
 		end
@@ -714,6 +948,9 @@ local function attachEnemy(inst: Instance)
 			boltSeeds = {},
 			bossSweepBeam = nil,
 			bossDashLine = nil,
+			phantomBodyTrail = nil,
+			phantomBladeTrail = nil,
+			phantomTrailAttachments = nil,
 			lastAfterimageAt = 0,
 			afterimageIndex = 0,
 		}
@@ -833,54 +1070,24 @@ local function spawnPhantomStepGhost(model: Model, tint: Color3)
 	Debris:AddItem(ghost, 0.36)
 end
 
--- Renders the heavy Mace seismic ground-slam shockwave: expanding shock rings + tumbling
--- dark-stone/amber floor debris in `_EnemyCorpses`.
+-- Renders the heavy Mace seismic ground-slam shockwave: hollow smooth 3D shock rings +
+-- translucent ForceField impact dome + tumbling rounded stone/ember floor debris.
 local function spawnSlamShockwave(origin: Vector3, radius: number)
 	local parent = getCorpseFolder()
-	local floorY = 0.25
-	local diameter = radius * 2
+	local floorPos = Vector3.new(origin.X, 0.28, origin.Z)
 
-	local outer = Instance.new("Part")
-	outer.Name = "MaceSlamShockwave"
-	outer.Shape = Enum.PartType.Cylinder
-	outer.Anchored = true
-	outer.CanCollide = false
-	outer.CanQuery = false
-	outer.CanTouch = false
-	outer.CastShadow = false
-	outer.Material = Enum.Material.Neon
-	outer.Color = Color3.fromRGB(255, 145, 45)
-	outer.Transparency = 0.16
-	outer.Size = Vector3.new(0.45, 4, 4)
-	outer.CFrame = CFrame.new(origin.X, floorY, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
-	outer.Parent = parent
-	TweenService:Create(
-		outer,
-		TweenInfo.new(0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.25, diameter, diameter), Transparency = 1 }
-	):Play()
-	Debris:AddItem(outer, 0.4)
+	spawnSmoothShockRing(floorPos, 1.8, radius, 0.36, Color3.fromRGB(255, 145, 45), 0.65, 14)
+	spawnSmoothShockRing(floorPos + Vector3.new(0, 0.08, 0), 1.2, radius * 0.62, 0.26, Color3.fromRGB(255, 235, 160), 0.46, 12)
 
-	local core = Instance.new("Part")
-	core.Name = "MaceSlamCore"
-	core.Shape = Enum.PartType.Cylinder
-	core.Anchored = true
-	core.CanCollide = false
-	core.CanQuery = false
-	core.CanTouch = false
-	core.CastShadow = false
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.fromRGB(255, 235, 160)
-	core.Transparency = 0.08
-	core.Size = Vector3.new(0.55, 3, 3)
-	core.CFrame = CFrame.new(origin.X, floorY + 0.1, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
-	core.Parent = parent
+	local dome = makeVfxPart("MaceSlamDome", Color3.fromRGB(255, 165, 60), Enum.Material.ForceField, Enum.PartType.Ball, 0.22)
+	dome.Size = Vector3.one * 3.0
+	dome.Position = floorPos + Vector3.new(0, 0.6, 0)
 	TweenService:Create(
-		core,
-		TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.18, radius * 1.15, radius * 1.15), Transparency = 1 }
+		dome,
+		TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.one * (radius * 1.45), Transparency = 1 }
 	):Play()
-	Debris:AddItem(core, 0.28)
+	Debris:AddItem(dome, 0.36)
 
 	local chunkCount = 10
 	for i = 1, chunkCount do
@@ -889,17 +1096,17 @@ local function spawnSlamShockwave(origin: Vector3, radius: number)
 		local rStart = 2.0 + math.random() * 1.5
 		local rEnd = radius * (0.55 + math.random() * 0.42)
 		local peakY = 2.4 + math.random() * 2.2
-		local chunk = Instance.new("Part")
-		chunk.Name = "MaceSlamDebris"
-		chunk.Anchored = true
-		chunk.CanCollide = false
-		chunk.CanQuery = false
-		chunk.CanTouch = false
-		chunk.CastShadow = false
-		chunk.Material = if i % 3 == 0 then Enum.Material.Neon else Enum.Material.Concrete
-		chunk.Color = if i % 3 == 0 then Color3.fromRGB(255, 165, 55) else Color3.fromRGB(78, 82, 92)
+		local isEmber = i % 3 == 0
+		local chunk = makeVfxPart(
+			"MaceSlamDebris",
+			if isEmber then Color3.fromRGB(255, 165, 55) else Color3.fromRGB(78, 82, 92),
+			if isEmber then Enum.Material.Neon else Enum.Material.Concrete,
+			nil,
+			0,
+			true
+		)
 		local s = 0.65 + math.random() * 0.65
-		chunk.Size = Vector3.new(s, s * 0.75, s * 1.1)
+		chunk.Size = Vector3.new(s, s * 0.78, s * 1.05)
 		local startPos = Vector3.new(origin.X + dirX * rStart, 0.4, origin.Z + dirZ * rStart)
 		local peakPos = Vector3.new(origin.X + dirX * (rEnd * 0.6), peakY, origin.Z + dirZ * (rEnd * 0.6))
 		local endPos = Vector3.new(origin.X + dirX * rEnd, 0.25, origin.Z + dirZ * rEnd)
@@ -925,8 +1132,8 @@ local function spawnSlamShockwave(origin: Vector3, radius: number)
 	end
 end
 
--- Renders the devastating rail-beam discharge using smooth cylindrical plasma beams + expanding
--- barrel shock rings (zero rectangular blocks).
+-- Renders the devastating rail-beam discharge using smooth cylindrical plasma beams + hollow
+-- smooth barrel shock rings + soft ForceField outer halo.
 local function spawnBeamBlast(origin: Vector3, direction: Vector3, length: number)
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if flat.Magnitude < 1e-3 or length <= 0 then
@@ -938,20 +1145,9 @@ local function spawnBeamBlast(origin: Vector3, direction: Vector3, length: numbe
 	local cylOrient = CFrame.lookAt(mid, mid + unit) * CFrame.Angles(0, math.rad(90), 0)
 	local parent = getCorpseFolder()
 
-	local core = Instance.new("Part")
-	core.Name = "RailBeamCore"
-	core.Shape = Enum.PartType.Cylinder
-	core.Anchored = true
-	core.CanCollide = false
-	core.CanQuery = false
-	core.CanTouch = false
-	core.CastShadow = false
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.fromRGB(235, 252, 255)
-	core.Transparency = 0
+	local core = makeVfxPart("RailBeamCore", Color3.fromRGB(235, 252, 255), Enum.Material.Neon, Enum.PartType.Cylinder, 0)
 	core.Size = Vector3.new(length, 1.85, 1.85)
 	core.CFrame = cylOrient
-	core.Parent = parent
 	TweenService:Create(
 		core,
 		TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -959,68 +1155,44 @@ local function spawnBeamBlast(origin: Vector3, direction: Vector3, length: numbe
 	):Play()
 	Debris:AddItem(core, 0.46)
 
-	local outer = Instance.new("Part")
-	outer.Name = "RailBeamHalo"
-	outer.Shape = Enum.PartType.Cylinder
-	outer.Anchored = true
-	outer.CanCollide = false
-	outer.CanQuery = false
-	outer.CanTouch = false
-	outer.CastShadow = false
-	outer.Material = Enum.Material.Neon
-	outer.Color = Color3.fromRGB(55, 215, 255)
-	outer.Transparency = 0.28
+	local outer = makeVfxPart("RailBeamHalo", Color3.fromRGB(55, 215, 255), Enum.Material.ForceField, Enum.PartType.Cylinder, 0.16)
 	outer.Size = Vector3.new(length, 4.0, 4.0)
 	outer.CFrame = cylOrient
-	outer.Parent = parent
 	TweenService:Create(
 		outer,
 		TweenInfo.new(0.44, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(length, 5.8, 5.8), Transparency = 1 }
+		{ Size = Vector3.new(length, 6.2, 6.2), Transparency = 1 }
 	):Play()
 	Debris:AddItem(outer, 0.48)
 
-	-- Twin plasma shock-rings expanding perpendicular to the rail-beam muzzle.
+	-- Twin hollow smooth plasma shock-rings expanding perpendicular to the rail-beam muzzle.
+	local basis = CFrame.lookAt(origin, origin + unit)
 	for i = 1, 2 do
-		local ringPos = origin + unit * (2.5 + i * 3.5)
-		local ring = Instance.new("Part")
-		ring.Name = "RailBeamRing"
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Anchored = true
-		ring.CanCollide = false
-		ring.CanQuery = false
-		ring.CanTouch = false
-		ring.CastShadow = false
-		ring.Material = Enum.Material.Neon
-		ring.Color = if i == 1 then Color3.fromRGB(200, 250, 255) else Color3.fromRGB(70, 225, 255)
-		ring.Transparency = 0.2
-		ring.Size = Vector3.new(0.35, 2.2, 2.2)
-		ring.CFrame = CFrame.lookAt(ringPos, ringPos + unit) * CFrame.Angles(0, math.rad(90), 0)
-		ring.Parent = parent
-		local endPos = ringPos + unit * (6 + i * 4)
-		TweenService:Create(
-			ring,
-			TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{
-				Size = Vector3.new(0.18, 6.5 + i * 1.8, 6.5 + i * 1.8),
-				CFrame = CFrame.lookAt(endPos, endPos + unit) * CFrame.Angles(0, math.rad(90), 0),
+		local ringStart = origin + unit * (2.5 + i * 3.5)
+		local ringEnd = ringStart + unit * (6 + i * 4)
+		local segCount = 10
+		local r0 = 1.1
+		local r1 = 3.2 + i * 0.9
+		local col = if i == 1 then Color3.fromRGB(200, 250, 255) else Color3.fromRGB(70, 225, 255)
+		for k = 1, segCount do
+			local a = (k / segCount) * math.pi * 2
+			local radVec = (basis.RightVector * math.cos(a) + basis.UpVector * math.sin(a))
+			local tanVec = (-basis.RightVector * math.sin(a) + basis.UpVector * math.cos(a))
+			local p0 = ringStart + radVec * r0
+			local p1 = ringEnd + radVec * r1
+			local seg = makeVfxPart("RailBeamRing", col, Enum.Material.Neon, nil, 0.18)
+			seg.Size = Vector3.new(0.28, 0.28, (2 * math.pi * r0) / segCount * 1.4)
+			seg.CFrame = CFrame.lookAt(p0, p0 + tanVec)
+			TweenService:Create(seg, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.14, 0.14, (2 * math.pi * r1) / segCount * 1.4),
+				CFrame = CFrame.lookAt(p1, p1 + tanVec),
 				Transparency = 1,
-			}
-		):Play()
-		Debris:AddItem(ring, 0.36)
+			}):Play()
+			Debris:AddItem(seg, 0.36)
+		end
 	end
 
-	local flash = Instance.new("Part")
-	flash.Name = "RailBeamMuzzle"
-	flash.Shape = Enum.PartType.Ball
-	flash.Anchored = true
-	flash.CanCollide = false
-	flash.CanQuery = false
-	flash.CanTouch = false
-	flash.CastShadow = false
-	flash.Material = Enum.Material.Neon
-	flash.Color = Color3.fromRGB(160, 240, 255)
-	flash.Transparency = 0.1
+	local flash = makeVfxPart("RailBeamMuzzle", Color3.fromRGB(160, 240, 255), Enum.Material.Neon, Enum.PartType.Ball, 0.12)
 	flash.Size = Vector3.one * 3.2
 	flash.Position = origin + unit * 2
 	flash.Parent = parent
@@ -1247,54 +1419,33 @@ local function onRenderStepped(dt: number)
 			end
 		end
 
-		-- Client-only seismic ground danger zone while a heavy Mace enemy winds up its ground slam.
+		-- Client-only seismic ground danger zone while a heavy Mace enemy winds up its ground slam
+		-- (soft translucent ForceField ellipsoid dome instead of a harsh flat neon pancake).
 		if phase == "slamWindup" then
 			local radiusAttr = model:GetAttribute("SlamRadius")
 			local slamDiameter = (if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 15.5) * 2
 			local outer = rig.slamOuter
 			if not outer or not outer.Parent then
-				local disc = Instance.new("Part")
-				disc.Name = "MaceSlamOuter"
-				disc.Shape = Enum.PartType.Cylinder
-				disc.Anchored = true
-				disc.CanCollide = false
-				disc.CanQuery = false
-				disc.CanTouch = false
-				disc.CastShadow = false
-				disc.Material = Enum.Material.Neon
-				disc.Color = Color3.fromRGB(255, 115, 45)
-				disc.Transparency = 0.72
-				disc.Parent = getCorpseFolder()
+				local disc = makeVfxPart("MaceSlamOuter", Color3.fromRGB(255, 115, 45), Enum.Material.ForceField, nil, 0.56)
 				rig.slamOuter = disc
 				outer = disc
 			end
 			local inner = rig.slamInner
 			if not inner or not inner.Parent then
-				local fill = Instance.new("Part")
-				fill.Name = "MaceSlamInner"
-				fill.Shape = Enum.PartType.Cylinder
-				fill.Anchored = true
-				fill.CanCollide = false
-				fill.CanQuery = false
-				fill.CanTouch = false
-				fill.CastShadow = false
-				fill.Material = Enum.Material.Neon
-				fill.Color = Color3.fromRGB(255, 200, 65)
-				fill.Transparency = 0.55
-				fill.Parent = getCorpseFolder()
+				local fill = makeVfxPart("MaceSlamInner", Color3.fromRGB(255, 200, 65), Enum.Material.ForceField, nil, 0.38)
 				rig.slamInner = fill
 				inner = fill
 			end
 			if outer then
-				outer.Size = Vector3.new(0.16, slamDiameter, slamDiameter)
-				outer.CFrame = CFrame.new(pos.X, 0.16, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				outer.Transparency = 0.74 - 0.14 * math.abs(math.sin(clock * 18))
+				outer.Size = Vector3.new(slamDiameter, 0.24, slamDiameter)
+				outer.CFrame = CFrame.new(pos.X, 0.16, pos.Z)
+				outer.Transparency = 0.58 - 0.18 * math.abs(math.sin(clock * 18))
 			end
 			if inner then
 				local fillDiam = math.max(slamDiameter * phaseProgress, 1.5)
-				inner.Size = Vector3.new(0.22, fillDiam, fillDiam)
-				inner.CFrame = CFrame.new(pos.X, 0.22, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				inner.Transparency = 0.62 - 0.3 * phaseProgress
+				inner.Size = Vector3.new(fillDiam, 0.3, fillDiam)
+				inner.CFrame = CFrame.new(pos.X, 0.22, pos.Z)
+				inner.Transparency = 0.52 - 0.34 * phaseProgress
 			end
 		else
 			if rig.slamOuter then
@@ -1362,8 +1513,8 @@ local function onRenderStepped(dt: number)
 						local mid = (pt0 + pt1) * 0.5
 						local chord = (pt1 - pt0).Magnitude
 						local ribbonWidth = 1.65 * (1 - frac * 0.72)
-						local ribbonHeight = 0.24 * (1 - frac * 0.55)
-						p.Size = Vector3.new(ribbonWidth, ribbonHeight, math.max(chord * 1.12, 0.4))
+						local ribbonHeight = 0.26 * (1 - frac * 0.55)
+						p.Size = Vector3.new(ribbonWidth, ribbonHeight, math.max(chord * 1.38, 0.55))
 						p.CFrame = CFrame.lookAt(mid, pt0) * CFrame.Angles(0, 0, math.rad(14 * tiltDir))
 						p.Transparency = 0.08 + frac * 0.76
 					end
@@ -1415,7 +1566,8 @@ local function onRenderStepped(dt: number)
 			end
 		end
 
-		-- Boss Oh telegraphs: frontal cone smash fan, seismic leap red landing zone, and 360 nova charge ring.
+		-- Boss Oh telegraphs: smooth tapered frontal cone rays, soft ForceField leap landing zone,
+		-- and smooth 360 nova charge field.
 		if phase == "bossConeWindup" then
 			local dirAttr = model:GetAttribute("BossConeDir")
 			local coneRange = model:GetAttribute("BossConeRange")
@@ -1428,17 +1580,8 @@ local function onRenderStepped(dt: number)
 				if not fan then
 					fan = {}
 					for i = 1, 5 do
-						local ray = Instance.new("Part")
-						ray.Name = `BossConeGuide_{i}`
-						ray.Anchored = true
-						ray.CanCollide = false
-						ray.CanQuery = false
-						ray.CanTouch = false
-						ray.CastShadow = false
-						ray.Material = Enum.Material.Neon
-						ray.Color = if i == 1 or i == 5 then Color3.fromRGB(255, 70, 50) else Color3.fromRGB(255, 155, 50)
-						ray.Parent = getCorpseFolder()
-						table.insert(fan, ray)
+						local col = if i == 1 or i == 5 then Color3.fromRGB(255, 70, 50) else Color3.fromRGB(255, 155, 50)
+						table.insert(fan, makeVfxPart(`BossConeGuide_{i}`, col, Enum.Material.Neon, nil, 0.55))
 					end
 					rig.bossConeArc = fan
 				end
@@ -1449,10 +1592,10 @@ local function onRenderStepped(dt: number)
 						local c, s = math.cos(theta), math.sin(theta)
 						local rayDir = Vector3.new(dir.X * c - dir.Z * s, 0, dir.X * s + dir.Z * c)
 						local len = range * (0.45 + 0.55 * phaseProgress)
-						local mid = Vector3.new(pos.X, 0.18, pos.Z) + rayDir * (len * 0.5)
-						ray.Size = Vector3.new(if i == 1 or i == 5 then 0.55 else 1.4, 0.14, len)
+						local mid = Vector3.new(pos.X, 0.2, pos.Z) + rayDir * (len * 0.5)
+						ray.Size = Vector3.new(if i == 1 or i == 5 then 0.62 else 1.5, 0.18, len)
 						ray.CFrame = CFrame.lookAt(mid, mid + rayDir)
-						ray.Transparency = 0.68 - 0.38 * phaseProgress
+						ray.Transparency = 0.65 - 0.36 * phaseProgress
 					end
 				end
 			end
@@ -1471,49 +1614,27 @@ local function onRenderStepped(dt: number)
 			local leapDiam = (if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 18) * 2
 			local outer = rig.bossLeapOuter
 			if not outer or not outer.Parent then
-				local disc = Instance.new("Part")
-				disc.Name = "BossLeapOuter"
-				disc.Shape = Enum.PartType.Cylinder
-				disc.Anchored = true
-				disc.CanCollide = false
-				disc.CanQuery = false
-				disc.CanTouch = false
-				disc.CastShadow = false
-				disc.Material = Enum.Material.Neon
-				disc.Color = Color3.fromRGB(255, 55, 65)
-				disc.Transparency = 0.68
-				disc.Parent = getCorpseFolder()
+				local disc = makeVfxPart("BossLeapOuter", Color3.fromRGB(255, 55, 65), Enum.Material.ForceField, nil, 0.52)
 				rig.bossLeapOuter = disc
 				outer = disc
 			end
 			local inner = rig.bossLeapInner
 			if not inner or not inner.Parent then
-				local fill = Instance.new("Part")
-				fill.Name = "BossLeapInner"
-				fill.Shape = Enum.PartType.Cylinder
-				fill.Anchored = true
-				fill.CanCollide = false
-				fill.CanQuery = false
-				fill.CanTouch = false
-				fill.CastShadow = false
-				fill.Material = Enum.Material.Neon
-				fill.Color = Color3.fromRGB(255, 165, 65)
-				fill.Transparency = 0.52
-				fill.Parent = getCorpseFolder()
+				local fill = makeVfxPart("BossLeapInner", Color3.fromRGB(255, 165, 65), Enum.Material.ForceField, nil, 0.36)
 				rig.bossLeapInner = fill
 				inner = fill
 			end
 			if outer then
-				outer.Size = Vector3.new(0.18, leapDiam, leapDiam)
-				outer.CFrame = CFrame.new(leapTarget.X, 0.16, leapTarget.Z) * CFrame.Angles(0, 0, math.rad(90))
-				outer.Transparency = 0.72 - 0.16 * math.abs(math.sin(clock * 20))
+				outer.Size = Vector3.new(leapDiam, 0.26, leapDiam)
+				outer.CFrame = CFrame.new(leapTarget.X, 0.16, leapTarget.Z)
+				outer.Transparency = 0.56 - 0.18 * math.abs(math.sin(clock * 20))
 			end
 			if inner then
 				local fillFrac = if phase == "bossLeapWindup" then phaseProgress * 0.45 else 0.45 + phaseProgress * 0.55
 				local fillDiam = math.max(leapDiam * fillFrac, 2.5)
-				inner.Size = Vector3.new(0.24, fillDiam, fillDiam)
-				inner.CFrame = CFrame.new(leapTarget.X, 0.22, leapTarget.Z) * CFrame.Angles(0, 0, math.rad(90))
-				inner.Transparency = 0.62 - 0.34 * fillFrac
+				inner.Size = Vector3.new(fillDiam, 0.32, fillDiam)
+				inner.CFrame = CFrame.new(leapTarget.X, 0.22, leapTarget.Z)
+				inner.Transparency = 0.52 - 0.34 * fillFrac
 			end
 		else
 			if rig.bossLeapOuter then
@@ -1529,25 +1650,15 @@ local function onRenderStepped(dt: number)
 		if phase == "bossNovaWindup" then
 			local ring = rig.bossNovaRing
 			if not ring or not ring.Parent then
-				local disc = Instance.new("Part")
-				disc.Name = "BossNovaCharge"
-				disc.Shape = Enum.PartType.Cylinder
-				disc.Anchored = true
-				disc.CanCollide = false
-				disc.CanQuery = false
-				disc.CanTouch = false
-				disc.CastShadow = false
-				disc.Material = Enum.Material.Neon
-				disc.Color = Color3.fromRGB(220, 85, 255)
-				disc.Parent = getCorpseFolder()
+				local disc = makeVfxPart("BossNovaCharge", Color3.fromRGB(220, 85, 255), Enum.Material.ForceField, nil, 0.45)
 				rig.bossNovaRing = disc
 				ring = disc
 			end
 			if ring then
 				local diam = 14 + 14 * (1 - phaseProgress) + math.sin(clock * 28) * 0.8
-				ring.Size = Vector3.new(0.26, diam, diam)
-				ring.CFrame = CFrame.new(pos.X, 0.24, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				ring.Transparency = 0.65 - 0.35 * phaseProgress
+				ring.Size = Vector3.new(diam, 0.34, diam)
+				ring.CFrame = CFrame.new(pos.X, 0.24, pos.Z)
+				ring.Transparency = 0.55 - 0.35 * phaseProgress
 			end
 		elseif rig.bossNovaRing then
 			rig.bossNovaRing:Destroy()
@@ -1594,16 +1705,7 @@ local function onRenderStepped(dt: number)
 		if phase == "myDashWindup" and typeof(dashDir) == "Vector3" and dashDir.Magnitude > 1e-3 then
 			local line = rig.bossDashLine
 			if not line or not line.Parent then
-				local p = Instance.new("Part")
-				p.Name = "BossMyDashGuide"
-				p.Anchored = true
-				p.CanCollide = false
-				p.CanQuery = false
-				p.CanTouch = false
-				p.CastShadow = false
-				p.Material = Enum.Material.Neon
-				p.Color = Color3.fromRGB(224, 78, 255)
-				p.Parent = getCorpseFolder()
+				local p = makeVfxPart("BossMyDashGuide", Color3.fromRGB(224, 78, 255), Enum.Material.Neon, nil, 0.55)
 				rig.bossDashLine = p
 				line = p
 			end
@@ -1611,9 +1713,9 @@ local function onRenderStepped(dt: number)
 				local unit = Vector3.new(dashDir.X, 0, dashDir.Z).Unit
 				local len = 26 * (0.4 + 0.6 * phaseProgress)
 				local mid = Vector3.new(pos.X, 0.22, pos.Z) + unit * (len * 0.5)
-				line.Size = Vector3.new(1.8, 0.14, len)
+				line.Size = Vector3.new(1.85, 0.18, len)
 				line.CFrame = CFrame.lookAt(mid, mid + unit)
-				line.Transparency = 0.68 - 0.38 * phaseProgress
+				line.Transparency = 0.64 - 0.38 * phaseProgress
 			end
 		elseif rig.bossDashLine then
 			rig.bossDashLine:Destroy()
@@ -1854,15 +1956,28 @@ local function onRenderStepped(dt: number)
 		end
 		applyPose(rig.joints, rig.currentPose)
 
-		-- Paso Fantasma neon afterimage trail sampled rapidly after posing limbs.
-		if phase == "phantomStep" and clock - rig.lastAfterimageAt >= 0.042 then
+		-- Paso Fantasma continuous neon speed ribbon + sword blade trail + neon afterimages.
+		local parryTelegraph = model:GetAttribute("ParryTelegraph") == true
+		local phantomActive = phase == "phantomStep"
+		local phantomBladeActive = phantomActive or parryTelegraph or (rig.weapon == "sword" and strikeElapsed >= 0 and strikeElapsed < 0.28)
+		if phantomActive or phantomBladeActive then
+			ensurePhantomTrails(rig)
+		end
+		if rig.phantomBodyTrail then
+			rig.phantomBodyTrail.Enabled = phantomActive
+		end
+		if rig.phantomBladeTrail then
+			rig.phantomBladeTrail.Enabled = phantomBladeActive
+		end
+
+		if phantomActive and clock - rig.lastAfterimageAt >= 0.042 then
 			rig.lastAfterimageAt = clock
 			rig.afterimageIndex = (rig.afterimageIndex % #PHANTOM_STEP_COLORS) + 1
 			spawnPhantomStepGhost(model, PHANTOM_STEP_COLORS[rig.afterimageIndex])
 		end
 
 		-- Vivid pulsing parry-only glint while the Paso Fantasma finisher is winding up.
-		if model:GetAttribute("ParryTelegraph") == true then
+		if parryTelegraph then
 			local glint = rig.parryGlint
 			if not glint or not glint.Parent then
 				local flare = Instance.new("Part")
@@ -1925,22 +2040,22 @@ local function onRenderStepped(dt: number)
 					local ringR = radius * (0.28 + ((i - 1) % 3) * 0.24)
 					local pt = Vector3.new(center.X + math.cos(a) * ringR, 0.24, center.Z + math.sin(a) * ringR)
 					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-					local waveLen = radius * (0.42 + 0.14 * math.sin(clock * 4.5 + i))
-					p.Size = Vector3.new(0.55 + 0.2 * math.sin(clock * 6 + i), 0.12, waveLen)
+					local waveLen = radius * (0.52 + 0.16 * math.sin(clock * 4.5 + i))
+					p.Size = Vector3.new(0.85 + 0.25 * math.sin(clock * 6 + i), 0.14, waveLen)
 					p.CFrame = CFrame.lookAt(pt, pt + tangent)
 					p.Transparency = 0.42 + 0.58 * fade
 				end
 			end
 
-			-- Undulating toxic edge rim around the puddle perimeter.
-			local rimLen = (2 * math.pi * radius) / #pool.rimSegs * 0.78
+			-- Undulating smooth toxic edge rim around the puddle perimeter.
+			local rimLen = (2 * math.pi * radius) / #pool.rimSegs * 1.24
 			for i, p in ipairs(pool.rimSegs) do
 				if p.Parent then
 					local a = clock * 0.55 + (i / #pool.rimSegs) * math.pi * 2
 					local wobble = radius * (0.96 + 0.04 * math.sin(clock * 5.2 + i * 1.4))
 					local pt = Vector3.new(center.X + math.cos(a) * wobble, 0.22, center.Z + math.sin(a) * wobble)
 					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-					p.Size = Vector3.new(0.45, 0.14, rimLen)
+					p.Size = Vector3.new(0.62, 0.16, rimLen)
 					p.CFrame = CFrame.lookAt(pt, pt + tangent)
 					p.Transparency = 0.35 + 0.65 * fade
 				end
@@ -2094,6 +2209,15 @@ function EnemyAnimator.start()
 		elseif eventKind == "toxicSplash" then
 			if typeof(arg1) == "Vector3" and type(arg2) == "number" then
 				spawnToxicSplash(arg1, arg2)
+			end
+		elseif eventKind == "phantomSlash" then
+			if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
+				spawnPhantomSlash(arg1, arg2)
+			end
+		elseif eventKind == "bossShockRing" then
+			if typeof(arg1) == "Vector3" and type(arg2) == "number" and type(arg3) == "number" then
+				local col = if typeof(arg4) == "Color3" then arg4 else Color3.fromRGB(85, 255, 145)
+				spawnSmoothShockRing(arg1, 2.0, arg2, arg3, col, 0.75, 16)
 			end
 		elseif eventKind == "death" then
 			if type(arg1) == "string" and typeof(arg3) == "CFrame" then

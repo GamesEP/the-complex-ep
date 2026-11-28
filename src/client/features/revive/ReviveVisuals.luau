@@ -19,8 +19,8 @@ local Config = require(Shared.core.Config)
 local ReviveVisuals = {}
 
 type DownedRig = {
-	outer: Part,
-	fill: Part,
+	veil: Part,
+	arcs: { Part },
 	billboard: BillboardGui,
 	statusLabel: TextLabel,
 	barFill: Frame,
@@ -31,6 +31,26 @@ local folder: Folder = nil :: any
 
 local COLOR_DOWNED = Color3.fromRGB(255, 76, 86)
 local COLOR_CHANNELING = Color3.fromRGB(68, 240, 152)
+local ARC_COUNT = 12
+
+local function makeSmoothPart(name: string, color: Color3, material: Enum.Material, transparency: number): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Shape = Enum.PartType.Block
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = material
+	p.Color = color
+	p.Transparency = transparency
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	p.Parent = folder
+	return p
+end
 
 local function destroyRig(player: Player)
 	local rig = rigs[player]
@@ -38,11 +58,13 @@ local function destroyRig(player: Player)
 		return
 	end
 	rigs[player] = nil
-	if rig.outer.Parent then
-		rig.outer:Destroy()
+	if rig.veil.Parent then
+		rig.veil:Destroy()
 	end
-	if rig.fill.Parent then
-		rig.fill:Destroy()
+	for _, seg in ipairs(rig.arcs) do
+		if seg.Parent then
+			seg:Destroy()
+		end
 	end
 	if rig.billboard.Parent then
 		rig.billboard:Destroy()
@@ -52,33 +74,14 @@ end
 local function createRig(player: Player): DownedRig
 	local diam = Config.ALLY_REVIVE_RADIUS * 2
 
-	local outer = Instance.new("Part")
-	outer.Name = `ReviveRingOuter_{player.UserId}`
-	outer.Shape = Enum.PartType.Cylinder
-	outer.Anchored = true
-	outer.CanCollide = false
-	outer.CanQuery = false
-	outer.CanTouch = false
-	outer.CastShadow = false
-	outer.Material = Enum.Material.Neon
-	outer.Color = COLOR_DOWNED
-	outer.Transparency = 0.62
-	outer.Size = Vector3.new(0.14, diam, diam)
-	outer.Parent = folder
+	local veil = makeSmoothPart(`ReviveVeil_{player.UserId}`, COLOR_DOWNED, Enum.Material.ForceField, 0.72)
+	veil.Size = Vector3.new(diam, 0.16, diam)
 
-	local fill = Instance.new("Part")
-	fill.Name = `ReviveRingFill_{player.UserId}`
-	fill.Shape = Enum.PartType.Cylinder
-	fill.Anchored = true
-	fill.CanCollide = false
-	fill.CanQuery = false
-	fill.CanTouch = false
-	fill.CastShadow = false
-	fill.Material = Enum.Material.Neon
-	fill.Color = COLOR_CHANNELING
-	fill.Transparency = 0.45
-	fill.Size = Vector3.new(0.2, 0.8, 0.8)
-	fill.Parent = folder
+	local arcs: { Part } = {}
+	for i = 1, ARC_COUNT do
+		local seg = makeSmoothPart(`ReviveArc_{player.UserId}_{i}`, COLOR_DOWNED, Enum.Material.Neon, 0.32)
+		table.insert(arcs, seg)
+	end
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = `DownedBeacon_{player.UserId}`
@@ -128,8 +131,8 @@ local function createRig(player: Player): DownedRig
 	barFill.Parent = track
 
 	local rig: DownedRig = {
-		outer = outer,
-		fill = fill,
+		veil = veil,
+		arcs = arcs,
 		billboard = billboard,
 		statusLabel = label,
 		barFill = barFill,
@@ -140,7 +143,9 @@ end
 
 local function step()
 	local seen: { [Player]: boolean } = {}
-	local diam = Config.ALLY_REVIVE_RADIUS * 2
+	local radius = Config.ALLY_REVIVE_RADIUS
+	local arcLen = (2 * math.pi * radius) / ARC_COUNT * 1.24
+	local clock = os.clock()
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player:GetAttribute("Downed") == true then
@@ -154,13 +159,24 @@ local function step()
 				local channeling = progress > 0.005
 
 				local pos = root.Position
-				rig.outer.CFrame = CFrame.new(pos.X, 0.14, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				rig.outer.Color = if channeling then COLOR_CHANNELING else COLOR_DOWNED
+				local pulse = 0.5 + 0.5 * math.sin(clock * 4.5)
+				rig.veil.CFrame = CFrame.new(pos.X, 0.14, pos.Z)
+				rig.veil.Color = if channeling then COLOR_CHANNELING else COLOR_DOWNED
+				rig.veil.Transparency = if channeling then (0.55 - 0.14 * progress) else (0.72 + 0.1 * pulse)
 
-				local fillDiam = math.max(diam * progress, 0.6)
-				rig.fill.Size = Vector3.new(0.2, fillDiam, fillDiam)
-				rig.fill.CFrame = CFrame.new(pos.X, 0.2, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				rig.fill.Transparency = if channeling then 0.42 else 1
+				-- 12 smooth rounded perimeter arcs that illuminate clockwise as revive fills 0..1.
+				local spinOffset = clock * 0.45
+				for i, seg in ipairs(rig.arcs) do
+					local segFrac = i / ARC_COUNT
+					local lit = channeling and segFrac <= (progress + 1 / ARC_COUNT * 0.35)
+					local a = spinOffset + (i / ARC_COUNT) * math.pi * 2
+					local pt = Vector3.new(pos.X + math.cos(a) * radius, 0.22, pos.Z + math.sin(a) * radius)
+					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+					seg.Size = Vector3.new(if lit then 0.44 else 0.28, if lit then 0.2 else 0.14, arcLen)
+					seg.CFrame = CFrame.lookAt(pt, pt + tangent)
+					seg.Color = if lit then COLOR_CHANNELING else COLOR_DOWNED
+					seg.Transparency = if lit then 0.12 else (0.45 + 0.14 * pulse)
+				end
 
 				rig.billboard.Adornee = root
 				rig.barFill.Size = UDim2.fromScale(progress, 1)

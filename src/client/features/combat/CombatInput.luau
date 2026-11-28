@@ -110,19 +110,22 @@ local lockedTarget: BasePart? = nil
 local lastEngageAt = -math.huge
 
 -- Builds RaycastParams that hit only solid world geometry (`RespectCanCollide = true` skips
--- enemies, drops, floor plates, and VFX) while excluding all player characters.
+-- enemies, drops, floor plates, and VFX) while excluding all player characters. Reuses a single
+-- RaycastParams + exclude buffer so per-frame wall checks and recovery magnet-follow stay lean.
+local sharedWallParams = RaycastParams.new()
+sharedWallParams.FilterType = Enum.RaycastFilterType.Exclude
+sharedWallParams.RespectCanCollide = true
+local wallExcludeScratch: { Instance } = {}
+
 local function wallCastParams(): RaycastParams
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.RespectCanCollide = true
-	local excluded: { Instance } = {}
+	table.clear(wallExcludeScratch)
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p.Character then
-			table.insert(excluded, p.Character)
+			table.insert(wallExcludeScratch, p.Character)
 		end
 	end
-	params.FilterDescendantsInstances = excluded
-	return params
+	sharedWallParams.FilterDescendantsInstances = wallExcludeScratch
+	return sharedWallParams
 end
 
 -- True when a solid wall, pillar, cover bunker, or prop lies within `distance` studs ahead.
@@ -236,36 +239,38 @@ local function clearAllMotion(hardStop: boolean?)
 	clearDash(hardStop)
 end
 
-local function recordAction(
+type ActionRecord = {
 	actionName: string,
 	step: number?,
 	startedAt: number,
-	startupSeconds: number?,
-	useWhiffPenalty: boolean?,
-	aimDir: Vector3?
-)
-	local key = CombatAnim.specKey(actionName, step)
-	local spec = Config.ANIMATIONS[key]
-	if not spec then
+	startupSeconds: number,
+	useWhiffPenalty: boolean,
+	aimDir: Vector3?,
+}
+
+local function recordAction(spec: ActionRecord)
+	local key = CombatAnim.specKey(spec.actionName, spec.step)
+	local animSpec = Config.ANIMATIONS[key]
+	if not animSpec then
 		return
 	end
-	local baseCancelAt = startedAt + spec.cancelAt
-	local cancelAt = if useWhiffPenalty
+	local baseCancelAt = spec.startedAt + animSpec.cancelAt
+	local cancelAt = if spec.useWhiffPenalty
 		then CombatState.effectiveCancelAt(baseCancelAt, false, Config.ATTACK_WHIFF_CANCEL_PENALTY)
 		else baseCancelAt
-	local isMeleeSwing = actionName == "attack" or actionName == "heavyAttack"
+	local isMeleeSwing = spec.actionName == "attack" or spec.actionName == "heavyAttack"
 	activeAction = {
 		key = key,
-		startedAt = startedAt,
-		activeAt = startedAt + (startupSeconds or 0),
+		startedAt = spec.startedAt,
+		activeAt = spec.startedAt + spec.startupSeconds,
 		baseCancelAt = baseCancelAt,
 		cancelAt = cancelAt,
 		moveCancelAt = cancelAt + Config.ATTACK_MOVE_CANCEL_OFFSET,
-		endsAt = startedAt + spec.duration,
-		hitConfirmed = not useWhiffPenalty,
+		endsAt = spec.startedAt + animSpec.duration,
+		hitConfirmed = not spec.useWhiffPenalty,
 		hitstopEndsAt = 0,
 		isMeleeSwing = isMeleeSwing,
-		aimDir = Melee.flat(aimDir or Vector3.new(0, 0, -1)) or Vector3.new(0, 0, -1),
+		aimDir = Melee.flat(spec.aimDir or Vector3.new(0, 0, -1)) or Vector3.new(0, 0, -1),
 	}
 end
 
@@ -303,6 +308,40 @@ local function cancelHeavyCharge(notifyServer: boolean)
 	end
 end
 
+type InterruptOpts = {
+	notifyServerCharge: boolean?,
+	hardStop: boolean?,
+	clearBlocking: boolean?,
+	clearParry: boolean?,
+	clearLock: boolean?,
+}
+
+-- Cancels active charge, velocity, and buffered/in-flight combat state. Defaults match a full CC
+-- interrupt (`hardStop = true`, clears guard/parry/lock); callers override flags when preserving
+-- knockback momentum (`hardStop = false`) or keeping guard/lock intact (`parryOnlyHit`).
+local function interruptCombatState(opts: InterruptOpts?)
+	local notifyServerCharge = opts ~= nil and opts.notifyServerCharge == true
+	local hardStop = opts == nil or opts.hardStop ~= false
+	local clearBlocking = opts == nil or opts.clearBlocking ~= false
+	local clearParry = opts == nil or opts.clearParry ~= false
+	local clearLock = opts == nil or opts.clearLock ~= false
+
+	cancelHeavyCharge(notifyServerCharge)
+	clearAllMotion(hardStop)
+	if clearBlocking then
+		blocking = false
+	end
+	activeAction = nil
+	bufferedAction = nil
+	if clearParry then
+		parryCounterEndsAt = 0
+	end
+	if clearLock then
+		lockedTarget = nil
+		Effects.updateLockIndicator(nil)
+	end
+end
+
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
@@ -314,6 +353,16 @@ end
 
 local function isDowned(): boolean
 	return player:GetAttribute("Downed") == true
+end
+
+local function isActionBlocked(): boolean
+	return isDowned()
+		or player:GetAttribute("Grabbed") == true
+		or player:GetAttribute("OverDriveCharging") == true
+		or blocking
+		or player:GetAttribute("Blocking") == true
+		or isStunned()
+		or os.clock() < knockbackEndsAt
 end
 
 local function classId(): string?
@@ -471,7 +520,11 @@ local function currentPhase(clock: number): CombatState.Phase
 	if blocking or player:GetAttribute("Blocking") == true then
 		return "guard"
 	end
-	if chargingHeavy or player:GetAttribute("ChargingHeavy") == true or player:GetAttribute("OverDriveCharging") == true then
+	if
+		chargingHeavy
+		or player:GetAttribute("ChargingHeavy") == true
+		or player:GetAttribute("OverDriveCharging") == true
+	then
 		return "charge"
 	end
 	if activeLunge ~= nil then
@@ -559,16 +612,25 @@ local function syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecove
 	end
 end
 
--- Short wall-safe forward cleave step for in-range or untargeted swings so attacking still feels
--- kinetic while WalkSpeed = 0 removes directional skating. Stops before a nearby target's sweet-spot.
-local function startAttackStep(
+type AttackStepSpec = {
 	root: BasePart,
 	aim: Vector3,
 	distance: number,
 	speed: number,
 	targetBody: BasePart?,
-	targetRadius: number?
-)
+	targetRadius: number?,
+}
+
+-- Short wall-safe forward cleave step for in-range or untargeted swings so attacking still feels
+-- kinetic while WalkSpeed = 0 removes directional skating. Stops before a nearby target's sweet-spot.
+local function startAttackStep(spec: AttackStepSpec)
+	local root = spec.root
+	local aim = spec.aim
+	local distance = spec.distance
+	local speed = spec.speed
+	local targetBody = spec.targetBody
+	local targetRadius = spec.targetRadius
+
 	local stepDist = distance
 	if targetBody and targetBody:IsDescendantOf(workspace) then
 		local dist = Melee.distance(root.Position, targetBody.Position)
@@ -626,12 +688,7 @@ local function startAttackStep(
 	activeStep = move
 end
 
--- Tracks a horizontal `LinearVelocity` impulse toward `targetBody` (or along `aim` if untargeted)
--- on `RenderStepped`, braking and zeroing horizontal velocity the exact frame the player enters
--- sweet-spot range (`targetRadius + stopDist`) so attacks & skills never overshoot past the target.
--- When `allowMoveAbort` is true, steering beyond `LUNGE_ABORT_ANGLE` aborts the lunge cleanly
--- into the new direction instead of pulling the player back toward the old target.
-local function startTrackedLunge(
+type LungeSpec = {
 	root: BasePart,
 	targetBody: BasePart?,
 	targetRadius: number,
@@ -641,8 +698,26 @@ local function startTrackedLunge(
 	speed: number,
 	onComplete: (Vector3) -> (),
 	allowMoveAbort: boolean?,
-	onAbort: ((Vector3, BasePart?, number) -> ())?
-): boolean
+	onAbort: ((Vector3, BasePart?, number) -> ())?,
+}
+
+-- Tracks a horizontal `LinearVelocity` impulse toward `targetBody` (or along `aim` if untargeted)
+-- on `RenderStepped`, braking and zeroing horizontal velocity the exact frame the player enters
+-- sweet-spot range (`targetRadius + stopDist`) so attacks & skills never overshoot past the target.
+-- When `allowMoveAbort` is true, steering beyond `LUNGE_ABORT_ANGLE` aborts the lunge cleanly
+-- into the new direction instead of pulling the player back toward the old target.
+local function startTrackedLunge(spec: LungeSpec): boolean
+	local root = spec.root
+	local targetBody = spec.targetBody
+	local targetRadius = spec.targetRadius
+	local aim = spec.aim
+	local maxDist = spec.maxDist
+	local stopDist = spec.stopDist
+	local speed = spec.speed
+	local onComplete = spec.onComplete
+	local allowMoveAbort = spec.allowMoveAbort
+	local onAbort = spec.onAbort
+
 	local lungeDist = maxDist
 	if targetBody and targetBody:IsDescendantOf(workspace) then
 		local dist = Melee.distance(root.Position, targetBody.Position)
@@ -726,7 +801,8 @@ local function startTrackedLunge(
 		-- IsDescendantOf(workspace) rather than .Parent: server Destroy() leaves client child
 		-- pointers intact (see docs/roblox-gotchas.md).
 		if targetBody and targetBody:IsDescendantOf(workspace) then
-			local toTarget = Vector3.new(targetBody.Position.X - root.Position.X, 0, targetBody.Position.Z - root.Position.Z)
+			local toTarget =
+				Vector3.new(targetBody.Position.X - root.Position.X, 0, targetBody.Position.Z - root.Position.Z)
 			local dist = toTarget.Magnitude
 			if dist > 1e-3 then
 				currentAim = toTarget / dist
@@ -756,9 +832,7 @@ local function startTrackedLunge(
 	return true
 end
 
--- Executes a melee Startup -> Active sequence with MoveDir locked out, optional micro-pivot on
--- untargeted windup, and a short forward cleave step when no approach lunge ran.
-local function beginMeleeStartup(
+type StartupSpec = {
 	root: BasePart,
 	initialAim: Vector3,
 	startupSeconds: number,
@@ -767,8 +841,22 @@ local function beginMeleeStartup(
 	targetRadius: number?,
 	allowStep: boolean,
 	onStart: (number) -> (),
-	onActive: (Vector3) -> ()
-)
+	onActive: (Vector3) -> (),
+}
+
+-- Executes a melee Startup -> Active sequence with MoveDir locked out, optional micro-pivot on
+-- untargeted windup, and a short forward cleave step when no approach lunge ran.
+local function beginMeleeStartup(spec: StartupSpec)
+	local root = spec.root
+	local initialAim = spec.initialAim
+	local startupSeconds = spec.startupSeconds
+	local stepDistance = spec.stepDistance
+	local targetBody = spec.targetBody
+	local targetRadius = spec.targetRadius
+	local allowStep = spec.allowStep
+	local onStart = spec.onStart
+	local onActive = spec.onActive
+
 	startupToken += 1
 	local myToken = startupToken
 	local startedAt = os.clock()
@@ -779,7 +867,14 @@ local function beginMeleeStartup(
 	onStart(startedAt)
 
 	if allowStep and stepDistance > 0 then
-		startAttackStep(root, currentAim, stepDistance, Config.ATTACK_STEP_SPEED, targetBody, targetRadius)
+		startAttackStep({
+			root = root,
+			aim = currentAim,
+			distance = stepDistance,
+			speed = Config.ATTACK_STEP_SPEED,
+			targetBody = targetBody,
+			targetRadius = targetRadius,
+		})
 	end
 
 	if startupSeconds <= 0 then
@@ -849,25 +944,15 @@ local function attack()
 		Remotes.GrabEscape:FireServer()
 		return
 	end
-	if
-		blocking
-		or player:GetAttribute("Blocking") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or isStunned()
-		or os.clock() < knockbackEndsAt
-	then
+	if isActionBlocked() then
 		return
 	end
 	local clock = os.clock()
 	if not canStartOffensiveAction(clock, "attack") then
 		return
 	end
-	local minInterval = Melee.attackInterval(
-		comboStep,
-		Config.COMBO_HITS,
-		Config.ATTACK_INTERVAL,
-		Config.ATTACK_FINISHER_INTERVAL
-	)
+	local minInterval =
+		Melee.attackInterval(comboStep, Config.COMBO_HITS, Config.ATTACK_INTERVAL, Config.ATTACK_FINISHER_INTERVAL)
 	local sinceSwing = clock - lastSwingAt
 	if sinceSwing < minInterval then
 		if minInterval - sinceSwing <= Config.COMBO_INPUT_BUFFER then
@@ -904,7 +989,14 @@ local function attack()
 
 	if ranged then
 		lastSwingAt = clock
-		recordAction("attack", step, clock, 0, false, aim)
+		recordAction({
+			actionName = "attack",
+			step = step,
+			startedAt = clock,
+			startupSeconds = 0,
+			useWhiffPenalty = false,
+			aimDir = aim,
+		})
 		Effects.staffAttack(root, aim, step)
 		Remotes.Attack:FireServer(aim)
 		return
@@ -915,22 +1007,29 @@ local function attack()
 		-- After a tracked lunge arrives at the tighter sweet-spot, wait a tiny settle beat so the
 		-- client's arrival CFrame replicates to the server before `Attack` evaluates `Melee.inArc`.
 		local windupDur = if didLunge then Config.ATTACK_POST_LUNGE_SETTLE_SECONDS else startupSeconds
-		beginMeleeStartup(
-			root,
-			swingAim,
-			windupDur,
-			stepDistance,
-			swingTarget,
-			swingRadius,
-			allowStep,
-			function(startedAt: number)
+		beginMeleeStartup({
+			root = root,
+			initialAim = swingAim,
+			startupSeconds = windupDur,
+			stepDistance = stepDistance,
+			targetBody = swingTarget,
+			targetRadius = swingRadius,
+			allowStep = allowStep,
+			onStart = function(startedAt: number)
 				lastSwingAt = startedAt
-				recordAction("attack", step, startedAt, windupDur, true, swingAim)
+				recordAction({
+					actionName = "attack",
+					step = step,
+					startedAt = startedAt,
+					startupSeconds = windupDur,
+					useWhiffPenalty = true,
+					aimDir = swingAim,
+				})
 				if not didLunge then
 					Effects.attackWindup(step)
 				end
 			end,
-			function(finalAim: Vector3)
+			onActive = function(finalAim: Vector3)
 				local swingClock = os.clock()
 				if swingTarget and swingTarget:IsDescendantOf(workspace) then
 					lastEngageAt = swingClock
@@ -940,8 +1039,8 @@ local function attack()
 				end
 				Effects.slash(root, finalAim, step, true)
 				Remotes.Attack:FireServer(finalAim)
-			end
-		)
+			end,
+		})
 	end
 
 	if pick and targetBody and clock >= dashEndsAt then
@@ -955,23 +1054,23 @@ local function attack()
 		if willLunge then
 			didLunge = true
 			Effects.attackWindup(step)
-			startTrackedLunge(
-				root,
-				targetBody,
-				targetRadius,
-				aim,
-				Config.ATTACK_LUNGE_MAX_DISTANCE,
-				Config.ATTACK_LUNGE_STOP_DISTANCE,
-				Config.ATTACK_LUNGE_SPEED,
-				function(finalAim: Vector3)
+			startTrackedLunge({
+				root = root,
+				targetBody = targetBody,
+				targetRadius = targetRadius,
+				aim = aim,
+				maxDist = Config.ATTACK_LUNGE_MAX_DISTANCE,
+				stopDist = Config.ATTACK_LUNGE_STOP_DISTANCE,
+				speed = Config.ATTACK_LUNGE_SPEED,
+				onComplete = function(finalAim: Vector3)
 					runSwing(finalAim, targetBody, targetRadius, false)
 				end,
-				true,
-				function(abortAim: Vector3, abortBody: BasePart?, abortRadius: number)
+				allowMoveAbort = true,
+				onAbort = function(abortAim: Vector3, abortBody: BasePart?, abortRadius: number)
 					didLunge = false
 					runSwing(abortAim, abortBody, abortRadius, true)
-				end
-			)
+				end,
+			})
 			return
 		end
 	end
@@ -1028,19 +1127,25 @@ local function releaseHeavyAttack()
 		local windupDur = if allowStep
 			then Config.HEAVY_ATTACK_STARTUP_SECONDS
 			else Config.ATTACK_POST_LUNGE_SETTLE_SECONDS
-		beginMeleeStartup(
-			root,
-			heavyAim,
-			windupDur,
-			Config.HEAVY_ATTACK_STEP_DISTANCE,
-			heavyTarget,
-			heavyRadius,
-			allowStep and not ranged,
-			function(startedAt: number)
+		beginMeleeStartup({
+			root = root,
+			initialAim = heavyAim,
+			startupSeconds = windupDur,
+			stepDistance = Config.HEAVY_ATTACK_STEP_DISTANCE,
+			targetBody = heavyTarget,
+			targetRadius = heavyRadius,
+			allowStep = allowStep and not ranged,
+			onStart = function(startedAt: number)
 				lastSwingAt = startedAt
-				recordAction("heavyAttack", nil, startedAt, windupDur, true, heavyAim)
+				recordAction({
+					actionName = "heavyAttack",
+					startedAt = startedAt,
+					startupSeconds = windupDur,
+					useWhiffPenalty = true,
+					aimDir = heavyAim,
+				})
 			end,
-			function(finalAim: Vector3)
+			onActive = function(finalAim: Vector3)
 				local doneClock = os.clock()
 				if heavyTarget and heavyTarget:IsDescendantOf(workspace) then
 					lastEngageAt = doneClock
@@ -1050,27 +1155,27 @@ local function releaseHeavyAttack()
 				end
 				Effects.heavyAttack(root, finalAim, currentClass, true)
 				Remotes.HeavyAttack:FireServer(finalAim)
-			end
-		)
+			end,
+		})
 	end
 
 	if not ranged and pick and targetBody and clock >= dashEndsAt then
-		startTrackedLunge(
-			root,
-			targetBody,
-			targetRadius,
-			aim,
-			Config.HEAVY_ATTACK_LUNGE_MAX_DISTANCE,
-			Config.ATTACK_LUNGE_STOP_DISTANCE,
-			Config.ATTACK_LUNGE_SPEED,
-			function(finalAim: Vector3)
+		startTrackedLunge({
+			root = root,
+			targetBody = targetBody,
+			targetRadius = targetRadius,
+			aim = aim,
+			maxDist = Config.HEAVY_ATTACK_LUNGE_MAX_DISTANCE,
+			stopDist = Config.ATTACK_LUNGE_STOP_DISTANCE,
+			speed = Config.ATTACK_LUNGE_SPEED,
+			onComplete = function(finalAim: Vector3)
 				runHeavy(finalAim, targetBody, targetRadius, false)
 			end,
-			true,
-			function(abortAim: Vector3, abortBody: BasePart?, abortRadius: number)
+			allowMoveAbort = true,
+			onAbort = function(abortAim: Vector3, abortBody: BasePart?, abortRadius: number)
 				runHeavy(abortAim, abortBody, abortRadius, true)
-			end
-		)
+			end,
+		})
 	else
 		runHeavy(aim, targetBody, targetRadius, not ranged)
 	end
@@ -1167,7 +1272,9 @@ local function dash()
 	end
 	local t = now()
 	local maxCharges = Drops.maxDashCharges(player:GetAttribute("SpeedBuffUntil"), t, hasDoubleDash())
-	local swiftMult = if player:GetAttribute("HasSwiftDash") == true then (Config.SWIFT_DASH_COOLDOWN_MULT or 0.75) else 1
+	local swiftMult = if player:GetAttribute("HasSwiftDash") == true
+		then (Config.SWIFT_DASH_COOLDOWN_MULT or 0.75)
+		else 1
 	local dashCooldown = math.max(Config.DASH_COOLDOWN * cooldownMult() * swiftMult, 0.28)
 	local allowed, nextCharges, nextRechargeAt =
 		Drops.consumeDash(dashCharges, dashRechargeAt, maxCharges, t, dashCooldown, 0)
@@ -1178,23 +1285,24 @@ local function dash()
 	if not direction then
 		return
 	end
-	cancelHeavyCharge(true)
-	clearAllMotion(true)
-	activeAction = nil
-	bufferedAction = nil
-	parryCounterEndsAt = 0
-	blocking = false
+	interruptCombatState({ notifyServerCharge = true, clearLock = false })
 	dashCharges = nextCharges
 	dashRechargeAt = nextRechargeAt
 	lastDashAt = clock
 	dashEndsAt = clock + Config.DASH_DURATION
-	recordAction("dash", nil, clock, 0, false)
+	recordAction({
+		actionName = "dash",
+		startedAt = clock,
+		startupSeconds = 0,
+		useWhiffPenalty = false,
+	})
 
 	-- Bounded-force horizontal dash monitored every Heartbeat: cancels cleanly on wall/pillar
 	-- contact so slamming into an obstacle never flings the player upward or out of the room.
 	dashToken += 1
 	local myDashToken = dashToken
-	local dashDist = Config.DASH_DISTANCE * (if player:GetAttribute("HasDashBoost") == true then (Config.DASH_BOOST_DISTANCE_MULT or 1.25) else 1)
+	local dashDist = Config.DASH_DISTANCE
+		* (if player:GetAttribute("HasDashBoost") == true then (Config.DASH_BOOST_DISTANCE_MULT or 1.25) else 1)
 	activeDash = startSafeVelocity(root, direction, dashDist / Config.DASH_DURATION)
 	task.delay(Config.DASH_DURATION, function()
 		if dashToken == myDashToken then
@@ -1208,116 +1316,159 @@ local function dash()
 	Remotes.Dash:FireServer()
 end
 
-local function spin()
-	if
-		isDowned()
-		or player:GetAttribute("Grabbed") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or blocking
-		or player:GetAttribute("Blocking") == true
-		or isStunned()
-		or os.clock() < knockbackEndsAt
-	then
-		return
+type AbilityCastSpec = {
+	kind: BufferedKind,
+	predictedReadyAt: number,
+	readyAttribute: string,
+	requireFacing: boolean,
+	clearMotion: ("none" | "soft" | "hard")?,
+	engageBonusDuration: number?,
+}
+
+type PreparedCast = {
+	root: BasePart,
+	humanoid: Humanoid,
+	clock: number,
+	pick: Melee.TargetPick?,
+	targetBody: BasePart?,
+	aim: Vector3?,
+	slotLevel: number,
+}
+
+-- Shared prelude for offensive abilities (`spin`, `stinger`, `overDrive`, `castClassAbility`):
+-- validates CC/cooldown/cancel-window, resolves aim & soft-lock target, clears conflicting charge
+-- or motion per caller options, and returns the prepared cast context (or nil if blocked/buffered).
+local function prepareAbilityCast(spec: AbilityCastSpec): PreparedCast?
+	if isActionBlocked() then
+		return nil
 	end
 	local root, humanoid = body()
-	if not root or not humanoid or not ready(spinReadyAt, "SpinReadyAt") then
-		return
+	if not root or not humanoid or not ready(spec.predictedReadyAt, spec.readyAttribute) then
+		return nil
 	end
 	local clock = os.clock()
-	if not canStartOffensiveAction(clock, "spin") then
-		return
+	if not canStartOffensiveAction(clock, spec.kind) then
+		return nil
 	end
-	cancelHeavyCharge(true)
-	parryCounterEndsAt = 0
-	-- Pick/keep the locked target and impulse right into sweet-spot range before unleashing Spin.
+
 	local moveDir = Melee.flat(humanoid.MoveDirection)
 	local fallbackFacing = Melee.flat(root.CFrame.LookVector)
 	local facing = moveDir or fallbackFacing
+	if spec.requireFacing and (not facing or not fallbackFacing) then
+		return nil
+	end
+
 	local pick: Melee.TargetPick? = nil
 	local targetBody: BasePart? = nil
 	if facing and fallbackFacing then
 		pick, targetBody = selectTarget(root, moveDir, fallbackFacing, clock)
-		lockedTarget = targetBody
-		lastEngageAt = if targetBody then clock else -math.huge
 	end
 	local aim = if pick then pick.direction else facing
+
+	cancelHeavyCharge(true)
+	if spec.clearMotion == "hard" then
+		clearAllMotion(true)
+	elseif spec.clearMotion == "soft" then
+		clearAllMotion(false)
+	end
+	parryCounterEndsAt = 0
+	if facing and fallbackFacing then
+		lockedTarget = targetBody
+		lastEngageAt = if targetBody then clock + (spec.engageBonusDuration or 0) else -math.huge
+	end
+	local _, slotLevel = abilitySlotInfo(AbilityStore.current())
+
+	return {
+		root = root,
+		humanoid = humanoid,
+		clock = clock,
+		pick = pick,
+		targetBody = targetBody,
+		aim = aim,
+		slotLevel = slotLevel,
+	}
+end
+
+local function spin()
+	local cast = prepareAbilityCast({
+		kind = "spin",
+		predictedReadyAt = spinReadyAt,
+		readyAttribute = "SpinReadyAt",
+		requireFacing = false,
+		clearMotion = "none",
+	})
+	if not cast then
+		return
+	end
+	local root, clock, pick, targetBody, aim = cast.root, cast.clock, cast.pick, cast.targetBody, cast.aim
+
 	if aim then
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + aim)
 	end
-	local _, slotLevel = abilitySlotInfo(AbilityStore.current())
-	spinReadyAt = now() + effectiveCooldown(Config.SPIN_COOLDOWN, slotLevel)
+	spinReadyAt = now() + effectiveCooldown(Config.SPIN_COOLDOWN, cast.slotLevel)
 
 	local function fireSpin()
 		local spinClock = os.clock()
 		if targetBody and targetBody:IsDescendantOf(workspace) then
 			lastEngageAt = spinClock
 		end
-		recordAction("spin", nil, spinClock, 0, true, aim)
+		recordAction({
+			actionName = "spin",
+			startedAt = spinClock,
+			startupSeconds = 0,
+			useWhiffPenalty = true,
+			aimDir = aim,
+		})
 		Effects.spin(root)
 		Remotes.Spin:FireServer()
 	end
 
 	if pick and targetBody and aim and clock >= dashEndsAt then
-		startTrackedLunge(
-			root,
-			targetBody,
-			pick.radius,
-			aim,
-			Config.SPIN_LUNGE_MAX_DISTANCE,
-			Config.ATTACK_LUNGE_STOP_DISTANCE,
-			Config.ATTACK_LUNGE_SPEED,
-			function()
+		startTrackedLunge({
+			root = root,
+			targetBody = targetBody,
+			targetRadius = pick.radius,
+			aim = aim,
+			maxDist = Config.SPIN_LUNGE_MAX_DISTANCE,
+			stopDist = Config.ATTACK_LUNGE_STOP_DISTANCE,
+			speed = Config.ATTACK_LUNGE_SPEED,
+			onComplete = function()
 				fireSpin()
 			end,
-			true,
-			function()
+			allowMoveAbort = true,
+			onAbort = function()
 				fireSpin()
-			end
-		)
+			end,
+		})
 	else
 		fireSpin()
 	end
 end
 
 local function stinger()
-	if
-		isDowned()
-		or player:GetAttribute("Grabbed") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or blocking
-		or player:GetAttribute("Blocking") == true
-		or isStunned()
-		or os.clock() < knockbackEndsAt
-	then
+	local cast = prepareAbilityCast({
+		kind = "stinger",
+		predictedReadyAt = stingerReadyAt,
+		readyAttribute = "StingerReadyAt",
+		requireFacing = true,
+		clearMotion = "soft",
+		engageBonusDuration = Config.STINGER_DURATION,
+	})
+	if not cast or not cast.aim then
 		return
 	end
-	local root, humanoid = body()
-	if not root or not humanoid or not ready(stingerReadyAt, "StingerReadyAt") then
-		return
-	end
-	local clock = os.clock()
-	if not canStartOffensiveAction(clock, "stinger") then
-		return
-	end
-	local moveDir = Melee.flat(humanoid.MoveDirection)
-	local fallbackFacing = Melee.flat(root.CFrame.LookVector)
-	local facing = moveDir or fallbackFacing
-	if not facing or not fallbackFacing then
-		return
-	end
-	local pick, targetBody = selectTarget(root, moveDir, fallbackFacing, clock)
-	local aim = if pick then pick.direction else facing
+	local root, humanoid, clock, pick, targetBody, aim =
+		cast.root, cast.humanoid, cast.clock, cast.pick, cast.targetBody, cast.aim
 
-	cancelHeavyCharge(true)
-	clearAllMotion(false)
-	parryCounterEndsAt = 0
-	lockedTarget = targetBody
-	lastEngageAt = if targetBody then clock + Config.STINGER_DURATION else -math.huge
-	local _, slotLevel = abilitySlotInfo(AbilityStore.current())
-	stingerReadyAt = now() + effectiveCooldown(Config.STINGER_COOLDOWN, slotLevel)
+	stingerReadyAt = now() + effectiveCooldown(Config.STINGER_COOLDOWN, cast.slotLevel)
 	dashEndsAt = clock + Config.STINGER_DURATION
-	recordAction("stinger", nil, clock, 0, true, aim)
+	recordAction({
+		actionName = "stinger",
+		startedAt = clock,
+		startupSeconds = 0,
+		useWhiffPenalty = true,
+		aimDir = aim,
+	})
 
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aim)
 	syncMovementPolicy(humanoid, clock)
@@ -1328,63 +1479,43 @@ local function stinger()
 	-- range before a locked target so recovery can cancel straight into combos/skills, or travels
 	-- full distance when untargeted.
 	local stingerSpeed = Config.STINGER_DISTANCE / math.max(Config.STINGER_DURATION, 0.05)
-	startTrackedLunge(
-		root,
-		targetBody,
-		if pick then pick.radius else 0,
-		aim,
-		Config.STINGER_DISTANCE,
-		Config.STINGER_STOP_DISTANCE,
-		stingerSpeed,
-		function()
+	startTrackedLunge({
+		root = root,
+		targetBody = targetBody,
+		targetRadius = if pick then pick.radius else 0,
+		aim = aim,
+		maxDist = Config.STINGER_DISTANCE,
+		stopDist = Config.STINGER_STOP_DISTANCE,
+		speed = stingerSpeed,
+		onComplete = function()
 			dashEndsAt = os.clock()
 			if targetBody and targetBody:IsDescendantOf(workspace) then
 				lastEngageAt = os.clock()
 			end
 		end,
-		false
-	)
+		allowMoveAbort = false,
+	})
 end
 
 local function overDrive()
-	if
-		isDowned()
-		or player:GetAttribute("Grabbed") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or blocking
-		or player:GetAttribute("Blocking") == true
-		or isStunned()
-		or os.clock() < knockbackEndsAt
-	then
+	local cast = prepareAbilityCast({
+		kind = "overDrive",
+		predictedReadyAt = overDriveReadyAt,
+		readyAttribute = "OverDriveReadyAt",
+		requireFacing = true,
+		clearMotion = "hard",
+	})
+	if not cast or not cast.aim then
 		return
 	end
-	local root, humanoid = body()
-	if not root or not humanoid or not ready(overDriveReadyAt, "OverDriveReadyAt") then
-		return
-	end
-	local clock = os.clock()
-	if not canStartOffensiveAction(clock, "overDrive") then
-		return
-	end
-	local moveDir = Melee.flat(humanoid.MoveDirection)
-	local fallbackFacing = Melee.flat(root.CFrame.LookVector)
-	local facing = moveDir or fallbackFacing
-	if not facing or not fallbackFacing then
-		return
-	end
-	local pick, targetBody = selectTarget(root, moveDir, fallbackFacing, clock)
-	local aim = if pick then pick.direction else facing
+	local root, clock, aim = cast.root, cast.clock, cast.aim
 
-	cancelHeavyCharge(true)
-	clearAllMotion(true)
-	parryCounterEndsAt = 0
-	lockedTarget = targetBody
-	lastEngageAt = if targetBody then clock else -math.huge
-	local _, slotLevel = abilitySlotInfo(AbilityStore.current())
-	overDriveReadyAt = now() + effectiveCooldown(Config.OVERDRIVE_COOLDOWN, slotLevel)
+	overDriveReadyAt = now() + effectiveCooldown(Config.OVERDRIVE_COOLDOWN, cast.slotLevel)
 
 	local waveSpec = Config.ANIMATIONS.overdriveWave
-	local finalWaveAt = clock + Config.OVERDRIVE_CHARGE_SECONDS + Config.OVERDRIVE_WAVE_INTERVAL * (Config.OVERDRIVE_WAVES - 1)
+	local finalWaveAt = clock
+		+ Config.OVERDRIVE_CHARGE_SECONDS
+		+ Config.OVERDRIVE_WAVE_INTERVAL * (Config.OVERDRIVE_WAVES - 1)
 	local baseCancelAt = finalWaveAt + waveSpec.cancelAt
 	activeAction = {
 		key = "overdriveWave",
@@ -1418,48 +1549,31 @@ local CLASS_ABILITY_ANIM: { [string]: { action: string, step: number? } } = {
 -- cancelable recovery cleanly.
 local function castClassAbility(abilityId: string)
 	local ability = Config.ABILITIES[abilityId]
-	if
-		not ability
-		or isDowned()
-		or player:GetAttribute("Grabbed") == true
-		or player:GetAttribute("OverDriveCharging") == true
-		or blocking
-		or player:GetAttribute("Blocking") == true
-		or isStunned()
-		or os.clock() < knockbackEndsAt
-	then
+	if not ability then
 		return
 	end
-	local root, humanoid = body()
-	if not root or not humanoid or not ready(classAbilityReadyAt[abilityId] or 0, ability.readyAttribute) then
+	local cast = prepareAbilityCast({
+		kind = abilityId,
+		predictedReadyAt = classAbilityReadyAt[abilityId] or 0,
+		readyAttribute = ability.readyAttribute,
+		requireFacing = true,
+		clearMotion = "hard",
+	})
+	if not cast or not cast.aim then
 		return
 	end
-	local clock = os.clock()
-	if not canStartOffensiveAction(clock, abilityId) then
-		return
-	end
-	local moveDir = Melee.flat(humanoid.MoveDirection)
-	local fallbackFacing = Melee.flat(root.CFrame.LookVector)
-	local facing = moveDir or fallbackFacing
-	if not facing or not fallbackFacing then
-		return
-	end
-	local pick, targetBody = selectTarget(root, moveDir, fallbackFacing, clock)
-	local aim = if pick then pick.direction else facing
+	local root, humanoid, clock, aim = cast.root, cast.humanoid, cast.clock, cast.aim
 
-	cancelHeavyCharge(true)
-	clearAllMotion(true)
-	parryCounterEndsAt = 0
-	lockedTarget = targetBody
-	lastEngageAt = if targetBody then clock else -math.huge
-	local _, slotLevel = abilitySlotInfo(AbilityStore.current())
-	classAbilityReadyAt[abilityId] = now() + effectiveCooldown(ability.cooldown, slotLevel)
+	classAbilityReadyAt[abilityId] = now() + effectiveCooldown(ability.cooldown, cast.slotLevel)
 	local animInfo = CLASS_ABILITY_ANIM[abilityId]
-	if animInfo then
-		recordAction(animInfo.action, animInfo.step, clock, 0, false, aim)
-	else
-		recordAction(abilityId, nil, clock, 0, false, aim)
-	end
+	recordAction({
+		actionName = if animInfo then animInfo.action else abilityId,
+		step = if animInfo then animInfo.step else nil,
+		startedAt = clock,
+		startupSeconds = 0,
+		useWhiffPenalty = false,
+		aimDir = aim,
+	})
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aim)
 	syncMovementPolicy(humanoid, clock)
 	Effects.classAbilityLocal(abilityId)
@@ -1509,11 +1623,7 @@ local function setBlock(active: boolean)
 		if not root or not humanoid or not ready(blockReadyAt, "BlockReadyAt") then
 			return
 		end
-		cancelHeavyCharge(true)
-		clearAllMotion(true)
-		activeAction = nil
-		bufferedAction = nil
-		parryCounterEndsAt = 0
+		interruptCombatState({ notifyServerCharge = true, clearBlocking = false, clearLock = false })
 		blocking = true
 		syncMovementPolicy(humanoid, os.clock())
 		Remotes.Block:FireServer(true)
@@ -1540,80 +1650,51 @@ local ACTIONS = {
 	},
 }
 
+local ABILITY_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, run: () -> () } } = {
+	{
+		name = "AbilitySlot1",
+		key = Enum.KeyCode.One,
+		run = function()
+			selectAbilitySlot(1)
+		end,
+	},
+	{
+		name = "AbilitySlot2",
+		key = Enum.KeyCode.Two,
+		run = function()
+			selectAbilitySlot(2)
+		end,
+	},
+	{
+		name = "AbilitySlot3",
+		key = Enum.KeyCode.Three,
+		run = function()
+			selectAbilitySlot(3)
+		end,
+	},
+	{
+		name = "AbilityCyclePrev",
+		key = Enum.KeyCode.DPadLeft,
+		run = function()
+			AbilityStore.cycle(-1)
+		end,
+	},
+	{
+		name = "AbilityCycleNext",
+		key = Enum.KeyCode.DPadRight,
+		run = function()
+			AbilityStore.cycle(1)
+		end,
+	},
+}
+
 local ATTACK_INPUTS = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 }
 local BLOCK_INPUTS = { Enum.UserInputType.MouseButton2, Enum.KeyCode.F, Enum.KeyCode.ButtonL1 }
 
-function CombatInput.beginAttack()
-	beginAttackHold()
-end
-
-function CombatInput.endAttack()
-	cancelHeavyCharge(true)
-end
-
-function CombatInput.dash()
-	dash()
-end
-
--- Fires the class ability in `slot` (1..3).
-function CombatInput.castSlot(slot: number)
-	castAbilitySlot(slot)
-end
-
--- Slots 1, 2 and 3 under the names they had before the classes, when every player had Giro,
--- Stinger and Over Drive there. They fire *the slot*, whatever the class has in it.
-function CombatInput.spin()
-	castAbilitySlot(1)
-end
-
-function CombatInput.stinger()
-	castAbilitySlot(2)
-end
-
-function CombatInput.overDrive()
-	castAbilitySlot(3)
-end
-
-function CombatInput.useAbility()
-	useActiveAbility()
-end
-
-function CombatInput.beginBlock()
-	setBlock(true)
-end
-
-function CombatInput.endBlock()
-	setBlock(false)
-end
-
--- Called by `Knockback.luau` right before applying a fling so no active lunge, dash, step,
--- startup, charge, or buffer competes with Knockback's LinearVelocity.
-function CombatInput.beginKnockback(duration: number)
-	cancelHeavyCharge(false)
-	clearAllMotion(false)
-	blocking = false
-	activeAction = nil
-	bufferedAction = nil
-	parryCounterEndsAt = 0
-	lockedTarget = nil
-	Effects.updateLockIndicator(nil)
-	knockbackEndsAt = os.clock() + math.max(duration, 0)
-end
-
-function CombatInput.endKnockback()
-	knockbackEndsAt = 0
-end
-
-function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
-	shakeCamera = if dependencies then dependencies.shake else nil
-	-- A new class means a new kit: back to slot 1, with its name on the touch button.
-	player:GetAttributeChangedSignal("Class"):Connect(function()
-		table.clear(classAbilityReadyAt)
-		AbilityStore.reset()
-	end)
+local function bindInputs()
 	for name, action in pairs(ACTIONS) do
 		-- `createTouchButton = false`: mobile touch buttons are rendered by CombatHud's machined
-		-- radial Hazard Arc (docs/ui-design-system.md) and call the public hooks above directly.
+		-- radial Hazard Arc (docs/ui-design-system.md) and call the public hooks below directly.
 		ContextActionService:BindActionAtPriority(name, function(_, state: Enum.UserInputState)
 			if state ~= Enum.UserInputState.Begin then
 				return Enum.ContextActionResult.Pass
@@ -1624,45 +1705,15 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 	end
 
 	-- Switch active swordsman ability with keys 1, 2, 3 (and gamepad D-pad left/right).
-	ContextActionService:BindActionAtPriority("AbilitySlot1", function(_, state: Enum.UserInputState)
-		if state ~= Enum.UserInputState.Begin then
-			return Enum.ContextActionResult.Pass
-		end
-		selectAbilitySlot(1)
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.One)
-
-	ContextActionService:BindActionAtPriority("AbilitySlot2", function(_, state: Enum.UserInputState)
-		if state ~= Enum.UserInputState.Begin then
-			return Enum.ContextActionResult.Pass
-		end
-		selectAbilitySlot(2)
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Two)
-
-	ContextActionService:BindActionAtPriority("AbilitySlot3", function(_, state: Enum.UserInputState)
-		if state ~= Enum.UserInputState.Begin then
-			return Enum.ContextActionResult.Pass
-		end
-		selectAbilitySlot(3)
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Three)
-
-	ContextActionService:BindActionAtPriority("AbilityCyclePrev", function(_, state: Enum.UserInputState)
-		if state ~= Enum.UserInputState.Begin then
-			return Enum.ContextActionResult.Pass
-		end
-		AbilityStore.cycle(-1)
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.DPadLeft)
-
-	ContextActionService:BindActionAtPriority("AbilityCycleNext", function(_, state: Enum.UserInputState)
-		if state ~= Enum.UserInputState.Begin then
-			return Enum.ContextActionResult.Pass
-		end
-		AbilityStore.cycle(1)
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.DPadRight)
+	for _, binding in ipairs(ABILITY_SLOT_BINDINGS) do
+		ContextActionService:BindActionAtPriority(binding.name, function(_, state: Enum.UserInputState)
+			if state ~= Enum.UserInputState.Begin then
+				return Enum.ContextActionResult.Pass
+			end
+			binding.run()
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, binding.key)
+	end
 
 	-- Attack: tap fires the basic combo immediately; holding continuously for HEAVY_CHARGE_SECONDS
 	-- (2 s) charges and unleashes the Heavy Attack. Releasing early cancels the charge cleanly.
@@ -1691,6 +1742,14 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.ContextActionPriority.High.Value, table.unpack(BLOCK_INPUTS))
+end
+
+local function bindStatusListeners()
+	-- A new class means a new kit: back to slot 1, with its name on the touch button.
+	player:GetAttributeChangedSignal("Class"):Connect(function()
+		table.clear(classAbilityReadyAt)
+		AbilityStore.reset()
+	end)
 
 	-- Clear local charge visuals and ALL active motion immediately on Grab, Stun, or heavy-hit
 	-- server charge cancellation.
@@ -1701,88 +1760,21 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 	end)
 	player:GetAttributeChangedSignal("Grabbed"):Connect(function()
 		if player:GetAttribute("Grabbed") == true then
-			cancelHeavyCharge(false)
-			clearAllMotion(true)
-			blocking = false
-			activeAction = nil
-			bufferedAction = nil
-			parryCounterEndsAt = 0
-			lockedTarget = nil
-			Effects.updateLockIndicator(nil)
+			interruptCombatState()
 		end
 	end)
 	player:GetAttributeChangedSignal("StunnedUntil"):Connect(function()
 		if isStunned() then
-			cancelHeavyCharge(false)
-			clearAllMotion(true)
-			blocking = false
-			activeAction = nil
-			bufferedAction = nil
-			parryCounterEndsAt = 0
-			lockedTarget = nil
-			Effects.updateLockIndicator(nil)
+			interruptCombatState()
 		end
 	end)
 	player:GetAttributeChangedSignal("Downed"):Connect(function()
 		if isDowned() then
-			cancelHeavyCharge(false)
-			clearAllMotion(true)
-			blocking = false
-			activeAction = nil
-			bufferedAction = nil
-			parryCounterEndsAt = 0
-			lockedTarget = nil
-			Effects.updateLockIndicator(nil)
+			interruptCombatState()
 			local _, humanoid = body()
 			if humanoid then
 				syncMovementPolicy(humanoid, os.clock(), false)
 			end
-		end
-	end)
-
-	-- Server-confirmed impact feedback: hitstop freeze, hit-confirm cancelAt upgrade, kill
-	-- auto-retargeting, parry counter window, and Paso Fantasma unparried flinch interrupt.
-	Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: any, arg3: any, arg4: any)
-		if kind == "hitConfirm" then
-			local tier: CombatState.HitTier = if arg1 == "heavy" or arg1 == "medium" then arg1 else "light"
-			local hitPos = if typeof(arg2) == "Vector3" then arg2 else nil
-			local anyKilled = arg3 == true
-			local allArmored = arg4 == true
-			local duration, shake = CombatState.hitstopSpec(tier, allArmored)
-			local firstImpact = not (activeAction and activeAction.hitConfirmed)
-			if hitPos then
-				Effects.hitSpark(hitPos, tier, allArmored)
-			end
-			if firstImpact then
-				PlayerAnimator.hitstop(duration)
-				if shakeCamera then
-					shakeCamera(shake, duration + 0.06)
-				end
-			end
-			if activeAction then
-				activeAction.hitConfirmed = true
-				activeAction.cancelAt = CombatState.effectiveCancelAt(activeAction.baseCancelAt, true)
-				activeAction.moveCancelAt = activeAction.cancelAt + Config.ATTACK_MOVE_CANCEL_OFFSET
-				if firstImpact then
-					activeAction.hitstopEndsAt = math.max(activeAction.hitstopEndsAt, os.clock() + duration)
-				end
-			end
-			if anyKilled and (not lockedTarget or not lockedTarget:IsDescendantOf(workspace)) then
-				lockedTarget = nil
-				Effects.updateLockIndicator(nil)
-			end
-		elseif kind == "parryConfirm" then
-			local clock = os.clock()
-			parryCounterCancelAt = clock + Config.PARRY_COUNTER_CANCEL_AT
-			parryCounterEndsAt = clock + Config.ANIMATIONS.parry.duration
-			if shakeCamera then
-				shakeCamera(0.6, 0.1)
-			end
-		elseif kind == "parryOnlyHit" then
-			cancelHeavyCharge(false)
-			clearAllMotion(true)
-			activeAction = nil
-			bufferedAction = nil
 		end
 	end)
 
@@ -1825,9 +1817,54 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 			onAbilitySlotChanged(slot)
 		end)
 	end
+end
 
-	-- Double Jump passive (plans/roadmap.md VS-19): one crisp mid-air jump per ground touch on
-	-- Space, mobile Jump button, and gamepad ButtonA via UserInputService.JumpRequest.
+-- Server-confirmed impact feedback: hitstop freeze, hit-confirm cancelAt upgrade, kill
+-- auto-retargeting, parry counter window, and Paso Fantasma unparried flinch interrupt.
+local function onCombatVfx(kind: string, arg1: any, arg2: any, arg3: any, arg4: any)
+	if kind == "hitConfirm" then
+		local tier: CombatState.HitTier = if arg1 == "heavy" or arg1 == "medium" then arg1 else "light"
+		local hitPos = if typeof(arg2) == "Vector3" then arg2 else nil
+		local anyKilled = arg3 == true
+		local allArmored = arg4 == true
+		local duration, shake = CombatState.hitstopSpec(tier, allArmored)
+		local firstImpact = not (activeAction and activeAction.hitConfirmed)
+		if hitPos then
+			Effects.hitSpark(hitPos, tier, allArmored)
+		end
+		if firstImpact then
+			PlayerAnimator.hitstop(duration)
+			if shakeCamera then
+				shakeCamera(shake, duration + 0.06)
+			end
+		end
+		if activeAction then
+			activeAction.hitConfirmed = true
+			activeAction.cancelAt = CombatState.effectiveCancelAt(activeAction.baseCancelAt, true)
+			activeAction.moveCancelAt = activeAction.cancelAt + Config.ATTACK_MOVE_CANCEL_OFFSET
+			if firstImpact then
+				activeAction.hitstopEndsAt = math.max(activeAction.hitstopEndsAt, os.clock() + duration)
+			end
+		end
+		if anyKilled and (not lockedTarget or not lockedTarget:IsDescendantOf(workspace)) then
+			lockedTarget = nil
+			Effects.updateLockIndicator(nil)
+		end
+	elseif kind == "parryConfirm" then
+		local clock = os.clock()
+		parryCounterCancelAt = clock + Config.PARRY_COUNTER_CANCEL_AT
+		parryCounterEndsAt = clock + Config.ANIMATIONS.parry.duration
+		if shakeCamera then
+			shakeCamera(0.6, 0.1)
+		end
+	elseif kind == "parryOnlyHit" then
+		interruptCombatState({ clearBlocking = false, clearParry = false, clearLock = false })
+	end
+end
+
+-- Double Jump passive (plans/roadmap.md VS-19): one crisp mid-air jump per ground touch on
+-- Space, mobile Jump button, and gamepad ButtonA via UserInputService.JumpRequest.
+local function setupDoubleJump(): (Model) -> ()
 	local airJumpUsed = false
 	local lastGroundJumpAt = -math.huge
 	local jumpStateConn: RBXScriptConnection? = nil
@@ -1891,287 +1928,344 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 		Effects.doubleJump(root)
 	end)
 
-	-- Per-frame wall-stop guard for active dashes/lunges + hard arena bounds safety clamp so
-	-- no physics spike can ever fling the player onto a structure or outside the room.
-	RunService.Heartbeat:Connect(function(dt: number)
-		local root, humanoid = body()
-		if not root or not humanoid then
-			return
+	return trackCharacterJump
+end
+
+-- Returns true when `move` switched roots or hit a wall and should be cancelled by the caller
+-- (unless `move.onWall` handled the wall contact directly). Also clamps upward floor rebound when
+-- `clampGroundedY` is true.
+local function checkActiveMoveWall(
+	move: ActiveMove,
+	root: BasePart,
+	safeDt: number,
+	maxDist: number,
+	clampGroundedY: boolean
+): boolean
+	if move.root ~= root then
+		return true
+	end
+	local checkDist = math.clamp(move.speed * safeDt * 1.15, 1.2, maxDist)
+	if hitsWallAhead(root, move.direction, checkDist) then
+		if move.onWall then
+			move.onWall()
+			return false
 		end
+		return true
+	end
+	if clampGroundedY and root.AssemblyLinearVelocity.Y > 6 then
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
+	end
+	return false
+end
 
-		local safeDt = math.min(dt, 1 / 30)
-		local grounded = humanoid:GetState() == Enum.HumanoidStateType.Running
-		if activeDash then
-			local checkDist = math.clamp(activeDash.speed * safeDt * 1.15, 1.2, 2.6)
-			if activeDash.root ~= root or hitsWallAhead(root, activeDash.direction, checkDist) then
-				dashToken += 1
-				clearDash(true)
-			elseif grounded and root.AssemblyLinearVelocity.Y > 6 then
-				local v = root.AssemblyLinearVelocity
-				root.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
-			end
-		end
+-- Per-frame wall-stop guard for active dashes/lunges + hard arena bounds safety clamp so
+-- no physics spike can ever fling the player onto a structure or outside the room.
+local function stepWallGuard(dt: number)
+	local root, humanoid = body()
+	if not root or not humanoid then
+		return
+	end
 
-		if activeLunge then
-			local checkDist = math.clamp(activeLunge.speed * safeDt * 1.15, 1.2, 2.6)
-			local onWall = activeLunge.onWall
-			if activeLunge.root == root and onWall and hitsWallAhead(root, activeLunge.direction, checkDist) then
-				onWall()
-			elseif activeLunge.root ~= root or hitsWallAhead(root, activeLunge.direction, checkDist) then
-				lungeToken += 1
-				clearLunge(true)
-			elseif grounded and root.AssemblyLinearVelocity.Y > 6 then
-				local v = root.AssemblyLinearVelocity
-				root.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
-			end
-		end
+	local safeDt = math.min(dt, 1 / 30)
+	local grounded = humanoid:GetState() == Enum.HumanoidStateType.Running
+	if activeDash and checkActiveMoveWall(activeDash, root, safeDt, 2.6, grounded) then
+		dashToken += 1
+		clearDash(true)
+	end
+	if activeLunge and checkActiveMoveWall(activeLunge, root, safeDt, 2.6, grounded) then
+		lungeToken += 1
+		clearLunge(true)
+	end
+	if activeStep and checkActiveMoveWall(activeStep, root, safeDt, 2.2, false) then
+		stepToken += 1
+		clearStep(true)
+	end
 
-		if activeStep then
-			local checkDist = math.clamp(activeStep.speed * safeDt * 1.15, 1.2, 2.2)
-			if activeStep.root ~= root or hitsWallAhead(root, activeStep.direction, checkDist) then
-				stepToken += 1
-				clearStep(true)
-			end
-		end
+	-- Arena/Hub bounds safety net: if a physics glitch ever pushes the character past the room
+	-- perimeter or above/below the floor shell, pull them cleanly back inside.
+	local world = workspace:FindFirstChild("World")
+	local inHub = world ~= nil and world:GetAttribute("ServerMode") == "hub"
+	local activeSize = if inHub then Config.HUB_ROOM_SIZE else Config.ROOM_SIZE
+	local halfX = activeSize.X / 2 - 1.5
+	local halfZ = activeSize.Y / 2 - 1.5
+	local pos = root.Position
+	if math.abs(pos.X) > halfX or math.abs(pos.Z) > halfZ or pos.Y > 33 or pos.Y < -4 then
+		local clamped = Waves.clamp(pos, activeSize, 3.5)
+		local safe = if inHub
+			then clamped
+			else Waves.avoidObstacles(
+				clamped,
+				2.8,
+				Config.getArenaObstacles(world and world:GetAttribute("ArenaModel"))
+			)
+		local safeY = math.clamp(pos.Y, 3.5, 22)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = CFrame.new(safe.X, safeY, safe.Z) * root.CFrame.Rotation
+	end
+end
 
-		-- Arena/Hub bounds safety net: if a physics glitch ever pushes the character past the room
-		-- perimeter or above/below the floor shell, pull them cleanly back inside.
-		local world = workspace:FindFirstChild("World")
-		local inHub = world ~= nil and world:GetAttribute("ServerMode") == "hub"
-		local activeSize = if inHub then Config.HUB_ROOM_SIZE else Config.ROOM_SIZE
-		local halfX = activeSize.X / 2 - 1.5
-		local halfZ = activeSize.Y / 2 - 1.5
-		local pos = root.Position
-		if math.abs(pos.X) > halfX or math.abs(pos.Z) > halfZ or pos.Y > 33 or pos.Y < -4 then
-			local clamped = Waves.clamp(pos, activeSize, 3.5)
-			local safe = if inHub
-				then clamped
-				else Waves.avoidObstacles(clamped, 2.8, Config.getArenaObstacles(world and world:GetAttribute("ArenaModel")))
-			local safeY = math.clamp(pos.Y, 3.5, 22)
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.CFrame = CFrame.new(safe.X, safeY, safe.Z) * root.CFrame.Rotation
-		end
-	end)
+-- Per-frame DMC combat loop: fires buffered recovery-cancels on frame 1 of recovery, maintains
+-- or breaks the soft target lock based on directional input, gently tracks small target recoil
+-- to stay in sweet-spot range, and updates the lock-on ground ring.
+local function stepCombatFrame(dt: number)
+	local clock = os.clock()
+	if parryCounterEndsAt > 0 and clock >= parryCounterEndsAt then
+		parryCounterEndsAt = 0
+	end
 
-	-- Per-frame DMC combat loop: fires buffered recovery-cancels on frame 1 of recovery, maintains
-	-- or breaks the soft target lock based on directional input, gently tracks small target recoil
-	-- to stay in sweet-spot range, and updates the lock-on ground ring.
-	local wallRayParams = RaycastParams.new()
-	wallRayParams.FilterType = Enum.RaycastFilterType.Exclude
-
-	RunService.RenderStepped:Connect(function(dt: number)
-		local clock = os.clock()
-		if parryCounterEndsAt > 0 and clock >= parryCounterEndsAt then
-			parryCounterEndsAt = 0
-		end
-
-		local root, humanoid = body()
-		if not root or not humanoid then
-			if activeAction and clock >= activeAction.endsAt then
-				activeAction = nil
-			end
-			bufferedAction = nil
-			lockedTarget = nil
-			Effects.updateLockIndicator(nil)
-			return
-		end
-
-		if isDowned() or player:GetAttribute("Grabbed") == true or isStunned() or clock < knockbackEndsAt then
-			if isDowned() or (activeAction and clock >= activeAction.endsAt) then
-				activeAction = nil
-			end
-			bufferedAction = nil
-			lockedTarget = nil
-			syncMovementPolicy(humanoid, clock, false)
-			Effects.updateLockIndicator(nil)
-			return
-		end
-
-		-- 1. Fire any buffered attack or ability BEFORE expiring activeAction or unlocking
-		-- WalkSpeed/AutoRotate so combo transitions never leak a single frame of locomotion.
-		if bufferedAction then
-			if clock > bufferedAction.expiresAt then
-				bufferedAction = nil
-			elseif
-				not activeLunge
-				and (clock >= parryCounterCancelAt or parryCounterEndsAt == 0)
-				and (not activeAction or clock >= activeAction.cancelAt)
-			then
-				local kind = bufferedAction.kind
-				local canFire = true
-				if kind == "attack" then
-					local minInterval = Melee.attackInterval(
-						comboStep,
-						Config.COMBO_HITS,
-						Config.ATTACK_INTERVAL,
-						Config.ATTACK_FINISHER_INTERVAL
-					)
-					canFire = clock - lastSwingAt >= minInterval
-				end
-				if canFire then
-					local bufferedAbilityId = bufferedAction.abilityId
-					bufferedAction = nil
-					if kind == "attack" then
-						attack()
-					elseif kind == "spin" then
-						spin()
-					elseif kind == "stinger" then
-						stinger()
-					elseif kind == "overDrive" then
-						overDrive()
-					elseif kind == "ability" and bufferedAbilityId then
-						castClassAbility(bufferedAbilityId)
-					elseif Config.ABILITIES[kind] then
-						castClassAbility(kind)
-					end
-				end
-			end
-		end
-
-		-- 2. Only expire Recovery cleanly once it completes with no buffered move chaining out.
+	local root, humanoid = body()
+	if not root or not humanoid then
 		if activeAction and clock >= activeAction.endsAt then
 			activeAction = nil
 		end
-
-		local moveDirNow = Melee.flat(humanoid.MoveDirection)
-		local brokeLockThisFrame = false
-
-		-- 3. Soft target lock check: stay locked on neutral or general-direction input (<=60 deg),
-		-- drop immediately when steering outside TARGET_LOCK_CONE.
-		if lockedTarget then
-			local lockTimedOut = activeAction == nil and (clock - lastEngageAt > Config.TARGET_LOCK_DURATION)
-			if lockTimedOut or not lockedTarget:IsDescendantOf(workspace) then
-				lockedTarget = nil
-			else
-				local targetRadius = math.max(lockedTarget.Size.X, lockedTarget.Size.Z) * 0.5
-				if not activeLunge then
-					lockQuery.origin = root.Position
-					lockQuery.targetPosition = lockedTarget.Position
-					lockQuery.targetRadius = targetRadius
-					lockQuery.moveInput = moveDirNow
-					lockQuery.maxRange = Config.TARGET_LOCK_BREAK_RANGE
-					lockQuery.lockCone = Config.TARGET_LOCK_CONE
-					if not Melee.shouldKeepLock(lockQuery) then
-						lockedTarget = nil
-						brokeLockThisFrame = moveDirNow ~= nil
-					end
-				end
-			end
-		end
-
-		-- 4. Recovery move-cancel: ONLY an opposite/break direction (outside TARGET_LOCK_CONE of
-		-- the locked enemy or swing aim) with NO buffered move unlocks WalkSpeed/AutoRotate early.
-		-- Neutral or toward-target input stays 100% locked until Recovery ends or next hit chains.
-		local phaseNow = currentPhase(clock)
-		if activeAction and phaseNow == "recovery" and moveDirNow ~= nil then
-			local steeringAway = false
-			if brokeLockThisFrame then
-				steeringAway = true
-			elseif not lockedTarget then
-				steeringAway = CombatState.isSteeringAway(activeAction.aimDir, moveDirNow, Config.TARGET_LOCK_CONE)
-			end
-			if CombatState.canMoveCancel(phaseNow, clock, activeAction.moveCancelAt, steeringAway, bufferedAction ~= nil) then
-				activeAction = nil
-				PlayerAnimator.cancelRecovery()
-				phaseNow = currentPhase(clock)
-			end
-		end
-
-		-- 5. Enforce WalkSpeed & AutoRotate for the resolved phase.
-		syncMovementPolicy(humanoid, clock, false)
-
-		-- 6. Gentle aerial fall damping during active melee swings so mid-air slashes stay level.
-		if
-			(phaseNow == "startup" or phaseNow == "active" or phaseNow == "hitstop")
-			and humanoid:GetState() == Enum.HumanoidStateType.Freefall
-		then
-			local v = root.AssemblyLinearVelocity
-			if v.Y < -Config.AIR_ATTACK_MAX_FALL_SPEED then
-				root.AssemblyLinearVelocity = Vector3.new(v.X, -Config.AIR_ATTACK_MAX_FALL_SPEED, v.Z)
-			end
-		end
-
-		-- 7. Continuous target-facing rotation while locked (neutral or general direction of enemy)
-		-- across Startup, Active, Hitstop, and Recovery — plus gentle magnetic follow in Recovery
-		-- so follow-up combo hits always rotate cleanly onto the enemy without WalkSpeed interference.
-		if
-			lockedTarget
-			and lockedTarget:IsDescendantOf(workspace)
-			and not activeLunge
-			and clock >= dashEndsAt
-			and not blocking
-			and player:GetAttribute("Blocking") ~= true
-			and (activeAction ~= nil or clock - lastEngageAt <= Config.COMBO_WINDOW)
-		then
-			local toTarget = Vector3.new(
-				lockedTarget.Position.X - root.Position.X,
-				0,
-				lockedTarget.Position.Z - root.Position.Z
-			)
-			local dist = toTarget.Magnitude
-			if dist > 1e-3 then
-				local dir = toTarget / dist
-				local nextPos = root.Position
-				if phaseNow == "recovery" and not activeStep and not Classes.isRanged(classId()) then
-					local targetRadius = math.max(lockedTarget.Size.X, lockedTarget.Size.Z) * 0.5
-					local sweetSpot = targetRadius + Config.ATTACK_LUNGE_STOP_DISTANCE
-					if dist > sweetSpot + 0.35 and dist <= sweetSpot + Config.TARGET_LOCK_MAGNET_RANGE then
-						local stepDist = math.min(dist - sweetSpot, Config.TARGET_LOCK_MAGNET_SPEED * dt)
-						local character = player.Character
-						local world = workspace:FindFirstChild("World")
-						local enemiesFolder = world and world:FindFirstChild("Enemies")
-						local exclude: { Instance } = {}
-						if character then
-							table.insert(exclude, character)
-						end
-						if enemiesFolder then
-							table.insert(exclude, enemiesFolder)
-						end
-						wallRayParams.FilterDescendantsInstances = exclude
-						if not workspace:Raycast(root.Position, dir * (stepDist + 1.2), wallRayParams) then
-							nextPos = root.Position + dir * stepDist
-						end
-					end
-				end
-				root.CFrame = CFrame.lookAt(nextPos, nextPos + dir)
-				if activeStep and activeStep.root == root then
-					activeStep.direction = dir
-					activeStep.velocity.LineDirection = dir
-				end
-			end
-		end
-
-		Effects.updateLockIndicator(lockedTarget)
-	end)
-
-	local function resetLocalCombatState(resetSlot: boolean)
-		cancelHeavyCharge(false)
-		clearAllMotion(false)
-		dashEndsAt = 0
-		knockbackEndsAt = 0
-		parryCounterEndsAt = 0
-		parryCounterCancelAt = 0
-		activeAction = nil
 		bufferedAction = nil
 		lockedTarget = nil
 		Effects.updateLockIndicator(nil)
-		lastEngageAt = -math.huge
-		comboStep = 0
-		lastSwingAt = -math.huge
-		dashCharges = Drops.maxDashCharges(nil, now(), hasDoubleDash())
-		dashRechargeAt = 0
-		lastDashAt = -math.huge
-		spinReadyAt = 0
-		stingerReadyAt = 0
-		overDriveReadyAt = 0
-		table.clear(classAbilityReadyAt)
-		blockReadyAt = 0
-		heavyReadyAt = 0
-		blocking = false
-		if resetSlot then
-			AbilityStore.reset()
+		return
+	end
+
+	if isDowned() or player:GetAttribute("Grabbed") == true or isStunned() or clock < knockbackEndsAt then
+		if isDowned() or (activeAction and clock >= activeAction.endsAt) then
+			activeAction = nil
+		end
+		bufferedAction = nil
+		lockedTarget = nil
+		syncMovementPolicy(humanoid, clock, false)
+		Effects.updateLockIndicator(nil)
+		return
+	end
+
+	-- 1. Fire any buffered attack or ability BEFORE expiring activeAction or unlocking
+	-- WalkSpeed/AutoRotate so combo transitions never leak a single frame of locomotion.
+	if bufferedAction then
+		if clock > bufferedAction.expiresAt then
+			bufferedAction = nil
+		elseif
+			not activeLunge
+			and (clock >= parryCounterCancelAt or parryCounterEndsAt == 0)
+			and (not activeAction or clock >= activeAction.cancelAt)
+		then
+			local kind = bufferedAction.kind
+			local canFire = true
+			if kind == "attack" then
+				local minInterval = Melee.attackInterval(
+					comboStep,
+					Config.COMBO_HITS,
+					Config.ATTACK_INTERVAL,
+					Config.ATTACK_FINISHER_INTERVAL
+				)
+				canFire = clock - lastSwingAt >= minInterval
+			end
+			if canFire then
+				local bufferedAbilityId = bufferedAction.abilityId
+				bufferedAction = nil
+				if kind == "attack" then
+					attack()
+				elseif kind == "spin" then
+					spin()
+				elseif kind == "stinger" then
+					stinger()
+				elseif kind == "overDrive" then
+					overDrive()
+				elseif kind == "ability" and bufferedAbilityId then
+					castClassAbility(bufferedAbilityId)
+				elseif Config.ABILITIES[kind] then
+					castClassAbility(kind)
+				end
+			end
 		end
 	end
+
+	-- 2. Only expire Recovery cleanly once it completes with no buffered move chaining out.
+	if activeAction and clock >= activeAction.endsAt then
+		activeAction = nil
+	end
+
+	local moveDirNow = Melee.flat(humanoid.MoveDirection)
+	local brokeLockThisFrame = false
+
+	-- 3. Soft target lock check: stay locked on neutral or general-direction input (<=60 deg),
+	-- drop immediately when steering outside TARGET_LOCK_CONE.
+	if lockedTarget then
+		local lockTimedOut = activeAction == nil and (clock - lastEngageAt > Config.TARGET_LOCK_DURATION)
+		if lockTimedOut or not lockedTarget:IsDescendantOf(workspace) then
+			lockedTarget = nil
+		else
+			local targetRadius = math.max(lockedTarget.Size.X, lockedTarget.Size.Z) * 0.5
+			if not activeLunge then
+				lockQuery.origin = root.Position
+				lockQuery.targetPosition = lockedTarget.Position
+				lockQuery.targetRadius = targetRadius
+				lockQuery.moveInput = moveDirNow
+				lockQuery.maxRange = Config.TARGET_LOCK_BREAK_RANGE
+				lockQuery.lockCone = Config.TARGET_LOCK_CONE
+				if not Melee.shouldKeepLock(lockQuery) then
+					lockedTarget = nil
+					brokeLockThisFrame = moveDirNow ~= nil
+				end
+			end
+		end
+	end
+
+	-- 4. Recovery move-cancel: ONLY an opposite/break direction (outside TARGET_LOCK_CONE of
+	-- the locked enemy or swing aim) with NO buffered move unlocks WalkSpeed/AutoRotate early.
+	-- Neutral or toward-target input stays 100% locked until Recovery ends or next hit chains.
+	local phaseNow = currentPhase(clock)
+	if activeAction and phaseNow == "recovery" and moveDirNow ~= nil then
+		local steeringAway = false
+		if brokeLockThisFrame then
+			steeringAway = true
+		elseif not lockedTarget then
+			steeringAway = CombatState.isSteeringAway(activeAction.aimDir, moveDirNow, Config.TARGET_LOCK_CONE)
+		end
+		if
+			CombatState.canMoveCancel(phaseNow, clock, activeAction.moveCancelAt, steeringAway, bufferedAction ~= nil)
+		then
+			activeAction = nil
+			PlayerAnimator.cancelRecovery()
+			phaseNow = currentPhase(clock)
+		end
+	end
+
+	-- 5. Enforce WalkSpeed & AutoRotate for the resolved phase.
+	syncMovementPolicy(humanoid, clock, false)
+
+	-- 6. Gentle aerial fall damping during active melee swings so mid-air slashes stay level.
+	if
+		(phaseNow == "startup" or phaseNow == "active" or phaseNow == "hitstop")
+		and humanoid:GetState() == Enum.HumanoidStateType.Freefall
+	then
+		local v = root.AssemblyLinearVelocity
+		if v.Y < -Config.AIR_ATTACK_MAX_FALL_SPEED then
+			root.AssemblyLinearVelocity = Vector3.new(v.X, -Config.AIR_ATTACK_MAX_FALL_SPEED, v.Z)
+		end
+	end
+
+	-- 7. Continuous target-facing rotation while locked (neutral or general direction of enemy)
+	-- across Startup, Active, Hitstop, and Recovery — plus gentle magnetic follow in Recovery
+	-- so follow-up combo hits always rotate cleanly onto the enemy without WalkSpeed interference.
+	if
+		lockedTarget
+		and lockedTarget:IsDescendantOf(workspace)
+		and not activeLunge
+		and clock >= dashEndsAt
+		and not blocking
+		and player:GetAttribute("Blocking") ~= true
+		and (activeAction ~= nil or clock - lastEngageAt <= Config.COMBO_WINDOW)
+	then
+		local toTarget =
+			Vector3.new(lockedTarget.Position.X - root.Position.X, 0, lockedTarget.Position.Z - root.Position.Z)
+		local dist = toTarget.Magnitude
+		if dist > 1e-3 then
+			local dir = toTarget / dist
+			local nextPos = root.Position
+			if phaseNow == "recovery" and not activeStep and not Classes.isRanged(classId()) then
+				local targetRadius = math.max(lockedTarget.Size.X, lockedTarget.Size.Z) * 0.5
+				local sweetSpot = targetRadius + Config.ATTACK_LUNGE_STOP_DISTANCE
+				if dist > sweetSpot + 0.35 and dist <= sweetSpot + Config.TARGET_LOCK_MAGNET_RANGE then
+					local stepDist = math.min(dist - sweetSpot, Config.TARGET_LOCK_MAGNET_SPEED * dt)
+					if not workspace:Raycast(root.Position, dir * (stepDist + 1.2), wallCastParams()) then
+						nextPos = root.Position + dir * stepDist
+					end
+				end
+			end
+			root.CFrame = CFrame.lookAt(nextPos, nextPos + dir)
+			if activeStep and activeStep.root == root then
+				activeStep.direction = dir
+				activeStep.velocity.LineDirection = dir
+			end
+		end
+	end
+
+	Effects.updateLockIndicator(lockedTarget)
+end
+
+local function resetLocalCombatState(resetSlot: boolean)
+	interruptCombatState({ hardStop = false })
+	dashEndsAt = 0
+	knockbackEndsAt = 0
+	parryCounterCancelAt = 0
+	lastEngageAt = -math.huge
+	comboStep = 0
+	lastSwingAt = -math.huge
+	dashCharges = Drops.maxDashCharges(nil, now(), hasDoubleDash())
+	dashRechargeAt = 0
+	lastDashAt = -math.huge
+	spinReadyAt = 0
+	stingerReadyAt = 0
+	overDriveReadyAt = 0
+	table.clear(classAbilityReadyAt)
+	blockReadyAt = 0
+	heavyReadyAt = 0
+	if resetSlot then
+		AbilityStore.reset()
+	end
+end
+
+function CombatInput.beginAttack()
+	beginAttackHold()
+end
+
+function CombatInput.endAttack()
+	cancelHeavyCharge(true)
+end
+
+function CombatInput.dash()
+	dash()
+end
+
+-- Fires the class ability in `slot` (1..3).
+function CombatInput.castSlot(slot: number)
+	castAbilitySlot(slot)
+end
+
+-- Slots 1, 2 and 3 under the names they had before the classes, when every player had Giro,
+-- Stinger and Over Drive there. They fire *the slot*, whatever the class has in it.
+function CombatInput.spin()
+	castAbilitySlot(1)
+end
+
+function CombatInput.stinger()
+	castAbilitySlot(2)
+end
+
+function CombatInput.overDrive()
+	castAbilitySlot(3)
+end
+
+function CombatInput.useAbility()
+	useActiveAbility()
+end
+
+function CombatInput.beginBlock()
+	setBlock(true)
+end
+
+function CombatInput.endBlock()
+	setBlock(false)
+end
+
+-- Called by `Knockback.luau` right before applying a fling so no active lunge, dash, step,
+-- startup, charge, or buffer competes with Knockback's LinearVelocity.
+function CombatInput.beginKnockback(duration: number)
+	interruptCombatState({ hardStop = false })
+	knockbackEndsAt = os.clock() + math.max(duration, 0)
+end
+
+function CombatInput.endKnockback()
+	knockbackEndsAt = 0
+end
+
+function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
+	shakeCamera = if dependencies then dependencies.shake else nil
+
+	bindInputs()
+	bindStatusListeners()
+	Remotes.CombatVfx.OnClientEvent:Connect(onCombatVfx)
+	local trackCharacterJump = setupDoubleJump()
+	RunService.Heartbeat:Connect(stepWallGuard)
+	RunService.RenderStepped:Connect(stepCombatFrame)
 
 	-- A fresh run or retry resets local predicted cooldowns & active slot even when the character
 	-- stays alive (e.g. RetryRun after Victory in Room 5 does not trigger CharacterAdded).

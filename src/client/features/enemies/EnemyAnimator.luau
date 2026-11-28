@@ -114,11 +114,95 @@ type DeathAnim = {
 	duration: number,
 }
 
+type ConcentricDiscSpec = {
+	outerField: string,
+	outerName: string,
+	outerColor: Color3,
+	outerThickness: number,
+	outerBaseAlpha: number,
+	outerPulseAmp: number,
+	outerPulseFreq: number,
+	innerField: string,
+	innerName: string,
+	innerColor: Color3,
+	innerThickness: number,
+	innerMinDiam: number,
+	innerBaseAlpha: number,
+	innerFillSlope: number,
+}
+
 local rigs: { [Model]: Rig } = {}
 local toxicPools: { [BasePart]: ToxicPoolRig } = {}
 local ballistics: { BallisticChunk } = {}
 local deaths: { DeathAnim } = {}
 local corpseFolder: Folder? = nil
+local boltPoints: { Vector3 } = table.create(5)
+
+local DISC_ROT = CFrame.Angles(0, 0, math.rad(90))
+local BEAM_CYL_ROT = CFrame.Angles(0, math.rad(90), 0)
+
+local RIG_SINGLE_VFX_FIELDS = {
+	"spinRing",
+	"beamGuide",
+	"beamOrb",
+	"parryGlint",
+	"slamOuter",
+	"slamInner",
+	"bossLeapOuter",
+	"bossLeapInner",
+	"bossNovaRing",
+	"alertGui",
+	"contactAura",
+	"contactLight",
+	"bossSweepBeam",
+	"bossDashLine",
+}
+
+local RIG_LIST_VFX_FIELDS = {
+	"spinTrails",
+	"spinSparks",
+	"spinRimSegs",
+	"bossConeArc",
+	"stunOrbs",
+	"contactArcs",
+	"contactBolts",
+	"contactSparks",
+	"contactRingSegs",
+}
+
+local SLAM_DISC_SPEC: ConcentricDiscSpec = {
+	outerField = "slamOuter",
+	outerName = "MaceSlamOuter",
+	outerColor = Color3.fromRGB(255, 115, 45),
+	outerThickness = 0.16,
+	outerBaseAlpha = 0.74,
+	outerPulseAmp = 0.14,
+	outerPulseFreq = 18,
+	innerField = "slamInner",
+	innerName = "MaceSlamInner",
+	innerColor = Color3.fromRGB(255, 200, 65),
+	innerThickness = 0.22,
+	innerMinDiam = 1.5,
+	innerBaseAlpha = 0.62,
+	innerFillSlope = 0.3,
+}
+
+local BOSS_LEAP_DISC_SPEC: ConcentricDiscSpec = {
+	outerField = "bossLeapOuter",
+	outerName = "BossLeapOuter",
+	outerColor = Color3.fromRGB(255, 55, 65),
+	outerThickness = 0.18,
+	outerBaseAlpha = 0.72,
+	outerPulseAmp = 0.16,
+	outerPulseFreq = 20,
+	innerField = "bossLeapInner",
+	innerName = "BossLeapInner",
+	innerColor = Color3.fromRGB(255, 165, 65),
+	innerThickness = 0.24,
+	innerMinDiam = 2.5,
+	innerBaseAlpha = 0.62,
+	innerFillSlope = 0.34,
+}
 
 local function getCorpseFolder(): Folder
 	if corpseFolder and corpseFolder.Parent then
@@ -263,6 +347,41 @@ local function destroyPartList(list: { Part }?)
 	end
 end
 
+local function ensureRigPart(
+	rig: Rig,
+	field: string,
+	name: string,
+	color: Color3,
+	shape: Enum.PartType?,
+	transparency: number?
+): Part
+	local existing = (rig :: any)[field]
+	if existing and existing.Parent then
+		return existing
+	end
+	local part = makeVfxPart(name, color, Enum.Material.Neon, shape, transparency);
+	(rig :: any)[field] = part
+	return part
+end
+
+local function clearRigPart(rig: Rig, field: string)
+	local inst = (rig :: any)[field]
+	if inst then
+		if inst.Parent then
+			inst:Destroy()
+		end
+		(rig :: any)[field] = nil
+	end
+end
+
+local function clearRigPartList(rig: Rig, field: string)
+	local list = (rig :: any)[field]
+	if list then
+		destroyPartList(list);
+		(rig :: any)[field] = nil
+	end
+end
+
 local function detachToxicPool(source: BasePart)
 	local pool = toxicPools[source]
 	if not pool then
@@ -289,7 +408,8 @@ local function attachToxicPool(source: BasePart)
 	local radius = if type(radAttr) == "number" and radAttr > 0 then radAttr else (source.Size.Y * 0.5)
 	local center = Vector3.new(source.Position.X, 0.25, source.Position.Z)
 
-	local anchor = makeVfxPart("ToxicPoolVaporAnchor", Color3.fromRGB(115, 255, 65), Enum.Material.SmoothPlastic, nil, 1)
+	local anchor =
+		makeVfxPart("ToxicPoolVaporAnchor", Color3.fromRGB(115, 255, 65), Enum.Material.SmoothPlastic, nil, 1)
 	anchor.Size = Vector3.new(radius * 1.45, 0.2, radius * 1.45)
 	anchor.CFrame = CFrame.new(center)
 
@@ -420,7 +540,8 @@ local function spawnExplosion(origin: Vector3, blastRadius: number, accentColor:
 	local t = os.clock()
 
 	-- 1. Blinding white-gold detonation core + brief arena PointLight flash.
-	local core = makeVfxPart("ExploderCoreFlash", Color3.fromRGB(255, 250, 215), Enum.Material.Neon, Enum.PartType.Ball, 0.0)
+	local core =
+		makeVfxPart("ExploderCoreFlash", Color3.fromRGB(255, 250, 215), Enum.Material.Neon, Enum.PartType.Ball, 0.0)
 	core.Size = Vector3.one * 2.2
 	core.Position = center
 	local light = Instance.new("PointLight")
@@ -575,79 +696,11 @@ local function detachEnemy(inst: Instance)
 	end
 	local rig = rigs[inst]
 	if rig then
-		if rig.spinRing then
-			rig.spinRing:Destroy()
-			rig.spinRing = nil
+		for _, field in ipairs(RIG_SINGLE_VFX_FIELDS) do
+			clearRigPart(rig, field)
 		end
-		destroyPartList(rig.spinTrails)
-		rig.spinTrails = nil
-		destroyPartList(rig.spinSparks)
-		rig.spinSparks = nil
-		destroyPartList(rig.spinRimSegs)
-		rig.spinRimSegs = nil
-		if rig.beamGuide then
-			rig.beamGuide:Destroy()
-			rig.beamGuide = nil
-		end
-		if rig.beamOrb then
-			rig.beamOrb:Destroy()
-			rig.beamOrb = nil
-		end
-		if rig.parryGlint then
-			rig.parryGlint:Destroy()
-			rig.parryGlint = nil
-		end
-		if rig.slamOuter then
-			rig.slamOuter:Destroy()
-			rig.slamOuter = nil
-		end
-		if rig.slamInner then
-			rig.slamInner:Destroy()
-			rig.slamInner = nil
-		end
-		destroyPartList(rig.bossConeArc)
-		rig.bossConeArc = nil
-		if rig.bossLeapOuter then
-			rig.bossLeapOuter:Destroy()
-			rig.bossLeapOuter = nil
-		end
-		if rig.bossLeapInner then
-			rig.bossLeapInner:Destroy()
-			rig.bossLeapInner = nil
-		end
-		if rig.bossNovaRing then
-			rig.bossNovaRing:Destroy()
-			rig.bossNovaRing = nil
-		end
-		if rig.alertGui then
-			rig.alertGui:Destroy()
-			rig.alertGui = nil
-		end
-		destroyPartList(rig.stunOrbs)
-		rig.stunOrbs = nil
-		if rig.contactAura then
-			rig.contactAura:Destroy()
-			rig.contactAura = nil
-		end
-		destroyPartList(rig.contactArcs)
-		rig.contactArcs = nil
-		destroyPartList(rig.contactBolts)
-		rig.contactBolts = nil
-		destroyPartList(rig.contactSparks)
-		rig.contactSparks = nil
-		destroyPartList(rig.contactRingSegs)
-		rig.contactRingSegs = nil
-		if rig.contactLight and rig.contactLight.Parent then
-			rig.contactLight:Destroy()
-		end
-		rig.contactLight = nil
-		if rig.bossSweepBeam then
-			rig.bossSweepBeam:Destroy()
-			rig.bossSweepBeam = nil
-		end
-		if rig.bossDashLine then
-			rig.bossDashLine:Destroy()
-			rig.bossDashLine = nil
+		for _, field in ipairs(RIG_LIST_VFX_FIELDS) do
+			clearRigPartList(rig, field)
 		end
 		for _, conn in ipairs(rig.connections) do
 			conn:Disconnect()
@@ -822,11 +875,13 @@ local function spawnPhantomStepGhost(model: Model, tint: Color3)
 			copy.Size = desc.Size
 			copy.CFrame = desc.CFrame
 			copy.Parent = ghost
-			TweenService:Create(
-				copy,
-				TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Transparency = 1 }
-			):Play()
+			TweenService
+				:Create(
+					copy,
+					TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ Transparency = 1 }
+				)
+				:Play()
 		end
 	end
 	ghost.Parent = getCorpseFolder()
@@ -836,24 +891,13 @@ end
 -- Renders the heavy Mace seismic ground-slam shockwave: expanding shock rings + tumbling
 -- dark-stone/amber floor debris in `_EnemyCorpses`.
 local function spawnSlamShockwave(origin: Vector3, radius: number)
-	local parent = getCorpseFolder()
 	local floorY = 0.25
 	local diameter = radius * 2
 
-	local outer = Instance.new("Part")
-	outer.Name = "MaceSlamShockwave"
-	outer.Shape = Enum.PartType.Cylinder
-	outer.Anchored = true
-	outer.CanCollide = false
-	outer.CanQuery = false
-	outer.CanTouch = false
-	outer.CastShadow = false
-	outer.Material = Enum.Material.Neon
-	outer.Color = Color3.fromRGB(255, 145, 45)
-	outer.Transparency = 0.16
+	local outer =
+		makeVfxPart("MaceSlamShockwave", Color3.fromRGB(255, 145, 45), Enum.Material.Neon, Enum.PartType.Cylinder, 0.16)
 	outer.Size = Vector3.new(0.45, 4, 4)
-	outer.CFrame = CFrame.new(origin.X, floorY, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
-	outer.Parent = parent
+	outer.CFrame = CFrame.new(origin.X, floorY, origin.Z) * DISC_ROT
 	TweenService:Create(
 		outer,
 		TweenInfo.new(0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -861,20 +905,10 @@ local function spawnSlamShockwave(origin: Vector3, radius: number)
 	):Play()
 	Debris:AddItem(outer, 0.4)
 
-	local core = Instance.new("Part")
-	core.Name = "MaceSlamCore"
-	core.Shape = Enum.PartType.Cylinder
-	core.Anchored = true
-	core.CanCollide = false
-	core.CanQuery = false
-	core.CanTouch = false
-	core.CastShadow = false
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.fromRGB(255, 235, 160)
-	core.Transparency = 0.08
+	local core =
+		makeVfxPart("MaceSlamCore", Color3.fromRGB(255, 235, 160), Enum.Material.Neon, Enum.PartType.Cylinder, 0.08)
 	core.Size = Vector3.new(0.55, 3, 3)
-	core.CFrame = CFrame.new(origin.X, floorY + 0.1, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
-	core.Parent = parent
+	core.CFrame = CFrame.new(origin.X, floorY + 0.1, origin.Z) * DISC_ROT
 	TweenService:Create(
 		core,
 		TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -889,22 +923,17 @@ local function spawnSlamShockwave(origin: Vector3, radius: number)
 		local rStart = 2.0 + math.random() * 1.5
 		local rEnd = radius * (0.55 + math.random() * 0.42)
 		local peakY = 2.4 + math.random() * 2.2
-		local chunk = Instance.new("Part")
-		chunk.Name = "MaceSlamDebris"
-		chunk.Anchored = true
-		chunk.CanCollide = false
-		chunk.CanQuery = false
-		chunk.CanTouch = false
-		chunk.CastShadow = false
-		chunk.Material = if i % 3 == 0 then Enum.Material.Neon else Enum.Material.Concrete
-		chunk.Color = if i % 3 == 0 then Color3.fromRGB(255, 165, 55) else Color3.fromRGB(78, 82, 92)
+		local chunk = makeVfxPart(
+			"MaceSlamDebris",
+			if i % 3 == 0 then Color3.fromRGB(255, 165, 55) else Color3.fromRGB(78, 82, 92),
+			if i % 3 == 0 then Enum.Material.Neon else Enum.Material.Concrete
+		)
 		local s = 0.65 + math.random() * 0.65
 		chunk.Size = Vector3.new(s, s * 0.75, s * 1.1)
 		local startPos = Vector3.new(origin.X + dirX * rStart, 0.4, origin.Z + dirZ * rStart)
 		local peakPos = Vector3.new(origin.X + dirX * (rEnd * 0.6), peakY, origin.Z + dirZ * (rEnd * 0.6))
 		local endPos = Vector3.new(origin.X + dirX * rEnd, 0.25, origin.Z + dirZ * rEnd)
 		chunk.CFrame = CFrame.new(startPos) * CFrame.Angles(math.random() * 3, math.random() * 3, math.random() * 3)
-		chunk.Parent = parent
 
 		local spinCf = CFrame.Angles(math.random() * 4, math.random() * 4, math.random() * 4)
 		TweenService:Create(
@@ -935,23 +964,12 @@ local function spawnBeamBlast(origin: Vector3, direction: Vector3, length: numbe
 	local unit = flat.Unit
 	local mid = origin + unit * (length * 0.5)
 	-- Roblox Cylinders extend along local +X; rotating +90 deg around Y aligns +X with forward (-Z).
-	local cylOrient = CFrame.lookAt(mid, mid + unit) * CFrame.Angles(0, math.rad(90), 0)
-	local parent = getCorpseFolder()
+	local cylOrient = CFrame.lookAt(mid, mid + unit) * BEAM_CYL_ROT
 
-	local core = Instance.new("Part")
-	core.Name = "RailBeamCore"
-	core.Shape = Enum.PartType.Cylinder
-	core.Anchored = true
-	core.CanCollide = false
-	core.CanQuery = false
-	core.CanTouch = false
-	core.CastShadow = false
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.fromRGB(235, 252, 255)
-	core.Transparency = 0
+	local core =
+		makeVfxPart("RailBeamCore", Color3.fromRGB(235, 252, 255), Enum.Material.Neon, Enum.PartType.Cylinder, 0)
 	core.Size = Vector3.new(length, 1.85, 1.85)
 	core.CFrame = cylOrient
-	core.Parent = parent
 	TweenService:Create(
 		core,
 		TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -959,20 +977,10 @@ local function spawnBeamBlast(origin: Vector3, direction: Vector3, length: numbe
 	):Play()
 	Debris:AddItem(core, 0.46)
 
-	local outer = Instance.new("Part")
-	outer.Name = "RailBeamHalo"
-	outer.Shape = Enum.PartType.Cylinder
-	outer.Anchored = true
-	outer.CanCollide = false
-	outer.CanQuery = false
-	outer.CanTouch = false
-	outer.CastShadow = false
-	outer.Material = Enum.Material.Neon
-	outer.Color = Color3.fromRGB(55, 215, 255)
-	outer.Transparency = 0.28
+	local outer =
+		makeVfxPart("RailBeamHalo", Color3.fromRGB(55, 215, 255), Enum.Material.Neon, Enum.PartType.Cylinder, 0.28)
 	outer.Size = Vector3.new(length, 4.0, 4.0)
 	outer.CFrame = cylOrient
-	outer.Parent = parent
 	TweenService:Create(
 		outer,
 		TweenInfo.new(0.44, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -983,47 +991,28 @@ local function spawnBeamBlast(origin: Vector3, direction: Vector3, length: numbe
 	-- Twin plasma shock-rings expanding perpendicular to the rail-beam muzzle.
 	for i = 1, 2 do
 		local ringPos = origin + unit * (2.5 + i * 3.5)
-		local ring = Instance.new("Part")
-		ring.Name = "RailBeamRing"
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Anchored = true
-		ring.CanCollide = false
-		ring.CanQuery = false
-		ring.CanTouch = false
-		ring.CastShadow = false
-		ring.Material = Enum.Material.Neon
-		ring.Color = if i == 1 then Color3.fromRGB(200, 250, 255) else Color3.fromRGB(70, 225, 255)
-		ring.Transparency = 0.2
+		local ring = makeVfxPart(
+			"RailBeamRing",
+			if i == 1 then Color3.fromRGB(200, 250, 255) else Color3.fromRGB(70, 225, 255),
+			Enum.Material.Neon,
+			Enum.PartType.Cylinder,
+			0.2
+		)
 		ring.Size = Vector3.new(0.35, 2.2, 2.2)
-		ring.CFrame = CFrame.lookAt(ringPos, ringPos + unit) * CFrame.Angles(0, math.rad(90), 0)
-		ring.Parent = parent
+		ring.CFrame = CFrame.lookAt(ringPos, ringPos + unit) * BEAM_CYL_ROT
 		local endPos = ringPos + unit * (6 + i * 4)
-		TweenService:Create(
-			ring,
-			TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{
-				Size = Vector3.new(0.18, 6.5 + i * 1.8, 6.5 + i * 1.8),
-				CFrame = CFrame.lookAt(endPos, endPos + unit) * CFrame.Angles(0, math.rad(90), 0),
-				Transparency = 1,
-			}
-		):Play()
+		TweenService:Create(ring, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(0.18, 6.5 + i * 1.8, 6.5 + i * 1.8),
+			CFrame = CFrame.lookAt(endPos, endPos + unit) * BEAM_CYL_ROT,
+			Transparency = 1,
+		}):Play()
 		Debris:AddItem(ring, 0.36)
 	end
 
-	local flash = Instance.new("Part")
-	flash.Name = "RailBeamMuzzle"
-	flash.Shape = Enum.PartType.Ball
-	flash.Anchored = true
-	flash.CanCollide = false
-	flash.CanQuery = false
-	flash.CanTouch = false
-	flash.CastShadow = false
-	flash.Material = Enum.Material.Neon
-	flash.Color = Color3.fromRGB(160, 240, 255)
-	flash.Transparency = 0.1
+	local flash =
+		makeVfxPart("RailBeamMuzzle", Color3.fromRGB(160, 240, 255), Enum.Material.Neon, Enum.PartType.Ball, 0.1)
 	flash.Size = Vector3.one * 3.2
 	flash.Position = origin + unit * 2
-	flash.Parent = parent
 	TweenService:Create(
 		flash,
 		TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -1072,828 +1061,699 @@ local function spawnDeathCollapse(modelName: string, cframe: CFrame)
 	})
 end
 
-local function onRenderStepped(dt: number)
-	local clock = os.clock()
-	local serverNow = workspace:GetServerTimeNow()
-	local blendRate = math.clamp(dt * 18, 0, 1)
-
-	for model, rig in pairs(rigs) do
-		if not model.Parent or not rig.body.Parent then
-			detachEnemy(model)
-			continue
+local function resolveTargetPose(
+	rig: Rig,
+	phase: any,
+	phaseProgress: number,
+	duration: any,
+	hitCount: number,
+	strikeElapsed: number,
+	fireElapsed: number,
+	isStunned: boolean,
+	clock: number
+): EnemyAnim.LimbPose
+	if isStunned then
+		return EnemyAnim.stunPose(clock)
+	elseif phase == "bossConeWindup" then
+		return EnemyAnim.bossConeWindupPose(phaseProgress, clock)
+	elseif phase == "bossLeapWindup" then
+		return EnemyAnim.bossLeapWindupPose(phaseProgress, clock)
+	elseif phase == "bossLeap" then
+		return EnemyAnim.bossLeapAirPose(phaseProgress)
+	elseif phase == "bossNovaWindup" then
+		return EnemyAnim.bossNovaWindupPose(phaseProgress, clock)
+	elseif phase == "myDashWindup" or phase == "myBladesWindup" then
+		return EnemyAnim.bossMyDashWindupPose(phaseProgress, clock)
+	elseif phase == "myDash" then
+		return EnemyAnim.bossMyDashPose()
+	elseif phase == "mySweepWindup" or phase == "mySweep" then
+		return EnemyAnim.bossMySweepPose(clock)
+	elseif
+		phase == "gonRainWindup"
+		or phase == "gonGravityWindup"
+		or phase == "gonGravity"
+		or phase == "gonRingsWindup"
+	then
+		return EnemyAnim.bossGonChannelPose(phaseProgress, clock)
+	elseif phase == "bossPhaseShift" then
+		return EnemyAnim.bossPhaseShiftPose(phaseProgress, clock)
+	elseif phase == "holding" then
+		return EnemyAnim.grabHoldPose(clock)
+	elseif phase == "hitstun" then
+		local stunDur = if type(duration) == "number" and duration > 0 then duration else Config.ENEMY_HITSTUN_LIGHT
+		local stunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, 0.1), 0, 1)
+		return EnemyAnim.hitstunPose(stunU, hitCount)
+	elseif phase == "spin" then
+		return EnemyAnim.spinPose(clock)
+	elseif phase == "phantomStep" then
+		return EnemyAnim.phantomStepPose()
+	elseif phase == "slamWindup" then
+		return EnemyAnim.slamWindupPose(phaseProgress, clock)
+	elseif phase == "axeThrowWindup" then
+		return EnemyAnim.axeThrowWindupPose(phaseProgress, clock)
+	elseif phase == "axeRetrieve" then
+		return EnemyAnim.axeRetrievePose(rig.walkPhase)
+	elseif phase == "evade" then
+		return EnemyAnim.evadeJumpPose(phaseProgress)
+	elseif phase == "beamCharge" then
+		return EnemyAnim.beamChargePose(clock, phaseProgress)
+	elseif phase == "lunge" then
+		return EnemyAnim.grabLungePose()
+	elseif phase == "rushWindup" then
+		return EnemyAnim.rushWindupPose(phaseProgress, clock)
+	elseif phase == "rush" then
+		return EnemyAnim.rushPose(clock)
+	elseif phase == "fuse" then
+		return EnemyAnim.fusePose(clock, phaseProgress)
+	elseif phase == "areaWindup" then
+		return EnemyAnim.areaWindupPose(phaseProgress, clock)
+	elseif phase == "contactWindup" then
+		return EnemyAnim.contactWindupPose(phaseProgress, clock)
+	elseif phase == "contactActive" then
+		return EnemyAnim.contactActivePose(rig.walkPhase, clock)
+	elseif strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
+		return EnemyAnim.strikePose(strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS, rig.weapon)
+	elseif fireElapsed >= 0 and fireElapsed < Config.ENEMY_FIRE_ANIM_SECONDS then
+		return EnemyAnim.firePose(fireElapsed / Config.ENEMY_FIRE_ANIM_SECONDS, rig.weapon)
+	elseif phase == "windup" then
+		if rig.kind == "grabber" then
+			return EnemyAnim.grabWindupPose(phaseProgress)
 		end
-		if #rig.joints == 0 then
-			continue
+		return EnemyAnim.windupPose(phaseProgress, rig.weapon)
+	end
+	return EnemyAnim.walkPose(rig.walkPhase, rig.speedFactor, rig.weapon, rig.kind)
+end
+
+local function updateConcentricDiscs(
+	rig: Rig,
+	spec: ConcentricDiscSpec,
+	centerX: number,
+	centerZ: number,
+	diameter: number,
+	fillFrac: number,
+	clock: number
+)
+	local outer = ensureRigPart(rig, spec.outerField, spec.outerName, spec.outerColor, Enum.PartType.Cylinder)
+	outer.Size = Vector3.new(spec.outerThickness, diameter, diameter)
+	outer.CFrame = CFrame.new(centerX, 0.16, centerZ) * DISC_ROT
+	outer.Transparency = spec.outerBaseAlpha - spec.outerPulseAmp * math.abs(math.sin(clock * spec.outerPulseFreq))
+
+	local inner = ensureRigPart(rig, spec.innerField, spec.innerName, spec.innerColor, Enum.PartType.Cylinder)
+	local fillDiam = math.max(diameter * fillFrac, spec.innerMinDiam)
+	inner.Size = Vector3.new(spec.innerThickness, fillDiam, fillDiam)
+	inner.CFrame = CFrame.new(centerX, 0.22, centerZ) * DISC_ROT
+	inner.Transparency = spec.innerBaseAlpha - spec.innerFillSlope * fillFrac
+end
+
+-- Client-only targeting laser line + growing muzzle charge orb while overcharging rail-beam.
+local function updateBeamTelegraph(
+	rig: Rig,
+	model: Model,
+	pos: Vector3,
+	phase: any,
+	phaseProgress: number,
+	clock: number
+)
+	if phase ~= "beamCharge" then
+		clearRigPart(rig, "beamGuide")
+		clearRigPart(rig, "beamOrb")
+		return
+	end
+
+	local dirAttr = model:GetAttribute("BeamDir")
+	if typeof(dirAttr) ~= "Vector3" or dirAttr.Magnitude <= 1e-3 then
+		return
+	end
+
+	local guide =
+		ensureRigPart(rig, "beamGuide", "EnemyBeamGuide", Color3.fromRGB(90, 235, 255), Enum.PartType.Cylinder)
+	local orb =
+		ensureRigPart(rig, "beamOrb", "EnemyBeamChargeOrb", Color3.fromRGB(160, 245, 255), Enum.PartType.Ball, 0.2)
+
+	local unit = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
+	local rangeAttr = model:GetAttribute("BeamRange")
+	local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else 65
+	local origin = Vector3.new(pos.X, 2.4, pos.Z)
+	local locked = model:GetAttribute("BeamLocked") == true
+
+	local mid = origin + unit * (range * 0.5)
+	local thickness = if locked then 0.42 + 0.16 * math.abs(math.sin(clock * 36)) else 0.22 + phaseProgress * 0.2
+	guide.Size = Vector3.new(range, thickness, thickness)
+	guide.CFrame = CFrame.lookAt(mid, mid + unit) * BEAM_CYL_ROT
+	guide.Color = if locked then Color3.fromRGB(255, 70, 70) else Color3.fromRGB(90, 235, 255)
+	guide.Transparency = if locked then 0.08 else 0.34 - phaseProgress * 0.2
+
+	local sz = 0.68 + phaseProgress * 1.45 + 0.2 * math.sin(clock * 28)
+	orb.Size = Vector3.one * sz
+	orb.Position = origin + unit * 3.8
+	orb.Color = if locked then Color3.fromRGB(255, 120, 120) else Color3.fromRGB(160, 245, 255)
+	orb.Transparency = 0.2
+end
+
+-- Client-only seismic ground danger zone while a heavy Mace enemy winds up its ground slam.
+local function updateSlamTelegraph(
+	rig: Rig,
+	model: Model,
+	pos: Vector3,
+	phase: any,
+	phaseProgress: number,
+	clock: number
+)
+	if phase ~= "slamWindup" then
+		clearRigPart(rig, "slamOuter")
+		clearRigPart(rig, "slamInner")
+		return
+	end
+
+	local radiusAttr = model:GetAttribute("SlamRadius")
+	local slamDiameter = (if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 15.5) * 2
+	updateConcentricDiscs(rig, SLAM_DISC_SPEC, pos.X, pos.Z, slamDiameter, phaseProgress, clock)
+end
+
+-- Dual-blade whirling sword-slash trails (2 opposing curved tapered crimson/white blade
+-- ribbons + tangential metallic sparks + subtle slim perimeter edge dashes for hitbox read).
+local function updateSpinTrails(rig: Rig, pos: Vector3, phase: any, clock: number)
+	if phase ~= "spin" then
+		clearRigPart(rig, "spinRing")
+		clearRigPartList(rig, "spinTrails")
+		clearRigPartList(rig, "spinSparks")
+		clearRigPartList(rig, "spinRimSegs")
+		return
+	end
+
+	local trails = rig.spinTrails
+	if not trails then
+		trails = {}
+		for i = 1, 12 do
+			local segIdx = ((i - 1) % 6) + 1
+			local color = if segIdx == 1
+				then Color3.fromRGB(255, 235, 245)
+				elseif segIdx <= 3 then Color3.fromRGB(255, 58, 118)
+				else Color3.fromRGB(185, 22, 72)
+			table.insert(trails, makeVfxPart(`DualSpinTrail_{i}`, color, Enum.Material.Neon, nil, 0.1))
 		end
-
-		local pos = rig.body.Position
-		local deltaXZ = Vector3.new(pos.X - rig.lastPos.X, 0, pos.Z - rig.lastPos.Z)
-		rig.lastPos = pos
-		local instSpeed = if dt > 1e-4 then deltaXZ.Magnitude / dt else 0
-		local targetFactor = math.clamp(instSpeed / 12, 0, 1)
-		rig.speedFactor += (targetFactor - rig.speedFactor) * math.clamp(dt * 10, 0, 1)
-		rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, 0.35)
-
-		local phase = model:GetAttribute("Phase")
-		local startedAt = model:GetAttribute("PhaseStartedAt")
-		local duration = model:GetAttribute("PhaseDuration")
-		local phaseProgress = if type(startedAt) == "number" and type(duration) == "number" and duration > 0
-			then math.clamp((serverNow - startedAt) / duration, 0, 1)
-			else 1
-
-		local hitCountAttr = model:GetAttribute("HitCount")
-		local hitCount = if type(hitCountAttr) == "number" then hitCountAttr else 0
-		if hitCount ~= rig.lastHitCount then
-			rig.lastHitCount = hitCount
-			rig.hitstunStartedAt = clock
+		rig.spinTrails = trails
+	end
+	local sparks = rig.spinSparks
+	if not sparks then
+		sparks = {}
+		for i = 1, 4 do
+			local col = if i % 2 == 0 then Color3.fromRGB(255, 230, 145) else Color3.fromRGB(255, 110, 155)
+			table.insert(sparks, makeVfxPart(`DualSpinSpark_{i}`, col, Enum.Material.Neon, nil, 0.15))
 		end
-
-		local targetPose: EnemyAnim.LimbPose
-		local strikeElapsed = clock - rig.strikeStartedAt
-		local fireElapsed = clock - rig.fireStartedAt
-		local stunnedUntil = model:GetAttribute("StunnedUntil")
-		local isStunned = phase == "stunned" or (type(stunnedUntil) == "number" and serverNow < stunnedUntil)
-		if isStunned then
-			targetPose = EnemyAnim.stunPose(clock)
-		elseif phase == "bossConeWindup" then
-			targetPose = EnemyAnim.bossConeWindupPose(phaseProgress, clock)
-		elseif phase == "bossLeapWindup" then
-			targetPose = EnemyAnim.bossLeapWindupPose(phaseProgress, clock)
-		elseif phase == "bossLeap" then
-			targetPose = EnemyAnim.bossLeapAirPose(phaseProgress)
-		elseif phase == "bossNovaWindup" then
-			targetPose = EnemyAnim.bossNovaWindupPose(phaseProgress, clock)
-		elseif phase == "myDashWindup" or phase == "myBladesWindup" then
-			targetPose = EnemyAnim.bossMyDashWindupPose(phaseProgress, clock)
-		elseif phase == "myDash" then
-			targetPose = EnemyAnim.bossMyDashPose()
-		elseif phase == "mySweepWindup" or phase == "mySweep" then
-			targetPose = EnemyAnim.bossMySweepPose(clock)
-		elseif phase == "gonRainWindup" or phase == "gonGravityWindup" or phase == "gonGravity" or phase == "gonRingsWindup" then
-			targetPose = EnemyAnim.bossGonChannelPose(phaseProgress, clock)
-		elseif phase == "bossPhaseShift" then
-			targetPose = EnemyAnim.bossPhaseShiftPose(phaseProgress, clock)
-		elseif phase == "holding" then
-			targetPose = EnemyAnim.grabHoldPose(clock)
-		elseif phase == "hitstun" then
-			local stunDur = if type(duration) == "number" and duration > 0 then duration else Config.ENEMY_HITSTUN_LIGHT
-			local stunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, 0.1), 0, 1)
-			targetPose = EnemyAnim.hitstunPose(stunU, hitCount)
-		elseif phase == "spin" then
-			targetPose = EnemyAnim.spinPose(clock)
-		elseif phase == "phantomStep" then
-			targetPose = EnemyAnim.phantomStepPose()
-		elseif phase == "slamWindup" then
-			targetPose = EnemyAnim.slamWindupPose(phaseProgress, clock)
-		elseif phase == "axeThrowWindup" then
-			targetPose = EnemyAnim.axeThrowWindupPose(phaseProgress, clock)
-		elseif phase == "axeRetrieve" then
-			targetPose = EnemyAnim.axeRetrievePose(rig.walkPhase)
-		elseif phase == "evade" then
-			targetPose = EnemyAnim.evadeJumpPose(phaseProgress)
-		elseif phase == "beamCharge" then
-			targetPose = EnemyAnim.beamChargePose(clock, phaseProgress)
-		elseif phase == "lunge" then
-			targetPose = EnemyAnim.grabLungePose()
-		elseif phase == "rushWindup" then
-			targetPose = EnemyAnim.rushWindupPose(phaseProgress, clock)
-		elseif phase == "rush" then
-			targetPose = EnemyAnim.rushPose(clock)
-		elseif phase == "fuse" then
-			targetPose = EnemyAnim.fusePose(clock, phaseProgress)
-		elseif phase == "areaWindup" then
-			targetPose = EnemyAnim.areaWindupPose(phaseProgress, clock)
-		elseif phase == "contactWindup" then
-			targetPose = EnemyAnim.contactWindupPose(phaseProgress, clock)
-		elseif phase == "contactActive" then
-			targetPose = EnemyAnim.contactActivePose(rig.walkPhase, clock)
-		elseif strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
-			targetPose = EnemyAnim.strikePose(strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS, rig.weapon)
-		elseif fireElapsed >= 0 and fireElapsed < Config.ENEMY_FIRE_ANIM_SECONDS then
-			targetPose = EnemyAnim.firePose(fireElapsed / Config.ENEMY_FIRE_ANIM_SECONDS, rig.weapon)
-		elseif phase == "windup" then
-			if rig.kind == "grabber" then
-				targetPose = EnemyAnim.grabWindupPose(phaseProgress)
-			else
-				targetPose = EnemyAnim.windupPose(phaseProgress, rig.weapon)
-			end
-		else
-			targetPose = EnemyAnim.walkPose(rig.walkPhase, rig.speedFactor, rig.weapon, rig.kind)
+		rig.spinSparks = sparks
+	end
+	local rimSegs = rig.spinRimSegs
+	if not rimSegs then
+		rimSegs = {}
+		for i = 1, 10 do
+			table.insert(
+				rimSegs,
+				makeVfxPart(`DualSpinRim_{i}`, Color3.fromRGB(255, 65, 110), Enum.Material.Neon, nil, 0.68)
+			)
 		end
+		rig.spinRimSegs = rimSegs
+	end
 
-		-- Client-only targeting laser line + growing muzzle charge orb while overcharging rail-beam.
-		if phase == "beamCharge" then
-			local dirAttr = model:GetAttribute("BeamDir")
-			if typeof(dirAttr) == "Vector3" and dirAttr.Magnitude > 1e-3 then
-				local guide = rig.beamGuide
-				if not guide or not guide.Parent then
-					local line = Instance.new("Part")
-					line.Name = "EnemyBeamGuide"
-					line.Shape = Enum.PartType.Cylinder
-					line.Anchored = true
-					line.CanCollide = false
-					line.CanQuery = false
-					line.CanTouch = false
-					line.CastShadow = false
-					line.Material = Enum.Material.Neon
-					line.Parent = getCorpseFolder()
-					rig.beamGuide = line
-					guide = line
-				end
-				local orb = rig.beamOrb
-				if not orb or not orb.Parent then
-					local ball = Instance.new("Part")
-					ball.Name = "EnemyBeamChargeOrb"
-					ball.Shape = Enum.PartType.Ball
-					ball.Anchored = true
-					ball.CanCollide = false
-					ball.CanQuery = false
-					ball.CanTouch = false
-					ball.CastShadow = false
-					ball.Material = Enum.Material.Neon
-					ball.Parent = getCorpseFolder()
-					rig.beamOrb = ball
-					orb = ball
-				end
-				local unit = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
-				local rangeAttr = model:GetAttribute("BeamRange")
-				local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else 65
-				local origin = Vector3.new(pos.X, 2.4, pos.Z)
-				local locked = model:GetAttribute("BeamLocked") == true
-				if guide then
-					local mid = origin + unit * (range * 0.5)
-					local thickness = if locked then 0.42 + 0.16 * math.abs(math.sin(clock * 36)) else 0.22 + phaseProgress * 0.2
-					guide.Size = Vector3.new(range, thickness, thickness)
-					guide.CFrame = CFrame.lookAt(mid, mid + unit) * CFrame.Angles(0, math.rad(90), 0)
-					guide.Color = if locked then Color3.fromRGB(255, 70, 70) else Color3.fromRGB(90, 235, 255)
-					guide.Transparency = if locked then 0.08 else 0.34 - phaseProgress * 0.2
-				end
-				if orb then
-					local sz = 0.68 + phaseProgress * 1.45 + 0.2 * math.sin(clock * 28)
-					orb.Size = Vector3.one * sz
-					orb.Position = origin + unit * 3.8
-					orb.Color = if locked then Color3.fromRGB(255, 120, 120) else Color3.fromRGB(160, 245, 255)
-					orb.Transparency = 0.2
-				end
+	local spinRadius = 7.4
+	local baseAngle = clock * 19.5
+	local segStep = math.rad(22)
+	for bladeIdx = 0, 1 do
+		local bladeBase = baseAngle + bladeIdx * math.pi
+		local bladeY = pos.Y + (if bladeIdx == 0 then 0.25 else -0.25)
+		local tiltDir = if bladeIdx == 0 then 1 else -1
+		for seg = 1, 6 do
+			local p = trails[bladeIdx * 6 + seg]
+			if p and p.Parent then
+				local a0 = bladeBase - (seg - 1) * segStep
+				local a1 = bladeBase - seg * segStep
+				local frac = (seg - 1) / 5
+				local rOuter = spinRadius * (1.0 - frac * 0.16)
+				local y0 = bladeY + math.sin(a0) * 0.45 * tiltDir
+				local y1 = bladeY + math.sin(a1) * 0.45 * tiltDir
+				local pt0 = Vector3.new(pos.X + math.cos(a0) * rOuter, y0, pos.Z + math.sin(a0) * rOuter)
+				local pt1 = Vector3.new(pos.X + math.cos(a1) * rOuter, y1, pos.Z + math.sin(a1) * rOuter)
+				local mid = (pt0 + pt1) * 0.5
+				local chord = (pt1 - pt0).Magnitude
+				local ribbonWidth = 1.65 * (1 - frac * 0.72)
+				local ribbonHeight = 0.24 * (1 - frac * 0.55)
+				p.Size = Vector3.new(ribbonWidth, ribbonHeight, math.max(chord * 1.12, 0.4))
+				p.CFrame = CFrame.lookAt(mid, pt0) * CFrame.Angles(0, 0, math.rad(14 * tiltDir))
+				p.Transparency = 0.08 + frac * 0.76
 			end
-		else
-			if rig.beamGuide then
-				rig.beamGuide:Destroy()
-				rig.beamGuide = nil
-			end
-			if rig.beamOrb then
-				rig.beamOrb:Destroy()
-				rig.beamOrb = nil
-			end
-		end
-
-		-- Client-only seismic ground danger zone while a heavy Mace enemy winds up its ground slam.
-		if phase == "slamWindup" then
-			local radiusAttr = model:GetAttribute("SlamRadius")
-			local slamDiameter = (if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 15.5) * 2
-			local outer = rig.slamOuter
-			if not outer or not outer.Parent then
-				local disc = Instance.new("Part")
-				disc.Name = "MaceSlamOuter"
-				disc.Shape = Enum.PartType.Cylinder
-				disc.Anchored = true
-				disc.CanCollide = false
-				disc.CanQuery = false
-				disc.CanTouch = false
-				disc.CastShadow = false
-				disc.Material = Enum.Material.Neon
-				disc.Color = Color3.fromRGB(255, 115, 45)
-				disc.Transparency = 0.72
-				disc.Parent = getCorpseFolder()
-				rig.slamOuter = disc
-				outer = disc
-			end
-			local inner = rig.slamInner
-			if not inner or not inner.Parent then
-				local fill = Instance.new("Part")
-				fill.Name = "MaceSlamInner"
-				fill.Shape = Enum.PartType.Cylinder
-				fill.Anchored = true
-				fill.CanCollide = false
-				fill.CanQuery = false
-				fill.CanTouch = false
-				fill.CastShadow = false
-				fill.Material = Enum.Material.Neon
-				fill.Color = Color3.fromRGB(255, 200, 65)
-				fill.Transparency = 0.55
-				fill.Parent = getCorpseFolder()
-				rig.slamInner = fill
-				inner = fill
-			end
-			if outer then
-				outer.Size = Vector3.new(0.16, slamDiameter, slamDiameter)
-				outer.CFrame = CFrame.new(pos.X, 0.16, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				outer.Transparency = 0.74 - 0.14 * math.abs(math.sin(clock * 18))
-			end
-			if inner then
-				local fillDiam = math.max(slamDiameter * phaseProgress, 1.5)
-				inner.Size = Vector3.new(0.22, fillDiam, fillDiam)
-				inner.CFrame = CFrame.new(pos.X, 0.22, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				inner.Transparency = 0.62 - 0.3 * phaseProgress
-			end
-		else
-			if rig.slamOuter then
-				rig.slamOuter:Destroy()
-				rig.slamOuter = nil
-			end
-			if rig.slamInner then
-				rig.slamInner:Destroy()
-				rig.slamInner = nil
-			end
-		end
-
-		-- Dual-blade whirling sword-slash trails (2 opposing curved tapered crimson/white blade
-		-- ribbons + tangential metallic sparks + subtle slim perimeter edge dashes for hitbox read).
-		if phase == "spin" then
-			local trails = rig.spinTrails
-			if not trails then
-				trails = {}
-				for i = 1, 12 do
-					local segIdx = ((i - 1) % 6) + 1
-					local color = if segIdx == 1
-						then Color3.fromRGB(255, 235, 245)
-						elseif segIdx <= 3 then Color3.fromRGB(255, 58, 118)
-						else Color3.fromRGB(185, 22, 72)
-					table.insert(trails, makeVfxPart(`DualSpinTrail_{i}`, color, Enum.Material.Neon, nil, 0.1))
-				end
-				rig.spinTrails = trails
-			end
-			local sparks = rig.spinSparks
-			if not sparks then
-				sparks = {}
-				for i = 1, 4 do
-					local col = if i % 2 == 0 then Color3.fromRGB(255, 230, 145) else Color3.fromRGB(255, 110, 155)
-					table.insert(sparks, makeVfxPart(`DualSpinSpark_{i}`, col, Enum.Material.Neon, nil, 0.15))
-				end
-				rig.spinSparks = sparks
-			end
-			local rimSegs = rig.spinRimSegs
-			if not rimSegs then
-				rimSegs = {}
-				for i = 1, 10 do
-					table.insert(rimSegs, makeVfxPart(`DualSpinRim_{i}`, Color3.fromRGB(255, 65, 110), Enum.Material.Neon, nil, 0.68))
-				end
-				rig.spinRimSegs = rimSegs
-			end
-
-			local spinRadius = 7.4
-			local baseAngle = clock * 19.5
-			local segStep = math.rad(22)
-			for bladeIdx = 0, 1 do
-				local bladeBase = baseAngle + bladeIdx * math.pi
-				local bladeY = pos.Y + (if bladeIdx == 0 then 0.25 else -0.25)
-				local tiltDir = if bladeIdx == 0 then 1 else -1
-				for seg = 1, 6 do
-					local p = trails[bladeIdx * 6 + seg]
-					if p and p.Parent then
-						local a0 = bladeBase - (seg - 1) * segStep
-						local a1 = bladeBase - seg * segStep
-						local frac = (seg - 1) / 5
-						local rOuter = spinRadius * (1.0 - frac * 0.16)
-						local y0 = bladeY + math.sin(a0) * 0.45 * tiltDir
-						local y1 = bladeY + math.sin(a1) * 0.45 * tiltDir
-						local pt0 = Vector3.new(pos.X + math.cos(a0) * rOuter, y0, pos.Z + math.sin(a0) * rOuter)
-						local pt1 = Vector3.new(pos.X + math.cos(a1) * rOuter, y1, pos.Z + math.sin(a1) * rOuter)
-						local mid = (pt0 + pt1) * 0.5
-						local chord = (pt1 - pt0).Magnitude
-						local ribbonWidth = 1.65 * (1 - frac * 0.72)
-						local ribbonHeight = 0.24 * (1 - frac * 0.55)
-						p.Size = Vector3.new(ribbonWidth, ribbonHeight, math.max(chord * 1.12, 0.4))
-						p.CFrame = CFrame.lookAt(mid, pt0) * CFrame.Angles(0, 0, math.rad(14 * tiltDir))
-						p.Transparency = 0.08 + frac * 0.76
-					end
-				end
-			end
-
-			-- Tangential steel spark streaks spinning off the outer edge of the blades.
-			for k, sp in ipairs(sparks) do
-				if sp.Parent then
-					local cycle = (clock * 3.8 + k * 0.25) % 1
-					local a = baseAngle * 0.55 + k * (math.pi * 0.5) + cycle * 0.8
-					local r = spinRadius * (0.88 + cycle * 0.32)
-					local pt = Vector3.new(pos.X + math.cos(a) * r, pos.Y + (cycle - 0.5) * 1.2, pos.Z + math.sin(a) * r)
-					local tangent = Vector3.new(-math.sin(a), 0.12, math.cos(a)).Unit
-					sp.Size = Vector3.new(0.16, 0.16, 1.45 * (1 - cycle * 0.5))
-					sp.CFrame = CFrame.lookAt(pt, pt + tangent)
-					sp.Transparency = 0.15 + cycle * 0.82
-				end
-			end
-
-			-- Subtle slim floor perimeter arcs (combined cleanly with blade trails so hitbox stays readable).
-			local rimR = 7.75
-			for k, seg in ipairs(rimSegs) do
-				if seg.Parent then
-					local a = -clock * 4.5 + (k / 10) * math.pi * 2
-					local pt = Vector3.new(pos.X + math.cos(a) * rimR, 0.18, pos.Z + math.sin(a) * rimR)
-					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-					seg.Size = Vector3.new(0.28, 0.1, 2.3)
-					seg.CFrame = CFrame.lookAt(pt, pt + tangent)
-					seg.Transparency = 0.58 + 0.14 * math.sin(clock * 18 + k)
-				end
-			end
-		else
-			if rig.spinRing then
-				rig.spinRing:Destroy()
-				rig.spinRing = nil
-			end
-			if rig.spinTrails then
-				destroyPartList(rig.spinTrails)
-				rig.spinTrails = nil
-			end
-			if rig.spinSparks then
-				destroyPartList(rig.spinSparks)
-				rig.spinSparks = nil
-			end
-			if rig.spinRimSegs then
-				destroyPartList(rig.spinRimSegs)
-				rig.spinRimSegs = nil
-			end
-		end
-
-		-- Boss Oh telegraphs: frontal cone smash fan, seismic leap red landing zone, and 360 nova charge ring.
-		if phase == "bossConeWindup" then
-			local dirAttr = model:GetAttribute("BossConeDir")
-			local coneRange = model:GetAttribute("BossConeRange")
-			local coneArc = model:GetAttribute("BossConeArc")
-			if typeof(dirAttr) == "Vector3" and dirAttr.Magnitude > 1e-3 then
-				local dir = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
-				local range = if type(coneRange) == "number" then coneRange else 24
-				local halfArc = math.rad((if type(coneArc) == "number" then coneArc else 115) * 0.5)
-				local fan = rig.bossConeArc
-				if not fan then
-					fan = {}
-					for i = 1, 5 do
-						local ray = Instance.new("Part")
-						ray.Name = `BossConeGuide_{i}`
-						ray.Anchored = true
-						ray.CanCollide = false
-						ray.CanQuery = false
-						ray.CanTouch = false
-						ray.CastShadow = false
-						ray.Material = Enum.Material.Neon
-						ray.Color = if i == 1 or i == 5 then Color3.fromRGB(255, 70, 50) else Color3.fromRGB(255, 155, 50)
-						ray.Parent = getCorpseFolder()
-						table.insert(fan, ray)
-					end
-					rig.bossConeArc = fan
-				end
-				for i, ray in ipairs(fan) do
-					if ray.Parent then
-						local frac = (i - 1) / 4
-						local theta = -halfArc + frac * (halfArc * 2)
-						local c, s = math.cos(theta), math.sin(theta)
-						local rayDir = Vector3.new(dir.X * c - dir.Z * s, 0, dir.X * s + dir.Z * c)
-						local len = range * (0.45 + 0.55 * phaseProgress)
-						local mid = Vector3.new(pos.X, 0.18, pos.Z) + rayDir * (len * 0.5)
-						ray.Size = Vector3.new(if i == 1 or i == 5 then 0.55 else 1.4, 0.14, len)
-						ray.CFrame = CFrame.lookAt(mid, mid + rayDir)
-						ray.Transparency = 0.68 - 0.38 * phaseProgress
-					end
-				end
-			end
-		elseif rig.bossConeArc then
-			for _, p in ipairs(rig.bossConeArc) do
-				if p.Parent then
-					p:Destroy()
-				end
-			end
-			rig.bossConeArc = nil
-		end
-
-		local leapTarget = model:GetAttribute("BossLeapTarget")
-		if (phase == "bossLeapWindup" or phase == "bossLeap") and typeof(leapTarget) == "Vector3" then
-			local radiusAttr = model:GetAttribute("BossLeapRadius")
-			local leapDiam = (if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 18) * 2
-			local outer = rig.bossLeapOuter
-			if not outer or not outer.Parent then
-				local disc = Instance.new("Part")
-				disc.Name = "BossLeapOuter"
-				disc.Shape = Enum.PartType.Cylinder
-				disc.Anchored = true
-				disc.CanCollide = false
-				disc.CanQuery = false
-				disc.CanTouch = false
-				disc.CastShadow = false
-				disc.Material = Enum.Material.Neon
-				disc.Color = Color3.fromRGB(255, 55, 65)
-				disc.Transparency = 0.68
-				disc.Parent = getCorpseFolder()
-				rig.bossLeapOuter = disc
-				outer = disc
-			end
-			local inner = rig.bossLeapInner
-			if not inner or not inner.Parent then
-				local fill = Instance.new("Part")
-				fill.Name = "BossLeapInner"
-				fill.Shape = Enum.PartType.Cylinder
-				fill.Anchored = true
-				fill.CanCollide = false
-				fill.CanQuery = false
-				fill.CanTouch = false
-				fill.CastShadow = false
-				fill.Material = Enum.Material.Neon
-				fill.Color = Color3.fromRGB(255, 165, 65)
-				fill.Transparency = 0.52
-				fill.Parent = getCorpseFolder()
-				rig.bossLeapInner = fill
-				inner = fill
-			end
-			if outer then
-				outer.Size = Vector3.new(0.18, leapDiam, leapDiam)
-				outer.CFrame = CFrame.new(leapTarget.X, 0.16, leapTarget.Z) * CFrame.Angles(0, 0, math.rad(90))
-				outer.Transparency = 0.72 - 0.16 * math.abs(math.sin(clock * 20))
-			end
-			if inner then
-				local fillFrac = if phase == "bossLeapWindup" then phaseProgress * 0.45 else 0.45 + phaseProgress * 0.55
-				local fillDiam = math.max(leapDiam * fillFrac, 2.5)
-				inner.Size = Vector3.new(0.24, fillDiam, fillDiam)
-				inner.CFrame = CFrame.new(leapTarget.X, 0.22, leapTarget.Z) * CFrame.Angles(0, 0, math.rad(90))
-				inner.Transparency = 0.62 - 0.34 * fillFrac
-			end
-		else
-			if rig.bossLeapOuter then
-				rig.bossLeapOuter:Destroy()
-				rig.bossLeapOuter = nil
-			end
-			if rig.bossLeapInner then
-				rig.bossLeapInner:Destroy()
-				rig.bossLeapInner = nil
-			end
-		end
-
-		if phase == "bossNovaWindup" then
-			local ring = rig.bossNovaRing
-			if not ring or not ring.Parent then
-				local disc = Instance.new("Part")
-				disc.Name = "BossNovaCharge"
-				disc.Shape = Enum.PartType.Cylinder
-				disc.Anchored = true
-				disc.CanCollide = false
-				disc.CanQuery = false
-				disc.CanTouch = false
-				disc.CastShadow = false
-				disc.Material = Enum.Material.Neon
-				disc.Color = Color3.fromRGB(220, 85, 255)
-				disc.Parent = getCorpseFolder()
-				rig.bossNovaRing = disc
-				ring = disc
-			end
-			if ring then
-				local diam = 14 + 14 * (1 - phaseProgress) + math.sin(clock * 28) * 0.8
-				ring.Size = Vector3.new(0.26, diam, diam)
-				ring.CFrame = CFrame.new(pos.X, 0.24, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
-				ring.Transparency = 0.65 - 0.35 * phaseProgress
-			end
-		elseif rig.bossNovaRing then
-			rig.bossNovaRing:Destroy()
-			rig.bossNovaRing = nil
-		end
-
-		-- Boss My / OhMyGon sweeping photonic laser beam & dash line telegraph.
-		local sweepDir = model:GetAttribute("SweepDir")
-		if (phase == "mySweepWindup" or phase == "mySweep") and typeof(sweepDir) == "Vector3" and sweepDir.Magnitude > 1e-3 then
-			local beam = rig.bossSweepBeam
-			if not beam or not beam.Parent then
-				local p = Instance.new("Part")
-				p.Name = "BossMySweepBeam"
-				p.Shape = Enum.PartType.Cylinder
-				p.Anchored = true
-				p.CanCollide = false
-				p.CanQuery = false
-				p.CanTouch = false
-				p.CastShadow = false
-				p.Material = Enum.Material.Neon
-				p.Parent = getCorpseFolder()
-				rig.bossSweepBeam = p
-				beam = p
-			end
-			if beam then
-				local unit = Vector3.new(sweepDir.X, 0, sweepDir.Z).Unit
-				local rangeAttr = model:GetAttribute("SweepRange")
-				local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else 42
-				local active = phase == "mySweep" or model:GetAttribute("SweepActive") == true
-				local thickness = if active then 2.2 + 0.35 * math.sin(clock * 32) else 0.32 + phaseProgress * 0.3
-				local origin = Vector3.new(pos.X, 2.4, pos.Z)
-				local mid = origin + unit * (range * 0.5)
-				beam.Size = Vector3.new(range, thickness, thickness)
-				beam.CFrame = CFrame.lookAt(mid, mid + unit) * CFrame.Angles(0, math.rad(90), 0)
-				beam.Color = if active then Color3.fromRGB(85, 245, 255) else Color3.fromRGB(224, 78, 255)
-				beam.Transparency = if active then 0.08 else 0.45 - 0.25 * phaseProgress
-			end
-		elseif rig.bossSweepBeam then
-			rig.bossSweepBeam:Destroy()
-			rig.bossSweepBeam = nil
-		end
-
-		local dashDir = model:GetAttribute("MyDashDir")
-		if phase == "myDashWindup" and typeof(dashDir) == "Vector3" and dashDir.Magnitude > 1e-3 then
-			local line = rig.bossDashLine
-			if not line or not line.Parent then
-				local p = Instance.new("Part")
-				p.Name = "BossMyDashGuide"
-				p.Anchored = true
-				p.CanCollide = false
-				p.CanQuery = false
-				p.CanTouch = false
-				p.CastShadow = false
-				p.Material = Enum.Material.Neon
-				p.Color = Color3.fromRGB(224, 78, 255)
-				p.Parent = getCorpseFolder()
-				rig.bossDashLine = p
-				line = p
-			end
-			if line then
-				local unit = Vector3.new(dashDir.X, 0, dashDir.Z).Unit
-				local len = 26 * (0.4 + 0.6 * phaseProgress)
-				local mid = Vector3.new(pos.X, 0.22, pos.Z) + unit * (len * 0.5)
-				line.Size = Vector3.new(1.8, 0.14, len)
-				line.CFrame = CFrame.lookAt(mid, mid + unit)
-				line.Transparency = 0.68 - 0.38 * phaseProgress
-			end
-		elseif rig.bossDashLine then
-			rig.bossDashLine:Destroy()
-			rig.bossDashLine = nil
-		end
-
-		-- Voltaico (`contact`) jagged multi-segment lightning bolts + crackling ground spark nodes
-		-- + slim dashed danger perimeter (real jagged electricity, never a flat solid neon circle).
-		if phase == "contactWindup" or phase == "contactActive" then
-			local radiusAttr = model:GetAttribute("ContactRadius")
-			local contactRadius = if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 5.5
-			local isActive = phase == "contactActive"
-			local boltCount = 5
-			local segsPerBolt = 4
-
-			local bolts = rig.contactBolts
-			if not bolts then
-				bolts = {}
-				for i = 1, boltCount * segsPerBolt do
-					table.insert(bolts, makeVfxPart(`VoltaicBolt_{i}`, Color3.fromRGB(90, 245, 255), Enum.Material.Neon, nil, 0.1))
-				end
-				rig.contactBolts = bolts
-			end
-			local sparks = rig.contactSparks
-			if not sparks then
-				sparks = {}
-				for i = 1, boltCount do
-					table.insert(sparks, makeVfxPart(`VoltaicSpark_{i}`, Color3.fromRGB(230, 252, 255), Enum.Material.Neon, Enum.PartType.Ball, 0.2))
-				end
-				rig.contactSparks = sparks
-			end
-			local ringSegs = rig.contactRingSegs
-			if not ringSegs then
-				ringSegs = {}
-				for i = 1, 12 do
-					table.insert(ringSegs, makeVfxPart(`VoltaicPerimeter_{i}`, Color3.fromRGB(70, 240, 255), Enum.Material.Neon, nil, 0.55))
-				end
-				rig.contactRingSegs = ringSegs
-			end
-			if not rig.contactLight or not rig.contactLight.Parent then
-				local pl = Instance.new("PointLight")
-				pl.Name = "VoltaicArcLight"
-				pl.Color = Color3.fromRGB(85, 240, 255)
-				pl.Range = contactRadius * 2.4
-				pl.Brightness = 1.6
-				pl.Shadows = false
-				pl.Parent = rig.body
-				rig.contactLight = pl
-			end
-
-			-- Re-seed sharp zig-zag lightning geometry ~18 times per second for authentic electric crackle.
-			if clock >= rig.nextBoltReseedAt or #rig.boltSeeds ~= boltCount then
-				rig.nextBoltReseedAt = clock + (if isActive then 0.055 else 0.085)
-				table.clear(rig.boltSeeds)
-				for b = 1, boltCount do
-					table.insert(rig.boltSeeds, {
-						angle = (b / boltCount) * math.pi * 2 + (math.random() - 0.5) * 0.95,
-						distFrac = if isActive then (0.72 + math.random() * 0.34) else (0.32 + math.random() * 0.32),
-						jitter1 = Vector3.new((math.random() - 0.5) * 2.6, (math.random() - 0.35) * 2.2, (math.random() - 0.5) * 2.6),
-						jitter2 = Vector3.new((math.random() - 0.5) * 2.8, (math.random() - 0.45) * 1.9, (math.random() - 0.5) * 2.8),
-						colorIdx = math.random(1, 3),
-					})
-				end
-			end
-
-			if rig.contactLight then
-				rig.contactLight.Color = if isActive then Color3.fromRGB(90, 245, 255) else Color3.fromRGB(255, 232, 95)
-				rig.contactLight.Brightness = if isActive then (2.2 + math.random() * 1.4) else (0.8 + phaseProgress * 1.1)
-			end
-
-			local originBody = Vector3.new(pos.X, pos.Y + 0.6, pos.Z)
-			for b = 1, boltCount do
-				local seed = rig.boltSeeds[b]
-				local rEnd = contactRadius * seed.distFrac * (if isActive then 1 else (0.45 + 0.55 * phaseProgress))
-				local endPt: Vector3
-				local startPt: Vector3
-				if isActive and b == boltCount then
-					-- One perimeter-to-perimeter chain arc snapping horizontally around the outside.
-					local s1 = rig.boltSeeds[1]
-					local s2 = rig.boltSeeds[3]
-					startPt = Vector3.new(pos.X + math.cos(s1.angle) * contactRadius * 0.92, 1.4, pos.Z + math.sin(s1.angle) * contactRadius * 0.92)
-					endPt = Vector3.new(pos.X + math.cos(s2.angle) * contactRadius * 0.92, 1.4, pos.Z + math.sin(s2.angle) * contactRadius * 0.92)
-				else
-					startPt = originBody + Vector3.new(math.cos(seed.angle) * 0.9, (b % 2 - 0.5) * 0.9, math.sin(seed.angle) * 0.9)
-					endPt = Vector3.new(pos.X + math.cos(seed.angle) * rEnd, if isActive then 0.35 else (1.2 + (b % 2) * 1.1), pos.Z + math.sin(seed.angle) * rEnd)
-				end
-
-				local p1 = startPt:Lerp(endPt, 0.28) + seed.jitter1 * (if isActive then 0.85 else 0.45)
-				local p2 = startPt:Lerp(endPt, 0.56) + seed.jitter2 * (if isActive then 0.95 else 0.5)
-				local p3 = startPt:Lerp(endPt, 0.82) - seed.jitter1 * (if isActive then 0.55 else 0.3)
-				local pts = { startPt, p1, p2, p3, endPt }
-
-				local boltColor = if not isActive
-					then Color3.fromRGB(255, 232, 95)
-					elseif seed.colorIdx == 1 then Color3.fromRGB(220, 252, 255)
-					elseif seed.colorIdx == 2 then Color3.fromRGB(70, 242, 255)
-					else Color3.fromRGB(255, 245, 120)
-				local baseThick = if isActive then 0.24 else 0.15
-
-				for s = 1, segsPerBolt do
-					local segPart = bolts[(b - 1) * segsPerBolt + s]
-					if segPart and segPart.Parent then
-						positionSegment(segPart, pts[s], pts[s + 1], baseThick * (1.1 - s * 0.14))
-						segPart.Color = boltColor
-						segPart.Transparency = if isActive then 0.05 else 0.25
-					end
-				end
-
-				local sp = sparks[b]
-				if sp and sp.Parent then
-					local sz = if isActive then (0.45 + math.random() * 0.55) else (0.25 + phaseProgress * 0.25)
-					sp.Size = Vector3.one * sz
-					sp.Position = endPt
-					sp.Color = boltColor
-					sp.Transparency = if isActive then 0.12 else 0.45
-				end
-			end
-
-			-- Subtle slim dashed outer perimeter so the exact electric danger range stays legible.
-			local perimR = contactRadius * (if isActive then 1 else (0.5 + 0.5 * phaseProgress))
-			for k, seg in ipairs(ringSegs) do
-				if seg.Parent then
-					local a = clock * (if isActive then 3.2 else 1.6) + (k / 12) * math.pi * 2
-					local pt = Vector3.new(pos.X + math.cos(a) * perimR, 0.16, pos.Z + math.sin(a) * perimR)
-					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-					seg.Size = Vector3.new(0.22, 0.1, if isActive then 1.35 else 0.9)
-					seg.CFrame = CFrame.lookAt(pt, pt + tangent)
-					seg.Color = if isActive then Color3.fromRGB(75, 245, 255) else Color3.fromRGB(255, 228, 85)
-					seg.Transparency = if isActive then (0.42 + 0.22 * math.sin(clock * 26 + k)) else (0.7 - 0.25 * phaseProgress)
-				end
-			end
-		else
-			if rig.contactAura then
-				rig.contactAura:Destroy()
-				rig.contactAura = nil
-			end
-			if rig.contactArcs then
-				destroyPartList(rig.contactArcs)
-				rig.contactArcs = nil
-			end
-			if rig.contactBolts then
-				destroyPartList(rig.contactBolts)
-				rig.contactBolts = nil
-			end
-			if rig.contactSparks then
-				destroyPartList(rig.contactSparks)
-				rig.contactSparks = nil
-			end
-			if rig.contactRingSegs then
-				destroyPartList(rig.contactRingSegs)
-				rig.contactRingSegs = nil
-			end
-			if rig.contactLight and rig.contactLight.Parent then
-				rig.contactLight:Destroy()
-			end
-			rig.contactLight = nil
-		end
-
-		-- Overhead yellow warning triangle (`!`) for Grabber and single-sword Paso Fantasma abilities.
-		if model:GetAttribute("AlertIcon") == true then
-			local alert = rig.alertGui
-			if not alert or not alert.Parent then
-				alert = createAlertGui(rig.body)
-				rig.alertGui = alert
-			end
-			if alert then
-				local baseY = rig.body.Size.Y / 2 + 3.4
-				alert.StudsOffset = Vector3.new(0, baseY + 0.32 * math.abs(math.sin(clock * 14)), 0)
-			end
-		elseif rig.alertGui then
-			rig.alertGui:Destroy()
-			rig.alertGui = nil
-		end
-
-		-- Spinning golden stun halo (3 orbiting stars above head) while stunned.
-		if isStunned then
-			local orbs = rig.stunOrbs
-			if not orbs then
-				orbs = {}
-				for i = 1, 3 do
-					local star = Instance.new("Part")
-					star.Name = "EnemyStunStar"
-					star.Shape = Enum.PartType.Ball
-					star.Anchored = true
-					star.CanCollide = false
-					star.CanQuery = false
-					star.CanTouch = false
-					star.CastShadow = false
-					star.Material = Enum.Material.Neon
-					star.Color = if i == 1 then Color3.fromRGB(255, 240, 120) else Color3.fromRGB(255, 195, 45)
-					star.Transparency = 0.1
-					star.Size = Vector3.one * 0.48
-					star.Parent = getCorpseFolder()
-					table.insert(orbs, star)
-				end
-				rig.stunOrbs = orbs
-			end
-			local haloY = pos.Y + rig.body.Size.Y / 2 + 1.45
-			local orbitR = math.max(rig.body.Size.X * 0.45, 1.35)
-			for i, star in ipairs(orbs) do
-				if star.Parent then
-					local angle = clock * 5.2 + (i - 1) * (math.pi * 2 / 3)
-					local bob = math.sin(clock * 9 + i) * 0.14
-					star.Position = Vector3.new(
-						pos.X + math.cos(angle) * orbitR,
-						haloY + bob,
-						pos.Z + math.sin(angle) * orbitR
-					)
-				end
-			end
-		elseif rig.stunOrbs then
-			for _, orb in ipairs(rig.stunOrbs) do
-				if orb.Parent then
-					orb:Destroy()
-				end
-			end
-			rig.stunOrbs = nil
-		end
-
-		-- Hide every part of the axe enemy's in-hand battle-axe while its thrown axe is flying or
-		-- embedded in the floor (prefix match covers all detailed weapon parts automatically).
-		if rig.weapon == "axe" then
-			local axeHidden = model:GetAttribute("AxeThrown") == true
-			local targetAlpha = if axeHidden then 1 else 0
-			for _, child in ipairs(model:GetChildren()) do
-				if child:IsA("BasePart") and child.Name:sub(1, 3) == "Axe" and child.Transparency ~= targetAlpha then
-					child.Transparency = targetAlpha
-				end
-			end
-		end
-
-		-- Instant snap during high-speed spin, Paso Fantasma dash, or initial ranged recoil punch
-		-- so fast kickback and dashes never blur out.
-		if phase == "spin" or phase == "phantomStep" or (fireElapsed >= 0 and fireElapsed < 0.09) then
-			rig.currentPose = targetPose
-		else
-			rig.currentPose = EnemyAnim.blend(rig.currentPose, targetPose, blendRate)
-		end
-		applyPose(rig.joints, rig.currentPose)
-
-		-- Paso Fantasma neon afterimage trail sampled rapidly after posing limbs.
-		if phase == "phantomStep" and clock - rig.lastAfterimageAt >= 0.042 then
-			rig.lastAfterimageAt = clock
-			rig.afterimageIndex = (rig.afterimageIndex % #PHANTOM_STEP_COLORS) + 1
-			spawnPhantomStepGhost(model, PHANTOM_STEP_COLORS[rig.afterimageIndex])
-		end
-
-		-- Vivid pulsing parry-only glint while the Paso Fantasma finisher is winding up.
-		if model:GetAttribute("ParryTelegraph") == true then
-			local glint = rig.parryGlint
-			if not glint or not glint.Parent then
-				local flare = Instance.new("Part")
-				flare.Name = "PhantomStepParryGlint"
-				flare.Shape = Enum.PartType.Ball
-				flare.Anchored = true
-				flare.CanCollide = false
-				flare.CanQuery = false
-				flare.CanTouch = false
-				flare.CastShadow = false
-				flare.Material = Enum.Material.Neon
-				flare.Parent = getCorpseFolder()
-				rig.parryGlint = flare
-				glint = flare
-			end
-			if glint then
-				local pulse = 1.2 + 0.75 * math.abs(math.sin(clock * 32))
-				glint.Size = Vector3.one * pulse
-				glint.Color = if math.sin(clock * 36) > 0
-					then Color3.fromRGB(70, 245, 255)
-					else Color3.fromRGB(255, 230, 85)
-				glint.Transparency = 0.2
-				glint.Position = pos + Vector3.new(0, 2.2, 0) + rig.body.CFrame.LookVector * 1.4
-			end
-		elseif rig.parryGlint then
-			rig.parryGlint:Destroy()
-			rig.parryGlint = nil
 		end
 	end
 
-	-- Animate active Artillero / Gon bubbling swirling toxic pools on the floor.
+	-- Tangential steel spark streaks spinning off the outer edge of the blades.
+	for k, sp in ipairs(sparks) do
+		if sp.Parent then
+			local cycle = (clock * 3.8 + k * 0.25) % 1
+			local a = baseAngle * 0.55 + k * (math.pi * 0.5) + cycle * 0.8
+			local r = spinRadius * (0.88 + cycle * 0.32)
+			local pt = Vector3.new(pos.X + math.cos(a) * r, pos.Y + (cycle - 0.5) * 1.2, pos.Z + math.sin(a) * r)
+			local tangent = Vector3.new(-math.sin(a), 0.12, math.cos(a)).Unit
+			sp.Size = Vector3.new(0.16, 0.16, 1.45 * (1 - cycle * 0.5))
+			sp.CFrame = CFrame.lookAt(pt, pt + tangent)
+			sp.Transparency = 0.15 + cycle * 0.82
+		end
+	end
+
+	-- Subtle slim floor perimeter arcs (combined cleanly with blade trails so hitbox stays readable).
+	local rimR = 7.75
+	for k, seg in ipairs(rimSegs) do
+		if seg.Parent then
+			local a = -clock * 4.5 + (k / 10) * math.pi * 2
+			local pt = Vector3.new(pos.X + math.cos(a) * rimR, 0.18, pos.Z + math.sin(a) * rimR)
+			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+			seg.Size = Vector3.new(0.28, 0.1, 2.3)
+			seg.CFrame = CFrame.lookAt(pt, pt + tangent)
+			seg.Transparency = 0.58 + 0.14 * math.sin(clock * 18 + k)
+		end
+	end
+end
+
+-- Boss Oh / My / OhMyGon telegraphs: cone smash fan, seismic leap landing zone, 360 nova charge ring,
+-- sweeping photonic laser beam, and dash guide line.
+local function updateBossTelegraphs(
+	rig: Rig,
+	model: Model,
+	pos: Vector3,
+	phase: any,
+	phaseProgress: number,
+	clock: number
+)
+	if phase == "bossConeWindup" then
+		local dirAttr = model:GetAttribute("BossConeDir")
+		local coneRange = model:GetAttribute("BossConeRange")
+		local coneArc = model:GetAttribute("BossConeArc")
+		if typeof(dirAttr) == "Vector3" and dirAttr.Magnitude > 1e-3 then
+			local dir = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
+			local range = if type(coneRange) == "number" then coneRange else 24
+			local halfArc = math.rad((if type(coneArc) == "number" then coneArc else 115) * 0.5)
+			local fan = rig.bossConeArc
+			if not fan then
+				fan = {}
+				for i = 1, 5 do
+					local color = if i == 1 or i == 5 then Color3.fromRGB(255, 70, 50) else Color3.fromRGB(255, 155, 50)
+					table.insert(fan, makeVfxPart(`BossConeGuide_{i}`, color))
+				end
+				rig.bossConeArc = fan
+			end
+			for i, ray in ipairs(fan) do
+				if ray.Parent then
+					local frac = (i - 1) / 4
+					local theta = -halfArc + frac * (halfArc * 2)
+					local c, s = math.cos(theta), math.sin(theta)
+					local rayDir = Vector3.new(dir.X * c - dir.Z * s, 0, dir.X * s + dir.Z * c)
+					local len = range * (0.45 + 0.55 * phaseProgress)
+					local mid = Vector3.new(pos.X, 0.18, pos.Z) + rayDir * (len * 0.5)
+					ray.Size = Vector3.new(if i == 1 or i == 5 then 0.55 else 1.4, 0.14, len)
+					ray.CFrame = CFrame.lookAt(mid, mid + rayDir)
+					ray.Transparency = 0.68 - 0.38 * phaseProgress
+				end
+			end
+		end
+	else
+		clearRigPartList(rig, "bossConeArc")
+	end
+
+	local leapTarget = model:GetAttribute("BossLeapTarget")
+	if (phase == "bossLeapWindup" or phase == "bossLeap") and typeof(leapTarget) == "Vector3" then
+		local radiusAttr = model:GetAttribute("BossLeapRadius")
+		local leapDiam = (if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 18) * 2
+		local fillFrac = if phase == "bossLeapWindup" then phaseProgress * 0.45 else 0.45 + phaseProgress * 0.55
+		updateConcentricDiscs(rig, BOSS_LEAP_DISC_SPEC, leapTarget.X, leapTarget.Z, leapDiam, fillFrac, clock)
+	else
+		clearRigPart(rig, "bossLeapOuter")
+		clearRigPart(rig, "bossLeapInner")
+	end
+
+	if phase == "bossNovaWindup" then
+		local ring =
+			ensureRigPart(rig, "bossNovaRing", "BossNovaCharge", Color3.fromRGB(220, 85, 255), Enum.PartType.Cylinder)
+		local diam = 14 + 14 * (1 - phaseProgress) + math.sin(clock * 28) * 0.8
+		ring.Size = Vector3.new(0.26, diam, diam)
+		ring.CFrame = CFrame.new(pos.X, 0.24, pos.Z) * DISC_ROT
+		ring.Transparency = 0.65 - 0.35 * phaseProgress
+	else
+		clearRigPart(rig, "bossNovaRing")
+	end
+
+	local sweepDir = model:GetAttribute("SweepDir")
+	if
+		(phase == "mySweepWindup" or phase == "mySweep")
+		and typeof(sweepDir) == "Vector3"
+		and sweepDir.Magnitude > 1e-3
+	then
+		local beam =
+			ensureRigPart(rig, "bossSweepBeam", "BossMySweepBeam", Color3.fromRGB(224, 78, 255), Enum.PartType.Cylinder)
+		local unit = Vector3.new(sweepDir.X, 0, sweepDir.Z).Unit
+		local rangeAttr = model:GetAttribute("SweepRange")
+		local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else 42
+		local active = phase == "mySweep" or model:GetAttribute("SweepActive") == true
+		local thickness = if active then 2.2 + 0.35 * math.sin(clock * 32) else 0.32 + phaseProgress * 0.3
+		local origin = Vector3.new(pos.X, 2.4, pos.Z)
+		local mid = origin + unit * (range * 0.5)
+		beam.Size = Vector3.new(range, thickness, thickness)
+		beam.CFrame = CFrame.lookAt(mid, mid + unit) * BEAM_CYL_ROT
+		beam.Color = if active then Color3.fromRGB(85, 245, 255) else Color3.fromRGB(224, 78, 255)
+		beam.Transparency = if active then 0.08 else 0.45 - 0.25 * phaseProgress
+	else
+		clearRigPart(rig, "bossSweepBeam")
+	end
+
+	local dashDir = model:GetAttribute("MyDashDir")
+	if phase == "myDashWindup" and typeof(dashDir) == "Vector3" and dashDir.Magnitude > 1e-3 then
+		local line = ensureRigPart(rig, "bossDashLine", "BossMyDashGuide", Color3.fromRGB(224, 78, 255))
+		local unit = Vector3.new(dashDir.X, 0, dashDir.Z).Unit
+		local len = 26 * (0.4 + 0.6 * phaseProgress)
+		local mid = Vector3.new(pos.X, 0.22, pos.Z) + unit * (len * 0.5)
+		line.Size = Vector3.new(1.8, 0.14, len)
+		line.CFrame = CFrame.lookAt(mid, mid + unit)
+		line.Transparency = 0.68 - 0.38 * phaseProgress
+	else
+		clearRigPart(rig, "bossDashLine")
+	end
+end
+
+-- Voltaico (`contact`) jagged multi-segment lightning bolts + crackling ground spark nodes
+-- + slim dashed danger perimeter (real jagged electricity, never a flat solid neon circle).
+local function updateVoltaicArcs(rig: Rig, model: Model, pos: Vector3, phase: any, phaseProgress: number, clock: number)
+	if phase ~= "contactWindup" and phase ~= "contactActive" then
+		clearRigPart(rig, "contactAura")
+		clearRigPartList(rig, "contactArcs")
+		clearRigPartList(rig, "contactBolts")
+		clearRigPartList(rig, "contactSparks")
+		clearRigPartList(rig, "contactRingSegs")
+		clearRigPart(rig, "contactLight")
+		return
+	end
+
+	local radiusAttr = model:GetAttribute("ContactRadius")
+	local contactRadius = if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else 5.5
+	local isActive = phase == "contactActive"
+	local boltCount = 5
+	local segsPerBolt = 4
+
+	local bolts = rig.contactBolts
+	if not bolts then
+		bolts = {}
+		for i = 1, boltCount * segsPerBolt do
+			table.insert(
+				bolts,
+				makeVfxPart(`VoltaicBolt_{i}`, Color3.fromRGB(90, 245, 255), Enum.Material.Neon, nil, 0.1)
+			)
+		end
+		rig.contactBolts = bolts
+	end
+	local sparks = rig.contactSparks
+	if not sparks then
+		sparks = {}
+		for i = 1, boltCount do
+			table.insert(
+				sparks,
+				makeVfxPart(
+					`VoltaicSpark_{i}`,
+					Color3.fromRGB(230, 252, 255),
+					Enum.Material.Neon,
+					Enum.PartType.Ball,
+					0.2
+				)
+			)
+		end
+		rig.contactSparks = sparks
+	end
+	local ringSegs = rig.contactRingSegs
+	if not ringSegs then
+		ringSegs = {}
+		for i = 1, 12 do
+			table.insert(
+				ringSegs,
+				makeVfxPart(`VoltaicPerimeter_{i}`, Color3.fromRGB(70, 240, 255), Enum.Material.Neon, nil, 0.55)
+			)
+		end
+		rig.contactRingSegs = ringSegs
+	end
+	if not rig.contactLight or not rig.contactLight.Parent then
+		local pl = Instance.new("PointLight")
+		pl.Name = "VoltaicArcLight"
+		pl.Color = Color3.fromRGB(85, 240, 255)
+		pl.Range = contactRadius * 2.4
+		pl.Brightness = 1.6
+		pl.Shadows = false
+		pl.Parent = rig.body
+		rig.contactLight = pl
+	end
+
+	-- Re-seed sharp zig-zag lightning geometry ~18 times per second for authentic electric crackle.
+	if clock >= rig.nextBoltReseedAt or #rig.boltSeeds ~= boltCount then
+		rig.nextBoltReseedAt = clock + (if isActive then 0.055 else 0.085)
+		table.clear(rig.boltSeeds)
+		for b = 1, boltCount do
+			table.insert(rig.boltSeeds, {
+				angle = (b / boltCount) * math.pi * 2 + (math.random() - 0.5) * 0.95,
+				distFrac = if isActive then (0.72 + math.random() * 0.34) else (0.32 + math.random() * 0.32),
+				jitter1 = Vector3.new(
+					(math.random() - 0.5) * 2.6,
+					(math.random() - 0.35) * 2.2,
+					(math.random() - 0.5) * 2.6
+				),
+				jitter2 = Vector3.new(
+					(math.random() - 0.5) * 2.8,
+					(math.random() - 0.45) * 1.9,
+					(math.random() - 0.5) * 2.8
+				),
+				colorIdx = math.random(1, 3),
+			})
+		end
+	end
+
+	if rig.contactLight then
+		rig.contactLight.Color = if isActive then Color3.fromRGB(90, 245, 255) else Color3.fromRGB(255, 232, 95)
+		rig.contactLight.Brightness = if isActive then (2.2 + math.random() * 1.4) else (0.8 + phaseProgress * 1.1)
+	end
+
+	local originBody = Vector3.new(pos.X, pos.Y + 0.6, pos.Z)
+	for b = 1, boltCount do
+		local seed = rig.boltSeeds[b]
+		local rEnd = contactRadius * seed.distFrac * (if isActive then 1 else (0.45 + 0.55 * phaseProgress))
+		local endPt: Vector3
+		local startPt: Vector3
+		if isActive and b == boltCount then
+			-- One perimeter-to-perimeter chain arc snapping horizontally around the outside.
+			local s1 = rig.boltSeeds[1]
+			local s2 = rig.boltSeeds[3]
+			startPt = Vector3.new(
+				pos.X + math.cos(s1.angle) * contactRadius * 0.92,
+				1.4,
+				pos.Z + math.sin(s1.angle) * contactRadius * 0.92
+			)
+			endPt = Vector3.new(
+				pos.X + math.cos(s2.angle) * contactRadius * 0.92,
+				1.4,
+				pos.Z + math.sin(s2.angle) * contactRadius * 0.92
+			)
+		else
+			startPt = originBody
+				+ Vector3.new(math.cos(seed.angle) * 0.9, (b % 2 - 0.5) * 0.9, math.sin(seed.angle) * 0.9)
+			endPt = Vector3.new(
+				pos.X + math.cos(seed.angle) * rEnd,
+				if isActive then 0.35 else (1.2 + (b % 2) * 1.1),
+				pos.Z + math.sin(seed.angle) * rEnd
+			)
+		end
+
+		boltPoints[1] = startPt
+		boltPoints[2] = startPt:Lerp(endPt, 0.28) + seed.jitter1 * (if isActive then 0.85 else 0.45)
+		boltPoints[3] = startPt:Lerp(endPt, 0.56) + seed.jitter2 * (if isActive then 0.95 else 0.5)
+		boltPoints[4] = startPt:Lerp(endPt, 0.82) - seed.jitter1 * (if isActive then 0.55 else 0.3)
+		boltPoints[5] = endPt
+
+		local boltColor = if not isActive
+			then Color3.fromRGB(255, 232, 95)
+			elseif seed.colorIdx == 1 then Color3.fromRGB(220, 252, 255)
+			elseif seed.colorIdx == 2 then Color3.fromRGB(70, 242, 255)
+			else Color3.fromRGB(255, 245, 120)
+		local baseThick = if isActive then 0.24 else 0.15
+
+		for s = 1, segsPerBolt do
+			local segPart = bolts[(b - 1) * segsPerBolt + s]
+			if segPart and segPart.Parent then
+				positionSegment(segPart, boltPoints[s], boltPoints[s + 1], baseThick * (1.1 - s * 0.14))
+				segPart.Color = boltColor
+				segPart.Transparency = if isActive then 0.05 else 0.25
+			end
+		end
+
+		local sp = sparks[b]
+		if sp and sp.Parent then
+			local sz = if isActive then (0.45 + math.random() * 0.55) else (0.25 + phaseProgress * 0.25)
+			sp.Size = Vector3.one * sz
+			sp.Position = endPt
+			sp.Color = boltColor
+			sp.Transparency = if isActive then 0.12 else 0.45
+		end
+	end
+
+	-- Subtle slim dashed outer perimeter so the exact electric danger range stays legible.
+	local perimR = contactRadius * (if isActive then 1 else (0.5 + 0.5 * phaseProgress))
+	for k, seg in ipairs(ringSegs) do
+		if seg.Parent then
+			local a = clock * (if isActive then 3.2 else 1.6) + (k / 12) * math.pi * 2
+			local pt = Vector3.new(pos.X + math.cos(a) * perimR, 0.16, pos.Z + math.sin(a) * perimR)
+			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+			seg.Size = Vector3.new(0.22, 0.1, if isActive then 1.35 else 0.9)
+			seg.CFrame = CFrame.lookAt(pt, pt + tangent)
+			seg.Color = if isActive then Color3.fromRGB(75, 245, 255) else Color3.fromRGB(255, 228, 85)
+			seg.Transparency = if isActive
+				then (0.42 + 0.22 * math.sin(clock * 26 + k))
+				else (0.7 - 0.25 * phaseProgress)
+		end
+	end
+end
+
+local function updateStatusOverlays(rig: Rig, model: Model, pos: Vector3, isStunned: boolean, clock: number)
+	-- Overhead yellow warning triangle (`!`) for Grabber and single-sword Paso Fantasma abilities.
+	if model:GetAttribute("AlertIcon") == true then
+		local alert = rig.alertGui
+		if not alert or not alert.Parent then
+			alert = createAlertGui(rig.body)
+			rig.alertGui = alert
+		end
+		if alert then
+			local baseY = rig.body.Size.Y / 2 + 3.4
+			alert.StudsOffset = Vector3.new(0, baseY + 0.32 * math.abs(math.sin(clock * 14)), 0)
+		end
+	else
+		clearRigPart(rig, "alertGui")
+	end
+
+	-- Spinning golden stun halo (3 orbiting stars above head) while stunned.
+	if isStunned then
+		local orbs = rig.stunOrbs
+		if not orbs then
+			orbs = {}
+			for i = 1, 3 do
+				local color = if i == 1 then Color3.fromRGB(255, 240, 120) else Color3.fromRGB(255, 195, 45)
+				local star = makeVfxPart("EnemyStunStar", color, Enum.Material.Neon, Enum.PartType.Ball, 0.1)
+				star.Size = Vector3.one * 0.48
+				table.insert(orbs, star)
+			end
+			rig.stunOrbs = orbs
+		end
+		local haloY = pos.Y + rig.body.Size.Y / 2 + 1.45
+		local orbitR = math.max(rig.body.Size.X * 0.45, 1.35)
+		for i, star in ipairs(orbs) do
+			if star.Parent then
+				local angle = clock * 5.2 + (i - 1) * (math.pi * 2 / 3)
+				local bob = math.sin(clock * 9 + i) * 0.14
+				star.Position =
+					Vector3.new(pos.X + math.cos(angle) * orbitR, haloY + bob, pos.Z + math.sin(angle) * orbitR)
+			end
+		end
+	else
+		clearRigPartList(rig, "stunOrbs")
+	end
+
+	-- Hide every part of the axe enemy's in-hand battle-axe while its thrown axe is flying or
+	-- embedded in the floor (prefix match covers all detailed weapon parts automatically).
+	if rig.weapon == "axe" then
+		local axeHidden = model:GetAttribute("AxeThrown") == true
+		local targetAlpha = if axeHidden then 1 else 0
+		for _, child in ipairs(model:GetChildren()) do
+			if child:IsA("BasePart") and child.Name:sub(1, 3) == "Axe" and child.Transparency ~= targetAlpha then
+				child.Transparency = targetAlpha
+			end
+		end
+	end
+
+	-- Vivid pulsing parry-only glint while the Paso Fantasma finisher is winding up.
+	if model:GetAttribute("ParryTelegraph") == true then
+		local glint = ensureRigPart(
+			rig,
+			"parryGlint",
+			"PhantomStepParryGlint",
+			Color3.fromRGB(70, 245, 255),
+			Enum.PartType.Ball,
+			0.2
+		)
+		local pulse = 1.2 + 0.75 * math.abs(math.sin(clock * 32))
+		glint.Size = Vector3.one * pulse
+		glint.Color = if math.sin(clock * 36) > 0 then Color3.fromRGB(70, 245, 255) else Color3.fromRGB(255, 230, 85)
+		glint.Transparency = 0.2
+		glint.Position = pos + Vector3.new(0, 2.2, 0) + rig.body.CFrame.LookVector * 1.4
+	else
+		clearRigPart(rig, "parryGlint")
+	end
+end
+
+local function stepRig(model: Model, rig: Rig, dt: number, clock: number, serverNow: number, blendRate: number)
+	if not model.Parent or not rig.body.Parent then
+		detachEnemy(model)
+		return
+	end
+	if #rig.joints == 0 then
+		return
+	end
+
+	local pos = rig.body.Position
+	local deltaXZ = Vector3.new(pos.X - rig.lastPos.X, 0, pos.Z - rig.lastPos.Z)
+	rig.lastPos = pos
+	local instSpeed = if dt > 1e-4 then deltaXZ.Magnitude / dt else 0
+	local targetFactor = math.clamp(instSpeed / 12, 0, 1)
+	rig.speedFactor += (targetFactor - rig.speedFactor) * math.clamp(dt * 10, 0, 1)
+	rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, 0.35)
+
+	local phase = model:GetAttribute("Phase")
+	local startedAt = model:GetAttribute("PhaseStartedAt")
+	local duration = model:GetAttribute("PhaseDuration")
+	local phaseProgress = if type(startedAt) == "number"
+			and type(duration) == "number"
+			and duration > 0
+		then math.clamp((serverNow - startedAt) / duration, 0, 1)
+		else 1
+
+	local hitCountAttr = model:GetAttribute("HitCount")
+	local hitCount = if type(hitCountAttr) == "number" then hitCountAttr else 0
+	if hitCount ~= rig.lastHitCount then
+		rig.lastHitCount = hitCount
+		rig.hitstunStartedAt = clock
+	end
+
+	local strikeElapsed = clock - rig.strikeStartedAt
+	local fireElapsed = clock - rig.fireStartedAt
+	local stunnedUntil = model:GetAttribute("StunnedUntil")
+	local isStunned = phase == "stunned" or (type(stunnedUntil) == "number" and serverNow < stunnedUntil)
+
+	local targetPose =
+		resolveTargetPose(rig, phase, phaseProgress, duration, hitCount, strikeElapsed, fireElapsed, isStunned, clock)
+
+	updateBeamTelegraph(rig, model, pos, phase, phaseProgress, clock)
+	updateSlamTelegraph(rig, model, pos, phase, phaseProgress, clock)
+	updateSpinTrails(rig, pos, phase, clock)
+	updateBossTelegraphs(rig, model, pos, phase, phaseProgress, clock)
+	updateVoltaicArcs(rig, model, pos, phase, phaseProgress, clock)
+	updateStatusOverlays(rig, model, pos, isStunned, clock)
+
+	-- Instant snap during high-speed spin, Paso Fantasma dash, or initial ranged recoil punch
+	-- so fast kickback and dashes never blur out.
+	if phase == "spin" or phase == "phantomStep" or (fireElapsed >= 0 and fireElapsed < 0.09) then
+		rig.currentPose = targetPose
+	else
+		rig.currentPose = EnemyAnim.blend(rig.currentPose, targetPose, blendRate)
+	end
+	applyPose(rig.joints, rig.currentPose)
+
+	-- Paso Fantasma neon afterimage trail sampled rapidly after posing limbs.
+	if phase == "phantomStep" and clock - rig.lastAfterimageAt >= 0.042 then
+		rig.lastAfterimageAt = clock
+		rig.afterimageIndex = (rig.afterimageIndex % #PHANTOM_STEP_COLORS) + 1
+		spawnPhantomStepGhost(model, PHANTOM_STEP_COLORS[rig.afterimageIndex])
+	end
+end
+
+-- Animate active Artillero / Gon bubbling swirling toxic pools on the floor.
+local function stepToxicPools(clock: number)
 	for source, pool in pairs(toxicPools) do
 		if not source.Parent then
 			detachToxicPool(source)
@@ -1916,57 +1776,60 @@ local function onRenderStepped(dt: number)
 			for _, b in ipairs(pool.bubbles) do
 				b.part.Transparency = 1
 			end
-		else
-			-- Counter-rotating organic toxic currents churning across the acid puddle.
-			for i, p in ipairs(pool.swirls) do
-				if p.Parent then
-					local dirSign = if i % 2 == 0 then 1 else -1
-					local a = clock * (1.3 + (i % 3) * 0.35) * dirSign + i * 1.05
-					local ringR = radius * (0.28 + ((i - 1) % 3) * 0.24)
-					local pt = Vector3.new(center.X + math.cos(a) * ringR, 0.24, center.Z + math.sin(a) * ringR)
-					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-					local waveLen = radius * (0.42 + 0.14 * math.sin(clock * 4.5 + i))
-					p.Size = Vector3.new(0.55 + 0.2 * math.sin(clock * 6 + i), 0.12, waveLen)
-					p.CFrame = CFrame.lookAt(pt, pt + tangent)
-					p.Transparency = 0.42 + 0.58 * fade
-				end
-			end
+			continue
+		end
 
-			-- Undulating toxic edge rim around the puddle perimeter.
-			local rimLen = (2 * math.pi * radius) / #pool.rimSegs * 0.78
-			for i, p in ipairs(pool.rimSegs) do
-				if p.Parent then
-					local a = clock * 0.55 + (i / #pool.rimSegs) * math.pi * 2
-					local wobble = radius * (0.96 + 0.04 * math.sin(clock * 5.2 + i * 1.4))
-					local pt = Vector3.new(center.X + math.cos(a) * wobble, 0.22, center.Z + math.sin(a) * wobble)
-					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-					p.Size = Vector3.new(0.45, 0.14, rimLen)
-					p.CFrame = CFrame.lookAt(pt, pt + tangent)
-					p.Transparency = 0.35 + 0.65 * fade
-				end
+		-- Counter-rotating organic toxic currents churning across the acid puddle.
+		for i, p in ipairs(pool.swirls) do
+			if p.Parent then
+				local dirSign = if i % 2 == 0 then 1 else -1
+				local a = clock * (1.3 + (i % 3) * 0.35) * dirSign + i * 1.05
+				local ringR = radius * (0.28 + ((i - 1) % 3) * 0.24)
+				local pt = Vector3.new(center.X + math.cos(a) * ringR, 0.24, center.Z + math.sin(a) * ringR)
+				local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+				local waveLen = radius * (0.42 + 0.14 * math.sin(clock * 4.5 + i))
+				p.Size = Vector3.new(0.55 + 0.2 * math.sin(clock * 6 + i), 0.12, waveLen)
+				p.CFrame = CFrame.lookAt(pt, pt + tangent)
+				p.Transparency = 0.42 + 0.58 * fade
 			end
+		end
 
-			-- Rising, swelling, and popping acid bubbles across the puddle.
-			for _, b in ipairs(pool.bubbles) do
-				if b.part.Parent then
-					local u = (clock * b.speed + b.phase) % 1
-					local popAlpha = if u > 0.82 then (u - 0.82) / 0.18 else 0
-					local grow = math.sin(math.min(u / 0.82, 1) * math.pi * 0.5)
-					local diam = math.max(b.maxSize * (0.25 + 0.75 * grow) * (1 + popAlpha * 0.45), 0.15)
-					local r = radius * b.distFrac
-					local drift = clock * 0.35 + b.angle
-					local bx = center.X + math.cos(drift) * r + math.sin(clock * 5 + b.phase * 12) * 0.25
-					local bz = center.Z + math.sin(drift) * r + math.cos(clock * 5 + b.phase * 12) * 0.25
-					local by = 0.25 + u * b.maxRise
-					b.part.Size = Vector3.one * diam
-					b.part.Position = Vector3.new(bx, by, bz)
-					b.part.Transparency = math.clamp(0.22 + popAlpha * 0.78 + fade * 0.78, 0, 1)
-				end
+		-- Undulating toxic edge rim around the puddle perimeter.
+		local rimLen = (2 * math.pi * radius) / #pool.rimSegs * 0.78
+		for i, p in ipairs(pool.rimSegs) do
+			if p.Parent then
+				local a = clock * 0.55 + (i / #pool.rimSegs) * math.pi * 2
+				local wobble = radius * (0.96 + 0.04 * math.sin(clock * 5.2 + i * 1.4))
+				local pt = Vector3.new(center.X + math.cos(a) * wobble, 0.22, center.Z + math.sin(a) * wobble)
+				local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
+				p.Size = Vector3.new(0.45, 0.14, rimLen)
+				p.CFrame = CFrame.lookAt(pt, pt + tangent)
+				p.Transparency = 0.35 + 0.65 * fade
+			end
+		end
+
+		-- Rising, swelling, and popping acid bubbles across the puddle.
+		for _, b in ipairs(pool.bubbles) do
+			if b.part.Parent then
+				local u = (clock * b.speed + b.phase) % 1
+				local popAlpha = if u > 0.82 then (u - 0.82) / 0.18 else 0
+				local grow = math.sin(math.min(u / 0.82, 1) * math.pi * 0.5)
+				local diam = math.max(b.maxSize * (0.25 + 0.75 * grow) * (1 + popAlpha * 0.45), 0.15)
+				local r = radius * b.distFrac
+				local drift = clock * 0.35 + b.angle
+				local bx = center.X + math.cos(drift) * r + math.sin(clock * 5 + b.phase * 12) * 0.25
+				local bz = center.Z + math.sin(drift) * r + math.cos(clock * 5 + b.phase * 12) * 0.25
+				local by = 0.25 + u * b.maxRise
+				b.part.Size = Vector3.one * diam
+				b.part.Position = Vector3.new(bx, by, bz)
+				b.part.Transparency = math.clamp(0.22 + popAlpha * 0.78 + fade * 0.78, 0, 1)
 			end
 		end
 	end
+end
 
-	-- Advance ballistic explosion shrapnel & toxic acid droplets with real gravity.
+-- Advance ballistic explosion shrapnel & toxic acid droplets with real gravity.
+local function stepBallistics(dt: number, clock: number)
 	for i = #ballistics, 1, -1 do
 		local c = ballistics[i]
 		local u = (clock - c.startedAt) / math.max(c.duration, 0.05)
@@ -1985,7 +1848,11 @@ local function onRenderStepped(dt: number)
 			c.velocity = vel
 			if c.stretch and vel.Magnitude > 1 then
 				c.part.CFrame = CFrame.lookAt(nextPos, nextPos + vel)
-				c.part.Size = Vector3.new(c.baseSize.X * (1 - u * 0.4), c.baseSize.Y * (1 - u * 0.4), c.baseSize.Z * (1 - u * 0.35))
+				c.part.Size = Vector3.new(
+					c.baseSize.X * (1 - u * 0.4),
+					c.baseSize.Y * (1 - u * 0.4),
+					c.baseSize.Z * (1 - u * 0.35)
+				)
 			else
 				c.part.Position = nextPos
 				c.part.Size = c.baseSize * (1 - u * 0.5)
@@ -1993,8 +1860,10 @@ local function onRenderStepped(dt: number)
 			c.part.Transparency = 0.08 + 0.92 * (u * u)
 		end
 	end
+end
 
-	-- Advance client-side death collapses and clean them up once faded out.
+-- Advance client-side death collapses and clean them up once faded out.
+local function stepDeaths(clock: number)
 	for i = #deaths, 1, -1 do
 		local d = deaths[i]
 		local u = (clock - d.startedAt) / math.max(d.duration, 0.05)
@@ -2012,6 +1881,19 @@ local function onRenderStepped(dt: number)
 			end
 		end
 	end
+end
+
+local function onRenderStepped(dt: number)
+	local clock = os.clock()
+	local serverNow = workspace:GetServerTimeNow()
+	local blendRate = math.clamp(dt * 18, 0, 1)
+
+	for model, rig in pairs(rigs) do
+		stepRig(model, rig, dt, clock, serverNow, blendRate)
+	end
+	stepToxicPools(clock)
+	stepBallistics(dt, clock)
+	stepDeaths(clock)
 end
 
 local function watchEnemiesFolder(enemiesFolder: Instance)

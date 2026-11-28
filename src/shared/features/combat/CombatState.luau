@@ -35,6 +35,7 @@ export type Phase =
 	| "stunned"
 	| "knockback"
 	| "grabbed"
+	| "downed"
 	| "dead"
 
 export type HitTier = "light" | "medium" | "heavy"
@@ -226,7 +227,7 @@ function CombatState.shouldInterruptByHit(phase: Phase, hit: IncomingHit): Inter
 	if hit.stuns == true then
 		return "stunned"
 	end
-	if hit.parryOnly == true and phase ~= "grabbed" and phase ~= "dead" then
+	if hit.parryOnly == true and phase ~= "grabbed" and phase ~= "downed" and phase ~= "dead" then
 		return "flinch"
 	end
 	return "none"
@@ -237,8 +238,8 @@ end
 --=============================================================================
 
 function CombatState.selfTest()
-	-- Movement policy: completely removed during Startup, Active, Lunge, Hitstop, Ability, Dash, CC.
-	for _, locked in ipairs({ "lunge", "startup", "active", "hitstop", "ability", "dash", "parryCounter", "stunned", "knockback", "grabbed", "dead" }) do
+	-- Movement policy: completely removed during Startup, Active, Lunge, Hitstop, Ability, Dash, CC, Downed.
+	for _, locked in ipairs({ "lunge", "startup", "active", "hitstop", "ability", "dash", "parryCounter", "stunned", "knockback", "grabbed", "downed", "dead" }) do
 		local policy = CombatState.movementPolicy(locked :: Phase)
 		assert(not policy.allowMoveInput and not policy.autoRotate and policy.speedScale == 0, `{locked} removes move input`)
 		assert(CombatState.locksMovement(locked :: Phase), `locksMovement true for {locked}`)

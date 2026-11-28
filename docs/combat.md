@@ -47,7 +47,7 @@ Each action is predicted on the client and confirmed by the server:
 | Action | Client, at once | Server, on the remote |
 |---|---|---|
 | Attack | Resolves lock/forward target (extended to `STAFF_AIM_ASSIST_RANGE` with no lunge for ranged Support); for melee, tracks a zero-overshoot lunge stopping at sweet-spot range (`radius + ATTACK_LUNGE_STOP_DISTANCE`), plays 3-phase swing+recovery anim/SFX (cancelable from `cancelAt`), fires `Attack(aim)` | Checks light/finisher swing interval (`Melee.attackInterval`), advances the combo; damages & applies hitstun/daze (`light` / `medium`) to every enemy in the melee arc for Tank/Damage, or launches a traveling `staffBolt` (with finisher splash on step 3) for Support |
-| Heavy Attack (hold Attack 2 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts role-tinted charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (2 s) triggers role-specific heavy VFX/SFX and fires `HeavyAttack(aim)` | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then executes Tank seismic slam (+stun), Damage twin X-slash, or Support explosive arcane orb (+AoE stun); enemies hit take heavy hitstun |
+| Heavy Attack (hold Attack 1.4 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts role-tinted charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (1.4 s) triggers role-specific heavy VFX/SFX and fires `HeavyAttack(aim)` | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then executes Tank seismic slam (+stun), Damage twin X-slash, or Support explosive arcane orb (+AoE stun); enemies hit take heavy hitstun |
 | Dash | Immediately cancels active/recovery combat animations & lunges, applies dash velocity, fires `Dash()` | Checks the cooldown, sets `DashReadyAt`, grants `InvulnerableUntil` |
 | Spin (`1` + `E`) | Lunges up to `SPIN_LUNGE_MAX_DISTANCE` stopping at sweet-spot range, draws the ring, plays 3-phase spin+recovery anim (cancelable at `cancelAt`), fires `Spin()` | Checks `SpinReadyAt`, damages & medium-hitstuns everything in `SPIN_RADIUS` |
 | Stinger (`2` + `E`) | Applies high-speed forward thrust `LinearVelocity` stopping right at sweet-spot range (`radius + STINGER_STOP_DISTANCE`) before a locked target (or full `STINGER_DISTANCE` with no target), draws lance streak & recovery anim, fires `Stinger(aim)` | Checks `StingerReadyAt`, pierces & heavy-hitstuns every enemy along `Melee.inCorridor` (`STINGER_DISTANCE` × `STINGER_WIDTH`) |
@@ -244,7 +244,7 @@ button.
 
 | Action | Keyboard / mouse | Gamepad | Touch |
 |---|---|---|---|
-| Attack (tap) / Heavy Attack (hold 2 s) | Left click | X, R2 | Radial `ATK` actuator |
+| Attack (tap) / Heavy Attack (hold 1.4 s) | Left click | X, R2 | Radial `ATK` actuator |
 | Dash | Left Shift, Q | B, L2 | Radial `DSH` actuator |
 | Active Ability (the class's slots `1` / `2` / `3`, see [classes.md](classes.md)) | `1`/`2`/`3` select, `E` cast | D-Pad select, Y / R1 cast | Direct radial ability actuators |
 | Block / Parry (hold) | Right click, F | L1 | Radial `BLK` actuator |
@@ -307,10 +307,15 @@ scaled ~1.5x–2.4x) driven by the shared state machine in `shared/features/comb
   buffered/canceling move. `Dash` and `Block` cancel immediately at any point.
 - **Heavy-only charge interruption & single velocity owner:** Normal/light enemy hits deal damage
   without interrupting an active `HeavyCharge`; only `heavy = true` enemy attacks (Exploder blast,
-  Mace slam, Rifle/Plasma rail-beam, Paso Fantasma ambush, Boss Oh cone/leap, Coloso rush) and CC
-  (Stun, Knockback, Grab, Death) cancel it (`CombatState.shouldCancelHeavyCharge`). `Knockback`
+  Mace slam, Rifle/Plasma rail-beam, Paso Fantasma ambush, Artillero mortar impact, Boss Oh
+  cone/leap, Boss My dash/sweeping laser, Boss Gon seismic rings/gravity slam, Coloso rush) and CC
+  (Stun, Knockback, Grab, Downed, Death) cancel it (`CombatState.shouldCancelHeavyCharge`). `Knockback`
   notifies `CombatInput.beginKnockback` so at most one `LinearVelocity` owns `HumanoidRootPart` at
-  any time, and `StunnedUntil`/`Grabbed` tear down Dash, Lunge, Step, and Startup together.
+  any time, and `StunnedUntil`/`Grabbed`/`Downed` tear down Dash, Lunge, Step, and Startup together
+  while keeping `WalkSpeed = 0` and `AutoRotate = false`. In co-op, `Downed` keeps `Humanoid.Health = 1`
+  to avoid Roblox's one-way `Dead` respawn sequence (while `CombatHud` renders `0` HP), outranks
+  `Grabbed`/`Knockback`/`Stun` (releasing active grabbers, cancelling knockback/stun timers, and
+  clearing `PlayerAnimator` actions), and restores full combat state cleanly upon revive.
 
 Shift lock is turned off per player (`DevEnableMouseLock = false`): it toggles on Left Shift,
 which is the dash.

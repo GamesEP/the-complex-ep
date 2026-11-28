@@ -546,6 +546,58 @@ function EnemySpecs.selfTest()
 	assert(deadSpec.phases[3].attacksById.gonRings.damage > 25, "deadzone scales newly unlocked Phase 3 attack damage")
 	assert(deadSpec.phases[2].attacksById.myDash.speed > p2.attacksById.myDash.speed, "deadzone scales dash speed uniformly")
 	assert(Config.ENEMY_ATTACKS.bossNova.params.waves == 2, "resolve never mutates Config.ENEMY_ATTACKS")
+	-- 3. Validate every real enemy kind, weapon variant, phase threshold, and difficulty tier in Config.ENEMY_KINDS.
+	local kindCount = 0
+	for kindName, rawSpec in pairs(Config.ENEMY_KINDS) do
+		kindCount += 1
+		local variantsToCheck: { any } = if rawSpec.variants and #rawSpec.variants > 0
+			then rawSpec.variants
+			else { false }
+		for _, variant in ipairs(variantsToCheck) do
+			local variantArg = if variant then variant else nil
+			for _, diffId in ipairs(Config.DIFFICULTY_ORDER) do
+				local spec = EnemySpecs.resolve(kindName, variantArg, diffId, 4)
+				assert(#spec.phases >= 1, `{kindName} must resolve at least 1 phase`)
+				local prevThreshold = 1.0
+				for idx, phase in ipairs(spec.phases) do
+					assert(#phase.attacks >= 1, `{kindName} phase {idx} must have at least 1 attack`)
+					if idx >= 2 then
+						local thr = phase.hpThreshold
+						assert(
+							type(thr) == "number" and thr > 0 and thr < prevThreshold,
+							`{kindName} phase {idx} hpThreshold must strictly descend inside (0, 1)`
+						)
+						prevThreshold = thr
+					end
+					-- Ensure no duplicate attack IDs within a phase and every resetCooldowns key exists.
+					local seen: { [string]: boolean } = {}
+					for _, atk in ipairs(phase.attacks) do
+						assert(not seen[atk.id], `{kindName} phase {idx} has duplicate attack id "{atk.id}"`)
+						seen[atk.id] = true
+					end
+					if phase.resetCooldowns then
+						for resetId in pairs(phase.resetCooldowns) do
+							assert(
+								phase.attacksById[resetId] ~= nil,
+								`{kindName} phase {idx} resetCooldowns references unknown attack "{resetId}"`
+							)
+						end
+					end
+				end
+			end
+		end
+	end
+	assert(kindCount >= 10, `expected at least 10 enemy kinds in Config.ENEMY_KINDS, got {kindCount}`)
+
+	-- Spot-check Boss OhMyGon's resolved Phase 2 escalations from Config.ENEMY_KINDS.
+	local omg = EnemySpecs.resolve("bossOhMyGon", nil, "normal", 1)
+	assert(#omg.phases == 2, "bossOhMyGon resolves 2 phases")
+	local omgP2 = omg.phases[2]
+	assert(omgP2.attacksById.myDash.steps == 4, "OhMyGon Phase 2 escalates myDash to 4 steps")
+	assert(omgP2.attacksById.bossNova.params.waves == 3, "OhMyGon Phase 2 escalates bossNova to 3 waves")
+	assert(omgP2.attacksById.myBlades.params.count == 6, "OhMyGon Phase 2 escalates myBlades to 6 blades")
+	assert(omgP2.attacksById.gonRain.params.count == 5, "OhMyGon Phase 2 escalates gonRain to 5 zones")
+	assert(omgP2.attacksById.gonRings.params.count == 3, "OhMyGon Phase 2 escalates gonRings to 3 rings")
 end
 
 return EnemySpecs

@@ -148,16 +148,23 @@ single-sword Paso Fantasma parry-only finisher).
 
 **Turning.** Every body turn goes through `Facing.turnToward`: an ease-out of
 `1 - exp(-rate * dt)` of the remaining angle (frame-rate independent), capped at a top angular
-speed — `Config.ENEMY_TURN_RATE` / `ENEMY_MAX_TURN_DEG` while walking, `ENEMY_AIM_TURN_RATE` /
-`ENEMY_AIM_MAX_TURN_DEG` while winding up, pre-aiming or firing. The old blend took `dt * rate` with
-no cap, which covered ~90% of any turn in a tenth of a second, so a Cazador walking away spun round
-in one or two replicated frames to shoot. Three rules keep the Cazadores from snapping:
+speed, in three modes: `travel` (`Config.ENEMY_TURN_RATE` / `ENEMY_MAX_TURN_DEG`) while walking,
+`aim` (`ENEMY_AIM_*`) while pre-aiming or firing, and `windup` (`ENEMY_WINDUP_*`, 900°/s) during a
+melee or boss windup — those hits are judged by reach, not facing, so a slow turn let a strike land
+while the body still faced away. The old blend took `dt * rate` with no cap, which covered ~90% of
+any turn in a tenth of a second, so a Cazador walking away spun round in one or two replicated
+frames to shoot. Four rules keep the Cazadores from snapping or sliding:
 
 - They start turning `Config.AI_RANGED_PREAIM_SECONDS` (0.6 s) before a shot is ready — long enough
-  for a half turn at the aim cap.
+  for a half turn at the aim cap — and plant their feet for it: strafe speed drops to
+  `AI_RANGED_PREAIM_SPEED_FACTOR`, or they slid sideways with the walk cycle striding forward
+  (measured: 1.3 studs/s in the lead-up to a volley against 3.6 otherwise).
 - `fire` no longer snaps the body onto the target. If the turn has not finished, it forces the
-  heading only down to `Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG` (12°) off, and the aim hold finishes it
-  through the recoil. Measured in Studio over 10 s with 11 shots: the worst single step was 8°.
+  heading only down to `Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG` (5°) off, and the aim hold finishes it
+  through the recoil. Measured in Studio over 10 s with 11 shots (at an earlier 12° limit): the
+  worst single step was 8°.
+- The shot is aimed from the barrel, not the body centre, whenever the target is clearly ahead of
+  the barrel, so it leaves along the gun (measured 0.2–0.9° off it).
 - The rail-beam charge swings into its brace at the aim rate instead of snapping to `BeamDir` on
   its first frame.
 
@@ -514,11 +521,14 @@ light with:
   into a circle with Bezier handles (`0.5523 × r`). It replaces the loops of 12–14 ellipsoid parts
   that every shockwave, roar, splash and explosion used, which read as a jagged polygon from the
   isometric camera however many segments they had. One `Heartbeat` connection drives every live
-  ring and disconnects when none are left. A wide faint halo ring under the core is on by default.
+  ring and flash and disconnects when none are left. A wide faint halo ring under the core is on by
+  default.
 - **`Vfx.circle`** — the same ring, persistent and driven by the caller (the toxic pool's edge).
 - **`Vfx.burst`** — a one-shot `ParticleEmitter:Emit`, optionally coned along a direction.
 - **`Vfx.flash`** — a `PointLight` that decays over a fraction of a second, so an effect lights the
-  floor and whoever stands in it.
+  floor and whoever stands in it. Every hit flashes, so at most `Config.VFX_MAX_LIVE_FLASHES` (8) are
+  alive at once; past that a new flash re-arms the nearest live one (measured: 30 requested at once,
+  8 lights, 0 left 1.2 s later).
 
 Particle textures are Roblox's built-in `rbxasset://textures/particles/*` (sparkles, fire, smoke):
 they ship with every client, so nothing is uploaded and nothing is universe-scoped. Everything is
@@ -569,8 +579,10 @@ and cannon, `beamMuzzle` (the rail-beam brace), both in the body Part's space, a
 
 - **Shots** spawn at the muzzle — after `fire` turns the body to the target — and sink onto
   `Config.PROJECTILE_HEIGHT` by the target's distance (spread over at least
-  `Config.PROJECTILE_MUZZLE_DROP_MIN_REACH`), then fly level (`Projectile.laneY`). So a shot is hit,
-  blocked and jumped exactly where it was when it spawned on the lane; only the first stretch moves.
+  `Config.PROJECTILE_MUZZLE_DROP_MIN_REACH`, 1.5 studs), then fly level (`Projectile.laneY`). So a
+  shot is hit, blocked and jumped exactly where it was when it spawned on the lane, at any range;
+  only the first stretch moves. (At a 6-stud minimum a player a few studs from the barrel met the
+  shot still at ~3.5 and could not jump it.)
   That first stretch is not skipped: on its first step the shot sweeps the lane from the body to
   the barrel (`Projectile.pointBlankFrom`, samples half a hit radius apart, stopped by cover), so a
   player pressed against the Cazador's flank is hit as before. Without it, spawning 2.5–3.6 studs

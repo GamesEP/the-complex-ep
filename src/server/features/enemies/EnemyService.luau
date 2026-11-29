@@ -409,14 +409,19 @@ local function flatDirOrFacing(from: Vector3, to: Vector3, body: BasePart): Vect
 	return flatDirTo(from, to, if facing.Magnitude > 1e-3 then facing.Unit else nil)
 end
 
+type TurnMode = "travel" | "aim" | "windup"
+
 -- Eased, speed-capped yaw toward `desiredDir` (Facing.turnToward): an uncapped blend spun a
--- Cazador round in a frame or two to shoot. `aiming` picks the quicker aim rates.
-local function blendFlatFacing(body: BasePart, desiredDir: Vector3, dt: number, aiming: boolean): Vector3
+-- Cazador round in a frame or two to shoot. `mode` picks the walking, aiming or windup rates.
+local function blendFlatFacing(body: BasePart, desiredDir: Vector3, dt: number, mode: TurnMode): Vector3
 	local look = body.CFrame.LookVector
 	local current = if Vector3.new(look.X, 0, look.Z).Magnitude > 1e-3 then look else DEFAULT_FLAT_DIR
-	return if aiming
-		then Facing.turnToward(current, desiredDir, dt, Config.ENEMY_AIM_TURN_RATE, math.rad(Config.ENEMY_AIM_MAX_TURN_DEG))
-		else Facing.turnToward(current, desiredDir, dt, Config.ENEMY_TURN_RATE, math.rad(Config.ENEMY_MAX_TURN_DEG))
+	if mode == "windup" then
+		return Facing.turnToward(current, desiredDir, dt, Config.ENEMY_WINDUP_TURN_RATE, math.rad(Config.ENEMY_WINDUP_MAX_TURN_DEG))
+	elseif mode == "aim" then
+		return Facing.turnToward(current, desiredDir, dt, Config.ENEMY_AIM_TURN_RATE, math.rad(Config.ENEMY_AIM_MAX_TURN_DEG))
+	end
+	return Facing.turnToward(current, desiredDir, dt, Config.ENEMY_TURN_RATE, math.rad(Config.ENEMY_MAX_TURN_DEG))
 end
 
 local function placeAndTrack(enemy: Enemy, pos: Vector3, lookAtPos: Vector3)
@@ -847,6 +852,15 @@ local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedA
 	-- part-built rigs keep the old lane spawn.
 	local muzzle = GothicRig.muzzleWorld(GothicRig.profile(enemy.model:GetAttribute("SkinnedRig")), enemy.body.CFrame)
 	local spawnPos = muzzle or Vector3.new(origin.X, laneY, origin.Z)
+	if muzzle then
+		-- Aim from the barrel, not the body centre: a line from the centre leaves the barrel
+		-- sideways by however far the body is still off. Only when the target is clearly ahead of the
+		-- barrel; for one beside or behind it the point-blank sweep below does the hitting.
+		local fromMuzzle = Vector3.new(target.Position.X - muzzle.X, 0, target.Position.Z - muzzle.Z)
+		if fromMuzzle.Magnitude > 2 and fromMuzzle.Unit:Dot(baseDir) > 0.8 then
+			baseDir = fromMuzzle.Unit
+		end
+	end
 	-- Sink from the muzzle onto the lane by the target, so the shot is hit and jumped exactly where
 	-- it was when it spawned on the lane; `stepProjectiles` levels it out there.
 	local reach = math.max(
@@ -2254,7 +2268,7 @@ local function stepBeamCharge(ctx: StepContext)
 	local baseY = enemy.spec.size.Y / 2
 	local standPos = Vector3.new(position.X, baseY, position.Z)
 	-- Swing into the brace at the aim rate rather than snapping onto `aimDir` on the first frame.
-	local heading = blendFlatFacing(enemy.body, aimDir, ctx.dt, true)
+	local heading = blendFlatFacing(enemy.body, aimDir, ctx.dt, "aim")
 	moveEnemy(enemy, CFrame.lookAt(standPos, standPos + heading))
 end
 
@@ -2618,6 +2632,18 @@ local function stepMovement(ctx: StepContext)
 
 	local direction, moveScale = resolveSteeringDirection(ctx)
 	speedScale *= moveScale
+	local rangedAboutToFire = false
+	if enemy.kind == "ranged" then
+		local keepAway = enemy.spec.locomotion.keepAway or 28
+		local fireReadyAt = ctx.state.cooldowns.rangedFire or 0
+		rangedAboutToFire = ctx.distance <= keepAway * Brain.FIRE_REACH
+			and (fireReadyAt - t) <= Config.AI_RANGED_PREAIM_SECONDS
+		if rangedAboutToFire then
+			-- Plant the feet to aim: it faces the target from here on, and at full strafe speed it
+			-- slid sideways with the walk cycle striding forward.
+			speedScale *= Config.AI_RANGED_PREAIM_SPEED_FACTOR
+		end
+	end
 	-- Separation via the spatial grid, so a wave spreads into a crowd in O(local) rather than O(N^2).
 	local push = separationPush(enemy, ctx.position)
 	local baseSpeed = ctx.phaseSpec.speed
@@ -2632,15 +2658,8 @@ local function stepMovement(ctx: StepContext)
 	end
 	local moveDelta = Vector3.new(moved.X - ctx.position.X, 0, moved.Z - ctx.position.Z)
 	local moveSpeed = if ctx.dt > 1e-4 then moveDelta.Magnitude / ctx.dt else 0
-	local rangedAboutToFire = false
-	if enemy.kind == "ranged" then
-		local keepAway = enemy.spec.locomotion.keepAway or 28
-		local fireReadyAt = ctx.state.cooldowns.rangedFire or 0
-		rangedAboutToFire = ctx.distance <= keepAway * Brain.FIRE_REACH
-			and (fireReadyAt - t) <= Config.AI_RANGED_PREAIM_SECONDS
-	end
-	local isAimingAtTarget = ctx.state.stage == "windup"
-		or ctx.state.stage == "finisherWindup"
+	local isWindingUp = ctx.state.stage == "windup" or ctx.state.stage == "finisherWindup"
+	local isAimingAtTarget = isWindingUp
 		or ctx.intent.action ~= nil
 		or enemy.burstLeft > 0
 		or t < enemy.aimAtTargetUntil
@@ -2653,7 +2672,8 @@ local function stepMovement(ctx: StepContext)
 	local desiredDir = if wantsTravelFacing
 		then moveDelta.Unit
 		else flatDirOrFacing(moved, ctx.target.root.Position, enemy.body)
-	local facing = blendFlatFacing(enemy.body, desiredDir, ctx.dt, isAimingAtTarget)
+	local turnMode: TurnMode = if isWindingUp then "windup" elseif isAimingAtTarget then "aim" else "travel"
+	local facing = blendFlatFacing(enemy.body, desiredDir, ctx.dt, turnMode)
 	placeAndTrack(enemy, moved, Vector3.new(moved.X + facing.X, moved.Y, moved.Z + facing.Z))
 	if enemy.kind == "contact" then
 		applyContactDamage(enemy, moved, ctx.list, t)

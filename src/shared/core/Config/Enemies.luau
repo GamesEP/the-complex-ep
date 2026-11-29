@@ -400,9 +400,10 @@ Config.PROJECTILE_HEIGHT = 2
 Config.PROJECTILE_HIT_RADIUS = 3
 Config.PROJECTILE_HIT_HEIGHT = 2.6
 -- A Cazador's shot leaves its gun at the shoulder and sinks onto PROJECTILE_HEIGHT by the time it
--- reaches the target, then flies level. The sink is spread over at least this many studs so a
--- point-blank shot does not plunge into the floor.
-Config.PROJECTILE_MUZZLE_DROP_MIN_REACH = 6
+-- reaches the target, then flies level. The sink is spread over at least this many studs. Kept
+-- short on purpose: at 6 a player a few studs from the barrel met the shot still at ~3.5 and could
+-- not jump it; the level-out in stepProjectiles already stops a steep sink from reaching the floor.
+Config.PROJECTILE_MUZZLE_DROP_MIN_REACH = 1.5
 
 -- Uniform 2D spatial grid cell size (studs) used by EnemyService for local neighborhood queries
 -- (exploder blast damage and crowd separation) without scanning every enemy in the room.
@@ -446,16 +447,23 @@ Config.AI_RANGED_STAGGER_SECONDS = 0.55
 -- How early a Cazador starts turning to its target before a shot is ready. Long enough for a
 -- half turn at ENEMY_AIM_MAX_TURN_DEG, so the shot does not have to force the rest of it.
 Config.AI_RANGED_PREAIM_SECONDS = 0.6
+-- Strafe speed kept while pre-aiming. A Cazador faces its target for the whole lead, so at full
+-- strafe speed it slid sideways with its legs striding forward; it plants its feet instead.
+Config.AI_RANGED_PREAIM_SPEED_FACTOR = 0.3
 
 -- Body turning (shared/features/enemies/Facing): an ease-out at `RATE` (1/s) toward the wanted
--- heading, capped at `MAX_TURN_DEG` per second. Walking turns are lazier than aiming ones.
+-- heading, capped at `MAX_TURN_DEG` per second. Walking turns are lazier than aiming ones, and a
+-- melee or boss windup turns fastest: its hit is judged by reach, not facing, so a slow turn let
+-- the strike land while the body still faced away.
 Config.ENEMY_TURN_RATE = 7
 Config.ENEMY_MAX_TURN_DEG = 300
 Config.ENEMY_AIM_TURN_RATE = 11
 Config.ENEMY_AIM_MAX_TURN_DEG = 420
--- A shot that leaves mid-turn swings the body to at most this far off the target, so it can never
--- leave the gun sideways; with the pre-aim lead above it rarely has anything left to do.
-Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG = 12
+Config.ENEMY_WINDUP_TURN_RATE = 18
+Config.ENEMY_WINDUP_MAX_TURN_DEG = 900
+-- A shot that leaves mid-turn swings the body to at most this far off the target, so it never
+-- leaves the barrel visibly askew; with the pre-aim lead above it rarely has anything left to do.
+Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG = 5
 Config.AI_EXPLODER_LEAD_SECONDS = 0.40
 Config.AI_EXPLODER_CURVE_WEIGHT = 0.55
 Config.AI_GRABBER_FLANK_WEIGHT = 0.65

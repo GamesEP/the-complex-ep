@@ -9,7 +9,10 @@
 ]]
 
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 
 local Vfx = {}
 
@@ -46,7 +49,17 @@ type LiveRing = {
 	halo: { Beam },
 }
 
+type LiveFlash = {
+	host: Attachment,
+	light: PointLight,
+	startedAt: number,
+	duration: number,
+	peak: number,
+}
+
+-- Rings and flashes share one Heartbeat connection, held only while something is live.
 local live: { LiveRing } = {}
+local flashes: { LiveFlash } = {}
 local heartbeat: RBXScriptConnection? = nil
 
 local function easeOut(u: number): number
@@ -126,9 +139,25 @@ local function step()
 			place(ring, spec.from + (spec.to - spec.from) * e, width, 1 - opacity * (1 - fade), (spec.rise or 0) * e)
 		end
 	end
-	if #live == 0 and heartbeat then
+	for i = #flashes, 1, -1 do
+		local flash = flashes[i]
+		local u = (now - flash.startedAt) / flash.duration
+		if u >= 1 or not flash.host.Parent then
+			flash.host:Destroy()
+			table.remove(flashes, i)
+		else
+			flash.light.Brightness = flash.peak * (1 - u) ^ 2
+		end
+	end
+	if #live == 0 and #flashes == 0 and heartbeat then
 		heartbeat:Disconnect()
 		heartbeat = nil
+	end
+end
+
+local function ensureHeartbeat()
+	if not heartbeat then
+		heartbeat = RunService.Heartbeat:Connect(step)
 	end
 end
 
@@ -155,9 +184,7 @@ function Vfx.ring(spec: RingSpec)
 	end
 	place(ring, spec.from, spec.width or 0.5, 1 - (spec.opacity or 0.95), 0)
 	table.insert(live, ring)
-	if not heartbeat then
-		heartbeat = RunService.Heartbeat:Connect(step)
-	end
+	ensureHeartbeat()
 end
 
 export type Circle = {
@@ -270,30 +297,38 @@ export type FlashSpec = {
 	duration: number?,
 }
 
--- A brief point light that lights the floor and anything standing near the effect.
+-- A brief point light that lights the floor and anything standing near the effect. At
+-- Config.VFX_MAX_LIVE_FLASHES it re-arms the nearest live flash instead of adding a light.
 function Vfx.flash(spec: FlashSpec)
+	local brightness = spec.brightness or 3
+	local duration = spec.duration or 0.25
+	if #flashes >= Config.VFX_MAX_LIVE_FLASHES then
+		local nearest: LiveFlash? = nil
+		local best = math.huge
+		for _, flash in ipairs(flashes) do
+			local d = (flash.host.WorldPosition - spec.position).Magnitude
+			if d < best then
+				nearest, best = flash, d
+			end
+		end
+		if nearest then
+			nearest.startedAt = os.clock()
+			nearest.duration = math.max(duration, nearest.duration)
+			nearest.peak = math.max(brightness, nearest.peak)
+		end
+		return
+	end
 	local host = Instance.new("Attachment")
 	host.WorldPosition = spec.position
 	host.Parent = workspace.Terrain
 	local light = Instance.new("PointLight")
 	light.Color = spec.color
 	light.Range = spec.range or 16
-	light.Brightness = spec.brightness or 3
+	light.Brightness = brightness
 	light.Shadows = false
 	light.Parent = host
-	local duration = spec.duration or 0.25
-	local startedAt = os.clock()
-	local startBrightness = light.Brightness
-	local conn: RBXScriptConnection
-	conn = RunService.Heartbeat:Connect(function()
-		local u = (os.clock() - startedAt) / duration
-		if u >= 1 or not host.Parent then
-			conn:Disconnect()
-			host:Destroy()
-			return
-		end
-		light.Brightness = startBrightness * (1 - u) ^ 2
-	end)
+	table.insert(flashes, { host = host, light = light, startedAt = os.clock(), duration = duration, peak = brightness })
+	ensureHeartbeat()
 end
 
 return Vfx

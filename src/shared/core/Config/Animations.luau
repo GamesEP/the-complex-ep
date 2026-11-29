@@ -149,4 +149,9 @@ Config.ENEMY_STRIKE_ANIM_SECONDS = 0.34
 Config.ENEMY_FIRE_ANIM_SECONDS = 0.36
 Config.ENEMY_DEATH_ANIM_SECONDS = 0.65
 
+-- Most effect light flashes (client/core/Vfx) alive at once. Every hit flashes, so a multi-hit
+-- ability through a crowd asked for dozens of point lights in the same frame; past this, a new
+-- flash brightens the nearest live one instead of adding another light.
+Config.VFX_MAX_LIVE_FLASHES = 8
+
 return Config

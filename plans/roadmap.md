@@ -636,6 +636,36 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** `make check` passes; full co-op run completes with zero soft-locks, zero orphaned
     instances, and docs matching code. *(Docs `docs/hub-and-party.md`, `docs/revive.md`, `docs/README.md`, `plans/gdd/overview.md`, `plans/gdd/scope.md` synced & `make check` green; live 2–4 player Studio QA playthrough pending.)*
 
+- [ ] **HS-33 · Rebalance the hack-and-slash pace pass (note for Rubén)**
+  - **Area:** Balance / Enemies / GDD · **Depends on:** `4baa846` (the pace pass)
+  - **Context:** `4baa846` made the game fast on purpose (hordes ×1.5, chained waves, spawns near the
+    party, faster and more aggressive enemies, faster player kit). Playtesting it, Aiden's feedback:
+    > Los enemigos están muy agresivos en todas las dificultades; hay que equilibrarlo, incluyendo el
+    > daño, la cantidad de enemigos y la velocidad con la que se mueven. Los enemigos aparecen de
+    > golpe y muy cerca del jugador: tienen que aparecer alejados de él. Y los enemigos solo deben
+    > aparecer cuando toda la horda haya sido eliminada: es injusto que queden dos vivos y aparezcan
+    > más porque sí.
+  - **Work:**
+    1. **Aggression per difficulty.** Rebalance enemy damage, wave size and movement speed so each
+       tier in `Config.DIFFICULTIES` reads as intended (Fácil clearly easier than today). Knobs:
+       `Config.WAVE_SIZE_MULT` (now `1.5`), `speed` / `health` / `recover` per kind in
+       `Config.ENEMY_KINDS`, windups / cooldowns / `damage` in `Config.ENEMY_ATTACKS`,
+       `Config.AI_MAX_MELEE_ATTACKERS` (now `3`), and the per-tier multipliers in
+       `Config/Difficulty.luau`. Keep the player kit's speed-ups unless playtesting says otherwise.
+    2. **Spawn away from the player.** Waves now appear on a ring `Config.ENEMY_SPAWN_RING_RADIUS`
+       (`30`) studs from the party (`Waves.spawnAround`, `WaveDirector.spawnWave`). Move them out
+       again — a larger radius, or a minimum distance from every living player — and consider a short
+       spawn telegraph so a wave never pops in on top of anyone.
+    3. **No chained waves.** The next wave must spawn only once the whole current horde is dead:
+       set `Config.WAVE_CHAIN_REMAINING` to `0` (or remove the hand-over in
+       `WaveDirector.runRoom`) and give `Config.WAVE_GAP_SECONDS` (now `0.5`) a breather again.
+    4. Update `plans/gdd/systems.md` ("Ritmo") and `plans/gdd/content.md` (enemy health table),
+       which currently describe the chained, near-spawn version, and the "Waves" section of
+       `docs/combat.md`.
+  - **Verify:** `make check` passes; a run on each difficulty in Studio with a real player (not god
+    mode); waves only arrive after the last enemy dies, and never within a set distance of a player.
+    The chase-and-combo pacing measurement in `docs/combat.md` can be re-run to compare.
+
 ---
 
 ## Phase 3 — Almost Ready-to-Publish (No Monetization / No Dev Items)

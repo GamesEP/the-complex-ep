@@ -88,6 +88,20 @@ function FloorGenerator.capWave(wave: { [string]: number }, maxActive: number?):
 	return out
 end
 
+-- Multiplies every non-boss count by `mult` (rounded to nearest, never below what it was for a
+-- kind that was present), leaving bosses alone. The room tables stay readable as "which kinds,
+-- in what proportion", and Config.WAVE_SIZE_MULT sets how much of a horde that becomes.
+function FloorGenerator.scaleHorde(wave: { [string]: number }, mult: number): { [string]: number }
+	local out = table.clone(wave)
+	for kind, count in pairs(out) do
+		local spec = Config.ENEMY_KINDS[kind]
+		if not (spec and spec.isBoss == true) and count > 0 then
+			out[kind] = math.max(math.floor(count * mult + 0.5), math.floor(count))
+		end
+	end
+	return out
+end
+
 function FloorGenerator.generateFloor(floorIndex: number, rng: (() -> number)?): { RoomPlan }
 	local rand = rng or math.random
 	local floorDef = Config.FLOORS[floorIndex] or Config.FLOORS[1]
@@ -178,6 +192,12 @@ end
 --=============================================================================
 
 function FloorGenerator.selfTest()
+	-- Hordes: fodder grows, bosses never multiply, and a present kind never rounds away.
+	local horde = FloorGenerator.scaleHorde({ melee = 3, ranged = 2, exploder = 1, bossOh = 1 }, 1.5)
+	assert(horde.melee == 5 and horde.ranged == 3 and horde.exploder == 2, "scaleHorde grows each kind by the multiplier")
+	assert(horde.bossOh == 1, "scaleHorde never multiplies a boss")
+	assert(FloorGenerator.scaleHorde({ melee = 1 }, 0.4).melee == 1, "scaleHorde never shrinks a kind below its count")
+
 	local seed = 0.27
 	local function detRng(): number
 		seed = (seed * 13.7 + 0.41) % 1

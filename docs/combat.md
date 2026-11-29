@@ -53,11 +53,11 @@ Each action is predicted on the client and confirmed by the server:
 | Action | Client, at once | Server, on the remote |
 |---|---|---|
 | Attack | Resolves lock/forward target (extended to `STAFF_AIM_ASSIST_RANGE` with no lunge for ranged Support); for melee, tracks a zero-overshoot lunge stopping at sweet-spot range (`radius + ATTACK_LUNGE_STOP_DISTANCE`), plays 3-phase swing+recovery anim/SFX (cancelable from `cancelAt`), fires `Attack(aim)` | Checks light/finisher swing interval (`Melee.attackInterval`), advances the combo; damages & applies hitstun/daze (`light` / `medium`) to every enemy in the melee arc for Tank/Damage, or launches a traveling `staffBolt` (with finisher splash on step 3) for Support |
-| Heavy Attack (hold Attack 1.4 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts role-tinted charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (1.4 s) triggers role-specific heavy VFX/SFX and fires `HeavyAttack(aim)` | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then executes Tank seismic slam (+stun), Damage twin X-slash, or Support explosive arcane orb (+AoE stun); enemies hit take heavy hitstun |
+| Heavy Attack (hold Attack 0.8 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts role-tinted charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (0.8 s) triggers role-specific heavy VFX/SFX and fires `HeavyAttack(aim)` | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then executes Tank seismic slam (+stun), Damage twin X-slash, or Support explosive arcane orb (+AoE stun); enemies hit take heavy hitstun |
 | Dash | Immediately cancels active/recovery combat animations & lunges, applies dash velocity, fires `Dash()` | Checks the cooldown, sets `DashReadyAt`, grants `InvulnerableUntil` |
 | Spin (`1` + `E`) | Lunges up to `SPIN_LUNGE_MAX_DISTANCE` stopping at sweet-spot range, draws the ring, plays 3-phase spin+recovery anim (cancelable at `cancelAt`), fires `Spin()` | Checks `SpinReadyAt`, damages & medium-hitstuns everything in `SPIN_RADIUS` |
 | Stinger (`2` + `E`) | Applies high-speed forward thrust `LinearVelocity` stopping right at sweet-spot range (`radius + STINGER_STOP_DISTANCE`) before a locked target (or full `STINGER_DISTANCE` with no target), draws lance streak & recovery anim, fires `Stinger(aim)` | Checks `StingerReadyAt`, pierces & heavy-hitstuns every enemy along `Melee.inCorridor` (`STINGER_DISTANCE` × `STINGER_WIDTH`) |
-| Over Drive (`3` + `E`, Ult) | Faces target, fires `OverDrive(aim)` | Checks `OverDriveReadyAt` (`14 s`), enters `OverDriveCharging` (`0.75 s`), then fires 3 sequential piercing ranged waves (`Melee.inCorridor`, `56` studs, `OVERDRIVE_WAVE_INTERVAL = 0.34 s`) with heavy hitstun, synced via `CombatVfx`/`CombatAnim`/`CombatSfx` |
+| Over Drive (`3` + `E`, Ult) | Faces target, fires `OverDrive(aim)` | Checks `OverDriveReadyAt` (`10.5 s`), enters `OverDriveCharging` (`0.75 s`), then fires 3 sequential piercing ranged waves (`Melee.inCorridor`, `56` studs, `OVERDRIVE_WAVE_INTERVAL = 0.34 s`) with heavy hitstun, synced via `CombatVfx`/`CombatAnim`/`CombatSfx` |
 
 **The attack sends its aim.** The server could read the character's facing instead, but that
 facing arrives by physics replication, which is not ordered with remotes — the remote announcing
@@ -73,8 +73,8 @@ The server accepts a press up to 0.1 s early, so a dash pressed the instant the 
 never silently refused.
 
 **The combo is judged on the server's own clock** (`os.clock`), which a client cannot move.
-`Melee.attackInterval` selects `ATTACK_INTERVAL` (0.36 s) for light combo steps and
-`ATTACK_FINISHER_INTERVAL` (0.50 s) after the heavy 3rd hit, while `ATTACK_TOLERANCE` lets
+`Melee.attackInterval` selects `ATTACK_INTERVAL` (0.27 s) for light combo steps and
+`ATTACK_FINISHER_INTERVAL` (0.38 s) after the heavy 3rd hit, while `ATTACK_TOLERANCE` lets
 recovery-cancels arrive a little closer than the exact interval so network jitter never drops a
 chain.
 
@@ -262,9 +262,20 @@ resistance. `Brain` cycles three telegraphed attacks:
 
 ## Waves
 
-`WaveDirector` spawns `Config.WAVES` in order, each round a ring inside the walls, and waits until
-the board is empty. After the last wave the room is clean, and after `ROOM_RESTART_SECONDS` it
-starts again from wave 1 — the slice is for fighting the room over and over.
+`WaveDirector` runs a room's waves in order as hordes (plans/gdd/systems.md, "Ritmo"):
+
+- **Size.** `FloorGenerator.scaleHorde` multiplies every non-boss count by `Config.WAVE_SIZE_MULT`
+  before difficulty scaling; the cap is `MAX_ACTIVE_ENEMIES` minus whoever is still alive, so a
+  chained wave never pushes the board over it.
+- **Where.** `Waves.spawnAround` puts the wave on a ring `ENEMY_SPAWN_RING_RADIUS` studs from the
+  living party's centre, clamped off the walls, turned half a slot per wave so a chained wave fills
+  the last one's gaps. (The old ring sat 57 studs out by the walls: ~4 s of walking per wave.)
+  Bosses still enter from the North Blast Door bay.
+- **When.** A wave with another behind it hands over at `WAVE_CHAIN_REMAINING` alive, after
+  `WAVE_GAP_SECONDS`; only the room's last wave must be cleared to open the door.
+
+Measured with a chase-and-combo bot over the same three Floor 1 rooms, old → new: time with no
+enemy within 14 studs 58–64% → 17–35%, most alive at once 5–6 → 10–12, room clear 20–28 s → 11–20 s.
 
 The spawn has no ForceField (`SpawnLocation.Duration = 0` in `WorldBuilder`). Roblox's default
 10-second shield made the whole first wave harmless; with the room resetting on death there is
@@ -291,7 +302,7 @@ button.
 
 | Action | Keyboard / mouse | Gamepad | Touch |
 |---|---|---|---|
-| Attack (tap) / Heavy Attack (hold 1.4 s) | Left click | X, R2 | Radial `ATK` actuator |
+| Attack (tap) / Heavy Attack (hold 0.8 s) | Left click | X, R2 | Radial `ATK` actuator |
 | Dash | Left Shift, Q | B, L2 | Radial `DSH` actuator |
 | Active Ability (the class's slots `1` / `2` / `3`, see [classes.md](classes.md)) | `1`/`2`/`3` select, `E` cast | D-Pad select, Y / R1 cast | Direct radial ability actuators |
 | Block / Parry (hold) | Right click, F | L1 | Radial `BLK` actuator |
@@ -450,7 +461,7 @@ players via `CombatService.stun` / `StunnedUntil` + `CombatAnim.staggerPose`), p
 gun recoil (`firePose` across rifle, plasma, 4-way diverging shotgun tracer fan, and 6-round
 minigun tracer bursts), rifle/plasma charged cylindrical rail-beam (`beamChargePose` +
 cylindrical laser guide that locks `0.4 s` before `beamFire`, checked via `Hitbox.inBeam`),
-ranged parabolic backstep evade leaps (`evadeJumpPose`, >=5 s cooldown), exploder fuse shake,
+ranged parabolic backstep evade leaps (`evadeJumpPose`, 8 s cooldown), exploder fuse shake,
 muscular grabber windup/lunge/hold (overhead yellow `!` triangle), and client death collapses at 60
 FPS without Humanoids.
 

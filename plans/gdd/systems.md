@@ -92,9 +92,9 @@ mejoras de estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
 
 - Movimientos básicos, que todo jugador tiene siempre: moverse, saltar, dash, **bloqueo / parry**,
   el ataque básico que encadena un combo y el **ataque pesado cargado** (manteniendo pulsado el
-  botón de ataque durante 1,4 segundos). Son los que definen la alta velocidad del juego, así que su
+  botón de ataque durante 0,8 segundos). Son los que definen la alta velocidad del juego, así que su
   rapidez y fluidez son lo primero que se ajusta.
-- **Ataque pesado cargado:** pulsar rápido Atacar ejecuta el combo normal sin demora (cuerpo a cuerpo en Tanque/Daño; proyectiles de energía a distancia en Apoyo); mantener pulsado Atacar durante **1,4 segundos** (`Config.HEAVY_CHARGE_SECONDS`) carga un ataque pesado adaptado al rol y arma (**Impacto Sísmico** con aturdimiento en Tanque, **Desgarro** en X de doble impacto en Daño, **Orbe de Plasma** explosivo a distancia con aturdimiento en Apoyo; o corte frontal de `160°` por defecto sin clase). Durante la carga el jugador se desplaza más despacio (`Config.HEAVY_CHARGE_MOVE_MULTIPLIER`), muestra barra de progreso en el HUD y puede cancelar soltando antes o usando Dash/Bloqueo. **Solo los ataques pesados enemigos y estados de control** (aturdimiento, empuje o agarre) interrumpen la carga; los golpes ligeros hacen daño sin cancelarla.
+- **Ataque pesado cargado:** pulsar rápido Atacar ejecuta el combo normal sin demora (cuerpo a cuerpo en Tanque/Daño; proyectiles de energía a distancia en Apoyo); mantener pulsado Atacar durante **0,8 segundos** (`Config.HEAVY_CHARGE_SECONDS`) carga un ataque pesado adaptado al rol y arma (**Impacto Sísmico** con aturdimiento en Tanque, **Desgarro** en X de doble impacto en Daño, **Orbe de Plasma** explosivo a distancia con aturdimiento en Apoyo; o corte frontal de `160°` por defecto sin clase). Durante la carga el jugador se desplaza más despacio (`Config.HEAVY_CHARGE_MOVE_MULTIPLIER`), muestra barra de progreso en el HUD y puede cancelar soltando antes o usando Dash/Bloqueo. **Solo los ataques pesados enemigos y estados de control** (aturdimiento, empuje o agarre) interrumpen la carga; los golpes ligeros hacen daño sin cancelarla.
 - **Bloqueo y Parry:** mantener pulsado Bloquear (clic derecho / `F` / `L1` / botón táctil
   `"Bloquear"`) pone al personaje en guardia, con la espada cruzada delante del pecho y la mano
   izquierda apoyándola, para que se lea de un vistazo que está cubriéndose de frente. Reduce el
@@ -155,17 +155,17 @@ Valores de prueba del corte de combate, para ajustar jugando:
 |---|---|
 | Vida del jugador | 100 (`Config.PLAYER_MAX_HEALTH`) |
 | Golpes del combo básico | 3, con daño 10 / 10 / 20: el último es el fuerte (`Config.COMBO_HITS`, `Config.COMBO_DAMAGE`) |
-| Ataque pesado cargado | Mantener Atacar 1,4 s (`Config.HEAVY_CHARGE_SECONDS`): 55 de daño en arco frontal de 160° y 13 studs (`Config.HEAVY_ATTACK_DAMAGE`, `Config.HEAVY_ATTACK_RANGE`, `Config.HEAVY_ATTACK_ARC`) |
-| Tiempo para encadenar el combo | 1,15 s (`Config.COMBO_WINDOW`); cadencia cancelable 0,36 s golpes ligeros / 0,50 s remate (`Config.ATTACK_INTERVAL`, `Config.ATTACK_FINISHER_INTERVAL`), búfer 0,18 s (`Config.COMBO_INPUT_BUFFER`) |
+| Ataque pesado cargado | Mantener Atacar 0,8 s (`Config.HEAVY_CHARGE_SECONDS`): 55 de daño en arco frontal de 160° y 13 studs (`Config.HEAVY_ATTACK_DAMAGE`, `Config.HEAVY_ATTACK_RANGE`, `Config.HEAVY_ATTACK_ARC`) |
+| Tiempo para encadenar el combo | 1,15 s (`Config.COMBO_WINDOW`); cadencia cancelable 0,27 s golpes ligeros / 0,38 s remate (`Config.ATTACK_INTERVAL`, `Config.ATTACK_FINISHER_INTERVAL`), búfer 0,18 s (`Config.COMBO_INPUT_BUFFER`) |
 | Enganche y bloqueo suave de objetivo | Cono de 120° hasta 18 studs (retención en 120° o sin dirección pulsada hasta 22 studs durante 2,4 s), con impulso frenado en punto dulce de hasta 12 studs (11 en Giro) a 78 studs/s (`Config.AIM_ASSIST_CONE`, `Config.TARGET_LOCK_CONE`, `Config.AIM_ASSIST_RANGE`, `Config.TARGET_LOCK_BREAK_RANGE`, `Config.ATTACK_LUNGE_MAX_DISTANCE`, `Config.ATTACK_LUNGE_SPEED`) |
 | Hitstun y supresión de enemigos | 0,62 s ligero / 0,82 s medio / 1,05 s pesado (+0,10 s por acumulación hasta 4), retraso de acción +0,35 s y ralentización progresiva 60% → 40% → 25% → 15% durante 1,8 s (`Config.ENEMY_HITSTUN_*`, `Config.ENEMY_DAZE_*`) |
-| Velocidad al correr | 26 studs/s; la de Roblox por defecto es 16 (`Config.MOVE_SPEED`) |
+| Velocidad al correr | 28 studs/s; la de Roblox por defecto es 16 (`Config.MOVE_SPEED`) |
 | Distancia del dash | 18 studs en 0,20 s (`Config.DASH_DISTANCE`, `Config.DASH_DURATION`) |
-| Recarga del dash | 0,7 s (`Config.DASH_COOLDOWN`) |
+| Recarga del dash | 0,42 s (`Config.DASH_COOLDOWN`) |
 | Invulnerabilidad del dash | 0,26 s: se puede atravesar un ataque con el dash (`Config.DASH_IFRAMES`) |
-| Ataque giratorio (`1`) | 25 de daño, radio 12, impulso hasta 11 studs al punto dulce, recarga 4 s (`Config.SPIN_DAMAGE`, `Config.SPIN_RADIUS`, `Config.SPIN_LUNGE_MAX_DISTANCE`, `Config.SPIN_COOLDOWN`) |
-| Stinger (`2`) | Embestida perforante de hasta 26 studs en 0,34 s (frena en punto dulce ante objetivo bloqueado), 35 de daño en corredor de 6,5 studs, recarga 5,5 s (`Config.STINGER_DAMAGE`, `Config.STINGER_DISTANCE`, `Config.STINGER_DURATION`, `Config.STINGER_COOLDOWN`) |
-| Over Drive (`3`, Definitiva) | Carga energía 0,75 s y desata 3 ondas crecientes a distancia cada 0,34 s (56 studs, ancho 9, daño 38 / 42 / 55), recarga 14 s (`Config.OVERDRIVE_COOLDOWN`, `Config.OVERDRIVE_WAVE_INTERVAL`, `Config.OVERDRIVE_WAVE_DAMAGE`) |
+| Ataque giratorio (`1`) | 25 de daño, radio 12, impulso hasta 11 studs al punto dulce, recarga 3 s (`Config.SPIN_DAMAGE`, `Config.SPIN_RADIUS`, `Config.SPIN_LUNGE_MAX_DISTANCE`, `Config.SPIN_COOLDOWN`) |
+| Stinger (`2`) | Embestida perforante de hasta 26 studs en 0,34 s (frena en punto dulce ante objetivo bloqueado), 35 de daño en corredor de 6,5 studs, recarga 4,1 s (`Config.STINGER_DAMAGE`, `Config.STINGER_DISTANCE`, `Config.STINGER_DURATION`, `Config.STINGER_COOLDOWN`) |
+| Over Drive (`3`, Definitiva) | Carga energía 0,75 s y desata 3 ondas crecientes a distancia cada 0,34 s (56 studs, ancho 9, daño 38 / 42 / 55), recarga 10,5 s (`Config.OVERDRIVE_COOLDOWN`, `Config.OVERDRIVE_WAVE_INTERVAL`, `Config.OVERDRIVE_WAVE_DAMAGE`) |
 | Probabilidad de drop al matar enemigo | 30% (`Config.DROP_CHANCE`), reparto 40/30/30 entre curación, daño y velocidad (`Config.DROP_WEIGHTS`) |
 | Curación de drop | +25 vida (`Config.DROP_HEAL_AMOUNT`) |
 | Buff de ataque | ×1,5 daño durante 10 s (`Config.BUFF_DAMAGE_MULTIPLIER`, `Config.BUFF_DAMAGE_DURATION`) |
@@ -177,6 +177,42 @@ Valores de prueba del corte de combate, para ajustar jugando:
 
 **Habla con el cliente mediante:** los remotos `Attack`, `Dash` y `Spin` (eventos del jugador) y
 atributos en el jugador para la vida y las recargas. Ver [docs/combat.md](../../docs/combat.md).
+
+### Ritmo
+
+**Qué hace:** mantiene el combate frenético, al estilo hack and slash: siempre hay algo que cortar
+cerca y nunca se espera a que aparezca el siguiente enemigo.
+
+**Reglas:**
+
+- **Hordas, no grupos sueltos.** Cada oleada trae un 50% más de enemigos que su tabla de sala
+  (`Config.WAVE_SIZE_MULT`); los jefes no se multiplican. Los enemigos básicos mueren rápido (un
+  Centinela cae con dos golpes del combo) para que la sensación sea abrirse paso entre muchos.
+- **Las oleadas se encadenan.** La siguiente entra cuando a la actual le quedan
+  `Config.WAVE_CHAIN_REMAINING` enemigos vivos, tras una pausa mínima (`Config.WAVE_GAP_SECONDS`).
+  La última oleada de la sala sí hay que limpiarla para que abra la puerta. El total vivo nunca pasa
+  de `Config.MAX_ACTIVE_ENEMIES`.
+- **La horda aparece cerca.** Las oleadas aparecen en un anillo alrededor del grupo
+  (`Config.ENEMY_SPAWN_RING_RADIUS`) y no junto a las paredes; cada oleada gira el anillo para
+  rellenar los huecos de la anterior.
+- **Los enemigos presionan.** Corren casi tanto como el jugador, sus preparaciones de ataque son
+  cortas pero siempre visibles, se recuperan rápido y hasta 3 Centinelas atacan a la vez a un
+  jugador (`Config.AI_MAX_MELEE_ATTACKERS`). Los Cazadores se quedan más cerca y saltan hacia
+  atrás con menos frecuencia, para que perseguirlos no se coma la pelea.
+
+**Números:**
+
+| | |
+|---|---|
+| Tamaño de las oleadas | ×1,5 sobre la tabla de cada sala (`Config.WAVE_SIZE_MULT`) |
+| Encadenado de oleadas | La siguiente entra con 2 vivos, tras 0,5 s (`Config.WAVE_CHAIN_REMAINING`, `Config.WAVE_GAP_SECONDS`) |
+| Distancia de aparición | 30 studs alrededor del grupo (`Config.ENEMY_SPAWN_RING_RADIUS`) |
+| Atacantes cuerpo a cuerpo simultáneos | 3 por jugador (`Config.AI_MAX_MELEE_ATTACKERS`) |
+| Velocidad de los enemigos | Centinela 20, Cazador 13, Detonante 26, Coloso 17, Artillero 14, Voltaico 22 studs/s (`Config.ENEMY_KINDS`) |
+
+Medido en Studio con un bot que persigue y combea, en las mismas tres salas de la Planta 1: el
+tiempo de combate sin ningún enemigo a menos de 14 studs bajó del 58–64% al 17–35%, el máximo de
+enemigos vivos subió de 5–6 a 10–12, y las salas se limpian en 11–20 s en lugar de 20–28 s.
 
 ---
 

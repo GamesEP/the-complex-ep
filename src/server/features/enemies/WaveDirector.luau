@@ -30,14 +30,33 @@ local getDifficulty: (() -> string)? = nil
 local generation = 0
 local sandboxMode = false
 
-local function spawnWave(waveSpec: { [string]: number })
+-- Centre of the living party on the floor plane, or the room centre with nobody standing.
+local function partyCentre(): Vector3
+	local sum, n = Vector3.zero, 0
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and player:GetAttribute("Downed") ~= true then
+			sum += Vector3.new(root.Position.X, 0, root.Position.Z)
+			n += 1
+		end
+	end
+	return if n > 0 then sum / n else Vector3.zero
+end
+
+local function spawnWave(waveSpec: { [string]: number }, index: number)
 	local diffId = if getDifficulty then getDifficulty() else Config.DEFAULT_DIFFICULTY
 	-- Read current live player count right as each wave spawns so mid-run abandonment (`HS-03`)
 	-- automatically rescales subsequent waves and bosses while staying capped at MAX_ACTIVE_ENEMIES.
 	local partySize = math.clamp(#Players:GetPlayers(), 1, Config.PARTY_MAX_PLAYERS)
-	local scaled = FloorGenerator.capWave(Difficulty.scaleWave(waveSpec, diffId, partySize), Config.MAX_ACTIVE_ENEMIES)
+	local horde = FloorGenerator.scaleHorde(waveSpec, Config.WAVE_SIZE_MULT)
+	-- Chained waves arrive while the last one's stragglers live: they count against the cap too.
+	local budget = math.max(Config.MAX_ACTIVE_ENEMIES - EnemyService.count(), 1)
+	local scaled = FloorGenerator.capWave(Difficulty.scaleWave(horde, diffId, partySize), budget)
 	local kinds = Waves.expand(scaled)
 	local obstacles = Config.getArenaObstacles(world and world:GetAttribute("ArenaModel"))
+	local centre = partyCentre()
 	for i, kind in ipairs(kinds) do
 		local spec = Config.ENEMY_KINDS[kind]
 		local rawPos: Vector3
@@ -45,7 +64,9 @@ local function spawnWave(waveSpec: { [string]: number })
 			-- Floor bosses enter dramatically from the North Blast Door bay!
 			rawPos = Vector3.new(0, 0, -(Config.ROOM_SIZE.Y / 2 - 18))
 		else
-			rawPos = Waves.spawnPoint(i, #kinds, Config.ROOM_SIZE, SPAWN_INSET, 0)
+			-- Half a slot's turn per wave, so a chained wave fills the gaps the last one left.
+			local turn = (index - 1) * math.pi / math.max(#kinds, 1)
+			rawPos = Waves.spawnAround(i, #kinds, centre, Config.ENEMY_SPAWN_RING_RADIUS, Config.ROOM_SIZE, SPAWN_INSET, 0, turn)
 		end
 		local safePos = Waves.avoidObstacles(rawPos, 3.5, obstacles)
 		EnemyService.spawn(kind, safePos, diffId, partySize)
@@ -102,14 +123,17 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 			end
 			world:SetAttribute("RoomState", "fighting")
 			world:SetAttribute("Wave", index)
-			spawnWave(waveSpec)
+			spawnWave(waveSpec, index)
 			world:SetAttribute("EnemiesLeft", EnemyService.count())
+			-- A wave with another behind it hands over once only its stragglers are left; the last
+			-- wave has to be cleared for the door to open.
+			local handOver = if index < #waves then Config.WAVE_CHAIN_REMAINING else 0
 			repeat
 				task.wait(POLL_SECONDS)
 				if current() then
 					world:SetAttribute("EnemiesLeft", EnemyService.count())
 				end
-			until not current() or EnemyService.count() == 0
+			until not current() or EnemyService.count() <= handOver
 			if index < #waves and current() then
 				task.wait(Config.WAVE_GAP_SECONDS)
 			end

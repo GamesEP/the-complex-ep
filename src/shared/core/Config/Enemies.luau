@@ -72,7 +72,7 @@ export type EnemyKind = {
 -- Health ladder, starting values to tune by playing. Against the basic combo (40 damage in about
 -- 0.9 s) the roles read as: fragile threats die to one or two hits (exploder 15, ranged 22-34),
 -- the melee line takes a combo or so and grows with its weapon (30 sword up to 50 mace), and the
--- grabber is the wall of the wave at 100 — it holds a teammate hostage, so killing it has to be
+-- grabber is the wall of the wave at 100 â€” it holds a teammate hostage, so killing it has to be
 -- a decision the group commits to, not a stray swing. Variants override `health` per weapon.
 Config.ENEMY_KINDS = {
 	-- Telegraphs every swing with a windup, so a dash during it always works. Spawns across
@@ -89,27 +89,27 @@ Config.ENEMY_KINDS = {
 			{
 				model = "EnemyMeleeDual",
 				weapon = "dual",
-				health = 36,
+				health = 26,
 				attacks = { { ref = "spin", priority = 1 } },
 			},
 			{
 				model = "EnemyMeleeAxe",
 				weapon = "axe",
-				health = 42,
+				health = 30,
 				attacks = { { ref = "axeThrow", priority = 1 } },
 			},
 			{
 				model = "EnemyMeleeMace",
 				weapon = "mace",
-				health = 50,
+				health = 36,
 				attacks = { { ref = "slam", priority = 1 } },
 			},
 		},
-		health = 30,
-		speed = 14,
+		health = 20,
+		speed = 20,
 		size = Vector3.new(4, 5, 4),
 		color = Color3.fromRGB(200, 60, 60),
-		recover = 0.8,
+		recover = 0.45,
 		locomotion = { mode = "chase", noTokenMove = "flank" },
 		attacks = {
 			{ ref = "meleeStrike" },
@@ -126,18 +126,18 @@ Config.ENEMY_KINDS = {
 			{
 				model = "EnemyRanged",
 				weapon = "rifle",
-				health = 22,
+				health = 16,
 				weight = 4,
 				attacks = { { ref = "beam", priority = 2 } },
 			},
 			{
 				model = "EnemyRangedShotgun",
 				weapon = "shotgun",
-				health = 26,
+				health = 19,
 				weight = 3,
 				modifyAttacks = {
 					rangedFire = {
-						cooldown = 2.0,
+						cooldown = 1.4,
 						damage = 7,
 						projectileSpeed = 62,
 						params = {
@@ -153,16 +153,16 @@ Config.ENEMY_KINDS = {
 			{
 				model = "EnemyRangedCarbine",
 				weapon = "plasma",
-				health = 26,
+				health = 19,
 				weight = 2,
 				attacks = {
 					{
 						ref = "beam",
 						priority = 2,
 						maxRange = 50,
-						windup = 1.5,
-						recover = 1.1,
-						cooldown = 6.5,
+						windup = 1.15,
+						recover = 0.7,
+						cooldown = 4.5,
 						damage = 28,
 						params = { range = 50 },
 					},
@@ -181,11 +181,11 @@ Config.ENEMY_KINDS = {
 			{
 				model = "EnemyRangedMinigun",
 				weapon = "minigun",
-				health = 34,
+				health = 25,
 				weight = 2,
 				modifyAttacks = {
 					rangedFire = {
-						cooldown = 2.4,
+						cooldown = 1.7,
 						damage = 3.5,
 						projectileSpeed = 72,
 						params = {
@@ -199,12 +199,12 @@ Config.ENEMY_KINDS = {
 				},
 			},
 		},
-		health = 20,
-		speed = 10,
+		health = 15,
+		speed = 13,
 		size = Vector3.new(3, 5, 3),
 		color = Color3.fromRGB(70, 120, 220),
 		recover = 0,
-		locomotion = { mode = "keepAway", keepAway = 28, tooClose = 0.7, chaseBeyond = 1.0 },
+		locomotion = { mode = "keepAway", keepAway = 20, tooClose = 0.7, chaseBeyond = 1.0 },
 		attacks = {
 			{ ref = "evade" },
 			{ ref = "rangedFire" },
@@ -215,8 +215,8 @@ Config.ENEMY_KINDS = {
 	exploder = {
 		displayName = "Detonante",
 		model = "EnemyExploder",
-		health = 15,
-		speed = 20,
+		health = 12,
+		speed = 26,
 		size = Vector3.new(3.5, 4.0, 3.5),
 		color = Color3.fromRGB(240, 150, 40),
 		locomotion = { mode = "chase" },
@@ -230,11 +230,11 @@ Config.ENEMY_KINDS = {
 	grabber = {
 		displayName = "Coloso",
 		model = "EnemyGrabber",
-		health = 100,
-		speed = 13,
+		health = 80,
+		speed = 17,
 		size = Vector3.new(4.8, 6.2, 4.2),
 		color = Color3.fromRGB(155, 45, 210),
-		recover = 1.6,
+		recover = 1.0,
 		grabDamagePerSecond = 8,
 		locomotion = { mode = "chase" },
 		attacks = {
@@ -247,12 +247,12 @@ Config.ENEMY_KINDS = {
 	area = {
 		displayName = "Artillero",
 		model = "EnemyArea",
-		health = 28,
-		speed = 11,
+		health = 21,
+		speed = 14,
 		size = Vector3.new(3.6, 5.2, 3.6),
 		color = Color3.fromRGB(150, 235, 65),
-		recover = 0.75,
-		locomotion = { mode = "keepAway", keepAway = 30, tooClose = 0.65, chaseBeyond = 1.15 },
+		recover = 0.5,
+		locomotion = { mode = "keepAway", keepAway = 22, tooClose = 0.65, chaseBeyond = 1.15 },
 		attacks = {
 			{ ref = "areaMortar" },
 		},
@@ -263,11 +263,11 @@ Config.ENEMY_KINDS = {
 	contact = {
 		displayName = "Voltaico",
 		model = "EnemyContact",
-		health = 34,
-		speed = 17.5,
+		health = 25,
+		speed = 22,
 		size = Vector3.new(3.8, 4.8, 3.8),
 		color = Color3.fromRGB(60, 235, 255),
-		recover = 0.65,
+		recover = 0.4,
 		passiveContactRadius = 2.9,
 		passiveContactDamage = 5,
 		passiveContactTickEvery = 0.75,
@@ -277,10 +277,10 @@ Config.ENEMY_KINDS = {
 		},
 	},
 
-	-- Boss "Oh" (Floor 2 Room 5): heavy mechanical titan — nova, meteor leap, frontal cone smash.
+	-- Boss "Oh" (Floor 2 Room 5): heavy mechanical titan â€” nova, meteor leap, frontal cone smash.
 	bossOh = {
 		displayName = "Oh",
-		bossTitle = "OH — TITÁN DEL SECTOR",
+		bossTitle = "OH â€” TITÃN DEL SECTOR",
 		isBoss = true,
 		model = "BossOh",
 		health = 650,
@@ -296,10 +296,10 @@ Config.ENEMY_KINDS = {
 		},
 	},
 
-	-- Boss "My" (Floor 3 Room 5): agile photonic assassin — sweeping laser, chained dashes, blades.
+	-- Boss "My" (Floor 3 Room 5): agile photonic assassin â€” sweeping laser, chained dashes, blades.
 	bossMy = {
 		displayName = "My",
-		bossTitle = "MY — FILO DEL SECTOR",
+		bossTitle = "MY â€” FILO DEL SECTOR",
 		isBoss = true,
 		model = "BossMy",
 		health = 700,
@@ -315,10 +315,10 @@ Config.ENEMY_KINDS = {
 		},
 	},
 
-	-- Boss "Gon" (Floor 4 Room 5): bio-containment colossus — gravity well, mortar rain, seismic rings.
+	-- Boss "Gon" (Floor 4 Room 5): bio-containment colossus â€” gravity well, mortar rain, seismic rings.
 	bossGon = {
 		displayName = "Gon",
-		bossTitle = "GON — NÚCLEO DE CONTENCIÓN",
+		bossTitle = "GON â€” NÃšCLEO DE CONTENCIÃ“N",
 		isBoss = true,
 		model = "BossGon",
 		health = 780,
@@ -334,12 +334,12 @@ Config.ENEMY_KINDS = {
 		},
 	},
 
-	-- Final Boss "OhMyGon" (Floor 5 Room 5 — fused multi-phase encounter):
+	-- Final Boss "OhMyGon" (Floor 5 Room 5 â€” fused multi-phase encounter):
 	-- Phase 1 recombines learned Oh/My/Gon attacks; Phase 2 (<= 50% HP) accelerates cadence by
 	-- 25% and escalates dash, nova, blade, rain, and ring counts purely through `phases[2]`.
 	bossOhMyGon = {
 		displayName = "OhMyGon",
-		bossTitle = "OHMYGON — FUSIÓN DEL COMPLEJO",
+		bossTitle = "OHMYGON â€” FUSIÃ“N DEL COMPLEJO",
 		isBoss = true,
 		model = "BossOhMyGon",
 		health = 1100,
@@ -420,7 +420,17 @@ Config.WAVES = {
 	{ bossOh = 1 },
 } :: { { [string]: number } }
 
-Config.WAVE_GAP_SECONDS = 2
+-- Hack-and-slash pacing (plans/gdd/systems.md, "Ritmo"): rooms are hordes that keep coming.
+-- Every non-boss count in a room table is multiplied by this (FloorGenerator.scaleHorde).
+Config.WAVE_SIZE_MULT = 1.5
+-- The next wave walks in once this few of the current one are left, instead of after the last
+-- one dies: there is never an empty room mid-fight. The room's final wave still has to be cleared.
+Config.WAVE_CHAIN_REMAINING = 2
+-- Pause before a chained wave spawns.
+Config.WAVE_GAP_SECONDS = 0.5
+-- Waves appear on a ring this far from the party's centre, not by the walls 57 studs out, which
+-- left ~4 s of walking before the first swing of every wave.
+Config.ENEMY_SPAWN_RING_RADIUS = 30
 Config.ROOM_RESTART_SECONDS = 5
 
 -- Enemies keep well apart so waves cannot easily be herded into one tight ball.
@@ -436,7 +446,7 @@ Config.ENEMY_GRAB_AVOID_RADIUS = 12
 
 -- Tactical squad AI: limits simultaneous attackers per player and assigns spread-out 360-degree
 -- angular sectors so every enemy approaches from a different angle instead of clumping together.
-Config.AI_MAX_MELEE_ATTACKERS = 2
+Config.AI_MAX_MELEE_ATTACKERS = 3
 Config.AI_FLANK_RADIUS = 14.5
 Config.AI_FLANK_BAND = 2.5
 Config.AI_FLANK_SPEED_FACTOR = 0.85

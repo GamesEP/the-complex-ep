@@ -29,6 +29,7 @@ The order is by what protects or shrinks the work after it, not by size.
 | `SH-09` | Split the five largest modules | Large | Yes |
 | `SH-10` | Model generator workflow | Small | No |
 | `SH-11` | Doc drift and roadmap checkbox meaning | Small | No |
+| `SH-12` | Reconcile the Maza and Doble hoja Blender scripts with the shipped rigs | Medium | Yes |
 
 `SH-01`–`SH-03` go first because they are what catches a mistake in everything after them.
 `SH-04`–`SH-07` go before `SH-09` because each one removes or rewrites lines inside the files
@@ -376,3 +377,30 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   4. Run the `doc-drift` skill and fix what it reports. `RP-17` repeats this before release; the
      point of doing it now is that agents read these files before every task.
 - **Done when.** `doc-drift` reports nothing; no ticked roadmap row contains the word "pending".
+
+## SH-12 · Reconcile the Maza and Doble hoja Blender scripts with the shipped rigs
+
+- [ ] **Problem.** Found at `c0ef3a5` (2026-11-29) while opening the melee weapons' carry arm. The
+  Gothic skinned rigs are generated from `blender/animations/build_gothic_*.py`, but two of them no
+  longer rebuild into what the game ships:
+  - **Maza.** `build_gothic_mace.py` builds a mesh with 56 fewer `Mace` vertices (2,222 against
+    2,278) and a skeleton 0.39 studs lower than `EnemyMeleeMace.rbxmx` and the local
+    `EnemyGothicMace_Detailed.blend` (the in-game mesh is 7.258 tall, the rebuild 6.868).
+  - **Doble hoja.** `build_gothic_dual.py` rebuilds the same mesh, but its `Tornado_Spin` differs
+    from the shipped `DualClips` by up to 22° on `Root`, the thighs and `Cloak_Tail` — most likely
+    from the `gothic_rig_lib` changes in `4c6dbea`, which landed after that clip was exported.
+
+  `28cfe6c`'s clips were taken from rebuilds with only the arm and weapon bones changed (checked
+  clip by clip) and the shipped `Tornado_Spin` was kept, so the game is consistent. But the next
+  person to rebuild either rig and re-import its `.glb` silently changes the model or the spin.
+  `docs/combat.md` ("Weapon clearance") records it meanwhile.
+- **Fix.**
+  1. Decide which side is right for each: the shipped Maza mesh or the script's (the commit
+     `bd54640` says the mace was lowered so the boots rest on the floor — check which one does);
+     the shipped spin or the rebuilt one (render both).
+  2. Make the script reproduce the chosen one, or re-import the rebuilt `.glb` through the import
+     procedure in `docs/combat.md` and re-export every clip.
+  3. Re-run `probe_weapon_clearance.py` and `export_gothic_clips.py`; the clip diff must show only
+     what step 1 decided.
+- **Done when.** Rebuilding both rigs from their scripts gives the shipped rest hash and clips that
+  `export_gothic_clips.py` reproduces byte for byte, and the note in `docs/combat.md` is removed.

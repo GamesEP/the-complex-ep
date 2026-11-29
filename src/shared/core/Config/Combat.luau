@@ -7,7 +7,7 @@ Config.PLAYER_MAX_HEALTH = 100
 -- Short: in the slice a death resets the room, and waiting to try again is not the game.
 Config.RESPAWN_SECONDS = 3
 -- Roblox's default is 16. Movement is half of what makes the game fast, so it starts well above.
-Config.MOVE_SPEED = 26
+Config.MOVE_SPEED = 28
 Config.JUMP_POWER = 55
 
 -- The combo. Each press is one hit; a press inside COMBO_WINDOW of the last one continues the
@@ -21,8 +21,8 @@ Config.COMBO_WINDOW = 1.15
 -- Fastest cancelable cadence for light hits (1 & 2) and the heavy combo finisher (hit 3),
 -- matching `Config.ANIMATIONS.attack.cancelAt` and `attackHeavy.cancelAt`. The server accepts a
 -- little under this (`ATTACK_TOLERANCE`) so network jitter never drops a clean recovery cancel.
-Config.ATTACK_INTERVAL = 0.36
-Config.ATTACK_FINISHER_INTERVAL = 0.50
+Config.ATTACK_INTERVAL = 0.27
+Config.ATTACK_FINISHER_INTERVAL = 0.38
 Config.ATTACK_TOLERANCE = 0.75
 -- Input buffer window (seconds) before an attack or ability reaches its recovery cancel point:
 -- pressing the next attack/ability slightly early fires it on the first frame of recovery.
@@ -92,25 +92,25 @@ Config.PARRY_COUNTER_CANCEL_AT = 0.22
 -- Gentle fall-speed clamp while swinging mid-air so aerial attacks stay level with nearby targets.
 Config.AIR_ATTACK_MAX_FALL_SPEED = 8
 
--- Charged heavy attack: holding Attack continuously for HEAVY_CHARGE_SECONDS (1.4 s) charges a
+-- Charged heavy attack: holding Attack continuously for HEAVY_CHARGE_SECONDS (0.8 s) charges a
 -- devastating wide forward cleave that unleashes automatically at full charge. Normal taps still
 -- swing immediately on Begin; holding past HEAVY_CHARGE_DELAY enters the visible charge stance.
-Config.HEAVY_CHARGE_DELAY = 0.32
-Config.HEAVY_CHARGE_SECONDS = 1.4
+Config.HEAVY_CHARGE_DELAY = 0.22
+Config.HEAVY_CHARGE_SECONDS = 0.8
 Config.HEAVY_CHARGE_SLACK = 0.15
 Config.HEAVY_CHARGE_MOVE_MULTIPLIER = 0.60
 Config.HEAVY_ATTACK_DAMAGE = 55
 Config.HEAVY_ATTACK_RANGE = 13
 Config.HEAVY_ATTACK_ARC = 160
 Config.HEAVY_ATTACK_LUNGE_MAX_DISTANCE = 13
-Config.HEAVY_ATTACK_COOLDOWN = 0.6
+Config.HEAVY_ATTACK_COOLDOWN = 0.4
 
 -- The dash is a basic move, always available (plans/gdd/systems.md, Combate). Distance over
 -- duration is its speed; IFRAMES is how long it ignores damage, slightly longer than the dash
 -- itself so dashing *through* an attack is reliable rather than a coin flip.
 Config.DASH_DISTANCE = 18
 Config.DASH_DURATION = 0.20
-Config.DASH_COOLDOWN = 0.7
+Config.DASH_COOLDOWN = 0.42
 Config.DASH_IFRAMES = 0.26
 
 -- Active ability kit (3 switchable slots via keys 1, 2, 3; cast with E / Y / R1 / touch):
@@ -119,7 +119,7 @@ Config.ABILITY_SLOTS = 3
 -- Slot 1 — Giro (Spin): 360-degree tornado cleave around the player.
 Config.SPIN_DAMAGE = 25
 Config.SPIN_RADIUS = 12
-Config.SPIN_COOLDOWN = 4
+Config.SPIN_COOLDOWN = 3
 
 -- Slot 2 — Stinger (DMC-style piercing thrust): explosive forward lunge skewering every enemy
 -- along a narrow corridor ahead, stopping right in sweet-spot range before a locked target.
@@ -128,11 +128,11 @@ Config.STINGER_DISTANCE = 26
 Config.STINGER_DURATION = 0.34
 Config.STINGER_STOP_DISTANCE = 1.2
 Config.STINGER_WIDTH = 6.5
-Config.STINGER_COOLDOWN = 5.5
+Config.STINGER_COOLDOWN = 4.1
 
 -- Slot 3 — Over Drive (DMC-style Ultimate): longest cooldown; channels energy into the blade
 -- then unleashes 3 devastating piercing crescent slash waves downrange.
-Config.OVERDRIVE_COOLDOWN = 14.0
+Config.OVERDRIVE_COOLDOWN = 10.5
 Config.OVERDRIVE_CHARGE_SECONDS = 0.75
 Config.OVERDRIVE_CHARGE_MOVE_MULTIPLIER = 0.35
 Config.OVERDRIVE_WAVES = 3

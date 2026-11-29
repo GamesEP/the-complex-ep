@@ -34,6 +34,25 @@ function Waves.spawnPoint(i: number, n: number, room: Vector2, inset: number, he
 	return Vector3.new(math.cos(angle) * radius, height, math.sin(angle) * radius)
 end
 
+-- Where the i-th of n enemies appears around the party: evenly round a ring `radius` studs from
+-- `center`, pulled back inside the walls (`inset`). The ring by the walls left every wave ~4 s of
+-- walking before the first swing; this one puts the horde on the player's screen at once.
+-- `turn` rotates the ring so consecutive waves do not arrive at the same compass points.
+function Waves.spawnAround(
+	i: number,
+	n: number,
+	center: Vector3,
+	radius: number,
+	room: Vector2,
+	inset: number,
+	height: number,
+	turn: number?
+): Vector3
+	local angle = (i - 1) / math.max(n, 1) * 2 * math.pi + (turn or 0)
+	local raw = Vector3.new(center.X + math.cos(angle) * radius, height, center.Z + math.sin(angle) * radius)
+	return Waves.clamp(raw, room, inset)
+end
+
 export type Obstacle = {
 	x: number,
 	z: number,
@@ -151,6 +170,17 @@ function Waves.selfTest()
 	assert(math.abs(first.Magnitude - math.sqrt(60 * 60 + 2 * 2)) < 1e-3, "spawns sit on the ring inside the walls")
 	local third = Waves.spawnPoint(3, 4, room, 10, 2)
 	assert((first - third).Magnitude > 100, "spawns are spread round the room, not bunched")
+
+	-- Around the party: on the ring, spread, and never through a wall.
+	local mid = Waves.spawnAround(1, 6, Vector3.new(0, 3, 0), 30, room, 13, 0)
+	assert(math.abs(Vector3.new(mid.X, 0, mid.Z).Magnitude - 30) < 1e-3 and mid.Y == 0, "spawnAround sits on the ring")
+	local a = Waves.spawnAround(1, 6, Vector3.zero, 30, room, 13, 0)
+	local b = Waves.spawnAround(4, 6, Vector3.zero, 30, room, 13, 0)
+	assert((a - b).Magnitude > 55, "spawnAround spreads the wave round the party")
+	local cornered = Waves.spawnAround(1, 6, Vector3.new(60, 0, 0), 30, room, 13, 0)
+	assert(cornered.X <= 70 - 13 + 1e-6, "spawnAround keeps spawns off the walls")
+	local turned = Waves.spawnAround(1, 6, Vector3.zero, 30, room, 13, 0, math.pi / 2)
+	assert((turned - a).Magnitude > 20, "spawnAround's turn rotates the ring")
 
 	local inside = Waves.clamp(Vector3.new(500, 3, -500), room, 3)
 	assert(inside.X == 67 and inside.Z == -67 and inside.Y == 3, "a point outside is pulled back in, height kept")

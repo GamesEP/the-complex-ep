@@ -785,7 +785,12 @@ function Brain.selfTest()
 		attacks = { { ref = "rangedFire" } },
 	})
 	local rHold, rHoldIntent = Brain.step(rangedPlain, Brain.initial(0, rangedPlain.phases[1]), 25, 2, false)
-	assert(is(rHoldIntent.action, nil) and rHold.cooldowns.rangedFire == 1, "ranged waits for stagger turn before firing")
+	-- The first shot waits its `initialDelay` (read from the spec: it is a tuning number, not a rule).
+	local firstShotAt = rangedPlain.phases[1].attacksById.rangedFire.initialDelay
+	assert(
+		is(rHoldIntent.action, nil) and rHold.cooldowns.rangedFire == firstShotAt,
+		"ranged waits for stagger turn before firing"
+	)
 
 	-- Ranged evade backstep leap with >= 5 s cooldown.
 	local evadeSpec = makeSpec("ranged", {
@@ -799,9 +804,12 @@ function Brain.selfTest()
 	assert(is(re.phase, "evade") and is(intent.move, "evade"), "ranged stays in evade across jump duration")
 	re, intent = Brain.step(evadeSpec, re, 15, 1.4)
 	assert(is(re.phase, "chase"), "ranged finishes evade leap cleanly")
-	re, intent = Brain.step(evadeSpec, re, 8, 4.0)
-	assert(not is(re.phase, "evade") and is(intent.move, "away"), "ranged respects >= 5 s evade cooldown")
-	re, intent = Brain.step(evadeSpec, re, 8, 6.6)
+	-- Timed from the spec's cooldown (counted from the leap's start at t = 1), not a written number.
+	local evadeCooldown = evadeSpec.phases[1].attacksById.evade.cooldown
+	assert(evadeCooldown >= 5, "evade cooldown keeps the Cazador catchable")
+	re, intent = Brain.step(evadeSpec, re, 8, 1 + evadeCooldown * 0.5)
+	assert(not is(re.phase, "evade") and is(intent.move, "away"), "ranged respects its evade cooldown")
+	re, intent = Brain.step(evadeSpec, re, 8, 1 + evadeCooldown + 0.1)
 	assert(is(re.phase, "evade") and is(intent.action, "evade"), "ranged can evade again after cooldown")
 
 	-- Rifle charged rail-beam: charges -> fires beam -> enters recover -> waits cooldown.
@@ -817,12 +825,13 @@ function Brain.selfTest()
 	rb, intent = Brain.step(beamSpec, rb, 30, 4.7)
 	assert(is(rb.phase, "recover") and is(intent.action, "beamFire"), "rifle unleashes devastating beam after charge")
 
+	local fireCooldown = rangedPlain.phases[1].attacksById.rangedFire.cooldown
 	local r: any = Brain.initial(0, rangedPlain.phases[1])
-	r, intent = Brain.step(rangedPlain, r, 25, 0.5)
+	r, intent = Brain.step(rangedPlain, r, 25, firstShotAt * 0.5)
 	assert(is(intent.action, nil), "no shot before the first delay")
-	r, intent = Brain.step(rangedPlain, r, 25, 1)
+	r, intent = Brain.step(rangedPlain, r, 25, firstShotAt)
 	assert(is(intent.action, "fire") and is(intent.move, "hold"), "fires from its preferred distance")
-	r, intent = Brain.step(rangedPlain, r, 25, 1.5)
+	r, intent = Brain.step(rangedPlain, r, 25, firstShotAt + fireCooldown * 0.5)
 	assert(is(intent.action, nil), "does not fire again before its cooldown")
 	r, intent = Brain.step(rangedPlain, r, 10, 1.5)
 	assert(is(intent.move, "away"), "backs off a player who closes in")

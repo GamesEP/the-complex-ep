@@ -559,7 +559,10 @@ other part and every `Motor6D`, and add the imported mesh. Place it so the `Root
 `(-root.X, -size.Y / 2 + mesh.Size.Y / 2, -root.Z)` when the bounding box bottoms out at the soles.
 Build the `Motor6D` with the mesh not yet jointed (setting a jointed part's `CFrame` moves the whole
 assembly, `Body` included), set `SkinnedRig`/`BoneScale`, then save the place and serialise the model
-into `assets/models/` with Lune. The mace and axe meshes sit 0.71 and 0.28 studs lower than their
+into `assets/models/` with Lune. **Then delete the imported `Workspace.Scene`** and save again: the
+importer leaves it unanchored with collisions on, so on Play it drops onto the lobby floor as a
+lifeless enemy body that nothing owns or cleans up, and it stays there through the run (Rojo does
+not manage `Workspace`, so only the place file carries it). The mace and axe meshes sit 0.71 and 0.28 studs lower than their
 bounding box because the weapon hangs below the boots in the rest pose; every later rig was checked
 to bottom out at the soles.
 

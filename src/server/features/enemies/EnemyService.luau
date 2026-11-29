@@ -77,6 +77,7 @@ export type Enemy = {
 	stunUntil: number,
 	burstLeft: number,
 	nextBurstAt: number,
+	aimAtTargetUntil: number,
 	beamDirection: Vector3?,
 	beamLocked: boolean,
 	evadeOrigin: Vector3?,
@@ -399,6 +400,30 @@ local function flatDirOrFacing(from: Vector3, to: Vector3, body: BasePart): Vect
 	local look = body.CFrame.LookVector
 	local facing = Vector3.new(look.X, 0, look.Z)
 	return flatDirTo(from, to, if facing.Magnitude > 1e-3 then facing.Unit else nil)
+end
+
+-- Shortest-arc horizontal yaw blend (immune to 180-degree opposite-vector singularities) so enemies
+-- turn naturally into their travel direction without snapping or jittering from crowd separation.
+local function blendFlatFacing(body: BasePart, desiredDir: Vector3, dt: number, turnRate: number): Vector3
+	local des = Vector3.new(desiredDir.X, 0, desiredDir.Z)
+	if des.Magnitude < 1e-3 then
+		local look = body.CFrame.LookVector
+		local cur = Vector3.new(look.X, 0, look.Z)
+		return if cur.Magnitude > 1e-3 then cur.Unit else DEFAULT_FLAT_DIR
+	end
+	des = des.Unit
+	local look = body.CFrame.LookVector
+	local cur = Vector3.new(look.X, 0, look.Z)
+	if cur.Magnitude < 1e-3 then
+		return des
+	end
+	cur = cur.Unit
+	local curYaw = math.atan2(cur.X, cur.Z)
+	local desYaw = math.atan2(des.X, des.Z)
+	local diff = ((desYaw - curYaw + math.pi) % (math.pi * 2)) - math.pi
+	local alpha = math.clamp(dt * turnRate, 0, 1)
+	local nextYaw = curYaw + diff * alpha
+	return Vector3.new(math.sin(nextYaw), 0, math.cos(nextYaw))
 end
 
 local function placeAndTrack(enemy: Enemy, pos: Vector3, lookAtPos: Vector3)
@@ -809,6 +834,9 @@ local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedA
 		return
 	end
 	local baseDir = aim.Unit
+	-- Face the player immediately as the muzzle fires and hold aim through the recoil animation.
+	moveEnemy(enemy, CFrame.lookAt(origin, origin + baseDir))
+	enemy.aimAtTargetUntil = now() + Config.ENEMY_FIRE_ANIM_SECONDS + 0.15
 	local atk = attack or activePhaseSpec(enemy).attacksById.rangedFire
 	local params = if atk then atk.params else {}
 	local pelletCount = math.max(params.pelletCount or 1, 1)
@@ -2582,7 +2610,31 @@ local function stepMovement(ctx: StepContext)
 		enemy.orbitSign = -enemy.orbitSign
 		enemy.orbitFlipAt = t + 3.5 + math.random() * 2.5
 	end
-	placeAndTrack(enemy, moved, Vector3.new(ctx.target.root.Position.X, moved.Y, ctx.target.root.Position.Z))
+	local moveDelta = Vector3.new(moved.X - ctx.position.X, 0, moved.Z - ctx.position.Z)
+	local moveSpeed = if ctx.dt > 1e-4 then moveDelta.Magnitude / ctx.dt else 0
+	local rangedAboutToFire = false
+	if enemy.kind == "ranged" then
+		local keepAway = enemy.spec.locomotion.keepAway or 28
+		local fireReadyAt = ctx.state.cooldowns.rangedFire or 0
+		rangedAboutToFire = ctx.distance <= keepAway * Brain.FIRE_REACH and (fireReadyAt - t) <= 0.42
+	end
+	local isAimingAtTarget = ctx.state.stage == "windup"
+		or ctx.state.stage == "finisherWindup"
+		or ctx.intent.action ~= nil
+		or enemy.burstLeft > 0
+		or t < enemy.aimAtTargetUntil
+		or rangedAboutToFire
+	-- Face the actual direction of travel while walking/flanking/circling/retreating so leg stride
+	-- animations (especially the skinned Gothic Sentinel) never moonwalk sideways; turn crisply
+	-- toward the player while winding up, pre-aiming/firing ranged shots, or standing still.
+	local wantsTravelFacing = not isAimingAtTarget
+		and ((direction.Magnitude > 1e-3 and moveSpeed >= 1.2) or moveSpeed >= 3.5)
+	local desiredDir = if wantsTravelFacing
+		then moveDelta.Unit
+		else flatDirOrFacing(moved, ctx.target.root.Position, enemy.body)
+	local turnRate = if isAimingAtTarget then 24 else 12
+	local facing = blendFlatFacing(enemy.body, desiredDir, ctx.dt, turnRate)
+	placeAndTrack(enemy, moved, Vector3.new(moved.X + facing.X, moved.Y, moved.Z + facing.Z))
 	if enemy.kind == "contact" then
 		applyContactDamage(enemy, moved, ctx.list, t)
 	end
@@ -3221,6 +3273,7 @@ function EnemyService.spawn(kind: string, position: Vector3, diffId: string?, op
 		lungeDirection = nil,
 		burstLeft = 0,
 		nextBurstAt = 0,
+		aimAtTargetUntil = 0,
 		beamDirection = nil,
 		beamLocked = false,
 		evadeOrigin = nil,

@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local EnemyAnim = require(Shared.features.enemies.EnemyAnim)
+local GothicSentinelAnim = require(Shared.features.enemies.GothicSentinelAnim)
 
 local EnemyAnimator = {}
 
@@ -29,6 +30,13 @@ type JointEntry = {
 	group: string,
 }
 
+type BoneEntry = {
+	bone: Bone,
+	name: string,
+	restRot: CFrame,
+	restRotInv: CFrame,
+}
+
 type Rig = {
 	model: Model,
 	body: BasePart,
@@ -36,6 +44,12 @@ type Rig = {
 	weapon: string,
 	joints: { JointEntry },
 	seenMotors: { [Motor6D]: boolean },
+	bones: { BoneEntry },
+	seenBones: { [Bone]: boolean },
+	boneScale: number,
+	currentBonePose: GothicSentinelAnim.BonePose,
+	boneIdleTime: number,
+	boneWalkTime: number,
 	connections: { RBXScriptConnection },
 	lastPos: Vector3,
 	walkPhase: number,
@@ -112,6 +126,8 @@ type DeathAnim = {
 	body: BasePart,
 	baseCFrame: CFrame,
 	joints: { JointEntry },
+	bones: { BoneEntry },
+	boneScale: number,
 	parts: { { part: BasePart, baseTransparency: number } },
 	startedAt: number,
 	duration: number,
@@ -286,6 +302,60 @@ local function applyPose(joints: { JointEntry }, pose: EnemyAnim.LimbPose)
 			else
 				entry.motor.C0 = rootDelta * hipDrop * entry.restC0 * delta
 			end
+		end
+	end
+end
+
+local function computeBoneRestRot(bone: Bone): CFrame
+	-- Walk static Bone.CFrame chain (never Bone.Transform) so rest orientation stays exact even
+	-- if Bones replicate lazily out of order mid-animation.
+	local acc = CFrame.identity
+	local cur: Instance? = bone
+	while cur and cur:IsA("Bone") do
+		acc = cur.CFrame * acc
+		cur = cur.Parent
+	end
+	return acc.Rotation
+end
+
+local function collectBones(model: Model): { BoneEntry }
+	local entries: { BoneEntry } = {}
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("Bone") then
+			local restRot = computeBoneRestRot(desc)
+			table.insert(entries, {
+				bone = desc,
+				name = desc.Name,
+				restRot = restRot,
+				restRotInv = restRot:Inverse(),
+			})
+		end
+	end
+	return entries
+end
+
+local function registerBone(rig: Rig, inst: Instance)
+	if not inst:IsA("Bone") or rig.seenBones[inst] then
+		return
+	end
+	rig.seenBones[inst] = true
+	local restRot = computeBoneRestRot(inst)
+	table.insert(rig.bones, {
+		bone = inst,
+		name = inst.Name,
+		restRot = restRot,
+		restRotInv = restRot:Inverse(),
+	})
+end
+
+local function applyBonePose(bones: { BoneEntry }, pose: GothicSentinelAnim.BonePose, boneScale: number)
+	for _, entry in ipairs(bones) do
+		local delta = pose[entry.name]
+		if delta and entry.bone.Parent then
+			if boneScale ~= 1 and delta.Position.Magnitude > 1e-5 then
+				delta = CFrame.new(delta.Position * boneScale) * delta.Rotation
+			end
+			entry.bone.Transform = entry.restRotInv * delta * entry.restRot
 		end
 	end
 end
@@ -787,9 +857,11 @@ local function ensurePhantomTrails(rig: Rig)
 	bodyTrail.Parent = rig.body
 	rig.phantomBodyTrail = bodyTrail
 
-	-- 2. Razor-sharp sword-blade ribbon attached along the single sword (`BladeBody` -> `BladeTip`).
+	-- 2. Razor-sharp sword-blade ribbon attached along the single sword (`BladeBody` -> `BladeTip`,
+	-- or directly along the skinned `Sword` Bone for the single-mesh Gothic Sentinel).
 	local bladeBody = rig.model:FindFirstChild("BladeBody")
 	local bladeTip = rig.model:FindFirstChild("BladeTip")
+	local swordBone = rig.model:FindFirstChild("Sword", true)
 	if bladeBody and bladeBody:IsA("BasePart") then
 		local b0 = Instance.new("Attachment")
 		b0.Name = "PhantomBladeTrailHilt"
@@ -826,6 +898,39 @@ local function ensurePhantomTrails(rig: Rig)
 		bladeTrail.LightEmission = 1
 		bladeTrail.Enabled = false
 		bladeTrail.Parent = bladeBody
+		rig.phantomBladeTrail = bladeTrail
+	elseif swordBone and swordBone:IsA("Bone") then
+		local bs = rig.boneScale
+		local b0 = Instance.new("Attachment")
+		b0.Name = "PhantomBladeTrailHilt"
+		b0.Position = Vector3.new(0, 0.2 * bs, -0.2 * bs)
+		b0.Parent = swordBone
+		local b1 = Instance.new("Attachment")
+		b1.Name = "PhantomBladeTrailTip"
+		b1.Position = Vector3.new(0, 1.85 * bs, -2.55 * bs)
+		b1.Parent = swordBone
+		table.insert(attachments, b0)
+		table.insert(attachments, b1)
+
+		local bladeTrail = Instance.new("Trail")
+		bladeTrail.Name = "PhantomBladeRibbon"
+		bladeTrail.Attachment0 = b0
+		bladeTrail.Attachment1 = b1
+		bladeTrail.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 235, 210)),
+			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 72, 48)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 35, 190)),
+		})
+		bladeTrail.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.02),
+			NumberSequenceKeypoint.new(0.55, 0.38),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		bladeTrail.Lifetime = 0.28
+		bladeTrail.MinLength = 0.05
+		bladeTrail.LightEmission = 1
+		bladeTrail.Enabled = false
+		bladeTrail.Parent = rig.body
 		rig.phantomBladeTrail = bladeTrail
 	end
 
@@ -949,6 +1054,7 @@ local function attachEnemy(inst: Instance)
 		end
 		local kindAttr = inst:GetAttribute("Kind")
 		local weaponAttr = inst:GetAttribute("Weapon")
+		local scaleAttr = inst:GetAttribute("BoneScale")
 		local rig: Rig = {
 			model = inst,
 			body = body,
@@ -956,6 +1062,12 @@ local function attachEnemy(inst: Instance)
 			weapon = if type(weaponAttr) == "string" then weaponAttr else "sword",
 			joints = {},
 			seenMotors = {},
+			bones = {},
+			seenBones = {},
+			boneScale = if type(scaleAttr) == "number" and scaleAttr > 0 then scaleAttr else 1,
+			currentBonePose = GothicSentinelAnim.neutral(),
+			boneIdleTime = math.random() * 2,
+			boneWalkTime = math.random(),
 			connections = {},
 			lastPos = body.Position,
 			walkPhase = math.random() * math.pi * 2,
@@ -999,10 +1111,23 @@ local function attachEnemy(inst: Instance)
 		for _, child in ipairs(body:GetChildren()) do
 			registerMotor(inst, body, rig, child)
 		end
+		for _, desc in ipairs(inst:GetDescendants()) do
+			if desc:IsA("Bone") then
+				registerBone(rig, desc)
+			end
+		end
 		table.insert(
 			rig.connections,
 			body.ChildAdded:Connect(function(child)
 				registerMotor(inst, body, rig, child)
+			end)
+		)
+		table.insert(
+			rig.connections,
+			inst.DescendantAdded:Connect(function(desc)
+				if desc:IsA("Bone") then
+					registerBone(rig, desc)
+				end
 			end)
 		)
 		table.insert(
@@ -1086,9 +1211,23 @@ local function spawnPhantomStepGhost(model: Model, tint: Color3)
 	ghost.Name = "PhantomStepGhost"
 	for _, desc in ipairs(model:GetDescendants()) do
 		if desc:IsA("BasePart") and desc.Transparency < 0.95 then
-			local copy = Instance.new("Part")
-			if desc:IsA("Part") then
-				copy.Shape = desc.Shape
+			local copy: BasePart
+			if desc:IsA("MeshPart") then
+				local clonedMesh = desc:Clone()
+				for _, ch in ipairs(clonedMesh:GetChildren()) do
+					if not ch:IsA("Bone") then
+						ch:Destroy()
+					end
+				end
+				clonedMesh.TextureID = ""
+				copy = clonedMesh
+			else
+				local p = Instance.new("Part")
+				if desc:IsA("Part") then
+					p.Shape = desc.Shape
+				end
+				p.Size = desc.Size
+				copy = p
 			end
 			copy.Anchored = true
 			copy.CanCollide = false
@@ -1098,7 +1237,6 @@ local function spawnPhantomStepGhost(model: Model, tint: Color3)
 			copy.Material = Enum.Material.Neon
 			copy.Color = tint
 			copy.Transparency = 0.42
-			copy.Size = desc.Size
 			copy.CFrame = desc.CFrame
 			copy.Parent = ghost
 			TweenService
@@ -1286,6 +1424,7 @@ local function spawnDeathCollapse(modelName: string, cframe: CFrame)
 	clone.Parent = getCorpseFolder()
 
 	local joints = collectJoints(clone, body)
+	local bones = collectBones(clone)
 	local parts: { { part: BasePart, baseTransparency: number } } = {}
 	for _, desc in ipairs(clone:GetDescendants()) do
 		if desc:IsA("BasePart") then
@@ -1294,15 +1433,22 @@ local function spawnDeathCollapse(modelName: string, cframe: CFrame)
 				desc.Material = Enum.Material.SmoothPlastic
 				desc.Color = Color3.fromRGB(70, 35, 35)
 			end
+			local sa = desc:FindFirstChildWhichIsA("SurfaceAppearance")
+			if sa then
+				sa.Color = Color3.fromRGB(120, 100, 100)
+			end
 			table.insert(parts, { part = desc, baseTransparency = desc.Transparency })
 		end
 	end
 
+	local deathScaleAttr = clone:GetAttribute("BoneScale")
 	table.insert(deaths, {
 		model = clone,
 		body = body,
 		baseCFrame = cframe,
 		joints = joints,
+		bones = bones,
+		boneScale = if type(deathScaleAttr) == "number" and deathScaleAttr > 0 then deathScaleAttr else 1,
 		parts = parts,
 		startedAt = os.clock(),
 		duration = Config.ENEMY_DEATH_ANIM_SECONDS,
@@ -2003,7 +2149,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 		detachEnemy(model)
 		return
 	end
-	if #rig.joints == 0 then
+	if #rig.joints == 0 and #rig.bones == 0 then
 		return
 	end
 
@@ -2014,6 +2160,8 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	local targetFactor = math.clamp(instSpeed / 12, 0, 1)
 	rig.speedFactor += (targetFactor - rig.speedFactor) * math.clamp(dt * 10, 0, 1)
 	rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, 0.35)
+	rig.boneIdleTime += dt
+	rig.boneWalkTime += dt * Config.ENEMY_WALK_CYCLE_HZ * (32 / 30) * math.max(rig.speedFactor, 0.35)
 
 	local phase = model:GetAttribute("Phase")
 	local attackPose = model:GetAttribute("AttackPose")
@@ -2058,14 +2206,39 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	updateVoltaicArcs(rig, model, pos, phase, phaseProgress, clock)
 	updateStatusOverlays(rig, model, pos, isStunned, parryTelegraph, clock)
 
-	-- Instant snap during high-speed spin, Paso Fantasma dash, or initial ranged recoil punch
-	-- so fast kickback and dashes never blur out.
-	if phase == "spin" or phase == "phantomStep" or (fireElapsed >= 0 and fireElapsed < 0.09) then
-		rig.currentPose = targetPose
+	if #rig.bones > 0 then
+		local targetBonePose: GothicSentinelAnim.BonePose
+		if isStunned then
+			targetBonePose = GothicSentinelAnim.stunPose(clock)
+		elseif phase == "hitstun" then
+			local stunDur = if type(duration) == "number" and duration > 0 then duration else Config.ENEMY_HITSTUN_LIGHT
+			local stunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, 0.1), 0, 1)
+			targetBonePose = GothicSentinelAnim.hitstunPose(stunU)
+		elseif phase == "phantomStep" then
+			targetBonePose = GothicSentinelAnim.phantomStepPose(phaseProgress)
+		elseif strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
+			targetBonePose = GothicSentinelAnim.strikePose(strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS)
+		elseif phase == "windup" then
+			targetBonePose = GothicSentinelAnim.windupPose(phaseProgress)
+		else
+			targetBonePose = GothicSentinelAnim.locomotionPose(rig.boneIdleTime, rig.boneWalkTime, rig.speedFactor)
+		end
+		if phase == "phantomStep" or (strikeElapsed >= 0 and strikeElapsed < 0.08) then
+			rig.currentBonePose = targetBonePose
+		else
+			rig.currentBonePose = GothicSentinelAnim.blend(rig.currentBonePose, targetBonePose, blendRate)
+		end
+		applyBonePose(rig.bones, rig.currentBonePose, rig.boneScale)
 	else
-		rig.currentPose = EnemyAnim.blend(rig.currentPose, targetPose, blendRate)
+		-- Instant snap during high-speed spin, Paso Fantasma dash, or initial ranged recoil punch
+		-- so fast kickback and dashes never blur out.
+		if phase == "spin" or phase == "phantomStep" or (fireElapsed >= 0 and fireElapsed < 0.09) then
+			rig.currentPose = targetPose
+		else
+			rig.currentPose = EnemyAnim.blend(rig.currentPose, targetPose, blendRate)
+		end
+		applyPose(rig.joints, rig.currentPose)
 	end
-	applyPose(rig.joints, rig.currentPose)
 
 	updatePhantomTrails(rig, model, phase, strikeElapsed, parryTelegraph, clock)
 end
@@ -2189,9 +2362,18 @@ local function stepDeaths(clock: number)
 			d.model:Destroy()
 			table.remove(deaths, i)
 		else
-			local rootDelta, limbs, fadeAlpha = EnemyAnim.deathPose(u)
-			d.body.CFrame = d.baseCFrame * rootDelta
-			applyPose(d.joints, limbs)
+			local fadeAlpha: number
+			if #d.bones > 0 then
+				local bonePose, boneFade = GothicSentinelAnim.deathPose(u)
+				d.body.CFrame = d.baseCFrame
+				applyBonePose(d.bones, bonePose, d.boneScale)
+				fadeAlpha = boneFade
+			else
+				local rootDelta, limbs, motorFade = EnemyAnim.deathPose(u)
+				d.body.CFrame = d.baseCFrame * rootDelta
+				applyPose(d.joints, limbs)
+				fadeAlpha = motorFade
+			end
 			if fadeAlpha > 0 then
 				for _, entry in ipairs(d.parts) do
 					entry.part.Transparency = entry.baseTransparency + (1 - entry.baseTransparency) * fadeAlpha

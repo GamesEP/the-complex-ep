@@ -1,0 +1,394 @@
+--!strict
+--[[
+	Pure keyframe sampler for the skinned single-mesh Gothic melee rigs (`EnemyMelee`,
+	`EnemyMeleeMace`, `EnemyMeleeDual`, `EnemyMeleeAxe`), selected by the model's `SkinnedRig`
+	attribute.
+
+	Clip data under `gothic/` is generated from the .blend files by
+	`blender/animations/export_gothic_clips.py` — every key is the bone's own delta in Roblox mesh
+	axes about its head, which `EnemyAnimator.applyBonePose` maps into `Bone.Transform`. A profile
+	below only says which slice of which clip plays in which enemy phase. See docs/combat.md.
+]]
+
+local GothicRig = {}
+
+export type BonePose = { [string]: CFrame }
+
+type Clip = {
+	duration: number,
+	times: { number },
+	poses: { BonePose },
+}
+
+-- A slice of a clip in authored frames (0-based, 30 FPS), played by phase progress or by clock.
+export type Slice = {
+	clip: string,
+	from: number?,
+	to: number?,
+	loop: boolean?,
+	rate: number?,
+	snap: boolean?,
+}
+
+export type Profile = {
+	id: string,
+	bones: { string },
+	clips: { [string]: Clip },
+	idle: string,
+	walk: string,
+	attack: string,
+	-- Frame where the generic windup hands over to the strike tail of `attack`.
+	impact: number,
+	hitstun: string,
+	death: string,
+	-- Phase-driven poses, keyed by the server `Phase` attribute.
+	specials: { [string]: Slice },
+	-- Strike tails that replace `attack` after a special windup (the slam, the throw).
+	strikes: { [string]: Slice },
+	-- Locomotion phases that run the walk cycle faster (the axe enemy sprinting to its axe).
+	sprints: { [string]: number },
+	-- A weapon bone parked out of sight while a model attribute is true (the thrown axe). The
+	-- weapon is part of the one skinned mesh, so it cannot be hidden by transparency alone.
+	stow: { attribute: string, bone: string }?,
+}
+
+export type State = {
+	phase: string?,
+	phaseProgress: number,
+	isStunned: boolean,
+	hitstunU: number?,
+	strikeU: number?,
+	lastWindupPhase: string?,
+	clock: number,
+	idleTime: number,
+	walkCycles: number,
+	speedFactor: number,
+}
+
+local FPS = 30
+
+local function clamp01(x: number): number
+	return math.clamp(x, 0, 1)
+end
+
+local function bake(data: any): ({ string }, { [string]: Clip })
+	local bones: { string } = data.bones
+	local clips: { [string]: Clip } = {}
+	for name, raw in pairs(data.clips) do
+		local times: { number } = {}
+		local poses: { BonePose } = {}
+		for _, key in ipairs(raw.keys) do
+			local pose: BonePose = {}
+			for _, bone in ipairs(bones) do
+				local v = key[bone]
+				if v then
+					pose[bone] = CFrame.new(v[5] or 0, v[6] or 0, v[7] or 0, v[1], v[2], v[3], v[4])
+				else
+					pose[bone] = CFrame.identity
+				end
+			end
+			table.insert(times, key.f / FPS)
+			table.insert(poses, pose)
+		end
+		clips[name] = { duration = math.max(raw.frames / FPS, 1 / FPS), times = times, poses = poses }
+	end
+	return bones, clips
+end
+
+local function makeProfile(id: string, data: any, spec: any): Profile
+	local bones, clips = bake(data)
+	for _, field in ipairs({ "idle", "walk", "attack", "hitstun", "death" }) do
+		assert(clips[spec[field]], `{id}: missing clip {spec[field]}`)
+	end
+	return {
+		id = id,
+		bones = bones,
+		clips = clips,
+		idle = spec.idle,
+		walk = spec.walk,
+		attack = spec.attack,
+		impact = spec.impact,
+		hitstun = spec.hitstun,
+		death = spec.death,
+		specials = spec.specials or {},
+		strikes = spec.strikes or {},
+		sprints = spec.sprints or {},
+		stow = spec.stow,
+	}
+end
+
+local PROFILES: { [string]: Profile } = {
+	GothicSentinel = makeProfile("GothicSentinel", require(script.Parent.gothic.SentinelClips), {
+		idle = "Idle_Detailed",
+		walk = "Walk_Detailed",
+		attack = "Attack_Combo",
+		impact = 9,
+		hitstun = "Hitstun",
+		death = "Death_Detailed",
+		-- Paso Fantasma: the crouched dash streak, frames 6..16.
+		specials = { phantomStep = { clip = "PhantomStep", from = 6, to = 16, snap = true } },
+	}),
+	GothicMace = makeProfile("GothicMace", require(script.Parent.gothic.MaceClips), {
+		idle = "Idle_Mace",
+		walk = "Walk_Mace",
+		attack = "Attack_Smash",
+		impact = 13,
+		hitstun = "Hitstun",
+		death = "Death_Mace",
+		-- Overhead hoist to the peak at frame 17, then the floor slam plays on `slamImpact`.
+		specials = { slamWindup = { clip = "Slam_Windup", from = 0, to = 17 } },
+		strikes = { slamWindup = { clip = "Slam_Windup", from = 17, to = 44 } },
+	}),
+	GothicDual = makeProfile("GothicDual", require(script.Parent.gothic.DualClips), {
+		idle = "Idle_Dual",
+		walk = "Walk_Dual",
+		attack = "Attack_CrossSlash",
+		impact = 9,
+		hitstun = "Hitstun",
+		death = "Death_Dual",
+		-- One authored revolution per 24 frames; 1.9x matches the old rig's whirl speed.
+		specials = { spin = { clip = "Tornado_Spin", loop = true, rate = 1.9, snap = true } },
+	}),
+	GothicAxe = makeProfile("GothicAxe", require(script.Parent.gothic.AxeClips), {
+		idle = "Idle_Axe",
+		walk = "Walk_Axe",
+		attack = "Attack_Cleave",
+		impact = 12,
+		hitstun = "Hitstun",
+		death = "Death_Axe",
+		-- Javelin coil to frame 15, then the release whip plays on the throw's `strike`.
+		specials = { axeThrowWindup = { clip = "Axe_Throw", from = 0, to = 15 } },
+		strikes = { axeThrowWindup = { clip = "Axe_Throw", from = 15, to = 38 } },
+		sprints = { axeRetrieve = 1.6 },
+		stow = { attribute = "AxeThrown", bone = "Axe" },
+	}),
+}
+
+-- Every phase that winds up into a strike, so the animator can remember which one came last.
+GothicRig.WINDUP_PHASES = { windup = true, slamWindup = true, axeThrowWindup = true }
+
+function GothicRig.profile(id: any): Profile?
+	if type(id) ~= "string" then
+		return nil
+	end
+	return PROFILES[id]
+end
+
+function GothicRig.neutral(profile: Profile): BonePose
+	local pose: BonePose = {}
+	for _, bone in ipairs(profile.bones) do
+		pose[bone] = CFrame.identity
+	end
+	return pose
+end
+
+function GothicRig.blend(profile: Profile, a: BonePose, b: BonePose, alpha: number): BonePose
+	local t = clamp01(alpha)
+	local out: BonePose = {}
+	for _, bone in ipairs(profile.bones) do
+		out[bone] = (a[bone] or CFrame.identity):Lerp(b[bone] or CFrame.identity, t)
+	end
+	return out
+end
+
+function GothicRig.sampleClip(profile: Profile, clipName: string, timeSeconds: number, looped: boolean?): BonePose
+	local clip = profile.clips[clipName]
+	if not clip then
+		return GothicRig.neutral(profile)
+	end
+	local t = if looped then timeSeconds % clip.duration else math.clamp(timeSeconds, 0, clip.duration)
+	local times = clip.times
+	local n = #times
+	if t <= times[1] then
+		return clip.poses[1]
+	elseif t >= times[n] then
+		return clip.poses[n]
+	end
+	for i = 1, n - 1 do
+		if t <= times[i + 1] then
+			local span = times[i + 1] - times[i]
+			local alpha = if span > 1e-5 then (t - times[i]) / span else 1
+			return GothicRig.blend(profile, clip.poses[i], clip.poses[i + 1], alpha)
+		end
+	end
+	return clip.poses[n]
+end
+
+local function sampleSlice(profile: Profile, slice: Slice, progress: number, clock: number): BonePose
+	if slice.loop then
+		return GothicRig.sampleClip(profile, slice.clip, clock * (slice.rate or 1), true)
+	end
+	local from = (slice.from or 0) / FPS
+	local to = if slice.to then slice.to / FPS else profile.clips[slice.clip].duration
+	return GothicRig.sampleClip(profile, slice.clip, from + clamp01(progress) * (to - from), false)
+end
+
+local function locomotion(profile: Profile, state: State, walkRate: number): BonePose
+	local walkDur = profile.clips[profile.walk].duration
+	local walkT = state.walkCycles * walkRate * walkDur
+	local s = clamp01(state.speedFactor)
+	if walkRate > 1 or s >= 0.98 then
+		return GothicRig.sampleClip(profile, profile.walk, walkT, true)
+	end
+	local idle = GothicRig.sampleClip(profile, profile.idle, state.idleTime, true)
+	if s <= 0.02 then
+		return idle
+	end
+	return GothicRig.blend(profile, idle, GothicRig.sampleClip(profile, profile.walk, walkT, true), s)
+end
+
+-- Dazed sway while hard-stunned (parry, Tank war cry, Support shockwave): the hitstun recoil
+-- held at frame 4 with the torso and head wobbling on top.
+local function stunPose(profile: Profile, clock: number): BonePose
+	local sway = math.sin(clock * 5.2)
+	local wobble = math.cos(clock * 7.4)
+	local base = table.clone(GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false))
+	local function lean(bone: string, pitch: number, yaw: number, roll: number)
+		if base[bone] then
+			base[bone] = CFrame.Angles(math.rad(-pitch), math.rad(yaw), math.rad(roll)) * base[bone]
+		end
+	end
+	lean("Spine", 6 + wobble * 4, sway * 10, sway * 6)
+	lean("Chest", 5 - wobble * 3, sway * 8, sway * 5)
+	lean("Head", 10 + wobble * 6, -sway * 16, sway * 10)
+	return base
+end
+
+-- Returns the target pose for this frame and whether it should snap rather than blend in (fast
+-- dashes and the spin, which would otherwise smear across the blend).
+function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boolean)
+	local phase = state.phase or ""
+	if state.isStunned then
+		return stunPose(profile, state.clock), false
+	elseif phase == "hitstun" and state.hitstunU then
+		local dur = profile.clips[profile.hitstun].duration
+		return GothicRig.sampleClip(profile, profile.hitstun, clamp01(state.hitstunU) * dur, false), false
+	end
+
+	local special = profile.specials[phase]
+	if special then
+		return sampleSlice(profile, special, state.phaseProgress, state.clock), special.snap == true
+	end
+
+	local strikeU = state.strikeU
+	if strikeU and strikeU >= 0 and strikeU < 1 then
+		local tail = state.lastWindupPhase and profile.strikes[state.lastWindupPhase]
+		if tail then
+			return sampleSlice(profile, tail, strikeU, state.clock), strikeU < 0.24
+		end
+		return sampleSlice(profile, { clip = profile.attack, from = profile.impact }, strikeU, state.clock),
+			strikeU < 0.24
+	end
+
+	if phase == "windup" then
+		return sampleSlice(profile, { clip = profile.attack, from = 0, to = profile.impact }, state.phaseProgress, state.clock),
+			false
+	end
+
+	return locomotion(profile, state, profile.sprints[phase] or 1), false
+end
+
+-- Where a stowed weapon bone is parked, in mesh axes: far enough under the arena floor that
+-- the isometric camera can never see it, while every vertex stays rigidly on that one bone.
+GothicRig.STOW_OFFSET = CFrame.new(0, -400, 0)
+
+-- Death collapse (`progress` in [0, 1]): returns `(bonePose, fadeAlpha)`; the clip finishes at
+-- 78% so the body lies still before it fades.
+function GothicRig.deathPose(profile: Profile, progress: number): (BonePose, number)
+	local u = clamp01(progress)
+	local dur = profile.clips[profile.death].duration
+	local pose = GothicRig.sampleClip(profile, profile.death, math.min(u / 0.78, 1) * dur, false)
+	local fadeAlpha = if u <= 0.68 then 0 elseif u >= 1 then 1 else clamp01((u - 0.68) / 0.32)
+	return pose, fadeAlpha
+end
+
+--=============================================================================
+-- Self test
+--=============================================================================
+
+local function angleBetween(a: CFrame, b: CFrame): number
+	local _, angle = a:ToObjectSpace(b):ToAxisAngle()
+	return math.abs(angle)
+end
+
+function GothicRig.selfTest()
+	local function state(overrides: { [string]: any }): State
+		local s: State = {
+			phase = "chase",
+			phaseProgress = 0,
+			isStunned = false,
+			hitstunU = nil,
+			strikeU = nil,
+			lastWindupPhase = nil,
+			clock = 0.4,
+			idleTime = 0.4,
+			walkCycles = 0.25,
+			speedFactor = 1,
+		}
+		for k, v in pairs(overrides) do
+			(s :: any)[k] = v
+		end
+		return s
+	end
+
+	for id, profile in pairs(PROFILES) do
+		-- Every clip populates every bone at any time.
+		for clipName in pairs(profile.clips) do
+			local pose = GothicRig.sampleClip(profile, clipName, 0.37, false)
+			for _, bone in ipairs(profile.bones) do
+				assert(pose[bone] ~= nil, `{id}.{clipName} must populate {bone}`)
+			end
+		end
+
+		-- The walk cycle swings the legs apart and differs half a cycle later.
+		local walkA = GothicRig.resolvePose(profile, state({ walkCycles = 0.25 }))
+		local walkB = GothicRig.resolvePose(profile, state({ walkCycles = 0.75 }))
+		assert(angleBetween(walkA.Thigh_L, walkB.Thigh_L) > math.rad(10), `{id}: walk cycle must swing the thighs`)
+
+		-- The windup ends where the strike begins, so the handover never pops.
+		local w1 = GothicRig.resolvePose(profile, state({ phase = "windup", phaseProgress = 1 }))
+		local s0 = GothicRig.resolvePose(profile, state({ phase = "recover", strikeU = 0 }))
+		local w0 = GothicRig.resolvePose(profile, state({ phase = "windup", phaseProgress = 0 }))
+		assert(angleBetween(w1.UpperArm_R, s0.UpperArm_R) < math.rad(2), `{id}: windup must hand over to strike`)
+		assert(angleBetween(w0.UpperArm_R, w1.UpperArm_R) > math.rad(15), `{id}: windup must raise the weapon arm`)
+
+		-- Death drops the body and fades only once it has fallen.
+		local _, fadeMid = GothicRig.deathPose(profile, 0.3)
+		local dEnd, fadeEnd = GothicRig.deathPose(profile, 1)
+		assert(dEnd.Root.Position.Y < -0.8, `{id}: death must collapse to the floor`)
+		assert(fadeMid == 0 and fadeEnd == 1, `{id}: death fades only after collapsing`)
+
+		-- Stun differs from the plain hitstun hold.
+		local st = GothicRig.resolvePose(profile, state({ isStunned = true, clock = 1.1 }))
+		assert(angleBetween(st.Head, GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false).Head) > 1e-3, `{id}: stun sways`)
+	end
+
+	-- Each weapon's signature special is wired to its server phase.
+	assert(PROFILES.GothicSentinel.specials.phantomStep, "sentinel: Paso Fantasma pose")
+	assert(PROFILES.GothicMace.specials.slamWindup and PROFILES.GothicMace.strikes.slamWindup, "mace: slam")
+	assert(PROFILES.GothicDual.specials.spin, "dual: spin")
+	assert(PROFILES.GothicAxe.specials.axeThrowWindup and PROFILES.GothicAxe.strikes.axeThrowWindup, "axe: throw")
+
+	-- The dual spin really turns the whole body around the vertical axis.
+	local dual = PROFILES.GothicDual
+	local spinA = GothicRig.resolvePose(dual, state({ phase = "spin", clock = 0 }))
+	local spinB = GothicRig.resolvePose(dual, state({ phase = "spin", clock = 0.1 }))
+	local _, yawA = spinA.Root:ToEulerAnglesYXZ()
+	local _, yawB = spinB.Root:ToEulerAnglesYXZ()
+	assert(math.abs(yawA - yawB) > math.rad(30), "dual spin must rotate the root quickly")
+
+	-- After the slam windup, the strike plays the slam, not the plain smash.
+	local mace = PROFILES.GothicMace
+	local slam = GothicRig.resolvePose(mace, state({ phase = "recover", strikeU = 0.5, lastWindupPhase = "slamWindup" }))
+	local smash = GothicRig.resolvePose(mace, state({ phase = "recover", strikeU = 0.5, lastWindupPhase = "windup" }))
+	assert(angleBetween(slam.UpperArm_R, smash.UpperArm_R) > math.rad(5), "mace slam strike differs from smash")
+
+	-- Only the axe rig stows its weapon, and only while the axe is thrown.
+	assert(PROFILES.GothicAxe.stow and PROFILES.GothicAxe.stow.bone == "Axe", "axe stows its axe bone")
+	assert(PROFILES.GothicMace.stow == nil, "mace keeps its weapon")
+
+	-- Unknown rigs resolve to nothing rather than a wrong skeleton.
+	assert(GothicRig.profile("Nope") == nil and GothicRig.profile(nil) == nil, "unknown rig ids return nil")
+end
+
+return GothicRig

@@ -20,7 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local EnemyAnim = require(Shared.features.enemies.EnemyAnim)
-local GothicSentinelAnim = require(Shared.features.enemies.GothicSentinelAnim)
+local GothicRig = require(Shared.features.enemies.GothicRig)
 
 local EnemyAnimator = {}
 
@@ -47,9 +47,14 @@ type Rig = {
 	bones: { BoneEntry },
 	seenBones: { [Bone]: boolean },
 	boneScale: number,
-	currentBonePose: GothicSentinelAnim.BonePose,
+	-- The skinned Gothic rig's clip profile, from the model's `SkinnedRig` attribute (nil for the
+	-- Motor6D rigs). See shared/features/enemies/GothicRig.
+	gothic: GothicRig.Profile?,
+	currentBonePose: GothicRig.BonePose,
 	boneIdleTime: number,
-	boneWalkTime: number,
+	boneWalkCycles: number,
+	-- The windup phase seen last, so a strike after a slam or throw windup plays that tail.
+	lastWindupPhase: string?,
 	connections: { RBXScriptConnection },
 	lastPos: Vector3,
 	walkPhase: number,
@@ -127,6 +132,7 @@ type DeathAnim = {
 	baseCFrame: CFrame,
 	joints: { JointEntry },
 	bones: { BoneEntry },
+	gothic: GothicRig.Profile?,
 	boneScale: number,
 	parts: { { part: BasePart, baseTransparency: number } },
 	startedAt: number,
@@ -348,7 +354,7 @@ local function registerBone(rig: Rig, inst: Instance)
 	})
 end
 
-local function applyBonePose(bones: { BoneEntry }, pose: GothicSentinelAnim.BonePose, boneScale: number)
+local function applyBonePose(bones: { BoneEntry }, pose: GothicRig.BonePose, boneScale: number)
 	for _, entry in ipairs(bones) do
 		local delta = pose[entry.name]
 		if delta and entry.bone.Parent then
@@ -1055,6 +1061,7 @@ local function attachEnemy(inst: Instance)
 		local kindAttr = inst:GetAttribute("Kind")
 		local weaponAttr = inst:GetAttribute("Weapon")
 		local scaleAttr = inst:GetAttribute("BoneScale")
+		local gothic = GothicRig.profile(inst:GetAttribute("SkinnedRig"))
 		local rig: Rig = {
 			model = inst,
 			body = body,
@@ -1065,9 +1072,11 @@ local function attachEnemy(inst: Instance)
 			bones = {},
 			seenBones = {},
 			boneScale = if type(scaleAttr) == "number" and scaleAttr > 0 then scaleAttr else 1,
-			currentBonePose = GothicSentinelAnim.neutral(),
+			gothic = gothic,
+			currentBonePose = if gothic then GothicRig.neutral(gothic) else {},
 			boneIdleTime = math.random() * 2,
-			boneWalkTime = math.random(),
+			boneWalkCycles = math.random(),
+			lastWindupPhase = nil,
 			connections = {},
 			lastPos = body.Position,
 			walkPhase = math.random() * math.pi * 2,
@@ -1442,12 +1451,14 @@ local function spawnDeathCollapse(modelName: string, cframe: CFrame)
 	end
 
 	local deathScaleAttr = clone:GetAttribute("BoneScale")
+	local deathGothic = GothicRig.profile(clone:GetAttribute("SkinnedRig"))
 	table.insert(deaths, {
 		model = clone,
 		body = body,
 		baseCFrame = cframe,
 		joints = joints,
 		bones = bones,
+		gothic = deathGothic,
 		boneScale = if type(deathScaleAttr) == "number" and deathScaleAttr > 0 then deathScaleAttr else 1,
 		parts = parts,
 		startedAt = os.clock(),
@@ -2161,7 +2172,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	rig.speedFactor += (targetFactor - rig.speedFactor) * math.clamp(dt * 10, 0, 1)
 	rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, 0.35)
 	rig.boneIdleTime += dt
-	rig.boneWalkTime += dt * Config.ENEMY_WALK_CYCLE_HZ * (32 / 30) * math.max(rig.speedFactor, 0.35)
+	rig.boneWalkCycles += dt * Config.ENEMY_WALK_CYCLE_HZ * math.max(rig.speedFactor, 0.35)
 
 	local phase = model:GetAttribute("Phase")
 	local attackPose = model:GetAttribute("AttackPose")
@@ -2206,29 +2217,39 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	updateVoltaicArcs(rig, model, pos, phase, phaseProgress, clock)
 	updateStatusOverlays(rig, model, pos, isStunned, parryTelegraph, clock)
 
-	if #rig.bones > 0 then
-		local targetBonePose: GothicSentinelAnim.BonePose
-		if isStunned then
-			targetBonePose = GothicSentinelAnim.stunPose(clock)
-		elseif phase == "hitstun" then
-			local stunDur = if type(duration) == "number" and duration > 0 then duration else Config.ENEMY_HITSTUN_LIGHT
-			local stunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, 0.1), 0, 1)
-			targetBonePose = GothicSentinelAnim.hitstunPose(stunU)
-		elseif phase == "phantomStep" then
-			targetBonePose = GothicSentinelAnim.phantomStepPose(phaseProgress)
-		elseif strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
-			targetBonePose = GothicSentinelAnim.strikePose(strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS)
-		elseif phase == "windup" then
-			targetBonePose = GothicSentinelAnim.windupPose(phaseProgress)
-		else
-			targetBonePose = GothicSentinelAnim.locomotionPose(rig.boneIdleTime, rig.boneWalkTime, rig.speedFactor)
-		end
-		if phase == "phantomStep" or (strikeElapsed >= 0 and strikeElapsed < 0.08) then
+	if type(phase) == "string" and GothicRig.WINDUP_PHASES[phase] then
+		rig.lastWindupPhase = phase
+	end
+
+	local gothic = rig.gothic
+	if gothic and #rig.bones > 0 then
+		local stunDur = if type(duration) == "number" and duration > 0 then duration else Config.ENEMY_HITSTUN_LIGHT
+		local targetBonePose, snap = GothicRig.resolvePose(gothic, {
+			phase = if type(phase) == "string" then phase else nil,
+			phaseProgress = phaseProgress,
+			isStunned = isStunned,
+			hitstunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, 0.1), 0, 1),
+			strikeU = if strikeElapsed >= 0 then strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS else nil,
+			lastWindupPhase = rig.lastWindupPhase,
+			clock = clock,
+			idleTime = rig.boneIdleTime,
+			walkCycles = rig.boneWalkCycles,
+			speedFactor = rig.speedFactor,
+		})
+		if snap then
 			rig.currentBonePose = targetBonePose
 		else
-			rig.currentBonePose = GothicSentinelAnim.blend(rig.currentBonePose, targetBonePose, blendRate)
+			rig.currentBonePose = GothicRig.blend(gothic, rig.currentBonePose, targetBonePose, blendRate)
 		end
 		applyBonePose(rig.bones, rig.currentBonePose, rig.boneScale)
+		local stow = gothic.stow
+		if stow and model:GetAttribute(stow.attribute) == true then
+			for _, entry in ipairs(rig.bones) do
+				if entry.name == stow.bone and entry.bone.Parent then
+					entry.bone.Transform = entry.restRotInv * GothicRig.STOW_OFFSET * entry.restRot
+				end
+			end
+		end
 	else
 		-- Instant snap during high-speed spin, Paso Fantasma dash, or initial ranged recoil punch
 		-- so fast kickback and dashes never blur out.
@@ -2363,8 +2384,8 @@ local function stepDeaths(clock: number)
 			table.remove(deaths, i)
 		else
 			local fadeAlpha: number
-			if #d.bones > 0 then
-				local bonePose, boneFade = GothicSentinelAnim.deathPose(u)
+			if d.gothic and #d.bones > 0 then
+				local bonePose, boneFade = GothicRig.deathPose(d.gothic, u)
 				d.body.CFrame = d.baseCFrame
 				applyBonePose(d.bones, bonePose, d.boneScale)
 				fadeAlpha = boneFade

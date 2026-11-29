@@ -22,6 +22,9 @@ local Remotes = require(Shared.core.Net.Remotes)
 local EnemyAnim = require(Shared.features.enemies.EnemyAnim)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 
+local Client = script:FindFirstAncestor("Client")
+local Vfx = require(Client.core.Vfx)
+
 local EnemyAnimator = {}
 
 type JointEntry = {
@@ -111,7 +114,7 @@ type ToxicPoolRig = {
 	radius: number,
 	anchor: Part,
 	swirls: { Part },
-	rimSegs: { Part },
+	rim: Vfx.Circle,
 	bubbles: { ToxicBubble },
 	emitter: ParticleEmitter,
 }
@@ -421,34 +424,18 @@ local function makeVfxPart(
 	return p
 end
 
--- Spawns a silky, hollow expanding 3D ring built from overlapping smooth tapered ellipsoids
--- (zero flat solid neon pancake cylinders).
+-- A smooth expanding floor ring (Vfx.ring). It used to be `segCount` ellipsoids, which read as a
+-- jagged polygon from the isometric camera; `segCount` is kept for callers.
 local function spawnSmoothShockRing(spec: SmoothShockRingSpec)
-	local count = spec.segCount or 14
-	local thick = spec.thickness or 0.58
 	local startR = math.max(spec.startRadius, 1.0)
-	local endR = math.max(spec.endRadius, startR + 1.0)
-	local startChord = (2 * math.pi * startR) / count * 1.42
-	local endChord = (2 * math.pi * endR) / count * 1.42
-	local base = Vector3.new(spec.origin.X, math.max(spec.origin.Y, 0.28), spec.origin.Z)
-
-	for i = 1, count do
-		local angle = (i / count) * math.pi * 2
-		local cosA, sinA = math.cos(angle), math.sin(angle)
-		local dir = Vector3.new(cosA, 0, sinA)
-		local tangent = Vector3.new(-sinA, 0, cosA)
-		local pStart = base + dir * startR
-		local pEnd = base + dir * endR
-		local seg = makeVfxPart("SmoothShockRim", spec.color, Enum.Material.Neon, nil, 0.14)
-		seg.Size = Vector3.new(thick, thick * 0.62, startChord)
-		seg.CFrame = CFrame.lookAt(pStart, pStart + tangent)
-		TweenService:Create(seg, TweenInfo.new(spec.duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = Vector3.new(thick * 0.45, thick * 0.36, endChord),
-			CFrame = CFrame.lookAt(pEnd, pEnd + tangent),
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(seg, spec.duration + 0.06)
-	end
+	Vfx.ring({
+		position = Vector3.new(spec.origin.X, math.max(spec.origin.Y, 0.28), spec.origin.Z),
+		from = startR,
+		to = math.max(spec.endRadius, startR + 1.0),
+		color = spec.color,
+		duration = spec.duration,
+		width = (spec.thickness or 0.58) * 1.3,
+	})
 end
 
 local function positionSegment(part: Part, p0: Vector3, p1: Vector3, thickness: number)
@@ -518,7 +505,7 @@ local function detachToxicPool(source: BasePart)
 	end
 	toxicPools[source] = nil
 	destroyPartList(pool.swirls)
-	destroyPartList(pool.rimSegs)
+	pool.rim:destroy()
 	for _, b in ipairs(pool.bubbles) do
 		if b.part.Parent then
 			b.part:Destroy()
@@ -576,12 +563,10 @@ local function attachToxicPool(source: BasePart)
 		table.insert(swirls, p)
 	end
 
-	-- Bubbling outer edge slime ring segments undulating around the puddle perimeter.
-	local rimSegs: { Part } = {}
-	for i = 1, 10 do
-		local p = makeVfxPart(`ToxicRim_{i}`, Color3.fromRGB(130, 255, 55), Enum.Material.Neon, nil, 1)
-		table.insert(rimSegs, p)
-	end
+	-- The puddle's edge: one smooth ring (it was 10 segments chasing round, which read as a
+	-- jagged decagon from the isometric camera).
+	local rim = Vfx.circle(Color3.fromRGB(130, 255, 55), true)
+	rim:set(center, radius, 0.7, 1)
 
 	-- Rising & popping translucent toxic acid bubbles across the puddle.
 	local bubbles: { ToxicBubble } = {}
@@ -604,7 +589,7 @@ local function attachToxicPool(source: BasePart)
 		radius = radius,
 		anchor = anchor,
 		swirls = swirls,
-		rimSegs = rimSegs,
+		rim = rim,
 		bubbles = bubbles,
 		emitter = emitter,
 	}
@@ -612,25 +597,21 @@ end
 
 local function spawnToxicSplash(origin: Vector3, radius: number)
 	local base = Vector3.new(origin.X, 0.35, origin.Z)
-	-- Expanding hollow toxic splash rim (12 smooth arc segments).
-	local segCount = 12
-	local arcLen = (2 * math.pi * radius) / segCount * 1.34
-	for i = 1, segCount do
-		local angle = (i / segCount) * math.pi * 2
-		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
-		local seg = makeVfxPart("ToxicSplashRim", Color3.fromRGB(165, 255, 65), Enum.Material.Neon, nil, 0.15)
-		local startPos = base + dir * 1.5
-		local endPos = base + dir * (radius * 1.02)
-		seg.Size = Vector3.new(0.72, 0.34, 1.45)
-		seg.CFrame = CFrame.lookAt(startPos, startPos + tangent)
-		TweenService:Create(seg, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = Vector3.new(0.42, 0.14, arcLen),
-			CFrame = CFrame.lookAt(endPos, endPos + tangent),
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(seg, 0.38)
-	end
+	-- Expanding toxic splash rim, and a green flash on the floor where the shell landed.
+	Vfx.ring({ position = base, from = 1.5, to = radius * 1.02, color = Color3.fromRGB(165, 255, 65), duration = 0.34, width = 0.85 })
+	Vfx.flash({ position = base + Vector3.new(0, 1, 0), color = Color3.fromRGB(150, 255, 70), range = radius * 2, brightness = 3, duration = 0.35 })
+	Vfx.burst({
+		position = base + Vector3.new(0, 0.5, 0),
+		color = Color3.fromRGB(210, 255, 120),
+		fadeTo = Color3.fromRGB(70, 160, 30),
+		count = 16,
+		texture = "glow",
+		speed = NumberRange.new(8, 16),
+		lifetime = NumberRange.new(0.3, 0.55),
+		size = 0.9,
+		spread = 70,
+		gravity = 30,
+	})
 
 	-- 10 flying neon-green acid droplets arcing upward and splashing back into the pool.
 	local t = os.clock()
@@ -741,26 +722,18 @@ local function spawnExplosion(origin: Vector3, blastRadius: number, accentColor:
 		Debris:AddItem(smoke, dur + 0.08)
 	end
 
-	-- 4. Hollow smooth segmented ground shockwave ring racing across the floor to blastRadius.
-	local segCount = 14
-	local segWidth = (2 * math.pi * blastRadius) / segCount * 1.38
-	for i = 1, segCount do
-		local angle = (i / segCount) * math.pi * 2
-		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
-		local startPos = floorBase + dir * 1.4
-		local endPos = floorBase + dir * blastRadius
-		local rim = makeVfxPart("ExploderShockRim", Color3.fromRGB(255, 195, 72), Enum.Material.Neon, nil, 0.1)
-		rim.Size = Vector3.new(0.85, 0.48, 1.55)
-		rim.CFrame = CFrame.lookAt(startPos, startPos + tangent)
-		TweenService:Create(rim, TweenInfo.new(0.34, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = Vector3.new(0.48, 0.16, segWidth),
-			CFrame = CFrame.lookAt(endPos, endPos + tangent),
-			Color = Color3.fromRGB(255, 72, 28),
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(rim, 0.4)
-	end
+	-- 4. Ground shockwave racing across the floor to blastRadius: a hot outer ring and a
+	-- white-gold inner one just behind it.
+	Vfx.ring({ position = floorBase, from = 1.4, to = blastRadius, color = Color3.fromRGB(255, 130, 45), duration = 0.38, width = 1.1 })
+	Vfx.ring({
+		position = floorBase + Vector3.new(0, 0.05, 0),
+		from = 1,
+		to = blastRadius * 0.7,
+		color = Color3.fromRGB(255, 225, 150),
+		duration = 0.28,
+		width = 0.7,
+		halo = false,
+	})
 
 	-- 5. 12 incandescent flying shrapnel / spark streaks launched in 3D ballistic arcs.
 	for i = 1, 12 do
@@ -1285,6 +1258,22 @@ local function spawnSlamShockwave(origin: Vector3, radius: number)
 		segCount = 12,
 	})
 
+	-- The floor lit by the impact, and grit kicked up off it.
+	Vfx.flash({ position = floorPos + Vector3.new(0, 1.5, 0), color = Color3.fromRGB(255, 150, 60), range = radius * 2, brightness = 4, duration = 0.35 })
+	Vfx.burst({
+		position = floorPos + Vector3.new(0, 0.4, 0),
+		color = Color3.fromRGB(170, 160, 150),
+		fadeTo = Color3.fromRGB(70, 66, 64),
+		count = 14,
+		texture = "smoke",
+		speed = NumberRange.new(radius * 1.2, radius * 2),
+		lifetime = NumberRange.new(0.45, 0.8),
+		size = 2.2,
+		spread = 85,
+		drag = 5,
+		emission = 0,
+	})
+
 	local dome =
 		makeVfxPart("MaceSlamDome", Color3.fromRGB(255, 165, 60), Enum.Material.ForceField, Enum.PartType.Ball, 0.22)
 	dome.Size = Vector3.one * 3.0
@@ -1347,6 +1336,20 @@ local function spawnBeamBlast(origin: Vector3, direction: Vector3, length: numbe
 	end
 	local unit = flat.Unit
 	local mid = origin + unit * (length * 0.5)
+	-- Muzzle discharge: the barrel throws sparks forward and lights the Cazador and the floor.
+	Vfx.flash({ position = origin, color = Color3.fromRGB(110, 230, 255), range = 22, brightness = 5, duration = 0.4 })
+	Vfx.burst({
+		position = origin,
+		color = Color3.fromRGB(235, 252, 255),
+		fadeTo = Color3.fromRGB(55, 200, 255),
+		count = 20,
+		speed = NumberRange.new(14, 28),
+		lifetime = NumberRange.new(0.2, 0.4),
+		size = 0.5,
+		spread = 30,
+		drag = 4,
+		direction = unit,
+	})
 	-- Roblox Cylinders extend along local +X; rotating +90 deg around Y aligns +X with forward (-Z).
 	local cylOrient = CFrame.lookAt(mid, mid + unit) * BEAM_CYL_ROT
 
@@ -1600,7 +1603,12 @@ local function updateBeamTelegraph(
 	local unit = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
 	local rangeAttr = model:GetAttribute("BeamRange")
 	local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else 65
-	local origin = Vector3.new(pos.X, 2.4, pos.Z)
+	local baseOrigin = Vector3.new(pos.X, 2.4, pos.Z)
+	-- The guide runs from the barrel at the brace the charge holds, and the orb gathers on it; the
+	-- server aims the body down `BeamDir` throughout, so the body's frame carries the muzzle there.
+	local muzzle = GothicRig.muzzleWorld(rig.gothic, rig.body.CFrame, true)
+	local origin = muzzle or baseOrigin
+	range = math.max(range - (origin - baseOrigin):Dot(unit), 0)
 	local locked = model:GetAttribute("BeamLocked") == true
 
 	local mid = origin + unit * (range * 0.5)
@@ -1612,7 +1620,7 @@ local function updateBeamTelegraph(
 
 	local sz = 0.68 + phaseProgress * 1.45 + 0.2 * math.sin(clock * 28)
 	orb.Size = Vector3.one * sz
-	orb.Position = origin + unit * 3.8
+	orb.Position = if muzzle then muzzle + unit * (sz * 0.35) else origin + unit * 3.8
 	orb.Color = if locked then Color3.fromRGB(255, 120, 120) else Color3.fromRGB(160, 245, 255)
 	orb.Transparency = 0.2
 end
@@ -2283,9 +2291,7 @@ local function stepToxicPools(clock: number)
 			for _, p in ipairs(pool.swirls) do
 				p.Transparency = 1
 			end
-			for _, p in ipairs(pool.rimSegs) do
-				p.Transparency = 1
-			end
+			pool.rim:set(Vector3.new(center.X, 0.22, center.Z), radius, 0.7, 1)
 			for _, b in ipairs(pool.bubbles) do
 				b.part.Transparency = 1
 			end
@@ -2307,19 +2313,14 @@ local function stepToxicPools(clock: number)
 			end
 		end
 
-		-- Undulating smooth toxic edge rim around the puddle perimeter.
-		local rimLen = (2 * math.pi * radius) / #pool.rimSegs * 1.24
-		for i, p in ipairs(pool.rimSegs) do
-			if p.Parent then
-				local a = clock * 0.55 + (i / #pool.rimSegs) * math.pi * 2
-				local wobble = radius * (0.96 + 0.04 * math.sin(clock * 5.2 + i * 1.4))
-				local pt = Vector3.new(center.X + math.cos(a) * wobble, 0.22, center.Z + math.sin(a) * wobble)
-				local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-				p.Size = Vector3.new(0.62, 0.16, rimLen)
-				p.CFrame = CFrame.lookAt(pt, pt + tangent)
-				p.Transparency = 0.35 + 0.65 * fade
-			end
-		end
+		-- The edge breathes: a slow pulse in radius and width as the acid churns.
+		local breathe = math.sin(clock * 3.1)
+		pool.rim:set(
+			Vector3.new(center.X, 0.22, center.Z),
+			radius * (0.97 + 0.025 * breathe),
+			0.6 + 0.12 * breathe,
+			0.3 + 0.7 * fade
+		)
 
 		-- Rising, swelling, and popping acid bubbles across the puddle.
 		for _, b in ipairs(pool.bubbles) do

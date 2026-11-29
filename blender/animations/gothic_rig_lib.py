@@ -454,6 +454,33 @@ def _set_bone(pb, bname: str, val, up_bones: set, scale_factor: float) -> bool:
     return wrote_loc
 
 
+def carry_clearance(action_defs: list, base: dict, offsets: dict, carry_actions: set) -> list:
+    """Adds `offsets` ({bone: (pitch, yaw, roll)} in authoring degrees) to every key of the
+    `carry_actions` and to every key that *is* the `base` guard pose in any other action, so an
+    attack still starts and ends where the idle stands. Returns new tables; `base` is untouched.
+
+    The carried weapon hung inside the thigh in the idle, walk and hitstun clips (measured with
+    probe_weapon_clearance.py); opening the weapon arm keeps it clear without re-authoring every
+    key. See docs/combat.md, "Weapon clearance"."""
+
+    def shifted(pose: dict) -> dict:
+        out = dict(pose)
+        for bone, (dp, dy, dr) in offsets.items():
+            val = out.get(bone, (0, 0, 0))
+            if isinstance(val[0], (tuple, list)):
+                (p, y, r), loc = val
+                out[bone] = ((p + dp, y + dy, r + dr), loc)
+            else:
+                p, y, r = val
+                out[bone] = (p + dp, y + dy, r + dr)
+        return out
+
+    return [
+        (name, [(f, shifted(pose) if name in carry_actions or pose is base else pose) for f, pose in keys])
+        for name, keys in action_defs
+    ]
+
+
 def apply_pose(arm_obj, pose: dict, up_bones: set, scale_factor: float = 1.0):
     """Poses the armature from an authoring-table pose (no keys), resetting every other bone."""
     if arm_obj.animation_data:

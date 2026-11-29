@@ -22,6 +22,7 @@ from gothic_rig_lib import (
     GothicMeshBuilder,
     bake_actions,
     build_armature,
+    carry_clearance,
     export_all_formats,
     local_xform,
     render_showcase_poses,
@@ -339,6 +340,11 @@ def build_mace_juggernaut():
         ]),
     ]
 
+    # Arm open and head tipped back so the carried mace swings beside the leg, not through it
+    # (avg 36 -> 2 body-cutting tris/frame across idle, walk and hitstun; probe_weapon_clearance.py).
+    action_defs = carry_clearance(
+        action_defs, guard, {"UpperArm_R": (0, 0, 20), "Mace": (-10, 0, 0)}, {"Idle_Mace", "Walk_Mace", "Hitstun"}
+    )
     actions = bake_actions(arm_obj, action_defs, up_bones, scale_factor=SCALE)
 
     render_showcase_poses(

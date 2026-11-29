@@ -622,7 +622,15 @@ function RunService.debugTeleportToSpawn(player: Player): (boolean, string?)
 	return true, "Teleported to spawn"
 end
 
+-- Bodies swapped out on purpose by `LoadCharacter`. The old humanoid still fires `Died` as it is
+-- removed, which mid-run read as a real death: a lone player in god mode lost the run to the dev
+-- panel's respawn button.
+local replacedCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 function RunService.debugRespawnPlayer(player: Player): (boolean, string?)
+	if player.Character then
+		replacedCharacters[player.Character] = true
+	end
 	task.spawn(function()
 		player:LoadCharacter()
 	end)
@@ -632,6 +640,9 @@ end
 local function watchCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
+		if replacedCharacters[character] then
+			return
+		end
 		local player = Players:GetPlayerFromCharacter(character)
 		-- Auto-respawn is disabled (`Players.CharacterAutoLoads = false`) so fallen players stay
 		-- dead on the defeat screen; only respawn manually if someone dies in Hub or `preparing`.

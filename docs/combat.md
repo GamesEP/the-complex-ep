@@ -16,8 +16,9 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `shared/features/enemies/Difficulty` | Pure: 4-tier difficulty scaling (`easy`, `normal`, `hard`, `deadzone`) for wave counts (bosses stay at 1), health, damage, and speed across every resolved phase. |
 | `shared/features/enemies/EnemyAnim` | Pure: procedural enemy limb poses for walking, weapon-specific melee windup/strike (`sword`, `dual`, `axe`, `mace`), Boss Oh attacks, and death collapse. |
 | `shared/features/enemies/EnemySpecs` | Pure: compiles `Config.ENEMY_KINDS` + `Config.ENEMY_ATTACKS` + weapon variants + multi-phase `phases[2..N]` overrides + `Difficulty` scaling once at spawn time. |
-| `shared/features/enemies/GothicRig` | Pure: keyframe sampler for every skinned Gothic enemy (all non-boss kinds), picked by the model's `SkinnedRig` attribute. A per-rig profile maps server phases onto clip slices: locomotion, the generic windup/strike split at `impact`, specials (`phantomStep`, `slamWindup`, `spin`, `axeThrowWindup`, `fuse`, `lunge`, `holding`, `rushWindup`, `rush`, `areaWindup`, `contactWindup`, `contactActive`, `beamCharge`, `evade`), the strike tail after a special windup, the gun recoil tail on `fire`/`beamFire`, hitstun, stun and death. See [Gothic skinned rigs](#gothic-skinned-rigs). |
+| `shared/features/enemies/GothicRig` | Pure: keyframe sampler for every skinned Gothic enemy (all non-boss kinds), picked by the model's `SkinnedRig` attribute. A per-rig profile maps server phases onto clip slices: locomotion, the generic windup/strike split at `impact`, specials (`phantomStep`, `slamWindup`, `spin`, `axeThrowWindup`, `fuse`, `lunge`, `holding`, `rushWindup`, `rush`, `areaWindup`, `contactWindup`, `contactActive`, `beamCharge`, `evade`), the strike tail after a special windup, the gun recoil tail on `fire`/`beamFire`, hitstun, stun and death; a Cazador's profile also carries the barrel tip its shots leave from (`muzzleWorld`). See [Gothic skinned rigs](#gothic-skinned-rigs). |
 | `shared/features/enemies/gothic/*Clips` | Generated clip data (one module per rig) from `blender/animations/export_gothic_clips.py`. Never edited by hand. |
+| `shared/features/enemies/Facing` | Pure: eased, speed-capped body turning and the fire-time aim clamp. See [Enemies](#enemies), "Turning". |
 | `shared/features/enemies/Hitbox` | Pure: 3D ellipsoid hit checks for projectiles, melee strikes and oval explosions. |
 | `shared/features/enemies/SpatialGrid` | Pure: uniform 2D spatial hash grid for local enemy lookups without full-list scans. |
 | `shared/features/enemies/Tactics` | Pure: squad AI coordination (melee attack tokens, flanking orbit, ranged stagger/strafe, exploder intercept lead, grabber flank bias, co-op spread). |
@@ -26,6 +27,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `server/features/drops/DropService` | Spawns `.rbxmx` combat drops on enemy kills, handles pickup radius, expiration and room reset. |
 | `server/features/enemies/EnemyService` | Spawns, moves and damages enemies; carries out what `Brain` decides. |
 | `server/features/enemies/WaveDirector` | Runs the waves; resets the room when everybody is dead. |
+| `client/core/Vfx` | Shared effect primitives: smooth Beam rings, particle bursts, light flashes. See [Effect primitives](#effect-primitives). |
 | `client/features/camera/IsoCamera` | The isometric camera. |
 | `client/features/combat/CombatInput` | Attack, dash and spin on every input device. |
 | `client/features/combat/Effects` | The local player's own swing, dash and spin visuals, local SFX and local animation triggers. |
@@ -144,9 +146,29 @@ turning its body Neon, keeping armor silhouettes sharp with controlled glow. A s
 reach again at the moment it lands, so dashing out during the windup always works (except the
 single-sword Paso Fantasma parry-only finisher).
 
+**Turning.** Every body turn goes through `Facing.turnToward`: an ease-out of
+`1 - exp(-rate * dt)` of the remaining angle (frame-rate independent), capped at a top angular
+speed — `Config.ENEMY_TURN_RATE` / `ENEMY_MAX_TURN_DEG` while walking, `ENEMY_AIM_TURN_RATE` /
+`ENEMY_AIM_MAX_TURN_DEG` while winding up, pre-aiming or firing. The old blend took `dt * rate` with
+no cap, which covered ~90% of any turn in a tenth of a second, so a Cazador walking away spun round
+in one or two replicated frames to shoot. Three rules keep the Cazadores from snapping:
+
+- They start turning `Config.AI_RANGED_PREAIM_SECONDS` (0.6 s) before a shot is ready — long enough
+  for a half turn at the aim cap.
+- `fire` no longer snaps the body onto the target. If the turn has not finished, it forces the
+  heading only down to `Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG` (12°) off, and the aim hold finishes it
+  through the recoil. Measured in Studio over 10 s with 11 shots: the worst single step was 8°.
+- The rail-beam charge swings into its brace at the aim rate instead of snapping to `BeamDir` on
+  its first frame.
+
+Attack moves that teleport or leap (Paso Fantasma, the evade leap, boss dashes) still face their
+target directly: they are fast enough that a turn would read as lag.
+
 **Vertical hitboxes (`Hitbox.inEllipsoid`)** check height (`Y`) as well as horizontal distance so
 jumping has a defensive role: ranged shots travel at `Config.PROJECTILE_HEIGHT` (`Y = 2`) and pass
-under a jumping player; melee strikes check `strikeHeight`; and exploder detonations use a
+under a jumping player (a skinned Cazador's shot leaves its barrel at the shoulder and sinks onto
+that lane by the target — see [Where a Cazador's shot leaves from](#where-a-cazadors-shot-leaves-from));
+melee strikes check `strikeHeight`; and exploder detonations use a
 flattened oval (`blastHeight < blastRadius`, rendered with a `SpecialMesh` sphere to match) so
 jumping near the outer rim clears the dome more easily than at dead centre.
 
@@ -483,9 +505,29 @@ FPS without Humanoids.
   `2` Stinger, `3` Over Drive, backed by `AbilityStore` and omitting Dash and Block/Parry bars) via
   `React.useBinding`.
 
+## Effect primitives
+
+`client/core/Vfx` is what both `combat/Effects` and `enemies/EnemyAnimator` draw rings, sparks and
+light with:
+
+- **`Vfx.ring`** — a smooth floor ring expanding over its life: four Beams, one per quarter, curved
+  into a circle with Bezier handles (`0.5523 × r`). It replaces the loops of 12–14 ellipsoid parts
+  that every shockwave, roar, splash and explosion used, which read as a jagged polygon from the
+  isometric camera however many segments they had. One `Heartbeat` connection drives every live
+  ring and disconnects when none are left. A wide faint halo ring under the core is on by default.
+- **`Vfx.circle`** — the same ring, persistent and driven by the caller (the toxic pool's edge).
+- **`Vfx.burst`** — a one-shot `ParticleEmitter:Emit`, optionally coned along a direction.
+- **`Vfx.flash`** — a `PointLight` that decays over a fraction of a second, so an effect lights the
+  floor and whoever stands in it.
+
+Particle textures are Roblox's built-in `rbxasset://textures/particles/*` (sparkles, fire, smoke):
+they ship with every client, so nothing is uploaded and nothing is universe-scoped. Everything is
+parented to `workspace.Terrain` attachments and removed when it ends — checked in Studio after a
+wave of shots, explosions and pools: 0 attachments and 0 beams left behind.
+
 ## What is not verified offline
 
-`make test` covers `CombatAnim`, `CombatAudio`, `Defense`, `Drops`, `Melee`, `Brain`, `Difficulty`, `EnemyAnim`, `EnemySpecs`, `Hitbox`, `SpatialGrid`, `Tactics` and `Waves`. Everything that needs a DataModel — the camera,
+`make test` covers `CombatAnim`, `CombatAudio`, `Defense`, `Drops`, `Melee`, `Brain`, `Difficulty`, `EnemyAnim`, `EnemySpecs`, `Facing`, `Hitbox`, `SpatialGrid`, `Tactics` and `Waves`. Everything that needs a DataModel — the camera,
 the dash's feel, the touch buttons' placement, enemies moving, 3D audio playback and volume balance, animation silhouettes and feel, sword grip alignment, drop pickup feel, the HUD — only shows up in Studio.
 The touch buttons in particular sit where `ContextActionService` puts them by default; check them
 with phone emulation before relying on them.
@@ -518,6 +560,33 @@ phase — they fire inline while walking — so `GothicRig` plays a profile's `f
 `restRot:Inverse() * delta * restRot`, where `delta` is the bone's own pose delta in mesh axes about
 its head and `restRot` is walked from the static `Bone.CFrame` chain.
 
+#### Where a Cazador's shot leaves from
+
+The server never animates bones, so it cannot read the barrel off the skeleton. Each Cazador profile
+instead carries `muzzle` (the barrel tip at the aim key the fire slice starts from) and, for the rifle
+and cannon, `beamMuzzle` (the rail-beam brace), both in the body Part's space, and
+`GothicRig.muzzleWorld(profile, body.CFrame, beam)` resolves them:
+
+- **Shots** spawn at the muzzle — after `fire` turns the body to the target — and sink onto
+  `Config.PROJECTILE_HEIGHT` by the target's distance (spread over at least
+  `Config.PROJECTILE_MUZZLE_DROP_MIN_REACH`), then fly level (`Projectile.laneY`). So a shot is hit,
+  blocked and jumped exactly where it was when it spawned on the lane; only the first stretch moves.
+  That first stretch is not skipped: on its first step the shot sweeps the lane from the body to
+  the barrel (`Projectile.pointBlankFrom`, samples half a hit radius apart, stopped by cover), so a
+  player pressed against the Cazador's flank is hit as before. Without it, spawning 2.5–3.6 studs
+  ahead spared them; in Studio a player pinned 2.5 studs to the side took 7 of 7 shots with it.
+- **The rail-beam** still *hits* along the old band from the body (`Y = 2.4`): starting the hit at the
+  muzzle would spare anyone hugging the Cazador. Only the blast (`beamFire`) and the charge guide and
+  orb are drawn from the barrel.
+- Part-built rigs and bosses have no profile muzzle and keep the old lane spawn.
+
+The numbers come from the `.blend`, not from a guess:
+`blender/animations/probe_gothic_muzzle.py` prints both for a rig, and they must be re-run after
+rebuilding a Cazador. Measured in Studio against the animated barrel (FK through the
+`Bone.CFrame * Bone.Transform` chain), the profile muzzle lands within 0.2–0.7 studs of it across
+the recoil. When checking that by hand: a Bone's `WorldCFrame` already includes its animation, so
+it cannot stand in for the rest pose.
+
 **The clips are generated, not hand-ported.** `blender/animations/export_gothic_clips.py` reads the
 evaluated pose of each action in the `*_Detailed.blend` (every 3 frames plus every authored key, with
 extra samples wherever a bone turns more than 60° between two, so the dual spin never slerps the
@@ -531,6 +600,31 @@ blender --background blender/animations/EnemyGothicMace_Detailed.blend --python 
 ```
 
 Axis map (glTF import, mesh faces `-Z`): Blender `(x, y, z)` → Roblox `(-x, z, y)`.
+
+#### Weapon clearance
+
+The Maza, Hacha and Doble hoja carried their weapons hanging inside the thigh in idle, walk and
+hitstun. `blender/animations/probe_weapon_clearance.py` counts, frame by frame, the weapon triangles
+that intersect the legs and torso; `gothic_rig_lib.carry_clearance` adds an offset to every key of
+the carry clips *and* to every key that is the rig's `guard` pose in any other clip, so attacks
+still start and end where the idle stands. Average cutting triangles per frame, before → after:
+
+| Rig | Offset | Before | After |
+|---|---|---|---|
+| Maza | `UpperArm_R` roll +20°, `Mace` pitch −10° | 36 | ~2 |
+| Hacha | `UpperArm_R` roll +20° | 18 | ~1 |
+| Doble hoja | `UpperArm_R` +20°, `UpperArm_L` −20° | 32 | ~4 |
+
+The Espada already carries its blade forward (0 cuts). Each offset is a single number in its build
+script if a weapon should sit further out.
+
+**The Maza and Doble hoja `.blend` files do not match their build scripts.** Rebuilding the Maza
+gives a mesh with 56 fewer weapon vertices and a skeleton 0.39 studs lower than the one in the game;
+rebuilding the Doble hoja gives a `Tornado_Spin` up to 22° off the shipped one. Their new clips were
+therefore taken from a rebuild with only the intended bones changed (verified clip by clip: only
+the arms and the mace differ, by the offset), and the shipped `Tornado_Spin` was kept. The local
+`.blend` files were left as they were. Until the scripts are reconciled with those models, rebuild
+either rig only knowing that.
 
 **Palette.** `gothic_rig_lib` bakes one 4×4 colour grid per model. The 12 shared colours always
 keep their cells, and `reset_scene(ACCENTS)` adds up to four per-model accents (rust orange, violet,

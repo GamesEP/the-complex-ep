@@ -53,6 +53,11 @@ export type Profile = {
 	-- The gun's recoil tail, played on the `fire`/`beamFire` event over `fireSeconds`.
 	fire: Slice?,
 	fireSeconds: number?,
+	-- The barrel tip in the body Part's space, at the aim key a shot leaves from and at the
+	-- rail-beam brace. The server never animates bones, so it spawns shots at
+	-- `body.CFrame * muzzle`; measured by blender/animations/probe_gothic_muzzle.py.
+	muzzle: Vector3?,
+	beamMuzzle: Vector3?,
 }
 
 export type State = {
@@ -124,12 +129,18 @@ local function makeProfile(id: string, data: any, spec: any): Profile
 		stow = spec.stow,
 		fire = spec.fire,
 		fireSeconds = spec.fireSeconds,
+		muzzle = spec.muzzle,
+		beamMuzzle = spec.beamMuzzle,
 	}
 end
 
 -- The four Cazadores share one clip set (blender/animations/gothic_ranged_kit.py): the gun lifts
 -- from the carry to aim by frame 7, then the recoil tail plays on each shot.
-local function cazador(name: string, data: any, options: { beam: boolean?, fireSeconds: number? }): any
+local function cazador(
+	name: string,
+	data: any,
+	options: { beam: boolean?, fireSeconds: number?, muzzle: Vector3, beamMuzzle: Vector3? }
+): any
 	local spec: any = {
 		idle = "Idle_" .. name,
 		walk = "Walk_" .. name,
@@ -141,6 +152,8 @@ local function cazador(name: string, data: any, options: { beam: boolean?, fireS
 		specials = { evade = { clip = "Evade", from = 0, to = 12, snap = true } },
 		fire = { clip = "Fire_" .. name, from = 7, to = data.clips["Fire_" .. name].frames },
 		fireSeconds = options.fireSeconds,
+		muzzle = options.muzzle,
+		beamMuzzle = options.beamMuzzle,
 	}
 	if options.beam then
 		spec.specials.beamCharge = { clip = "Beam_Charge", from = 0, to = 39 }
@@ -247,23 +260,35 @@ local PROFILES: { [string]: Profile } = {
 	GothicRifle = makeProfile(
 		"GothicRifle",
 		require(script.Parent.gothic.RifleClips),
-		cazador("Rifle", require(script.Parent.gothic.RifleClips), { beam = true })
+		cazador("Rifle", require(script.Parent.gothic.RifleClips), {
+			beam = true,
+			muzzle = Vector3.new(-0.02, 2.13, -3.57),
+			beamMuzzle = Vector3.new(0.01, 1.92, -3.52),
+		})
 	),
 	GothicShotgun = makeProfile(
 		"GothicShotgun",
 		require(script.Parent.gothic.ShotgunClips),
-		cazador("Shotgun", require(script.Parent.gothic.ShotgunClips), {})
+		cazador("Shotgun", require(script.Parent.gothic.ShotgunClips), { muzzle = Vector3.new(0, 2.11, -2.55) })
 	),
 	GothicCannon = makeProfile(
 		"GothicCannon",
 		require(script.Parent.gothic.CannonClips),
-		cazador("Cannon", require(script.Parent.gothic.CannonClips), { beam = true })
+		cazador("Cannon", require(script.Parent.gothic.CannonClips), {
+			beam = true,
+			muzzle = Vector3.new(-0.02, 2.13, -3.23),
+			beamMuzzle = Vector3.new(0.01, 1.91, -3.18),
+		})
 	),
 	-- The minigun's volley is six rounds 0.11 s apart, so its buzz plays over the whole burst.
 	GothicMinigun = makeProfile(
 		"GothicMinigun",
 		require(script.Parent.gothic.MinigunClips),
-		cazador("Minigun", require(script.Parent.gothic.MinigunClips), { fireSeconds = 0.7 })
+		cazador(
+			"Minigun",
+			require(script.Parent.gothic.MinigunClips),
+			{ fireSeconds = 0.7, muzzle = Vector3.new(0, 2.42, -3.11) }
+		)
 	),
 }
 
@@ -398,6 +423,16 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 	end
 
 	return locomotion(profile, state, profile.sprints[phase] or 1), false
+end
+
+-- World position of the gun's barrel tip for a body at `bodyCFrame`, or nil for a rig with no gun.
+-- `beam` asks for the rail-beam brace, falling back to the aim pose for guns without one.
+function GothicRig.muzzleWorld(profile: Profile?, bodyCFrame: CFrame, beam: boolean?): Vector3?
+	if not profile then
+		return nil
+	end
+	local offset = (beam and profile.beamMuzzle) or profile.muzzle
+	return if offset then bodyCFrame * offset else nil
 end
 
 -- Where a stowed weapon bone is parked, in mesh axes: far enough under the arena floor that
@@ -551,6 +586,22 @@ function GothicRig.selfTest()
 		"the minigun buzz spans its whole burst"
 	)
 	assert(PROFILES.GothicDual.fire == nil, "melee rigs have no recoil tail")
+
+	-- Shots leave the gun: in front of the body and up at the shoulder, never from its feet.
+	for _, id in ipairs({ "GothicRifle", "GothicShotgun", "GothicCannon", "GothicMinigun" }) do
+		local p = PROFILES[id]
+		for _, beam in ipairs({ false, true }) do
+			local tip = GothicRig.muzzleWorld(p, CFrame.new(10, 2.5, 0), beam)
+			assert(tip, `{id}: has a muzzle`)
+			assert(tip.Z < -2 and tip.Y > 4 and math.abs(tip.X - 10) < 0.5, `{id}: muzzle sits at the barrel`)
+		end
+		-- The body's yaw carries the muzzle round with it.
+		local turned = GothicRig.muzzleWorld(p, CFrame.Angles(0, math.rad(90), 0), false) :: Vector3
+		assert(turned.X < -2, `{id}: muzzle follows the body's facing`)
+	end
+	assert(PROFILES.GothicRifle.beamMuzzle and PROFILES.GothicCannon.beamMuzzle, "beam guns brace their own muzzle")
+	assert(GothicRig.muzzleWorld(PROFILES.GothicDual, CFrame.identity) == nil, "melee rigs have no muzzle")
+	assert(GothicRig.muzzleWorld(nil, CFrame.identity) == nil, "a part-built rig has no muzzle")
 
 	-- Unknown rigs resolve to nothing rather than a wrong skeleton.
 	assert(GothicRig.profile("Nope") == nil and GothicRig.profile(nil) == nil, "unknown rig ids return nil")

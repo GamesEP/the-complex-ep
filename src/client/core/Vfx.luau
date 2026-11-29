@@ -1,0 +1,299 @@
+--[[
+	The shared effect primitives the combat and enemy features draw with: a smooth expanding floor
+	ring, a particle burst and a light flash. Client-only, nothing collides, everything cleans
+	itself up.
+
+	The ring is four curved Beams, one per quarter, not a loop of parts. The part loops it replaces
+	(12-14 ellipsoids chasing each other round) read as a jagged polygon from the isometric camera
+	however many segments they had. See docs/combat.md, "Effect primitives".
+]]
+
+local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
+
+local Vfx = {}
+
+-- Built-in client textures: they ship with every Roblox client, so nothing to upload per universe.
+local TEXTURES = {
+	spark = "rbxasset://textures/particles/sparkles_main.dds",
+	glow = "rbxasset://textures/particles/fire_main.dds",
+	smoke = "rbxasset://textures/particles/smoke_main.dds",
+}
+
+-- Bezier handle length that makes four cubic segments a circle to within 0.03%.
+local QUARTER_HANDLE = 0.5523
+
+export type RingSpec = {
+	position: Vector3,
+	from: number,
+	to: number,
+	color: Color3,
+	duration: number,
+	width: number?,
+	-- Height the ring rises by over its life (a dome reads better rising a little).
+	rise: number?,
+	-- A wide faint second ring under the core one: the soft edge glow.
+	halo: boolean?,
+	-- Starting opacity, 0 transparent .. 1 solid (default 0.95).
+	opacity: number?,
+}
+
+type LiveRing = {
+	spec: RingSpec,
+	startedAt: number,
+	attachments: { Attachment },
+	core: { Beam },
+	halo: { Beam },
+}
+
+local live: { LiveRing } = {}
+local heartbeat: RBXScriptConnection? = nil
+
+local function easeOut(u: number): number
+	return 1 - (1 - u) ^ 3
+end
+
+local function newBeam(a0: Attachment, a1: Attachment, color: Color3, emission: number): Beam
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.FaceCamera = false
+	beam.Segments = 20
+	beam.Color = ColorSequence.new(color)
+	beam.LightEmission = emission
+	beam.LightInfluence = 0
+	beam.Parent = workspace.Terrain
+	return beam
+end
+
+local function place(ring: LiveRing, radius: number, width: number, transparency: number, y: number)
+	local center = ring.spec.position + Vector3.new(0, y, 0)
+	for i, att in ipairs(ring.attachments) do
+		local angle = (i - 1) * math.pi / 2
+		local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
+		att.WorldPosition = center + radial * radius
+		-- The primary axis carries the curve handle; the secondary lays the ribbon flat.
+		att.WorldAxis = tangent
+		att.WorldSecondaryAxis = radial
+	end
+	local handle = QUARTER_HANDLE * radius
+	local coreT = NumberSequence.new(transparency)
+	for _, beam in ipairs(ring.core) do
+		beam.CurveSize0 = handle
+		beam.CurveSize1 = handle
+		beam.Width0 = width
+		beam.Width1 = width
+		beam.Transparency = coreT
+	end
+	local haloT = NumberSequence.new(1 - (1 - transparency) * 0.28)
+	for _, beam in ipairs(ring.halo) do
+		beam.CurveSize0 = handle
+		beam.CurveSize1 = handle
+		beam.Width0 = width * 3.2
+		beam.Width1 = width * 3.2
+		beam.Transparency = haloT
+	end
+end
+
+local function destroyRing(ring: LiveRing)
+	for _, beam in ipairs(ring.core) do
+		beam:Destroy()
+	end
+	for _, beam in ipairs(ring.halo) do
+		beam:Destroy()
+	end
+	for _, att in ipairs(ring.attachments) do
+		att:Destroy()
+	end
+end
+
+local function step()
+	local now = os.clock()
+	for i = #live, 1, -1 do
+		local ring = live[i]
+		local spec = ring.spec
+		local u = math.clamp((now - ring.startedAt) / math.max(spec.duration, 1e-3), 0, 1)
+		if u >= 1 then
+			destroyRing(ring)
+			table.remove(live, i)
+		else
+			local e = easeOut(u)
+			local width = (spec.width or 0.5) * (1 - 0.65 * e)
+			local opacity = spec.opacity or 0.95
+			-- Holds bright for the first third, then fades out as it reaches full size.
+			local fade = if u < 0.3 then 0 else ((u - 0.3) / 0.7) ^ 1.4
+			place(ring, spec.from + (spec.to - spec.from) * e, width, 1 - opacity * (1 - fade), (spec.rise or 0) * e)
+		end
+	end
+	if #live == 0 and heartbeat then
+		heartbeat:Disconnect()
+		heartbeat = nil
+	end
+end
+
+-- A smooth ring expanding from `from` to `to` studs on the plane at `position.Y`.
+function Vfx.ring(spec: RingSpec)
+	local ring: LiveRing = {
+		spec = spec,
+		startedAt = os.clock(),
+		attachments = {},
+		core = {},
+		halo = {},
+	}
+	for i = 1, 4 do
+		local att = Instance.new("Attachment")
+		att.Parent = workspace.Terrain
+		ring.attachments[i] = att
+	end
+	for i = 1, 4 do
+		local a0, a1 = ring.attachments[i], ring.attachments[i % 4 + 1]
+		table.insert(ring.core, newBeam(a0, a1, spec.color, 0.75))
+		if spec.halo ~= false then
+			table.insert(ring.halo, newBeam(a0, a1, spec.color, 1))
+		end
+	end
+	place(ring, spec.from, spec.width or 0.5, 1 - (spec.opacity or 0.95), 0)
+	table.insert(live, ring)
+	if not heartbeat then
+		heartbeat = RunService.Heartbeat:Connect(step)
+	end
+end
+
+export type Circle = {
+	-- Moves and resizes the ring; `transparency` 1 hides it.
+	set: (self: Circle, position: Vector3, radius: number, width: number, transparency: number) -> (),
+	destroy: (self: Circle) -> (),
+}
+
+-- A persistent smooth ring the caller drives every frame (a pool's edge, a zone's rim).
+function Vfx.circle(color: Color3, halo: boolean?): Circle
+	local ring: LiveRing = {
+		spec = { position = Vector3.zero, from = 1, to = 1, color = color, duration = 1 },
+		startedAt = 0,
+		attachments = {},
+		core = {},
+		halo = {},
+	}
+	for i = 1, 4 do
+		local att = Instance.new("Attachment")
+		att.Parent = workspace.Terrain
+		ring.attachments[i] = att
+	end
+	for i = 1, 4 do
+		local a0, a1 = ring.attachments[i], ring.attachments[i % 4 + 1]
+		table.insert(ring.core, newBeam(a0, a1, color, 0.75))
+		if halo then
+			table.insert(ring.halo, newBeam(a0, a1, color, 1))
+		end
+	end
+	local circle = {}
+	function circle.set(_self: Circle, position: Vector3, radius: number, width: number, transparency: number)
+		ring.spec.position = position
+		place(ring, math.max(radius, 0.1), width, transparency, 0)
+	end
+	function circle.destroy(_self: Circle)
+		destroyRing(ring)
+	end
+	return circle :: any
+end
+
+export type BurstSpec = {
+	position: Vector3,
+	color: Color3,
+	count: number,
+	speed: NumberRange?,
+	lifetime: NumberRange?,
+	size: number?,
+	spread: number?,
+	texture: ("spark" | "glow" | "smoke")?,
+	gravity: number?,
+	drag: number?,
+	emission: number?,
+	-- Second colour the particles fade towards.
+	fadeTo: Color3?,
+	-- Axis the `spread` cone opens around (default straight up).
+	direction: Vector3?,
+}
+
+-- A one-shot particle burst at `position`.
+function Vfx.burst(spec: BurstSpec)
+	local host = Instance.new("Attachment")
+	local direction = spec.direction
+	if direction and direction.Magnitude > 1e-3 then
+		-- The emitter fires down the attachment's -Z ("Front") with the cone opening around it.
+		host.WorldCFrame = CFrame.lookAt(spec.position, spec.position + direction)
+	else
+		host.WorldPosition = spec.position
+	end
+	host.Parent = workspace.Terrain
+	local emitter = Instance.new("ParticleEmitter")
+	if direction and direction.Magnitude > 1e-3 then
+		emitter.EmissionDirection = Enum.NormalId.Front
+	end
+	emitter.Texture = TEXTURES[spec.texture or "spark"]
+	emitter.Color = if spec.fadeTo
+		then ColorSequence.new(spec.color, spec.fadeTo)
+		else ColorSequence.new(spec.color)
+	local size = spec.size or 0.6
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size),
+		NumberSequenceKeypoint.new(0.3, size * 0.85),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(0.7, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Lifetime = spec.lifetime or NumberRange.new(0.25, 0.5)
+	emitter.Speed = spec.speed or NumberRange.new(10, 22)
+	local spread = spec.spread or 180
+	emitter.SpreadAngle = Vector2.new(spread, spread)
+	emitter.Acceleration = Vector3.new(0, -(spec.gravity or 0), 0)
+	emitter.Drag = spec.drag or 3
+	emitter.LightEmission = spec.emission or 1
+	emitter.LightInfluence = 0
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-120, 120)
+	emitter.Enabled = false
+	emitter.Parent = host
+	emitter:Emit(spec.count)
+	Debris:AddItem(host, emitter.Lifetime.Max + 0.1)
+end
+
+export type FlashSpec = {
+	position: Vector3,
+	color: Color3,
+	range: number?,
+	brightness: number?,
+	duration: number?,
+}
+
+-- A brief point light that lights the floor and anything standing near the effect.
+function Vfx.flash(spec: FlashSpec)
+	local host = Instance.new("Attachment")
+	host.WorldPosition = spec.position
+	host.Parent = workspace.Terrain
+	local light = Instance.new("PointLight")
+	light.Color = spec.color
+	light.Range = spec.range or 16
+	light.Brightness = spec.brightness or 3
+	light.Shadows = false
+	light.Parent = host
+	local duration = spec.duration or 0.25
+	local startedAt = os.clock()
+	local startBrightness = light.Brightness
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		local u = (os.clock() - startedAt) / duration
+		if u >= 1 or not host.Parent then
+			conn:Disconnect()
+			host:Destroy()
+			return
+		end
+		light.Brightness = startBrightness * (1 - u) ^ 2
+	end)
+end
+
+return Vfx

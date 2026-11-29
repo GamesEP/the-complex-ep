@@ -17,6 +17,9 @@ local Remotes = require(Shared.core.Net.Remotes)
 local CombatAudio = require(Shared.features.combat.CombatAudio)
 local Classes = require(Shared.features.classes.Classes)
 
+local Client = script:FindFirstAncestor("Client")
+local Vfx = require(Client.core.Vfx)
+
 local PlayerAnimator = require(script.Parent.PlayerAnimator)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 
@@ -125,39 +128,19 @@ type HollowRingSpec = {
 	driftY: number?,
 }
 
--- Spawns a silky, hollow expanding 3D ring built from overlapping smooth tapered ellipsoids
--- (zero flat solid pancake discs or hard cylinder edges).
+-- A smooth expanding floor ring (Vfx.ring: curved Beams). It used to be `segCount` ellipsoids,
+-- which read as a jagged polygon from the isometric camera; `segCount` is kept for callers.
 local function smoothHollowRing(spec: HollowRingSpec)
-	local count = spec.segCount or 12
-	local thick = spec.thickness or 0.48
-	local yOffset = spec.driftY or 0
 	local startR = math.max(spec.startRadius, 0.75)
-	local endR = math.max(spec.endRadius, startR + 0.5)
-	local startChord = (2 * math.pi * startR) / count * 1.42
-	local endChord = (2 * math.pi * endR) / count * 1.42
-
-	for i = 1, count do
-		local angle = (i / count) * math.pi * 2
-		local cosA, sinA = math.cos(angle), math.sin(angle)
-		local dir = Vector3.new(cosA, 0, sinA)
-		local tangent = Vector3.new(-sinA, 0, cosA)
-		local pStart = spec.position + dir * startR
-		local pEnd = spec.position + dir * endR + Vector3.new(0, yOffset, 0)
-		spawnTweenedPart({
-			size = Vector3.new(thick, thick * 0.62, startChord),
-			cframe = CFrame.lookAt(pStart, pStart + tangent),
-			color = spec.color,
-			smooth = true,
-			transparency = 0.18,
-			duration = spec.duration,
-			goal = {
-				Size = Vector3.new(thick * 0.42, thick * 0.34, endChord),
-				CFrame = CFrame.lookAt(pEnd, pEnd + tangent),
-				Transparency = 1,
-			},
-			lifetime = spec.duration + 0.05,
-		})
-	end
+	Vfx.ring({
+		position = spec.position,
+		from = startR,
+		to = math.max(spec.endRadius, startR + 0.5),
+		color = spec.color,
+		duration = spec.duration,
+		width = (spec.thickness or 0.48) * 1.25,
+		rise = spec.driftY,
+	})
 end
 
 -- Soft, silky impact burst on confirmed hitstop: glowing core flash + translucent ForceField
@@ -188,27 +171,26 @@ function Effects.hitSpark(position: Vector3, tier: string, armored: boolean?)
 		goal = { Size = Vector3.one * (4.6 * scale), Transparency = 1 },
 	})
 
-	local sparkCount = if tier == "heavy" then 6 else 4
-	for i = 1, sparkCount do
-		local yaw = (i / sparkCount) * math.pi * 2 + math.random() * 0.55
-		local pitch = (math.random() - 0.35) * 0.85
-		local dir = Vector3.new(math.cos(yaw) * math.cos(pitch), math.sin(pitch), math.sin(yaw) * math.cos(pitch)).Unit
-		local startPos = position + dir * (0.45 * scale)
-		local endPos = position + dir * ((2.6 + math.random() * 1.3) * scale)
-		spawnTweenedPart({
-			size = Vector3.new(0.22 * scale, 0.22 * scale, 1.35 * scale),
-			cframe = CFrame.lookAt(startPos, endPos),
-			color = if i % 2 == 0 then coreColor else ringColor,
-			smooth = true,
-			transparency = 0.1,
-			duration = 0.18,
-			goal = {
-				Size = Vector3.new(0.06 * scale, 0.06 * scale, 0.35 * scale),
-				CFrame = CFrame.lookAt(endPos, endPos + dir),
-				Transparency = 1,
-			},
-		})
-	end
+	-- Sparks that fly, slow and drop rather than four rigid streaks, and a flash that lights the
+	-- enemy that was struck.
+	Vfx.burst({
+		position = position,
+		color = coreColor,
+		fadeTo = ringColor,
+		count = if tier == "heavy" then 22 elseif tier == "medium" then 14 else 9,
+		speed = NumberRange.new(14 * scale, 30 * scale),
+		lifetime = NumberRange.new(0.18, 0.38),
+		size = 0.45 * scale,
+		gravity = 40,
+		drag = 5,
+	})
+	Vfx.flash({
+		position = position,
+		color = ringColor,
+		range = 10 * scale,
+		brightness = if tier == "heavy" then 4 else 2.5,
+		duration = 0.18,
+	})
 end
 
 -- Plays only the local attack pose (used when a lunge starts so the windup plays during the
@@ -305,6 +287,19 @@ function Effects.spin(root: BasePart)
 		thickness = 0.55,
 		segCount = 14,
 	})
+	-- Embers flung off the blades, flat and outward, so the whirl leaves something in the air.
+	Vfx.burst({
+		position = root.Position,
+		color = Color3.fromRGB(255, 235, 150),
+		fadeTo = Color3.fromRGB(255, 120, 40),
+		count = 18,
+		speed = NumberRange.new(18, 30),
+		lifetime = NumberRange.new(0.25, 0.45),
+		size = 0.5,
+		spread = 70,
+		drag = 4,
+	})
+	Vfx.flash({ position = root.Position, color = Color3.fromRGB(255, 190, 90), range = radius * 1.6, duration = 0.3 })
 
 	spawnTweenedPart({
 		size = Vector3.one * 3.2,
@@ -1380,6 +1375,20 @@ local function tauntVfx(target: any, radius: number)
 	task.delay(0.18, function()
 		floorRing(origin, radius * 0.65, Color3.fromRGB(255, 235, 130), 0.38)
 	end)
+	-- The roar's breath: hot embers thrown up and out, and the floor lit orange for a beat.
+	Vfx.burst({
+		position = origin + Vector3.new(0, 1, 0),
+		color = Color3.fromRGB(255, 220, 120),
+		fadeTo = Color3.fromRGB(255, 70, 40),
+		count = 26,
+		speed = NumberRange.new(16, 32),
+		lifetime = NumberRange.new(0.35, 0.6),
+		size = 0.6,
+		spread = 80,
+		gravity = 18,
+		drag = 3,
+	})
+	Vfx.flash({ position = origin, color = Color3.fromRGB(255, 140, 50), range = radius * 1.8, brightness = 4, duration = 0.4 })
 	spawnTweenedPart({
 		size = Vector3.one * 3.5,
 		cframe = CFrame.new(origin),
@@ -1399,6 +1408,20 @@ local function bulwarkVfx(target: any, seconds: number)
 		return
 	end
 	floorRing(root.Position, 7.5, Color3.fromRGB(115, 190, 255), 0.36)
+	-- Plates locking on: steel-blue shards drawn up around the body.
+	Vfx.burst({
+		position = root.Position - Vector3.new(0, 1.5, 0),
+		color = Color3.fromRGB(215, 240, 255),
+		fadeTo = Color3.fromRGB(70, 150, 255),
+		count = 16,
+		speed = NumberRange.new(6, 12),
+		lifetime = NumberRange.new(0.4, 0.7),
+		size = 0.55,
+		spread = 35,
+		gravity = -6,
+		drag = 2,
+	})
+	Vfx.flash({ position = root.Position, color = Color3.fromRGB(110, 185, 255), range = 14, duration = 0.35 })
 	spawnAuraShell({
 		root = root,
 		name = "BulwarkAura",
@@ -1456,6 +1479,35 @@ local function boomerangVfx(caster: any, startPos: Vector3, apexPos: Vector3)
 	trail.Lifetime = 0.22
 	trail.LightEmission = 1
 	trail.Parent = hub
+	-- The blades light what they pass over, and shed sparks along the flight.
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 70, 130)
+	glow.Range = 12
+	glow.Brightness = 2.5
+	glow.Shadows = false
+	glow.Parent = hub
+	local shed = Instance.new("ParticleEmitter")
+	shed.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	shed.Color = ColorSequence.new(Color3.fromRGB(255, 215, 235), Color3.fromRGB(255, 50, 120))
+	shed.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+	shed.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	shed.Lifetime = NumberRange.new(0.2, 0.35)
+	shed.Rate = 70
+	shed.Speed = NumberRange.new(1, 4)
+	shed.SpreadAngle = Vector2.new(180, 180)
+	shed.LightEmission = 1
+	shed.LightInfluence = 0
+	shed.Parent = att0
+	local shed2 = shed:Clone()
+	shed2.Parent = att1
+	Vfx.burst({
+		position = startPos,
+		color = Color3.fromRGB(255, 220, 240),
+		fadeTo = Color3.fromRGB(255, 60, 130),
+		count = 12,
+		speed = NumberRange.new(10, 20),
+		size = 0.45,
+	})
 
 	local startedAt = os.clock()
 	local outSec = Config.BOOMERANG_OUT_SECONDS
@@ -1469,6 +1521,9 @@ local function boomerangVfx(caster: any, startPos: Vector3, apexPos: Vector3)
 		if progress >= 2 or not model.Parent then
 			conn:Disconnect()
 			trail.Enabled = false
+			shed.Enabled = false
+			shed2.Enabled = false
+			glow.Enabled = false
 			bladeA.Transparency = 1
 			bladeB.Transparency = 1
 			arcA.Transparency = 1
@@ -1574,19 +1629,19 @@ local function healZoneVfx(position: Vector3, radius: number, seconds: number)
 			local angle = math.random() * math.pi * 2
 			local dist = math.sqrt(math.random()) * (radius * 0.85)
 			local startP = Vector3.new(position.X + math.cos(angle) * dist, 0.5, position.Z + math.sin(angle) * dist)
-			spawnTweenedPart({
-				size = Vector3.one * (0.45 + math.random() * 0.3),
-				cframe = CFrame.new(startP),
-				color = Color3.fromRGB(130, 255, 175),
-				shape = Enum.PartType.Ball,
-				transparency = 0.2,
-				duration = 0.85,
-				goal = {
-					Position = startP + Vector3.new(0, 4.2 + math.random() * 1.6, 0),
-					Size = Vector3.one * 0.1,
-					Transparency = 1,
-				},
-				lifetime = 0.9,
+			-- Soft glowing motes drifting up rather than solid neon balls sliding on a tween.
+			Vfx.burst({
+				position = startP,
+				color = Color3.fromRGB(190, 255, 210),
+				fadeTo = Color3.fromRGB(60, 235, 130),
+				count = 2,
+				texture = "glow",
+				speed = NumberRange.new(3, 5),
+				lifetime = NumberRange.new(0.8, 1.1),
+				size = 0.7,
+				spread = 12,
+				gravity = -1.5,
+				drag = 0.5,
 			})
 		end
 	end)
@@ -1600,6 +1655,16 @@ local function protectBuffVfx(seconds: number)
 		local root = rootOfPlayer(targetPlayer)
 		if root then
 			floorRing(root.Position, 8, Color3.fromRGB(90, 215, 255), 0.42)
+			Vfx.burst({
+				position = root.Position,
+				color = Color3.fromRGB(220, 250, 255),
+				fadeTo = Color3.fromRGB(70, 200, 255),
+				count = 12,
+				speed = NumberRange.new(5, 10),
+				lifetime = NumberRange.new(0.4, 0.7),
+				size = 0.45,
+				gravity = -4,
+			})
 			spawnAuraShell({
 				root = root,
 				name = "SquadProtectAura",
@@ -1618,6 +1683,19 @@ local function shockwaveVfx(position: Vector3, radius: number)
 	task.delay(0.08, function()
 		floorRing(position, radius * 0.85, Color3.fromRGB(240, 240, 255), 0.32)
 	end)
+	-- The push itself: a flat ring of motes blown outward along the floor.
+	Vfx.burst({
+		position = Vector3.new(position.X, 1, position.Z),
+		color = Color3.fromRGB(245, 235, 255),
+		fadeTo = Color3.fromRGB(165, 110, 255),
+		count = 30,
+		speed = NumberRange.new(radius * 2.2, radius * 3.4),
+		lifetime = NumberRange.new(0.25, 0.4),
+		size = 0.5,
+		spread = 90,
+		drag = 6,
+	})
+	Vfx.flash({ position = position, color = Color3.fromRGB(190, 150, 255), range = radius * 1.8, brightness = 3.5, duration = 0.3 })
 	spawnTweenedPart({
 		size = Vector3.one * 4,
 		cframe = CFrame.new(position.X, 1.5, position.Z),

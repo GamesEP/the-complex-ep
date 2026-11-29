@@ -23,6 +23,7 @@ from gothic_rig_lib import (
     GothicMeshBuilder,
     bake_actions,
     build_armature,
+    carry_clearance,
     export_all_formats,
     local_xform,
     render_showcase_poses,
@@ -319,6 +320,9 @@ def build_axe_executioner():
         ]),
     ]
 
+    # Arm open so the carried axe head hangs beside the leg, not through it
+    # (avg 18 -> 1 body-cutting tris/frame across idle, walk and hitstun; probe_weapon_clearance.py).
+    action_defs = carry_clearance(action_defs, guard, {"UpperArm_R": (0, 0, 20)}, {"Idle_Axe", "Walk_Axe", "Hitstun"})
     actions = bake_actions(arm_obj, action_defs, up_bones, scale_factor=SCALE)
 
     render_showcase_poses(

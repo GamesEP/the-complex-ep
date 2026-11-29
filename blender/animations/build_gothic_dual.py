@@ -24,6 +24,7 @@ from gothic_rig_lib import (
     GothicMeshBuilder,
     bake_actions,
     build_armature,
+    carry_clearance,
     export_all_formats,
     local_xform,
     render_showcase_poses,
@@ -289,6 +290,14 @@ def build_dual_assassin():
         ]),
     ]
 
+    # Both arms open so the lowered blades hang beside the legs, not through them
+    # (avg 32 -> 4 body-cutting tris/frame across idle, walk and hitstun; probe_weapon_clearance.py).
+    action_defs = carry_clearance(
+        action_defs,
+        guard,
+        {"UpperArm_R": (0, 0, 20), "UpperArm_L": (0, 0, -20)},
+        {"Idle_Dual", "Walk_Dual", "Hitstun"},
+    )
     actions = bake_actions(arm_obj, action_defs, up_bones, scale_factor=SCALE)
 
     render_showcase_poses(

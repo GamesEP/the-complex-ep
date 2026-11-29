@@ -21,6 +21,8 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Brain = require(Shared.features.enemies.Brain)
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
+local Facing = require(Shared.features.enemies.Facing)
+local GothicRig = require(Shared.features.enemies.GothicRig)
 local Hitbox = require(Shared.features.enemies.Hitbox)
 local Melee = require(Shared.features.combat.Melee)
 local SpatialGrid = require(Shared.features.enemies.SpatialGrid)
@@ -168,6 +170,11 @@ type Projectile = {
 	spinAngle: number?,
 	canParry: boolean,
 	shooter: Enemy?,
+	-- Height the shot levels out at once it has sunk from a raised muzzle (see `fire`).
+	laneY: number?,
+	-- Where the shot would have spawned before it left from the muzzle: the first step sweeps the
+	-- lane from here to the barrel, so spawning ahead of the body spares nobody standing beside it.
+	pointBlankFrom: Vector3?,
 }
 
 type TargetEntry = {
@@ -402,28 +409,14 @@ local function flatDirOrFacing(from: Vector3, to: Vector3, body: BasePart): Vect
 	return flatDirTo(from, to, if facing.Magnitude > 1e-3 then facing.Unit else nil)
 end
 
--- Shortest-arc horizontal yaw blend (immune to 180-degree opposite-vector singularities) so enemies
--- turn naturally into their travel direction without snapping or jittering from crowd separation.
-local function blendFlatFacing(body: BasePart, desiredDir: Vector3, dt: number, turnRate: number): Vector3
-	local des = Vector3.new(desiredDir.X, 0, desiredDir.Z)
-	if des.Magnitude < 1e-3 then
-		local look = body.CFrame.LookVector
-		local cur = Vector3.new(look.X, 0, look.Z)
-		return if cur.Magnitude > 1e-3 then cur.Unit else DEFAULT_FLAT_DIR
-	end
-	des = des.Unit
+-- Eased, speed-capped yaw toward `desiredDir` (Facing.turnToward): an uncapped blend spun a
+-- Cazador round in a frame or two to shoot. `aiming` picks the quicker aim rates.
+local function blendFlatFacing(body: BasePart, desiredDir: Vector3, dt: number, aiming: boolean): Vector3
 	local look = body.CFrame.LookVector
-	local cur = Vector3.new(look.X, 0, look.Z)
-	if cur.Magnitude < 1e-3 then
-		return des
-	end
-	cur = cur.Unit
-	local curYaw = math.atan2(cur.X, cur.Z)
-	local desYaw = math.atan2(des.X, des.Z)
-	local diff = ((desYaw - curYaw + math.pi) % (math.pi * 2)) - math.pi
-	local alpha = math.clamp(dt * turnRate, 0, 1)
-	local nextYaw = curYaw + diff * alpha
-	return Vector3.new(math.sin(nextYaw), 0, math.cos(nextYaw))
+	local current = if Vector3.new(look.X, 0, look.Z).Magnitude > 1e-3 then look else DEFAULT_FLAT_DIR
+	return if aiming
+		then Facing.turnToward(current, desiredDir, dt, Config.ENEMY_AIM_TURN_RATE, math.rad(Config.ENEMY_AIM_MAX_TURN_DEG))
+		else Facing.turnToward(current, desiredDir, dt, Config.ENEMY_TURN_RATE, math.rad(Config.ENEMY_MAX_TURN_DEG))
 end
 
 local function placeAndTrack(enemy: Enemy, pos: Vector3, lookAtPos: Vector3)
@@ -834,8 +827,11 @@ local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedA
 		return
 	end
 	local baseDir = aim.Unit
-	-- Face the player immediately as the muzzle fires and hold aim through the recoil animation.
-	moveEnemy(enemy, CFrame.lookAt(origin, origin + baseDir))
+	-- The pre-aim turn has usually finished by now; whatever is left is forced only down to
+	-- ENEMY_FIRE_MAX_AIM_ERROR_DEG (the old full snap read as the body teleporting round), and the
+	-- aim hold below finishes the turn through the recoil.
+	local heading = Facing.clampError(enemy.body.CFrame.LookVector, baseDir, math.rad(Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG))
+	moveEnemy(enemy, CFrame.lookAt(origin, origin + heading))
 	enemy.aimAtTargetUntil = now() + Config.ENEMY_FIRE_ANIM_SECONDS + 0.15
 	local atk = attack or activePhaseSpec(enemy).attacksById.rangedFire
 	local params = if atk then atk.params else {}
@@ -846,7 +842,18 @@ local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedA
 	local isShotgun = enemy.weapon == "shotgun"
 	local speed = (atk and atk.projectileSpeed) or 45
 	local damage = (atk and atk.damage) or 8
-	local spawnPos = Vector3.new(origin.X, Config.PROJECTILE_HEIGHT, origin.Z)
+	local laneY = Config.PROJECTILE_HEIGHT
+	-- Skinned Cazadores fire from the barrel, after the turn above so the muzzle faces the target;
+	-- part-built rigs keep the old lane spawn.
+	local muzzle = GothicRig.muzzleWorld(GothicRig.profile(enemy.model:GetAttribute("SkinnedRig")), enemy.body.CFrame)
+	local spawnPos = muzzle or Vector3.new(origin.X, laneY, origin.Z)
+	-- Sink from the muzzle onto the lane by the target, so the shot is hit and jumped exactly where
+	-- it was when it spawned on the lane; `stepProjectiles` levels it out there.
+	local reach = math.max(
+		Vector3.new(target.Position.X - spawnPos.X, 0, target.Position.Z - spawnPos.Z).Magnitude,
+		Config.PROJECTILE_MUZZLE_DROP_MIN_REACH
+	)
+	local sink = Vector3.new(0, (laneY - spawnPos.Y) / reach, 0)
 	local canParry = if params.canParry ~= nil then params.canParry else true
 	local projectileLife = params.life or 2.5
 
@@ -863,6 +870,8 @@ local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedA
 			local cosA, sinA = math.cos(rad), math.sin(rad)
 			dir = Vector3.new(baseDir.X * cosA - baseDir.Z * sinA, 0, baseDir.X * sinA + baseDir.Z * cosA).Unit
 		end
+		-- Horizontal speed stays `speed`; the sink only adds the drop.
+		local velocity = (dir + sink) * speed
 
 		local part = Instance.new("Part")
 		part.Name = if isTracer then (if isShotgun then "ShotgunTracer" else "Tracer") else "Shot"
@@ -875,7 +884,7 @@ local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedA
 			part.Shape = Enum.PartType.Block
 			part.Color = if isShotgun then Color3.fromRGB(115, 235, 255) else Color3.fromRGB(255, 205, 65)
 			part.Size = if isShotgun then Vector3.new(0.42, 0.42, 4.4) else Vector3.new(0.36, 0.36, 3.8)
-			part.CFrame = CFrame.lookAt(spawnPos, spawnPos + dir)
+			part.CFrame = CFrame.lookAt(spawnPos, spawnPos + velocity)
 			attachSphereMesh(part)
 		else
 			part.Shape = Enum.PartType.Ball
@@ -887,13 +896,15 @@ local function fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedA
 		table.insert(projectiles, {
 			part = part,
 			position = spawnPos,
-			velocity = dir * speed,
+			velocity = velocity,
 			expiresAt = now() + projectileLife,
 			damage = damage,
 			reflected = false,
 			isTracer = isTracer,
 			canParry = canParry,
 			shooter = enemy,
+			laneY = laneY,
+			pointBlankFrom = if muzzle then Vector3.new(origin.X, laneY, origin.Z) else nil,
 		})
 	end
 
@@ -1702,7 +1713,14 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.model:SetAttribute("BeamLocked", false)
 		lastRangedShotAt[ctx.target.player] = ctx.t
 
-		Remotes.EnemyAnim:FireAllClients("beamFire", enemy.model, beamOrigin, dir, beamRange)
+		-- The blast is drawn from the barrel (the body faces `dir` through the charge), but hits along
+		-- the same band as ever: moving the hit origin out to the muzzle would spare anyone hugging
+		-- the Cazador. The client plays the aim key on `beamFire`, hence the aim-pose muzzle.
+		local muzzle =
+			GothicRig.muzzleWorld(GothicRig.profile(enemy.model:GetAttribute("SkinnedRig")), enemy.body.CFrame)
+		local visualOrigin = muzzle or beamOrigin
+		local visualRange = math.max(beamRange - (visualOrigin - beamOrigin):Dot(dir), 0)
+		Remotes.EnemyAnim:FireAllClients("beamFire", enemy.model, visualOrigin, dir, visualRange)
 		Remotes.CombatSfx:FireAllClients("playerHeavyAttack", position)
 		for _, candidate in ipairs(ctx.list) do
 			if Hitbox.inBeam(beamOrigin, dir, beamRange, candidate.root.Position, beamRadius, beamHeight) then
@@ -2235,7 +2253,9 @@ local function stepBeamCharge(ctx: StepContext)
 	local aimDir = enemy.beamDirection or flatDirTo(position, ctx.target.root.Position)
 	local baseY = enemy.spec.size.Y / 2
 	local standPos = Vector3.new(position.X, baseY, position.Z)
-	moveEnemy(enemy, CFrame.lookAt(standPos, standPos + aimDir))
+	-- Swing into the brace at the aim rate rather than snapping onto `aimDir` on the first frame.
+	local heading = blendFlatFacing(enemy.body, aimDir, ctx.dt, true)
+	moveEnemy(enemy, CFrame.lookAt(standPos, standPos + heading))
 end
 
 local function stepMyDash(ctx: StepContext)
@@ -2616,7 +2636,8 @@ local function stepMovement(ctx: StepContext)
 	if enemy.kind == "ranged" then
 		local keepAway = enemy.spec.locomotion.keepAway or 28
 		local fireReadyAt = ctx.state.cooldowns.rangedFire or 0
-		rangedAboutToFire = ctx.distance <= keepAway * Brain.FIRE_REACH and (fireReadyAt - t) <= 0.42
+		rangedAboutToFire = ctx.distance <= keepAway * Brain.FIRE_REACH
+			and (fireReadyAt - t) <= Config.AI_RANGED_PREAIM_SECONDS
 	end
 	local isAimingAtTarget = ctx.state.stage == "windup"
 		or ctx.state.stage == "finisherWindup"
@@ -2625,15 +2646,14 @@ local function stepMovement(ctx: StepContext)
 		or t < enemy.aimAtTargetUntil
 		or rangedAboutToFire
 	-- Face the actual direction of travel while walking/flanking/circling/retreating so leg stride
-	-- animations (especially the skinned Gothic Sentinel) never moonwalk sideways; turn crisply
+	-- animations (especially the skinned Gothic Sentinel) never moonwalk sideways; turn quicker
 	-- toward the player while winding up, pre-aiming/firing ranged shots, or standing still.
 	local wantsTravelFacing = not isAimingAtTarget
 		and ((direction.Magnitude > 1e-3 and moveSpeed >= 1.2) or moveSpeed >= 3.5)
 	local desiredDir = if wantsTravelFacing
 		then moveDelta.Unit
 		else flatDirOrFacing(moved, ctx.target.root.Position, enemy.body)
-	local turnRate = if isAimingAtTarget then 24 else 12
-	local facing = blendFlatFacing(enemy.body, desiredDir, ctx.dt, turnRate)
+	local facing = blendFlatFacing(enemy.body, desiredDir, ctx.dt, isAimingAtTarget)
 	placeAndTrack(enemy, moved, Vector3.new(moved.X + facing.X, moved.Y, moved.Z + facing.Z))
 	if enemy.kind == "contact" then
 		applyContactDamage(enemy, moved, ctx.list, t)
@@ -2874,8 +2894,36 @@ local function stepProjectiles(list: { TargetEntry }, dt: number, t: number)
 		local shot = projectiles[i]
 		local prevPos = shot.position
 		local position = prevPos + shot.velocity * dt
+		local laneY = shot.laneY
+		if laneY and shot.velocity.Y < 0 and position.Y <= laneY then
+			-- Sunk from the muzzle onto the lane: fly level from here, or it dives into the floor.
+			position = Vector3.new(position.X, laneY, position.Z)
+			shot.velocity = Vector3.new(shot.velocity.X, 0, shot.velocity.Z)
+		end
 		local done = t >= shot.expiresAt
 		local axeMissed = false
+
+		local pointBlank = shot.pointBlankFrom
+		if pointBlank and not done then
+			-- The stretch between the body and the barrel, swept once along the lane exactly as a
+			-- shot spawned at the body would have crossed it: a player pressed against the
+			-- Cazador's flank is hit as before, and cover in between still stops it.
+			shot.pointBlankFrom = nil
+			local span = Vector3.new(position.X - pointBlank.X, 0, position.Z - pointBlank.Z)
+			local samples = math.max(math.ceil(span.Magnitude / (Config.PROJECTILE_HIT_RADIUS * 0.5)), 1)
+			for s = 0, samples - 1 do
+				local probe = pointBlank + span * (s / samples)
+				if Waves.hitsObstacle(probe, Config.PROJECTILE_HIT_RADIUS * 0.45, activeObstacles()) then
+					break
+				end
+				local hit, at = hitPlayerProjectile(shot, probe, list, t)
+				if hit or shot.reflected then
+					done = hit
+					position = at
+					break
+				end
+			end
+		end
 
 		if not done and shot.isAxe and not shot.reflected and shot.originPos and shot.maxDistance then
 			local traveled = Vector3.new(position.X - shot.originPos.X, 0, position.Z - shot.originPos.Z).Magnitude

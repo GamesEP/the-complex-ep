@@ -2230,6 +2230,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 			isStunned = isStunned,
 			hitstunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, 0.1), 0, 1),
 			strikeU = if strikeElapsed >= 0 then strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS else nil,
+			fireElapsed = fireElapsed,
 			lastWindupPhase = rig.lastWindupPhase,
 			clock = clock,
 			idleTime = rig.boneIdleTime,

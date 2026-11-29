@@ -3844,19 +3844,11 @@ writeModel("DropHeal.rbxmx", buildDropHeal())
 writeModel("DropDamage.rbxmx", buildDropDamage())
 writeModel("DropSpeed.rbxmx", buildDropSpeed())
 writeModel("DropDefense.rbxmx", buildDropDefense())
-writeModel("EnemyMelee.rbxmx", buildEnemyMeleeVariant("EnemyMelee", "sword"))
-writeModel("EnemyMeleeDual.rbxmx", buildEnemyMeleeVariant("EnemyMeleeDual", "dual"))
-writeModel("EnemyMeleeAxe.rbxmx", buildEnemyMeleeVariant("EnemyMeleeAxe", "axe"))
 writeModel("EnemyBattleAxe.rbxmx", buildEnemyBattleAxe())
-writeModel("EnemyMeleeMace.rbxmx", buildEnemyMeleeVariant("EnemyMeleeMace", "mace"))
-writeModel("EnemyRanged.rbxmx", buildEnemyRangedVariant("EnemyRanged", "rifle"))
-writeModel("EnemyRangedShotgun.rbxmx", buildEnemyRangedVariant("EnemyRangedShotgun", "shotgun"))
-writeModel("EnemyRangedCarbine.rbxmx", buildEnemyRangedVariant("EnemyRangedCarbine", "plasma"))
-writeModel("EnemyRangedMinigun.rbxmx", buildEnemyRangedVariant("EnemyRangedMinigun", "minigun"))
-writeModel("EnemyExploder.rbxmx", buildEnemyExploder())
-writeModel("EnemyGrabber.rbxmx", buildEnemyGrabber())
-writeModel("EnemyArea.rbxmx", buildEnemyArea())
-writeModel("EnemyContact.rbxmx", buildEnemyContact())
+-- The Centinelas, Cazadores, Detonante, Coloso, Artillero and Voltaico are no longer written here:
+-- they are Gothic skinned rigs assembled from Blender exports (docs/combat.md, "Gothic skinned
+-- rigs"), and writing them would silently replace every one with the old part-built model. Their
+-- builders above remain only as the record of the previous look.
 writeModel("BossOh.rbxmx", buildBossOh())
 writeModel("BossMy.rbxmx", buildBossMy())
 writeModel("BossGon.rbxmx", buildBossGon())

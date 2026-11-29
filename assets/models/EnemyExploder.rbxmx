@@ -2,8 +2,14 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">EnemyExploder</string>
-      <Ref name="PrimaryPart">1</Ref>
-      <CoordinateFrame name="WorldPivot">
+      <BinaryString name="AttributesSerialize">AgAAAAkAAABCb25lU2NhbGUGAAAAAAAA8D8KAAAAU2tpbm5lZFJpZwIPAAAAR290aGljRGV0b25hbnRl</BinaryString>
+      <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+      <Content name="ExplorerIconContent">
+        <null>
+        </null>
+      </Content>
+      <token name="LevelOfDetail">0</token>
+      <CoordinateFrame name="ModelMeshCFrame">
         <X>0</X>
         <Y>0</Y>
         <Z>0</Z>
@@ -17,16 +23,57 @@
         <R21>0</R21>
         <R22>1</R22>
       </CoordinateFrame>
+      <SharedString name="ModelMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
+      <Vector3 name="ModelMeshSize">
+        <X>0</X>
+        <Y>0</Y>
+        <Z>0</Z>
+      </Vector3>
+      <token name="ModelStreamingMode">0</token>
+      <bool name="NeedsPivotMigration">false</bool>
+      <Ref name="PrimaryPart">1</Ref>
+      <bool name="DefinesCapabilities">false</bool>
+      <float name="ScaleFactor">1</float>
+      <BinaryString name="SerializedOverrides">
+      </BinaryString>
+      <SharedString name="SlimHash">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
+      <int64 name="SourceAssetId">-1</int64>
+      <BinaryString name="Tags"></BinaryString>
+      <OptionalCoordinateFrame name="WorldPivotData">
+        <CFrame>
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CFrame>
+      </OptionalCoordinateFrame>
     </Properties>
     <Item class="Part" referent="1">
       <Properties>
         <string name="Name">Body</string>
         <bool name="Anchored">true</bool>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <bool name="AudioCanCollide">true</bool>
+        <float name="BackParamA">-0.5</float>
+        <float name="BackParamB">0.5</float>
+        <token name="BackSurface">0</token>
+        <token name="BackSurfaceInput">0</token>
+        <float name="BottomParamA">-0.5</float>
+        <float name="BottomParamB">0.5</float>
         <token name="BottomSurface">0</token>
+        <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>0</Y>
-          <Z>0</Z>
+          <X>14</X>
+          <Y>20.675003</Y>
+          <Z>-60</Z>
           <R00>1</R00>
           <R01>0</R01>
           <R02>0</R02>
@@ -40,26 +87,83 @@
         <bool name="CanCollide">false</bool>
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
         <bool name="CastShadow">false</bool>
+        <string name="CollisionGroup">Default</string>
+        <int name="CollisionGroupId">0</int>
         <Color3uint8 name="Color3uint8">15436320</Color3uint8>
+        <PhysicalProperties name="CustomPhysicalProperties">
+          <CustomPhysics>false</CustomPhysics>
+        </PhysicalProperties>
+        <bool name="EnableFluidForces">true</bool>
+        <token name="formFactorRaw">1</token>
+        <float name="FrontParamA">-0.5</float>
+        <float name="FrontParamB">0.5</float>
+        <token name="FrontSurface">0</token>
+        <token name="FrontSurfaceInput">0</token>
+        <float name="LeftParamA">-0.5</float>
+        <float name="LeftParamB">0.5</float>
+        <token name="LeftSurface">0</token>
+        <token name="LeftSurfaceInput">0</token>
+        <bool name="Locked">false</bool>
         <bool name="Massless">false</bool>
         <token name="Material">272</token>
+        <string name="MaterialVariantSerialized"></string>
+        <CoordinateFrame name="PivotOffset">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <float name="Reflectance">0</float>
+        <float name="RightParamA">-0.5</float>
+        <float name="RightParamB">0.5</float>
+        <token name="RightSurface">0</token>
+        <token name="RightSurfaceInput">0</token>
+        <int name="RootPriority">0</int>
+        <Vector3 name="RotVelocity">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+        </Vector3>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <token name="shape">1</token>
         <Vector3 name="size">
           <X>1.75</X>
           <Y>1.3500061</Y>
           <Z>1.3500061</Z>
         </Vector3>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <float name="TopParamA">-0.5</float>
+        <float name="TopParamB">0.5</float>
         <token name="TopSurface">0</token>
+        <token name="TopSurfaceInput">0</token>
         <float name="Transparency">1</float>
+        <Vector3 name="Velocity">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+        </Vector3>
       </Properties>
       <Item class="Motor6D" referent="2">
         <Properties>
-          <string name="Name">Joint_TorsoCore</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
+          <string name="Name">Joint_EnemyGothicDetonante</string>
+          <BinaryString name="AttributesSerialize"></BinaryString>
           <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
+            <X>0.0626204</X>
+            <Y>0.6552999</Y>
+            <Z>-0.07784447</Z>
             <R00>1</R00>
             <R01>0</R01>
             <R02>0</R02>
@@ -72,7 +176,7 @@
           </CoordinateFrame>
           <CoordinateFrame name="C1">
             <X>0</X>
-            <Y>-0.3500061</Y>
+            <Y>0</Y>
             <Z>0</Z>
             <R00>1</R00>
             <R01>0</R01>
@@ -84,773 +188,95 @@
             <R21>0</R21>
             <R22>1</R22>
           </CoordinateFrame>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <float name="DesiredAngle">0</float>
+          <bool name="Enabled">true</bool>
+          <float name="MaxVelocity">0</float>
           <Ref name="Part0">1</Ref>
           <Ref name="Part1">3</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="4">
-        <Properties>
-          <string name="Name">Joint_Pelvis</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>0.30999756</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">5</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="6">
-        <Properties>
-          <string name="Name">Joint_LeftLeg</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIHAAAAbGVmdExlZw==</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>-0.5200043</X>
-            <Y>-0.6199951</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>0.66000366</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">7</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="8">
-        <Properties>
-          <string name="Name">Joint_LeftFoot</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIHAAAAbGVmdExlZw==</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>-0.5200043</X>
-            <Y>-0.6199951</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>1.230011</Y>
-            <Z>0.13999939</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">9</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="10">
-        <Properties>
-          <string name="Name">Joint_RightLeg</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIIAAAAcmlnaHRMZWc=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0.5200043</X>
-            <Y>-0.6199951</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>-0</X>
-            <Y>0.66000366</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">11</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="12">
-        <Properties>
-          <string name="Name">Joint_RightFoot</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIIAAAAcmlnaHRMZWc=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0.5200043</X>
-            <Y>-0.6199951</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>-0</X>
-            <Y>1.230011</Y>
-            <Z>0.13999939</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">13</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="14">
-        <Properties>
-          <string name="Name">Joint_HarnessStrap</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-0.40000916</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">15</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="16">
-        <Properties>
-          <string name="Name">Joint_C4Block</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-0.43000793</Y>
-            <Z>0.8200073</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">17</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="18">
-        <Properties>
-          <string name="Name">Joint_C4Keypad</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0.22000122</X>
-            <Y>-0.4500122</Y>
-            <Z>1.0399933</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">19</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="20">
-        <Properties>
-          <string name="Name">Joint_C4TimerGlow</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0.22000122</X>
-            <Y>-0.51000977</Y>
-            <Z>1.0700073</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">21</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="22">
-        <Properties>
-          <string name="Name">Joint_C4Beacon</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>-0.38000488</X>
-            <Y>-0.4900055</Y>
-            <Z>1.050003</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">23</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="24">
-        <Properties>
-          <string name="Name">Joint_TntStick1</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0.4600067</X>
-            <Y>-0.51000977</Y>
-            <Z>-0.8800049</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">25</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="26">
-        <Properties>
-          <string name="Name">Joint_TntStick2</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-0.51000977</Y>
-            <Z>-0.8800049</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">27</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="28">
-        <Properties>
-          <string name="Name">Joint_TntStick3</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>-0.4600067</X>
-            <Y>-0.51000977</Y>
-            <Z>-0.8800049</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">29</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="30">
-        <Properties>
-          <string name="Name">Joint_TntBandTop</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-0.8700104</Y>
-            <Z>-0.8800049</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">31</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="32">
-        <Properties>
-          <string name="Name">Joint_TntBandBot</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-0.15000916</Y>
-            <Z>-0.8800049</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">33</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="34">
-        <Properties>
-          <string name="Name">Joint_TntSpark</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIFAAAAdG9yc28=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>-0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-1.3700104</Y>
-            <Z>-0.8800049</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">35</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="36">
-        <Properties>
-          <string name="Name">Joint_Head</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIEAAAAaGVhZA==</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>0.8500061</Y>
-            <Z>-0.08000183</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-0.3899994</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">37</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="38">
-        <Properties>
-          <string name="Name">Joint_Visor</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIEAAAAaGVhZA==</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>0.8500061</Y>
-            <Z>-0.08000183</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-0.3899994</Y>
-            <Z>0.5399933</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">39</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="40">
-        <Properties>
-          <string name="Name">Joint_HazardBeacon</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIEAAAAaGVhZA==</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>0</X>
-            <Y>0.8500061</Y>
-            <Z>-0.08000183</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0</X>
-            <Y>-1.0299988</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">41</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="42">
-        <Properties>
-          <string name="Name">Joint_LeftArm</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIHAAAAbGVmdEFybQ==</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>-1.1799927</X>
-            <Y>0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>0.12451172</X>
-            <Y>0.49942017</Y>
-            <Z>0.009475708</Z>
-            <R00>0.97029114</R00>
-            <R01>0.21360779</R01>
-            <R02>0.11357117</R02>
-            <R10>-0.2419281</R10>
-            <R11>0.85672</R11>
-            <R12>0.45552063</R12>
-            <R20>0</R20>
-            <R21>-0.46946716</R21>
-            <R22>0.8829498</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">43</Ref>
-        </Properties>
-      </Item>
-      <Item class="Motor6D" referent="44">
-        <Properties>
-          <string name="Name">Joint_RightArm</string>
-          <BinaryString name="AttributesSerialize">AQAAAAUAAABHcm91cAIIAAAAcmlnaHRBcm0=</BinaryString>
-          <CoordinateFrame name="C0">
-            <X>1.1799927</X>
-            <Y>0.3500061</Y>
-            <Z>0</Z>
-            <R00>1</R00>
-            <R01>0</R01>
-            <R02>0</R02>
-            <R10>0</R10>
-            <R11>1</R11>
-            <R12>0</R12>
-            <R20>0</R20>
-            <R21>0</R21>
-            <R22>1</R22>
-          </CoordinateFrame>
-          <CoordinateFrame name="C1">
-            <X>-0.12451172</X>
-            <Y>0.49942017</Y>
-            <Z>0.009475708</Z>
-            <R00>0.97029114</R00>
-            <R01>-0.21360779</R01>
-            <R02>-0.11357117</R02>
-            <R10>0.2419281</R10>
-            <R11>0.85672</R11>
-            <R12>0.45552063</R12>
-            <R20>-0</R20>
-            <R21>-0.46946716</R21>
-            <R22>0.8829498</R22>
-          </CoordinateFrame>
-          <Ref name="Part0">1</Ref>
-          <Ref name="Part1">45</Ref>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <BinaryString name="Tags"></BinaryString>
         </Properties>
       </Item>
     </Item>
-    <Item class="Part" referent="3">
+    <Item class="MeshPart" referent="3">
       <Properties>
-        <string name="Name">TorsoCore</string>
+        <string name="Name">EnemyGothicDetonante</string>
+        <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
         <bool name="Anchored">false</bool>
+        <BinaryString name="AttributesSerialize"></BinaryString>
+        <bool name="AudioCanCollide">true</bool>
+        <float name="BackParamA">-0.5</float>
+        <float name="BackParamB">0.5</float>
+        <token name="BackSurface">0</token>
+        <token name="BackSurfaceInput">0</token>
+        <float name="BottomParamA">-0.5</float>
+        <float name="BottomParamB">0.5</float>
         <token name="BottomSurface">0</token>
+        <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
+          <X>14.06262</X>
+          <Y>21.330303</Y>
+          <Z>-60.077843</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="CanTouch">false</bool>
+        <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+        <bool name="CastShadow">true</bool>
+        <string name="CollisionGroup">Default</string>
+        <int name="CollisionGroupId">0</int>
+        <Color3uint8 name="Color3uint8">10724005</Color3uint8>
+        <PhysicalProperties name="CustomPhysicalProperties">
+          <CustomPhysics>false</CustomPhysics>
+        </PhysicalProperties>
+        <bool name="DoubleSided">false</bool>
+        <bool name="EnableFluidForces">true</bool>
+        <token name="FluidFidelityInternal">0</token>
+        <float name="FrontParamA">-0.5</float>
+        <float name="FrontParamB">0.5</float>
+        <token name="FrontSurface">0</token>
+        <token name="FrontSurfaceInput">0</token>
+        <bool name="HasJointOffset">false</bool>
+        <bool name="HasSkinnedMesh">true</bool>
+        <bool name="InertiaMigrated">false</bool>
+        <Vector3 name="InitialSize">
+          <X>3.1707017</X>
+          <Y>5.3106</Y>
+          <Z>1.6039045</Z>
+        </Vector3>
+        <Vector3 name="JointOffset">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+        </Vector3>
+        <float name="LeftParamA">-0.5</float>
+        <float name="LeftParamB">0.5</float>
+        <token name="LeftSurface">0</token>
+        <token name="LeftSurfaceInput">0</token>
+        <bool name="Locked">false</bool>
+        <bool name="Massless">true</bool>
+        <token name="Material">256</token>
+        <string name="MaterialVariantSerialized"></string>
+        <Content name="MeshContent">
+          <uri>rbxassetid://98633078572315</uri>
+        </Content>
+        <SharedString name="PhysicalConfigData">E/sShOLbv2upLdHpZ3k8KQ==</SharedString>
+        <BinaryString name="PhysicsData">
+        </BinaryString>
+        <CoordinateFrame name="PivotOffset">
           <X>0</X>
           <Y>0</Y>
           <Z>0</Z>
@@ -864,758 +290,460 @@
           <R21>0</R21>
           <R22>1</R22>
         </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">15436320</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>1.75</X>
-          <Y>1.3500061</Y>
-          <Z>1.3500061</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="5">
-      <Properties>
-        <string name="Name">Pelvis</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
+        <float name="Reflectance">0</float>
+        <token name="RenderFidelity">0</token>
+        <float name="RightParamA">-0.5</float>
+        <float name="RightParamB">0.5</float>
+        <token name="RightSurface">0</token>
+        <token name="RightSurfaceInput">0</token>
+        <int name="RootPriority">0</int>
+        <Vector3 name="RotVelocity">
           <X>0</X>
-          <Y>-0.66000366</Y>
+          <Y>0</Y>
           <Z>0</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">2763828</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>1.4199982</X>
-          <Y>0.41999817</Y>
-          <Z>1.050003</Z>
         </Vector3>
+        <bool name="DefinesCapabilities">false</bool>
+        <BinaryString name="SerializedOverrides">
+        </BinaryString>
+        <Vector3 name="size">
+          <X>3.1707017</X>
+          <Y>5.3106</Y>
+          <Z>1.6039045</Z>
+        </Vector3>
+        <int64 name="SourceAssetId">-1</int64>
+        <BinaryString name="Tags"></BinaryString>
+        <Content name="TextureContent">
+          <null>
+          </null>
+        </Content>
+        <float name="TopParamA">-0.5</float>
+        <float name="TopParamB">0.5</float>
         <token name="TopSurface">0</token>
+        <token name="TopSurfaceInput">0</token>
         <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="7">
-      <Properties>
-        <string name="Name">LeftLeg</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>-0.5200043</X>
-          <Y>-1.2799988</Y>
+        <Vector3 name="UnscaledCofm">
+          <X>-0.061395112</X>
+          <Y>-0.024827026</Y>
+          <Z>0.055913486</Z>
+        </Vector3>
+        <Vector3 name="UnscaledVolInertiaDiags">
+          <X>8.603097</X>
+          <Y>3.295193</Y>
+          <Z>10.846183</Z>
+        </Vector3>
+        <Vector3 name="UnscaledVolInertiaOffDiags">
+          <X>-0.11847126</X>
+          <Y>-0.048307512</Y>
+          <Z>-0.30879694</Z>
+        </Vector3>
+        <float name="UnscaledVolume">7.0305343</float>
+        <Vector3 name="Velocity">
+          <X>0</X>
+          <Y>0</Y>
           <Z>0</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">2763828</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>0.5399933</X>
-          <Y>1.1000061</Y>
-          <Z>0.6199951</Z>
         </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
+        <int name="VertexCount">5930</int>
       </Properties>
-    </Item>
-    <Item class="Part" referent="9">
-      <Properties>
-        <string name="Name">LeftFoot</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>-0.5200043</X>
-          <Y>-1.8500061</Y>
-          <Z>-0.13999939</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">5396066</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>0.6399994</X>
-          <Y>0.30000305</Y>
-          <Z>1.0200043</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="11">
-      <Properties>
-        <string name="Name">RightLeg</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0.5200043</X>
-          <Y>-1.2799988</Y>
-          <Z>0</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">2763828</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>0.5399933</X>
-          <Y>1.1000061</Y>
-          <Z>0.6199951</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="13">
-      <Properties>
-        <string name="Name">RightFoot</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0.5200043</X>
-          <Y>-1.8500061</Y>
-          <Z>-0.13999939</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">5396066</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>0.6399994</X>
-          <Y>0.30000305</Y>
-          <Z>1.0200043</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="15">
-      <Properties>
-        <string name="Name">HarnessStrap</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>0.05000305</Y>
-          <Z>0</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">1711138</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">272</token>
-        <Vector3 name="size">
-          <X>1.8800049</X>
-          <Y>0.27999878</Y>
-          <Z>1.5599976</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="17">
-      <Properties>
-        <string name="Name">C4Block</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>0.08000183</Y>
-          <Z>-0.8200073</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">12890752</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">272</token>
-        <Vector3 name="size">
-          <X>1.3800049</X>
-          <Y>0.8800049</Y>
-          <Z>0.41999817</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="19">
-      <Properties>
-        <string name="Name">C4Keypad</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>-0.22000122</X>
-          <Y>0.1000061</Y>
-          <Z>-1.0399933</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">1711138</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>0.6199951</X>
-          <Y>0.44000244</Y>
-          <Z>0.13999939</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="21">
-      <Properties>
-        <string name="Name">C4TimerGlow</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>-0.22000122</X>
-          <Y>0.16000366</Y>
-          <Z>-1.0700073</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">16760368</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">288</token>
-        <Vector3 name="size">
-          <X>0.4600067</X>
-          <Y>0.19999695</Y>
-          <Z>0.16000366</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="23">
-      <Properties>
-        <string name="Name">C4Beacon</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0.38000488</X>
-          <Y>0.13999939</Y>
-          <Z>-1.050003</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">16725795</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">288</token>
-        <Vector3 name="size">
-          <X>0.27999878</X>
-          <Y>0.27999878</Y>
-          <Z>0.22000122</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="25">
-      <Properties>
-        <string name="Name">TntStick1</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>-0.4600067</X>
-          <Y>0.16000366</Y>
-          <Z>0.8800049</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">14101028</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">272</token>
-        <Vector3 name="size">
-          <X>0.41999817</X>
-          <Y>1.4799957</Y>
-          <Z>0.41999817</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="27">
-      <Properties>
-        <string name="Name">TntStick2</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>0.16000366</Y>
-          <Z>0.8800049</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">14101028</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">272</token>
-        <Vector3 name="size">
-          <X>0.41999817</X>
-          <Y>1.4799957</Y>
-          <Z>0.41999817</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="29">
-      <Properties>
-        <string name="Name">TntStick3</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0.4600067</X>
-          <Y>0.16000366</Y>
-          <Z>0.8800049</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">14101028</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">272</token>
-        <Vector3 name="size">
-          <X>0.41999817</X>
-          <Y>1.4799957</Y>
-          <Z>0.41999817</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="31">
-      <Properties>
-        <string name="Name">TntBandTop</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>0.5200043</Y>
-          <Z>0.8800049</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">1711138</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>1.4600067</X>
-          <Y>0.17999268</Y>
-          <Z>0.5200043</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="33">
-      <Properties>
-        <string name="Name">TntBandBot</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>-0.19999695</Y>
-          <Z>0.8800049</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">1711138</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>1.4600067</X>
-          <Y>0.17999268</Y>
-          <Z>0.5200043</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="35">
-      <Properties>
-        <string name="Name">TntSpark</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>1.0200043</Y>
-          <Z>0.8800049</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">16760368</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">288</token>
-        <token name="shape">0</token>
-        <Vector3 name="size">
-          <X>0.41999817</X>
-          <Y>0.41999817</Y>
-          <Z>0.41999817</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="37">
-      <Properties>
-        <string name="Name">Head</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>1.2400055</Y>
-          <Z>-0.08000183</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">2763828</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>1.1199951</X>
-          <Y>0.9600067</Y>
-          <Z>1.1199951</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="39">
-      <Properties>
-        <string name="Name">Visor</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>1.2400055</Y>
-          <Z>-0.6199951</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">16760368</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">288</token>
-        <Vector3 name="size">
-          <X>0.91999817</X>
-          <Y>0.33999634</Y>
-          <Z>0.19999695</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="41">
-      <Properties>
-        <string name="Name">HazardBeacon</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>0</X>
-          <Y>1.8800049</Y>
-          <Z>-0.08000183</Z>
-          <R00>1</R00>
-          <R01>0</R01>
-          <R02>0</R02>
-          <R10>0</R10>
-          <R11>1</R11>
-          <R12>0</R12>
-          <R20>0</R20>
-          <R21>0</R21>
-          <R22>1</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">16725795</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">288</token>
-        <token name="shape">0</token>
-        <Vector3 name="size">
-          <X>0.4600067</X>
-          <Y>0.38000488</Y>
-          <Z>0.4600067</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="43">
-      <Properties>
-        <string name="Name">LeftArm</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>-1.1799927</X>
-          <Y>-0.1000061</Y>
-          <Z>-0.25</Z>
-          <R00>0.97029114</R00>
-          <R01>-0.2419281</R01>
-          <R02>0</R02>
-          <R10>0.21360779</R10>
-          <R11>0.85672</R11>
-          <R12>-0.46946716</R12>
-          <R20>0.11357117</R20>
-          <R21>0.45552063</R21>
-          <R22>0.8829498</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">15436320</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>0.5200043</X>
-          <Y>1.1199951</Y>
-          <Z>0.55999756</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
-    </Item>
-    <Item class="Part" referent="45">
-      <Properties>
-        <string name="Name">RightArm</string>
-        <bool name="Anchored">false</bool>
-        <token name="BottomSurface">0</token>
-        <CoordinateFrame name="CFrame">
-          <X>1.1799927</X>
-          <Y>-0.1000061</Y>
-          <Z>-0.25</Z>
-          <R00>0.97029114</R00>
-          <R01>0.2419281</R01>
-          <R02>0</R02>
-          <R10>-0.21360779</R10>
-          <R11>0.85672</R11>
-          <R12>-0.46946716</R12>
-          <R20>-0.11357117</R20>
-          <R21>0.45552063</R21>
-          <R22>0.8829498</R22>
-        </CoordinateFrame>
-        <bool name="CanCollide">false</bool>
-        <bool name="CanQuery">false</bool>
-        <bool name="CanTouch">false</bool>
-        <bool name="CastShadow">true</bool>
-        <Color3uint8 name="Color3uint8">15436320</Color3uint8>
-        <bool name="Massless">true</bool>
-        <token name="Material">1088</token>
-        <Vector3 name="size">
-          <X>0.5200043</X>
-          <Y>1.1199951</Y>
-          <Z>0.55999756</Z>
-        </Vector3>
-        <token name="TopSurface">0</token>
-        <float name="Transparency">0</float>
-      </Properties>
+      <Item class="SurfaceAppearance" referent="4">
+        <Properties>
+          <string name="Name">SurfaceAppearance</string>
+          <token name="AlphaMode">0</token>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <Color3 name="Color">
+            <R>1</R>
+            <G>1</G>
+            <B>1</B>
+          </Color3>
+          <Content name="ColorMapContent">
+            <uri>rbxassetid://96794787499799</uri>
+          </Content>
+          <Content name="EmissiveMaskContent">
+            <uri>rbxassetid://112712311602134</uri>
+          </Content>
+          <float name="EmissiveStrength">3</float>
+          <Color3 name="EmissiveTint">
+            <R>1</R>
+            <G>1</G>
+            <B>1</B>
+          </Color3>
+          <Content name="MetalnessMapContent">
+            <uri>rbxassetid://126299342759074</uri>
+          </Content>
+          <Content name="NormalMapContent">
+            <null>
+            </null>
+          </Content>
+          <token name="ResampleMode">0</token>
+          <Content name="RoughnessMapContent">
+            <uri>rbxassetid://87798031306887</uri>
+          </Content>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <int name="SurfaceSlot">-1</int>
+          <BinaryString name="Tags"></BinaryString>
+          <Content name="TexturePackContent">
+            <uri>rbxassetid://88462695123657</uri>
+          </Content>
+        </Properties>
+      </Item>
+      <Item class="Bone" referent="5">
+        <Properties>
+          <string name="Name">Root</string>
+          <BinaryString name="AttributesSerialize"></BinaryString>
+          <CoordinateFrame name="CFrame">
+            <X>-0.0626204</X>
+            <Y>-0.5353</Y>
+            <Z>0.07784447</Z>
+            <R00>1</R00>
+            <R01>0</R01>
+            <R02>0.00000017484555</R02>
+            <R10>0</R10>
+            <R11>1</R11>
+            <R12>-0</R12>
+            <R20>-0.00000017484555</R20>
+            <R21>0</R21>
+            <R22>1</R22>
+          </CoordinateFrame>
+          <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+          <bool name="DefinesCapabilities">false</bool>
+          <BinaryString name="SerializedOverrides">
+          </BinaryString>
+          <int64 name="SourceAssetId">-1</int64>
+          <BinaryString name="Tags"></BinaryString>
+          <bool name="Visible">false</bool>
+        </Properties>
+        <Item class="Bone" referent="6">
+          <Properties>
+            <string name="Name">Spine</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <CoordinateFrame name="CFrame">
+              <X>0</X>
+              <Y>0.02120018</Y>
+              <Z>0</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
+            <bool name="Visible">false</bool>
+          </Properties>
+          <Item class="Bone" referent="7">
+            <Properties>
+              <string name="Name">Chest</string>
+              <BinaryString name="AttributesSerialize"></BinaryString>
+              <CoordinateFrame name="CFrame">
+                <X>0</X>
+                <Y>0.6148</Y>
+                <Z>0</Z>
+                <R00>1</R00>
+                <R01>0</R01>
+                <R02>0</R02>
+                <R10>0</R10>
+                <R11>1</R11>
+                <R12>0</R12>
+                <R20>0</R20>
+                <R21>0</R21>
+                <R22>1</R22>
+              </CoordinateFrame>
+              <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+              <bool name="DefinesCapabilities">false</bool>
+              <BinaryString name="SerializedOverrides">
+              </BinaryString>
+              <int64 name="SourceAssetId">-1</int64>
+              <BinaryString name="Tags"></BinaryString>
+              <bool name="Visible">false</bool>
+            </Properties>
+            <Item class="Bone" referent="8">
+              <Properties>
+                <string name="Name">Head</string>
+                <BinaryString name="AttributesSerialize"></BinaryString>
+                <CoordinateFrame name="CFrame">
+                  <X>0.000000007413451</X>
+                  <Y>0.9115999</Y>
+                  <Z>-0.0424</Z>
+                  <R00>1</R00>
+                  <R01>0</R01>
+                  <R02>0</R02>
+                  <R10>0</R10>
+                  <R11>1</R11>
+                  <R12>0</R12>
+                  <R20>0</R20>
+                  <R21>0</R21>
+                  <R22>1</R22>
+                </CoordinateFrame>
+                <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+                <bool name="DefinesCapabilities">false</bool>
+                <BinaryString name="SerializedOverrides">
+                </BinaryString>
+                <int64 name="SourceAssetId">-1</int64>
+                <BinaryString name="Tags"></BinaryString>
+                <bool name="Visible">false</bool>
+              </Properties>
+              <Item class="Bone" referent="9">
+                <Properties>
+                  <string name="Name">Bomb</string>
+                  <BinaryString name="AttributesSerialize"></BinaryString>
+                  <CoordinateFrame name="CFrame">
+                    <X>-0.000000011120177</X>
+                    <Y>0.6996</Y>
+                    <Z>0.0636</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                  </CoordinateFrame>
+                  <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+                  <bool name="DefinesCapabilities">false</bool>
+                  <BinaryString name="SerializedOverrides">
+                  </BinaryString>
+                  <int64 name="SourceAssetId">-1</int64>
+                  <BinaryString name="Tags"></BinaryString>
+                  <bool name="Visible">false</bool>
+                </Properties>
+              </Item>
+            </Item>
+            <Item class="Bone" referent="10">
+              <Properties>
+                <string name="Name">UpperArm_L</string>
+                <BinaryString name="AttributesSerialize"></BinaryString>
+                <CoordinateFrame name="CFrame">
+                  <X>-1.0599954</X>
+                  <Y>0.59359884</Y>
+                  <Z>-0.000000103379094</Z>
+                  <R00>0.997093</R00>
+                  <R01>-0.052486762</R01>
+                  <R02>0.05523348</R02>
+                  <R10>-0.055241007</R10>
+                  <R11>-0.9972413</R11>
+                  <R12>0.049579374</R12>
+                  <R20>0.05247885</R20>
+                  <R21>-0.052486397</R21>
+                  <R22>-0.9972418</R22>
+                </CoordinateFrame>
+                <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+                <bool name="DefinesCapabilities">false</bool>
+                <BinaryString name="SerializedOverrides">
+                </BinaryString>
+                <int64 name="SourceAssetId">-1</int64>
+                <BinaryString name="Tags"></BinaryString>
+                <bool name="Visible">false</bool>
+              </Properties>
+              <Item class="Bone" referent="11">
+                <Properties>
+                  <string name="Name">Forearm_L</string>
+                  <BinaryString name="AttributesSerialize"></BinaryString>
+                  <CoordinateFrame name="CFrame">
+                    <X>0.00000035762787</X>
+                    <Y>0.8078284</Y>
+                    <Z>-0.00000015646219</Z>
+                    <R00>0.99972194</R00>
+                    <R01>-0.019559763</R01>
+                    <R02>0.013171479</R02>
+                    <R10>0.021705855</R10>
+                    <R11>0.9815757</R11>
+                    <R12>-0.18983641</R12>
+                    <R20>-0.009215649</R20>
+                    <R21>0.19006953</R21>
+                    <R22>0.98172736</R22>
+                  </CoordinateFrame>
+                  <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+                  <bool name="DefinesCapabilities">false</bool>
+                  <BinaryString name="SerializedOverrides">
+                  </BinaryString>
+                  <int64 name="SourceAssetId">-1</int64>
+                  <BinaryString name="Tags"></BinaryString>
+                  <bool name="Visible">false</bool>
+                </Properties>
+              </Item>
+            </Item>
+            <Item class="Bone" referent="12">
+              <Properties>
+                <string name="Name">UpperArm_R</string>
+                <BinaryString name="AttributesSerialize"></BinaryString>
+                <CoordinateFrame name="CFrame">
+                  <X>1.0599954</X>
+                  <Y>0.59359884</Y>
+                  <Z>0.00000008847793</Z>
+                  <R00>0.997093</R00>
+                  <R01>0.052486777</R01>
+                  <R02>-0.05523313</R02>
+                  <R10>0.055241</R10>
+                  <R11>-0.9972413</R11>
+                  <R12>0.049579386</R12>
+                  <R20>-0.0524785</R20>
+                  <R21>-0.05248639</R21>
+                  <R22>-0.9972418</R22>
+                </CoordinateFrame>
+                <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+                <bool name="DefinesCapabilities">false</bool>
+                <BinaryString name="SerializedOverrides">
+                </BinaryString>
+                <int64 name="SourceAssetId">-1</int64>
+                <BinaryString name="Tags"></BinaryString>
+                <bool name="Visible">false</bool>
+              </Properties>
+              <Item class="Bone" referent="13">
+                <Properties>
+                  <string name="Name">Forearm_R</string>
+                  <BinaryString name="AttributesSerialize"></BinaryString>
+                  <CoordinateFrame name="CFrame">
+                    <X>-0.00000035762787</X>
+                    <Y>0.8078284</Y>
+                    <Z>-0.00000015646219</Z>
+                    <R00>0.99972194</R00>
+                    <R01>0.019559722</R01>
+                    <R02>-0.013171468</R02>
+                    <R10>-0.02170581</R10>
+                    <R11>0.9815757</R11>
+                    <R12>-0.18983641</R12>
+                    <R20>0.0092156455</R20>
+                    <R21>0.19006953</R21>
+                    <R22>0.98172736</R22>
+                  </CoordinateFrame>
+                  <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+                  <bool name="DefinesCapabilities">false</bool>
+                  <BinaryString name="SerializedOverrides">
+                  </BinaryString>
+                  <int64 name="SourceAssetId">-1</int64>
+                  <BinaryString name="Tags"></BinaryString>
+                  <bool name="Visible">false</bool>
+                </Properties>
+              </Item>
+            </Item>
+          </Item>
+        </Item>
+        <Item class="Bone" referent="14">
+          <Properties>
+            <string name="Name">Thigh_L</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <CoordinateFrame name="CFrame">
+              <X>-0.4452001</X>
+              <Y>-0.08479953</Y>
+              <Z>-0.000000040588354</Z>
+              <R00>0.9994838</R00>
+              <R01>-0.022721406</R01>
+              <R02>0.022715708</R02>
+              <R10>-0.022715539</R10>
+              <R11>-0.9997419</R11>
+              <R12>-0.00051626423</R12>
+              <R20>0.022721572</R20>
+              <R21>-0.0000000018268504</R21>
+              <R22>-0.999742</R22>
+            </CoordinateFrame>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
+            <bool name="Visible">false</bool>
+          </Properties>
+          <Item class="Bone" referent="15">
+            <Properties>
+              <string name="Name">Shin_L</string>
+              <BinaryString name="AttributesSerialize"></BinaryString>
+              <CoordinateFrame name="CFrame">
+                <X>0.000000059604645</X>
+                <Y>0.9330411</Y>
+                <Z>0.0000000037252903</Z>
+                <R00>0.9994838</R00>
+                <R01>0.022715542</R01>
+                <R02>-0.022721404</R02>
+                <R10>-0.022721408</R10>
+                <R11>0.9997419</R11>
+                <R12>-0.0000000021536835</R12>
+                <R20>0.022715535</R20>
+                <R21>0.00051626435</R21>
+                <R22>0.999742</R22>
+              </CoordinateFrame>
+              <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+              <bool name="DefinesCapabilities">false</bool>
+              <BinaryString name="SerializedOverrides">
+              </BinaryString>
+              <int64 name="SourceAssetId">-1</int64>
+              <BinaryString name="Tags"></BinaryString>
+              <bool name="Visible">false</bool>
+            </Properties>
+          </Item>
+        </Item>
+        <Item class="Bone" referent="16">
+          <Properties>
+            <string name="Name">Thigh_R</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <CoordinateFrame name="CFrame">
+              <X>0.44520006</X>
+              <Y>-0.08479953</Y>
+              <Z>0.000000040588347</Z>
+              <R00>0.9994838</R00>
+              <R01>0.022721406</R01>
+              <R02>-0.022715358</R02>
+              <R10>0.022715539</R10>
+              <R11>-0.9997419</R11>
+              <R12>-0.0005162603</R12>
+              <R20>-0.022721222</R20>
+              <R21>0.0000000021438336</R21>
+              <R22>-0.999742</R22>
+            </CoordinateFrame>
+            <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+            <bool name="DefinesCapabilities">false</bool>
+            <BinaryString name="SerializedOverrides">
+            </BinaryString>
+            <int64 name="SourceAssetId">-1</int64>
+            <BinaryString name="Tags"></BinaryString>
+            <bool name="Visible">false</bool>
+          </Properties>
+          <Item class="Bone" referent="17">
+            <Properties>
+              <string name="Name">Shin_R</string>
+              <BinaryString name="AttributesSerialize"></BinaryString>
+              <CoordinateFrame name="CFrame">
+                <X>0</X>
+                <Y>0.9330411</Y>
+                <Z>-0.0000000027939677</Z>
+                <R00>0.9994838</R00>
+                <R01>-0.022715542</R01>
+                <R02>0.022721404</R02>
+                <R10>0.022721408</R10>
+                <R11>0.9997419</R11>
+                <R12>0.0000000018044375</R12>
+                <R20>-0.022715535</R20>
+                <R21>0.0005162604</R21>
+                <R22>0.999742</R22>
+              </CoordinateFrame>
+              <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+              <bool name="DefinesCapabilities">false</bool>
+              <BinaryString name="SerializedOverrides">
+              </BinaryString>
+              <int64 name="SourceAssetId">-1</int64>
+              <BinaryString name="Tags"></BinaryString>
+              <bool name="Visible">false</bool>
+            </Properties>
+          </Item>
+        </Item>
+      </Item>
     </Item>
   </Item>
+  <SharedStrings>
+    <SharedString md5="E/sShOLbv2upLdHpZ3k8KQ==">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</SharedString>
+    <SharedString md5="rxNJufX5oaagQE3qNtzJSQ=="></SharedString>
+  </SharedStrings>
 </roblox>

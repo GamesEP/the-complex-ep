@@ -43,13 +43,22 @@ PALETTE_SPECS = [
     ("FurnaceGold", (255, 194, 84), 0.00, 0.08, (255, 176, 68), 15.0),
 ]
 
+# The palette the current build bakes into its texture grid: the 12 shared colours above, in the
+# same cells, plus up to 4 per-model accents. The shared cells never move, so a model that takes no
+# accents (the four Centinelas) exports exactly the textures it always did.
+PALETTE_GRID = 4
+ACTIVE_PALETTE = list(PALETTE_SPECS)
+
 MATERIALS = {}
 
 
-def reset_scene():
+def reset_scene(accents=()):
+    """`accents`: extra `PALETTE_SPECS`-shaped entries for this model only (orange, violet...)."""
+    assert len(PALETTE_SPECS) + len(accents) <= PALETTE_GRID * PALETTE_GRID, "palette grid is full"
+    ACTIVE_PALETTE[:] = list(PALETTE_SPECS) + list(accents)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATERIALS.clear()
-    for name, srgb, metallic, roughness, em_srgb, em_str in PALETTE_SPECS:
+    for name, srgb, metallic, roughness, em_srgb, em_str in ACTIVE_PALETTE:
         mat = bpy.data.materials.new(name=name)
         mat.use_nodes = True
         bsdf = mat.node_tree.nodes.get("Principled BSDF")
@@ -209,6 +218,26 @@ class GothicMeshBuilder:
         sub.faces.new(rings[-1])
         self._merge(sub, mat_name)
 
+    def add_sphere(self, center, radius: float, mat_name: str, rings: int = 6, segments: int = 8):
+        """Faceted low-poly sphere (flat-capped poles) for bombs, cores and knobs."""
+        c = Vector(center)
+        sections = []
+        for i in range(1, rings):
+            ang = math.pi * i / rings
+            r = math.sin(ang) * radius
+            sections.append((c.x, c.y, c.z - math.cos(ang) * radius, r, r))
+        self.add_loft(sections, mat_name, segments=segments)
+
+    def add_ring(self, center, radius: float, thickness: float, mat_name: str, rot_deg=(0.0, 0.0, 0.0), segments: int = 10):
+        """Closed ring in the local XY plane (axis +Z) turned by `rot_deg`: cage hoops, coil windings."""
+        rot = Euler([math.radians(a) for a in rot_deg], "XYZ").to_matrix()
+        c = Vector(center)
+        pts = [
+            c + rot @ Vector((math.cos(math.tau * i / segments) * radius, math.sin(math.tau * i / segments) * radius, 0.0))
+            for i in range(segments + 1)
+        ]
+        self.add_tube_path(pts, thickness, mat_name, segments=4)
+
     def add_tube_path(self, points, radius: float, mat_name: str, segments: int = 4):
         sub = bmesh.new()
         pts = [Vector(p) for p in points]
@@ -335,13 +364,15 @@ class GothicMeshBuilder:
                 )
                 self.add_box(p, (thickness * 0.65, 0.20, 0.13), mat_edge, rot_deg=r, taper_front=(0.25, 0.20))
 
-    def finish(self, collection, scale_factor: float = 1.0):
+    def finish(self, collection, scale_factor: float = 1.0, ground_shift=None):
+        """`ground_shift`: drop by this instead of snapping the lowest vertex to Z=0 (a held prop
+        must share the body's shift, not sit on the floor itself)."""
         # Uniformly scale around Z=0 so feet stay flush at exact Z=0.000!
         if abs(scale_factor - 1.0) > 1e-5:
             bmesh.ops.scale(self.bm, vec=(scale_factor, scale_factor, scale_factor), verts=self.bm.verts)
 
         self.bm.verts.ensure_lookup_table()
-        min_z = min(v.co.z for v in self.bm.verts)
+        min_z = min(v.co.z for v in self.bm.verts) if ground_shift is None else ground_shift
         if abs(min_z) > 1e-5:
             bmesh.ops.translate(self.bm, vec=(0.0, 0.0, -min_z), verts=self.bm.verts)
 
@@ -401,6 +432,125 @@ def build_armature(rig_name: str, bone_specs: list, mesh_obj, collection, scale_
     return arm_obj
 
 
+def _set_bone(pb, bname: str, val, up_bones: set, scale_factor: float) -> bool:
+    """Writes one authoring-table entry onto a pose bone. Returns whether it set a location."""
+    pb.rotation_mode = "XYZ"
+    wrote_loc = False
+    if isinstance(val[0], (tuple, list)):
+        rot_w, loc_w = val
+        dx, dy, dz = (loc_w[0] * scale_factor, loc_w[1] * scale_factor, loc_w[2] * scale_factor)
+        pb.location = (dx, dz, -dy) if bname in up_bones else (dx, -dz, dy)
+        wrote_loc = True
+    else:
+        rot_w = val
+        if bname == "Root":
+            pb.location = (0.0, 0.0, 0.0)
+            wrote_loc = True
+    pitch, yaw, roll = rot_w
+    if bname in up_bones:
+        pb.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
+    else:
+        pb.rotation_euler = (math.radians(pitch), math.radians(-yaw), math.radians(roll))
+    return wrote_loc
+
+
+def apply_pose(arm_obj, pose: dict, up_bones: set, scale_factor: float = 1.0):
+    """Poses the armature from an authoring-table pose (no keys), resetting every other bone."""
+    if arm_obj.animation_data:
+        arm_obj.animation_data.action = None
+    for pb in arm_obj.pose.bones:
+        pb.rotation_mode = "XYZ"
+        pb.location = (0.0, 0.0, 0.0)
+        pb.rotation_euler = (0.0, 0.0, 0.0)
+        pb.scale = (1.0, 1.0, 1.0)
+    for bname, val in pose.items():
+        pb = arm_obj.pose.bones.get(bname)
+        if pb:
+            _set_bone(pb, bname, val, up_bones, scale_factor)
+    bpy.context.view_layer.update()
+
+
+def bone_hold_frame(arm_obj, bone_name: str, hold_pose: dict, up_bones: set, scale_factor: float):
+    """Where `bone_name` ends up in `hold_pose`: (tail position, rest-from-held matrix). Geometry
+    modelled in held space and multiplied by the matrix rides that bone rigidly at rest."""
+    apply_pose(arm_obj, hold_pose, up_bones, scale_factor)
+    pb = arm_obj.pose.bones[bone_name]
+    rest_from_held = pb.bone.matrix_local @ pb.matrix.inverted()
+    tail = pb.tail.copy()
+    apply_pose(arm_obj, {}, up_bones, scale_factor)
+    return tail, rest_from_held
+
+
+def attach_held_prop(mesh_obj, prop_builder, collection, rest_from_held, scale_factor: float, ground_shift: float):
+    """Finishes a prop modelled in held-pose space (base units) and joins it into the body mesh,
+    carried back to rest by `rest_from_held` so it is rigid on the bone it was built on."""
+    prop_obj, _, _, _ = prop_builder.finish(collection, scale_factor=scale_factor, ground_shift=ground_shift)
+    prop_obj.data.transform(rest_from_held)
+    bpy.ops.object.select_all(action="DESELECT")
+    prop_obj.select_set(True)
+    mesh_obj.select_set(True)
+    bpy.context.view_layer.objects.active = mesh_obj
+    bpy.ops.object.join()
+    mesh_obj.data.calc_loop_triangles()
+    return len(mesh_obj.data.vertices), len(mesh_obj.data.loop_triangles)
+
+
+def _aim_bone(pb, target: Vector):
+    cur = (pb.tail - pb.head).normalized()
+    q = cur.rotation_difference((target - pb.head).normalized())
+    m = pb.matrix.copy()
+    rot = q.to_matrix().to_4x4() @ m.to_3x3().to_4x4()
+    rot.translation = m.translation
+    pb.matrix = rot
+    bpy.context.view_layer.update()
+
+
+def solve_two_bone(arm_obj, upper: str, lower: str, target: Vector, pole: Vector):
+    """Analytic two-bone IK: lands `lower`'s tail on `target` (clamped to reach) with the elbow
+    bent toward `pole`. Returns both bones' authoring eulers (p, y, r) in degrees, in the
+    non-up-bone convention of `_set_bone` (yaw negated)."""
+    ua, fa = arm_obj.pose.bones[upper], arm_obj.pose.bones[lower]
+    s = ua.head.copy()
+    l1, l2 = (ua.tail - ua.head).length, (fa.tail - fa.head).length
+    dv = target - s
+    d = min(max(dv.length, abs(l1 - l2) + 1e-3), l1 + l2 - 1e-3)
+    u = dv.normalized()
+    a = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+    h = math.sqrt(max(l1 * l1 - a * a, 0.0))
+    pv = pole - s
+    v = (pv - u * pv.dot(u)).normalized()
+    _aim_bone(ua, s + u * a + v * h)
+    _aim_bone(fa, s + u * d)
+
+    def authoring(pb):
+        e = pb.rotation_euler
+        return (round(math.degrees(e.x), 2), round(-math.degrees(e.y), 2), round(math.degrees(e.z), 2))
+
+    return authoring(ua), authoring(fa)
+
+
+def grip_left_hand(arm_obj, action_defs: list, up_bones: set, scale_factor: float, grip_rest: Vector,
+                   carry_bone: str = "Forearm_R", pole_offset=(1.2, 0.6, -1.4), skip=()):
+    """Rewrites `UpperArm_L`/`Forearm_L` in every key of every action (except `skip`) so the left
+    hand lands on `grip_rest` (a rest-space point rigid on `carry_bone`): the support hand on a
+    two-handed gun, solved exactly rather than guessed. Returns the worst miss distance."""
+    worst = 0.0
+    for name, keys in action_defs:
+        if name in skip:
+            continue
+        for _, pose in keys:
+            apply_pose(arm_obj, pose, up_bones, scale_factor)
+            cb = arm_obj.pose.bones[carry_bone]
+            grip = cb.matrix @ cb.bone.matrix_local.inverted() @ grip_rest
+            shoulder = arm_obj.pose.bones["UpperArm_L"].head.copy()
+            pole = shoulder + Vector(pole_offset) * scale_factor
+            pose["UpperArm_L"], pose["Forearm_L"] = solve_two_bone(arm_obj, "UpperArm_L", "Forearm_L", grip, pole)
+            apply_pose(arm_obj, pose, up_bones, scale_factor)
+            worst = max(worst, (arm_obj.pose.bones["Forearm_L"].tail - grip).length)
+    apply_pose(arm_obj, {}, up_bones, scale_factor)
+    return worst
+
+
 def bake_actions(arm_obj, action_defs: list, up_bones: set, scale_factor: float = 1.0):
     """
     Bakes a list of `(action_name, keyframes)` onto `arm_obj` as Actions + muted NLA tracks.
@@ -425,25 +575,8 @@ def bake_actions(arm_obj, action_defs: list, up_bones: set, scale_factor: float 
             pb = arm_obj.pose.bones.get(bname)
             if not pb:
                 continue
-            pb.rotation_mode = "XYZ"
-            if isinstance(val[0], (tuple, list)):
-                rot_w, loc_w = val
-                dx, dy, dz = (loc_w[0] * scale_factor, loc_w[1] * scale_factor, loc_w[2] * scale_factor)
-                if bname in up_bones:
-                    pb.location = (dx, dz, -dy)
-                else:
-                    pb.location = (dx, -dz, dy)
+            if _set_bone(pb, bname, val, up_bones, scale_factor):
                 pb.keyframe_insert(data_path="location", frame=frame)
-            else:
-                rot_w = val
-                if bname == "Root":
-                    pb.location = (0.0, 0.0, 0.0)
-                    pb.keyframe_insert(data_path="location", frame=frame)
-            pitch, yaw, roll = rot_w
-            if bname in up_bones:
-                pb.rotation_euler = (math.radians(pitch), math.radians(yaw), math.radians(roll))
-            else:
-                pb.rotation_euler = (math.radians(pitch), math.radians(-yaw), math.radians(roll))
             pb.keyframe_insert(data_path="rotation_euler", frame=frame)
 
     actions = {}
@@ -551,7 +684,7 @@ def _make_palette_png(name: str, filepath: str, cell_rgba_fn, colorspace: str = 
     img.colorspace_settings.name = colorspace
     cell = size // grid
     pixels = [0.0] * (size * size * 4)
-    for idx, spec in enumerate(PALETTE_SPECS):
+    for idx, spec in enumerate(ACTIVE_PALETTE):
         gx = idx % grid
         gy = idx // grid
         r, g, b, a = cell_rgba_fn(spec)
@@ -613,8 +746,8 @@ def export_all_formats(base_name: str, arm_obj, mesh_obj, actions: dict, default
         pb.scale = (1, 1, 1)
     bpy.context.view_layer.update()
 
-    name_to_idx = {spec[0]: idx for idx, spec in enumerate(PALETTE_SPECS)}
-    grid = 4
+    name_to_idx = {spec[0]: idx for idx, spec in enumerate(ACTIVE_PALETTE)}
+    grid = PALETTE_GRID
     img_col = _make_palette_png(
         f"{base_name}_Color",
         os.path.join(TEX_DIR, f"{base_name}_Color.png"),

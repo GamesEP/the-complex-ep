@@ -1,8 +1,8 @@
 --!strict
 --[[
-	Pure keyframe sampler for the skinned single-mesh Gothic melee rigs (`EnemyMelee`,
-	`EnemyMeleeMace`, `EnemyMeleeDual`, `EnemyMeleeAxe`), selected by the model's `SkinnedRig`
-	attribute.
+	Pure keyframe sampler for the skinned single-mesh Gothic enemy rigs (the four Centinelas, the
+	four Cazadores, Detonante, Coloso, Artillero and Voltaico), selected by the model's
+	`SkinnedRig` attribute.
 
 	Clip data under `gothic/` is generated from the .blend files by
 	`blender/animations/export_gothic_clips.py` — every key is the bone's own delta in Roblox mesh
@@ -50,6 +50,9 @@ export type Profile = {
 	-- A weapon bone parked out of sight while a model attribute is true (the thrown axe). The
 	-- weapon is part of the one skinned mesh, so it cannot be hidden by transparency alone.
 	stow: { attribute: string, bone: string }?,
+	-- The gun's recoil tail, played on the `fire`/`beamFire` event over `fireSeconds`.
+	fire: Slice?,
+	fireSeconds: number?,
 }
 
 export type State = {
@@ -58,6 +61,8 @@ export type State = {
 	isStunned: boolean,
 	hitstunU: number?,
 	strikeU: number?,
+	-- Seconds since the last `fire`/`beamFire` event (nil or negative when none is playing).
+	fireElapsed: number?,
 	lastWindupPhase: string?,
 	clock: number,
 	idleTime: number,
@@ -66,6 +71,9 @@ export type State = {
 }
 
 local FPS = 30
+
+-- Default length of a gun's recoil tail; Config.ENEMY_FIRE_ANIM_SECONDS for the Motor6D rigs.
+GothicRig.FIRE_SECONDS = 0.36
 
 local function clamp01(x: number): number
 	return math.clamp(x, 0, 1)
@@ -114,7 +122,30 @@ local function makeProfile(id: string, data: any, spec: any): Profile
 		strikes = spec.strikes or {},
 		sprints = spec.sprints or {},
 		stow = spec.stow,
+		fire = spec.fire,
+		fireSeconds = spec.fireSeconds,
 	}
+end
+
+-- The four Cazadores share one clip set (blender/animations/gothic_ranged_kit.py): the gun lifts
+-- from the carry to aim by frame 7, then the recoil tail plays on each shot.
+local function cazador(name: string, data: any, options: { beam: boolean?, fireSeconds: number? }): any
+	local spec: any = {
+		idle = "Idle_" .. name,
+		walk = "Walk_" .. name,
+		attack = "Fire_" .. name,
+		impact = 7,
+		hitstun = "Hitstun",
+		death = "Death_" .. name,
+		-- The back leap is short (0.34 s); the clip crouches, tucks and lands across it.
+		specials = { evade = { clip = "Evade", from = 0, to = 12, snap = true } },
+		fire = { clip = "Fire_" .. name, from = 7, to = data.clips["Fire_" .. name].frames },
+		fireSeconds = options.fireSeconds,
+	}
+	if options.beam then
+		spec.specials.beamCharge = { clip = "Beam_Charge", from = 0, to = 39 }
+	end
+	return spec
 end
 
 local PROFILES: { [string]: Profile } = {
@@ -162,6 +193,78 @@ local PROFILES: { [string]: Profile } = {
 		sprints = { axeRetrieve = 1.6 },
 		stow = { attribute = "AxeThrown", bone = "Axe" },
 	}),
+	GothicDetonante = makeProfile("GothicDetonante", require(script.Parent.gothic.DetonanteClips), {
+		idle = "Idle_Detonante",
+		walk = "Run_Detonante",
+		attack = "Fuse",
+		impact = 20,
+		hitstun = "Hitstun",
+		death = "Death_Detonante",
+		-- Hunch, arms thrown up, trembling, then flared open at the brink as the fuse runs out.
+		specials = { fuse = { clip = "Fuse", from = 0, to = 24 } },
+	}),
+	GothicColoso = makeProfile("GothicColoso", require(script.Parent.gothic.ColosoClips), {
+		idle = "Idle_Coloso",
+		walk = "Walk_Coloso",
+		-- The grab: the generic `windup` coils to frame 12, `lunge` drives the arms in and clamps.
+		attack = "Grab",
+		impact = 12,
+		hitstun = "Hitstun",
+		death = "Death_Coloso",
+		specials = {
+			lunge = { clip = "Grab", from = 12, to = 22 },
+			holding = { clip = "Hold", loop = true },
+			rushWindup = { clip = "Rush_Windup", from = 0, to = 21 },
+			rush = { clip = "Rush", loop = true },
+		},
+	}),
+	GothicArtillero = makeProfile("GothicArtillero", require(script.Parent.gothic.ArtilleroClips), {
+		idle = "Idle_Artillero",
+		walk = "Walk_Artillero",
+		attack = "Mortar",
+		impact = 16,
+		hitstun = "Hitstun",
+		death = "Death_Artillero",
+		-- Brace and aim the hand-mortar skyward, then the launch recoil through the recovery.
+		specials = {
+			areaWindup = { clip = "Mortar", from = 0, to = 16 },
+			recover = { clip = "Mortar", from = 16, to = 34 },
+		},
+	}),
+	GothicVoltaico = makeProfile("GothicVoltaico", require(script.Parent.gothic.VoltaicoClips), {
+		idle = "Idle_Voltaico",
+		walk = "Walk_Voltaico",
+		attack = "Surge",
+		impact = 15,
+		hitstun = "Hitstun",
+		death = "Death_Voltaico",
+		-- Coil tight, then flare the claws open; the aura stride loops while the surge is live.
+		specials = {
+			contactWindup = { clip = "Surge", from = 0, to = 15 },
+			contactActive = { clip = "Surge_Active", loop = true },
+		},
+	}),
+	GothicRifle = makeProfile(
+		"GothicRifle",
+		require(script.Parent.gothic.RifleClips),
+		cazador("Rifle", require(script.Parent.gothic.RifleClips), { beam = true })
+	),
+	GothicShotgun = makeProfile(
+		"GothicShotgun",
+		require(script.Parent.gothic.ShotgunClips),
+		cazador("Shotgun", require(script.Parent.gothic.ShotgunClips), {})
+	),
+	GothicCannon = makeProfile(
+		"GothicCannon",
+		require(script.Parent.gothic.CannonClips),
+		cazador("Cannon", require(script.Parent.gothic.CannonClips), { beam = true })
+	),
+	-- The minigun's volley is six rounds 0.11 s apart, so its buzz plays over the whole burst.
+	GothicMinigun = makeProfile(
+		"GothicMinigun",
+		require(script.Parent.gothic.MinigunClips),
+		cazador("Minigun", require(script.Parent.gothic.MinigunClips), { fireSeconds = 0.7 })
+	),
 }
 
 -- Every phase that winds up into a strike, so the animator can remember which one came last.
@@ -280,6 +383,15 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 			strikeU < 0.24
 	end
 
+	local fireElapsed = state.fireElapsed
+	if profile.fire and fireElapsed and fireElapsed >= 0 then
+		local fireU = fireElapsed / (profile.fireSeconds or GothicRig.FIRE_SECONDS)
+		if fireU < 1 then
+			-- The first kick snaps so the shot reads as a punch rather than a drift.
+			return sampleSlice(profile, profile.fire, fireU, state.clock), fireU < 0.15
+		end
+	end
+
 	if phase == "windup" then
 		return sampleSlice(profile, { clip = profile.attack, from = 0, to = profile.impact }, state.phaseProgress, state.clock),
 			false
@@ -319,6 +431,7 @@ function GothicRig.selfTest()
 			isStunned = false,
 			hitstunU = nil,
 			strikeU = nil,
+			fireElapsed = nil,
 			lastWindupPhase = nil,
 			clock = 0.4,
 			idleTime = 0.4,
@@ -350,7 +463,12 @@ function GothicRig.selfTest()
 		local s0 = GothicRig.resolvePose(profile, state({ phase = "recover", strikeU = 0 }))
 		local w0 = GothicRig.resolvePose(profile, state({ phase = "windup", phaseProgress = 0 }))
 		assert(angleBetween(w1.UpperArm_R, s0.UpperArm_R) < math.rad(2), `{id}: windup must hand over to strike`)
-		assert(angleBetween(w0.UpperArm_R, w1.UpperArm_R) > math.rad(15), `{id}: windup must raise the weapon arm`)
+		-- Upper arm alone, or the whole arm: the Cazadores lift their gun mostly at the elbow.
+		local armTurn = math.max(
+			angleBetween(w0.UpperArm_R, w1.UpperArm_R),
+			angleBetween(w0.UpperArm_R * w0.Forearm_R, w1.UpperArm_R * w1.Forearm_R)
+		)
+		assert(armTurn > math.rad(15), `{id}: windup must raise the weapon arm`)
 
 		-- Death drops the body and fades only once it has fallen.
 		local _, fadeMid = GothicRig.deathPose(profile, 0.3)
@@ -386,6 +504,53 @@ function GothicRig.selfTest()
 	-- Only the axe rig stows its weapon, and only while the axe is thrown.
 	assert(PROFILES.GothicAxe.stow and PROFILES.GothicAxe.stow.bone == "Axe", "axe stows its axe bone")
 	assert(PROFILES.GothicMace.stow == nil, "mace keeps its weapon")
+
+	-- Every server phase of the non-melee kinds has a pose of its own (Config.ENEMY_ATTACKS).
+	local function differs(id: string, a: { [string]: any }, b: { [string]: any }, bone: string, why: string, minDeg: number?)
+		local p = PROFILES[id]
+		local poseA = GothicRig.resolvePose(p, state(a))
+		local poseB = GothicRig.resolvePose(p, state(b))
+		-- "Gun" is the whole chain down to the right forearm, the gun's real heading: a recoil is
+		-- shared between the chest rocking back and the arm, so neither bone alone shows it.
+		local function pick(pose: BonePose): CFrame
+			if bone == "Gun" then
+				return (pose.Root * pose.Spine * pose.Chest * pose.UpperArm_R * pose.Forearm_R).Rotation
+			end
+			return pose[bone]
+		end
+		local turned = angleBetween(pick(poseA), pick(poseB))
+		assert(turned > math.rad(minDeg or 10), `{id}: {why} (turned {math.floor(math.deg(turned) * 10) / 10} deg)`)
+	end
+	local chase = { phase = "chase", speedFactor = 0 }
+	differs("GothicDetonante", chase, { phase = "fuse", phaseProgress = 0.9 }, "UpperArm_R", "fuse throws the arms up")
+	differs("GothicColoso", chase, { phase = "lunge", phaseProgress = 0.8 }, "UpperArm_L", "lunge drives the arms forward")
+	differs("GothicColoso", chase, { phase = "holding", clock = 0.2 }, "Forearm_R", "holding crushes in a hug")
+	differs("GothicColoso", chase, { phase = "rushWindup", phaseProgress = 0.6 }, "Spine", "rush windup drops the shoulder")
+	differs("GothicColoso", chase, { phase = "rush", clock = 0.1 }, "Thigh_L", "rush charges")
+	differs("GothicArtillero", chase, { phase = "areaWindup", phaseProgress = 1 }, "UpperArm_L", "mortar aims skyward")
+	differs(
+		"GothicArtillero",
+		{ phase = "areaWindup", phaseProgress = 1 },
+		{ phase = "recover", phaseProgress = 0.15 },
+		"UpperArm_L",
+		"mortar kicks on launch"
+	)
+	differs("GothicVoltaico", chase, { phase = "contactWindup", phaseProgress = 1 }, "UpperArm_L", "surge flares the claws")
+	differs("GothicVoltaico", chase, { phase = "contactActive", clock = 0.3 }, "UpperArm_R", "surge stride keeps the arms out")
+	for _, id in ipairs({ "GothicRifle", "GothicShotgun", "GothicCannon", "GothicMinigun" }) do
+		differs(id, chase, { phase = "evade", phaseProgress = 0.35 }, "Thigh_L", "evade tucks the legs")
+		-- The minigun buzzes a few degrees per round instead of kicking once.
+		local kick = if id == "GothicMinigun" then 5 else 10
+		differs(id, chase, { phase = "chase", fireElapsed = 0.06 }, "Gun", "a shot lifts and kicks the gun", kick)
+	end
+	differs("GothicRifle", chase, { phase = "beamCharge", phaseProgress = 0.5 }, "Thigh_R", "rifle braces for the beam")
+	differs("GothicCannon", chase, { phase = "beamCharge", phaseProgress = 0.5 }, "Thigh_R", "cannon braces for the beam")
+	assert(PROFILES.GothicShotgun.specials.beamCharge == nil, "only the rifle and cannon charge a beam")
+	assert(
+		(PROFILES.GothicMinigun.fireSeconds or 0) > GothicRig.FIRE_SECONDS,
+		"the minigun buzz spans its whole burst"
+	)
+	assert(PROFILES.GothicDual.fire == nil, "melee rigs have no recoil tail")
 
 	-- Unknown rigs resolve to nothing rather than a wrong skeleton.
 	assert(GothicRig.profile("Nope") == nil and GothicRig.profile(nil) == nil, "unknown rig ids return nil")

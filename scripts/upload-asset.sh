@@ -27,7 +27,7 @@ fi
 
 : "${ROBLOX_API_KEY:?set ROBLOX_API_KEY (needs the assets:write scope)}"
 
-# VultGames, the group that owns both the prod and the dev experience. The default lives
+# GamesEP, the group that owns both the prod and the dev experience. The default lives
 # here rather than in the Makefile because CI calls this script directly.
 creator_id=${ROBLOX_CREATOR_ID:-361026778}
 creator_type=${ROBLOX_CREATOR_TYPE:-Group}

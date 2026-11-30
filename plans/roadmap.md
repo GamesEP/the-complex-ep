@@ -664,7 +664,9 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
        `docs/combat.md`.
   - **Verify:** `make check` passes; a run on each difficulty in Studio with a real player (not god
     mode); waves only arrive after the last enemy dies, and never within a set distance of a player.
-    The chase-and-combo pacing measurement in `docs/combat.md` can be re-run to compare.
+    *(Code, `Waves.spawnRingFar` ≥ 48 studs, `WAVE_CHAIN_REMAINING = 0`, rebalanced enemy stats /
+    attacks / `Config.DIFFICULTIES`, and GDD/docs synced; live Studio playtesting across all 4
+    difficulties pending.)*
 
 ---
 

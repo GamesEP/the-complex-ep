@@ -180,39 +180,37 @@ atributos en el jugador para la vida y las recargas. Ver [docs/combat.md](../../
 
 ### Ritmo
 
-**Qué hace:** mantiene el combate frenético, al estilo hack and slash: siempre hay algo que cortar
-cerca y nunca se espera a que aparezca el siguiente enemigo.
+**Qué hace:** mantiene el combate rápido y fluido con el kit ágil del jugador, pero con oleadas
+legibles que llegan desde el perímetro y escalan limpiamente entre dificultades sin agobiar en
+`Fácil` o `Normal`.
 
 **Reglas:**
 
-- **Hordas, no grupos sueltos.** Cada oleada trae un 50% más de enemigos que su tabla de sala
-  (`Config.WAVE_SIZE_MULT`); los jefes no se multiplican. Los enemigos básicos mueren rápido (un
-  Centinela cae con dos golpes del combo) para que la sensación sea abrirse paso entre muchos.
-- **Las oleadas se encadenan.** La siguiente entra cuando a la actual le quedan
-  `Config.WAVE_CHAIN_REMAINING` enemigos vivos, tras una pausa mínima (`Config.WAVE_GAP_SECONDS`).
-  La última oleada de la sala sí hay que limpiarla para que abra la puerta. El total vivo nunca pasa
-  de `Config.MAX_ACTIVE_ENEMIES`.
-- **La horda aparece cerca.** Las oleadas aparecen en un anillo alrededor del grupo
-  (`Config.ENEMY_SPAWN_RING_RADIUS`) y no junto a las paredes; cada oleada gira el anillo para
-  rellenar los huecos de la anterior.
-- **Los enemigos presionan.** Corren casi tanto como el jugador, sus preparaciones de ataque son
-  cortas pero siempre visibles, se recuperan rápido y hasta 3 Centinelas atacan a la vez a un
-  jugador (`Config.AI_MAX_MELEE_ATTACKERS`). Los Cazadores se quedan más cerca y saltan hacia
-  atrás con menos frecuencia, para que perseguirlos no se coma la pelea.
+- **Grupos vivos y equilibrados.** Cada oleada aplica `Config.WAVE_SIZE_MULT` (`×1,15`) sobre la
+  tabla de sala antes del multiplicador de dificultad y cooperativo; los jefes no se multiplican.
+  El total vivo nunca pasa de `Config.MAX_ACTIVE_ENEMIES`.
+- **Sin oleadas encadenadas a mitad de pelea.** La siguiente oleada solo entra cuando **toda la
+  oleada actual ha sido eliminada** (`Config.WAVE_CHAIN_REMAINING = 0`), seguida de un respiro de
+  `Config.WAVE_GAP_SECONDS` (`1,6 s`) para recoger drops y reposicionarse.
+- **Los enemigos aparecen lejos del jugador.** Las oleadas se reparten por el anillo exterior junto
+  a los muros (`Waves.spawnRingFar`), rotado en cada oleada y filtrando cualquier punto a menos de
+  `Config.ENEMY_MIN_SPAWN_DISTANCE` (`48` studs) de cualquier jugador vivo (en solitario o
+  cooperativo), de modo que ningún enemigo aparezca de golpe encima del grupo.
+- **Presión justa y legible.** Como máximo 2 Centinelas atacan a la vez a un jugador
+  (`Config.AI_MAX_MELEE_ATTACKERS`), los Cazadores escalonan sus disparos
+  (`Config.AI_RANGED_STAGGER_SECONDS = 0,85 s`) y mantienen `26` studs, y las velocidades base
+  mantienen al jugador (`28` studs/s) siempre más rápido que cualquier perseguidor en las cuatro
+  dificultades.
 
 **Números:**
 
 | | |
 |---|---|
-| Tamaño de las oleadas | ×1,5 sobre la tabla de cada sala (`Config.WAVE_SIZE_MULT`) |
-| Encadenado de oleadas | La siguiente entra con 2 vivos, tras 0,5 s (`Config.WAVE_CHAIN_REMAINING`, `Config.WAVE_GAP_SECONDS`) |
-| Distancia de aparición | 30 studs alrededor del grupo (`Config.ENEMY_SPAWN_RING_RADIUS`) |
-| Atacantes cuerpo a cuerpo simultáneos | 3 por jugador (`Config.AI_MAX_MELEE_ATTACKERS`) |
-| Velocidad de los enemigos | Centinela 20, Cazador 13, Detonante 26, Coloso 17, Artillero 14, Voltaico 22 studs/s (`Config.ENEMY_KINDS`) |
-
-Medido en Studio con un bot que persigue y combea, en las mismas tres salas de la Planta 1: el
-tiempo de combate sin ningún enemigo a menos de 14 studs bajó del 58–64% al 17–35%, el máximo de
-enemigos vivos subió de 5–6 a 10–12, y las salas se limpian en 11–20 s en lugar de 20–28 s.
+| Tamaño de las oleadas | ×1,15 sobre la tabla de cada sala (`Config.WAVE_SIZE_MULT`) |
+| Transición entre oleadas | Solo al limpiar toda la oleada actual (`0` vivos), tras `1,6 s` (`Config.WAVE_CHAIN_REMAINING`, `Config.WAVE_GAP_SECONDS`) |
+| Distancia mínima de aparición | Anillo perimetral a `≥ 48` studs de cada jugador vivo (`Config.ENEMY_MIN_SPAWN_DISTANCE`) |
+| Atacantes cuerpo a cuerpo simultáneos | 2 por jugador (`Config.AI_MAX_MELEE_ATTACKERS`) |
+| Velocidad base de los enemigos (`Normal`) | Centinela 15, Cazador 10,5, Detonante 19,5, Coloso 13,5, Artillero 11, Voltaico 17,5 studs/s (`Config.ENEMY_KINDS`) |
 
 ---
 

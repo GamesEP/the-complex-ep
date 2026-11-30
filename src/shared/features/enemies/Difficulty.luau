@@ -166,8 +166,14 @@ function Difficulty.selfTest()
 	-- while boss kinds never duplicate regardless of difficulty.
 	local scaledEasy = Difficulty.scaleWave({ melee = 4, ranged = 2 }, "easy")
 	local scaledDead = Difficulty.scaleWave({ melee = 4, ranged = 2 }, "deadzone")
-	assert(scaledEasy.melee == 3 and scaledEasy.ranged >= 1, "easy trims enemy count cleanly")
-	assert(scaledDead.melee == 7 and scaledDead.ranged == 4, "Zona Muerta swells wave size")
+	assert(
+		scaledEasy.melee == math.max(1, math.round(4 * e.countMultiplier)) and scaledEasy.ranged >= 1,
+		"easy trims enemy count cleanly"
+	)
+	assert(
+		scaledDead.melee == math.round(4 * z.countMultiplier) and scaledDead.ranged == math.round(2 * z.countMultiplier),
+		"Zona Muerta swells wave size"
+	)
 	assert(
 		Difficulty.scaleCount("bossOh", 1, "easy") == 1 and Difficulty.scaleCount("bossOh", 1, "deadzone") == 1,
 		"boss count never duplicates"
@@ -198,14 +204,17 @@ function Difficulty.selfTest()
 	local deadSpec = Difficulty.scaleResolvedSpec(sample, "deadzone")
 	assert(sample.health == 100 and sample.phases[1].attacks[1].damage == 10, "scaleResolvedSpec never mutates base spec")
 	assert(
-		deadSpec.health == 150
-			and deadSpec.phases[1].attacksById.strike.damage == 17.5
-			and deadSpec.phases[1].attacksById.slam.damage == 35
-			and deadSpec.phases[2].attacksById.strike.damage == 21,
+		deadSpec.health == math.round(100 * z.healthMultiplier)
+			and deadSpec.phases[1].attacksById.strike.damage == scaleDamage(10, z.damageMultiplier)
+			and deadSpec.phases[1].attacksById.slam.damage == scaleDamage(20, z.damageMultiplier)
+			and deadSpec.phases[2].attacksById.strike.damage == scaleDamage(12, z.damageMultiplier),
 		"Zona Muerta scales health and every phase's attack damage"
 	)
-	assert(math.abs(deadSpec.speed - 27) < 1e-5, "Zona Muerta scales movement speed")
-	assert(math.abs(deadSpec.phases[1].attacksById.slam.projectileSpeed - 54) < 1e-5, "Zona Muerta scales attack projectile speed")
+	assert(math.abs(deadSpec.speed - 20 * z.speedMultiplier) < 1e-5, "Zona Muerta scales movement speed")
+	assert(
+		math.abs(deadSpec.phases[1].attacksById.slam.projectileSpeed - 40 * z.speedMultiplier) < 1e-5,
+		"Zona Muerta scales attack projectile speed"
+	)
 
 	-- Co-op scaling (1..4 players): waves swell smoothly, bosses never duplicate, boss HP scales up.
 	local soloWave = Difficulty.scaleWave({ melee = 4, bossOh = 1 }, "normal", 1)

@@ -188,12 +188,12 @@ killed by the blast still go through `EnemyService.damage` -> `kill` and roll dr
 self-destructing exploder itself does not. Crowd separation (`ENEMY_SPACING`) uses the same spatial
 grid to push nearby enemies apart in `O(local)` rather than `O(N^2)`.
 
-**Grabbers telegraph, immobilise, and drain 8 HP/s.** Modeled as `assets/models/EnemyGrabber.rbxmx`
+**Grabbers telegraph, immobilise, and drain 6 HP/s.** Modeled as `assets/models/EnemyGrabber.rbxmx`
 (the Gothic Coloso skinned rig, mounted at `ReplicatedStorage.Models.EnemyGrabber`), a grabber enters
 `windup` (`0.55 s`) showing its `TelegraphHighlight`, playing `enemyGrabberWindup`, and displaying
 the overhead yellow `!` triangle (`AlertIcon`). If the player does not
 escape reach or Dash i-frames (`CombatService.canGrab`), the grabber enters `holding`, locks
-movement (`Grabbed = true`), and ticks 8 HP/s (`Config.GRAB_DAMAGE_TICK_SECONDS`). While trapped,
+movement (`Grabbed = true`), and ticks 6 HP/s (`Config.GRAB_DAMAGE_TICK_SECONDS`). While trapped,
 pressing Attack (mouse/gamepad/touch) fires the contracted `GrabEscape` remote (10 presses,
 `Config.GRAB_ESCAPE_PRESSES`); teammates attacking the grabber also contribute
 `Config.GRAB_ALLY_HIT_PROGRESS` per hit and killing it frees the player immediately. While a player
@@ -262,20 +262,17 @@ resistance. `Brain` cycles three telegraphed attacks:
 
 ## Waves
 
-`WaveDirector` runs a room's waves in order as hordes (plans/gdd/systems.md, "Ritmo"):
+`WaveDirector` runs a room's waves in order (plans/gdd/systems.md, "Ritmo"):
 
 - **Size.** `FloorGenerator.scaleHorde` multiplies every non-boss count by `Config.WAVE_SIZE_MULT`
-  before difficulty scaling; the cap is `MAX_ACTIVE_ENEMIES` minus whoever is still alive, so a
-  chained wave never pushes the board over it.
-- **Where.** `Waves.spawnAround` puts the wave on a ring `ENEMY_SPAWN_RING_RADIUS` studs from the
-  living party's centre, clamped off the walls, turned half a slot per wave so a chained wave fills
-  the last one's gaps. (The old ring sat 57 studs out by the walls: ~4 s of walking per wave.)
-  Bosses still enter from the North Blast Door bay.
-- **When.** A wave with another behind it hands over at `WAVE_CHAIN_REMAINING` alive, after
-  `WAVE_GAP_SECONDS`; only the room's last wave must be cleared to open the door.
-
-Measured with a chase-and-combo bot over the same three Floor 1 rooms, old → new: time with no
-enemy within 14 studs 58–64% → 17–35%, most alive at once 5–6 → 10–12, room clear 20–28 s → 11–20 s.
+  (`1.15`) before difficulty and co-op scaling, capped strictly at `MAX_ACTIVE_ENEMIES`.
+- **Where.** `Waves.spawnRingFar` distributes the wave around the outer perimeter ring (`SPAWN_INSET`
+  inside the walls, rotated each wave), filtering out any slot within `Config.ENEMY_MIN_SPAWN_DISTANCE`
+  (`48` studs) of any living player (falling back to the farthest perimeter arc if players cover the
+  whole ring). Bosses still enter from the North Blast Door bay.
+- **When.** Every wave must be fully cleared (`Config.WAVE_CHAIN_REMAINING = 0`) before the next
+  wave spawns after a `Config.WAVE_GAP_SECONDS` (`1.6 s`) breather; clearing the last wave opens the
+  room door.
 
 The spawn has no ForceField (`SpawnLocation.Duration = 0` in `WorldBuilder`). Roblox's default
 10-second shield made the whole first wave harmless; with the room resetting on death there is

@@ -30,19 +30,18 @@ local getDifficulty: (() -> string)? = nil
 local generation = 0
 local sandboxMode = false
 
--- Centre of the living party on the floor plane, or the room centre with nobody standing.
-local function partyCentre(): Vector3
-	local sum, n = Vector3.zero, 0
+-- Floor-plane positions of every living, non-downed player so new waves spawn far from all of them.
+local function livingPlayerPositions(): { Vector3 }
+	local positions: { Vector3 } = {}
 	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and player:GetAttribute("Downed") ~= true then
-			sum += Vector3.new(root.Position.X, 0, root.Position.Z)
-			n += 1
+			table.insert(positions, Vector3.new(root.Position.X, 0, root.Position.Z))
 		end
 	end
-	return if n > 0 then sum / n else Vector3.zero
+	return positions
 end
 
 local function spawnWave(waveSpec: { [string]: number }, index: number)
@@ -51,22 +50,42 @@ local function spawnWave(waveSpec: { [string]: number }, index: number)
 	-- automatically rescales subsequent waves and bosses while staying capped at MAX_ACTIVE_ENEMIES.
 	local partySize = math.clamp(#Players:GetPlayers(), 1, Config.PARTY_MAX_PLAYERS)
 	local horde = FloorGenerator.scaleHorde(waveSpec, Config.WAVE_SIZE_MULT)
-	-- Chained waves arrive while the last one's stragglers live: they count against the cap too.
 	local budget = math.max(Config.MAX_ACTIVE_ENEMIES - EnemyService.count(), 1)
 	local scaled = FloorGenerator.capWave(Difficulty.scaleWave(horde, diffId, partySize), budget)
 	local kinds = Waves.expand(scaled)
 	local obstacles = Config.getArenaObstacles(world and world:GetAttribute("ArenaModel"))
-	local centre = partyCentre()
-	for i, kind in ipairs(kinds) do
+	local avoidPositions = livingPlayerPositions()
+
+	local regularCount = 0
+	for _, kind in ipairs(kinds) do
+		local spec = Config.ENEMY_KINDS[kind]
+		if not (spec and spec.isBoss == true) then
+			regularCount += 1
+		end
+	end
+	-- Rotate the outer perimeter ring each wave while keeping every spawn at least
+	-- `ENEMY_MIN_SPAWN_DISTANCE` studs away from every living player.
+	local turn = (index - 1) * math.pi / math.max(regularCount, 1)
+	local farSlots = Waves.spawnRingFar(
+		regularCount,
+		avoidPositions,
+		Config.ENEMY_MIN_SPAWN_DISTANCE,
+		Config.ROOM_SIZE,
+		SPAWN_INSET,
+		0,
+		turn
+	)
+
+	local slotIdx = 0
+	for _, kind in ipairs(kinds) do
 		local spec = Config.ENEMY_KINDS[kind]
 		local rawPos: Vector3
 		if spec and spec.isBoss == true then
 			-- Floor bosses enter dramatically from the North Blast Door bay!
 			rawPos = Vector3.new(0, 0, -(Config.ROOM_SIZE.Y / 2 - 18))
 		else
-			-- Half a slot's turn per wave, so a chained wave fills the gaps the last one left.
-			local turn = (index - 1) * math.pi / math.max(#kinds, 1)
-			rawPos = Waves.spawnAround(i, #kinds, centre, Config.ENEMY_SPAWN_RING_RADIUS, Config.ROOM_SIZE, SPAWN_INSET, 0, turn)
+			slotIdx += 1
+			rawPos = farSlots[slotIdx]
 		end
 		local safePos = Waves.avoidObstacles(rawPos, 3.5, obstacles)
 		EnemyService.spawn(kind, safePos, diffId, partySize)

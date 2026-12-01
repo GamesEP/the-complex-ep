@@ -88,22 +88,29 @@ client never asks for has no remote.
 
 ## Every client→server remote is declared in the contract
 
-`shared/core/Net/Contract.luau` declares the rate, the role, the phase and the argument shapes
-of every remote a client may fire. `server/core/Net/Dispatcher` is the only thing that connects
-one, and it **errors on a remote with no contract entry** — so adding a remote means adding its
-contract line, or the server will not wire it.
+`shared/core/Net/Contract.luau` declares the rate, the phases and the argument shapes of every
+remote a client may fire. `server/core/Net/Dispatcher` is the only thing that connects one, and
+it **errors on a remote with no contract entry** — so adding a remote means adding its contract
+line, or the server will not wire it.
 
 This is the single most load-bearing convention in the repo, because the failure it prevents is
 invisible: a remote without a rate limit works perfectly in Studio, works perfectly in
 playtesting, and is the lever an exploiter pulls. Making the limit a precondition of connecting
 at all is what turns "we forgot" into "it does not start".
 
+- **A phase is a named predicate, declared once.** `Contract.PHASES` names them (`hub`, `run`,
+  `fighting`, `standing`); the server bootstrap injects one predicate per name from the feature
+  that owns the answer, and the Dispatcher refuses to start when the two sets differ or an entry
+  names an unknown one. A handler does not re-check its declared phases. A remote that carries a
+  *release* (`Block(false)`, `HeavyCharge(false)`) cannot declare a phase that would refuse it.
 - **`args` is a shape check and nothing more.** Whether a string names a real item, whether a
   number is in range, whether this player may do this right now — that is the handler's, because
   the handler is the only thing that knows what the value means.
 - **Prefer replicated state to a reply.** A remote is for *events*. State the client displays
   belongs on an attribute, which replicates on its own, needs no "send me the current value"
   remote, reaches every client rather than the one that asked, and cannot get out of sync.
+  Attribute names come from `shared/core/Attr`, never a string literal — the `attributes` suite
+  refuses one.
 - **A server→client broadcast needs no contract entry.** The contract is about what a *client*
   is allowed to send.
 - **Refusals are silent to the sender** and counted by `core/Net/Telemetry`.
@@ -187,8 +194,8 @@ See [docs/ui-architecture.md#scaling](docs/ui-architecture.md#scaling).
 `make test` (`scripts/run-tests.luau`) runs every suite that does not need Studio, each loading
 the real module under the sandbox in `scripts/lib/sandbox.luau`. Narrow it while iterating with
 `make test ONLY=ui`; **`make test-list` names the suites** — it asks the runner, so it cannot go
-stale the way a list written down here does. `make check` is that, plus `make globals`, plus the
-build.
+stale the way a list written down here does. `make check` is that, plus `make style-check`,
+`make models-check`, `make globals`, `make types`, and the build.
 
 **`make globals` is the one gate that reads names rather than shapes.** The syntax pass
 compiles, so it does not resolve `require`s and knows none of Roblox's globals, and `rojo build`
@@ -198,6 +205,11 @@ every suite, and then throws on the first frame of a real server, taking that wh
 bootstrap with it. `make globals` runs `luau-lsp analyze` and fails on `Unknown global` alone;
 it is deliberately narrower than `make analyze`, which cannot gate once a codebase has
 pre-existing type findings. It needs `make lsp-defs` once per machine.
+
+**`make types` is a ratchet, not a zero gate.** It fails when any file has more type errors than
+`scripts/type-baseline.json` records for it, or when a file absent from the baseline has any. Fix
+errors and lower the baseline in the same change (`lune run scripts/check-types.luau --update`);
+never raise a number to make a change pass.
 
 It also catches the subtler half of the same class: **a `local` read a few lines above its own
 declaration is the global of that name**, so it is silently `nil` rather than an error.
@@ -279,9 +291,10 @@ builder, not the model. `syncback.project.json` deliberately omits anything in t
 **New 3D models are `.rbxmx` assets, not runtime geometry.** Author new models (enemies, props,
 rooms, effects, weapons) as `.rbxmx` files under `assets/` mounted by `default.project.json`, and
 have game code `:Clone()` them instead of constructing parts with `Instance.new` at runtime.
-Generate `.rbxmx` files with Lune (`@lune/roblox`, `roblox.serializeModel`) or pull Studio edits
-with `make syncback` — never hand-edit raw XML — and always stamp an explicit `PrimaryPart` and
-pivot. Only use `.fbx` for highly complex objects when the developer explicitly requests `.fbx`.
+Generate `.rbxmx` files with Lune (`@lune/roblox`, `roblox.serializeModel`) — never hand-edit raw
+XML — and always stamp an explicit `PrimaryPart` and pivot. **Everything in `assets/models/` is
+generator-owned**: change its generator under `scripts/` and run `make models`; `make models-check`
+fails on a model that no longer matches. See [assets/README.md](assets/README.md). Only use `.fbx` for highly complex objects when the developer explicitly requests `.fbx`.
 
 ---
 

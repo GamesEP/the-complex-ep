@@ -18,17 +18,70 @@ this that survives a year of new features.
 
 ## The declaration
 
+Entries live in `Contract.remotes`:
+
 ```lua
-Score = { rate = Config.ACTION_RATE, args = { Validate.number } },
+Attack = { rate = Config.ACTION_RATE, phase = { "fighting", "standing" }, args = { Validate.vector3 } },
 ```
 
 | Field | Meaning |
 |---|---|
 | `rate` | Calls per second through the shared meter, or `"custom"` when the handler meters itself |
-| `role` | The only role the remote means anything from |
-| `phase` | `"playing"` or `"inRound"`, checked against whatever `Dispatcher.init` was handed |
+| `phase` | One name from `Contract.PHASES`, or a list of them; every one must hold for the sender |
 | `admin` | Studio, or a user id in `Config.ADMIN_USER_IDS` |
 | `args` | Positional guards from `Validate` — extra arguments ignored, bad ones drop the call |
+
+The Dispatcher checks them in that order — admin, rate, phase, args — and the first to fail
+refuses the call. Any other field is an error (`Contract.selfTest`), so a typo such as `phases`
+cannot sit in the file looking enforced.
+
+## Phases
+
+A phase is a named question about the sender and the server, answered by the feature that owns
+it. `Contract.PHASES` lists the names; the server bootstrap hands `Dispatcher.init` one
+`(Player) -> boolean` per name:
+
+| Phase | Holds when | Answered by |
+|---|---|---|
+| `hub` | This server is the Hub | `HubService.isHub` |
+| `run` | This server is a Run, in any run state | `not HubService.isHub()` |
+| `fighting` | A run is live and not paused — not the Hub, `preparing`, `victory`, `defeat` or a wipe offer | `not RunDirector.isPaused()` |
+| `standing` | The sender is not `Downed` | `not ReviveService.isDowned(player)` |
+
+Three things make a mistake here fail at start-up rather than in play:
+
+- `Dispatcher.init` errors when the injected names and `Contract.PHASES` differ in either
+  direction, and runs `Contract.selfTest` before anything connects.
+- `Dispatcher.connect` errors on an entry naming a phase that was not injected — the same "it
+  does not start" property a missing entry has.
+- `Contract.selfTest` (the `core` suite, `make test ONLY=core`) fails on an unknown phase, a
+  repeated one, or `hub` alongside `run`/`fighting`, which nothing could ever send.
+
+A declared phase is **not re-checked in the handler**. What stays in the handler is the game's
+own state: cooldowns, `Grabbed`, `Blocking`, stun, charge state, ownership, which run state a
+retry is allowed from, whether a wipe offer is open. A phase is about *where the game is*; those
+are about *what this player may do there*.
+
+### Which remotes declare what
+
+| Remotes | Phase | Why |
+|---|---|---|
+| `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility` | `fighting`, `standing` | |
+| `Block`, `HeavyCharge`, `HeavyAttack` | `standing` | Each carries a release; see below |
+| `RetryRun`, `ReturnToHub` | `run` | |
+| `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | `hub` | |
+| `ChooseDifficulty`, `StartRun` | — | Mean something in both: the Hub forwards them to the party |
+| `SurrenderWipe`, `PickUpgrade`, `ReplaceAbility`, `GrabEscape` | — | Gated by the feature's own state (wipe offer, open offer, being grabbed) |
+| `Diagnostic`, `AdminCommand` | — | |
+
+**A remote that carries a release cannot take a phase that would refuse the release.**
+`Block(false)` lowers a guard and `HeavyCharge(false)` / `HeavyAttack` end a charge, and nothing
+cancels either when the run pauses. Declare `fighting` on them and a player holding guard as the
+boss dies keeps guarding, slowed, behind the victory screen. So they declare only `standing`
+(Downed already clears guard and charge, so refusing a Downed release loses nothing), and
+`CombatService` refuses the *press* half while paused itself.
+
+A phase refusal is counted by Telemetry as `phase:<name>`, naming the one that failed.
 
 `rate = "custom"` is not an escape hatch, it is the honest answer for anything fired from a drag
 or a held trigger: a flat per-second number cannot describe a burst, and pretending it can
@@ -75,6 +128,39 @@ attributes rather than replying to the client who fired them — that is the pat
 Getting this backwards produces the bug that is hardest to find: two sources of truth for one
 value, agreeing in every test and disagreeing on a slow connection.
 
+### Attribute names come from the registry
+
+An attribute is addressed by nothing but its name, and nothing ties the server's spelling to the
+client's: `SetAttribute("Downed")` on one side and `GetAttribute("Dowend")` on the other is a
+client that reads `nil` forever, and no error anywhere. So every name lives in
+[`shared/core/Attr.luau`](../src/shared/core/Attr.luau), grouped by the instance that holds it —
+`Attr.World.RunState`, `Attr.Player.Downed`, `Attr.Enemy.Phase`, and smaller groups for
+characters, hazards, drops, weapons, maps and rig joints. Each value is the real attribute name,
+so a constant can be renamed without renaming what replicates.
+
+Two things hold it in place:
+
+- **A miss throws.** Each group's metatable errors on an unknown key ("`Attr.Player.Dwoned` is
+  not a registered attribute"), so a typo fails at first use instead of answering `nil`. Known
+  keys are plain fields and never reach the metamethod, so a per-frame read costs what a string
+  literal did.
+- **The `attributes` suite** (`make test ONLY=attributes`) reads every file under `src/` and
+  fails, with file and line, on a string literal passed to `SetAttribute`, `GetAttribute`,
+  `GetAttributeChangedSignal` or `useAttribute`; a literal in a `useAttributes` name list or in a
+  list a loop feeds to one of those calls; a literal compared with an `AttributeChanged`
+  handler's name; a literal held or compared as an `…attribute` field outside Config; any
+  `Attr.<Group>.<Name>` the registry does not have; and any `…Attribute` value in Config (such as
+  an ability's `readyAttribute`) that no group registers.
+
+Adding replicated state is therefore: a line in `Attr`, then the write and the read through it.
+Names built at runtime stay dynamic — `Flags.attribute(name)` for feature flags,
+`Attr.abilitySlot(slot)` / `Attr.abilityLevel(slot)` for the drafted slots — and a name that is
+data (`Config.ABILITIES[id].readyAttribute`) stays a string in Config, checked by the suite.
+
+A write nobody reads is replication paid for every frame by every client. Before adding a name
+for "someone might want it", check that something reads it — a `useAttributes` list, a debug
+panel, or Studio's Properties pane counts, and say which in the comment.
+
 A server→client broadcast needs no contract entry. The contract is about what a *client* is
 allowed to send.
 
@@ -82,7 +168,9 @@ allowed to send.
 
 1. A line in `shared/core/Net/Remotes.luau` — the name, created by the server, waited for by the
    client.
-2. A line in `shared/core/Net/Contract.luau` — rate, and whatever else applies.
+2. A line in `shared/core/Net/Contract.luau` — rate, its phases, and whatever else applies. A
+   phase the game does not have yet is a name in `Contract.PHASES` plus its predicate in the
+   bootstrap's `Dispatcher.init`, both in the same change.
 3. A `Dispatcher.connect("Name", Handler.fn)` in the server bootstrap.
 
 Miss the second and the third throws at boot, by design.
@@ -90,7 +178,8 @@ Miss the second and the third throws at boot, by design.
 ## The client report channel
 
 `Diagnostic` is the one remote whose payload outlives the session — it ends in a DataStore. So
-it is validated twice: once here as a table, and once field by field in `LogSink.onClientReport`.
+it is validated twice: once here as a table, and once field by field by `ClientReport.parse`,
+which `LogSink.onClientReport` calls.
 A channel a client can write to persistent storage through is one an exploiter will try to fill,
 and the identity on a report is stamped server-side rather than taken from the payload. See
 [telemetry.md](telemetry.md).

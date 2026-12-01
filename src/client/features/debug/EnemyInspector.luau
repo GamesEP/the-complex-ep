@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Charm = require(Packages.charm)
 
+local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
+
 local Client = script:FindFirstAncestor("Client")
 local Palette = require(Client.ui.theme.Palette)
 
@@ -106,19 +108,19 @@ local function attach(model: Instance)
 	botLabel.Parent = bg
 
 	local function refresh()
-		local kind = tostring(model:GetAttribute("Kind") or model.Name)
-		local weapon = model:GetAttribute("Weapon")
-		local isDummy = model:GetAttribute("DebugDummy") == true
+		local kind = tostring(model:GetAttribute(Attr.Enemy.Kind) or model.Name)
+		local weapon = model:GetAttribute(Attr.Enemy.Weapon)
+		local isDummy = model:GetAttribute(Attr.Enemy.DebugDummy) == true
 		local header = if isDummy
 			then "DUMMY (PASSIVE)"
 			elseif type(weapon) == "string" and weapon ~= "" then `{kind}:{weapon}`
 			else kind
 		topLabel.Text = header
 
-		local hp = math.floor(tonumber(model:GetAttribute("Health")) or 0)
-		local maxHp = math.floor(tonumber(model:GetAttribute("MaxHealth")) or 0)
-		local phase = tostring(model:GetAttribute("Phase") or "?")
-		local daze = tonumber(model:GetAttribute("DazeStacks")) or 0
+		local hp = math.floor(tonumber(model:GetAttribute(Attr.Enemy.Health)) or 0)
+		local maxHp = math.floor(tonumber(model:GetAttribute(Attr.Enemy.MaxHealth)) or 0)
+		local phase = tostring(model:GetAttribute(Attr.Enemy.Phase) or "?")
+		local daze = tonumber(model:GetAttribute(Attr.Enemy.DazeStacks)) or 0
 		botLabel.Text = `HP {hp}/{maxHp} · {phase} · D{daze}`
 	end
 
@@ -126,7 +128,14 @@ local function attach(model: Instance)
 	gui.Parent = adornee
 
 	local conns: { RBXScriptConnection } = {}
-	for _, attr in ipairs({ "Health", "MaxHealth", "Phase", "DazeStacks", "Weapon", "DebugDummy" }) do
+	for _, attr in ipairs({
+		Attr.Enemy.Health,
+		Attr.Enemy.MaxHealth,
+		Attr.Enemy.Phase,
+		Attr.Enemy.DazeStacks,
+		Attr.Enemy.Weapon,
+		Attr.Enemy.DebugDummy,
+	}) do
 		table.insert(conns, model:GetAttributeChangedSignal(attr):Connect(refresh))
 	end
 	table.insert(

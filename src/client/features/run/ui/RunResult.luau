@@ -10,9 +10,10 @@ local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
-local Difficulty = require(Shared.features.enemies.Difficulty)
+local Difficulty = require(Shared.core.Difficulty)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -23,7 +24,17 @@ local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
-local RESULT_ATTRIBUTES = { "RunState", "Floor", "FloorCount", "RoomsCleared", "RoomCount", "TotalRoomCount", "RunElapsed", "RunKills", "Difficulty" }
+local RESULT_ATTRIBUTES = {
+	Attr.World.RunState,
+	Attr.World.Floor,
+	Attr.World.FloorCount,
+	Attr.World.RoomsCleared,
+	Attr.World.RoomCount,
+	Attr.World.TotalRoomCount,
+	Attr.World.RunElapsed,
+	Attr.World.RunKills,
+	Attr.World.Difficulty,
+}
 
 local function formatDuration(seconds: number): string
 	local total = math.max(math.floor(seconds + 0.5), 0)
@@ -81,7 +92,9 @@ local function RunResult(props)
 	local accent = if isVictory then ui.VITAL else ui.STRIKE
 	local diff = Difficulty.get(state.Difficulty)
 	local floor = if type(state.Floor) == "number" then math.floor(state.Floor) else 1
-	local floorCount = if type(state.FloorCount) == "number" then math.floor(state.FloorCount) else Config.FLOORS_PER_RUN
+	local floorCount = if type(state.FloorCount) == "number"
+		then math.floor(state.FloorCount)
+		else Config.FLOORS_PER_RUN
 	local roomsCleared = if type(state.RoomsCleared) == "number" then math.floor(state.RoomsCleared) else 0
 	local totalRoomCount = if type(state.TotalRoomCount) == "number"
 		then math.floor(state.TotalRoomCount)
@@ -141,7 +154,9 @@ local function RunResult(props)
 				Font = ui.MONO_FONT,
 				TextSize = 12,
 				TextColor3 = accent,
-				Text = if isVictory then `{floorTag}  //  AMENAZA NEUTRALIZADA` else `{floorTag}  //  ESCUADRÓN DERROTADO`,
+				Text = if isVictory
+					then `{floorTag}  //  AMENAZA NEUTRALIZADA`
+					else `{floorTag}  //  ESCUADRÓN DERROTADO`,
 			}),
 			Heading = React.createElement("TextLabel", {
 				LayoutOrder = 2,
@@ -245,7 +260,7 @@ function screen.start()
 	local world = workspace:WaitForChild("World")
 
 	ContextActionService:BindActionAtPriority("RunResultRetry", function(_, inputState: Enum.UserInputState)
-		local rs = world:GetAttribute("RunState")
+		local rs = world:GetAttribute(Attr.World.RunState)
 		if rs ~= "victory" and rs ~= "defeat" then
 			return Enum.ContextActionResult.Pass
 		end

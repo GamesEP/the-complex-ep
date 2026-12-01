@@ -52,9 +52,11 @@ a post-mortem actually reads.
 ## Client faults
 
 They ride the `Diagnostic` remote and land in the same buffer. It is the one remote whose payload
-outlives the session, so it is validated field by field in `LogSink.onClientReport` as well as by
-the contract, and **the identity is stamped server-side** — a client does not get to say who it
-is. See [net-contract.md](net-contract.md).
+outlives the session, so it is validated field by field as well as by the contract — the rule is
+[`shared/features/telemetry/ClientReport`](../src/shared/features/telemetry/ClientReport.luau),
+asserted by `make test ONLY=shared`, and `LogSink.onClientReport` records what it accepts — and
+**the identity is stamped server-side**: a client does not get to say who it is. See
+[net-contract.md](net-contract.md).
 
 ## A silent failure path should report, not `return`
 

@@ -5,7 +5,10 @@
 	every Heartbeat for every pickup on the floor. See docs/combat.md.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 
 local DropVisuals = {}
 
@@ -24,10 +27,10 @@ local function step()
 		if child:IsA("Model") then
 			local primary = child.PrimaryPart or child:FindFirstChild("Core")
 			if primary and primary:IsA("BasePart") then
-				local baseY = child:GetAttribute("BaseY")
+				local baseY = child:GetAttribute(Attr.Drop.BaseY)
 				if type(baseY) ~= "number" then
 					baseY = primary.Position.Y
-					child:SetAttribute("BaseY", baseY)
+					child:SetAttribute(Attr.Drop.BaseY, baseY)
 				end
 				local pos = primary.Position
 				local phase = (pos.X + pos.Z) * 0.25

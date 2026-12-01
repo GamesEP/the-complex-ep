@@ -317,34 +317,150 @@ local function sharedSuite(): string
 	return table.concat(tested, ", ")
 end
 
--- The pure modules at the top of `shared/core/` — the vocabulary every feature is written in,
--- rather than any one feature's rules. Discovered by walking, like the two suites either side.
+-- The pure modules in `shared/core/` — the vocabulary every feature is written in, rather than
+-- any one feature's rules. Discovered by walking, like the two suites either side.
 --
--- Top-level files only, and that is the boundary rather than an accident: everything else in
--- `core/` is a folder, and the folders are the parts that reach for a service. `Net/Remotes`
--- creates a RemoteEvent at require time and cannot load out here at all, which is the point —
--- a module that belongs in this suite is one with nothing to stub.
+-- Every top-level file is loaded. Inside a folder only a module that *defines* a `selfTest` is,
+-- and that is the boundary rather than an accident: the folders are where the parts that reach
+-- for a service live. `Net/Remotes` creates a RemoteEvent at require time and cannot load out
+-- here at all, while `Net/Contract` is pure and checks its own phases — writing a `selfTest` is
+-- the module saying it has nothing to stub.
 local function coreSuite(): string
 	local tested = {}
-	local dir = `{SHARED_DIR}/core`
 
-	for _, entry in fs.readDir(dir) do
-		if fs.isDir(`{dir}/{entry}`) then
-			continue
-		end
-		local name = entry:match("^(.+)%.luau$")
-		if not name then
-			continue
-		end
-		local module = shared(`core/{name}`)
+	local function test(vpath: string)
+		local module = shared(vpath)
 		if type(module) == "table" and module.selfTest then
 			module.selfTest()
-			table.insert(tested, `core/{name}`)
+			table.insert(tested, vpath)
+		end
+	end
+
+	local function walk(dir: string, vprefix: string, nested: boolean)
+		for _, entry in fs.readDir(dir) do
+			local path = `{dir}/{entry}`
+			if fs.isDir(path) then
+				walk(path, `{vprefix}{entry}/`, true)
+				continue
+			end
+			local name = entry:match("^(.+)%.luau$")
+			if not name or name == "init" then
+				continue
+			end
+			if nested and not fs.readFile(path):find("function [%w_]+%.selfTest%(") then
+				continue
+			end
+			test(`{vprefix}{name}`)
+		end
+	end
+	walk(`{SHARED_DIR}/core`, "core/", false)
+
+	-- The Studio start-up walk (`core/SelfTests`) cannot read source, so it requires every module
+	-- in a core *Folder* — a directory with no init.luau; one with an init is a ModuleScript whose
+	-- children are its parts — except the ones its SKIP names. Every one of those has to load
+	-- here without a service, or it would be required at start-up for nothing and with whatever
+	-- that service does; and every SKIP entry has to still name a module.
+	local SelfTests = shared("core/SelfTests")
+	local skipped: { [string]: boolean } = {}
+	local unloadable: { string } = {}
+
+	local function studioWalk(dir: string, vprefix: string)
+		for _, entry in fs.readDir(dir) do
+			local path = `{dir}/{entry}`
+			if fs.isDir(path) then
+				if not fs.isFile(`{path}/init.luau`) then
+					studioWalk(path, `{vprefix}{entry}/`)
+				end
+				continue
+			end
+			local name = entry:match("^(.+)%.luau$")
+			if not name or name == "init" then
+				continue
+			end
+			local vpath = `{vprefix}{name}`
+			if SelfTests.SKIP[vpath] then
+				skipped[vpath] = true
+			elseif not pcall(shared, vpath) then
+				table.insert(unloadable, vpath)
+			end
+		end
+	end
+	for _, entry in fs.readDir(`{SHARED_DIR}/core`) do
+		local path = `{SHARED_DIR}/core/{entry}`
+		if fs.isDir(path) and not fs.isFile(`{path}/init.luau`) then
+			studioWalk(path, `core/{entry}/`)
+		end
+	end
+	if #unloadable > 0 then
+		table.sort(unloadable)
+		error(
+			`the Studio selfTest walk would require {table.concat(unloadable, ", ")}, which cannot load `
+				.. "without a service — add it to SelfTests.SKIP",
+			0
+		)
+	end
+	for vpath in SelfTests.SKIP do
+		if not skipped[vpath] then
+			error(`SelfTests.SKIP names {vpath}, which is not a module in a core folder`, 0)
 		end
 	end
 
 	if #tested == 0 then
 		return "no core module carries a selfTest yet"
+	end
+	return table.concat(tested, ", ")
+end
+
+-- The pure rules that stay on the server because only the server has the state they guard —
+-- the rate limiter's per-player buckets. Under `src/server/core/`, only a module that *defines*
+-- a `selfTest` is loaded, the same boundary as the folders in `core` above: the rest reach for
+-- remotes and services at require time.
+--
+-- A module here gets `Players` with an inert `PlayerRemoving` (forgetting a player is wiring,
+-- not the rule under test) and nothing else: any other service is the erroring stub, and a
+-- require is refused. A decision that needs more than that belongs in `shared/` instead.
+local SERVER_CORE_DIR = "src/server/core"
+
+local function serverCoreSuite(): string
+	local tested = {}
+
+	local function load(path: string): any
+		return Sandbox.run(path, {
+			game = {
+				GetService = function(_self: any, name: string): any
+					if name == "Players" then
+						return { PlayerRemoving = { Connect = function() end } }
+					end
+					return Sandbox.service(name)
+				end,
+			},
+			require = function(target: any): any
+				error(`{path} required {tostring(target)} — a server-core selfTest cannot load other modules`)
+			end,
+			print = collect,
+			warn = collect,
+		})
+	end
+
+	local function walk(dir: string)
+		for _, entry in fs.readDir(dir) do
+			local path = `{dir}/{entry}`
+			if fs.isDir(path) then
+				walk(path)
+				continue
+			end
+			if not entry:match("%.luau$") or not fs.readFile(path):find("function [%w_]+%.selfTest%(") then
+				continue
+			end
+			local module = load(path)
+			module.selfTest()
+			table.insert(tested, (path:gsub(`^{SERVER_CORE_DIR}/`, ""):gsub("%.luau$", "")))
+		end
+	end
+	walk(SERVER_CORE_DIR)
+
+	if #tested == 0 then
+		return "no server core module carries a selfTest yet"
 	end
 	return table.concat(tested, ", ")
 end
@@ -404,6 +520,292 @@ local function uiSuite(): string
 	return table.concat(tested, ", ")
 end
 
+--=============================================================================
+-- Attribute names
+--
+-- An attribute is addressed by nothing but its name, and a mismatch between the server's spelling
+-- and the client's is a silent `nil` rather than an error — so every name comes from
+-- `shared/core/Attr`, and this reads the source to hold everything to that. It is a scan, not a
+-- parser: it knows the handful of shapes this codebase uses to name an attribute, and each check
+-- below says which. See docs/net-contract.md.
+--=============================================================================
+
+local SRC_DIR = "src"
+local ATTR_MODULE = `{SHARED_DIR}/core/Attr.luau`
+
+-- The calls whose first argument is an attribute name. `useAttribute` is the React hook, whose
+-- name is the second argument; it is matched separately.
+local ATTRIBUTE_METHODS = { "SetAttribute", "GetAttribute", "GetAttributeChangedSignal" }
+
+-- Blanks every comment while keeping strings and newlines, so a line number still points at the
+-- source and a call written out in a comment (ScreenMetrics shows one for the command bar) is
+-- not mistaken for code.
+local function stripComments(source: string): string
+	local out = table.create(#source)
+	local i = 1
+	local n = #source
+
+	local function blank(from: number, to: number)
+		for k = from, to do
+			local c = string.sub(source, k, k)
+			table.insert(out, if c == "\n" then "\n" else " ")
+		end
+	end
+
+	local function longBracketEnd(at: number): number?
+		local equals = string.match(source, "^%[(=*)%[", at)
+		if not equals then
+			return nil
+		end
+		local _, close = string.find(source, `]{equals}]`, at, true)
+		return close or n
+	end
+
+	while i <= n do
+		local c = string.sub(source, i, i)
+		if c == "-" and string.sub(source, i + 1, i + 1) == "-" then
+			local close = longBracketEnd(i + 2)
+			local stop = close or (string.find(source, "\n", i, true) or n + 1) - 1
+			blank(i, stop)
+			i = stop + 1
+		elseif c == "[" and longBracketEnd(i) then
+			local stop = longBracketEnd(i) :: number
+			table.insert(out, string.sub(source, i, stop))
+			i = stop + 1
+		elseif c == '"' or c == "'" or c == "`" then
+			local j = i + 1
+			while j <= n do
+				local d = string.sub(source, j, j)
+				if d == "\\" then
+					j += 2
+				elseif d == c or d == "\n" then
+					break
+				else
+					j += 1
+				end
+			end
+			table.insert(out, string.sub(source, i, j))
+			i = j + 1
+		else
+			table.insert(out, c)
+			i += 1
+		end
+	end
+	return table.concat(out)
+end
+
+local function lineAt(source: string, position: number): number
+	local _, newlines = string.gsub(string.sub(source, 1, position), "\n", "")
+	return newlines + 1
+end
+
+-- The text from `position` to the `end` that closes the block opened on its line: the first line
+-- after it that is indented no deeper than the opener and starts with `end`. Every file here is
+-- StyLua-formatted, which is what makes indentation a reliable block boundary.
+local function blockAfter(source: string, position: number): string
+	local lineStart = position
+	while lineStart > 1 and string.sub(source, lineStart - 1, lineStart - 1) ~= "\n" do
+		lineStart -= 1
+	end
+	local indent = string.match(source, "^[\t ]*", lineStart) :: string
+	local _, close = string.find(source, `\n{indent}end[%s%)]`, position)
+	return string.sub(source, position, close or #source)
+end
+
+local function hasStringLiteral(text: string): boolean
+	return string.find(text, "[\"'`]") ~= nil
+end
+
+local function luauFiles(dir: string, into: { string })
+	for _, entry in fs.readDir(dir) do
+		local path = `{dir}/{entry}`
+		if fs.isDir(path) then
+			luauFiles(path, into)
+		elseif string.match(entry, "%.luau$") then
+			table.insert(into, path)
+		end
+	end
+end
+
+-- Config keys that hold an attribute name as data: `readyAttribute`, a passive's `attribute`.
+-- Anything whose key ends in "attribute" (any case) and whose value is a string.
+local function configAttributeNames(value: any, path: string, into: { { path: string, name: string } }, seen: any)
+	if type(value) ~= "table" or seen[value] then
+		return
+	end
+	seen[value] = true
+	for key, child in value do
+		local childPath = if type(key) == "string" then `{path}.{key}` else `{path}[{key}]`
+		if type(key) == "string" and type(child) == "string" and string.match(string.lower(key), "attribute$") then
+			table.insert(into, { path = childPath, name = child })
+		else
+			configAttributeNames(child, childPath, into, seen)
+		end
+	end
+end
+
+local function attributesSuite(): string
+	local Attr = shared("core/Attr")
+	local groups = Attr.groups()
+
+	local failures: { { path: string, line: number, message: string } } = {}
+	local function fail(path: string, line: number, message: string)
+		table.insert(failures, { path = path, line = line, message = message })
+	end
+
+	local files: { string } = {}
+	luauFiles(SRC_DIR, files)
+	table.sort(files)
+
+	local references = 0
+	for _, path in files do
+		if path == ATTR_MODULE then
+			continue
+		end
+		local source = stripComments(fs.readFile(path))
+		local isConfig = string.find(path, `{Sandbox.CONFIG_DIR}/`, 1, true) == 1
+
+		-- 1. A literal name in an attribute call.
+		for _, method in ATTRIBUTE_METHODS do
+			for at, literal in string.gmatch(source, "():" .. method .. "%(%s*([\"'`][^\"'`\n]*[\"'`]?)") do
+				fail(path, lineAt(source, at), `{method}({literal}) — name it with Attr.<Group>.<Name>`)
+			end
+		end
+		for at, literal in string.gmatch(source, "()%f[%w_]useAttribute%([^,()]*,%s*([\"'`][^\"'`\n]*[\"'`]?)") do
+			fail(path, lineAt(source, at), `useAttribute(…, {literal}) — name it with Attr.<Group>.<Name>`)
+		end
+
+		-- 2. A literal in a `useAttributes` name list: written inline, or a local table passed by name.
+		for at, list in string.gmatch(source, "()%f[%w_]useAttributes%([^,()]*,%s*(%b{})") do
+			if hasStringLiteral(list) then
+				fail(path, lineAt(source, at), "a literal in a useAttributes name list — use Attr constants")
+			end
+		end
+		for listName in string.gmatch(source, "%f[%w_]useAttributes%([^,()]*,%s*([%a_][%w_]*)%s*%)") do
+			for at, list in string.gmatch(source, `()local%s+{listName}%s*[:=][^\n]-(%b\{\})`) do
+				if hasStringLiteral(list) then
+					fail(
+						path,
+						lineAt(source, at),
+						`a literal in {listName}, which useAttributes reads — use Attr constants`
+					)
+				end
+			end
+		end
+
+		-- 3. A literal in a list that a loop feeds to an attribute call, one name per iteration
+		--    (`for _, attr in ipairs({ ... }) do x:GetAttributeChangedSignal(attr)`).
+		for at, var, list in
+			string.gmatch(source, "()for%s+[%w_]+%s*,%s*([%a_][%w_]*)%s+in%s+i?pairs%(%s*(%b{})%s*%)%s+do")
+		do
+			local body = blockAfter(source, at)
+			if
+				hasStringLiteral(list)
+				and (
+					string.find(body, `Attribute%w*%(%s*{var}%s*[,%)]`)
+					or string.find(body, `useAttribute%([^,()]*,%s*{var}%s*%)`)
+				)
+			then
+				fail(
+					path,
+					lineAt(source, at),
+					`a literal in the list {var} walks into an attribute call — use Attr constants`
+				)
+			end
+		end
+
+		-- 4. A literal compared with the name an `AttributeChanged` handler is given. Nothing in the
+		--    tree does this today (every listener asks for one name with GetAttributeChangedSignal),
+		--    which is exactly when the first one is worth catching.
+		for at, param in string.gmatch(source, "()AttributeChanged:Connect%(function%(%s*([%a_][%w_]*)") do
+			local body = blockAfter(source, at)
+			if
+				string.find(body, "%f[%w_]" .. param .. "%s*[=~]=%s*[\"'`]")
+				or string.find(body, "[\"'`]%s*[=~]=%s*" .. param .. "%f[^%w_]")
+			then
+				fail(
+					path,
+					lineAt(source, at),
+					`AttributeChanged compares {param} with a literal — use Attr constants`
+				)
+			end
+		end
+
+		-- 5. A literal held or compared as an attribute name outside Config (`readyAttribute = "…"`,
+		--    `def.attribute == "…"`). Config is the one place a name is data; it is checked below.
+		if not isConfig then
+			for at, field in string.gmatch(source, "()([%w_]*[aA]ttribute)%s*=%s*[\"'`][^\"'`]") do
+				fail(path, lineAt(source, at), `{field} = a literal — use Attr constants`)
+			end
+			for at, field in string.gmatch(source, "()([%w_%.]*[aA]ttribute)%s*[=~]=%s*[\"'`][^\"'`]") do
+				fail(path, lineAt(source, at), `{field} compared with a literal — use Attr constants`)
+			end
+		end
+
+		-- 6. Every `Attr.X` and `Attr.X.Y` names something the registry has. The registry throws on
+		--    a miss at runtime too; this is the same check made offline, before anybody presses Play.
+		for at, key, rest in string.gmatch(source, "()%f[%w_]Attr%.([%a_][%w_]*)([%.%w_]*)") do
+			references += 1
+			local line = lineAt(source, at)
+			local root = rawget(Attr, key)
+			if root == nil then
+				fail(path, line, `Attr.{key} does not exist`)
+			elseif type(root) == "table" then
+				local name = string.match(rest, "^%.([%a_][%w_]*)")
+				if not name then
+					fail(path, line, `Attr.{key} used as a value — name one attribute in it`)
+				elseif groups[key][name] == nil then
+					fail(path, line, `Attr.{key}.{name} is not a registered attribute`)
+				end
+			end
+		end
+	end
+
+	-- 7. Attribute names Config holds as data are registered under some group.
+	local configNames: { { path: string, name: string } } = {}
+	configAttributeNames(shared("core/Config"), "Config", configNames, {})
+	local configFiles: { string } = {}
+	luauFiles(Sandbox.CONFIG_DIR, configFiles)
+	for _, entry in configNames do
+		if Attr.isRegistered(entry.name) then
+			continue
+		end
+		local where = Sandbox.CONFIG_DIR
+		local line = 0
+		for _, file in configFiles do
+			local source = fs.readFile(file)
+			local at = string.find(source, `"{entry.name}"`, 1, true)
+			if at then
+				where, line = file, lineAt(source, at)
+				break
+			end
+		end
+		fail(where, line, `{entry.path} = "{entry.name}" is not a registered attribute`)
+	end
+
+	if #failures > 0 then
+		table.sort(failures, function(a, b)
+			return if a.path == b.path then a.line < b.line else a.path < b.path
+		end)
+		local lines = {}
+		for _, f in failures do
+			table.insert(lines, `{f.path}:{f.line}: {f.message}`)
+		end
+		error(`{#failures} attribute name(s) bypass shared/core/Attr\n      ` .. table.concat(lines, "\n      "), 0)
+	end
+
+	local names = 0
+	local groupCount = 0
+	for _, set in groups do
+		groupCount += 1
+		for _ in set do
+			names += 1
+		end
+	end
+	return `{names} names in {groupCount} groups; {references} Attr references across {#files} files in src/, `
+		.. `{#configNames} held by Config, no literals`
+end
+
 type Suite = {
 	name: string,
 	detail: string,
@@ -413,9 +815,19 @@ type Suite = {
 local SUITES: { Suite } = {
 	{ name = "syntax", detail = "every .luau file compiles", run = syntaxSuite },
 	{ name = "shared", detail = "selfTest on every pure module under shared/features", run = sharedSuite },
-	{ name = "core", detail = "selfTest on every pure module at the top of shared/core", run = coreSuite },
+	{ name = "core", detail = "selfTest on every pure module in shared/core", run = coreSuite },
+	{
+		name = "server-core",
+		detail = "selfTest on every server/core module that defines one",
+		run = serverCoreSuite,
+	},
 	{ name = "layout", detail = "ScreenMetrics.selfTest", run = layoutSuite },
 	{ name = "ui", detail = "selfTest on every store under client features", run = uiSuite },
+	{
+		name = "attributes",
+		detail = "every attribute name in src/ and Config comes from shared/core/Attr",
+		run = attributesSuite,
+	},
 }
 
 --=============================================================================

@@ -145,7 +145,10 @@ $TargetHelp = [ordered]@{
     'lsp-defs'        = 'Download the Roblox type definitions luau-lsp needs (once per machine)'
     'analyze'         = "Type-check against the Roblox API. Needs '.\make.ps1 lsp-defs' first."
     'globals'         = "Fail on any undefined global. Needs '.\make.ps1 lsp-defs' first."
-    'check'           = 'What CI runs - the suites pass, no undefined globals, and the project builds'
+    'types'           = 'Fail when any file has more type errors than scripts/type-baseline.json allows'
+    'models'          = 'Regenerate every .rbxmx in assets/models/ from the Lune generators'
+    'models-check'    = 'Fail when assets/models/ no longer matches what its generators produce'
+    'check'           = 'What CI runs - suites pass, formatted, models match, no undefined globals, no new type errors, and it builds'
     'clean'           = 'Remove build outputs and scratch places'
     'sync-assets'     = 'Upload anything in assets/ that Roblox does not have, and record its id'
     'check-assets'    = 'Report assets missing from src/shared/core/Assets/AssetIds.json (no upload)'
@@ -375,9 +378,28 @@ try {
             exit 0
         }
 
+        # A ratchet, not a zero gate: the count per file may only go down. One implementation,
+        # shared with the Makefile and CI. Lower the baseline with
+        # 'lune run scripts/check-types.luau --update' in the change that fixes the errors.
+        'types' {
+            Invoke-SourcemapTarget
+            Invoke-Native lune @('run', 'scripts/check-types.luau')
+        }
+
+        # assets/models/ is generator-owned: a Studio edit is overwritten by the next run.
+        # See assets/README.md.
+        'models' { Invoke-Native lune @('run', 'scripts/build-models.luau') }
+        'models-check' { Invoke-Native lune @('run', 'scripts/build-models.luau', '--check') }
+
         'check' {
             Invoke-TestTarget
+            & $PSCommandPath 'style-check'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'models-check'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'globals'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'types'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Invoke-BuildTarget
             Write-Host "OK - $Project builds."

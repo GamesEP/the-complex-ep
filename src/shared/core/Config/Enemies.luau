@@ -350,11 +350,35 @@ Config.ENEMY_KINDS = {
 		locomotion = { mode = "chase" },
 		attacks = {
 			{ ref = "gonGravity", windup = 0.85, activeDuration = 1.9, cooldown = 11.0 },
-			{ ref = "mySweep", maxRange = 44, windup = 0.8, activeDuration = 1.1, cooldown = 10.5, damage = 16, radius = 44 },
+			{
+				ref = "mySweep",
+				maxRange = 44,
+				windup = 0.8,
+				activeDuration = 1.1,
+				cooldown = 10.5,
+				damage = 16,
+				radius = 44,
+			},
 			{ ref = "bossNova", maxRange = 54, windup = 0.95, cooldown = 11.5, projectileSpeed = 34 },
-			{ ref = "myDash", windup = 0.65, activeDuration = 0.24, cooldown = 8.2, speed = 80, damage = 18, radius = 5.6 },
+			{
+				ref = "myDash",
+				windup = 0.65,
+				activeDuration = 0.24,
+				cooldown = 8.2,
+				speed = 80,
+				damage = 18,
+				radius = 5.6,
+			},
 			{ ref = "gonRain", windup = 0.68, cooldown = 9.5, params = { telegraph = 1.1, duration = 3.8 } },
-			{ ref = "bossLeap", minRange = 18, maxRange = 56, windup = 0.65, activeDuration = 0.72, cooldown = 9.2, stunDuration = 1.1 },
+			{
+				ref = "bossLeap",
+				minRange = 18,
+				maxRange = 56,
+				windup = 0.65,
+				activeDuration = 0.72,
+				cooldown = 9.2,
+				stunDuration = 1.1,
+			},
 			{ ref = "gonRings", windup = 0.7, cooldown = 9.0, damage = 17, params = { duration = 1.25 } },
 			{ ref = "myBlades", windup = 0.55, cooldown = 7.8, projectileSpeed = 54, damage = 14 },
 			{ ref = "bossCone", maxRange = 18, windup = 0.85, radius = 24 },
@@ -399,6 +423,10 @@ Config.GRAB_HOLD_DISTANCE = 3.8
 Config.PROJECTILE_HEIGHT = 2
 Config.PROJECTILE_HIT_RADIUS = 3
 Config.PROJECTILE_HIT_HEIGHT = 2.6
+-- A shot stops at an arena prop when within this share of `PROJECTILE_HIT_RADIUS` of it, so a
+-- shot grazing a pillar's edge still gets past.
+Config.PROJECTILE_OBSTACLE_RADIUS_FACTOR = 0.45
+
 -- A Cazador's shot leaves its gun at the shoulder and sinks onto PROJECTILE_HEIGHT by the time it
 -- reaches the target, then flies level. The sink is spread over at least this many studs. Kept
 -- short on purpose: at 6 a player a few studs from the barrel met the shot still at ~3.5 and could
@@ -422,7 +450,7 @@ Config.WAVES = {
 
 -- Wave pacing (plans/gdd/systems.md, "Ritmo"): lively groups that arrive from the outer walls
 -- after the current wave is fully cleared, never popping in on top of a player mid-fight.
--- Every non-boss count in a room table is multiplied by this (FloorGenerator.scaleHorde).
+-- Every non-boss count in a room table is multiplied by this (Waves.scaleHorde).
 Config.WAVE_SIZE_MULT = 1.15
 -- Next wave waits until the whole current wave is defeated (0 stragglers remaining).
 Config.WAVE_CHAIN_REMAINING = 0
@@ -502,5 +530,70 @@ Config.ENEMY_KNOCKBACK_DURATION = 0.12
 -- Dampens crowd separation while an enemy is in hitstun so nearby enemies never shove your
 -- combo target sideways out of the sweet spot.
 Config.ENEMY_HITSTUN_SEPARATION_SCALE = 0.15
+
+-- Enemy action numbers that belong to no single attack template (those are in
+-- `Config/EnemyAttacks.luau`). Read by `server/features/enemies/EnemyService/`.
+
+-- How far inside the walls an enemy (or a grab hold point) is kept.
+Config.ENEMY_WALL_MARGIN = 3
+-- Bosses shrug off half of every hard stun (plans/gdd/content.md: "resistencia del 50%").
+Config.ENEMY_BOSS_STUN_FACTOR = 0.5
+-- A blocked heavy hit (mace slam, cone smash, leap, grabber charge) still stuns, for this share of
+-- the full stun: the mace's 1.6 s becomes the GDD's 0.7 s when blocked.
+Config.ENEMY_BLOCKED_STUN_FACTOR = 0.45
+-- A blocked grabber charge flings the player at this share of the full knockback.
+Config.ENEMY_RUSH_BLOCKED_KNOCKBACK_SHARE = 0.5
+-- A melee strike or grab connects within (attack reach + enemy radius) times this, so a player
+-- standing at the edge of the windup's reach is still caught.
+Config.ENEMY_REACH_SCALE = 1.2
+-- Paso Fantasma: studs behind the player where the finisher lands and locks on.
+Config.PHANTOM_FINISHER_OFFSET = 4.4
+-- Recovery after an axe retrieve: when the dropped axe is already gone, and on picking it up.
+Config.AXE_RETRIEVE_EMPTY_RECOVER = 0.2
+Config.AXE_RETRIEVE_PICKUP_RECOVER = 0.45
+-- Height a charged beam and a boss sweep are fired from; the client draws from the same origin.
+Config.ENEMY_BEAM_ORIGIN_HEIGHT = 2.4
+-- Artillero mortar: a landing this close to a grabbed player is refused (`Tactics.isGrabSafeZone`),
+-- and the landing is kept this share of its radius inside the walls.
+Config.AREA_HAZARD_GRAB_SAFE_MARGIN = 2.5
+Config.AREA_HAZARD_WALL_FACTOR = 0.45
+
+-- Squad AI jitter. Seconds between Artillero launches at one player across the whole squad; the
+-- chance a periodic shift also flips orbit direction; the spans sector jitter and standoff bias are
+-- drawn from (centred on zero); the wall-bounce orbit flip delay; and the slow drift of the
+-- assigned sectors (ranged sectors drift the other way, scaled).
+Config.AI_AREA_STAGGER_SECONDS = 1.35
+Config.AI_SHIFT_FLIP_CHANCE = 0.7
+Config.AI_SECTOR_JITTER_SPAN = 0.6
+Config.AI_RADIUS_BIAS_SPAN = 5
+Config.AI_WALL_FLIP_MIN_SECONDS = 3.5
+Config.AI_WALL_FLIP_SPREAD_SECONDS = 2.5
+Config.AI_SECTOR_DRIFT_RATE = 0.32
+Config.AI_SECTOR_DRIFT_AMPLITUDE = 0.45
+Config.AI_RANGED_DRIFT_SCALE = 0.7
+
+-- Boss moves. Shock rings grow from a start radius and hit a band either side of the front; staggered
+-- waves (rings, nova) fire this many seconds apart; projectile lifetimes; the dash's hit height; the
+-- sweep's beam radius and per-player re-hit interval; the rain's ring of extra zones around the
+-- player; and the gravity well's wall margin, pull and closing blast.
+Config.BOSS_SHOCK_RING_START_RADIUS = 2
+Config.BOSS_SHOCK_RING_BAND = 2.6
+Config.BOSS_RINGS_WAVE_DELAY = 0.45
+Config.BOSS_NOVA_WAVE_DELAY = 0.35
+Config.BOSS_NOVA_ORB_LIFE = 3.2
+Config.BOSS_BLADES_LIFE = 2.6
+Config.BOSS_DASH_HIT_HEIGHT = 5.2
+Config.BOSS_SWEEP_BEAM_RADIUS = 2.4
+Config.BOSS_SWEEP_REHIT_SECONDS = 0.45
+Config.BOSS_RAIN_RING_MIN = 16
+Config.BOSS_RAIN_RING_SPREAD = 14
+Config.BOSS_GRAVITY_WALL_MARGIN = 14
+Config.BOSS_GRAVITY_PULL_INTERVAL = 0.25
+Config.BOSS_GRAVITY_PULL_DEADZONE = 2.5
+Config.BOSS_GRAVITY_PULL_SPEED = 22
+Config.BOSS_GRAVITY_PULL_SECONDS = 0.18
+Config.BOSS_GRAVITY_BLAST_HEIGHT = 5.5
+Config.BOSS_GRAVITY_BLAST_STUN = 0.85
+Config.BOSS_GRAVITY_BLAST_BLOCKED_STUN = 0.4
 
 return Config

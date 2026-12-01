@@ -31,7 +31,9 @@ local function startBgm()
 	-- Private uploaded audio (>6 s) is rejected in unpublished local Studio sessions (`GameId == 0`)
 	-- before playback, spamming console warnings; jump straight to the public Creator Store fallback
 	-- locally while published staging/prod universes still load the uploaded `Assets.id`.
-	local assetId = if game.GameId == 0 and spec.fallbackId and spec.fallbackId > 0
+	local assetId = if game.GameId == 0
+			and spec.fallbackId
+			and spec.fallbackId > 0
 		then spec.fallbackId
 		else CombatAudio.resolveId(spec, Assets.id(spec.file))
 	if assetId == 0 then
@@ -55,7 +57,12 @@ local function startBgm()
 	-- Private user audio (>6 s) cannot load in an unpublished local place (`GameId == 0`) or while
 	-- awaiting Roblox moderation; fall back cleanly to the public Creator Store track instead of
 	-- leaving the session silent.
-	if (not sound.IsLoaded or sound.TimeLength <= 0) and spec.fallbackId and spec.fallbackId > 0 and spec.fallbackId ~= assetId then
+	if
+		(not sound.IsLoaded or sound.TimeLength <= 0)
+		and spec.fallbackId
+		and spec.fallbackId > 0
+		and spec.fallbackId ~= assetId
+	then
 		sound.SoundId = `rbxassetid://{spec.fallbackId}`
 		ContentProvider:PreloadAsync({ sound })
 	end

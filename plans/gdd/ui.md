@@ -41,8 +41,8 @@ Toda la interfaz sigue un mismo sistema visual híbrido (**Hazard Arc**, especif
   escape de agarre se apilan justo encima sin solaparse.
 - Arco radial de actuadores circulares en la esquina inferior derecha con recarga visible: ataque
   (con anillo de carga del ataque pesado y pulso de escape al estar atrapado), dash, bloqueo/parry
-  y las 3 habilidades activas de la clase elegida (`Config.ABILITY_SLOTS`; ver Clases en
-  [systems.md](systems.md)) con emblema, barrido de recarga y cuenta atrás, intercambiables con
+  y las 3 habilidades activas que el jugador ha ganado en la run (`Config.ABILITY_SLOTS`; ver Mejoras
+  de run en [systems.md](systems.md)) con emblema, barrido de recarga y cuenta atrás, intercambiables con
   `1`/`2`/`3` (o clic / cruceta en mando) y lanzables con `E` / `Y` / `R1` (o toque directo en
   móvil), además de indicadores discretos para pasivas de movimiento activas (doble salto, doble
   dash).
@@ -117,9 +117,9 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
 
 ---
 
-## StartRun (antes `ClassSelect`)
+## StartScreen (antes `ClassSelect`)
 
-`client/features/classes/ui/`
+`client/features/run/ui/StartScreen.luau`
 
 **En pantalla cuando:** el jugador acaba de entrar y la run todavía está en `preparing`. Mientras
 está abierta, los enemigos esperan.
@@ -137,11 +137,13 @@ está abierta, los enemigos esperan.
 
 ---
 
-## Pantallas de hitos posteriores (pendientes)
+## Pantallas de hitos posteriores
 
-- **Hub y Lista de jugadores** (`client/features/party/ui/`): se diseñará en el hito de **Grupos**
-  (bloqueada por `Config.HUB_MAX_PLAYERS` y reglas de solicitudes privadas).
-- **Cartel de revivir del grupo (10 Robux)** (`client/features/revive/ui/`): se diseñará en el
-  hito de **Grupos**.
+- **Hub y Lista de jugadores** (`client/features/party/ui/HubPartyUi.luau`): se hizo en el hito de
+  **Grupos** (`HS-26`). Las reglas están en Hub y Grupos de [systems.md](systems.md); cómo está
+  hecha, en [docs/hub-and-party.md](../../docs/hub-and-party.md).
+- **Cartel de revivir del grupo** (`client/features/revive/ui/WipeReviveModal.luau`): ya muestra la
+  cuenta atrás de `Config.WIPE_REVIVE_SECONDS` y el botón **RENDIRSE**; la oferta de 10 Robux sigue
+  siendo un hueco reservado. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
 - **Árbol de progresión permanente y tienda** (`client/features/progression/ui/`): se diseñará en
   el hito de **v1**.

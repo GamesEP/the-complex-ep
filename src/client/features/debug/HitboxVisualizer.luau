@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Client-side Hitbox, Aim-Assist & Arena Zone wireframe visualizer (plain Luau, pooled).
 
@@ -14,8 +15,12 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Charm = require(Packages.charm)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+-- The one cross-feature require left, on purpose: debug is a leaf nothing requires, so it cannot
+-- form a cycle, and this reads enemy reach without changing it. DevPanel starts this module, not
+-- the bootstrap, so there is no `start(dependencies)` seam to inject through. See docs/debug-tools.md.
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 
 local DebugStore = require(script.Parent.stores.DebugStore)
@@ -334,7 +339,7 @@ local function stepDynamic()
 			if model:IsA("Model") then
 				local body = model.PrimaryPart or model:FindFirstChild("Body")
 				if body and body:IsA("BasePart") then
-					local kind = tostring(model:GetAttribute("Kind") or model.Name)
+					local kind = tostring(model:GetAttribute(Attr.Enemy.Kind) or model.Name)
 					local resolved = getResolvedKind(kind)
 					local radius = 5
 					local color = colors.enemyReach
@@ -345,7 +350,7 @@ local function stepDynamic()
 							radius = (blast and blast.radius) or 10
 							color = colors.blastOval
 						elseif resolved.isBoss then
-							local phase = model:GetAttribute("Phase")
+							local phase = model:GetAttribute(Attr.Enemy.Phase)
 							local leap = p1.attacksById.bossLeap
 							local cone = p1.attacksById.bossCone
 							radius = if (phase == "bossLeapWindup" or phase == "bossLeap") and leap
@@ -389,27 +394,37 @@ local function enable()
 
 	buildStaticGuides(folder)
 
-	aimLeftPart = makeWirePart("AimConeLeft", colors.aimCone, 0.35)
-	aimLeftPart.Parent = folder
-	aimRightPart = makeWirePart("AimConeRight", colors.aimCone, 0.35)
-	aimRightPart.Parent = folder
-	aimArcPart = makeCylinderDisk("AimRangeDisk", colors.aimCone, 0.90)
-	aimArcPart.Parent = folder
-	lockLinePart = makeWirePart("SoftLockLine", colors.lockLine, 0.2)
-	lockLinePart.Parent = folder
+	-- Each part is built in a local first: the module-level slots are `Part?`, and assigning one does
+	-- not narrow it, so setting a property through the slot is a nil-access type error.
+	local newAimLeftPart = makeWirePart("AimConeLeft", colors.aimCone, 0.35)
+	aimLeftPart = newAimLeftPart
+	newAimLeftPart.Parent = folder
+	local newAimRightPart = makeWirePart("AimConeRight", colors.aimCone, 0.35)
+	aimRightPart = newAimRightPart
+	newAimRightPart.Parent = folder
+	local newAimArcPart = makeCylinderDisk("AimRangeDisk", colors.aimCone, 0.90)
+	aimArcPart = newAimArcPart
+	newAimArcPart.Parent = folder
+	local newLockLinePart = makeWirePart("SoftLockLine", colors.lockLine, 0.2)
+	lockLinePart = newLockLinePart
+	newLockLinePart.Parent = folder
 
-	atkLeftPart = makeWirePart("AttackHitboxLeft", colors.attackHitbox, 0.22)
-	atkLeftPart.CFrame = HIDDEN_CF
-	atkLeftPart.Parent = folder
-	atkRightPart = makeWirePart("AttackHitboxRight", colors.attackHitbox, 0.22)
-	atkRightPart.CFrame = HIDDEN_CF
-	atkRightPart.Parent = folder
-	atkFillPart = makeCylinderDisk("AttackHitboxFill", colors.attackHitbox, 0.78)
-	atkFillPart.CFrame = HIDDEN_CF
-	atkFillPart.Parent = folder
-	atkCorridorPart = makeWirePart("AttackHitboxCorridor", colors.attackHitbox, 0.58)
-	atkCorridorPart.CFrame = HIDDEN_CF
-	atkCorridorPart.Parent = folder
+	local newAtkLeftPart = makeWirePart("AttackHitboxLeft", colors.attackHitbox, 0.22)
+	atkLeftPart = newAtkLeftPart
+	newAtkLeftPart.CFrame = HIDDEN_CF
+	newAtkLeftPart.Parent = folder
+	local newAtkRightPart = makeWirePart("AttackHitboxRight", colors.attackHitbox, 0.22)
+	atkRightPart = newAtkRightPart
+	newAtkRightPart.CFrame = HIDDEN_CF
+	newAtkRightPart.Parent = folder
+	local newAtkFillPart = makeCylinderDisk("AttackHitboxFill", colors.attackHitbox, 0.78)
+	atkFillPart = newAtkFillPart
+	newAtkFillPart.CFrame = HIDDEN_CF
+	newAtkFillPart.Parent = folder
+	local newAtkCorridorPart = makeWirePart("AttackHitboxCorridor", colors.attackHitbox, 0.58)
+	atkCorridorPart = newAtkCorridorPart
+	newAtkCorridorPart.CFrame = HIDDEN_CF
+	newAtkCorridorPart.Parent = folder
 	for i = 1, ARC_SEGMENTS do
 		local seg = makeWirePart(`AttackHitboxArc_{i}`, colors.attackHitbox, 0.22)
 		seg.CFrame = HIDDEN_CF

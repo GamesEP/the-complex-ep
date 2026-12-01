@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local ArenaTheme = {}
@@ -80,19 +81,19 @@ local function resolveTheme(world: Instance): (string, Config.WaveTheme)
 			return `debug_{num}`, Config.WAVE_THEMES[num]
 		end
 	end
-	if world:GetAttribute("ServerMode") == "hub" then
+	if world:GetAttribute(Attr.World.ServerMode) == "hub" then
 		return "hub", HUB_THEME
 	end
-	local runState = world:GetAttribute("RunState")
-	local roomState = world:GetAttribute("RoomState")
+	local runState = world:GetAttribute(Attr.World.RunState)
+	local roomState = world:GetAttribute(Attr.World.RoomState)
 	if runState == "victory" or runState == "transition" or roomState == "cleared" then
 		return "cleared", Config.CLEARED_THEME
 	end
-	local rawFloor = world:GetAttribute("Floor")
+	local rawFloor = world:GetAttribute(Attr.World.Floor)
 	local floor = if type(rawFloor) == "number" and rawFloor >= 1 then math.floor(rawFloor) else 1
-	local rawRoom = world:GetAttribute("Room")
-	local roomCount = world:GetAttribute("RoomCount")
-	local isBossRoom = world:GetAttribute("IsBossRoom") == true
+	local rawRoom = world:GetAttribute(Attr.World.Room)
+	local roomCount = world:GetAttribute(Attr.World.RoomCount)
+	local isBossRoom = world:GetAttribute(Attr.World.IsBossRoom) == true
 		or (floor >= 2 and type(rawRoom) == "number" and type(roomCount) == "number" and rawRoom >= roomCount)
 
 	local floorThemes = Config.FLOOR_THEMES
@@ -108,7 +109,7 @@ local function resolveTheme(world: Instance): (string, Config.WaveTheme)
 
 	local themes = Config.WAVE_THEMES
 	local count = #themes
-	local rawWave = world:GetAttribute("Wave")
+	local rawWave = world:GetAttribute(Attr.World.Wave)
 	local wave = if type(rawWave) == "number" and rawWave >= 1 then math.floor(rawWave) else 1
 	local idx = ((wave - 1) % math.max(count, 1)) + 1
 	return `wave_{idx}`, themes[idx] or themes[1]
@@ -185,7 +186,7 @@ local function applyTheme(world: Instance, accents: Accents, instant: boolean)
 end
 
 local function findArenaModel(world: Instance): Model?
-	local activeName = world:GetAttribute("ArenaModel")
+	local activeName = world:GetAttribute(Attr.World.ArenaModel)
 	if type(activeName) == "string" and activeName ~= "" then
 		local named = world:FindFirstChild(activeName)
 		if named and named:IsA("Model") then
@@ -248,14 +249,14 @@ local function watchWorld(world: Instance)
 			bindArena(child, true)
 		end
 	end)
-	world:GetAttributeChangedSignal("ArenaModel"):Connect(refresh)
-	world:GetAttributeChangedSignal("ServerMode"):Connect(refresh)
-	world:GetAttributeChangedSignal("Floor"):Connect(refresh)
-	world:GetAttributeChangedSignal("IsBossRoom"):Connect(refresh)
-	world:GetAttributeChangedSignal("Wave"):Connect(refresh)
-	world:GetAttributeChangedSignal("Room"):Connect(refresh)
-	world:GetAttributeChangedSignal("RoomState"):Connect(refresh)
-	world:GetAttributeChangedSignal("RunState"):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.ArenaModel):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.Floor):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.IsBossRoom):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.Wave):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.Room):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.RoomState):Connect(refresh)
+	world:GetAttributeChangedSignal(Attr.World.RunState):Connect(refresh)
 end
 
 -- Admin debug preview hook: override active palette (`"1".."6"`, `"cleared"`, or `nil` for auto).

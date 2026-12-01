@@ -106,13 +106,7 @@ end
 
 -- Inside a forward corridor/capsule (used by Stinger piercing lunges and Over Drive ranged slash
 -- waves): checks flat distance from `target` to the line segment `[origin, origin + forward * length]`.
-function Melee.inCorridor(
-	origin: Vector3,
-	facing: Vector3,
-	target: Vector3,
-	length: number,
-	halfWidth: number
-): boolean
+function Melee.inCorridor(origin: Vector3, facing: Vector3, target: Vector3, length: number, halfWidth: number): boolean
 	if length <= 0 or halfWidth <= 0 then
 		return false
 	end
@@ -341,12 +335,18 @@ function Melee.selfTest()
 
 	-- Forward corridor (Stinger & Over Drive waves).
 	assert(Melee.inCorridor(origin, north, Vector3.new(0, 0, -20), 26, 3.25), "center of corridor is hit")
-	assert(Melee.inCorridor(origin, north, Vector3.new(3.0, 4, -12), 26, 3.25), "within half-width ignores height and hits")
+	assert(
+		Melee.inCorridor(origin, north, Vector3.new(3.0, 4, -12), 26, 3.25),
+		"within half-width ignores height and hits"
+	)
 	assert(Melee.inCorridor(origin, north, origin, 26, 3.25), "point-blank origin is hit")
 	assert(not Melee.inCorridor(origin, north, Vector3.new(5.0, 0, -12), 26, 3.25), "outside lateral half-width misses")
 	assert(not Melee.inCorridor(origin, north, Vector3.new(0, 0, -35), 26, 3.25), "beyond corridor length + cap misses")
 	assert(not Melee.inCorridor(origin, north, Vector3.new(0, 0, 8), 26, 3.25), "far behind origin misses")
-	assert(not Melee.inCorridor(origin, Vector3.new(0, -1, 0), Vector3.new(0, 0, -5), 26, 3.25), "vertical facing misses")
+	assert(
+		not Melee.inCorridor(origin, Vector3.new(0, -1, 0), Vector3.new(0, 0, -5), 26, 3.25),
+		"vertical facing misses"
+	)
 
 	assert(Melee.flat(Vector3.new(0, -3, 0)) == nil, "a vertical direction has no flat part")
 
@@ -423,16 +423,13 @@ function Melee.selfTest()
 		"point-blank enemy keeps forward facing regardless of height"
 	)
 
-	assert(
-		Melee.pickTarget({
-			origin = origin,
-			facing = Vector3.new(0, -1, 0),
-			targets = { { position = Vector3.new(0, 0, -5), radius = 2 } },
-			range = 15,
-			cone = 120,
-		}) == nil,
-		"vertical facing picks nothing"
-	)
+	assert(Melee.pickTarget({
+		origin = origin,
+		facing = Vector3.new(0, -1, 0),
+		targets = { { position = Vector3.new(0, 0, -5), radius = 2 } },
+		range = 15,
+		cone = 120,
+	}) == nil, "vertical facing picks nothing")
 
 	-- Sticky combo targeting: keeps preferred enemy while still heading toward it, even if a
 	-- closer/more-centered enemy appears; releases when steering away or out of range.
@@ -533,39 +530,30 @@ function Melee.selfTest()
 		}),
 		"input in general direction of target keeps lock"
 	)
-	assert(
-		not Melee.shouldKeepLock({
-			origin = origin,
-			targetPosition = sideEnemy,
-			targetRadius = 2,
-			moveInput = Vector3.new(-1, 0, 0),
-			maxRange = 22,
-			lockCone = 120,
-		}),
-		"input in opposite direction breaks lock"
-	)
-	assert(
-		not Melee.shouldKeepLock({
-			origin = origin,
-			targetPosition = sideEnemy,
-			targetRadius = 2,
-			moveInput = north,
-			maxRange = 22,
-			lockCone = 120,
-		}),
-		"input 90 degrees off target breaks 120-deg lock"
-	)
-	assert(
-		not Melee.shouldKeepLock({
-			origin = origin,
-			targetPosition = Vector3.new(30, 0, 0),
-			targetRadius = 2,
-			moveInput = nil,
-			maxRange = 22,
-			lockCone = 120,
-		}),
-		"out of range breaks lock"
-	)
+	assert(not Melee.shouldKeepLock({
+		origin = origin,
+		targetPosition = sideEnemy,
+		targetRadius = 2,
+		moveInput = Vector3.new(-1, 0, 0),
+		maxRange = 22,
+		lockCone = 120,
+	}), "input in opposite direction breaks lock")
+	assert(not Melee.shouldKeepLock({
+		origin = origin,
+		targetPosition = sideEnemy,
+		targetRadius = 2,
+		moveInput = north,
+		maxRange = 22,
+		lockCone = 120,
+	}), "input 90 degrees off target breaks 120-deg lock")
+	assert(not Melee.shouldKeepLock({
+		origin = origin,
+		targetPosition = Vector3.new(30, 0, 0),
+		targetRadius = 2,
+		moveInput = nil,
+		maxRange = 22,
+		lockCone = 120,
+	}), "out of range breaks lock")
 
 	-- Neutral pickTarget keeps locked target even when character look vector drifted off-angle.
 	local neutralKept = Melee.pickTarget({

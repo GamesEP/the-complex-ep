@@ -18,8 +18,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
-local Difficulty = require(Shared.features.enemies.Difficulty)
+local Difficulty = require(Shared.core.Difficulty)
 local Remotes = require(Shared.core.Net.Remotes)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -50,12 +51,12 @@ type PlayerSnapshot = {
 local function snapshotPlayers(): { PlayerSnapshot }
 	local list: { PlayerSnapshot } = {}
 	for _, p in ipairs(Players:GetPlayers()) do
-		local pid = p:GetAttribute("PartyId")
-		local role = p:GetAttribute("PartyRole")
-		local priv = p:GetAttribute("PartyPrivacy")
-		local diff = p:GetAttribute("PartyDifficulty")
-		local locked = p:GetAttribute("PartyLocked") == true
-		local order = p:GetAttribute("PartyOrder")
+		local pid = p:GetAttribute(Attr.Player.PartyId)
+		local role = p:GetAttribute(Attr.Player.PartyRole)
+		local priv = p:GetAttribute(Attr.Player.PartyPrivacy)
+		local diff = p:GetAttribute(Attr.Player.PartyDifficulty)
+		local locked = p:GetAttribute(Attr.Player.PartyLocked) == true
+		local order = p:GetAttribute(Attr.Player.PartyOrder)
 		table.insert(list, {
 			player = p,
 			userId = p.UserId,
@@ -101,12 +102,12 @@ local function useHubRoster(): { PlayerSnapshot }
 			local list: { RBXScriptConnection } = {}
 			playerConns[p] = list
 			for _, attr in ipairs({
-				"PartyId",
-				"PartyRole",
-				"PartyPrivacy",
-				"PartyDifficulty",
-				"PartyLocked",
-				"PartyOrder",
+				Attr.Player.PartyId,
+				Attr.Player.PartyRole,
+				Attr.Player.PartyPrivacy,
+				Attr.Player.PartyDifficulty,
+				Attr.Player.PartyLocked,
+				Attr.Player.PartyOrder,
 			}) do
 				table.insert(list, p:GetAttributeChangedSignal(attr):Connect(refresh))
 			end
@@ -887,7 +888,7 @@ end
 
 local function HubPartyUi(props): any
 	local metrics = Scaled.useLayout()
-	local serverMode = hooks.useAttribute(props.world, "ServerMode")
+	local serverMode = hooks.useAttribute(props.world, Attr.World.ServerMode)
 	local roster = useHubRoster()
 	local invites = hooks.useAtom(PartyStore.invites)
 	local notice = hooks.useAtom(PartyStore.notice)
@@ -1036,13 +1037,16 @@ function screen.start()
 	end)
 
 	ContextActionService:BindActionAtPriority("HubStartRunConfirm", function(_, inputState: Enum.UserInputState)
-		if world:GetAttribute("ServerMode") ~= "hub" then
+		if world:GetAttribute(Attr.World.ServerMode) ~= "hub" then
 			return Enum.ContextActionResult.Pass
 		end
 		if inputState == Enum.UserInputState.Begin and not PartyStore.launching() then
-			local role = localPlayer:GetAttribute("PartyRole")
-			local pid = localPlayer:GetAttribute("PartyId")
-			if (pid == nil or pid == "" or role == "leader") and localPlayer:GetAttribute("PartyLocked") ~= true then
+			local role = localPlayer:GetAttribute(Attr.Player.PartyRole)
+			local pid = localPlayer:GetAttribute(Attr.Player.PartyId)
+			if
+				(pid == nil or pid == "" or role == "leader")
+				and localPlayer:GetAttribute(Attr.Player.PartyLocked) ~= true
+			then
 				PartyStore.setLaunching(true)
 				Remotes.StartRun:FireServer()
 			end

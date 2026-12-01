@@ -1,0 +1,167 @@
+--[[
+	Timed drop buff chips under the vitals plate, one per `SPECS` entry, each with a live
+	countdown. `SPECS` is also what `Clock` walks to feed the timers, so the chip at index i and the
+	timer at index i are the same buff by construction.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
+local Config = require(Shared.core.Config)
+
+local React = require(ReplicatedStorage:WaitForChild("Packages").react)
+
+local Client = script:FindFirstAncestor("Client")
+
+local ui = require(Client.ui.theme.Widgets)
+
+local Common = require(script.Parent.Common)
+
+export type BuffSpec = {
+	key: string,
+	attribute: string,
+	duration: number,
+	order: number,
+	color: Color3,
+	text: string,
+}
+
+local CHIP_HEIGHT = 26
+-- The countdown bar along the chip's bottom edge; the label and timer stop this far above it.
+local BAR_HEIGHT = 5
+-- Gap between the accent stripe and the label, and between the timer and the right edge.
+local TEXT_INSET = 6
+
+local SPECS: { BuffSpec } = {
+	{
+		key = "DamageBuff",
+		attribute = Attr.Player.DamageBuffUntil,
+		duration = Config.BUFF_DAMAGE_DURATION,
+		order = 3,
+		color = ui.BUFF_DAMAGE,
+		text = `DAÑO +{math.round((Config.BUFF_DAMAGE_MULTIPLIER - 1) * 100)}%`,
+	},
+	{
+		key = "SpeedBuff",
+		attribute = Attr.Player.SpeedBuffUntil,
+		duration = Config.BUFF_SPEED_DURATION,
+		order = 3,
+		color = ui.BUFF_SPEED,
+		text = `VEL +{math.round((Config.BUFF_SPEED_MULTIPLIER - 1) * 100)}% · 2x`,
+	},
+	{
+		key = "DefenseBuff",
+		attribute = Attr.Player.DefenseBuffUntil,
+		duration = Config.BUFF_DEFENSE_DURATION,
+		order = 4,
+		color = ui.BUFF_DEFENSE,
+		text = `DEF +{math.round(Config.BUFF_DEFENSE_REDUCTION * 100)}%`,
+	},
+	{
+		key = "BulwarkBuff",
+		attribute = Attr.Player.BulwarkUntil,
+		duration = Config.BULWARK_DURATION,
+		order = 5,
+		color = Color3.fromRGB(115, 190, 255),
+		text = `CORAZA -{math.round(Config.BULWARK_REDUCTION * 100)}%`,
+	},
+	{
+		key = "ProtectBuff",
+		attribute = Attr.Player.ProtectBuffUntil,
+		duration = Config.PROTECT_BUFF_DURATION,
+		order = 6,
+		color = Color3.fromRGB(90, 205, 255),
+		text = `BARRERA +{math.round(Config.PROTECT_BUFF_REDUCTION * 100)}%`,
+	},
+}
+
+local function buffTimer(binding)
+	return binding:map(function(secs: number)
+		if secs <= 0.05 then
+			return ""
+		end
+		return string.format("%.1fs", secs)
+	end)
+end
+
+local function BuffChip(props)
+	return React.createElement("Frame", {
+		Name = props.name,
+		Size = UDim2.new(1, 0, 0, CHIP_HEIGHT),
+		BackgroundColor3 = ui.PANEL,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		LayoutOrder = props.order,
+		Visible = props.visible,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Edge = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
+		Stripe = React.createElement("Frame", {
+			Size = UDim2.new(0, ui.ACCENT_WIDTH, 1, 0),
+			BackgroundColor3 = props.color,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}),
+		Label = React.createElement("TextLabel", {
+			Position = UDim2.fromOffset(ui.ACCENT_WIDTH + TEXT_INSET, 0),
+			Size = UDim2.new(0.68, -(ui.ACCENT_WIDTH + TEXT_INSET), 1, -BAR_HEIGHT),
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 11,
+			TextColor3 = ui.TEXT,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = props.text,
+			ZIndex = 2,
+		}),
+		Timer = React.createElement("TextLabel", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -TEXT_INSET, 0, 0),
+			Size = UDim2.new(0.36, 0, 1, -BAR_HEIGHT),
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = props.color,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = props.remaining,
+			ZIndex = 2,
+		}),
+		BarTrack = React.createElement("Frame", {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, ui.ACCENT_WIDTH, 1, 0),
+			Size = UDim2.new(1, -ui.ACCENT_WIDTH, 0, BAR_HEIGHT),
+			BackgroundColor3 = ui.INK,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, {
+			Fill = React.createElement("Frame", {
+				Size = props.fill,
+				BackgroundColor3 = props.color,
+				BorderSizePixel = 0,
+			}),
+		}),
+	})
+end
+
+local function BuffStrip(props)
+	local chips: { [string]: any } = {}
+	for index, spec in ipairs(SPECS) do
+		local timer = props.timers[index]
+		chips[spec.key] = React.createElement(BuffChip, {
+			name = spec.key,
+			order = spec.order,
+			color = spec.color,
+			fill = Common.fillOf(timer.charge),
+			remaining = buffTimer(timer.remain),
+			visible = Common.activeOf(timer.charge),
+			text = spec.text,
+		})
+	end
+	-- Fragment keeps each BuffChip a direct child of VitalsColumn's UIListLayout.
+	return React.createElement(React.Fragment, nil, chips)
+end
+
+return {
+	SPECS = SPECS,
+	BuffStrip = BuffStrip,
+}

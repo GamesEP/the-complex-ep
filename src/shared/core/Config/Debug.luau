@@ -1,5 +1,5 @@
 -- In-game admin dev/debug toolset tunables (docs/debug-tools.md).
--- Every command is locked behind `Contract.AdminCommand` (`admin = true`) on the server and
+-- Every command is locked behind `Contract.remotes.AdminCommand` (`admin = true`) on the server and
 -- additionally blocked in production unless `DEBUG_ALLOW_IN_PRODUCTION` is explicitly flipped on.
 local Config = {}
 

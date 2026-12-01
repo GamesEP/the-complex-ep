@@ -1,10 +1,14 @@
 --!strict
 --[[
-	What a wave is made of and where it appears, as pure functions over Config.WAVES.
+	What a wave is made of, how large it may grow, and where it appears, as pure functions over the
+	wave tables each room declares in Config/Floors.luau.
 
 	Deterministic on purpose: the same wave spawns the same enemies in the same places every time,
 	so "the third wave is too hard" is a claim somebody else can reproduce.
 ]]
+
+local Config = require(script.Parent.Parent.Parent.core.Config)
+local Arena = require(script.Parent.Parent.Parent.core.Arena)
 
 local Waves = {}
 
@@ -24,6 +28,75 @@ function Waves.expand(wave: { [string]: number }): { string }
 		end
 	end
 	return list
+end
+
+-- Trims non-boss enemy counts proportionally so no single wave ever spawns more than `maxActive`
+-- simultaneous hostiles (`Config.MAX_ACTIVE_ENEMIES = 25`), even under Zona Muerta difficulty.
+function Waves.capWave(wave: { [string]: number }, maxActive: number?): { [string]: number }
+	local cap = math.max(maxActive or Config.MAX_ACTIVE_ENEMIES or 25, 1)
+	local out = table.clone(wave)
+	local bossCount = 0
+	local normalKinds: { string } = {}
+	local normalTotal = 0
+
+	for kind, count in pairs(out) do
+		local c = math.max(math.floor(count), 0)
+		out[kind] = c
+		local spec = Config.ENEMY_KINDS[kind]
+		if spec and spec.isBoss == true then
+			bossCount += c
+		elseif c > 0 then
+			table.insert(normalKinds, kind)
+			normalTotal += c
+		end
+	end
+
+	local budget = math.max(cap - bossCount, 0)
+	if normalTotal <= budget or #normalKinds == 0 then
+		return out
+	end
+
+	table.sort(normalKinds)
+	local scale = budget / normalTotal
+	local assigned = 0
+	for _, kind in ipairs(normalKinds) do
+		local trimmed = math.max(1, math.floor(out[kind] * scale))
+		out[kind] = trimmed
+		assigned += trimmed
+	end
+
+	-- If rounding pushed slightly over budget, decrement the largest non-boss buckets until <= budget.
+	while assigned > budget do
+		local maxKind: string? = nil
+		local maxVal = 0
+		for _, kind in ipairs(normalKinds) do
+			if out[kind] > maxVal then
+				maxVal = out[kind]
+				maxKind = kind
+			end
+		end
+		if not maxKind or maxVal <= 0 then
+			break
+		end
+		out[maxKind] -= 1
+		assigned -= 1
+	end
+
+	return out
+end
+
+-- Multiplies every non-boss count by `mult` (rounded to nearest, never below what it was for a
+-- kind that was present), leaving bosses alone. The room tables stay readable as "which kinds,
+-- in what proportion", and Config.WAVE_SIZE_MULT sets how much of a horde that becomes.
+function Waves.scaleHorde(wave: { [string]: number }, mult: number): { [string]: number }
+	local out = table.clone(wave)
+	for kind, count in pairs(out) do
+		local spec = Config.ENEMY_KINDS[kind]
+		if not (spec and spec.isBoss == true) and count > 0 then
+			out[kind] = math.max(math.floor(count * mult + 0.5), math.floor(count))
+		end
+	end
+	return out
 end
 
 -- Where the i-th of n enemies appears: evenly round a ring just inside the walls, so a wave
@@ -124,108 +197,6 @@ function Waves.spawnRingFar(
 	return result
 end
 
-export type Obstacle = {
-	x: number,
-	z: number,
-	radius: number?,
-	halfX: number?,
-	halfZ: number?,
-}
-
--- Keeps a point inside the room, `margin` studs from the walls.
-function Waves.clamp(point: Vector3, room: Vector2, margin: number): Vector3
-	local halfX = room.X / 2 - margin
-	local halfZ = room.Y / 2 - margin
-	return Vector3.new(math.clamp(point.X, -halfX, halfX), point.Y, math.clamp(point.Z, -halfZ, halfZ))
-end
-
-local function pushOutOfObstacle(x: number, z: number, entityRadius: number, obs: Obstacle): (number, number)
-	if obs.halfX and obs.halfZ then
-		local hx = obs.halfX
-		local hz = obs.halfZ
-		local dx = x - obs.x
-		local dz = z - obs.z
-		local cx = math.clamp(dx, -hx, hx)
-		local cz = math.clamp(dz, -hz, hz)
-		local rx = dx - cx
-		local rz = dz - cz
-		local distSq = rx * rx + rz * rz
-		if distSq == 0 then
-			-- Center lies strictly inside the box: eject along the shallowest axis.
-			local penX = hx - math.abs(dx)
-			local penZ = hz - math.abs(dz)
-			if penX <= penZ then
-				local sx = if dx >= 0 then 1 else -1
-				return obs.x + sx * (hx + entityRadius), z
-			else
-				local sz = if dz >= 0 then 1 else -1
-				return x, obs.z + sz * (hz + entityRadius)
-			end
-		elseif distSq < entityRadius * entityRadius then
-			local dist = math.sqrt(distSq)
-			local scale = entityRadius / dist
-			return obs.x + cx + rx * scale, obs.z + cz + rz * scale
-		end
-		return x, z
-	end
-
-	local radius = obs.radius or 0
-	local dx = x - obs.x
-	local dz = z - obs.z
-	local minDist = radius + entityRadius
-	local distSq = dx * dx + dz * dz
-	if distSq < minDist * minDist then
-		if distSq > 1e-6 then
-			local dist = math.sqrt(distSq)
-			local scale = minDist / dist
-			return obs.x + dx * scale, obs.z + dz * scale
-		end
-		return obs.x + minDist, z
-	end
-	return x, z
-end
-
--- Pushes `point` cleanly outside every solid obstacle (circles and axis-aligned boxes), running
--- two passes so adjacent props (e.g. twin crates) never nudge an entity into its neighbour.
-function Waves.avoidObstacles(point: Vector3, entityRadius: number, obstacles: { Obstacle }?): Vector3
-	if not obstacles or #obstacles == 0 then
-		return point
-	end
-	local x, z = point.X, point.Z
-	for _ = 1, 2 do
-		for _, obs in ipairs(obstacles) do
-			x, z = pushOutOfObstacle(x, z, entityRadius, obs)
-		end
-	end
-	return Vector3.new(x, point.Y, z)
-end
-
--- True when a projectile/orb at `point` overlaps any solid obstacle cover.
-function Waves.hitsObstacle(point: Vector3, hitRadius: number, obstacles: { Obstacle }?): boolean
-	if not obstacles or #obstacles == 0 then
-		return false
-	end
-	for _, obs in ipairs(obstacles) do
-		if obs.halfX and obs.halfZ then
-			local dx = point.X - obs.x
-			local dz = point.Z - obs.z
-			local rx = dx - math.clamp(dx, -obs.halfX, obs.halfX)
-			local rz = dz - math.clamp(dz, -obs.halfZ, obs.halfZ)
-			if rx * rx + rz * rz <= hitRadius * hitRadius then
-				return true
-			end
-		else
-			local dx = point.X - obs.x
-			local dz = point.Z - obs.z
-			local limit = (obs.radius or 0) + hitRadius
-			if dx * dx + dz * dz <= limit * limit then
-				return true
-			end
-		end
-	end
-	return false
-end
-
 --=============================================================================
 -- Self test
 --=============================================================================
@@ -235,6 +206,15 @@ function Waves.selfTest()
 	assert(#list == 3, "a wave expands to one entry per enemy")
 	assert(list[1] == "melee" and list[2] == "ranged" and list[3] == "ranged", "kinds come out in a stable order")
 	assert(#Waves.expand({ melee = -2 }) == 0, "a negative count spawns nothing")
+
+	-- Hordes: fodder grows, bosses never multiply, and a present kind never rounds away.
+	local horde = Waves.scaleHorde({ melee = 3, ranged = 2, exploder = 1, bossOh = 1 }, 1.5)
+	assert(
+		horde.melee == 5 and horde.ranged == 3 and horde.exploder == 2,
+		"scaleHorde grows each kind by the multiplier"
+	)
+	assert(horde.bossOh == 1, "scaleHorde never multiplies a boss")
+	assert(Waves.scaleHorde({ melee = 1 }, 0.4).melee == 1, "scaleHorde never shrinks a kind below its count")
 
 	local room = Vector2.new(140, 140)
 	local first = Waves.spawnPoint(1, 4, room, 10, 2)
@@ -250,7 +230,10 @@ function Waves.selfTest()
 		local planar = Vector3.new(pt.X, 0, pt.Z).Magnitude
 		assert(math.abs(planar - 57) < 1e-3 and pt.Y == 0, "spawnRingFar sits on the outer perimeter ring")
 	end
-	assert((centerRing[1] - centerRing[4]).Magnitude > 100, "spawnRingFar spreads around the perimeter when player is centered")
+	assert(
+		(centerRing[1] - centerRing[4]).Magnitude > 100,
+		"spawnRingFar spreads around the perimeter when player is centered"
+	)
 
 	local wallPlayer = Vector3.new(55, 0, 0)
 	local wallRing = Waves.spawnRingFar(6, { wallPlayer }, 48, room, 13, 0)
@@ -285,34 +268,24 @@ function Waves.selfTest()
 		assert(nearest > 35, "crowded fallback still picks the farthest arcs between players")
 	end
 
-	local inside = Waves.clamp(Vector3.new(500, 3, -500), room, 3)
-	assert(inside.X == 67 and inside.Z == -67 and inside.Y == 3, "a point outside is pulled back in, height kept")
-
-	local pillars = { { x = 38, z = 38, radius = 5.6 } }
-	local pushed = Waves.avoidObstacles(Vector3.new(40, 2.5, 38), 2.0, pillars)
-	assert(math.abs((pushed.X - 38) - 7.6) < 1e-4 and pushed.Y == 2.5, "avoidObstacles pushes outside pillar radius keeping Y")
-	assert(Waves.hitsObstacle(Vector3.new(41, 2, 38), 1.0, pillars), "hitsObstacle detects shots hitting solid cover")
-	assert(not Waves.hitsObstacle(Vector3.new(0, 2, 0), 1.0, pillars), "hitsObstacle ignores clear center arena")
-
-	-- Box obstacles: exact AABB push-out (interior & corner) and projectile hit detection.
-	local boxes = { { x = -38, z = -38, halfX = 4.6, halfZ = 4.6 } }
-	local boxPushed = Waves.avoidObstacles(Vector3.new(-35, 2.5, -38), 2.0, boxes)
-	assert(math.abs(boxPushed.X - (-38 + 4.6 + 2.0)) < 1e-4 and boxPushed.Y == 2.5, "avoidObstacles ejects from inside box along shallowest axis")
-	local cornerPushed = Waves.avoidObstacles(Vector3.new(-32.8, 2.5, -32.8), 2.0, boxes)
-	assert(not Waves.hitsObstacle(cornerPushed, 1.9, boxes), "corner push clears box corner cleanly")
-	assert(Waves.hitsObstacle(Vector3.new(-33.5, 2, -33.5), 1.0, boxes), "hitsObstacle detects shots clipping box corner")
-	assert(not Waves.hitsObstacle(Vector3.new(-20, 2, -38), 1.0, boxes), "hitsObstacle ignores clear lane outside box")
-
-	-- Verify every tracked arena layout keeps the center spawn pad clear and produces valid safe spawns.
-	local Config = require(script.Parent.Parent.Parent.core.Config)
+	-- Every tracked arena layout produces valid safe spawns round the ring.
 	for layoutName, obstacles in pairs(Config.ARENA_LAYOUTS) do
-		assert(not Waves.hitsObstacle(Vector3.new(0, 2, 0), 3.0, obstacles), `{layoutName} center spawn must stay clear`)
 		for i = 1, 8 do
 			local pt = Waves.spawnPoint(i, 8, room, 13, 0)
-			local safe = Waves.avoidObstacles(pt, 3.5, obstacles)
-			assert(not Waves.hitsObstacle(safe, 3.0, obstacles), `{layoutName} spawn {i} clears obstacles`)
+			local safe = Arena.avoidObstacles(pt, 3.5, obstacles)
+			assert(not Arena.hitsObstacle(safe, 3.0, obstacles), `{layoutName} spawn {i} clears obstacles`)
 		end
 	end
+
+	-- Active enemy cap: Zona Muerta oversized wave is capped cleanly at <= Config.MAX_ACTIVE_ENEMIES (25).
+	local hugeWave = { melee = 12, ranged = 10, exploder = 8, area = 6, contact = 6, grabber = 4 }
+	local capped = Waves.capWave(hugeWave, 25)
+	local total = 0
+	for _, n in pairs(capped) do
+		total += n
+	end
+	assert(total <= 25 and total >= 20, `capWave trims oversized wave to <= 25 (got {total})`)
+	assert(capped.melee >= 1 and capped.grabber >= 1, "capWave keeps every enemy type represented")
 end
 
 return Waves

@@ -3,10 +3,10 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, staging]
+    branches: [main, staging, develop]
 
 # Pushing three times to a PR should leave one run standing, not three. Keyed by ref
-# so main and staging never cancel each other.
+# so main, staging and develop never cancel each other.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -55,12 +55,23 @@ jobs:
           ./scripts/sync-assets.sh --check || \
             echo "::warning::assets/ has files Roblox does not have yet — publishing will upload them"
 
+      # A formatting diff mixes the author's change with whatever their editor reformatted, so
+      # review reads noise. Failing here makes the house style in stylua.toml binding rather
+      # than a suggestion. stylua comes from rokit.toml, so CI and local `make style` agree.
+      - name: Check formatting
+        run: stylua --check src scripts
+
       # Everything that can be checked without Studio: `rojo build` packs source without
       # reading it, so a syntax error builds clean and only explodes at runtime, and the
       # pure logic behind the game's rules is cheaper to assert here than to find on a
       # device. Suites live in scripts/run-tests.luau — adding one needs no change here.
       - name: Run tests
         run: lune run scripts/run-tests.luau
+
+      # assets/models/ is generator-owned: a model edited by hand, or a generator changed without
+      # regenerating, ships geometry nobody can reproduce. See assets/README.md.
+      - name: Check models match their generators
+        run: make models-check
 
       # The one class of error the steps around this cannot see. `rojo build` packs source
       # without reading it and the syntax sweep compiles without resolving names, so a require
@@ -72,6 +83,12 @@ jobs:
         run: |
           make lsp-defs
           make globals
+
+      # A ratchet rather than a zero gate: the codebase has type errors nobody is fixing today,
+      # and a gate that always fails stops being read. Each file may only go down from its count
+      # in scripts/type-baseline.json, so new code cannot add to the pile unnoticed.
+      - name: Check type errors against the baseline
+        run: make types
 
       - name: Build
         run: rojo build --output game.rbxl

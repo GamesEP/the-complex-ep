@@ -1,0 +1,14 @@
+{
+	"src/client/features/hub/HubIsolation.luau": 3,
+	"src/client/features/upgrades/ui/UpgradeChoice.luau": 1,
+	"src/server/features/combat/CombatService/CombatHits.luau": 2,
+	"src/server/features/debug/DebugService.luau": 1,
+	"src/server/features/hub/RunTeleport.luau": 3,
+	"src/server/features/run/RunDirector.luau": 4,
+	"src/shared/core/Config/Enemies.luau": 2,
+	"src/shared/features/combat/Defense.luau": 1,
+	"src/shared/features/debug/DebugCommands.luau": 1,
+	"src/shared/features/drops/Drops.luau": 1,
+	"src/shared/features/enemies/EnemySpecs.luau": 2,
+	"src/shared/features/run/FloorGenerator.luau": 1
+}

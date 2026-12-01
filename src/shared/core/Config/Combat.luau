@@ -89,6 +89,8 @@ Config.HITSTOP_CAMERA_SHAKE_HEAVY = 1.05
 Config.ATTACK_WHIFF_CANCEL_PENALTY = 0.04
 Config.ATTACK_MOVE_CANCEL_OFFSET = 0.04
 Config.PARRY_COUNTER_CANCEL_AT = 0.22
+-- How long a melee hitbox with a `pushDistance` takes to shove each enemy it connects with.
+Config.HITBOX_PUSH_SECONDS = 0.2
 -- Gentle fall-speed clamp while swinging mid-air so aerial attacks stay level with nearby targets.
 Config.AIR_ATTACK_MAX_FALL_SPEED = 8
 
@@ -112,9 +114,21 @@ Config.DASH_DISTANCE = 18
 Config.DASH_DURATION = 0.20
 Config.DASH_COOLDOWN = 0.42
 Config.DASH_IFRAMES = 0.26
+-- No upgrade stack (cooldown multiplier × Swift Dash) brings the dash cooldown under this.
+Config.DASH_MIN_COOLDOWN = 0.28
+
+-- A client one frame ahead of the server's clock is not cheating. Every server cooldown (dash,
+-- block, heavy, abilities) is checked against this much slack, so a press the instant the HUD
+-- says "ready" is never silently refused.
+Config.COOLDOWN_SLACK = 0.1
 
 -- Active ability kit (3 switchable slots via keys 1, 2, 3; cast with E / Y / R1 / touch):
 Config.ABILITY_SLOTS = 3
+-- No ability's cooldown drops below this, whatever its level and the build's upgrades.
+Config.ABILITY_MIN_COOLDOWN = 0.35
+-- Duration buffs (Coraza, Barrera) last this much longer per level above 1. The damage and
+-- cooldown steps are `ABILITY_LEVEL_DAMAGE_STEP` / `ABILITY_LEVEL_COOLDOWN_STEP` in Upgrades.
+Config.ABILITY_DURATION_LEVEL_STEP = 0.2
 
 -- Slot 1 — Giro (Spin): 360-degree tornado cleave around the player.
 Config.SPIN_DAMAGE = 25
@@ -149,6 +163,8 @@ Config.BLOCK_MOVE_MULTIPLIER = 0.55
 Config.BLOCK_COOLDOWN = 0.45
 Config.PARRY_WINDOW = 0.25
 Config.PARRY_STUN_SECONDS = 1.4
+-- Contragolpe's counter-shockwave stuns for PARRY_STUN_SECONDS × (1 + parry bonus × this).
+Config.PARRY_COUNTER_STUN_SCALE = 0.5
 Config.PARRY_PROJECTILE_SPEED_MULTIPLIER = 1.6
 Config.PARRY_PROJECTILE_DAMAGE = 25
 Config.PARRY_PROJECTILE_LIFE = 2.0

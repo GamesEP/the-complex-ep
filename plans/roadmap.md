@@ -61,6 +61,15 @@ Every task below follows [`CLAUDE.md`](../CLAUDE.md):
   Studio verification is listed, confirm synced `.Source` in Edit before pressing Play and record
   measured numbers (not eyeballed screenshots).
 - **Docs:** Update `plans/gdd/` (what/why) and `docs/` (how) in the same PR as the code change.
+- **Checkboxes:** every task row uses one of three states.
+  - `[x]` — done and verified, including every Studio or multi-client check its **Verify** line asks for.
+  - `[~]` — implemented and passing `make check`, but a Studio or multi-client check from its
+    **Verify** line has not been done yet. It is not done: it needs that check before it is `[x]`.
+  - `[ ]` — not done. A task whose **Work** *is* a Studio check (`VS-09`, `HS-32`) stays `[ ]`
+    until that check has been run.
+
+  The italic note at the end of a row records what was verified at the time it was ticked; it is
+  history and is not rewritten when the box changes.
 
 ---
 
@@ -527,14 +536,14 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
 
 ### 2E. Hub, Parties & Private Run Servers
 
-- [x] **HS-22 · Author Hub `.rbxmx` map (`assets/models/ComplexHub.rbxmx`)**
+- [~] **HS-22 · Author Hub `.rbxmx` map (`assets/models/ComplexHub.rbxmx`)**
   - **Area:** 3D / World · **Depends on:** `HS-03`
   - **Work:** Generate `assets/models/ComplexHub.rbxmx` via Lune (industrial staging bay / elevator
     console with explicit `PrimaryPart`, `WorldPivot`, `SPAWN_OFFSET`, and anti-climb boundaries)
     and mount via `default.project.json`.
   - **Verify:** Loads cleanly in Studio with `IsoCamera` framing and zero falling/clipping bugs. *(Generated `assets/models/ComplexHub.rbxmx` via `scripts/generate-hub.luau`; visual Studio check pending.)*
 
-- [x] **HS-23 · Build isolated Hub service (`server/features/hub/HubService.luau` + client isolation)**
+- [~] **HS-23 · Build isolated Hub service (`server/features/hub/HubService.luau` + client isolation)**
   - **Area:** Hub · **Depends on:** `HS-22`
   - **Work:** Implement `HubService.luau` (`Config/Hub.luau` with `HUB_MAX_PLAYERS`) and client-side
     character visibility isolation so every player in the Hub server sees **only their own avatar**
@@ -552,7 +561,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** `PartyRules.selfTest` covers every transition, full-party rejection, expired invite,
     and leader disconnect edge case; `make test` green.
 
-- [x] **HS-25 · Build `server/features/party/PartyService.luau` & contracted remotes**
+- [~] **HS-25 · Build `server/features/party/PartyService.luau` & contracted remotes**
   - **Area:** Party / Server · **Depends on:** `HS-23`, `HS-24`
   - **Work:** Wire `PartyService.luau` using `PartyRules`, publishing each player's `PartyId`,
     `PartyRole` (`leader` | `member`), `PartyPrivacy` (`open` | `private`), `PartyDifficulty`, and
@@ -562,7 +571,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** Multi-client Studio test confirms open join, private invite/accept/reject, kick,
     leader transfer on disconnect, and non-leader refusal on `StartRun`; `make check` passes. *(Code + Contract + `make check` verified; multi-client Studio check pending.)*
 
-- [x] **HS-26 · Build `HubPartyUi` React screen (`client/features/party/ui/HubPartyUi.luau`)**
+- [~] **HS-26 · Build `HubPartyUi` React screen (`client/features/party/ui/HubPartyUi.luau`)**
   - **Area:** UI / Party · **Depends on:** `HS-25`
   - **Work:** Build Charm store (`PartyStore.luau` with offline `ui` test) + Hazard Arc React UI for
     the Hub: scrollable server player list (`Active = true` for input sinking), open/private toggle,
@@ -572,7 +581,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** `make test ONLY=ui` passes; Studio multi-client desktop & phone emulation confirm
     forming a 2-player party and launching works smoothly on mouse, touch, and gamepad. *(`PartyStore` offline `ui` test green; Studio layout check pending.)*
 
-- [x] **HS-27 · Multi-place / Private Run Server teleportation (`server/features/hub/RunTeleport.luau`)**
+- [~] **HS-27 · Multi-place / Private Run Server teleportation (`server/features/hub/RunTeleport.luau`)**
   - **Area:** Networking / Server · **Depends on:** `HS-13`, `HS-25`
   - **Work:** Set up the two-place architecture (Hub place + Run place in the same universe, or
     place-role detection via `Config/Environments.luau`) so `StartRun` locks the party, calls
@@ -597,7 +606,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** `ReviveRules.selfTest` asserts solo instant wipe, 2–4 player downed state, 5 s
     channel completion, interruption/reset, and simultaneous all-downed wipe; `make test` green.
 
-- [x] **HS-29 · Build `server/features/revive/ReviveService.luau` & integrate with Combat/Enemies**
+- [~] **HS-29 · Build `server/features/revive/ReviveService.luau` & integrate with Combat/Enemies**
   - **Area:** Revive / Server · **Depends on:** `HS-28`
   - **Work:** Intercept lethal player damage in `CombatService.hurt` to enter `Downed = true` when
     teammates remain standing (freezing combat actions, disabling movement or crawl, excluding
@@ -608,7 +617,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** Multi-client Studio test (2 players): Player 1 goes down, enemies pivot to Player 2,
     Player 2 holds position for 5 s to revive Player 1, and wipe triggers only when both are down. *(Implemented & wired across `ReviveService`, `CombatService`, `EnemyService`, `RunService`; multi-client Studio check pending.)*
 
-- [x] **HS-30 · Downed world indicator, revive ring VFX & Co-op Squad Vitals HUD**
+- [~] **HS-30 · Downed world indicator, revive ring VFX & Co-op Squad Vitals HUD**
   - **Area:** UI / VFX · **Depends on:** `HS-29`
   - **Work:** Render a high-visibility diegetic ground revive ring + overhead downed beacon on
     downed teammates (filling cleanly from `ReviveProgress` over 5 s, plus SFX on down and revive).
@@ -807,7 +816,7 @@ monetization pass.
 
 - [ ] **RP-13 · Full responsive Hazard Arc UI audit across all viewports**
   - **Area:** UI / QA · **Depends on:** `RP-08`, `RP-10`, `RP-11`
-  - **Work:** Audit every ScreenGui (`CombatHud`, `UpgradeChoice`, `RunResult`, `ClassSelect`,
+  - **Work:** Audit every ScreenGui (`CombatHud`, `UpgradeChoice`, `RunResult`, `StartScreen`,
     `HubPartyUi`, `SkillTree`, `Settings`, `BuildStamp`) across: 1920×1080, 2560×1080 ultrawide,
     1024×768 tablet, and 667×375 small phone. Verify `IgnoreGuiInset = true` + `Layout.inset()`,
     `ResetOnSpawn = false`, no `UIScale` double-shrinking, and zero overlaps when multiple panels
@@ -821,7 +830,8 @@ monetization pass.
   - **Area:** Security / Net · **Depends on:** `RP-06`, `RP-10`
   - **Work:** Audit every remote in `src/shared/core/Net/Contract.luau` and every server handler:
     confirm strict rate limits, NaN/Inf/magnitude checks on `Vector3`/numbers, server-side ownership
-    & phase checks (`Hub` vs `Run`, `alive` vs `downed`, `paused`), zero trust of `TeleportData` for
+    & phase checks (the `hub` / `run` / `fighting` / `standing` phases each entry declares in
+    `Contract.luau`, and the game-rule checks left in handlers), zero trust of `TeleportData` for
     meta-progression, and `Net/Telemetry` logging of refusals. Test malformed remote invocations in
     Studio.
   - **Verify:** Fuzzing invalid arguments, rapid spam, and out-of-phase remote calls produces zero
@@ -921,7 +931,7 @@ monetization pass.
   - **Work:** Localization is not in `plans/gdd/` yet — lock it there first (`technical.md` and
     `ui.md`): the source language, the launch languages, and whether enemy, boss and ability names
     are translated or kept as proper names. Then move every player-facing string out of the code:
-    today they are Spanish literals in React components (`ClassSelect`, `WipeReviveModal`,
+    today they are Spanish literals in React components (`StartScreen`, `WipeReviveModal`,
     `RunResult`, `HubPartyUi`, `CombatHud`), in `Config` (ability, enemy, difficulty and upgrade
     card copy), and in sentences the **server** composes and pushes to a client (e.g. the
     `Teletransporte fallido: …` notice wired in `Bootstrap.server.luau`). Introduce one string table

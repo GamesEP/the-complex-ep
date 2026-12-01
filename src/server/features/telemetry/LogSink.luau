@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Build = require(Shared.core.Build)
 local Config = require(Shared.core.Config)
 local Environment = require(Shared.core.Environment)
+local ClientReport = require(Shared.features.telemetry.ClientReport)
 
 local Telemetry = require(script.Parent.Parent.Parent.core.Net.Telemetry)
 
@@ -224,41 +225,23 @@ end
 --[[
 	A client's batch of faults, arriving over the Diagnostic remote.
 
-	This is untrusted input that ends up in persistent storage, so nothing here trusts a shape:
-	every field is re-read and re-clipped, the batch is capped, and anything malformed is a
-	refusal counted like any other rather than a partial write of somebody's junk. The client's
-	own identity is stamped here rather than taken from the payload — a client does not get to
-	say who it is.
+	What is accepted is `ClientReport.parse`, which re-reads every field of this untrusted input.
+	The client's own identity is stamped here rather than taken from the payload — a client does
+	not get to say who it is.
 ]]
 function LogSink.onClientReport(player: Player, batch: any)
-	if type(batch) ~= "table" then
-		return Telemetry.reject(player, "Diagnostic", "not a list")
-	end
-	local taken = 0
-	for _, item in ipairs(batch) do
-		if taken >= Config.DIAG_CLIENT_BATCH then
-			break
-		end
-		if type(item) ~= "table" then
-			return Telemetry.reject(player, "Diagnostic", "entry not a table")
-		end
-		local area, code = item.area, item.code
-		if type(area) ~= "string" or type(code) ~= "string" or #area > 24 or #code > 48 then
-			return Telemetry.reject(player, "Diagnostic", "bad area/code")
-		end
-		local count = tonumber(item.count) or 1
-		if count ~= count or count < 1 or count > 1e9 then
-			return Telemetry.reject(player, "Diagnostic", "bad count")
-		end
-		local fields = if type(item.fields) == "string" then item.fields:sub(1, Config.DIAG_MAX_DETAIL) else ""
+	local entries, refusal = ClientReport.parse(batch)
+	for _, entry in ipairs(entries) do
 		LogSink.record(
-			`client.{area}`,
-			code,
-			if type(item.detail) == "string" then item.detail else "",
-			{ player = player.Name, userId = player.UserId, from = fields },
-			math.floor(count)
+			`client.{entry.area}`,
+			entry.code,
+			entry.detail,
+			{ player = player.Name, userId = player.UserId, from = entry.fields },
+			entry.count
 		)
-		taken += 1
+	end
+	if refusal then
+		Telemetry.reject(player, "Diagnostic", refusal)
 	end
 end
 

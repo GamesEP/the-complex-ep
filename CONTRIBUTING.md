@@ -54,7 +54,7 @@ running. Edit files; they appear in Studio within a frame.
 Before you push:
 
 ```bash
-make check      # the offline suites, the undefined-globals gate, and a real build
+make check      # the offline suites, style, models, the globals gate, the type ratchet, a build
 ```
 
 That is exactly what CI runs. `make style` formats; `make style-check` reports without writing.
@@ -75,8 +75,8 @@ Studio verification steps that catch the rest.
 
 | Branch | Publishes to | Meaning |
 |---|---|---|
-| `develop` | nothing (active work branch) | day-to-day development; where agents and contributors work |
-| feature branches | nothing | CI builds and tests only |
+| `develop` | nothing (active work branch) | day-to-day development; where agents and contributors work. CI builds and tests every push |
+| feature branches | nothing | CI builds and tests their pull requests |
 | `staging` | the develop place | what is being tested in Roblox |
 | `main` | the production place | what players are in |
 
@@ -156,6 +156,17 @@ and turns on sourcemap autogeneration.
 Formatting is StyLua, configured by `stylua.toml` at the repo root. StyLua searches upward from
 the file it is formatting, so the repo's settings win over whatever is in your home directory —
 which matters, because the common personal setup would rewrite every line on first save.
+`make style` formats the tree, and `make style-check` (part of `make check`, and of CI) fails on
+any file StyLua would change.
+
+Run this once per clone so `git blame` skips the commits that only reformatted code and keeps
+pointing at whoever last changed the logic:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+(GitHub's blame view reads `.git-blame-ignore-revs` on its own; this setting is for local git.)
 
 ## Documentation
 
@@ -232,7 +243,7 @@ everything else — human and agent — is working from.
 | | |
 |---|---|
 | `make dev` | build the scratch place and start live sync |
-| `make check` | what CI runs: suites, the globals gate, a real build |
+| `make check` | what CI runs: suites, style, models, globals, type ratchet, a real build |
 | `make test ONLY=x` | one suite, in milliseconds |
 | `make style` | format |
 | `make logs` | read a published server's diagnostics buffer |

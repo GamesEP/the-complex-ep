@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
+local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 
 export type Metrics = {
@@ -265,15 +266,15 @@ end
 -- and an attribute a client can set is an attribute a client can lie with.
 local function watchOverrides(player: Player)
 	local function apply()
-		local size = player:GetAttribute("LayoutViewport")
-		local touch = player:GetAttribute("LayoutTouch")
+		local size = player:GetAttribute(Attr.Player.LayoutViewport)
+		local touch = player:GetAttribute(Attr.Player.LayoutTouch)
 		Layout._force(
 			if typeof(size) == "Vector2" and size.X > 0 and size.Y > 0 then size else nil,
 			if typeof(touch) == "boolean" then touch else nil
 		)
 	end
-	player:GetAttributeChangedSignal("LayoutViewport"):Connect(apply)
-	player:GetAttributeChangedSignal("LayoutTouch"):Connect(apply)
+	player:GetAttributeChangedSignal(Attr.Player.LayoutViewport):Connect(apply)
+	player:GetAttributeChangedSignal(Attr.Player.LayoutTouch):Connect(apply)
 	apply()
 end
 

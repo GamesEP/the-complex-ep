@@ -1,0 +1,319 @@
+--[[
+	The player's defensive side: `hurt` (the one way anything damages a player), the grab gate and
+	the grab lock, stuns, the HUD warnings, and the Block remote that raises guard and opens the
+	Parry window. See docs/combat.md.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
+local Config = require(Shared.core.Config)
+local Remotes = require(Shared.core.Net.Remotes)
+local CombatState = require(Shared.features.combat.CombatState)
+local Defense = require(Shared.features.combat.Defense)
+local Melee = require(Shared.features.combat.Melee)
+
+local CombatCommon = require(script.Parent.CombatCommon)
+local CombatDebug = require(script.Parent.CombatDebug)
+local CombatHits = require(script.Parent.CombatHits)
+local CombatModifiers = require(script.Parent.CombatModifiers)
+local Types = require(script.Parent.Types)
+
+-- Movement comes back this long after a stun ends, so `isStunned` has certainly turned false by
+-- the time the restore runs.
+local STUN_RESTORE_GRACE = 0.05
+
+local now = CombatCommon.now
+local paused = CombatCommon.paused
+local rootOf = CombatCommon.rootOf
+local isStunned = CombatCommon.isStunned
+local refreshWalkSpeed = CombatCommon.refreshWalkSpeed
+local cancelCharge = CombatCommon.cancelCharge
+local cancelOverDrive = CombatCommon.cancelOverDrive
+local cancelActiveHitboxes = CombatHits.cancelActiveHitboxes
+local hitEnemy = CombatHits.hitEnemy
+local emitDebugLog = CombatDebug.emit
+
+local CombatDefense = {}
+
+local ctx: Types.Context = nil :: any
+local heavyCharges: { [Player]: number } = nil :: any
+local overDriveTokens: { [Player]: number } = nil :: any
+
+function CombatDefense.init(context: Types.Context)
+	ctx = context
+	heavyCharges = context.heavyCharges
+	overDriveTokens = context.overDriveTokens
+end
+
+-- Contragolpe (`UpgradeParryBonus`): unleashes a radial counter-shockwave on Parry!
+local function parryCounter(player: Player, pos: Vector3)
+	local parryBonus = CombatModifiers.upgradeParryBonus(player)
+	if parryBonus > 0 then
+		local counterDmg = (Config.PARRY_COUNTER_BASE_DAMAGE or 24) * (1 + parryBonus)
+		local counterRadius = Config.PARRY_COUNTER_RADIUS or 12
+		for _, enemy in ipairs(ctx.enemies.list()) do
+			if not enemy.dead and Melee.inRadius(pos, enemy.body.Position, counterRadius + enemy.radius) then
+				hitEnemy(player, enemy, counterDmg, pos, "medium")
+				ctx.enemies.stun(enemy, Config.PARRY_STUN_SECONDS * (1 + parryBonus * Config.PARRY_COUNTER_STUN_SCALE))
+			end
+		end
+		Remotes.CombatVfx:FireAllClients("shockwave", pos, counterRadius)
+	end
+end
+
+-- The one way anything hurts a player. Returns `(hitLanded, outcome)` so projectiles pass
+-- through a dashing player ("invulnerable") and reflect back on a perfect "parry".
+function CombatDefense.hurt(
+	player: Player,
+	amount: number,
+	options: {
+		canDodge: boolean?,
+		canBlock: boolean?,
+		canParry: boolean?,
+		heavy: boolean?,
+		origin: Vector3?,
+	}?
+): (boolean, Defense.HitOutcome)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 or player:GetAttribute(Attr.Player.Downed) == true then
+		return false, "invulnerable"
+	end
+
+	local t = now()
+	amount *= CombatModifiers.buffReduction(player, t)
+	local finalDamage, outcome = Defense.resolveHit(amount, {
+		now = t,
+		invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil),
+		blocking = player:GetAttribute(Attr.Player.Blocking) == true,
+		parryUntil = player:GetAttribute(Attr.Player.ParryUntil),
+		defenseBuffUntil = player:GetAttribute(Attr.Player.DefenseBuffUntil),
+		canDodge = if options then options.canDodge else true,
+		canBlock = if options then options.canBlock else true,
+		canParry = if options then options.canParry else true,
+		blockReduction = Config.BLOCK_DAMAGE_REDUCTION,
+		defenseReduction = Config.BUFF_DEFENSE_REDUCTION,
+	})
+
+	if outcome == "invulnerable" then
+		return false, "invulnerable"
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local pos = if root and root:IsA("BasePart") then root.Position else nil
+	if outcome == "parry" then
+		if pos then
+			Remotes.CombatSfx:FireAllClients("playerParry", pos)
+			parryCounter(player, pos)
+			Remotes.CombatVfx:FireClient(player, "parryConfirm", pos)
+		end
+		Remotes.CombatAnim:FireAllClients(player, "parry")
+		emitDebugLog("PARRY", `Parried {math.floor(amount + 0.5)} incoming dmg`, "parry", player)
+		return false, "parry"
+	end
+
+	if outcome == "block" and pos then
+		Remotes.CombatSfx:FireAllClients("playerBlock", pos)
+	end
+
+	local godMode = player:GetAttribute(Attr.Player.DebugGodMode) == true
+	if godMode and finalDamage > 0 then
+		emitDebugLog("GOD", `Negated {math.floor(finalDamage + 0.5)} dmg ({outcome})`, "info", player)
+		finalDamage = 0
+	end
+
+	-- Only heavy enemy attacks (and CC/lethal hits) cancel HeavyCharge; light hits deal damage
+	-- while preserving the player's charge poise (shared/features/combat/CombatState.luau).
+	local lethal = finalDamage > 0 and humanoid.Health - finalDamage <= 0
+	if
+		CombatState.shouldCancelHeavyCharge({
+			heavy = options ~= nil and options.heavy == true,
+			lethal = lethal,
+			outcome = outcome,
+		})
+	then
+		cancelCharge(player)
+	end
+
+	-- Unparried Paso Fantasma ambush interrupts active lunges/startups on the client.
+	if options and options.canDodge == false and options.canBlock == false and options.canParry == true then
+		Remotes.CombatVfx:FireClient(player, "parryOnlyHit", pos or Vector3.zero)
+	end
+
+	if finalDamage > 0 then
+		local onLethalDamage = ctx.onLethalDamage
+		if humanoid.Health - finalDamage <= 0 and onLethalDamage then
+			if onLethalDamage(player) then
+				humanoid.Health = 1
+				return true, outcome
+			end
+		end
+		humanoid:TakeDamage(finalDamage)
+		emitDebugLog("HURT", `Took {math.floor(finalDamage + 0.5)} dmg ({outcome})`, "hurt", player)
+	end
+	return true, outcome
+end
+
+-- Returns whether a grabber may latch onto `player` right now. Respects Dash invulnerability
+-- (`InvulnerableUntil`), existing grabs, and post-escape immunity so Dash cleanly dodges grabs.
+function CombatDefense.canGrab(player: Player): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 then
+		return false
+	end
+	if player:GetAttribute(Attr.Player.Grabbed) == true or player:GetAttribute(Attr.Player.Downed) == true then
+		return false
+	end
+	local t = now()
+	local invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil)
+	if type(invulnerableUntil) == "number" and t < invulnerableUntil then
+		return false
+	end
+	local immuneUntil = player:GetAttribute(Attr.Player.GrabImmuneUntil)
+	if type(immuneUntil) == "number" and t < immuneUntil then
+		return false
+	end
+	return true
+end
+
+-- Signals an incoming grabber windup so the HUD displays the Dash warning for `player`.
+function CombatDefense.warnGrab(player: Player, untilAt: number)
+	local current = player:GetAttribute(Attr.Player.GrabWarningUntil)
+	if type(current) ~= "number" or untilAt > current then
+		player:SetAttribute(Attr.Player.GrabWarningUntil, untilAt)
+	end
+end
+
+-- Signals an unavoidable Paso Fantasma ambush slash for `player`.
+function CombatDefense.warnParry(player: Player, untilAt: number)
+	local current = player:GetAttribute(Attr.Player.ParryWarningUntil)
+	if type(current) ~= "number" or untilAt > current then
+		player:SetAttribute(Attr.Player.ParryWarningUntil, untilAt)
+	end
+end
+
+-- Staggers and stuns `player` (e.g. hit by a Mace enemy's seismic ground slam): cancels active
+-- channels/guard, locks movement and jumping for `duration` seconds, then restores cleanly.
+function CombatDefense.stun(player: Player, duration: number)
+	if duration <= 0 or player:GetAttribute(Attr.Player.Downed) == true then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	local t = now()
+	local untilAt = t + duration
+	local current = player:GetAttribute(Attr.Player.StunnedUntil)
+	if type(current) ~= "number" or untilAt > current then
+		player:SetAttribute(Attr.Player.StunnedUntil, untilAt)
+	end
+	cancelActiveHitboxes(player)
+	cancelCharge(player)
+	cancelOverDrive(player)
+	if player:GetAttribute(Attr.Player.Blocking) == true then
+		player:SetAttribute(Attr.Player.Blocking, false)
+		player:SetAttribute(Attr.Player.ParryUntil, 0)
+	end
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	task.delay(duration + STUN_RESTORE_GRACE, function()
+		if not player.Parent or not humanoid.Parent or humanoid.Health <= 0 then
+			return
+		end
+		if player:GetAttribute(Attr.Player.Downed) == true then
+			humanoid.WalkSpeed = 0
+			humanoid.JumpPower = 0
+			return
+		end
+		if not isStunned(player) and player:GetAttribute(Attr.Player.Grabbed) ~= true then
+			refreshWalkSpeed(player, humanoid)
+			humanoid.JumpPower = Config.JUMP_POWER
+		end
+	end)
+end
+
+-- Locks or restores player movement when grabbed/released by a grabber. Restores speed buff if
+-- active so escaping a grab never strips a running speed pickup.
+function CombatDefense.setGrabbed(player: Player, grabbed: boolean, progress: number?, goal: number?)
+	local t = now()
+	player:SetAttribute(Attr.Player.Grabbed, grabbed)
+	player:SetAttribute(Attr.Player.GrabProgress, progress or 0)
+	player:SetAttribute(Attr.Player.GrabGoal, goal or Config.GRAB_ESCAPE_PRESSES)
+	if grabbed then
+		cancelActiveHitboxes(player)
+		player:SetAttribute(Attr.Player.GrabWarningUntil, 0)
+		player:SetAttribute(Attr.Player.Blocking, false)
+		player:SetAttribute(Attr.Player.ParryUntil, 0)
+		heavyCharges[player] = nil
+		player:SetAttribute(Attr.Player.ChargingHeavy, false)
+		player:SetAttribute(Attr.Player.HeavyChargeStart, 0)
+		overDriveTokens[player] = (overDriveTokens[player] or 0) + 1
+		player:SetAttribute(Attr.Player.OverDriveCharging, false)
+		player:SetAttribute(Attr.Player.OverDriveChargeStart, 0)
+	else
+		player:SetAttribute(Attr.Player.GrabImmuneUntil, t + Config.GRAB_IMMUNITY_SECONDS)
+	end
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if grabbed then
+		humanoid.WalkSpeed = 0
+		humanoid.JumpPower = 0
+	else
+		refreshWalkSpeed(player, humanoid)
+		if player:GetAttribute(Attr.Player.Downed) ~= true and not isStunned(player) then
+			humanoid.JumpPower = Config.JUMP_POWER
+		end
+	end
+end
+
+-- Remote "Block": raises or lowers guard. Raising guard opens a short Parry window (`PARRY_WINDOW`);
+-- lowering it starts `BLOCK_COOLDOWN` so players cannot spam guard for permanent Parry.
+function CombatDefense.block(player: Player, active: boolean)
+	local t = now()
+	if not active then
+		if player:GetAttribute(Attr.Player.Blocking) == true then
+			player:SetAttribute(Attr.Player.Blocking, false)
+			player:SetAttribute(Attr.Player.ParryUntil, 0)
+			local blockCd = if player:GetAttribute(Attr.Player.DebugNoCooldowns) == true
+				then 0
+				else Config.BLOCK_COOLDOWN
+			player:SetAttribute(Attr.Player.BlockReadyAt, t + blockCd)
+			refreshWalkSpeed(player)
+		end
+		return
+	end
+
+	-- `standing` is the contract's; `paused()` stays here because the release above must get
+	-- through a pause, and a phase in the contract would refuse both halves (docs/net-contract.md).
+	if
+		paused()
+		or player:GetAttribute(Attr.Player.Grabbed) == true
+		or player:GetAttribute(Attr.Player.Blocking) == true
+		or isStunned(player, t)
+	then
+		return
+	end
+	if not rootOf(player) then
+		return
+	end
+	local readyAt = player:GetAttribute(Attr.Player.BlockReadyAt) or 0
+	if t < readyAt - Config.COOLDOWN_SLACK then
+		return
+	end
+	cancelActiveHitboxes(player)
+	cancelCharge(player)
+	player:SetAttribute(Attr.Player.Blocking, true)
+	player:SetAttribute(Attr.Player.ParryUntil, t + Config.PARRY_WINDOW)
+	refreshWalkSpeed(player)
+end
+
+return CombatDefense

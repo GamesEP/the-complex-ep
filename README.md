@@ -8,40 +8,20 @@ The game design lives in [`plans/gdd/`](plans/gdd/).
 
 ## Current state
 
-**Phase 1 — Vertical Slice (1 Floor, 5 Rooms, Zero-Pause 1-of-3 Upgrades & Boss Oh)** is
-implemented on `develop` and passes the offline checks (`make check`). See
-[`plans/gdd/scope.md`](plans/gdd/scope.md), [`plans/roadmap.md`](plans/roadmap.md), and
-[`docs/combat.md`](docs/combat.md).
+**Phases 1 and 2 of [`plans/roadmap.md`](plans/roadmap.md) are implemented on `develop`; Phase 3
+has not started.** A run is 5 floors of 5 randomized rooms across 5 arena layouts, against all 6
+enemy archetypes and the bosses Oh, My, Gon and the two-phase OhMyGon. Everyone starts with the
+same sword and builds up to 3 of the 9 abilities through zero-pause 1-of-3 upgrades. Parties of
+1–4 form in an isolated Hub, travel to a private Run server, and revive each other when downed.
+All 20 `.ogg` files in `assets/` are uploaded (`src/shared/core/Assets/AssetIds.json`).
 
-- **Player kit (Pillar 1 — equal start, build during the run)**: everyone starts identical with the
-  base sword, isometric camera, movement/jump, 3-hit combo with soft lock-on, tracked wall-safe
-  lunges, progressive enemy hitstun, a 0.8 s charged heavy attack, dash with i-frames, and
-  hold-to-block with parry (melee stun + projectile reflection).
-- **1-of-3 Zero-Pause Upgrades (`UpgradePool` / `UpgradeService` / `UpgradeChoice`)**: players
-  choose 1 of 3 cards on run start and on every room clear without pausing (using **`Q` / `E` /
-  `F`** on PC, click/tap, or gamepad) — building up to 3 active abilities (leveling up Lv.1–Lv.3 or
-  replacing full slots) from the 9-ability pool (**Torbellino**, **Rugido**, **Coraza**,
-  **Estocada**, **Vórtice**, **Corte Final**, **Santuario**, **Barrera**, **Repulsión**), stat
-  upgrades (`+HP`, `+Daño`, `+Velocidad`, `-Recarga`), and movement passives (**Doble Salto** and
-  **Doble Dash**).
-- **1-Floor Run Loop & Boss Oh (`RunFlow` / `RunService` / `RunResult`)**: 4 difficulty tiers
-  (**Fácil**, **Normal**, **Difícil**, **Zona Muerta**), 5 authored rooms ending with **Boss Oh**
-  in Room 5, manual North Blast Door room transitions, per-room/wave arena color themes, and
-  `RunResult` (Victory / Defeat) with instant Retry.
-- **Enemies**: four rigged `.rbxmx` archetypes (`Brain`, `Tactics`, `SpatialGrid`) — **Centinela**
-  (sword *Paso Fantasma*, dual-blade spin, throwing axe + floor pickup, mace stun slam), **Cazador**
-  (rifle/plasma charged rail-beam, 4-line diverging shotgun fan, non-parriable minigun tracers,
-  backstep evade leap, recoil animations), **Detonante** (oval friendly-fire blast), **Coloso**
-  (grab + bull rush), and **Boss Oh** (cone smash, seismic leap, 360° plasma nova, hitstun-immune).
-- **World, feedback & infrastructure**: `ComplexArena.rbxmx` with solid cover pillars/bunkers and
-  anti-climb hulls, 30% enemy drops, Hazard Arc React/Charm HUD, procedural player & enemy
-  animations, contract-enforced remotes (`Contract.luau`), `Environment`, `Flags`, `LogSink`, and
-  offline Lune test suites.
-
-**Not done yet:** only `bgm-complex.ogg` is uploaded to Roblox (`AssetIds.json`); SFX cues use
-Studio fallbacks until `make sync-assets` is run with Open Cloud credentials. Phase 2 (remaining 2
-enemy types, 5 floors, My/Gon/OhMyGon, Hub/Parties/Co-op Revive) and Phase 3 (permanent
-progression/DataStore) follow in [`plans/roadmap.md`](plans/roadmap.md).
+Not done yet: several Phase 2 rows are implemented but not yet verified in Studio (`[~]` in the
+roadmap), including the multi-client co-op QA pass (`HS-32`) and a physical gamepad check
+(`VS-09`); Phase 3 (permanent progression and DataStore saves, settings, hardening and release
+readiness) has not begun. The roadmap is the authoritative list; the design is in
+[`plans/gdd/`](plans/gdd/scope.md), and how each subsystem is built is in [`docs/`](docs/README.md).
+Structural clean-up that is not a feature is tracked in
+[`plans/structure-hardening.md`](plans/structure-hardening.md).
 
 ## Stack & toolchain
 
@@ -51,12 +31,12 @@ progression/DataStore) follow in [`plans/roadmap.md`](plans/roadmap.md).
 | **Wally** | Dependencies pinned in `wally.toml` / `wally.lock`; `Packages/` is generated. |
 | **Rokit** | The whole toolchain pinned in `rokit.toml`, so CI and every machine agree. |
 | **Lune** | Runs the offline test suites and generates `.rbxmx` 3D model assets (`@lune/roblox`). |
-| **luau-lsp** | Autocomplete, type-checking, and the `make globals` gate. |
+| **luau-lsp** | Autocomplete, type-checking, and the `make globals` and `make types` gates. |
 | **StyLua** | One house format, configured in `stylua.toml`. |
 | **React** (`react-roblox`) | Every screen, backed by the UI kit (`Mount`, `DesignScale`, `ScreenMetrics`, hooks, theme). |
 | **Charm** | Atoms behind the client stores React reads — testable offline with no DataModel. |
 | **SignalPlus** | Signals, for events that have no current value to store. |
-| **GitHub Actions** | Build + test on every PR; publish to Roblox on push to `staging`/`main`. |
+| **GitHub Actions** | Build + test on every PR and every push to `develop`, `staging` and `main`; publish to Roblox on push to `staging`/`main`. |
 | **Studio MCP** | Lets agents inspect Studio, run Luau, and capture screenshots. |
 
 Plus two operational safeguards built in from day one:
@@ -83,7 +63,7 @@ disk sync into Studio live.
 Before pushing, run:
 
 ```bash
-make check      # offline tests, undefined-globals gate, and a full Rojo build
+make check      # offline tests, style, models, globals gate, type ratchet, and a full Rojo build
 ```
 
 Run `make` on its own to list every target. On Windows, `.\make.ps1 <target>` exposes the same
@@ -95,10 +75,10 @@ targets — see [`CONTRIBUTING.md`](CONTRIBUTING.md#windows).
 src/shared/     replicated to both realms: Config, Net contract, Assets, pure game rules
 src/server/     Bootstrap + core/ + one folder per feature
 src/client/     Bootstrap + core/ + ui/ (React UI kit) + one folder per feature
-assets/         audio (.ogg), images, and .rbxmx 3D models mounted via default.project.json
+assets/         audio (.ogg) and .rbxmx 3D models mounted via default.project.json
 plans/gdd/      game design document (what The Complex is)
 docs/           subsystem architecture docs (how it is built)
-scripts/        offline test runner, sandbox, asset sync, logs, and Studio MCP helpers
+scripts/        test runner, sandbox, type ratchet, model generators, asset sync, logs, Studio MCP helpers
 ```
 
 Code is organized **realm first, then feature**: a file's path tells you which side of the network

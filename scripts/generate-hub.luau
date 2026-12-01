@@ -2,8 +2,11 @@
 --[[
 	Generates the tracked 3D Hub model `assets/models/ComplexHub.rbxmx` using Lune (`@lune/roblox`).
 
-	Run whenever the Hub geometry changes:
-		lune run scripts/generate-hub.luau
+	Run `make models` whenever the Hub geometry changes, or this generator alone:
+		lune run scripts/generate-hub.luau [--out <dir>]
+
+	Generator-owned: an edit made in Studio is overwritten by the next `make models`, and
+	`make models-check` fails while the tracked file differs from this output. See assets/README.md.
 
 	Visual theme: industrial staging bay ("El Complejo — Vestíbulo de Despliegue") designed for the
 	fixed isometric camera (`CAMERA_YAW = 45`, `CAMERA_PITCH = 50`):
@@ -14,8 +17,9 @@
 	    the isometric camera stays completely unobstructed while avatars cannot leave the bay.
 ]]
 
-local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+
+local ModelOutput = require("./lib/model-output")
 
 local Instance = roblox.Instance
 local CFrame = roblox.CFrame
@@ -23,7 +27,7 @@ local Vector3 = roblox.Vector3
 local Color3 = roblox.Color3
 local Enum = roblox.Enum
 
-local OUT_DIR = "assets/models"
+local OUT_DIR = ModelOutput.outDir()
 local ROOM = 80
 local HALF = ROOM / 2 -- 40
 local WALL_T = 3
@@ -336,12 +340,4 @@ local function buildComplexHub(): any
 	return model
 end
 
-if not fs.isDir(OUT_DIR) then
-	fs.writeDir(OUT_DIR)
-end
-
-local hubModel = buildComplexHub()
-local xml = roblox.serializeModel({ hubModel }, true)
-local outPath = `{OUT_DIR}/ComplexHub.rbxmx`
-fs.writeFile(outPath, xml)
-print(`wrote {outPath} ({#xml} bytes)`)
+ModelOutput.write(OUT_DIR, "ComplexHub.rbxmx", buildComplexHub())

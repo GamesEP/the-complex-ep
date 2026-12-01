@@ -4,6 +4,7 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
@@ -12,7 +13,15 @@ local ui = require(Client.ui.theme.Widgets)
 
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
 
-local WORLD_ATTRS = { "Room", "RoomCount", "RoomName", "RunState", "Difficulty", "DoorOpen", "DebugSandbox" }
+local WORLD_ATTRS = {
+	Attr.World.Room,
+	Attr.World.RoomCount,
+	Attr.World.RoomName,
+	Attr.World.RunState,
+	Attr.World.Difficulty,
+	Attr.World.DoorOpen,
+	Attr.World.DebugSandbox,
+}
 
 local function RunTab(props: { world: Instance })
 	local world = hooks.useAttributes(props.world, WORLD_ATTRS)
@@ -70,7 +79,10 @@ local function RunTab(props: { world: Instance })
 		RoomsHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Saltar a Sala", order = 2 }),
 		RoomsRow = React.createElement(DevPrimitives.WrapRow, { order = 3 }, roomButtons),
 
-		FlowHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Control de Sala y Oleadas", order = 4 }),
+		FlowHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ text = "Control de Sala y Oleadas", order = 4 }
+		),
 		FlowRow = React.createElement(DevPrimitives.WrapRow, { order = 5 }, {
 			ClearRoom = React.createElement(DevPrimitives.ChipButton, {
 				text = "Limpiar Sala",

@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local ReviveVisuals = {}
@@ -148,13 +149,13 @@ local function step()
 	local clock = os.clock()
 
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player:GetAttribute("Downed") == true then
+		if player:GetAttribute(Attr.Player.Downed) == true then
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
 				seen[player] = true
 				local rig = rigs[player] or createRig(player)
-				local progAttr = player:GetAttribute("ReviveProgress")
+				local progAttr = player:GetAttribute(Attr.Player.ReviveProgress)
 				local progress = if type(progAttr) == "number" then math.clamp(progAttr, 0, 1) else 0
 				local channeling = progress > 0.005
 

@@ -4,8 +4,8 @@ Status: agreed
 
 ## El corte jugable más pequeño
 
-Estado: programado, ampliado más allá de lo planeado y con las pruebas automáticas en verde
-(`make check`); falta jugarlo y ajustarlo en Studio. Cómo está hecho:
+Estado: completado. Se programó, se amplió más allá de lo planeado y se jugó y ajustó en Studio
+durante la fase 1 del [roadmap](../roadmap.md) (`VS-04`, `VS-08`). Cómo está hecho:
 [docs/combat.md](../../docs/combat.md).
 
 Solo combate. Sirve para responder una pregunta antes de construir nada alrededor: **¿pelear en
@@ -35,7 +35,10 @@ Lo que se añadió después, durante el desarrollo del corte:
   las mejoras de 1 de 3 de la run: duran segundos y no se eligen.
 - **Presentación:** la arena industrial, modelos con animaciones, sonidos, música y tonemapping.
 - **3 clases de prueba** (Tanque, Daño y Apoyo) elegidas en una pantalla al empezar, cada una con
-  sus estadísticas, arma, 3 habilidades y pasiva (ver Clases en [systems.md](systems.md)).
+  sus estadísticas, arma, 3 habilidades y pasiva. Se retiraron en `VS-01` para cumplir el pilar 1
+  (todos empiezan iguales): sus habilidades pasaron al pool de mejoras de 1 de 3 y la pantalla de
+  elección quedó como pantalla de inicio de run (ver Inicio de run y Dificultad en
+  [systems.md](systems.md)).
 
 Sigue fuera de este corte: hub, grupos, plantas, mejoras de 1 de 3, jefes, moneda, Robux y
 guardado.
@@ -68,10 +71,13 @@ Lo que se publica:
 
 ## Hitos
 
+El estado de cada tarea está en el [roadmap](../roadmap.md): `[x]` hecho y verificado, `[~]` hecho
+pero sin verificar todavía en Studio, `[ ]` sin hacer.
+
 | | |
 |---|---|
 | Corte jugable | Un jugador limpia una sala contra 2-3 tipos de enemigo en PC, móvil y mando. *(Completado)* |
-| Una planta | 5 salas seguidas en orden fijo con elección de 1 de 3 sin pausa y el jefe Oh en la sala 5 (`RunFlow`, `RunService`, `UpgradePool`, `UpgradeService`, `UpgradeChoice`, `RunResult`). *(Implementado y verificado en `make check` + Studio; pendiente playtest manual en móvil/mando y subida de SFX a Open Cloud)* |
-| Run en solitario | 5 plantas × 5 salas aleatorias, 5 arenas `.rbxmx`, los 6 arquetipos de enemigo y los 4 jefes (Oh, My, Gon y OhMyGon de 2 fases). *(Implementado y verificado en `make check`; pendiente balance de ritmo 15–20 min en Studio `HS-21`)* |
-| Grupos | Hub aislado (`ComplexHub`), lista en vivo, grupos abiertos/privados (1–4), servidor privado con `ReserveServer` + fallback local en Studio, Abatido y revivir aliado de 5 s con escalado cooperativo. *(Implementado y verificado en `make check`; pendiente QA multi-cliente en Studio)* |
-| v1 | Progresión permanente, guardado y productos de Robux. |
+| Una planta | 5 salas seguidas en orden fijo con elección de 1 de 3 sin pausa y el jefe Oh en la sala 5 (`RunFlow`, `RunDirector`, `UpgradePool`, `UpgradeService`, `UpgradeChoice`, `RunResult`). *(Hecho en la fase 1 del roadmap y verificado en Studio con teclado y ratón y con móvil emulado, con todo el audio subido (`VS-07`); falta la prueba con un mando físico, `VS-09`)* |
+| Run en solitario | 5 plantas × 5 salas aleatorias, 5 arenas `.rbxmx`, los 6 arquetipos de enemigo y los 4 jefes (Oh, My, Gon y OhMyGon de 2 fases). La planta 1 es de calentamiento y no tiene jefe, así que Oh pasa a la sala 5 de la planta 2. *(Completado, con el ritmo y el balance revisados en Studio en `HS-21`)* |
+| Grupos | Hub aislado (`ComplexHub`), lista en vivo, grupos abiertos/privados (1–4), servidor privado con `ReserveServer` + fallback local en Studio, Abatido y revivir aliado de 5 s con escalado cooperativo. *(Implementado y con `make check` en verde; falta la prueba con varios clientes en Studio: las filas `[~]` de `HS-22` a `HS-30` y el pase final `HS-32`)* |
+| v1 | Progresión permanente, guardado y productos de Robux. *(Sin empezar: es la fase 3 del roadmap, `RP-01`–`RP-24`, que de momento deja fuera los productos de Robux)* |

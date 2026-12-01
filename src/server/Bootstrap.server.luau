@@ -21,24 +21,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Environment = require(Shared.core.Environment)
-local CombatAnim = require(Shared.features.combat.CombatAnim)
-local CombatAudio = require(Shared.features.combat.CombatAudio)
-local Defense = require(Shared.features.combat.Defense)
-local Drops = require(Shared.features.drops.Drops)
+local SelfTests = require(Shared.core.SelfTests)
 local Melee = require(Shared.features.combat.Melee)
-local Brain = require(Shared.features.enemies.Brain)
-local Classes = require(Shared.features.classes.Classes)
-local DebugCommands = require(Shared.features.debug.DebugCommands)
-local Difficulty = require(Shared.features.enemies.Difficulty)
-local EnemyAnim = require(Shared.features.enemies.EnemyAnim)
-local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
-local FloorGenerator = require(Shared.features.run.FloorGenerator)
-local PartyRules = require(Shared.features.party.PartyRules)
-local ReviveRules = require(Shared.features.revive.ReviveRules)
-local RunFlow = require(Shared.features.run.RunFlow)
-local Tactics = require(Shared.features.enemies.Tactics)
-local Tonemapper = require(Shared.features.tonemapping.Tonemapper)
-local UpgradePool = require(Shared.features.upgrades.UpgradePool)
 local Waves = require(Shared.features.enemies.Waves)
 
 local Server = script.Parent
@@ -54,7 +38,7 @@ local HubService = require(Server.features.hub.HubService)
 local LogSink = require(Server.features.telemetry.LogSink)
 local PartyService = require(Server.features.party.PartyService)
 local ReviveService = require(Server.features.revive.ReviveService)
-local RunDirector = require(Server.features.run.RunService)
+local RunDirector = require(Server.features.run.RunDirector)
 local RunTeleport = require(Server.features.hub.RunTeleport)
 local UpgradeService = require(Server.features.upgrades.UpgradeService)
 local WaveDirector = require(Server.features.enemies.WaveDirector)
@@ -67,27 +51,10 @@ LogSink.start()
 
 -- Pure self tests, on the way up, in Studio only. They cost microseconds and they run at the
 -- moment somebody is about to find out they broke something. The same assertions run offline
--- under `make test`, which is where they are cheap enough to run on every save.
+-- under `make test`, which is where they are cheap enough to run on every save. Discovered by
+-- walking, by the offline runner's rules, so the two lists cannot drift apart.
 if RunService:IsStudio() then
-	CombatAnim.selfTest()
-	CombatAudio.selfTest()
-	Defense.selfTest()
-	Drops.selfTest()
-	Melee.selfTest()
-	Brain.selfTest()
-	Classes.selfTest()
-	DebugCommands.selfTest()
-	Difficulty.selfTest()
-	EnemyAnim.selfTest()
-	EnemySpecs.selfTest()
-	FloorGenerator.selfTest()
-	PartyRules.selfTest()
-	ReviveRules.selfTest()
-	RunFlow.selfTest()
-	Tactics.selfTest()
-	Tonemapper.selfTest()
-	UpgradePool.selfTest()
-	Waves.selfTest()
+	SelfTests.run(Shared)
 end
 
 -- Anything the project file sets on Lighting is worth re-asserting here if the game depends on
@@ -133,11 +100,10 @@ UpgradeService.start({
 -- only through CombatService.hurt, so the dash's invulnerability and Co-op Downed cover every source.
 CombatService.start({
 	enemies = EnemyService,
-	world = world,
 	isPaused = RunDirector.isPaused,
 	onLethalDamage = ReviveService.onLethalDamage,
 })
-CombatService.startSupportTick()
+CombatService.startCombatTick()
 ReviveService.start({
 	world = world,
 	isInRun = RunDirector.isInRun,
@@ -160,6 +126,7 @@ EnemyService.start({
 	warnParry = CombatService.warnParry,
 	stun = CombatService.stun,
 	isPaused = RunDirector.isPaused,
+	inArc = Melee.inArc,
 })
 WaveDirector.start({
 	world = world,
@@ -209,12 +176,13 @@ FlagService.start({
 
 DebugService.start({
 	world = world,
-	runService = RunDirector,
+	runDirector = RunDirector,
 	waveDirector = WaveDirector,
 	enemyService = EnemyService,
 	combatService = CombatService,
 	upgradeService = UpgradeService,
 	dropService = DropService,
+	spawnPoint = Waves.spawnPoint,
 	isAdmin = isAdmin,
 	record = LogSink.record,
 })
@@ -222,19 +190,20 @@ DebugService.start({
 -- Every client->server remote, through the contract. The Dispatcher refuses a remote with no
 -- contract entry, so this list cannot quietly grow an unmetered channel.
 --
--- `init` is where the cross-cutting checks get their answers from. A game with rounds and
--- roles passes its round service here; this one has neither, so the checks the contract can
--- ask for are simply never satisfied by any entry.
+-- `phases` answers the contract's `phase` field, one predicate per name in `Contract.PHASES`,
+-- each from the feature that owns the answer. `init` errors when this set and the contract's
+-- disagree.
 Dispatcher.init({
-	Round = {
-		getRole = function(): string?
-			return nil
+	phases = {
+		hub = HubService.isHub,
+		run = function(): boolean
+			return not HubService.isHub()
 		end,
-		isPlaying = function(): boolean
-			return true
+		fighting = function(): boolean
+			return not RunDirector.isPaused()
 		end,
-		inRound = function(): boolean
-			return true
+		standing = function(player: Player): boolean
+			return not ReviveService.isDowned(player)
 		end,
 	},
 	isAdmin = isAdmin,

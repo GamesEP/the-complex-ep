@@ -172,16 +172,28 @@ function UpgradeStore.selfTest()
 	local fullWithSpin = { "spin", "stinger", "overdrive" }
 
 	assert(not UpgradeStore.needsSlotReplacement(cardNew, emptySlots), "newAbility into empty slots does not replace")
-	assert(not UpgradeStore.needsSlotReplacement(cardNew, partialSlots), "newAbility into partial slots does not replace")
-	assert(UpgradeStore.needsSlotReplacement(cardNew, fullSlots), "queued newAbility into 3/3 full slots requires replacement")
-	assert(not UpgradeStore.needsSlotReplacement(cardNew, fullWithSpin), "queued newAbility already owned upgrades instead of replacing")
+	assert(
+		not UpgradeStore.needsSlotReplacement(cardNew, partialSlots),
+		"newAbility into partial slots does not replace"
+	)
+	assert(
+		UpgradeStore.needsSlotReplacement(cardNew, fullSlots),
+		"queued newAbility into 3/3 full slots requires replacement"
+	)
+	assert(
+		not UpgradeStore.needsSlotReplacement(cardNew, fullWithSpin),
+		"queued newAbility already owned upgrades instead of replacing"
+	)
 	assert(UpgradeStore.needsSlotReplacement(cardReplace, fullSlots), "replaceAbility requires choosing a slot")
 	assert(not UpgradeStore.needsSlotReplacement(cardUpgrade, fullSlots), "upgradeAbility never opens replace picker")
 	assert(not UpgradeStore.needsSlotReplacement(cardStat, fullSlots), "stat card never opens replace picker")
 	assert(not UpgradeStore.needsSlotReplacement(cardPassive, fullSlots), "passive card never opens replace picker")
 
 	assert(UpgradeStore.categoryLabel(cardNew, false) == "HABILIDAD", "newAbility label")
-	assert(UpgradeStore.categoryLabel(cardNew, true) == "REEMPLAZAR", "queued newAbility into full slots shows REEMPLAZAR")
+	assert(
+		UpgradeStore.categoryLabel(cardNew, true) == "REEMPLAZAR",
+		"queued newAbility into full slots shows REEMPLAZAR"
+	)
 	assert(UpgradeStore.categoryLabel(cardReplace) == "REEMPLAZAR", "replaceAbility label")
 	assert(UpgradeStore.categoryLabel(cardUpgrade) == "SUBIR NIVEL", "upgradeAbility label")
 	assert(UpgradeStore.categoryLabel(cardStat) == "ESTADÍSTICA", "stat label")

@@ -89,7 +89,8 @@ function EnemyAnim.walkPose(phase: number, speedFactor: number, weapon: string?,
 		local fast = math.sin(phase * 1.45)
 		local fastBounce = math.abs(math.cos(phase * 1.45))
 		return {
-			torso = CFrame.new(0, fastBounce * 0.16 * s + idleBreath, 0) * CFrame.Angles(-0.26 * s, fast * 0.14 * s, -fast * 0.07 * s),
+			torso = CFrame.new(0, fastBounce * 0.16 * s + idleBreath, 0)
+				* CFrame.Angles(-0.26 * s, fast * 0.14 * s, -fast * 0.07 * s),
 			head = CFrame.Angles(0.22 * s, -fast * 0.1 * s, 0),
 			leftLeg = CFrame.Angles(fast * 0.78 * s, 0, 0),
 			rightLeg = CFrame.Angles(-fast * 0.78 * s, 0, 0),
@@ -101,7 +102,8 @@ function EnemyAnim.walkPose(phase: number, speedFactor: number, weapon: string?,
 		local stomp = math.sin(phase * 0.75)
 		local thud = math.abs(math.cos(phase * 0.75))
 		return {
-			torso = CFrame.new(0, thud * 0.16 * s + idleBreath, 0) * CFrame.Angles(-0.14 * s, stomp * 0.16 * s, -stomp * 0.08 * s),
+			torso = CFrame.new(0, thud * 0.16 * s + idleBreath, 0)
+				* CFrame.Angles(-0.14 * s, stomp * 0.16 * s, -stomp * 0.08 * s),
 			head = CFrame.Angles(0.1 * s, -stomp * 0.12 * s, 0),
 			leftLeg = CFrame.Angles(stomp * 0.48 * s, 0, 0),
 			rightLeg = CFrame.Angles(-stomp * 0.48 * s, 0, 0),
@@ -135,7 +137,8 @@ function EnemyAnim.walkPose(phase: number, speedFactor: number, weapon: string?,
 		local fast = math.sin(phase * 1.3)
 		local zip = math.abs(math.cos(phase * 1.3))
 		return {
-			torso = CFrame.new(0, zip * 0.14 * s + idleBreath - 0.06, 0) * CFrame.Angles(-0.22 * s, fast * 0.16 * s, -fast * 0.08 * s),
+			torso = CFrame.new(0, zip * 0.14 * s + idleBreath - 0.06, 0)
+				* CFrame.Angles(-0.22 * s, fast * 0.16 * s, -fast * 0.08 * s),
 			head = CFrame.Angles(0.18 * s, -fast * 0.12 * s, 0),
 			leftLeg = CFrame.Angles(fast * 0.72 * s, 0, 0),
 			rightLeg = CFrame.Angles(-fast * 0.72 * s, 0, 0),
@@ -383,12 +386,15 @@ function EnemyAnim.firePose(progress: number, weapon: string?): LimbPose
 		elseif weapon == "minigun" then 0.8
 		else 1.1
 	return {
-		torso = CFrame.new(0, -0.05 * kick * power, 0.28 * kick * power) * CFrame.Angles(0.28 * kick * power, -0.18 * kick * power, 0),
+		torso = CFrame.new(0, -0.05 * kick * power, 0.28 * kick * power)
+			* CFrame.Angles(0.28 * kick * power, -0.18 * kick * power, 0),
 		head = CFrame.Angles(-0.2 * kick * power, 0.16 * kick * power, 0),
 		leftLeg = CFrame.Angles(0.24 * kick * power, 0, -0.08 * kick),
 		rightLeg = CFrame.Angles(-0.3 * kick * power, 0, 0.08 * kick),
-		leftArm = CFrame.new(0, 0.04 * kick * power, 0.1 * kick * power) * CFrame.Angles(0.46 * kick * power, 0.14 * kick, -0.04 * kick),
-		rightArm = CFrame.new(0, 0.06 * kick * power, 0.14 * kick * power) * CFrame.Angles(0.62 * kick * power, -0.12 * kick, 0.1 * kick),
+		leftArm = CFrame.new(0, 0.04 * kick * power, 0.1 * kick * power)
+			* CFrame.Angles(0.46 * kick * power, 0.14 * kick, -0.04 * kick),
+		rightArm = CFrame.new(0, 0.06 * kick * power, 0.14 * kick * power)
+			* CFrame.Angles(0.62 * kick * power, -0.12 * kick, 0.1 * kick),
 	}
 end
 
@@ -693,11 +699,13 @@ end
 function EnemyAnim.hitstunPose(progress: number, hitSeed: number?): LimbPose
 	local u = clamp01(progress)
 	local snap = if u < 0.22 then easeOutCubic(u / 0.22) else 1 - easeInOutQuad((u - 0.22) / 0.78) * 0.72
-	local dir = if ((hitSeed or 1) % 2 == 1) then 1 else -1
+	local dir = if (hitSeed or 1) % 2 == 1 then 1 else -1
 	local shiver = math.sin(u * math.pi * 6) * 0.06 * (1 - u)
 	return {
-		torso = CFrame.new(0, -0.14 * snap, 0.26 * snap) * CFrame.Angles(0.36 * snap, dir * 0.34 * snap + shiver, dir * 0.12 * snap),
-		head = CFrame.new(0, -0.10 * snap, 0.18 * snap) * CFrame.Angles(0.32 * snap, -dir * 0.28 * snap, -dir * 0.14 * snap),
+		torso = CFrame.new(0, -0.14 * snap, 0.26 * snap)
+			* CFrame.Angles(0.36 * snap, dir * 0.34 * snap + shiver, dir * 0.12 * snap),
+		head = CFrame.new(0, -0.10 * snap, 0.18 * snap)
+			* CFrame.Angles(0.32 * snap, -dir * 0.28 * snap, -dir * 0.14 * snap),
 		leftLeg = CFrame.Angles(0.26 * snap, 0, -0.14 * snap),
 		rightLeg = CFrame.Angles(-0.32 * snap, 0, 0.14 * snap),
 		leftArm = CFrame.Angles(0.45 * snap, 0.55 * snap, -0.58 * snap),
@@ -865,31 +873,58 @@ function EnemyAnim.selfTest()
 	local spA = EnemyAnim.spinPose(0)
 	local spB = EnemyAnim.spinPose(0.1)
 	assert(spA.root ~= nil and spB.root ~= nil and spA.root ~= spB.root, "dual spin rotates whole body via root")
-	assert(spA.leftLeg == spB.leftLeg and spA.rightLeg == spB.rightLeg, "dual spin keeps legs braced instead of spinning in place")
-	assert(spA.leftArm == spB.leftArm and spA.rightArm == spB.rightArm, "dual spin holds blades wide instead of helicoptering arms")
+	assert(
+		spA.leftLeg == spB.leftLeg and spA.rightLeg == spB.rightLeg,
+		"dual spin keeps legs braced instead of spinning in place"
+	)
+	assert(
+		spA.leftArm == spB.leftArm and spA.rightArm == spB.rightArm,
+		"dual spin holds blades wide instead of helicoptering arms"
+	)
 	local ps = EnemyAnim.phantomStepPose()
 	assert(ps.torso.Position.Y < -0.2 and ps.rightArm ~= CFrame.identity, "phantom step leans forward in dash pose")
 	local slm = EnemyAnim.slamWindupPose(0.9, 1.0)
-	assert(slm.torso.Position.Y > 0.1 and slm.rightArm ~= CFrame.identity and slm.leftArm ~= CFrame.identity, "mace slam windup hoists arms high overhead")
+	assert(
+		slm.torso.Position.Y > 0.1 and slm.rightArm ~= CFrame.identity and slm.leftArm ~= CFrame.identity,
+		"mace slam windup hoists arms high overhead"
+	)
 	local bm = EnemyAnim.beamChargePose(1.2, 0.9)
 	assert(bm.leftLeg ~= CFrame.identity and bm.torso.Position.Z > 0.05, "beam charge braces torso and legs")
 	local ev = EnemyAnim.evadeJumpPose(0.5)
-	assert(ev.leftLeg ~= CFrame.identity and ev.torso ~= CFrame.identity, "evade jump tucks legs and leans back mid-air")
+	assert(
+		ev.leftLeg ~= CFrame.identity and ev.torso ~= CFrame.identity,
+		"evade jump tucks legs and leans back mid-air"
+	)
 	local rKick = EnemyAnim.firePose(0.2, "shotgun")
-	assert(rKick.rightArm ~= CFrame.identity and rKick.torso.Position.Z > 0.2, "ranged fire kicks weapon and torso back strongly")
+	assert(
+		rKick.rightArm ~= CFrame.identity and rKick.torso.Position.Z > 0.2,
+		"ranged fire kicks weapon and torso back strongly"
+	)
 	local axeWind = EnemyAnim.axeThrowWindupPose(1, 0.5)
 	local axeRet = EnemyAnim.axeRetrievePose(1.2)
-	assert(axeWind.rightArm ~= CFrame.identity and axeRet.leftLeg ~= axeRet.rightLeg, "axe throw windup and unarmed retrieve poses work")
+	assert(
+		axeWind.rightArm ~= CFrame.identity and axeRet.leftLeg ~= axeRet.rightLeg,
+		"axe throw windup and unarmed retrieve poses work"
+	)
 	local fPose = EnemyAnim.fusePose(1.5, 0.8)
-	assert(fPose.leftArm ~= CFrame.identity and fPose.rightArm ~= CFrame.identity, "exploder fuse raises arms while trembling")
+	assert(
+		fPose.leftArm ~= CFrame.identity and fPose.rightArm ~= CFrame.identity,
+		"exploder fuse raises arms while trembling"
+	)
 	local gWind = EnemyAnim.grabWindupPose(1)
 	local gLunge = EnemyAnim.grabLungePose()
 	local gHoldA = EnemyAnim.grabHoldPose(0)
 	local gHoldB = EnemyAnim.grabHoldPose(0.2)
-	assert(gWind.leftArm ~= gLunge.leftArm and gLunge.torso.Position.Z < -0.1, "grabber lunge leans forward reaching out")
+	assert(
+		gWind.leftArm ~= gLunge.leftArm and gLunge.torso.Position.Z < -0.1,
+		"grabber lunge leans forward reaching out"
+	)
 	local rWind = EnemyAnim.rushWindupPose(1, 0)
 	assert(rWind.torso.Position.Y < -0.3, "rush windup drops low")
-	assert(rWind.torso ~= gWind.torso and rWind.leftArm ~= gWind.leftArm, "rush windup reads differently from the grab windup")
+	assert(
+		rWind.torso ~= gWind.torso and rWind.leftArm ~= gWind.leftArm,
+		"rush windup reads differently from the grab windup"
+	)
 	assert(EnemyAnim.rushPose(0).torso.Position.Z < -0.1, "the rush leans into the charge")
 	assert(EnemyAnim.rushPose(0).leftLeg ~= EnemyAnim.rushPose(0.07).leftLeg, "the rush legs keep striding")
 	assert(gHoldA.leftArm ~= gHoldB.leftArm, "grabber hold pulses squeezing arms continuously")
@@ -898,13 +933,19 @@ function EnemyAnim.selfTest()
 	assert(stA.head ~= stB.head and stA.torso.Position.Y < -0.1, "stun pose hunches and sways dazedly")
 	assert(EnemyAnim.bossConeWindupPose(1, 0).rightArm ~= CFrame.identity, "boss cone windup hoists maul")
 	assert(EnemyAnim.bossLeapWindupPose(1, 0).torso.Position.Y < -0.5, "boss leap windup crouches low")
-	assert(EnemyAnim.bossLeapAirPose(0.2).rightArm ~= EnemyAnim.bossLeapAirPose(0.95).rightArm, "boss leap air transitions to slam")
+	assert(
+		EnemyAnim.bossLeapAirPose(0.2).rightArm ~= EnemyAnim.bossLeapAirPose(0.95).rightArm,
+		"boss leap air transitions to slam"
+	)
 	assert(EnemyAnim.bossNovaWindupPose(1, 0).leftArm ~= CFrame.identity, "boss nova spreads arms wide")
 	assert(EnemyAnim.areaWindupPose(1, 0.2).torso.Position.Y < -0.1, "area mortar windup braces low")
 	assert(EnemyAnim.contactWindupPose(1, 0.2).leftArm ~= CFrame.identity, "contact surge windup flares Tesla arms")
 	local caA = EnemyAnim.contactActivePose(0, 0)
 	local caB = EnemyAnim.contactActivePose(1.0, 0.2)
-	assert(caA.leftLeg ~= caB.leftLeg and caA.torso.Position.Z < -0.05, "contact active surge strides forward aggressively")
+	assert(
+		caA.leftLeg ~= caB.leftLeg and caA.torso.Position.Z < -0.05,
+		"contact active surge strides forward aggressively"
+	)
 	assert(EnemyAnim.bossMyDashWindupPose(1, 0).torso.Position.Y < -0.4, "boss My dash windup crouches low")
 	assert(EnemyAnim.bossMyDashPose().torso.Position.Z < -0.2, "boss My dash leans aggressively forward")
 	assert(EnemyAnim.bossMySweepPose(0.2).rightArm ~= CFrame.identity, "boss My sweep extends beam emitters")
@@ -913,7 +954,10 @@ function EnemyAnim.selfTest()
 
 	local hs1 = EnemyAnim.hitstunPose(0.2, 1)
 	local hs2 = EnemyAnim.hitstunPose(0.2, 2)
-	assert(hs1.torso.Position.Z > 0.1 and hs1.torso ~= hs2.torso, "hitstun reels enemy backward and alternates twist per hit")
+	assert(
+		hs1.torso.Position.Z > 0.1 and hs1.torso ~= hs2.torso,
+		"hitstun reels enemy backward and alternates twist per hit"
+	)
 
 	for _, name in ipairs(GROUPS) do
 		assert((walkA :: any)[name] ~= nil, `walk pose must include {name}`)

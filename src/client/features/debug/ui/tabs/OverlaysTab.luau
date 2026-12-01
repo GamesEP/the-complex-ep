@@ -222,7 +222,10 @@ local function OverlaysTab(props: OverlaysTabProps)
 		ToneHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Tonemapping Preset", order = 7 }),
 		ToneRow = React.createElement(DevPrimitives.WrapRow, { order = 8 }, toneButtons),
 
-		FlagsHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Feature Flags (LocalPlayer)", order = 9 }),
+		FlagsHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ text = "Feature Flags (LocalPlayer)", order = 9 }
+		),
 		FlagsText = React.createElement(ui.Title, {
 			text = flagSummary,
 			font = ui.MONO_FONT,

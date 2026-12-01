@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Remotes = require(Shared.core.Net.Remotes)
 
 local CombatInput = require(script.Parent.CombatInput)
@@ -25,7 +26,8 @@ local player = Players.LocalPlayer
 
 -- One fling at a time: a newer one replaces the older instead of two velocities fighting.
 local token = 0
-local active: { velocity: LinearVelocity, attachment: Attachment, root: BasePart, direction: Vector3, speed: number }? = nil
+local active: { velocity: LinearVelocity, attachment: Attachment, root: BasePart, direction: Vector3, speed: number }? =
+	nil
 
 local function clear(hardStop: boolean?)
 	if active then
@@ -63,7 +65,7 @@ local function fling(direction: Vector3, speed: number, upSpeed: number, seconds
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not humanoid or humanoid.Health <= 0 or player:GetAttribute("Downed") == true or not root then
+	if not humanoid or humanoid.Health <= 0 or player:GetAttribute(Attr.Player.Downed) == true or not root then
 		return
 	end
 	-- The server sent a unit vector, but this is the boundary where a bad value would turn into a
@@ -120,15 +122,19 @@ function Knockback.start()
 		local root = active.root
 		local safeDt = math.min(dt, 1 / 30)
 		local checkDist = math.clamp(active.speed * safeDt * 1.15, 1.2, 2.6)
-		if not root.Parent or player:GetAttribute("Downed") == true or hitsWallAhead(root, active.direction, checkDist) then
+		if
+			not root.Parent
+			or player:GetAttribute(Attr.Player.Downed) == true
+			or hitsWallAhead(root, active.direction, checkDist)
+		then
 			token += 1
 			clear(true)
 			CombatInput.endKnockback()
 		end
 	end)
 	-- Entering Co-op Downed immediately cancels any active knockback velocity.
-	player:GetAttributeChangedSignal("Downed"):Connect(function()
-		if player:GetAttribute("Downed") == true then
+	player:GetAttributeChangedSignal(Attr.Player.Downed):Connect(function()
+		if player:GetAttribute(Attr.Player.Downed) == true then
 			token += 1
 			clear(true)
 			CombatInput.endKnockback()

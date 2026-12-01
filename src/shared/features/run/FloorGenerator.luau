@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Pure 5-Floor randomized room generator and active-enemy cap enforcer (plans/gdd/content.md,
-	plans/gdd/technical.md, plans/roadmap.md HS-12).
+	Pure 5-Floor randomized room generator (plans/gdd/content.md, plans/gdd/technical.md,
+	plans/roadmap.md HS-12).
 
 	Floor 1 draws 5 warm-up combat rooms (no boss). Floors 2..5 draw Rooms 1..4 randomly from each
 	floor's authored pool with zero back-to-back duplicate encounter IDs (and preferring distinct
@@ -29,75 +29,6 @@ local function cloneWaves(waves: { { [string]: number } }): { { [string]: number
 	local out = {}
 	for _, w in ipairs(waves) do
 		table.insert(out, table.clone(w))
-	end
-	return out
-end
-
--- Trims non-boss enemy counts proportionally so no single wave ever spawns more than `maxActive`
--- simultaneous hostiles (`Config.MAX_ACTIVE_ENEMIES = 25`), even under Zona Muerta difficulty.
-function FloorGenerator.capWave(wave: { [string]: number }, maxActive: number?): { [string]: number }
-	local cap = math.max(maxActive or Config.MAX_ACTIVE_ENEMIES or 25, 1)
-	local out = table.clone(wave)
-	local bossCount = 0
-	local normalKinds: { string } = {}
-	local normalTotal = 0
-
-	for kind, count in pairs(out) do
-		local c = math.max(math.floor(count), 0)
-		out[kind] = c
-		local spec = Config.ENEMY_KINDS[kind]
-		if spec and spec.isBoss == true then
-			bossCount += c
-		elseif c > 0 then
-			table.insert(normalKinds, kind)
-			normalTotal += c
-		end
-	end
-
-	local budget = math.max(cap - bossCount, 0)
-	if normalTotal <= budget or #normalKinds == 0 then
-		return out
-	end
-
-	table.sort(normalKinds)
-	local scale = budget / normalTotal
-	local assigned = 0
-	for _, kind in ipairs(normalKinds) do
-		local trimmed = math.max(1, math.floor(out[kind] * scale))
-		out[kind] = trimmed
-		assigned += trimmed
-	end
-
-	-- If rounding pushed slightly over budget, decrement the largest non-boss buckets until <= budget.
-	while assigned > budget do
-		local maxKind: string? = nil
-		local maxVal = 0
-		for _, kind in ipairs(normalKinds) do
-			if out[kind] > maxVal then
-				maxVal = out[kind]
-				maxKind = kind
-			end
-		end
-		if not maxKind or maxVal <= 0 then
-			break
-		end
-		out[maxKind] -= 1
-		assigned -= 1
-	end
-
-	return out
-end
-
--- Multiplies every non-boss count by `mult` (rounded to nearest, never below what it was for a
--- kind that was present), leaving bosses alone. The room tables stay readable as "which kinds,
--- in what proportion", and Config.WAVE_SIZE_MULT sets how much of a horde that becomes.
-function FloorGenerator.scaleHorde(wave: { [string]: number }, mult: number): { [string]: number }
-	local out = table.clone(wave)
-	for kind, count in pairs(out) do
-		local spec = Config.ENEMY_KINDS[kind]
-		if not (spec and spec.isBoss == true) and count > 0 then
-			out[kind] = math.max(math.floor(count * mult + 0.5), math.floor(count))
-		end
 	end
 	return out
 end
@@ -192,12 +123,6 @@ end
 --=============================================================================
 
 function FloorGenerator.selfTest()
-	-- Hordes: fodder grows, bosses never multiply, and a present kind never rounds away.
-	local horde = FloorGenerator.scaleHorde({ melee = 3, ranged = 2, exploder = 1, bossOh = 1 }, 1.5)
-	assert(horde.melee == 5 and horde.ranged == 3 and horde.exploder == 2, "scaleHorde grows each kind by the multiplier")
-	assert(horde.bossOh == 1, "scaleHorde never multiplies a boss")
-	assert(FloorGenerator.scaleHorde({ melee = 1 }, 0.4).melee == 1, "scaleHorde never shrinks a kind below its count")
-
 	local seed = 0.27
 	local function detRng(): number
 		seed = (seed * 13.7 + 0.41) % 1
@@ -229,18 +154,11 @@ function FloorGenerator.selfTest()
 				assert(rooms[r].id ~= rooms[r - 1].id, `Floor {f} has no back-to-back duplicate rooms`)
 			end
 		end
-		assert(rooms[5].isBossRoom and rooms[5].bossKind == expectedBosses[f], `Floor {f} Room 5 locks boss {expectedBosses[f]}`)
+		assert(
+			rooms[5].isBossRoom and rooms[5].bossKind == expectedBosses[f],
+			`Floor {f} Room 5 locks boss {expectedBosses[f]}`
+		)
 	end
-
-	-- Active enemy cap: Zona Muerta oversized wave is capped cleanly at <= Config.MAX_ACTIVE_ENEMIES (25).
-	local hugeWave = { melee = 12, ranged = 10, exploder = 8, area = 6, contact = 6, grabber = 4 }
-	local capped = FloorGenerator.capWave(hugeWave, 25)
-	local total = 0
-	for _, n in pairs(capped) do
-		total += n
-	end
-	assert(total <= 25 and total >= 20, `capWave trims oversized wave to <= 25 (got {total})`)
-	assert(capped.melee >= 1 and capped.grabber >= 1, "capWave keeps every enemy type represented")
 end
 
 return FloorGenerator

@@ -120,7 +120,8 @@ def main():
         "-- re-run the exporter against the .blend instead. Each bone key is { qx, qy, qz, qw [, px, py, pz] },",
         "-- the bone's own delta in Roblox mesh axes about its head (see docs/combat.md, Gothic skinned rigs).",
         "",
-        "return {",
+        "-- stylua: ignore",
+        "local data: { fps: number, bones: { string }, clips: { [string]: { frames: number, keys: { { [string]: any } } } } } = {",
         "\tfps = 30,",
         "\tbones = { " + ", ".join(f'"{n}"' for n in bone_names) + " },",
         "\tclips = {",
@@ -144,7 +145,7 @@ def main():
             lines.append(f"\t\t\t\t{{ f = {f - f0}, " + ", ".join(parts) + " },")
         lines.append("\t\t\t},")
         lines.append("\t\t},")
-    lines += ["\t},", "}", ""]
+    lines += ["\t},", "}", "", "return data", ""]
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines))

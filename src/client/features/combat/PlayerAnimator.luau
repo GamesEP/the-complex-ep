@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local CombatAnim = require(Shared.features.combat.CombatAnim)
@@ -154,7 +155,10 @@ local function attachCharacter(player: Player, character: Model)
 		humanoid.StateChanged:Connect(function(oldState, newState)
 			if isAirState(newState) then
 				rig.airborne = true
-			elseif rig.airborne and (newState == Enum.HumanoidStateType.Landed or newState == Enum.HumanoidStateType.Running) then
+			elseif
+				rig.airborne
+				and (newState == Enum.HumanoidStateType.Landed or newState == Enum.HumanoidStateType.Running)
+			then
 				rig.airborne = false
 				trigger(rig, "land")
 			elseif not isAirState(oldState) and not isAirState(newState) then
@@ -216,7 +220,7 @@ local function onStepped(_time: number, step: number)
 			continue
 		end
 
-		if player:GetAttribute("Downed") == true then
+		if player:GetAttribute(Attr.Player.Downed) == true then
 			rig.action = nil
 			rig.step = nil
 			rig.airborne = false
@@ -246,27 +250,25 @@ local function onStepped(_time: number, step: number)
 		-- Layer 1.5: seismic stagger/stun, continuous sword guard, Over Drive power-channeling, or
 		-- coiled power-charge stance while holding Attack for the heavy attack.
 		local serverNow = workspace:GetServerTimeNow()
-		local classAttr = player:GetAttribute("Class")
-		local classId = if type(classAttr) == "string" and classAttr ~= "" then classAttr else nil
-		local stunnedUntil = player:GetAttribute("StunnedUntil")
+		local stunnedUntil = player:GetAttribute(Attr.Player.StunnedUntil)
 		if type(stunnedUntil) == "number" and serverNow < stunnedUntil then
 			applyPose(rig, CombatAnim.staggerPose(now))
-		elseif player:GetAttribute("Blocking") == true then
-			applyPose(rig, CombatAnim.blockPose(classId))
-		elseif player:GetAttribute("OverDriveCharging") == true then
+		elseif player:GetAttribute(Attr.Player.Blocking) == true then
+			applyPose(rig, CombatAnim.blockPose())
+		elseif player:GetAttribute(Attr.Player.OverDriveCharging) == true then
 			local progress = Melee.chargeProgress(
-				player:GetAttribute("OverDriveChargeStart"),
+				player:GetAttribute(Attr.Player.OverDriveChargeStart),
 				serverNow,
 				Config.OVERDRIVE_CHARGE_SECONDS
 			)
 			applyPose(rig, CombatAnim.overdriveChargePose(progress))
-		elseif player:GetAttribute("ChargingHeavy") == true then
-			local heavyMultAttr = player:GetAttribute("UpgradeHeavyChargeMult")
+		elseif player:GetAttribute(Attr.Player.ChargingHeavy) == true then
+			local heavyMultAttr = player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult)
 			local heavyMult = if type(heavyMultAttr) == "number" and heavyMultAttr > 0
 				then math.max(heavyMultAttr, Config.MIN_HEAVY_CHARGE_MULT or 0.45)
 				else 1
 			local progress = Melee.chargeProgress(
-				player:GetAttribute("HeavyChargeStart"),
+				player:GetAttribute(Attr.Player.HeavyChargeStart),
 				serverNow,
 				Config.HEAVY_CHARGE_SECONDS * heavyMult
 			)
@@ -275,7 +277,7 @@ local function onStepped(_time: number, step: number)
 
 		-- Layer 2: one-shot combat or landing action.
 		if rig.action then
-			local pose = CombatAnim.evaluate(rig.action, rig.step, now - rig.startedAt, classId)
+			local pose = CombatAnim.evaluate(rig.action, rig.step, now - rig.startedAt)
 			if pose.active then
 				applyPose(rig, pose)
 			else
@@ -340,7 +342,7 @@ function PlayerAnimator.start()
 			typeof(source) ~= "Instance"
 			or not source:IsA("Player")
 			or type(action) ~= "string"
-			or source:GetAttribute("Downed") == true
+			or source:GetAttribute(Attr.Player.Downed) == true
 		then
 			return
 		end

@@ -1,5 +1,5 @@
 --[[
-	Executes the waves of the current room handed to it by `RunService`: spawns each wave in
+	Executes the waves of the current room handed to it by `RunDirector`: spawns each wave in
 	order, waits until `EnemyService.count() == 0`, then invokes `onRoomCleared`.
 
 	Publishes `Wave`, `WaveCount`, `EnemiesLeft`, and `RoomState` ("waiting" | "fighting" |
@@ -10,9 +10,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
-local Difficulty = require(Shared.features.enemies.Difficulty)
-local FloorGenerator = require(Shared.features.run.FloorGenerator)
+local DifficultyScaling = require(Shared.features.enemies.DifficultyScaling)
+local Arena = require(Shared.core.Arena)
 local Waves = require(Shared.features.enemies.Waves)
 
 local EnemyService = require(script.Parent.EnemyService)
@@ -37,7 +38,13 @@ local function livingPlayerPositions(): { Vector3 }
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 and player:GetAttribute("Downed") ~= true then
+		if
+			root
+			and root:IsA("BasePart")
+			and humanoid
+			and humanoid.Health > 0
+			and player:GetAttribute(Attr.Player.Downed) ~= true
+		then
 			table.insert(positions, Vector3.new(root.Position.X, 0, root.Position.Z))
 		end
 	end
@@ -49,11 +56,11 @@ local function spawnWave(waveSpec: { [string]: number }, index: number)
 	-- Read current live player count right as each wave spawns so mid-run abandonment (`HS-03`)
 	-- automatically rescales subsequent waves and bosses while staying capped at MAX_ACTIVE_ENEMIES.
 	local partySize = math.clamp(#Players:GetPlayers(), 1, Config.PARTY_MAX_PLAYERS)
-	local horde = FloorGenerator.scaleHorde(waveSpec, Config.WAVE_SIZE_MULT)
+	local horde = Waves.scaleHorde(waveSpec, Config.WAVE_SIZE_MULT)
 	local budget = math.max(Config.MAX_ACTIVE_ENEMIES - EnemyService.count(), 1)
-	local scaled = FloorGenerator.capWave(Difficulty.scaleWave(horde, diffId, partySize), budget)
+	local scaled = Waves.capWave(DifficultyScaling.scaleWave(horde, diffId, partySize), budget)
 	local kinds = Waves.expand(scaled)
-	local obstacles = Config.getArenaObstacles(world and world:GetAttribute("ArenaModel"))
+	local obstacles = Config.getArenaObstacles(world and world:GetAttribute(Attr.World.ArenaModel))
 	local avoidPositions = livingPlayerPositions()
 
 	local regularCount = 0
@@ -87,7 +94,7 @@ local function spawnWave(waveSpec: { [string]: number }, index: number)
 			slotIdx += 1
 			rawPos = farSlots[slotIdx]
 		end
-		local safePos = Waves.avoidObstacles(rawPos, 3.5, obstacles)
+		local safePos = Arena.avoidObstacles(rawPos, 3.5, obstacles)
 		EnemyService.spawn(kind, safePos, diffId, partySize)
 	end
 end
@@ -95,8 +102,8 @@ end
 function WaveDirector.stop()
 	generation += 1
 	if world then
-		world:SetAttribute("RoomState", "waiting")
-		world:SetAttribute("EnemiesLeft", 0)
+		world:SetAttribute(Attr.World.RoomState, "waiting")
+		world:SetAttribute(Attr.World.EnemiesLeft, 0)
 	end
 end
 
@@ -107,13 +114,13 @@ end
 function WaveDirector.setSandbox(enabled: boolean)
 	sandboxMode = enabled == true
 	if world then
-		world:SetAttribute("DebugSandbox", sandboxMode)
+		world:SetAttribute(Attr.World.DebugSandbox, sandboxMode)
 	end
 	if sandboxMode then
 		generation += 1
 		if world then
-			world:SetAttribute("RoomState", "fighting")
-			world:SetAttribute("EnemiesLeft", EnemyService.count())
+			world:SetAttribute(Attr.World.RoomState, "fighting")
+			world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
 		end
 	end
 end
@@ -123,10 +130,10 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 	local mine = generation
 
 	if sandboxMode then
-		world:SetAttribute("WaveCount", #waves)
-		world:SetAttribute("Wave", 1)
-		world:SetAttribute("RoomState", "fighting")
-		world:SetAttribute("EnemiesLeft", EnemyService.count())
+		world:SetAttribute(Attr.World.WaveCount, #waves)
+		world:SetAttribute(Attr.World.Wave, 1)
+		world:SetAttribute(Attr.World.RoomState, "fighting")
+		world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
 		return
 	end
 
@@ -135,22 +142,22 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 			return generation == mine
 		end
 
-		world:SetAttribute("WaveCount", #waves)
+		world:SetAttribute(Attr.World.WaveCount, #waves)
 		for index, waveSpec in ipairs(waves) do
 			if not current() then
 				return
 			end
-			world:SetAttribute("RoomState", "fighting")
-			world:SetAttribute("Wave", index)
+			world:SetAttribute(Attr.World.RoomState, "fighting")
+			world:SetAttribute(Attr.World.Wave, index)
 			spawnWave(waveSpec, index)
-			world:SetAttribute("EnemiesLeft", EnemyService.count())
+			world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
 			-- A wave with another behind it hands over once only its stragglers are left; the last
 			-- wave has to be cleared for the door to open.
 			local handOver = if index < #waves then Config.WAVE_CHAIN_REMAINING else 0
 			repeat
 				task.wait(POLL_SECONDS)
 				if current() then
-					world:SetAttribute("EnemiesLeft", EnemyService.count())
+					world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
 				end
 			until not current() or EnemyService.count() <= handOver
 			if index < #waves and current() then
@@ -161,8 +168,8 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 		if not current() then
 			return
 		end
-		world:SetAttribute("RoomState", "cleared")
-		world:SetAttribute("EnemiesLeft", 0)
+		world:SetAttribute(Attr.World.RoomState, "cleared")
+		world:SetAttribute(Attr.World.EnemiesLeft, 0)
 		onRoomCleared()
 	end)
 end
@@ -173,11 +180,11 @@ function WaveDirector.start(dependencies: {
 })
 	world = dependencies.world
 	getDifficulty = dependencies.getDifficulty
-	world:SetAttribute("Wave", 1)
-	world:SetAttribute("WaveCount", 1)
-	world:SetAttribute("EnemiesLeft", 0)
-	world:SetAttribute("RoomState", "waiting")
-	world:SetAttribute("DebugSandbox", false)
+	world:SetAttribute(Attr.World.Wave, 1)
+	world:SetAttribute(Attr.World.WaveCount, 1)
+	world:SetAttribute(Attr.World.EnemiesLeft, 0)
+	world:SetAttribute(Attr.World.RoomState, "waiting")
+	world:SetAttribute(Attr.World.DebugSandbox, false)
 end
 
 return WaveDirector

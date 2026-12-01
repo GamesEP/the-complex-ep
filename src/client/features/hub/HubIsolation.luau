@@ -10,6 +10,9 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 
 local HubIsolation = {}
 
@@ -18,7 +21,7 @@ local world: Instance = nil :: any
 local connections: { [Player]: { RBXScriptConnection } } = {}
 
 local function isHubMode(): boolean
-	return world ~= nil and world:GetAttribute("ServerMode") == "hub"
+	return world ~= nil and world:GetAttribute(Attr.World.ServerMode) == "hub"
 end
 
 local function applyDescendantHidden(inst: Instance, hidden: boolean)
@@ -27,24 +30,31 @@ local function applyDescendantHidden(inst: Instance, hidden: boolean)
 	elseif inst:IsA("Decal") or inst:IsA("Texture") then
 		-- Preserve original transparency via attribute on first hide.
 		if hidden then
-			if inst:GetAttribute("_HubOrigTrans") == nil then
-				inst:SetAttribute("_HubOrigTrans", inst.Transparency)
+			if inst:GetAttribute(Attr.HubIsolation.OrigTrans) == nil then
+				inst:SetAttribute(Attr.HubIsolation.OrigTrans, inst.Transparency)
 			end
 			inst.Transparency = 1
 		else
-			local orig = inst:GetAttribute("_HubOrigTrans")
+			local orig = inst:GetAttribute(Attr.HubIsolation.OrigTrans)
 			if type(orig) == "number" then
 				inst.Transparency = orig
 			end
 		end
-	elseif inst:IsA("BillboardGui") or inst:IsA("SurfaceGui") or inst:IsA("ParticleEmitter") or inst:IsA("PointLight") or inst:IsA("Beam") or inst:IsA("Trail") then
+	elseif
+		inst:IsA("BillboardGui")
+		or inst:IsA("SurfaceGui")
+		or inst:IsA("ParticleEmitter")
+		or inst:IsA("PointLight")
+		or inst:IsA("Beam")
+		or inst:IsA("Trail")
+	then
 		if hidden then
-			if inst:GetAttribute("_HubOrigEnabled") == nil then
-				inst:SetAttribute("_HubOrigEnabled", (inst :: any).Enabled)
+			if inst:GetAttribute(Attr.HubIsolation.OrigEnabled) == nil then
+				inst:SetAttribute(Attr.HubIsolation.OrigEnabled, (inst :: any).Enabled)
 			end
 			(inst :: any).Enabled = false
 		else
-			local orig = inst:GetAttribute("_HubOrigEnabled")
+			local orig = inst:GetAttribute(Attr.HubIsolation.OrigEnabled)
 			if type(orig) == "boolean" then
 				(inst :: any).Enabled = orig
 			end
@@ -91,9 +101,12 @@ local function watchPlayer(player: Player)
 	end
 	local list: { RBXScriptConnection } = {}
 	connections[player] = list
-	table.insert(list, player.CharacterAdded:Connect(function(character: Model)
-		watchCharacter(player, character)
-	end))
+	table.insert(
+		list,
+		player.CharacterAdded:Connect(function(character: Model)
+			watchCharacter(player, character)
+		end)
+	)
 	if player.Character then
 		watchCharacter(player, player.Character)
 	end
@@ -101,7 +114,7 @@ end
 
 function HubIsolation.start()
 	world = workspace:WaitForChild("World")
-	world:GetAttributeChangedSignal("ServerMode"):Connect(refreshAll)
+	world:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refreshAll)
 
 	Players.PlayerAdded:Connect(watchPlayer)
 	Players.PlayerRemoving:Connect(function(player: Player)

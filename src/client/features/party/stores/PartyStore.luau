@@ -129,7 +129,10 @@ function PartyStore.selfTest()
 		fromName = "Alpha",
 		expiresAt = 110 + Config.PARTY_INVITE_SECONDS,
 	})
-	assert(#PartyStore.invites() == 1 and PartyStore.invites()[1].expiresAt == 110 + Config.PARTY_INVITE_SECONDS, "deduplicates by partyId")
+	assert(
+		#PartyStore.invites() == 1 and PartyStore.invites()[1].expiresAt == 110 + Config.PARTY_INVITE_SECONDS,
+		"deduplicates by partyId"
+	)
 
 	PartyStore.addInvite({
 		partyId = "party_2",

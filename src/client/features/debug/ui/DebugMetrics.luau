@@ -12,6 +12,7 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
@@ -44,32 +45,56 @@ local function DebugMetrics(props: { world: Instance, player: Player })
 		local player = props.player
 
 		local enemiesFolder = world:FindFirstChild("Enemies")
-		local enemyCount = if enemiesFolder then #enemiesFolder:GetChildren() else (world:GetAttribute("EnemiesLeft") or 0)
+		local enemyCount = if enemiesFolder
+			then #enemiesFolder:GetChildren()
+			else (world:GetAttribute(Attr.World.EnemiesLeft) or 0)
 		local dropsFolder = world:FindFirstChild("Drops")
 		local dropCount = if dropsFolder then #dropsFolder:GetChildren() else 0
 
-		setPerfText(string.format("FPS %3d · %4.1f ms · Enem %d/%d · Drops %d", math.floor(fps + 0.5), ms, enemyCount, Config.DEBUG_MAX_SPAWN_COUNT, dropCount))
+		setPerfText(
+			string.format(
+				"FPS %3d · %4.1f ms · Enem %d/%d · Drops %d",
+				math.floor(fps + 0.5),
+				ms,
+				enemyCount,
+				Config.DEBUG_MAX_SPAWN_COUNT,
+				dropCount
+			)
+		)
 
-		local floor = world:GetAttribute("Floor") or 1
-		local room = world:GetAttribute("Room") or 1
-		local roomCount = world:GetAttribute("RoomCount") or 5
-		local wave = world:GetAttribute("Wave") or 1
-		local runState = tostring(world:GetAttribute("RunState") or "?")
-		local diff = tostring(world:GetAttribute("Difficulty") or "normal")
-		setWorldText(string.format("F%d R%d/%d W%d · %s · %s", floor, room, roomCount, wave, runState:upper(), diff:upper()))
+		local floor = world:GetAttribute(Attr.World.Floor) or 1
+		local room = world:GetAttribute(Attr.World.Room) or 1
+		local roomCount = world:GetAttribute(Attr.World.RoomCount) or 5
+		local wave = world:GetAttribute(Attr.World.Wave) or 1
+		local runState = tostring(world:GetAttribute(Attr.World.RunState) or "?")
+		local diff = tostring(world:GetAttribute(Attr.World.Difficulty) or "normal")
+		setWorldText(
+			string.format("F%d R%d/%d W%d · %s · %s", floor, room, roomCount, wave, runState:upper(), diff:upper())
+		)
 
-		local hp = math.floor(player:GetAttribute("Health") or 0)
-		local maxHp = math.floor(player:GetAttribute("MaxHealth") or Config.PLAYER_MAX_HEALTH)
-		local upgDmg = (player:GetAttribute("UpgradeDamageMult") or 1) * (player:GetAttribute("DebugDamageMult") or 1)
-		local upgSpd = player:GetAttribute("UpgradeSpeedMult") or 1
-		local upgCdr = player:GetAttribute("UpgradeCooldownMult") or 1
-		local dashCharges = player:GetAttribute("DashCharges") or 1
-		setPlayerText(string.format("HP %d/%d · Dmg %.2fx · Spd %.2fx · CDR %.2fx · Dash %d", hp, maxHp, upgDmg, upgSpd, upgCdr, dashCharges))
+		local hp = math.floor(player:GetAttribute(Attr.Player.Health) or 0)
+		local maxHp = math.floor(player:GetAttribute(Attr.Player.MaxHealth) or Config.PLAYER_MAX_HEALTH)
+		local upgDmg = (player:GetAttribute(Attr.Player.UpgradeDamageMult) or 1)
+			* (player:GetAttribute(Attr.Player.DebugDamageMult) or 1)
+		local upgSpd = player:GetAttribute(Attr.Player.UpgradeSpeedMult) or 1
+		local upgCdr = player:GetAttribute(Attr.Player.UpgradeCooldownMult) or 1
+		local dashCharges = player:GetAttribute(Attr.Player.DashCharges) or 1
+		setPlayerText(
+			string.format(
+				"HP %d/%d · Dmg %.2fx · Spd %.2fx · CDR %.2fx · Dash %d",
+				hp,
+				maxHp,
+				upgDmg,
+				upgSpd,
+				upgCdr,
+				dashCharges
+			)
+		)
 
 		local t = workspace:GetServerTimeNow()
 		local char = player.Character
-		local invulnUntil = if char then char:GetAttribute("InvulnerableUntil") else nil
-		local parryUntil = player:GetAttribute("ParryUntil")
+		local invulnUntil = if char then char:GetAttribute(Attr.Character.InvulnerableUntil) else nil
+		local parryUntil = player:GetAttribute(Attr.Player.ParryUntil)
 		local tags = {}
 		if type(invulnUntil) == "number" and t < invulnUntil then
 			table.insert(tags, "IFRAMES")
@@ -77,19 +102,19 @@ local function DebugMetrics(props: { world: Instance, player: Player })
 		if type(parryUntil) == "number" and t < parryUntil then
 			table.insert(tags, "PARRY")
 		end
-		if player:GetAttribute("Blocking") == true then
+		if player:GetAttribute(Attr.Player.Blocking) == true then
 			table.insert(tags, "BLOCK")
 		end
-		if player:GetAttribute("DebugGodMode") == true then
+		if player:GetAttribute(Attr.Player.DebugGodMode) == true then
 			table.insert(tags, "GOD")
 		end
-		if player:GetAttribute("DebugNoCooldowns") == true then
+		if player:GetAttribute(Attr.Player.DebugNoCooldowns) == true then
 			table.insert(tags, "NOCD")
 		end
-		if world:GetAttribute("DebugSandbox") == true then
+		if world:GetAttribute(Attr.World.DebugSandbox) == true then
 			table.insert(tags, "SANDBOX")
 		end
-		local aiMode = world:GetAttribute("DebugAiMode")
+		local aiMode = world:GetAttribute(Attr.World.DebugAiMode)
 		if aiMode and aiMode ~= "normal" then
 			table.insert(tags, `AI:{tostring(aiMode):upper()}`)
 		end

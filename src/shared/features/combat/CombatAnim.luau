@@ -281,7 +281,8 @@ local function evaluateHeavyAttack(u: number): { [string]: CFrame }
 	if u < windupEnd then
 		local p = easeInOutQuad(u / windupEnd)
 		return {
-			Root = CFrame.new(0, lerpNumber(-0.12, 0.16, p), 0) * CFrame.Angles(lerpNumber(0.05, 0.34, p), lerpNumber(-0.3, -0.55, p), 0),
+			Root = CFrame.new(0, lerpNumber(-0.12, 0.16, p), 0)
+				* CFrame.Angles(lerpNumber(0.05, 0.34, p), lerpNumber(-0.3, -0.55, p), 0),
 			Waist = CFrame.Angles(lerpNumber(0.12, 0.36, p), lerpNumber(-0.45, -0.75, p), 0),
 			Neck = CFrame.Angles(-0.18, 0.55, 0),
 			RightShoulder = CFrame.Angles(lerpNumber(2.15, 2.75, p), -0.35, lerpNumber(0.45, 0.72, p)),
@@ -292,12 +293,21 @@ local function evaluateHeavyAttack(u: number): { [string]: CFrame }
 	elseif u < impactEnd then
 		local p = easeOutCubic((u - windupEnd) / (impactEnd - windupEnd))
 		return {
-			Root = CFrame.new(0, lerpNumber(0.16, -0.42, p), 0) * CFrame.Angles(lerpNumber(0.34, -0.42, p), lerpNumber(-0.55, 0.65, p), 0),
+			Root = CFrame.new(0, lerpNumber(0.16, -0.42, p), 0)
+				* CFrame.Angles(lerpNumber(0.34, -0.42, p), lerpNumber(-0.55, 0.65, p), 0),
 			Waist = CFrame.Angles(lerpNumber(0.36, -0.52, p), lerpNumber(-0.75, 0.95, p), lerpNumber(0, -0.18, p)),
 			Neck = CFrame.Angles(lerpNumber(-0.18, 0.38, p), lerpNumber(0.55, -0.65, p), 0),
-			RightShoulder = CFrame.Angles(lerpNumber(2.75, 0.28, p), lerpNumber(-0.35, 1.05, p), lerpNumber(0.72, -0.65, p)),
+			RightShoulder = CFrame.Angles(
+				lerpNumber(2.75, 0.28, p),
+				lerpNumber(-0.35, 1.05, p),
+				lerpNumber(0.72, -0.65, p)
+			),
 			RightElbow = CFrame.Angles(lerpNumber(0.65, 0.22, p), 0, 0),
-			LeftShoulder = CFrame.Angles(lerpNumber(2.25, -0.65, p), lerpNumber(0.25, -0.45, p), lerpNumber(-0.45, -0.75, p)),
+			LeftShoulder = CFrame.Angles(
+				lerpNumber(2.25, -0.65, p),
+				lerpNumber(0.25, -0.45, p),
+				lerpNumber(-0.45, -0.75, p)
+			),
 			LeftElbow = CFrame.Angles(0.45, 0, 0),
 			RightHip = CFrame.Angles(0.45 * p, 0, 0),
 			RightKnee = CFrame.Angles(-0.75 * p, 0, 0),
@@ -307,12 +317,25 @@ local function evaluateHeavyAttack(u: number): { [string]: CFrame }
 	end
 	local rec = easeInOutQuad((u - impactEnd) / (1 - impactEnd))
 	return {
-		Root = CFrame.new(0, lerpNumber(-0.42, -0.10, rec), 0) * CFrame.Angles(lerpNumber(-0.42, -0.10, rec), lerpNumber(0.65, 0.18, rec), 0),
-		Waist = CFrame.Angles(lerpNumber(-0.52, -0.14, rec), lerpNumber(0.95, 0.26, rec), lerpNumber(-0.18, -0.04, rec)),
+		Root = CFrame.new(0, lerpNumber(-0.42, -0.10, rec), 0)
+			* CFrame.Angles(lerpNumber(-0.42, -0.10, rec), lerpNumber(0.65, 0.18, rec), 0),
+		Waist = CFrame.Angles(
+			lerpNumber(-0.52, -0.14, rec),
+			lerpNumber(0.95, 0.26, rec),
+			lerpNumber(-0.18, -0.04, rec)
+		),
 		Neck = CFrame.Angles(lerpNumber(0.38, 0.10, rec), lerpNumber(-0.65, -0.18, rec), 0),
-		RightShoulder = CFrame.Angles(lerpNumber(0.28, 0.68, rec), lerpNumber(1.05, 0.25, rec), lerpNumber(-0.65, 0.10, rec)),
+		RightShoulder = CFrame.Angles(
+			lerpNumber(0.28, 0.68, rec),
+			lerpNumber(1.05, 0.25, rec),
+			lerpNumber(-0.65, 0.10, rec)
+		),
 		RightElbow = CFrame.Angles(lerpNumber(0.22, 0.45, rec), 0, 0),
-		LeftShoulder = CFrame.Angles(lerpNumber(-0.65, -0.12, rec), lerpNumber(-0.45, -0.10, rec), lerpNumber(-0.75, -0.25, rec)),
+		LeftShoulder = CFrame.Angles(
+			lerpNumber(-0.65, -0.12, rec),
+			lerpNumber(-0.45, -0.10, rec),
+			lerpNumber(-0.75, -0.25, rec)
+		),
 		LeftElbow = CFrame.Angles(0.45, 0, 0),
 		RightHip = CFrame.Angles(lerpNumber(0.45, 0.12, rec), 0, 0),
 		RightKnee = CFrame.Angles(lerpNumber(-0.75, -0.22, rec), 0, 0),
@@ -350,10 +373,15 @@ local function evaluateOverDriveWave(step: number, u: number): { [string]: CFram
 		local s = threePhaseSwing(u, 0.20, 0.56)
 		local p = (s + 1) * 0.5
 		return {
-			Root = CFrame.new(0, lerpNumber(0.14, -0.34, p), 0) * CFrame.Angles(lerpNumber(0.24, -0.36, p), lerpNumber(-0.42, 0.52, p), 0),
+			Root = CFrame.new(0, lerpNumber(0.14, -0.34, p), 0)
+				* CFrame.Angles(lerpNumber(0.24, -0.36, p), lerpNumber(-0.42, 0.52, p), 0),
 			Waist = CFrame.Angles(lerpNumber(0.28, -0.46, p), lerpNumber(-0.55, 0.85, p), 0),
 			Neck = CFrame.Angles(lerpNumber(-0.18, 0.32, p), lerpNumber(0.45, -0.55, p), 0),
-			RightShoulder = CFrame.Angles(lerpNumber(2.55, 0.32, p), lerpNumber(-0.25, 0.85, p), lerpNumber(0.55, -0.55, p)),
+			RightShoulder = CFrame.Angles(
+				lerpNumber(2.55, 0.32, p),
+				lerpNumber(-0.25, 0.85, p),
+				lerpNumber(0.55, -0.55, p)
+			),
 			RightElbow = CFrame.Angles(0.28, 0, 0),
 			LeftShoulder = CFrame.Angles(lerpNumber(2.15, -0.45, p), lerpNumber(0.2, -0.35, p), -0.45),
 			LeftElbow = CFrame.Angles(0.45, 0, 0),
@@ -368,62 +396,14 @@ local function evaluateOverDriveWave(step: number, u: number): { [string]: CFram
 		Root = CFrame.new(0, -0.18, 0) * CFrame.Angles(-0.16, waistYaw * 0.3, 0),
 		Waist = CFrame.Angles(-0.22, waistYaw, -dir * 0.16 * s),
 		Neck = CFrame.Angles(0.2, -waistYaw * 0.6, 0),
-		RightShoulder = CFrame.Angles(1.32, armSweepY, if dir > 0 then lerpNumber(1.35, -0.65, p) else lerpNumber(-0.65, 1.45, p)),
+		RightShoulder = CFrame.Angles(
+			1.32,
+			armSweepY,
+			if dir > 0 then lerpNumber(1.35, -0.65, p) else lerpNumber(-0.65, 1.45, p)
+		),
 		RightElbow = CFrame.Angles(0.3, 0, 0),
 		LeftShoulder = CFrame.Angles(-0.45 * dir * s, -armSweepY * 0.35, -0.75),
 		LeftElbow = CFrame.Angles(0.55, 0, 0),
-	}
-end
-
--- Support upright staff cast (steps 1..3): flicks/thrusts the energy orb forward without
--- swinging the 165-deg vertical shaft horizontally through the torso.
-local function evaluateStaffCast(step: number, u: number): { [string]: CFrame }
-	local split = 0.24
-	local p = if u < split then -easeInOutQuad(u / split) else easeOutCubic((u - split) / (1 - split))
-	local thrust = (p + 1) * 0.5
-	if step >= Config.COMBO_HITS then
-		return {
-			Root = CFrame.new(0, lerpNumber(0.08, -0.14, thrust), 0) * CFrame.Angles(lerpNumber(0.14, -0.18, thrust), 0, 0),
-			Waist = CFrame.Angles(lerpNumber(0.16, -0.22, thrust), lerpNumber(-0.18, 0.22, thrust), 0),
-			Neck = CFrame.Angles(lerpNumber(-0.12, 0.16, thrust), 0, 0),
-			RightShoulder = CFrame.Angles(lerpNumber(1.65, 1.05, thrust), lerpNumber(-0.18, 0.12, thrust), 0.12),
-			RightElbow = CFrame.Angles(lerpNumber(0.65, 0.18, thrust), 0, 0),
-			LeftShoulder = CFrame.Angles(lerpNumber(1.25, 1.35, thrust), lerpNumber(0.2, -0.1, thrust), -0.15),
-			LeftElbow = CFrame.Angles(lerpNumber(0.75, 0.2, thrust), 0, 0),
-		}
-	end
-	local side = if step % 2 == 1 then 1 else -1
-	return {
-		Waist = CFrame.Angles(lerpNumber(0.08, -0.14, thrust), side * lerpNumber(-0.24, 0.28, thrust), 0),
-		Neck = CFrame.Angles(-0.04, -side * lerpNumber(-0.18, 0.2, thrust), 0),
-		RightShoulder = CFrame.Angles(lerpNumber(1.35, 0.95, thrust), side * lerpNumber(-0.12, 0.18, thrust), 0.14),
-		RightElbow = CFrame.Angles(lerpNumber(0.62, 0.22, thrust), 0, 0),
-		LeftShoulder = CFrame.Angles(lerpNumber(0.55, 0.95, thrust), 0.15, -0.25),
-		LeftElbow = CFrame.Angles(0.55, 0, 0),
-	}
-end
-
--- Support heavy arcane orb release: channels energy overhead then pushes forward with both arms.
-local function evaluateStaffHeavy(u: number): { [string]: CFrame }
-	local split = 0.25
-	local p = if u < split then easeInOutQuad(u / split) else easeOutCubic((u - split) / (1 - split))
-	if u < split then
-		return {
-			Waist = CFrame.Angles(lerpNumber(0.05, 0.25, p), 0, 0),
-			RightShoulder = CFrame.Angles(lerpNumber(1.3, 2.05, p), 0, 0.18),
-			RightElbow = CFrame.Angles(0.55, 0, 0),
-			LeftShoulder = CFrame.Angles(lerpNumber(1.1, 1.85, p), 0, -0.18),
-			LeftElbow = CFrame.Angles(0.55, 0, 0),
-		}
-	end
-	return {
-		Root = CFrame.new(0, lerpNumber(0.1, -0.2, p), 0) * CFrame.Angles(lerpNumber(0.12, -0.24, p), 0, 0),
-		Waist = CFrame.Angles(lerpNumber(0.25, -0.32, p), 0, 0),
-		Neck = CFrame.Angles(lerpNumber(-0.15, 0.22, p), 0, 0),
-		RightShoulder = CFrame.Angles(lerpNumber(2.05, 1.12, p), 0, 0.12),
-		RightElbow = CFrame.Angles(lerpNumber(0.55, 0.14, p), 0, 0),
-		LeftShoulder = CFrame.Angles(lerpNumber(1.85, 1.28, p), 0, -0.14),
-		LeftElbow = CFrame.Angles(lerpNumber(0.55, 0.16, p), 0, 0),
 	}
 end
 
@@ -528,7 +508,11 @@ local function evaluateShockwave(u: number): { [string]: CFrame }
 		Root = CFrame.new(0, lerpNumber(-0.42, 0.16, p), 0) * CFrame.Angles(lerpNumber(-0.22, 0.20, p), 0, 0),
 		Waist = CFrame.Angles(lerpNumber(-0.26, 0.24, p), 0, 0),
 		Neck = CFrame.Angles(-0.18 * p, 0, 0),
-		RightShoulder = CFrame.Angles(lerpNumber(1.25, 0.85, p), lerpNumber(0.45, -0.55, p), lerpNumber(-0.45, 1.55, p)),
+		RightShoulder = CFrame.Angles(
+			lerpNumber(1.25, 0.85, p),
+			lerpNumber(0.45, -0.55, p),
+			lerpNumber(-0.45, 1.55, p)
+		),
 		RightElbow = CFrame.Angles(lerpNumber(1.15, 0.18, p), 0, 0),
 		LeftShoulder = CFrame.Angles(lerpNumber(1.25, 0.85, p), lerpNumber(-0.45, 0.55, p), lerpNumber(0.45, -1.55, p)),
 		LeftElbow = CFrame.Angles(lerpNumber(1.15, 0.18, p), 0, 0),
@@ -537,9 +521,8 @@ end
 
 -- Evaluates an active one-shot action (`attack`, `heavyAttack`, `dash`, `spin`, `stinger`,
 -- `overdriveWave`, `parry`, `taunt`, `bulwark`, `healPulse`, `protectField`, `shockwave`, `land`)
--- at `elapsed` seconds. Optional `classId` picks staff-specific casts for Support while melee roles
--- share weapon-swing poses.
-function CombatAnim.evaluate(action: string, step: number?, elapsed: number, classId: string?): Pose
+-- at `elapsed` seconds.
+function CombatAnim.evaluate(action: string, step: number?, elapsed: number): Pose
 	local key = CombatAnim.specKey(action, step)
 	local spec = Config.ANIMATIONS[key]
 	if not spec or elapsed < 0 or elapsed >= spec.duration then
@@ -550,9 +533,9 @@ function CombatAnim.evaluate(action: string, step: number?, elapsed: number, cla
 	local weight = envelope(u, spec.blendIn, spec.blendOut)
 	local joints: { [string]: CFrame }
 	if action == "attack" then
-		joints = if classId == "support" then evaluateStaffCast(step or 1, u) else evaluateAttack(step or 1, u)
+		joints = evaluateAttack(step or 1, u)
 	elseif action == "heavyAttack" then
-		joints = if classId == "support" then evaluateStaffHeavy(u) else evaluateHeavyAttack(u)
+		joints = evaluateHeavyAttack(u)
 	elseif action == "dash" then
 		joints = evaluateDash(u)
 	elseif action == "spin" then
@@ -594,12 +577,21 @@ function CombatAnim.overdriveChargePose(progress: number): Pose
 		active = true,
 		weight = Config.ANIM_OVERDRIVE_CHARGE_WEIGHT,
 		joints = {
-			Root = CFrame.new(0, lerpNumber(-0.18, -0.36, p), 0) * CFrame.Angles(lerpNumber(-0.08, -0.22, p), lerpNumber(-0.4, -0.82, p), 0),
+			Root = CFrame.new(0, lerpNumber(-0.18, -0.36, p), 0)
+				* CFrame.Angles(lerpNumber(-0.08, -0.22, p), lerpNumber(-0.4, -0.82, p), 0),
 			Waist = CFrame.Angles(lerpNumber(-0.05, 0.14, p), lerpNumber(-0.45, -0.92, p), 0),
 			Neck = CFrame.Angles(lerpNumber(0.08, 0.18, p), lerpNumber(0.65, 1.15, p), 0),
-			RightShoulder = CFrame.Angles(lerpNumber(0.85, 1.85, p), lerpNumber(-0.55, -0.95, p), lerpNumber(0.65, 1.05, p)),
+			RightShoulder = CFrame.Angles(
+				lerpNumber(0.85, 1.85, p),
+				lerpNumber(-0.55, -0.95, p),
+				lerpNumber(0.65, 1.05, p)
+			),
 			RightElbow = CFrame.Angles(lerpNumber(0.65, 0.42, p), 0, 0),
-			LeftShoulder = CFrame.Angles(lerpNumber(1.15, 1.55, p), lerpNumber(0.4, 0.65, p), lerpNumber(-0.25, -0.45, p)),
+			LeftShoulder = CFrame.Angles(
+				lerpNumber(1.15, 1.55, p),
+				lerpNumber(0.4, 0.65, p),
+				lerpNumber(-0.25, -0.45, p)
+			),
 			LeftElbow = CFrame.Angles(0.85, 0, 0),
 			RightHip = CFrame.Angles(lerpNumber(0.32, 0.58, p), 0, 0.12),
 			RightKnee = CFrame.Angles(lerpNumber(-0.55, -0.92, p), 0, 0),
@@ -619,9 +611,17 @@ function CombatAnim.chargePose(progress: number): Pose
 		joints = {
 			Waist = CFrame.Angles(lerpNumber(0.05, 0.24, p), lerpNumber(-0.35, -0.72, p), 0),
 			Neck = CFrame.Angles(lerpNumber(-0.04, -0.14, p), lerpNumber(0.28, 0.58, p), 0),
-			RightShoulder = CFrame.Angles(lerpNumber(1.45, 2.38, p), lerpNumber(-0.2, -0.45, p), lerpNumber(0.35, 0.65, p)),
+			RightShoulder = CFrame.Angles(
+				lerpNumber(1.45, 2.38, p),
+				lerpNumber(-0.2, -0.45, p),
+				lerpNumber(0.35, 0.65, p)
+			),
 			RightElbow = CFrame.Angles(lerpNumber(0.75, 0.55, p), 0, 0),
-			LeftShoulder = CFrame.Angles(lerpNumber(0.95, 1.75, p), lerpNumber(0.25, 0.35, p), lerpNumber(-0.2, -0.35, p)),
+			LeftShoulder = CFrame.Angles(
+				lerpNumber(0.95, 1.75, p),
+				lerpNumber(0.25, 0.35, p),
+				lerpNumber(-0.2, -0.35, p)
+			),
 			LeftElbow = CFrame.Angles(0.7, 0, 0),
 		},
 	}
@@ -651,41 +651,9 @@ function CombatAnim.staggerPose(clock: number): Pose
 	}
 end
 
--- Continuous guard while the player holds Block, tailored to the equipped weapon silhouette:
--- - tank: raises the left-arm tower shield squarely across the front while cocking the mace back.
--- - support: plants the upright energy staff vertically in front with both hands channeling guard.
--- - dps / default: holds the blade level across the chest, braced by the left hand.
-function CombatAnim.blockPose(classId: string?): Pose
-	if classId == "tank" then
-		return {
-			active = true,
-			weight = Config.ANIM_BLOCK_WEIGHT,
-			joints = {
-				Waist = CFrame.Angles(-0.1, -0.28, 0),
-				Neck = CFrame.Angles(0.06, 0.25, 0),
-				-- Left arm raised firmly across the chest to present the tower shield forward.
-				LeftShoulder = CFrame.Angles(1.32, -0.58, 0.36),
-				LeftElbow = CFrame.Angles(0.92, 0, 0),
-				-- Right arm holds the spiked mace poised behind the shield for a counter-strike.
-				RightShoulder = CFrame.Angles(0.75, -0.32, 0.52),
-				RightElbow = CFrame.Angles(0.78, 0, 0),
-			},
-		}
-	elseif classId == "support" then
-		return {
-			active = true,
-			weight = Config.ANIM_BLOCK_WEIGHT,
-			joints = {
-				Waist = CFrame.Angles(-0.06, 0.1, 0),
-				Neck = CFrame.Angles(0.04, -0.1, 0),
-				-- Keeps the 165-deg upright staff vertical in front while channeling a barrier.
-				RightShoulder = CFrame.Angles(1.12, -0.22, -0.12),
-				RightElbow = CFrame.Angles(0.68, 0, 0),
-				LeftShoulder = CFrame.Angles(1.08, 0.34, 0.18),
-				LeftElbow = CFrame.Angles(0.82, 0, 0),
-			},
-		}
-	end
+-- Continuous guard while the player holds Block: holds the blade level across the chest, braced
+-- by the left hand.
+function CombatAnim.blockPose(): Pose
 	return {
 		active = true,
 		weight = Config.ANIM_BLOCK_WEIGHT,
@@ -767,6 +735,12 @@ end
 -- Self test
 --=============================================================================
 
+-- `joints` is typed by its indexer, which claims every key is present, so a plain `~= nil` on one
+-- is a type error even though a pose only drives the joints it names. The upcast says so.
+local function hasJoint(pose: Pose, joint: string): boolean
+	return (pose.joints[joint] :: CFrame?) ~= nil
+end
+
 function CombatAnim.selfTest()
 	-- Spec keys & priority ordering: spin > dash > attack > land.
 	assert(CombatAnim.specKey("attack", 1) == "attack", "step 1 uses light attack spec")
@@ -775,7 +749,10 @@ function CombatAnim.selfTest()
 	assert(CombatAnim.canInterrupt("dash", "spin"), "spin interrupts a dash")
 	assert(not CombatAnim.canInterrupt("spin", "attack"), "attack cannot cancel an active spin")
 	assert(not CombatAnim.canInterrupt("spin", "attack", 0.2), "attack cannot cancel spin before recovery")
-	assert(CombatAnim.canInterrupt("spin", "attack", Config.ANIMATIONS.spin.cancelAt), "attack cancels spin in recovery")
+	assert(
+		CombatAnim.canInterrupt("spin", "attack", Config.ANIMATIONS.spin.cancelAt),
+		"attack cancels spin in recovery"
+	)
 	assert(
 		CombatAnim.canInterrupt("stinger", "attack", Config.ANIMATIONS.stinger.cancelAt + 0.02),
 		"attack cancels stinger in recovery"
@@ -808,16 +785,19 @@ function CombatAnim.selfTest()
 	local a3 = CombatAnim.evaluate("attack", 3, 0.15)
 	assert(a1.active and a1.weight > 0.5, "attack step 1 is active mid-swing")
 	assert(a2.active and a1.joints.Waist ~= a2.joints.Waist, "combo steps 1 and 2 mirror their swing")
-	assert(a3.active and a3.joints.Root ~= nil, "heavy step 3 drives full-body cleave")
+	assert(a3.active and hasJoint(a3, "Root"), "heavy step 3 drives full-body cleave")
 	assert(not CombatAnim.evaluate("attack", 1, 1.5).active, "expired attack returns inactive")
 
 	-- Dash leans forward and bends legs.
 	local d = CombatAnim.evaluate("dash", nil, 0.1)
-	assert(d.active and d.joints.Root ~= nil and d.joints.RightHip ~= nil, "dash drives full-body lean")
+	assert(d.active and hasJoint(d, "Root") and hasJoint(d, "RightHip"), "dash drives full-body lean")
 
 	-- Spin completes a full 360-degree turn across its duration.
 	local spinMid = CombatAnim.evaluate("spin", nil, Config.ANIMATIONS.spin.duration * 0.25)
-	assert(spinMid.active and spinMid.joints.Root ~= nil and spinMid.joints.RightShoulder ~= nil, "spin rotates root and extends arm")
+	assert(
+		spinMid.active and hasJoint(spinMid, "Root") and hasJoint(spinMid, "RightShoulder"),
+		"spin rotates root and extends arm"
+	)
 	local spinEnd = CombatAnim.evaluate("spin", nil, Config.ANIMATIONS.spin.duration + 0.01)
 	assert(not spinEnd.active, "spin ends cleanly after duration")
 
@@ -829,16 +809,13 @@ function CombatAnim.selfTest()
 	local land = CombatAnim.evaluate("land", nil, Config.ANIMATIONS.land.duration * 0.5)
 	assert(land.active and land.joints.Root.Position.Y < -0.1, "landing squashes root downward")
 
-	-- Block, Parry, Stagger, and Heavy Charge/Attack poses (including role-specific Tank/Support guards).
+	-- Block, Parry, Stagger, and Heavy Charge/Attack poses.
 	local blk = CombatAnim.blockPose()
-	local blkTank = CombatAnim.blockPose("tank")
-	local blkSupport = CombatAnim.blockPose("support")
-	assert(blk.active and blk.joints.RightShoulder ~= nil and blk.joints.RightElbow ~= nil, "block pose holds the sword guard")
-	assert(blk.joints.LeftShoulder ~= nil, "block pose brings the left hand up to brace the blade")
-	assert(blkTank.joints.LeftShoulder ~= blk.joints.LeftShoulder, "tank shield guard differs from sword guard")
-	assert(blkSupport.joints.RightShoulder ~= blk.joints.RightShoulder, "support staff guard keeps staff upright")
-	local staffCast = CombatAnim.evaluate("attack", 1, 0.12, "support")
-	assert(staffCast.active and staffCast.joints.RightShoulder ~= a1.joints.RightShoulder, "support uses staff cast pose instead of sword slash")
+	assert(
+		blk.active and hasJoint(blk, "RightShoulder") and hasJoint(blk, "RightElbow"),
+		"block pose holds the sword guard"
+	)
+	assert(hasJoint(blk, "LeftShoulder"), "block pose brings the left hand up to brace the blade")
 	local stgA = CombatAnim.staggerPose(0)
 	local stgB = CombatAnim.staggerPose(0.2)
 	assert(stgA.active and stgA.joints.Root ~= stgB.joints.Root, "stagger pose sways body while stunned")
@@ -847,19 +824,31 @@ function CombatAnim.selfTest()
 	assert(dwnA.active and dwnA.joints.Root.Position.Y < -1.0, "downed pose drops character low to the ground")
 	assert(dwnA.joints.Root ~= dwnB.joints.Root, "downed pose breathes subtly over time")
 	local pry = CombatAnim.evaluate("parry", nil, Config.ANIMATIONS.parry.duration * 0.4)
-	assert(pry.active and pry.joints.RightShoulder ~= nil, "parry animates deflect sweep")
+	assert(pry.active and hasJoint(pry, "RightShoulder"), "parry animates deflect sweep")
 	local chg0 = CombatAnim.chargePose(0)
 	local chg1 = CombatAnim.chargePose(1)
-	assert(chg0.active and chg1.active and chg0.joints.RightShoulder ~= chg1.joints.RightShoulder, "charge pose coils further as progress rises")
+	assert(
+		chg0.active and chg1.active and chg0.joints.RightShoulder ~= chg1.joints.RightShoulder,
+		"charge pose coils further as progress rises"
+	)
 	local hvy = CombatAnim.evaluate("heavyAttack", nil, Config.ANIMATIONS.heavyAttack.duration * 0.5)
-	assert(hvy.active and hvy.joints.Root ~= nil and hvy.joints.RightShoulder ~= nil, "heavyAttack drives full-body slam cleave")
+	assert(
+		hvy.active and hasJoint(hvy, "Root") and hasJoint(hvy, "RightShoulder"),
+		"heavyAttack drives full-body slam cleave"
+	)
 
 	-- Stinger thrust and Over Drive charge/waves.
 	local stg = CombatAnim.evaluate("stinger", nil, Config.ANIMATIONS.stinger.duration * 0.35)
-	assert(stg.active and stg.joints.Root ~= nil and stg.joints.RightShoulder ~= nil, "stinger drives forward lance thrust")
+	assert(
+		stg.active and hasJoint(stg, "Root") and hasJoint(stg, "RightShoulder"),
+		"stinger drives forward lance thrust"
+	)
 	local odChg0 = CombatAnim.overdriveChargePose(0)
 	local odChg1 = CombatAnim.overdriveChargePose(1)
-	assert(odChg0.active and odChg1.active and odChg0.joints.Waist ~= odChg1.joints.Waist, "overdrive charge pose coils deeper")
+	assert(
+		odChg0.active and odChg1.active and odChg0.joints.Waist ~= odChg1.joints.Waist,
+		"overdrive charge pose coils deeper"
+	)
 	local odW1 = CombatAnim.evaluate("overdriveWave", 1, Config.ANIMATIONS.overdriveWave.duration * 0.4)
 	local odW2 = CombatAnim.evaluate("overdriveWave", 2, Config.ANIMATIONS.overdriveWave.duration * 0.4)
 	local odW3 = CombatAnim.evaluate("overdriveWave", 3, Config.ANIMATIONS.overdriveWave.duration * 0.4)
@@ -892,7 +881,7 @@ function CombatAnim.selfTest()
 	end
 	for _, key in ipairs({ "taunt", "bulwark", "healPulse", "protectField", "shockwave" }) do
 		local pose = CombatAnim.evaluate(key, nil, Config.ANIMATIONS[key].duration * 0.4)
-		assert(pose.active and pose.joints.RightShoulder ~= nil, `{key} animates distinct upper-body pose`)
+		assert(pose.active and hasJoint(pose, "RightShoulder"), `{key} animates distinct upper-body pose`)
 	end
 end
 

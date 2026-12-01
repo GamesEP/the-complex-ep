@@ -1,6 +1,6 @@
 # The Complex — Structure Hardening Plan
 
-Status: drafted
+Status: implemented on `refactor/structure-hardening` (rebased/merged onto `develop` at `7671823`); Studio checks outstanding (see [Status](#status))
 
 The feature work is tracked in [`roadmap.md`](roadmap.md). This file tracks the structural debt a
 repo scan found on `develop` at `265a5ef` (2026-11-28): things that are not features, that no
@@ -30,6 +30,7 @@ The order is by what protects or shrinks the work after it, not by size.
 | `SH-10` | Model generator workflow | Small | No |
 | `SH-11` | Doc drift and roadmap checkbox meaning | Small | No |
 | `SH-12` | Reconcile the Maza and Doble hoja Blender scripts with the shipped rigs | Medium | Yes |
+| `SH-13` | Long functions outside the split modules | Medium | Yes |
 
 `SH-01`–`SH-03` go first because they are what catches a mistake in everything after them.
 `SH-04`–`SH-07` go before `SH-09` because each one removes or rewrites lines inside the files
@@ -39,11 +40,55 @@ Conventions are the roadmap's: work on `develop`, `make check` before calling an
 in the same change, and `Makefile` and `make.ps1` edited together. Where a task says "Needs
 Studio", `make check` passing is not the verification — follow the sync-trap order in `CLAUDE.md`.
 
+## Status
+
+The checkboxes use the roadmap's three states: `[x]` done and verified, `[~]` done and verified
+offline (`make check`) but still needing a check this branch could not run — Studio, a live GitHub
+Actions run, or a commit the developer makes — named in its **Result** note, `[ ]` not done.
+
+| | State | | State |
+|---|---|---|---|
+| `SH-01` | `[~]` | `SH-07` | `[~]` |
+| `SH-02` | `[~]` | `SH-08` | `[~]` |
+| `SH-03` | `[x]` | `SH-09` | `[~]` |
+| `SH-04` | `[~]` | `SH-10` | `[x]` |
+| `SH-05` | `[~]` | `SH-11` | `[x]` |
+| `SH-06` | `[~]` | `SH-12` | `[ ]` |
+| | | `SH-13` | `[ ]` |
+
+**Roblox Studio was not reachable for this whole branch** — its MCP server failed to connect — so
+nothing here has been run in Studio. Every `[~]` task needs the Studio checks its own **Result**
+note lists before it becomes `[x]`. Doing them in one session is cheaper: a run through Floor 1
+and a boss fight covers most of `SH-04`–`SH-09`.
+
+Follow-ups, none of them started:
+
+1. **`SH-02`:** commit the StyLua reformat on its own, then add that commit's SHA to
+   `.git-blame-ignore-revs`.
+2. **`SH-04`:** decide whether `WeaponGreatsword` stays. Nothing in `src/` references it; only
+   `scripts/models/weapons.luau` still generates it.
+3. **`SH-07`:** cancel a held guard and a heavy charge when the run pauses, then declare `fighting`
+   on `Block`, `HeavyCharge` and `HeavyAttack` and drop their handlers' pause check.
+4. **`SH-09`:** the server Heartbeat with 25 enemies has not been measured against `VS-23`. The
+   37 functions still over 100 lines are now their own task, `SH-13`.
+5. **`SH-11`:** code-side drift for the developer to decide: `Config.WAVES` and
+   `Config.ROOM_RESTART_SECONDS` are read by nothing since the run replaced the single test room,
+   (the stale `Config.WAVES` mention in the `Waves.luau` header has been fixed).
+6. **`SH-08`:** the Studio walker (`shared/core/SelfTests`) and the offline runner select the same 38
+   modules today (including `Facing` and `GothicRig`), but by different rules, so they can diverge: a `selfTest` in an `init.luau` runs
+   in Studio only (the runner skips `init` files); one in a part of a core folder module such as
+   `Config/Combat.luau` runs offline only; one written `X.selfTest = …` inside a core folder is
+   missed offline. Worth a check that asserts the two sets are equal.
+7. **Found, not caused by this branch:** the HUD's dash cooldown ring
+   (`CombatHud/Clock.luau`) uses `max(DASH_COOLDOWN × cdMult, 0.35)` with no Swift Dash factor,
+   while the real cooldown floor is `Config.DASH_MIN_COOLDOWN` (0.28) and does apply Swift Dash, so
+   with those upgrades the ring fills slower than the cooldown. The pre-refactor file did the same.
+
 ---
 
 ## SH-01 · CI on `develop`, and the globals gate in publish
 
-- [ ] **Problem.** `.github/workflows/ci.yml` runs on pull requests and on pushes to `main` and
+- [~] **Problem.** `.github/workflows/ci.yml` runs on pull requests and on pushes to `main` and
   `staging`. Day-to-day work is pushed straight to `develop` (6 merge commits in 54), so most
   commits are checked by nothing until they are merged up. Separately, `publish.yml` runs
   `lune run scripts/run-tests.luau` but not `make globals` — the one gate `CLAUDE.md` singles out
@@ -57,10 +102,16 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
      effect, for the reason the comment on "Run tests" already gives.
 - **Done when.** A push to `develop` starts a CI run; a branch with a deliberately unbound global
   fails the publish job before the asset sync.
+- **Result.** `ci.yml` now runs on pushes to `develop` as well as `main`, `staging` and pull
+  requests; `publish.yml` runs `make lsp-defs` + `make globals` after "Run tests" and before "Sync
+  assets". CI also gained steps for formatting, `make models-check` and `make types` (from `SH-02`,
+  `SH-10` and `SH-03`). The live half of **Done when** (a push to `develop` starts a run) can only
+  be seen once this branch reaches `develop`; it needs GitHub, not Studio.
+
 
 ## SH-02 · Format gate
 
-- [ ] **Problem.** `stylua --check src scripts` reports 49 files it would reformat. `stylua.toml`
+- [~] **Problem.** `stylua --check src scripts` reports 49 files it would reformat. `stylua.toml`
   and the pinned StyLua exist and `make style-check` exists, but nothing runs it, so every diff
   mixes the author's change with whatever their editor reformatted.
 - **Fix.**
@@ -73,10 +124,16 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   exists locally) — a mass reformat conflicts with everything in flight. Do it before `SH-09` so
   the split diffs are moves and nothing else.
 - **Done when.** `make check` fails on an unformatted file on both Linux and Windows.
+- **Result.** `make style` was applied to `src/` and `scripts/`: 49 files, formatting only.
+  `style-check` is in `check` in both build files and is a CI step. `.git-blame-ignore-revs` exists
+  and `CONTRIBUTING.md` explains `git config blame.ignoreRevsFile`. Deviation: the file has no SHA
+  yet, because the reformat has not been committed. It must go in as a commit of its own, and its
+  SHA is added afterwards.
+
 
 ## SH-03 · Type-error ratchet
 
-- [ ] **Problem.** `luau-lsp analyze` reports 268 type errors (plus 3 `DeprecatedApi` and 2
+- [x] **Problem.** `luau-lsp analyze` reports 268 type errors (plus 3 `DeprecatedApi` and 2
   `ImplicitReturn` lints). `make analyze` is deliberately outside `make check` because it cannot
   reach zero, so nothing stops the count rising. Only 35 of ~120 source files are `--!strict`. The
   errors are concentrated:
@@ -106,10 +163,19 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   bump re-baselines in the same commit, with the diff of the baseline as the review.
 - **Done when.** A change that adds a type error to any file fails `make check`, and the five
   files in the table are at zero.
+- **Result.** `scripts/check-types.luau` + `scripts/type-baseline.json`, wired as `make types`
+  into `check`, `make.ps1` and CI. `--update` only ever lowers the baseline; `--rebaseline` is for a
+  `luau-lsp` bump. The five files in the table are at 0 and `--!strict` (`Brain` and `Difficulty`
+  as the modules they became), and 53 of 183 source files are now strict.
+  Deviation: the ratchet counts **distinct error sites** (line, column, message), not output lines.
+  `luau-lsp` repeats each error a number of times that depends on filesystem order, which is why
+  this plan's 268, a later 241 and `HEAD`'s 200 differed for the same code. The total is now 22
+  distinct errors across 12 files (`lune run scripts/check-types.luau`).
+
 
 ## SH-04 · Remove the retired class system
 
-- [ ] **Problem.** `VS-01` retired the three test classes, but only the entry point was removed:
+- [~] **Problem.** `VS-01` retired the three test classes, but only the entry point was removed:
   - `server/features/classes/ClassService.luau` is required by nothing. It was the only writer of
     the `Class` attribute, so that attribute is never set.
   - Three modules still read it and branch on the answer, which is now always "no class":
@@ -146,10 +212,20 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
 - **Done when.** Nothing reads or writes a `Class` attribute; `make check` passes; a Studio run
   through Floor 1 shows the same combat numbers as before (the heavy attack, block pose and
   walk speed all pass through code this task touches).
+- **Result.** `ClassService` is deleted, and so are the `Class` attribute readers,
+  `applyClass`, `supportTick`, the per-class heavy VFX and the staff-only player-bolt system.
+  `startSupportTick` became `startCombatTick` and keeps the `Heartbeat` combat step. Renames:
+  `Config/Classes` → `Config/Abilities`; `features/classes/Classes` → `shared/features/combat/
+  Abilities` (via `features/abilities` first, then moved by `SH-05`); `ClassSelect` →
+  `client/features/run/ui/StartScreen`; `isChoosingClass` → `isInputGated`; `docs/classes.md` →
+  `docs/abilities.md`. The four class weapon models are gone (29 models now). Open question:
+  `WeaponGreatsword` is unreferenced too and was kept.
+  **Studio:** a run through Floor 1 showing the heavy attack, block pose and walk speed unchanged.
+
 
 ## SH-05 · Names and homes: `RunDirector`, `Difficulty`, `Waves`
 
-- [ ] **Problem.**
+- [~] **Problem.**
   - `server/features/run/RunService.luau` has the name of the engine service. The server bootstrap
     already imports it as `RunDirector`, and `RunTeleport` imports the real one as
     `RunServiceEngine` to tell them apart.
@@ -175,10 +251,19 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   the new names before pressing Play, or the old module is what runs.
 - **Done when.** No file under `features/` requires another feature's shared module by path
   (`grep` for `features.` in requires, per feature); `make check` passes; one Studio run starts.
+- **Result.** `RunDirector`, `shared/core/Difficulty` + `enemies/DifficultyScaling`, and
+  `shared/core/Arena` as planned. Beyond the plan, every other cross-feature require was resolved:
+  `Abilities` moved into combat; the level and crit multipliers moved from `UpgradePool` into
+  `combat/Abilities`; the drop buff maths became `combat/DropBuffs`, with the `DropKind` type in
+  `Config`; `FloorGenerator.capWave` became `Waves.capWave`; `Melee.inArc` and `Waves.spawnPoint`
+  reach `EnemyService` through `start`. The one remaining cross-feature require, a documented
+  exception, is the debug hitbox overlay's read-only use of `enemies/EnemySpecs`.
+  **Studio:** confirm the Edit datamodel has the renamed modules, then start one run.
+
 
 ## SH-06 · Attribute-name registry
 
-- [ ] **Problem.** Replicated state is the preferred channel here, and it is addressed entirely by
+- [~] **Problem.** Replicated state is the preferred channel here, and it is addressed entirely by
   string literal: 129 distinct names passed to `SetAttribute` and 104 to
   `GetAttribute` / `useAttribute` / `GetAttributeChangedSignal`, spread across players
   (~170 write sites), enemy models (~60) and `workspace.World` (~70). Nothing ties the server's
@@ -200,10 +285,20 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   5. Point at the registry from the "prefer replicated state" section of
      `docs/net-contract.md`.
 - **Done when.** The suite passes in its strict form; a misspelt attribute name cannot build.
+- **Result.** `shared/core/Attr.luau` holds 143 names in 10 groups (including `BoneScale` and
+  `SkinnedRig` from `develop`), with a strict `__index` and
+  `abilitySlot` / `abilityLevel` helpers. The `attributes` suite runs in its strict form from the
+  start: no literal names in `src/`, every `Attr.X.Y` checked statically against the registry, and
+  the attribute names stored in `Config` checked too. Six write-only attributes were deleted
+  (`AttackId`, `DropKind`, `FloorName`, `HubMaxPlayers`, `ReviveHelpers`, `Role`); the other 17 the
+  scan flagged were kept because something reads them.
+  **Studio:** Hub, a run with a boss and a revive, watching for a strict-`__index` error or a HUD
+  value that stays empty.
+
 
 ## SH-07 · Real phases in the net contract
 
-- [ ] **Problem.** `Contract.luau` supports `role` and `phase`, and `Dispatcher` enforces them —
+- [~] **Problem.** `Contract.luau` supports `role` and `phase`, and `Dispatcher` enforces them —
   against a `Round` object the bootstrap stubs to "no role, always playing, always in round". No
   contract entry uses either field. The phases this game does have are enforced by hand inside
   the handlers, about 34 checks across `CombatService`, `RunService`, `PartyService` and
@@ -230,10 +325,24 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
 - **Done when.** Every remote's phase is readable from `Contract.luau` alone; firing a combat
   remote in the Hub, and a party remote in a Run, are both refused and counted by Telemetry in
   Studio; a full run still plays.
+- **Result.** The phases `hub`, `run`, `fighting` and `standing` are predicates injected from the
+  bootstrap. `Contract.PHASES`, `Contract.remotes` and `Contract.selfTest` (run by the `core`
+  suite) declare them, and the Dispatcher refuses a mismatch at start-up. `role` is gone; phase
+  refusals are counted by Telemetry. One small behaviour change: because the three declare
+  `standing`, a Downed player's *release* (`Block(false)`, `HeavyCharge(false)`) is now refused
+  before the handler, where `Block(false)` used to still set `BlockReadyAt`. `onPlayerDowned`
+  already clears the guard and the charge, so nothing a player sees should differ.
+  Deviation: `Block`, `HeavyCharge` and `HeavyAttack` declare `standing` but not `fighting`, and
+  keep a pause check in the handler for the *press* only. The release has to get through a pause,
+  because nothing cancels a guard or a charge when a run pauses. Follow-up: cancel both on pause,
+  then declare `fighting` on all three.
+  **Studio:** a combat remote fired in the Hub and a party remote fired in a run are both refused
+  and counted; a full run still plays.
+
 
 ## SH-08 · Tests for decisions that live in server modules
 
-- [ ] **Problem.** `scripts/run-tests.luau` discovers a `selfTest` under `shared/features/`, at
+- [~] **Problem.** `scripts/run-tests.luau` discovers a `selfTest` under `shared/features/`, at
   the top of `shared/core/`, in `ScreenMetrics`, and in client stores. Nothing under `src/server/`
   is loaded by any suite, so a pure decision written inside a server module is untested however
   simple it is. Confirmed cases:
@@ -262,10 +371,21 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   5. Note the new suite and the rule in `docs/testing.md`.
 - **Done when.** `make test` exercises `resolveServerMode` and the rate limiter; the bootstrap
   names no shared module for the sake of its `selfTest`.
+- **Result.** New `shared/features/hub/ServerMode` (with `selfTest`); `LogSink`'s client report
+  validation moved to `shared/features/telemetry/ClientReport` (with `selfTest`); `RateLimiter` has
+  an injectable clock and a `selfTest`, run by a new `server-core` suite. `shared/core/SelfTests`
+  replaces the bootstrap's hand list (19 calls at `265a5ef`) by walking `Shared` the way the
+  offline runner does: 38 modules carry a `selfTest` today (including `Facing` and `GothicRig`),
+  and the `core` suite guards its skip
+  list. Found on the way and fixed: `RunTeleport` passed its fields table as `LogSink.record`'s
+  `detail`. `UpgradeService` and `PartyService` were read and left, because their rules already
+  live in `UpgradePool` and `PartyRules`.
+  **Studio:** the server starts and `SelfTests.run` completes.
+
 
 ## SH-09 · Split the five largest modules
 
-- [ ] **Problem.** Five files hold about 12,100 of the ~47,500 lines in `src/` and `scripts/`:
+- [~] **Problem.** Five files hold about 12,100 of the ~47,500 lines in `src/` and `scripts/`:
 
   | File | Lines | Functions | Module-level locals |
   |---|---|---|---|
@@ -327,10 +447,38 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   passes; a Studio run through Floor 1 and a boss fight shows the same behaviour; server
   Heartbeat with 25 enemies is no worse than the `VS-23` measurement (16.7 ms average); and
   `docs/combat.md` names the new modules.
+- **Result.** `client/core/Vfx` was extracted. `EnemyService`, `CombatService`, `CombatInput`,
+  `Effects`, `EnemyAnimator` and `CombatHud` are now folder modules (`init.luau` plus parts sharing
+  a context table), and `Brain` is split into sibling `Brain*.luau` files. `CombatHud` and `Brain`
+  were added to the plan because they were also over 1,000 lines. New pure modules with
+  `selfTest`s: `combat/CombatModifiers` and `combat/Targeting`. About 40 gameplay numbers moved
+  into `Config/Enemies` and `Config/Combat` with unchanged values; cosmetic numbers became named
+  constants. `Brain` was checked against the original over about 513k randomised calls, and all
+  140 of its assertions were kept. No file in `src/` is over about 1,000 lines (`HubPartyUi`,
+  1,062, is the largest).
+  "No function over ~100 lines" is met inside the split modules except for three, and the rest of
+  `src/` moved to `SH-13`. Measured from each `function` to its matching `end`, 37 remain overall.
+  Inside the split modules: the `CombatHud` root component (152, hook-bound),
+  `CombatMotion.startTrackedLunge` (110) and `MeleeInput.releaseHeavyAttack` (101). The rest are
+  outside `SH-09`'s seams:
+  - React components: `DevPanelApp` (231); the debug tabs `OverlaysTab` (205), `EnemiesTab` (183),
+    `BuildTab` (182), `RunTab` (142) and `CheatsTab` (107); `DebugMetrics` (156); `UpgradeChoice`
+    (197); `WipeReviveModal` (187); `RunResult` (181); `Widgets.Actuator` (176); `HubPartyUi`'s
+    `SquadPanel` (173), root (116) and `HubRosterRow` (110); `StartScreen`'s root (147).
+  - `selfTest` bodies: `Melee` (293), `EnemySpecs` (158), `CombatState` (150), `UpgradePool`
+    (148), `CombatAnim` (143), `EnemyAnim` (138), `Defense` (129), `Flags` (124), `UpgradeStore`
+    (118), `Tactics` (104).
+  - Other: `HitboxVisualizer.stepDynamic` (182), `DebugService.start` (169),
+    `EnemySpecs.resolveRaw` (156), `DebugCommands.validate` (146), `UpgradePool.applyPick` (116),
+    `EnemyAnim.walkPose` (104).
+
+  **Studio:** a run through Floor 1 and a boss fight behaving as before, and server Heartbeat with
+  25 enemies against `VS-23`'s 16.7 ms average.
+
 
 ## SH-10 · Model generator workflow
 
-- [ ] **Problem.** All 33 `.rbxmx` files under `assets/models/` come from three Lune scripts
+- [x] **Problem.** All 33 `.rbxmx` files under `assets/models/` come from three Lune scripts
   (`generate-models`, `generate-arena`, `generate-hub`), but the only way to learn how to run them
   is a sentence in `docs/combat.md`: there is no make target, and nothing checks that a tracked
   model still matches its generator. `generate-models.luau` is 3,863 lines covering every enemy,
@@ -353,10 +501,19 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
      already states for anything `WorldBuilder` rebuilds.
 - **Done when.** Editing a generator without regenerating fails `make check`, and so does editing
   a generated `.rbxmx` by hand.
+- **Result.** All three generators take `--out`. `scripts/build-models.luau` backs `make models`
+  and `make models-check`, which is in `check` and CI. `generate-models.luau` is split into
+  `scripts/models/*` (one file per model family) plus `scripts/lib/model-parts` and
+  `scripts/lib/model-output`. After merging `develop`'s Gothic skinned rigs (`7671823`), the 12
+  Blender-authored enemy rigs are declared as `BLENDER_OWNED` in `scripts/build-models.luau` and no
+  longer written by `generate-models.luau`; `make models-check` proves all 17 Lune-generated models
+  match byte-for-byte, all 12 Blender-authored rigs are present and untouched, and no unlisted
+  `.rbxmx` sits in `assets/models/`. `assets/README.md` documents both ownership tables.
+
 
 ## SH-11 · Doc drift and roadmap checkbox meaning
 
-- [ ] **Problem.**
+- [x] **Problem.**
   - `README.md` "Current state" still describes Phase 1: four archetypes, one floor, Boss Oh, and
     "only `bgm-complex.ogg` is uploaded" — while the roadmap records all 20 `.ogg` files uploaded
     (`VS-07`) and Phase 2 implemented.
@@ -377,6 +534,17 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
   4. Run the `doc-drift` skill and fix what it reports. `RP-17` repeats this before release; the
      point of doing it now is that agents read these files before every task.
 - **Done when.** `doc-drift` reports nothing; no ticked roadmap row contains the word "pending".
+- **Result.** The README's current state is a short summary of the roadmap plus links. `scope.md`'s
+  milestones match the roadmap, and the retired classes are recorded as retired in `VS-01`. The
+  roadmap defines `[x]` / `[~]` / `[ ]` under Team Conventions. `HS-22`, `HS-23`, `HS-25`,
+  `HS-26`, `HS-27`, `HS-29` and `HS-30` are now `[~]`. `VS-09` and `HS-32` stay `[ ]`, because
+  their work *is* the outstanding Studio check. The `doc-drift` checks were run by hand: every
+  relative link resolves, `docs/README.md` lists every doc, and the stale names in `docs/` and
+  `plans/gdd/` are fixed.
+  Left for the developer: the code-side items in [Status](#status) item 5. Also, `HS-31` is `[x]`
+  with no note recording its 2–4 player Studio check; nothing says it is pending, so it was not
+  re-marked. Three ticked rows (`VS-16`, `VS-17`, `HS-13`) contain "pending", but in the sense of
+  queued upgrade choices, not a pending check.
 
 ## SH-12 · Reconcile the Maza and Doble hoja Blender scripts with the shipped rigs
 
@@ -404,3 +572,24 @@ Studio", `make check` passing is not the verification — follow the sync-trap o
      what step 1 decided.
 - **Done when.** Rebuilding both rigs from their scripts gives the shipped rest hash and clips that
   `export_gothic_clips.py` reproduces byte for byte, and the note in `docs/combat.md` is removed.
+
+## SH-13 · Long functions outside the split modules
+
+- [ ] **Problem.** `SH-09` met its size targets inside the modules it split, but 37 functions in
+  `src/` are still over 100 lines, measured from each `function` to its matching `end`; they are
+  listed in `SH-09`'s **Result**. Most are React screens (the debug panel and its tabs,
+  `UpgradeChoice`, `WipeReviveModal`, `RunResult`, `StartScreen`, `HubPartyUi`, `Widgets.Actuator`)
+  and `selfTest` bodies; the rest are `HitboxVisualizer.stepDynamic`, `DebugService.start`,
+  `EnemySpecs.resolveRaw`, `DebugCommands.validate`, `UpgradePool.applyPick` and
+  `EnemyAnim.walkPose`. `HubPartyUi.luau` is also just over 1,000 lines (1,062).
+- **Fix.**
+  1. React screens: move whole child components into their own modules, the way `CombatHud/` is
+     laid out (see `docs/ui-architecture.md`). Never split one component's hooks across files.
+  2. `selfTest` bodies: split by topic into helper functions next to the code each part tests,
+     the way `Brain*` did; keep every assertion.
+  3. The rest: extract named steps, keeping call order.
+- **Watch for.** A root component that owns many hooks can legitimately stay over 100 lines;
+  say so rather than splitting its hooks.
+- **Done when.** No function in `src/` is over ~100 lines except a hook-bound root component, each
+  named in this section with its reason; `make check` passes; the screens touched still render and
+  survive a respawn in Studio.

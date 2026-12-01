@@ -4,6 +4,7 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local DebugCommands = require(Shared.features.debug.DebugCommands)
 
@@ -13,7 +14,13 @@ local ui = require(Client.ui.theme.Widgets)
 
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
 
-local WORLD_ATTRS = { "DebugAiMode", "EnemiesLeft", "BossName", "BossHealth", "BossMaxHealth" }
+local WORLD_ATTRS = {
+	Attr.World.DebugAiMode,
+	Attr.World.EnemiesLeft,
+	Attr.World.BossName,
+	Attr.World.BossHealth,
+	Attr.World.BossMaxHealth,
+}
 local BOSS_HP_STEPS = { 0.75, 0.50, 0.25, 0.10 }
 
 local function EnemiesTab(props: { world: Instance })
@@ -81,7 +88,10 @@ local function EnemiesTab(props: { world: Instance })
 			order = 1,
 		}),
 
-		CatalogHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Tipo y Variante de Arma", order = 2 }),
+		CatalogHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ text = "Tipo y Variante de Arma", order = 2 }
+		),
 		CatalogRow = React.createElement(DevPrimitives.WrapRow, { order = 3 }, catalogButtons),
 
 		CountHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Cantidad y Spawn", order = 4 }),
@@ -151,7 +161,10 @@ local function EnemiesTab(props: { world: Instance })
 			}),
 		}),
 
-		SpecialHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Forzar Especial / Boss Oh", order = 9 }),
+		SpecialHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ text = "Forzar Especial / Boss Oh", order = 9 }
+		),
 		SpecialRow = React.createElement(DevPrimitives.WrapRow, { order = 10 }, {
 			Nearest = React.createElement(DevPrimitives.ChipButton, {
 				text = "Reset CD Cercano",

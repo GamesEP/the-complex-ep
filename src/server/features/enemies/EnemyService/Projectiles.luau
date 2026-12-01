@@ -1,0 +1,423 @@
+--[[
+	Everything enemies shoot: the ranged weapons' shots and tracers, a boss's orbs and blades, and
+	the thrown axe in flight. One list, stepped once per Heartbeat: a shot moves, stops at a wall or
+	prop, hits a player in 3D, or — parried — turns around and hits enemies instead. See
+	docs/combat.md.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Arena = require(Shared.core.Arena)
+local Attr = require(Shared.core.Attr)
+local Config = require(Shared.core.Config)
+local Remotes = require(Shared.core.Net.Remotes)
+local Brain = require(Shared.features.enemies.Brain)
+local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
+local Facing = require(Shared.features.enemies.Facing)
+local GothicRig = require(Shared.features.enemies.GothicRig)
+local Hitbox = require(Shared.features.enemies.Hitbox)
+local Axe = require(script.Parent.Axe)
+local Common = require(script.Parent.Common)
+local Types = require(script.Parent.Types)
+
+type Enemy = Types.Enemy
+type Projectile = Types.Projectile
+type TargetEntry = Types.TargetEntry
+
+local Projectiles = {}
+
+local PARRIED_SHOT_COLOR = Color3.fromRGB(255, 225, 90)
+local PARRIED_TRACER_SIZE = Vector3.new(0.45, 0.45, 4.4)
+local PARRIED_BALL_SIZE = Vector3.one * 2.1
+-- A parried shot restarts this far along its new heading, clear of the player who parried it.
+local PARRY_EXIT_OFFSET = 2
+-- Radians per second the thrown axe spins in its tilted blade plane.
+local AXE_SPIN_RATE = 22
+-- A missed axe lands on the floor this far clear of walls and props.
+local DROPPED_AXE_CLEARANCE = 1.8
+local AXE_BLADE_TILT = math.rad(Axe.BLADE_TILT_DEGREES)
+-- Aim hold past the fire animation so the body finishes turning through the recoil.
+local FIRE_AIM_HOLD_MARGIN = 0.15
+-- Barrel re-aim only kicks in when the target is clearly ahead of the muzzle.
+local MUZZLE_AIM_MIN_DIST = 2
+local MUZZLE_AIM_MIN_DOT = 0.8
+local POINT_BLANK_STEP_FACTOR = 0.5
+local FIRE_MAX_AIM_ERROR_RAD = math.rad(Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG)
+
+local ctx: Types.Context = nil :: any
+local enemies: { Enemy } = nil :: any
+local projectiles: { Projectile } = nil :: any
+local grid: typeof(ctx.grid) = nil :: any
+
+function Projectiles.init(context: Types.Context)
+	ctx = context
+	enemies = context.enemies
+	projectiles = context.projectiles
+	grid = context.grid
+end
+
+-- Skinned Cazadores fire from the barrel, after the turn in `Projectiles.fire` so the muzzle faces
+-- the target; part-built rigs keep the old lane spawn. Returns `(spawnPos, aimDir, sink, muzzle)`.
+local function resolveMuzzleLaunch(
+	enemy: Enemy,
+	origin: Vector3,
+	targetPos: Vector3,
+	baseDir: Vector3,
+	laneY: number
+): (Vector3, Vector3, Vector3, Vector3?)
+	local muzzle =
+		GothicRig.muzzleWorld(GothicRig.profile(enemy.model:GetAttribute(Attr.Enemy.SkinnedRig)), enemy.body.CFrame)
+	local spawnPos = muzzle or Vector3.new(origin.X, laneY, origin.Z)
+	if muzzle then
+		-- Aim from the barrel, not the body centre: a line from the centre leaves the barrel
+		-- sideways by however far the body is still off. Only when the target is clearly ahead of the
+		-- barrel; for one beside or behind it the point-blank sweep below does the hitting.
+		local fromMuzzle = Vector3.new(targetPos.X - muzzle.X, 0, targetPos.Z - muzzle.Z)
+		if fromMuzzle.Magnitude > MUZZLE_AIM_MIN_DIST and fromMuzzle.Unit:Dot(baseDir) > MUZZLE_AIM_MIN_DOT then
+			baseDir = fromMuzzle.Unit
+		end
+	end
+	-- Sink from the muzzle onto the lane by the target, so the shot is hit and jumped exactly where
+	-- it was when it spawned on the lane; `Projectiles.step` levels it out there.
+	local reach = math.max(
+		Vector3.new(targetPos.X - spawnPos.X, 0, targetPos.Z - spawnPos.Z).Magnitude,
+		Config.PROJECTILE_MUZZLE_DROP_MIN_REACH
+	)
+	local sink = Vector3.new(0, (laneY - spawnPos.Y) / reach, 0)
+	return spawnPos, baseDir, sink, muzzle
+end
+
+-- Fires a ranged weapon: one shot, an even shotgun fan of pellets, or a randomly spread burst
+-- round, as the attack's params say.
+function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.ResolvedAttack?)
+	local origin = enemy.body.Position
+	local aim = Vector3.new(target.Position.X - origin.X, 0, target.Position.Z - origin.Z)
+	if aim.Magnitude < 1e-3 then
+		return
+	end
+	local baseDir = aim.Unit
+	-- The pre-aim turn has usually finished by now; whatever is left is forced only down to
+	-- ENEMY_FIRE_MAX_AIM_ERROR_DEG (the old full snap read as the body teleporting round), and the
+	-- aim hold below finishes the turn through the recoil.
+	local heading = Facing.clampError(enemy.body.CFrame.LookVector, baseDir, FIRE_MAX_AIM_ERROR_RAD)
+	Common.moveEnemy(enemy, CFrame.lookAt(origin, origin + heading))
+	enemy.aimAtTargetUntil = Common.now() + Config.ENEMY_FIRE_ANIM_SECONDS + FIRE_AIM_HOLD_MARGIN
+	local atk = attack or Common.activePhaseSpec(enemy).attacksById.rangedFire
+	local params = if atk then atk.params else {}
+	local pelletCount = math.max(params.pelletCount or 1, 1)
+	local pelletSpreadDeg = params.pelletSpreadDeg or 0
+	local spreadDeg = params.burstSpreadDeg or 0
+	local isTracer = params.projectileStyle == "tracer"
+	local isShotgun = enemy.weapon == "shotgun"
+	local speed = (atk and atk.projectileSpeed) or 45
+	local damage = (atk and atk.damage) or 8
+	local laneY = Config.PROJECTILE_HEIGHT
+	local spawnPos, launchDir, sink, muzzle = resolveMuzzleLaunch(enemy, origin, target.Position, baseDir, laneY)
+	local canParry = if params.canParry ~= nil then params.canParry else true
+	local projectileLife = params.life or 2.5
+	local folder = ctx.folder
+
+	for p = 1, pelletCount do
+		local dir = launchDir
+		if pelletCount > 1 and pelletSpreadDeg > 0 then
+			-- Fan out evenly across 4 diverging directions while facing straight ahead.
+			local frac = (p - 1) / (pelletCount - 1) - 0.5
+			local rad = math.rad(frac * pelletSpreadDeg)
+			local cosA, sinA = math.cos(rad), math.sin(rad)
+			dir = Vector3.new(launchDir.X * cosA - launchDir.Z * sinA, 0, launchDir.X * sinA + launchDir.Z * cosA).Unit
+		elseif spreadDeg > 0 then
+			local rad = math.rad((math.random() * 2 - 1) * spreadDeg)
+			local cosA, sinA = math.cos(rad), math.sin(rad)
+			dir = Vector3.new(launchDir.X * cosA - launchDir.Z * sinA, 0, launchDir.X * sinA + launchDir.Z * cosA).Unit
+		end
+		-- Horizontal speed stays `speed`; the sink only adds the drop.
+		local velocity = (dir + sink) * speed
+
+		local part = Instance.new("Part")
+		part.Name = if isTracer then (if isShotgun then "ShotgunTracer" else "Tracer") else "Shot"
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Material = Enum.Material.Neon
+		if isTracer then
+			part.Shape = Enum.PartType.Block
+			part.Color = if isShotgun then Color3.fromRGB(115, 235, 255) else Color3.fromRGB(255, 205, 65)
+			part.Size = if isShotgun then Vector3.new(0.42, 0.42, 4.4) else Vector3.new(0.36, 0.36, 3.8)
+			part.CFrame = CFrame.lookAt(spawnPos, spawnPos + velocity)
+			Common.attachSphereMesh(part)
+		else
+			part.Shape = Enum.PartType.Ball
+			part.Color = enemy.spec.color
+			part.Size = Vector3.one * 1.5
+			part.Position = spawnPos
+		end
+		part.Parent = folder
+		table.insert(projectiles, {
+			part = part,
+			position = spawnPos,
+			velocity = velocity,
+			expiresAt = Common.now() + projectileLife,
+			damage = damage,
+			reflected = false,
+			isTracer = isTracer,
+			canParry = canParry,
+			shooter = enemy,
+			laneY = laneY,
+			pointBlankFrom = if muzzle then Vector3.new(origin.X, laneY, origin.Z) else nil,
+		})
+	end
+
+	if enemy.hasJoints then
+		Remotes.EnemyAnim:FireAllClients("fire", enemy.model, enemy.weapon)
+	end
+	Remotes.CombatSfx:FireAllClients("enemyRangedFire", origin)
+end
+
+local function reflectDirection(origin: Vector3, currentVelocity: Vector3, shooter: Enemy?): Vector3
+	if shooter and not shooter.dead and shooter.body and shooter.body.Parent then
+		local toShooter = Vector3.new(shooter.body.Position.X - origin.X, 0, shooter.body.Position.Z - origin.Z)
+		if toShooter.Magnitude > 1e-3 then
+			return toShooter.Unit
+		end
+	end
+	local bestDir: Vector3? = nil
+	local bestDist = math.huge
+	for _, enemy in ipairs(enemies) do
+		if not enemy.dead and enemy.body and enemy.body.Parent then
+			local delta = Vector3.new(enemy.body.Position.X - origin.X, 0, enemy.body.Position.Z - origin.Z)
+			local dist = delta.Magnitude
+			if dist > 1e-3 and dist < bestDist then
+				bestDist = dist
+				bestDir = delta.Unit
+			end
+		end
+	end
+	if bestDir then
+		return bestDir
+	end
+	return if currentVelocity.Magnitude > 1e-3 then -currentVelocity.Unit else Vector3.new(0, 0, -1)
+end
+
+local function applyProjectileParry(shot: Projectile, position: Vector3, t: number): Vector3
+	-- Deflect the shot back toward the shooter (or nearest enemy) at boosted speed.
+	local dir = reflectDirection(position, shot.velocity, shot.shooter)
+	local speed = shot.velocity.Magnitude * Config.PARRY_PROJECTILE_SPEED_MULTIPLIER
+	shot.reflected = true
+	shot.velocity = dir * speed
+	shot.damage = Config.PARRY_PROJECTILE_DAMAGE
+	shot.expiresAt = t + Config.PARRY_PROJECTILE_LIFE
+	if shot.model then
+		for _, desc in ipairs(shot.model:GetDescendants()) do
+			if desc:IsA("BasePart") and desc.Material == Enum.Material.Neon then
+				desc.Color = PARRIED_SHOT_COLOR
+			end
+		end
+	else
+		shot.part.Color = PARRIED_SHOT_COLOR
+		if shot.isTracer then
+			shot.part.Size = PARRIED_TRACER_SIZE
+		elseif not shot.isAxe then
+			shot.part.Size = PARRIED_BALL_SIZE
+		end
+	end
+	return position + dir * PARRY_EXIT_OFFSET
+end
+
+local function finishProjectile(shot: Projectile, prevPos: Vector3, axeMissed: boolean, t: number)
+	if shot.isAxe and shot.shooter and not shot.shooter.dead then
+		local thrower = shot.shooter
+		thrower.axeInFlight = false
+		if axeMissed then
+			-- Thrown axe missed the player: embed it on the floor so the enemy must run
+			-- over and retrieve it before fighting with it again.
+			Axe.clearDroppedAxe(thrower)
+			local landPos = Common.clampEnemyPos(prevPos, DROPPED_AXE_CLEARANCE)
+			thrower.droppedAxePos = Vector3.new(landPos.X, 0, landPos.Z)
+			thrower.droppedAxePart = Axe.createDroppedAxe(thrower.droppedAxePos)
+			thrower.model:SetAttribute(Attr.Enemy.AxeThrown, true)
+			thrower.state = Brain.enterAxeRetrieve(thrower.state)
+			Common.setTelegraph(thrower, false)
+			Common.syncPhase(thrower, t)
+			Remotes.CombatSfx:FireAllClients("playerBlock", landPos)
+		else
+			-- Axe struck a player (or finished a parry bounce): returns cleanly to hand.
+			thrower.model:SetAttribute(Attr.Enemy.AxeThrown, false)
+		end
+	end
+	if shot.model then
+		shot.model:Destroy()
+	else
+		shot.part:Destroy()
+	end
+end
+
+local function updateProjectileVisual(shot: Projectile, position: Vector3, dt: number)
+	shot.position = position
+	if shot.isAxe then
+		local spinAngle = (shot.spinAngle or 0) + dt * AXE_SPIN_RATE
+		shot.spinAngle = spinAngle
+		local baseCf = if shot.velocity.Magnitude > 1e-3
+			then CFrame.lookAt(position, position + shot.velocity)
+			else CFrame.new(position)
+		-- Spin the battle-axe flat-tilted in its blade plane so the full crescent silhouette
+		-- and glowing plasma edge read clearly from the isometric camera.
+		local spinCf = baseCf * CFrame.Angles(0, 0, AXE_BLADE_TILT) * CFrame.Angles(spinAngle, 0, 0)
+		if shot.model then
+			shot.model:PivotTo(spinCf)
+		else
+			shot.part.CFrame = spinCf
+		end
+	elseif shot.isTracer and shot.velocity.Magnitude > 1e-3 then
+		shot.part.CFrame = CFrame.lookAt(position, position + shot.velocity)
+	else
+		shot.part.Position = position
+	end
+end
+
+local function hitReflectedProjectile(shot: Projectile, position: Vector3): boolean
+	local candidates = grid:queryRadius(position.X, position.Z, Config.PROJECTILE_HIT_RADIUS + ctx.maxEnemyRadius)
+	for _, enemy in ipairs(candidates) do
+		if not enemy.dead and enemy.body and enemy.body.Parent then
+			local dx = enemy.body.Position.X - position.X
+			local dz = enemy.body.Position.Z - position.Z
+			local hitRange = Config.PROJECTILE_HIT_RADIUS + enemy.radius
+			if dx * dx + dz * dz <= hitRange * hitRange then
+				ctx.api.damage(enemy, shot.damage, { tier = "medium", sourcePos = position })
+				Remotes.CombatSfx:FireAllClients("playerHit", enemy.body.Position)
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function hitPlayerProjectile(
+	shot: Projectile,
+	position: Vector3,
+	list: { TargetEntry },
+	t: number
+): (boolean, Vector3)
+	for _, target in ipairs(list) do
+		-- Checked in 3D (X/Z + Y): a dashing or jumping player is not hit, and the shot
+		-- carries on past them.
+		if
+			Hitbox.inEllipsoid(
+				position,
+				target.root.Position,
+				Config.PROJECTILE_HIT_RADIUS,
+				Config.PROJECTILE_HIT_HEIGHT
+			)
+		then
+			local landed, outcome =
+				ctx.hurt(target.player, shot.damage, { canBlock = true, canParry = shot.canParry, origin = position })
+			if outcome == "parry" then
+				return false, applyProjectileParry(shot, position, t)
+			elseif landed then
+				return true, position
+			end
+		end
+	end
+	return false, position
+end
+
+-- Sweeps the stretch between the body and the barrel once along the lane exactly as a shot
+-- spawned at the body would have crossed it: a player pressed against the Cazador's flank is hit
+-- as before, and cover in between still stops it.
+local function sweepPointBlank(
+	shot: Projectile,
+	pointBlank: Vector3,
+	position: Vector3,
+	list: { TargetEntry },
+	t: number
+): (boolean, Vector3)
+	shot.pointBlankFrom = nil
+	local span = Vector3.new(position.X - pointBlank.X, 0, position.Z - pointBlank.Z)
+	local samples = math.max(math.ceil(span.Magnitude / (Config.PROJECTILE_HIT_RADIUS * POINT_BLANK_STEP_FACTOR)), 1)
+	local obstacleRadius = Config.PROJECTILE_HIT_RADIUS * Config.PROJECTILE_OBSTACLE_RADIUS_FACTOR
+	local obstacles = Common.activeObstacles()
+	for s = 0, samples - 1 do
+		local probe = pointBlank + span * (s / samples)
+		if Arena.hitsObstacle(probe, obstacleRadius, obstacles) then
+			break
+		end
+		local hit, at = hitPlayerProjectile(shot, probe, list, t)
+		if hit or shot.reflected then
+			return hit, at
+		end
+	end
+	return false, position
+end
+
+function Projectiles.step(list: { TargetEntry }, dt: number, t: number)
+	for i = #projectiles, 1, -1 do
+		local shot = projectiles[i]
+		local prevPos = shot.position
+		local position = prevPos + shot.velocity * dt
+		local laneY = shot.laneY
+		if laneY and shot.velocity.Y < 0 and position.Y <= laneY then
+			-- Sunk from the muzzle onto the lane: fly level from here, or it dives into the floor.
+			position = Vector3.new(position.X, laneY, position.Z)
+			shot.velocity = Vector3.new(shot.velocity.X, 0, shot.velocity.Z)
+		end
+		local done = t >= shot.expiresAt
+		local axeMissed = false
+
+		local pointBlank = shot.pointBlankFrom
+		if pointBlank and not done then
+			done, position = sweepPointBlank(shot, pointBlank, position, list, t)
+		end
+
+		if not done and shot.isAxe and not shot.reflected and shot.originPos and shot.maxDistance then
+			local traveled = Vector3.new(position.X - shot.originPos.X, 0, position.Z - shot.originPos.Z).Magnitude
+			if traveled >= shot.maxDistance then
+				done = true
+				axeMissed = true
+			end
+		end
+		if not done then
+			local inside = Arena.clamp(position, Config.ROOM_SIZE, 0)
+			if
+				inside.X ~= position.X
+				or inside.Z ~= position.Z
+				or Arena.hitsObstacle(
+					position,
+					Config.PROJECTILE_HIT_RADIUS * Config.PROJECTILE_OBSTACLE_RADIUS_FACTOR,
+					Common.activeObstacles()
+				)
+			then
+				done = true
+				axeMissed = shot.isAxe == true and not shot.reflected
+			end
+		end
+		if not done then
+			if shot.reflected then
+				done = hitReflectedProjectile(shot, position)
+			else
+				done, position = hitPlayerProjectile(shot, position, list, t)
+			end
+		end
+
+		if done then
+			finishProjectile(shot, prevPos, axeMissed, t)
+			table.remove(projectiles, i)
+		else
+			updateProjectileVisual(shot, position, dt)
+		end
+	end
+end
+
+-- Every shot off the board, with no hit and no axe drop: the room resetting.
+function Projectiles.clear()
+	for _, shot in ipairs(projectiles) do
+		if shot.model then
+			shot.model:Destroy()
+		else
+			shot.part:Destroy()
+		end
+	end
+	table.clear(projectiles)
+end
+
+return Projectiles

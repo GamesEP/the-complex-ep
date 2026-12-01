@@ -128,7 +128,10 @@ function Defense.selfTest()
 	blockCtx.blocking = true
 	blockCtx.parryUntil = 9.5
 	dmg, out = Defense.resolveHit(20, blockCtx)
-	assert(math.abs(dmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION)) < 1e-6 and out == "block", "block reduces damage by 70%")
+	assert(
+		math.abs(dmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION)) < 1e-6 and out == "block",
+		"block reduces damage by 70%"
+	)
 
 	-- 50% Defense buff halves unblocked damage and stacks with Block.
 	local defCtx = table.clone(base)
@@ -139,7 +142,10 @@ function Defense.selfTest()
 	local bothCtx = table.clone(blockCtx)
 	bothCtx.defenseBuffUntil = 20
 	dmg, out = Defense.resolveHit(20, bothCtx)
-	assert(math.abs(dmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION) * 0.5) < 1e-6 and out == "block", "defense buff stacks with block")
+	assert(
+		math.abs(dmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION) * 0.5) < 1e-6 and out == "block",
+		"defense buff stacks with block"
+	)
 
 	-- Unblockable grab drain still benefits from the 50% Defense buff.
 	local grabCtx = table.clone(defCtx)

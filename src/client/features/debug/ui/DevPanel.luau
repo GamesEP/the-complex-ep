@@ -14,6 +14,7 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Environment = require(Shared.core.Environment)
 local Remotes = require(Shared.core.Net.Remotes)
@@ -47,8 +48,8 @@ local TAB_META = {
 	{ id = "overlays", label = "Overlay" },
 }
 
-local QUICK_WORLD_ATTRS = { "DebugSandbox" }
-local QUICK_PLAYER_ATTRS = { "IsAdmin", "DebugGodMode", "DebugNoCooldowns" }
+local QUICK_WORLD_ATTRS = { Attr.World.DebugSandbox }
+local QUICK_PLAYER_ATTRS = { Attr.Player.IsAdmin, Attr.Player.DebugGodMode, Attr.Player.DebugNoCooldowns }
 
 export type StartOptions = {
 	setArenaTheme: ((string?) -> ())?,
@@ -159,7 +160,7 @@ local function DevPanelApp(props: { world: Instance, player: Player })
 	local quickVisible = hooks.useAtom(DebugStore.quickBarVisible)
 	local overlays = hooks.useAtom(DebugStore.overlays)
 	local status = hooks.useAtom(DebugStore.lastCommandStatus)
-	local isAdminAttr = hooks.useAttribute(props.player, "IsAdmin")
+	local isAdminAttr = hooks.useAttribute(props.player, Attr.Player.IsAdmin)
 
 	local allowed = Environment.isStudio() or isAdminAttr == true
 	if not allowed then
@@ -366,7 +367,10 @@ local function DevPanelApp(props: { world: Instance, player: Player })
 				}, {
 					Footer = React.createElement(ui.Title, {
 						text = if status
-							then `{if status.ok then "OK" else "ERR"} · {status.action}{if status.message and status.message ~= "" then `: {status.message}` else ""}`
+							then `{if status.ok then "OK" else "ERR"} · {status.action}{if status.message
+									and status.message ~= ""
+								then `: {status.message}`
+								else ""}`
 							else "Listo · F4 abre/cierra el panel",
 						font = ui.MONO_FONT,
 						textSize = 11,
@@ -395,7 +399,7 @@ function DevPanel.start(options: StartOptions?)
 
 	ContextActionService:BindAction("DevPanelToggle", function(_name, state)
 		if state == Enum.UserInputState.Begin then
-			if Environment.isStudio() or localPlayer:GetAttribute("IsAdmin") == true then
+			if Environment.isStudio() or localPlayer:GetAttribute(Attr.Player.IsAdmin) == true then
 				DebugStore.toggleOpen()
 			end
 			return Enum.ContextActionResult.Sink

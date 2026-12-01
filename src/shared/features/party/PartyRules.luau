@@ -8,7 +8,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
-local Difficulty = require(script.Parent.Parent.enemies.Difficulty)
+local Difficulty = require(script.Parent.Parent.Parent.core.Difficulty)
 
 local PartyRules = {}
 
@@ -141,12 +141,7 @@ function PartyRules.leave(state: State, userId: number): (boolean, string?, numb
 end
 
 -- Creates a new party with `userId` as leader. Leaves any previous party first cleanly.
-function PartyRules.createParty(
-	state: State,
-	userId: number,
-	privacy: any?,
-	difficulty: any?
-): (Party?, string?)
+function PartyRules.createParty(state: State, userId: number, privacy: any?, difficulty: any?): (Party?, string?)
 	local existing = PartyRules.getPlayerParty(state, userId)
 	if existing and existing.locked then
 		return nil, "party_locked"
@@ -372,7 +367,8 @@ function PartyRules.lockForRun(state: State, userId: number, soloDifficulty: any
 		leaderId = party.leaderId,
 		difficulty = party.difficulty,
 		members = table.clone(party.members),
-	}, nil
+	},
+		nil
 end
 
 function PartyRules.unlockParty(state: State, partyId: string?): boolean
@@ -402,7 +398,10 @@ function PartyRules.selfTest()
 
 	-- 1. Create open party and join up to 4 players; 5th player rejected.
 	local p1, err1 = PartyRules.createParty(s, 101, "open", "hard")
-	assert(p1 ~= nil and err1 == nil and p1.leaderId == 101 and p1.privacy == "open" and p1.difficulty == "hard", "create open party")
+	assert(
+		p1 ~= nil and err1 == nil and p1.leaderId == 101 and p1.privacy == "open" and p1.difficulty == "hard",
+		"create open party"
+	)
 	assert((PartyRules.joinOpen(s, 102, p1.id)) == true, "member 2 joins open party")
 	assert((PartyRules.joinOpen(s, 103, p1.id)) == true, "member 3 joins open party")
 	assert((PartyRules.joinOpen(s, 104, p1.id)) == true, "member 4 joins open party")
@@ -426,7 +425,10 @@ function PartyRules.selfTest()
 
 	-- 4. Private invite expiry and accept flow.
 	local inv1, invErr = PartyRules.invite(s, 101, 105, 100)
-	assert(inv1 ~= nil and invErr == nil and inv1.expiresAt == 100 + Config.PARTY_INVITE_SECONDS, "invite created with TTL")
+	assert(
+		inv1 ~= nil and invErr == nil and inv1.expiresAt == 100 + Config.PARTY_INVITE_SECONDS,
+		"invite created with TTL"
+	)
 	local okExp, errExp = PartyRules.respondInvite(s, 105, p1.id, true, 100 + Config.PARTY_INVITE_SECONDS + 0.1)
 	assert(not okExp and errExp == "invite_expired", "expired invite rejected")
 
@@ -441,14 +443,20 @@ function PartyRules.selfTest()
 
 	-- 6. New leader locks party for launch; locked party refuses joins/kicks until unlocked.
 	local payload, lockErr = PartyRules.lockForRun(s, 102)
-	assert(payload ~= nil and lockErr == nil and payload.leaderId == 102 and #payload.members == 3, "leader locks party for run")
+	assert(
+		payload ~= nil and lockErr == nil and payload.leaderId == 102 and #payload.members == 3,
+		"leader locks party for run"
+	)
 	local okKickLocked, errKickLocked = PartyRules.kick(s, 102, 103)
 	assert(not okKickLocked and errKickLocked == "party_locked", "locked party blocks kick")
 	assert(PartyRules.unlockParty(s, payload.partyId), "unlocks party after teleport failure")
 
 	-- 7. Solo player without a party launches directly.
 	local soloPayload, soloErr = PartyRules.lockForRun(s, 999, "deadzone")
-	assert(soloPayload ~= nil and soloErr == nil and #soloPayload.members == 1 and soloPayload.difficulty == "deadzone", "solo launch works")
+	assert(
+		soloPayload ~= nil and soloErr == nil and #soloPayload.members == 1 and soloPayload.difficulty == "deadzone",
+		"solo launch works"
+	)
 end
 
 return PartyRules

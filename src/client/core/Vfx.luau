@@ -1,16 +1,18 @@
 --[[
-	The shared effect primitives the combat and enemy features draw with: a smooth expanding floor
-	ring, a particle burst and a light flash. Client-only, nothing collides, everything cleans
-	itself up.
+	The shared effect primitives the combat and enemy features draw with:
+	- Smooth Beam floor rings (`ring`, `circle`), particle bursts (`burst`), and pooled point
+	  light flashes (`flash`) — client-only, self-cleaning, driven by one lazy Heartbeat.
+	- Anchored, collision-free, query-free VFX parts (`ghost`, `smoothPart`, `makeVfxPart`,
+	  `spawnTweenedPart`) and line/list helpers (`flatUnit`, `positionSegment`, `destroyPartList`).
 
-	The ring is four curved Beams, one per quarter, not a loop of parts. The part loops it replaces
-	(12-14 ellipsoids chasing each other round) read as a jagged polygon from the isometric camera
-	however many segments they had. See docs/combat.md, "Effect primitives".
+	The Beam rings replace part loops where a clean circle reads better from the isometric camera.
+	See docs/combat.md, "Effect primitives".
 ]]
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 
@@ -39,6 +41,53 @@ export type RingSpec = {
 	halo: boolean?,
 	-- Starting opacity, 0 transparent .. 1 solid (default 0.95).
 	opacity: number?,
+}
+
+export type Circle = {
+	-- Moves and resizes the ring; `transparency` 1 hides it.
+	set: (self: Circle, position: Vector3, radius: number, width: number, transparency: number) -> (),
+	destroy: (self: Circle) -> (),
+}
+
+export type BurstSpec = {
+	position: Vector3,
+	color: Color3,
+	count: number,
+	speed: NumberRange?,
+	lifetime: NumberRange?,
+	size: number?,
+	spread: number?,
+	texture: ("spark" | "glow" | "smoke")?,
+	gravity: number?,
+	drag: number?,
+	emission: number?,
+	-- Second colour the particles fade towards.
+	fadeTo: Color3?,
+	-- Axis the `spread` cone opens around (default straight up).
+	direction: Vector3?,
+}
+
+export type FlashSpec = {
+	position: Vector3,
+	color: Color3,
+	range: number?,
+	brightness: number?,
+	duration: number?,
+}
+
+export type TweenedPartSpec = {
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	shape: Enum.PartType?,
+	smooth: boolean?,
+	transparency: number?,
+	material: Enum.Material?,
+	duration: number,
+	style: Enum.EasingStyle?,
+	direction: Enum.EasingDirection?,
+	goal: { [string]: any },
+	lifetime: number?,
 }
 
 type LiveRing = {
@@ -187,12 +236,6 @@ function Vfx.ring(spec: RingSpec)
 	ensureHeartbeat()
 end
 
-export type Circle = {
-	-- Moves and resizes the ring; `transparency` 1 hides it.
-	set: (self: Circle, position: Vector3, radius: number, width: number, transparency: number) -> (),
-	destroy: (self: Circle) -> (),
-}
-
 -- A persistent smooth ring the caller drives every frame (a pool's edge, a zone's rim).
 function Vfx.circle(color: Color3, halo: boolean?): Circle
 	local ring: LiveRing = {
@@ -225,24 +268,6 @@ function Vfx.circle(color: Color3, halo: boolean?): Circle
 	return circle :: any
 end
 
-export type BurstSpec = {
-	position: Vector3,
-	color: Color3,
-	count: number,
-	speed: NumberRange?,
-	lifetime: NumberRange?,
-	size: number?,
-	spread: number?,
-	texture: ("spark" | "glow" | "smoke")?,
-	gravity: number?,
-	drag: number?,
-	emission: number?,
-	-- Second colour the particles fade towards.
-	fadeTo: Color3?,
-	-- Axis the `spread` cone opens around (default straight up).
-	direction: Vector3?,
-}
-
 -- A one-shot particle burst at `position`.
 function Vfx.burst(spec: BurstSpec)
 	local host = Instance.new("Attachment")
@@ -259,9 +284,7 @@ function Vfx.burst(spec: BurstSpec)
 		emitter.EmissionDirection = Enum.NormalId.Front
 	end
 	emitter.Texture = TEXTURES[spec.texture or "spark"]
-	emitter.Color = if spec.fadeTo
-		then ColorSequence.new(spec.color, spec.fadeTo)
-		else ColorSequence.new(spec.color)
+	emitter.Color = if spec.fadeTo then ColorSequence.new(spec.color, spec.fadeTo) else ColorSequence.new(spec.color)
 	local size = spec.size or 0.6
 	emitter.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, size),
@@ -288,14 +311,6 @@ function Vfx.burst(spec: BurstSpec)
 	emitter:Emit(spec.count)
 	Debris:AddItem(host, emitter.Lifetime.Max + 0.1)
 end
-
-export type FlashSpec = {
-	position: Vector3,
-	color: Color3,
-	range: number?,
-	brightness: number?,
-	duration: number?,
-}
 
 -- A brief point light that lights the floor and anything standing near the effect. At
 -- Config.VFX_MAX_LIVE_FLASHES it re-arms the nearest live flash instead of adding a light.
@@ -327,8 +342,141 @@ function Vfx.flash(spec: FlashSpec)
 	light.Brightness = brightness
 	light.Shadows = false
 	light.Parent = host
-	table.insert(flashes, { host = host, light = light, startedAt = os.clock(), duration = duration, peak = brightness })
+	table.insert(
+		flashes,
+		{ host = host, light = light, startedAt = os.clock(), duration = duration, peak = brightness }
+	)
 	ensureHeartbeat()
+end
+
+--=============================================================================
+-- Part and line helpers
+--=============================================================================
+
+-- The flags every VFX part shares. CanQuery off is load-bearing, not tidiness: without it a
+-- raycast or spatial query lands on the effect instead of whatever is behind it.
+local function inertPart(): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	return part
+end
+
+function Vfx.flatUnit(direction: Vector3, fallback: Vector3?): Vector3
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	return if flat.Magnitude > 1e-3 then flat.Unit else (fallback or Vector3.new(0, 0, -1))
+end
+
+function Vfx.ghost(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType?): Part
+	local part = inertPart()
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = 0.25
+	if shape then
+		part.Shape = shape
+	end
+	part.Size = size
+	part.CFrame = cframe
+	part.Parent = workspace
+	return part
+end
+
+-- Spawns a smooth tapered ellipsoid part (zero boxy or pointed edges) for silky arcs, trails,
+-- shockwave rims, and energy streaks.
+function Vfx.smoothPart(size: Vector3, cframe: CFrame, color: Color3, transparency: number): Part
+	local part = inertPart()
+	part.Shape = Enum.PartType.Block
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = transparency
+	part.Size = size
+	part.CFrame = cframe
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	part.Parent = workspace
+	return part
+end
+
+function Vfx.spawnTweenedPart(spec: TweenedPartSpec): Part
+	local part = if spec.smooth
+		then Vfx.smoothPart(
+			spec.size,
+			spec.cframe,
+			spec.color,
+			if spec.transparency ~= nil then spec.transparency else 0.25
+		)
+		else Vfx.ghost(spec.size, spec.cframe, spec.color, spec.shape)
+	if spec.material then
+		part.Material = spec.material
+	end
+	if not spec.smooth and spec.transparency ~= nil then
+		part.Transparency = spec.transparency
+	end
+	local info =
+		TweenInfo.new(spec.duration, spec.style or Enum.EasingStyle.Quad, spec.direction or Enum.EasingDirection.Out)
+	TweenService:Create(part, info, spec.goal):Play()
+	Debris:AddItem(part, spec.lifetime or (spec.duration + 0.04))
+	return part
+end
+
+-- A named VFX part in `parent`, smooth (sphere-meshed) unless a shape is given or `smooth` is
+-- false. Size and CFrame are the caller's to set.
+function Vfx.makeVfxPart(
+	parent: Instance,
+	name: string,
+	color: Color3,
+	material: Enum.Material?,
+	shape: Enum.PartType?,
+	transparency: number?,
+	smooth: boolean?
+): Part
+	local p = inertPart()
+	p.Name = name
+	p.Material = material or Enum.Material.Neon
+	p.Color = color
+	p.Transparency = transparency or 0
+	if shape then
+		p.Shape = shape
+	elseif smooth ~= false then
+		-- Smooth tapered ellipsoid mesh eliminates sharp 90-degree boxy edges on ribbons,
+		-- lightning bolts, shockwave rims, sparks, and slash arcs.
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
+	p.Parent = parent
+	return p
+end
+
+-- Stretches `part` along the segment p0 -> p1 (its local Z), `thickness` square in cross-section.
+function Vfx.positionSegment(part: Part, p0: Vector3, p1: Vector3, thickness: number)
+	local delta = p1 - p0
+	local len = delta.Magnitude
+	if len < 1e-3 then
+		part.Size = Vector3.new(thickness, thickness, 0.05)
+		part.CFrame = CFrame.new(p0)
+		return
+	end
+	local mid = (p0 + p1) * 0.5
+	part.Size = Vector3.new(thickness, thickness, len)
+	part.CFrame = CFrame.lookAt(mid, p1)
+end
+
+-- Destroys every part in `list` that is still parented. Leaves the list itself alone; clearing
+-- the caller's reference is the caller's job.
+function Vfx.destroyPartList(list: { any }?)
+	if not list then
+		return
+	end
+	for _, p in ipairs(list) do
+		if p.Parent then
+			p:Destroy()
+		end
+	end
 end
 
 return Vfx

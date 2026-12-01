@@ -187,7 +187,10 @@ function RunFlow.selfTest()
 
 	-- Single-floor victory path (5 rooms, 1 floor).
 	local s = RunFlow.initial(5, 1)
-	assert(is(s.status, "preparing") and s.room == 1 and s.roomCount == 5 and s.floorCount == 1, "initial state is preparing room 1/5")
+	assert(
+		is(s.status, "preparing") and s.room == 1 and s.roomCount == 5 and s.floorCount == 1,
+		"initial state is preparing room 1/5"
+	)
 
 	s = RunFlow.start(s, 10)
 	assert(is(s.status, "fighting") and s.startedAt == 10, "start enters fighting")
@@ -195,7 +198,10 @@ function RunFlow.selfTest()
 	for r = 1, 4 do
 		s = RunFlow.recordKill(s)
 		s = RunFlow.onRoomCleared(s, 10 + r * 20)
-		assert(is(s.status, "transition") and s.roomsCleared == r and not RunFlow.isFloorBoundary(s), `clearing room {r} opens transition door`)
+		assert(
+			is(s.status, "transition") and s.roomsCleared == r and not RunFlow.isFloorBoundary(s),
+			`clearing room {r} opens transition door`
+		)
 		s = RunFlow.advanceRoom(s)
 		assert(is(s.status, "fighting") and s.room == r + 1, `advancing enters room {r + 1}`)
 	end
@@ -205,7 +211,10 @@ function RunFlow.selfTest()
 	s = RunFlow.onRoomCleared(s, 150)
 	assert(is(s.status, "victory") and s.roomsCleared == 5 and s.kills == 5, "clearing room 5 wins the floor")
 	local sum = RunFlow.summary(s, 200)
-	assert(sum.victory and sum.elapsedSeconds == 140 and sum.kills == 5 and sum.roomsCleared == 5, "victory summary freezes elapsed time")
+	assert(
+		sum.victory and sum.elapsedSeconds == 140 and sum.kills == 5 and sum.roomsCleared == 5,
+		"victory summary freezes elapsed time"
+	)
 
 	-- Full 5-floor (25-room) victory path with floor boundaries.
 	local mf = RunFlow.start(RunFlow.initial(5, 5), 0)
@@ -231,10 +240,20 @@ function RunFlow.selfTest()
 	d = RunFlow.onWipe(d, 95)
 	assert(is(d.status, "defeat") and d.roomsCleared == 1, "wipe records defeat with rooms cleared so far")
 	local dSum = RunFlow.summary(d, 120)
-	assert(not dSum.victory and dSum.elapsedSeconds == 45 and dSum.roomsCleared == 1 and dSum.totalRoomCount == 25, "defeat summary freezes time")
+	assert(
+		not dSum.victory and dSum.elapsedSeconds == 45 and dSum.roomsCleared == 1 and dSum.totalRoomCount == 25,
+		"defeat summary freezes time"
+	)
 
 	local retry = RunFlow.start(RunFlow.initial(5, 5), 130)
-	assert(is(retry.status, "fighting") and retry.floor == 1 and retry.room == 1 and retry.kills == 0 and retry.roomsCleared == 0, "retry resets cleanly")
+	assert(
+		is(retry.status, "fighting")
+			and retry.floor == 1
+			and retry.room == 1
+			and retry.kills == 0
+			and retry.roomsCleared == 0,
+		"retry resets cleanly"
+	)
 
 	-- Doorway trigger geometry check.
 	assert(RunFlow.inDoorZone(Vector3.new(0, 3, -63)), "standing in North Blast Door triggers advance")
@@ -243,13 +262,22 @@ function RunFlow.selfTest()
 
 	-- Admin debug jump & force-status transitions.
 	local jumped = RunFlow.jumpToRoom(RunFlow.initial(5), 5, 25)
-	assert(is(jumped.status, "fighting") and jumped.room == 5 and jumped.roomsCleared == 4 and jumped.startedAt == 25, "jumpToRoom enters fighting at target room")
+	assert(
+		is(jumped.status, "fighting") and jumped.room == 5 and jumped.roomsCleared == 4 and jumped.startedAt == 25,
+		"jumpToRoom enters fighting at target room"
+	)
 	local forcedWin = RunFlow.forceStatus(jumped, "victory", 40)
-	assert(is(forcedWin.status, "victory") and forcedWin.roomsCleared == 5 and forcedWin.endedAt == 40, "forceStatus victory completes floor")
+	assert(
+		is(forcedWin.status, "victory") and forcedWin.roomsCleared == 5 and forcedWin.endedAt == 40,
+		"forceStatus victory completes floor"
+	)
 	local forcedLoss = RunFlow.forceStatus(jumped, "defeat", 45)
 	assert(is(forcedLoss.status, "defeat") and forcedLoss.endedAt == 45, "forceStatus defeat ends run")
 	local forcedPrep = RunFlow.forceStatus(forcedLoss, "preparing", 50)
-	assert(is(forcedPrep.status, "preparing") and forcedPrep.room == 1 and forcedPrep.kills == 0, "forceStatus preparing resets cleanly")
+	assert(
+		is(forcedPrep.status, "preparing") and forcedPrep.room == 1 and forcedPrep.kills == 0,
+		"forceStatus preparing resets cleanly"
+	)
 end
 
 return RunFlow

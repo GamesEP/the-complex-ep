@@ -1,0 +1,110 @@
+--[[
+	The shapes CombatService's submodules pass between them, and the context table `init.luau`
+	owns and hands to each submodule's `init`. Types only; requiring this returns an empty table.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Melee = require(Shared.features.combat.Melee)
+
+export type Enemy = {
+	body: BasePart,
+	model: Model?,
+	radius: number,
+	health: number,
+	dead: boolean?,
+	spec: any,
+	state: any,
+}
+export type HitTier = "light" | "medium" | "heavy"
+export type HitInfo = { tier: HitTier?, sourcePos: Vector3? }
+export type ShoveSpec = {
+	direction: Vector3,
+	distance: number,
+	seconds: number,
+	slowFactor: number?,
+	slowUntil: number?,
+}
+export type Enemies = {
+	list: () -> { Enemy },
+	damage: (Enemy, number, HitInfo?) -> (),
+	taunt: (Enemy, Player, number) -> (),
+	shove: (Enemy, ShoveSpec) -> (),
+	stun: (Enemy, number) -> (),
+}
+
+-- Active Santuario healing zones and Vórtice boomerang daggers.
+export type HealZone = { position: Vector3, radius: number, untilAt: number, nextTickAt: number, healScale: number? }
+export type Boomerang = {
+	owner: Player,
+	startPos: Vector3,
+	apexPos: Vector3,
+	startedAt: number,
+	outSeconds: number,
+	returnSeconds: number,
+	outDamage: number,
+	returnDamage: number,
+	hitOut: { [Enemy]: boolean },
+	hitBack: { [Enemy]: boolean },
+}
+
+export type ActiveHitbox = {
+	owner: Player,
+	shape: Melee.HitboxShape,
+	facing: Vector3,
+	fixedOrigin: Vector3?,
+	range: number,
+	arc: number,
+	halfWidth: number,
+	damage: number,
+	tier: HitTier,
+	startedAt: number,
+	endsAt: number,
+	hitSet: { [Enemy]: boolean },
+	notifiedHit: boolean,
+	stunDuration: number?,
+	pushDistance: number?,
+}
+export type HitboxSpec = {
+	owner: Player,
+	shape: Melee.HitboxShape,
+	facing: Vector3,
+	fixedOrigin: Vector3?,
+	range: number,
+	arc: number?,
+	halfWidth: number?,
+	damage: number,
+	tier: HitTier,
+	duration: number,
+	startedAt: number?,
+	pushDistance: number?,
+	stunDuration: number?,
+}
+
+export type DebugLogKind = "info" | "hit" | "hurt" | "parry" | "warn"
+
+-- The module-level state more than one submodule touches, gathered in one place. `init.luau`
+-- builds it once at require time and never replaces a table in it (`clear` uses `table.clear`),
+-- so a submodule may cache a table field in a local at `init` and read that local in its hot
+-- loop. The three dependencies arrive later, in `start`, and are always read through the table.
+export type Context = {
+	-- Filled in by `CombatService.start`.
+	enemies: Enemies,
+	isPaused: (() -> boolean)?,
+	onLethalDamage: ((Player) -> boolean)?,
+
+	-- Per player, server-only. Forgotten in `forget`, from PlayerRemoving. The heavy-charge clock
+	-- is the server's own `os.clock()`, which a client cannot move.
+	heavyCharges: { [Player]: number },
+	-- Bumped to cancel an Over Drive channel in flight: its task compares its token on wake.
+	overDriveTokens: { [Player]: number },
+	dashStates: { [Player]: { charges: number, rechargeAt: number } },
+
+	-- What the combat Heartbeat steps.
+	activeHitboxes: { ActiveHitbox },
+	boomerangs: { Boomerang },
+	healZones: { HealZone },
+}
+
+return {}

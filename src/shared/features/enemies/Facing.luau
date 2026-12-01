@@ -118,7 +118,10 @@ function Facing.selfTest()
 	local small = Facing.clampError(fwd, Facing.turnToward(fwd, right, 1, 1000, math.rad(10)), math.rad(15))
 	assert(math.abs(Facing.angleBetween(small, fwd)) < 1e-6, "within the limit: untouched")
 	local big = Facing.clampError(fwd, back, math.rad(15))
-	assert(math.abs(math.abs(deg(Facing.angleBetween(big, back))) - 15) < 1e-3, "beyond the limit: exactly the limit off")
+	assert(
+		math.abs(math.abs(deg(Facing.angleBetween(big, back))) - 15) < 1e-3,
+		"beyond the limit: exactly the limit off"
+	)
 end
 
 return Facing

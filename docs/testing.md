@@ -14,7 +14,9 @@ that half has its own traps.
 make test              # everything
 make test ONLY=ui      # one suite
 make test-list         # what suites exist — asked of the runner, so it cannot go stale
-make check             # the suites, the globals gate, and a real build. What CI runs.
+make check             # suites, style, models, globals, type ratchet, a real build. What CI runs.
+make models-check      # every tracked .rbxmx is byte-identical to what its generator writes
+make types             # no file has more type errors than scripts/type-baseline.json allows
 ```
 
 `scripts/run-tests.luau` is one entry point rather than one script per check, so CI, the publish
@@ -25,17 +27,28 @@ added to `SUITES`.
 |---|---|
 | `syntax` | Compiles every `.luau` under `src/` and `scripts/` |
 | `shared` | Runs `selfTest` on every pure module under `shared/features/` |
-| `core` | Runs `selfTest` on every pure module at the top of `shared/core/` |
+| `core` | Runs `selfTest` on every pure module in `shared/core/` (including `Net/Contract`), and checks the Studio start-up walk's skip list (below) |
+| `server-core` | Runs `selfTest` on every module under `server/core/` that defines one — today `Net/RateLimiter` |
 | `layout` | `ScreenMetrics.selfTest` — the scale thresholds |
 | `ui` | Runs `selfTest` on every store under `client/features/*/stores/` |
+| `attributes` | Every attribute name in `src/` comes from `shared/core/Attr`: no string literal in an attribute call or name list, no `Attr.<Group>.<Name>` the registry lacks, no unregistered name held in Config. See [net-contract.md](net-contract.md#attribute-names-come-from-the-registry) |
 
-Three of those discover their subjects by walking the tree. A new shared rule, a new piece of
+Four of those discover their subjects by walking the tree. A new shared rule, a new piece of
 core vocabulary or a new store is tested by existing, with nothing to register.
 
-`core` walks **top-level files only**, and that boundary is the point rather than an accident:
-everything else in `core/` is a folder, and the folders are the parts that reach for a service.
-`Net/Remotes` creates a RemoteEvent at require time and cannot load offline at all. A module that
-belongs in this suite is one with nothing to stub.
+`core` loads **every top-level file, and inside a folder only a module that defines a
+`selfTest`**. That boundary is the point rather than an accident: the folders are where the parts
+that reach for a service live. `Net/Remotes` creates a RemoteEvent at require time and cannot load
+offline at all, so it carries no `selfTest`; `Net/Contract` is pure and does. Writing a
+`selfTest` in a `core/` subfolder is the module saying it has nothing to stub.
+
+`server-core` exists for the one kind of rule that cannot move to `shared/`: a decision whose
+state only the server holds. The rate limiter is the case — its per-player buckets mean nothing
+on a client, and it is the defence every remote depends on. It takes the same boundary as a
+`core` folder (only a module that defines a `selfTest` is loaded), gets `Players` with an inert
+`PlayerRemoving` and nothing else, and a module that needs more than that does not belong there.
+A time-dependent rule like this one takes its clock as a seam — an upvalue defaulting to
+`os.clock`, swapped by its own `selfTest` and restored after — rather than waiting a second.
 
 ### The sandbox
 
@@ -63,8 +76,13 @@ at all, and it is worth taking seriously rather than working around: a test that
 run is a test of the stubs.
 
 What that means in practice is *extract the decision*. A rule that is `(inputs) -> outcome` with
-no service in the middle can be a shared module with a `selfTest`. The candidates worth the
-effort:
+no service in the middle can be a shared module with a `selfTest`. **Nothing under
+`src/server/features/` is loaded by any suite**, so a pure decision written inside a service is
+untested however simple it is: move it to the feature's `shared/features/<feature>/` module and
+have the service call it with the live values. `hub/ServerMode` (which server is the Hub, from
+the place ids) and `telemetry/ClientReport` (what the server accepts from a client's fault
+batch) are that move. Read a flag from Config in the caller and pass it in, so the rule stays a
+function of its arguments and the test can try both values. The candidates worth the effort:
 
 - **Orderings.** "A message arrived about an object that has already been replaced." "An effect
   fired before its screen mounted." These need two clients and a stopwatch to reproduce by hand
@@ -76,7 +94,25 @@ effort:
   Neither should happen, both are one typo away.
 
 Pure modules also run their own `selfTest` on start in Studio, which is the moment somebody is
-about to find out they broke it.
+about to find out they broke it. The server bootstrap does not list them: `shared/core/SelfTests`
+walks `Shared` by the offline runner's rules — every module under `features/`; under `core/`,
+every module directly in it and every module in a Folder (Net) except those named in
+`SelfTests.SKIP` — in full-name order, and errors on the first failure, naming the module. A
+running game cannot read source, so `SKIP` stands in for the offline "only if it defines a
+`selfTest`": it names `Net/Remotes`, which creates RemoteEvents at require time, and the `core`
+suite fails if any other module that walk would require cannot load without a service, or if a
+`SKIP` entry names nothing. The server-only `server-core` selfTests are offline only.
+
+---
+
+## `make models-check`
+
+Every `.rbxmx` under `assets/models/` is generated by a Lune script, so the tracked file and its
+generator can drift: a generator edited without `make models`, or a model edited by hand or in
+Studio. `make models-check` (`scripts/build-models.luau --check`) regenerates everything into a
+scratch directory under `temp/` and fails on any byte that differs, any model generated but not
+tracked, and any tracked model nothing generates. The fix is always the generator, then
+`make models` — the models are generator-owned; see [assets/README.md](../assets/README.md).
 
 ---
 
@@ -102,6 +138,27 @@ how a feature ends up sitting behind a condition that can never be true.
 
 Needs `make lsp-defs` once per machine.
 
+## `make types`
+
+`make analyze` cannot gate, because the codebase carries type errors nobody is fixing today. `make
+types` (`scripts/check-types.luau`) is the part of it that can: it runs the same `luau-lsp
+analyze`, counts `TypeError`s per file, and fails when a file has more than
+`scripts/type-baseline.json` records for it, or when a file missing from the baseline has any.
+Lints such as `DeprecatedApi` are not counted.
+
+A file's count is its distinct error *sites* (line, column, message). `luau-lsp` repeats a site
+once per context it type-checked the file in, and how many contexts that is depends on the order
+the filesystem lists `src` — so adding or deleting an unrelated file moved the raw count of files
+nobody touched. Counting raw repeats made the ratchet fail on changes that added no error.
+
+The count may only go down. A change that fixes errors lowers the baseline in the same change,
+with `lune run scripts/check-types.luau --update`, which refuses to raise any number. A file that
+reaches zero gets `--!strict`, so it cannot drift back unnoticed. `--rebaseline` writes the current
+counts unconditionally; it exists for a `luau-lsp` bump in `rokit.toml`, and the baseline's diff is
+then the review.
+
+Needs `make lsp-defs` once per machine.
+
 ---
 
 ## In Studio
@@ -124,8 +181,8 @@ in this repo.
 
 ### The MCP Luau VM is separate from the game's
 
-`require` there returns a fresh copy of a module, so reading module state — a cached table, an
-`isBlocked()` — tells you nothing about the running game.
+`require` there returns a fresh copy of a module, so reading module state — a cached table, or
+`CombatInput/Status.isInputGated()` — tells you nothing about the running game.
 
 **It also caches across calls.** Require a module, edit it, let Rojo sync, require it again in a
 later call, and you still get the *first* table, with none of your new fields — so anything

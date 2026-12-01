@@ -12,16 +12,17 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunServiceEngine = game:GetService("RunService")
+local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Environment = require(Shared.core.Environment)
+local ServerMode = require(Shared.features.hub.ServerMode)
 
 local RunTeleport = {}
 
-export type ServerMode = "hub" | "run"
+export type ServerMode = ServerMode.Mode
 
 export type LaunchPayload = {
 	partyId: string?,
@@ -31,47 +32,28 @@ export type LaunchPayload = {
 }
 
 local onTeleportFailed: ((Player, string, string) -> ())? = nil
-local recordLog: ((string, string, { [string]: any }?) -> ())? = nil
+-- LogSink.record: `(area, code, detail, fields?)`. The detail is the one-line summary and the
+-- fields table is what makes it actionable; passing the table as the detail loses all of it.
+local recordLog: ((string, string, string, { [string]: any }?) -> ())? = nil
 local activeTeleports: { [number]: { partyId: string?, leaderId: number } } = {}
 local lastAttemptAt: { [number]: number } = {}
 local initialized = false
 
-function RunTeleport.resolveServerMode(
-	placeId: number,
-	privateServerId: string,
-	hubPlaceId: number,
-	runPlaceId: number,
-	isStudio: boolean
-): ServerMode
-	if runPlaceId > 0 and placeId == runPlaceId then
-		return "run"
-	end
-	if privateServerId ~= "" and (hubPlaceId == 0 or placeId ~= hubPlaceId) then
-		return "run"
-	end
-	if hubPlaceId > 0 and placeId == hubPlaceId then
-		return "hub"
-	end
-	if isStudio then
-		return if Config.STUDIO_START_IN_HUB then "hub" else "run"
-	end
-	return "hub"
-end
-
 function RunTeleport.currentServerMode(): ServerMode
 	local hubPlaceId = Environment.id("HUB_PLACE_ID")
 	local runPlaceId = Environment.id("RUN_PLACE_ID")
-	return RunTeleport.resolveServerMode(
+	return ServerMode.resolve(
 		game.PlaceId,
 		game.PrivateServerId,
 		hubPlaceId,
 		runPlaceId,
-		RunServiceEngine:IsStudio()
+		RunService:IsStudio(),
+		Config.STUDIO_START_IN_HUB
 	)
 end
 
 function RunTeleport.isMultiPlaceLive(): boolean
-	if RunServiceEngine:IsStudio() then
+	if RunService:IsStudio() then
 		return false
 	end
 	local runPlaceId = Environment.id("RUN_PLACE_ID")
@@ -94,7 +76,7 @@ end
 
 function RunTeleport.start(deps: {
 	onTeleportFailed: ((Player, string, string) -> ())?,
-	record: ((string, string, { [string]: any }?) -> ())?,
+	record: ((string, string, string, { [string]: any }?) -> ())?,
 })
 	onTeleportFailed = deps.onTeleportFailed
 	recordLog = deps.record
@@ -103,21 +85,23 @@ function RunTeleport.start(deps: {
 	end
 	initialized = true
 
-	TeleportService.TeleportInitFailed:Connect(function(player: Player, result: Enum.TeleportResult, errorMessage: string)
-		local meta = activeTeleports[player.UserId]
-		activeTeleports[player.UserId] = nil
-		if recordLog then
-			recordLog("teleport", "TeleportInitFailed", {
-				userId = player.UserId,
-				result = tostring(result),
-				message = errorMessage,
-				partyId = if meta then meta.partyId else nil,
-			})
+	TeleportService.TeleportInitFailed:Connect(
+		function(player: Player, result: Enum.TeleportResult, errorMessage: string)
+			local meta = activeTeleports[player.UserId]
+			activeTeleports[player.UserId] = nil
+			if recordLog then
+				recordLog("teleport", "TeleportInitFailed", errorMessage, {
+					userId = player.UserId,
+					result = tostring(result),
+					message = errorMessage,
+					partyId = if meta then meta.partyId else nil,
+				})
+			end
+			if onTeleportFailed then
+				onTeleportFailed(player, tostring(result), errorMessage)
+			end
 		end
-		if onTeleportFailed then
-			onTeleportFailed(player, tostring(result), errorMessage)
-		end
-	end)
+	)
 end
 
 -- Launches `members` into a private Run server (or local Studio fallback via `onLocalFallback`).
@@ -155,7 +139,7 @@ function RunTeleport.launchParty(
 	end)
 	if not okReserve or type(accessCodeOrErr) ~= "string" then
 		if recordLog then
-			recordLog("teleport", "ReserveServerFailed", {
+			recordLog("teleport", "ReserveServerFailed", tostring(accessCodeOrErr), {
 				runPlaceId = runPlaceId,
 				error = tostring(accessCodeOrErr),
 				partyId = payload.partyId,
@@ -185,7 +169,7 @@ function RunTeleport.launchParty(
 			activeTeleports[p.UserId] = nil
 		end
 		if recordLog then
-			recordLog("teleport", "TeleportAsyncFailed", {
+			recordLog("teleport", "TeleportAsyncFailed", tostring(tpErr), {
 				runPlaceId = runPlaceId,
 				error = tostring(tpErr),
 				partyId = payload.partyId,
@@ -198,7 +182,7 @@ end
 
 function RunTeleport.returnToHub(player: Player, onLocalFallback: (Player) -> ()): boolean
 	local hubPlaceId = Environment.id("HUB_PLACE_ID")
-	if RunServiceEngine:IsStudio() or hubPlaceId <= 0 or hubPlaceId == game.PlaceId then
+	if RunService:IsStudio() or hubPlaceId <= 0 or hubPlaceId == game.PlaceId then
 		onLocalFallback(player)
 		return true
 	end
@@ -206,7 +190,7 @@ function RunTeleport.returnToHub(player: Player, onLocalFallback: (Player) -> ()
 		TeleportService:TeleportAsync(hubPlaceId, { player })
 	end)
 	if not ok and recordLog then
-		recordLog("teleport", "ReturnToHubFailed", {
+		recordLog("teleport", "ReturnToHubFailed", tostring(err), {
 			userId = player.UserId,
 			hubPlaceId = hubPlaceId,
 			error = tostring(err),

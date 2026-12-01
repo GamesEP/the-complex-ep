@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 
@@ -39,7 +40,7 @@ local offerOpenedAt = 0
 local lastOfferId: number? = nil
 
 local function isRunActive(world: Instance?): boolean
-	local rs = if world then world:GetAttribute("RunState") else nil
+	local rs = if world then world:GetAttribute(Attr.World.RunState) else nil
 	return rs == "fighting" or rs == "transition"
 end
 
@@ -47,8 +48,8 @@ local function readOwnedSlots(player: Player): ({ string }, { number })
 	local slots: { string } = {}
 	local levels: { number } = {}
 	for i = 1, Config.ABILITY_SLOTS do
-		local id = player:GetAttribute(`AbilitySlot{i}`)
-		local lv = player:GetAttribute(`AbilityLevel{i}`)
+		local id = player:GetAttribute(Attr.abilitySlot(i))
+		local lv = player:GetAttribute(Attr.abilityLevel(i))
 		slots[i] = if type(id) == "string" then id else ""
 		levels[i] = if type(lv) == "number" then math.floor(lv) else 0
 	end
@@ -177,18 +178,18 @@ end
 local function UpgradeChoice(props)
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
-	local runState = hooks.useAttribute(props.world, "RunState")
+	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
 	local offer = hooks.useAtom(UpgradeStore.offer)
 	local pending = hooks.useAtom(UpgradeStore.pending)
 	local replacingIndex = hooks.useAtom(UpgradeStore.replacingCardIndex)
 
 	-- Subscribe to slot attributes so replace-mode labels always reflect the live build.
-	local slot1 = hooks.useAttribute(player, "AbilitySlot1")
-	local slot2 = hooks.useAttribute(player, "AbilitySlot2")
-	local slot3 = hooks.useAttribute(player, "AbilitySlot3")
-	local level1 = hooks.useAttribute(player, "AbilityLevel1")
-	local level2 = hooks.useAttribute(player, "AbilityLevel2")
-	local level3 = hooks.useAttribute(player, "AbilityLevel3")
+	local slot1 = hooks.useAttribute(player, Attr.Player.AbilitySlot1)
+	local slot2 = hooks.useAttribute(player, Attr.Player.AbilitySlot2)
+	local slot3 = hooks.useAttribute(player, Attr.Player.AbilitySlot3)
+	local level1 = hooks.useAttribute(player, Attr.Player.AbilityLevel1)
+	local level2 = hooks.useAttribute(player, Attr.Player.AbilityLevel2)
+	local level3 = hooks.useAttribute(player, Attr.Player.AbilityLevel3)
 
 	if (runState ~= "fighting" and runState ~= "transition") or not offer or #offer.cards == 0 then
 		return nil
@@ -198,7 +199,8 @@ local function UpgradeChoice(props)
 	local gap = if metrics.compact then 6 else 10
 	local maxRowWidth = math.min(if metrics.compact then 420 else 610, metrics.room.X - 2 * ui.MARGIN)
 	local cardCount = if replacingIndex then Config.ABILITY_SLOTS else #offer.cards
-	local cardWidth = math.max(math.floor((maxRowWidth - gap * math.max(cardCount - 1, 0)) / math.max(cardCount, 1)), 100)
+	local cardWidth =
+		math.max(math.floor((maxRowWidth - gap * math.max(cardCount - 1, 0)) / math.max(cardCount, 1)), 100)
 
 	local cards: { [string]: any } = {
 		List = React.createElement("UIListLayout", {
@@ -383,7 +385,9 @@ function screen.start()
 			return
 		end
 		local nextOffer = payload.offer
-		local nextId = if type(nextOffer) == "table" and type(nextOffer.offerId) == "number" then nextOffer.offerId else nil
+		local nextId = if type(nextOffer) == "table" and type(nextOffer.offerId) == "number"
+			then nextOffer.offerId
+			else nil
 		if nextId ~= lastOfferId then
 			lastOfferId = nextId
 			if nextId ~= nil then

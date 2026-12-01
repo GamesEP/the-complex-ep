@@ -202,11 +202,7 @@ function CombatState.shouldCancelHeavyCharge(hit: IncomingHit): boolean
 	if hit.outcome == "invulnerable" or hit.outcome == "parry" then
 		return false
 	end
-	return hit.lethal == true
-		or hit.grabs == true
-		or hit.knocksBack == true
-		or hit.stuns == true
-		or hit.heavy == true
+	return hit.lethal == true or hit.grabs == true or hit.knocksBack == true or hit.stuns == true or hit.heavy == true
 end
 
 -- Resolves whether an incoming hit interrupts the player's current state, following the priority
@@ -239,9 +235,25 @@ end
 
 function CombatState.selfTest()
 	-- Movement policy: completely removed during Startup, Active, Lunge, Hitstop, Ability, Dash, CC, Downed.
-	for _, locked in ipairs({ "lunge", "startup", "active", "hitstop", "ability", "dash", "parryCounter", "stunned", "knockback", "grabbed", "downed", "dead" }) do
+	for _, locked in ipairs({
+		"lunge",
+		"startup",
+		"active",
+		"hitstop",
+		"ability",
+		"dash",
+		"parryCounter",
+		"stunned",
+		"knockback",
+		"grabbed",
+		"downed",
+		"dead",
+	}) do
 		local policy = CombatState.movementPolicy(locked :: Phase)
-		assert(not policy.allowMoveInput and not policy.autoRotate and policy.speedScale == 0, `{locked} removes move input`)
+		assert(
+			not policy.allowMoveInput and not policy.autoRotate and policy.speedScale == 0,
+			`{locked} removes move input`
+		)
 		assert(CombatState.locksMovement(locked :: Phase), `locksMovement true for {locked}`)
 	end
 
@@ -267,7 +279,10 @@ function CombatState.selfTest()
 		not CombatState.canMoveCancel("recovery", 10.42, 10.40, true, true),
 		"buffered action prevents recovery move-cancel"
 	)
-	assert(not CombatState.canMoveCancel("active", 10.50, 10.40, true, false), "canMoveCancel never fires during active swing")
+	assert(
+		not CombatState.canMoveCancel("active", 10.50, 10.40, true, false),
+		"canMoveCancel never fires during active swing"
+	)
 
 	-- isSteeringAway checks divergence outside TARGET_LOCK_CONE (120 deg -> +/-60 deg).
 	local northRef = Vector3.new(0, 0, -1)
@@ -311,22 +326,52 @@ function CombatState.selfTest()
 
 	-- Heavy charge interruption: ONLY heavy attacks / CC / lethal cancel charge; light hits do not.
 	assert(not CombatState.shouldCancelHeavyCharge({ outcome = "hit" }), "light hit does NOT cancel heavy charge")
-	assert(not CombatState.shouldCancelHeavyCharge({ heavy = true, outcome = "invulnerable" }), "dodged heavy hit does not cancel")
-	assert(not CombatState.shouldCancelHeavyCharge({ heavy = true, outcome = "parry" }), "parried heavy hit does not cancel")
+	assert(
+		not CombatState.shouldCancelHeavyCharge({ heavy = true, outcome = "invulnerable" }),
+		"dodged heavy hit does not cancel"
+	)
+	assert(
+		not CombatState.shouldCancelHeavyCharge({ heavy = true, outcome = "parry" }),
+		"parried heavy hit does not cancel"
+	)
 	assert(CombatState.shouldCancelHeavyCharge({ heavy = true, outcome = "hit" }), "heavy hit cancels heavy charge")
-	assert(CombatState.shouldCancelHeavyCharge({ heavy = true, outcome = "block" }), "blocked heavy hit still cancels charge")
+	assert(
+		CombatState.shouldCancelHeavyCharge({ heavy = true, outcome = "block" }),
+		"blocked heavy hit still cancels charge"
+	)
 	assert(CombatState.shouldCancelHeavyCharge({ stuns = true, outcome = "hit" }), "stun cancels heavy charge")
 	assert(CombatState.shouldCancelHeavyCharge({ grabs = true, outcome = "hit" }), "grab cancels heavy charge")
 	assert(CombatState.shouldCancelHeavyCharge({ lethal = true, outcome = "hit" }), "lethal hit cancels heavy charge")
 
 	-- Incoming hit interrupt matrix.
-	assert(CombatState.shouldInterruptByHit("active", { outcome = "hit" }) == "none", "light hit preserves attack poise")
-	assert(CombatState.shouldInterruptByHit("active", { stuns = true, outcome = "hit" }) == "stunned", "stun interrupts active swing")
-	assert(CombatState.shouldInterruptByHit("active", { knocksBack = true, stuns = true, outcome = "hit" }) == "knockback", "knockback outranks stun")
-	assert(CombatState.shouldInterruptByHit("active", { grabs = true, outcome = "hit" }) == "grabbed", "grab interrupts active swing")
-	assert(CombatState.shouldInterruptByHit("active", { parryOnly = true, outcome = "hit" }) == "flinch", "parry-only hit interrupts active swing")
-	assert(CombatState.shouldInterruptByHit("active", { lethal = true, stuns = true, outcome = "hit" }) == "dead", "lethal hit outranks all CC")
-	assert(CombatState.shouldInterruptByHit("dash", { stuns = true, outcome = "invulnerable" }) == "none", "dash i-frames negate stun")
+	assert(
+		CombatState.shouldInterruptByHit("active", { outcome = "hit" }) == "none",
+		"light hit preserves attack poise"
+	)
+	assert(
+		CombatState.shouldInterruptByHit("active", { stuns = true, outcome = "hit" }) == "stunned",
+		"stun interrupts active swing"
+	)
+	assert(
+		CombatState.shouldInterruptByHit("active", { knocksBack = true, stuns = true, outcome = "hit" }) == "knockback",
+		"knockback outranks stun"
+	)
+	assert(
+		CombatState.shouldInterruptByHit("active", { grabs = true, outcome = "hit" }) == "grabbed",
+		"grab interrupts active swing"
+	)
+	assert(
+		CombatState.shouldInterruptByHit("active", { parryOnly = true, outcome = "hit" }) == "flinch",
+		"parry-only hit interrupts active swing"
+	)
+	assert(
+		CombatState.shouldInterruptByHit("active", { lethal = true, stuns = true, outcome = "hit" }) == "dead",
+		"lethal hit outranks all CC"
+	)
+	assert(
+		CombatState.shouldInterruptByHit("dash", { stuns = true, outcome = "invulnerable" }) == "none",
+		"dash i-frames negate stun"
+	)
 
 	-- Lingering active hitbox durations.
 	assert(CombatState.activeHitboxDuration("attack", 1) == Config.ATTACK_ACTIVE_SECONDS, "light swing active window")

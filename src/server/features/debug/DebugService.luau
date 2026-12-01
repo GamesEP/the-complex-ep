@@ -2,7 +2,7 @@
 	Server-side admin dev/debug command dispatcher (Phase 0 foundation).
 
 	Security is enforced at two independent boundaries:
-	  1. `Contract.AdminCommand` (`admin = true`), checked by `Dispatcher` before this runs.
+	  1. `Contract.remotes.AdminCommand` (`admin = true`), checked by `Dispatcher` before this runs.
 	  2. `DebugCommands.canUse(Environment.name(), isAdmin(player), Config.DEBUG_ALLOW_IN_PRODUCTION)`,
 	     keeping production zero-footprint even for staff unless explicitly opted in.
 
@@ -14,11 +14,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Environment = require(Shared.core.Environment)
 local Remotes = require(Shared.core.Net.Remotes)
 local DebugCommands = require(Shared.features.debug.DebugCommands)
-local Waves = require(Shared.features.enemies.Waves)
+local Arena = require(Shared.core.Arena)
 
 local DebugService = {}
 
@@ -26,12 +27,14 @@ export type CommandHandler = (Player, { [string]: any }) -> (boolean, string?)
 
 export type Dependencies = {
 	world: Instance,
-	runService: any,
+	runDirector: any,
 	waveDirector: any,
 	enemyService: any,
 	combatService: any,
 	upgradeService: any,
 	dropService: any,
+	-- `Waves.spawnPoint`, so a debug wave stands where a real one would without requiring enemies.
+	spawnPoint: (number, number, Vector2, number, number) -> Vector3,
 	isAdmin: (Player) -> boolean,
 	record: ((string, string, string, { [string]: any }?, number?) -> ())?,
 }
@@ -45,17 +48,13 @@ local function canPlayerUse(player: Player): boolean
 	if not deps then
 		return false
 	end
-	return DebugCommands.canUse(
-		Environment.name(),
-		deps.isAdmin(player),
-		Config.DEBUG_ALLOW_IN_PRODUCTION
-	)
+	return DebugCommands.canUse(Environment.name(), deps.isAdmin(player), Config.DEBUG_ALLOW_IN_PRODUCTION)
 end
 
 local function syncAdminAttribute(player: Player)
 	local allowed = canPlayerUse(player)
 	adminPlayers[player] = if allowed then true else nil
-	player:SetAttribute("IsAdmin", allowed)
+	player:SetAttribute(Attr.Player.IsAdmin, allowed)
 end
 
 -- Registers or replaces an action handler (used by Phases 1–4 as each subsystem plugs in).
@@ -150,28 +149,28 @@ function DebugService.start(dependencies: Dependencies)
 
 	-- Phase 1: Run, Room & Wave Controls.
 	DebugService.register("jumpRoom", function(_player, payload)
-		return dependencies.runService.debugJumpRoom(payload.room)
+		return dependencies.runDirector.debugJumpRoom(payload.room)
 	end)
 	DebugService.register("clearRoom", function()
-		return dependencies.runService.debugClearRoom()
+		return dependencies.runDirector.debugClearRoom()
 	end)
 	DebugService.register("openDoor", function()
-		return dependencies.runService.debugOpenDoor()
+		return dependencies.runDirector.debugOpenDoor()
 	end)
 	DebugService.register("setDifficulty", function(_player, payload)
-		return dependencies.runService.debugSetDifficulty(payload.difficulty)
+		return dependencies.runDirector.debugSetDifficulty(payload.difficulty)
 	end)
 	DebugService.register("forceRunState", function(_player, payload)
-		return dependencies.runService.debugForceState(payload.state)
+		return dependencies.runDirector.debugForceState(payload.state)
 	end)
 	DebugService.register("setSandbox", function(_player, payload)
-		return dependencies.runService.debugSetSandbox(payload.enabled)
+		return dependencies.runDirector.debugSetSandbox(payload.enabled)
 	end)
 	DebugService.register("teleportSpawn", function(player)
-		return dependencies.runService.debugTeleportToSpawn(player)
+		return dependencies.runDirector.debugTeleportToSpawn(player)
 	end)
 	DebugService.register("respawnPlayer", function(player)
-		return dependencies.runService.debugRespawnPlayer(player)
+		return dependencies.runDirector.debugRespawnPlayer(player)
 	end)
 
 	-- Phase 2: Enemy & Boss Spawner + AI Controls.
@@ -188,13 +187,13 @@ function DebugService.start(dependencies: Dependencies)
 
 	DebugService.register("spawnEnemy", function(player, payload)
 		-- If spawning while on the start screen, enter Sandbox automatically so enemies & combat run.
-		if dependencies.world:GetAttribute("RunState") == "preparing" then
-			dependencies.runService.debugSetSandbox(true)
+		if dependencies.world:GetAttribute(Attr.World.RunState) == "preparing" then
+			dependencies.runDirector.debugSetSandbox(true)
 		end
 		local kind: string = payload.kind
 		local weapon: string? = payload.weapon
 		local count = math.clamp(math.floor(payload.count or 1), 1, Config.DEBUG_MAX_SPAWN_COUNT)
-		local diffId = dependencies.runService.getDifficulty()
+		local diffId = dependencies.runDirector.getDifficulty()
 		local aroundPlayer = payload.aroundPlayer == true or count <= 3
 		local spawned = 0
 
@@ -208,11 +207,11 @@ function DebugService.start(dependencies: Dependencies)
 				local radius = if count > 1 then 7 else 0
 				rawPos = basePos + Vector3.new(math.cos(spreadAngle) * radius, 0, math.sin(spreadAngle) * radius)
 			else
-				rawPos = Waves.spawnPoint(i, count, Config.ROOM_SIZE, 13, 0)
+				rawPos = dependencies.spawnPoint(i, count, Config.ROOM_SIZE, 13, 0)
 			end
-			local clamped = Waves.clamp(rawPos, Config.ROOM_SIZE, 6)
-			local obstacles = Config.getArenaObstacles(dependencies.world:GetAttribute("ArenaModel"))
-			local safePos = Waves.avoidObstacles(clamped, 3.5, obstacles)
+			local clamped = Arena.clamp(rawPos, Config.ROOM_SIZE, 6)
+			local obstacles = Config.getArenaObstacles(dependencies.world:GetAttribute(Attr.World.ArenaModel))
+			local safePos = Arena.avoidObstacles(clamped, 3.5, obstacles)
 			if dependencies.enemyService.spawn(kind, safePos, diffId, { weapon = weapon }) then
 				spawned += 1
 			end
@@ -222,8 +221,8 @@ function DebugService.start(dependencies: Dependencies)
 	end)
 
 	DebugService.register("spawnDummy", function(player)
-		if dependencies.world:GetAttribute("RunState") == "preparing" then
-			dependencies.runService.debugSetSandbox(true)
+		if dependencies.world:GetAttribute(Attr.World.RunState) == "preparing" then
+			dependencies.runDirector.debugSetSandbox(true)
 		end
 		return dependencies.enemyService.debugSpawnDummy(playerForwardPos(player, 12))
 	end)

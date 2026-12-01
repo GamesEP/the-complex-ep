@@ -18,9 +18,10 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunServiceEngine = game:GetService("RunService")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
@@ -47,7 +48,7 @@ local function isPlayerStanding(player: Player): boolean
 	if not player.Parent then
 		return false
 	end
-	if player:GetAttribute("Downed") == true then
+	if player:GetAttribute(Attr.Player.Downed) == true then
 		return false
 	end
 	local character = player.Character
@@ -80,11 +81,11 @@ local function syncWipeWorldAttributes()
 		return
 	end
 	local surrendered, squadCount = countSurrenders()
-	world:SetAttribute("WipeReviveActive", wipeOfferActive)
-	world:SetAttribute("WipeReviveEndsAt", if wipeOfferActive then wipeOfferEndsAt else 0)
-	world:SetAttribute("WipeReviveDuration", Config.WIPE_REVIVE_SECONDS)
-	world:SetAttribute("WipeSurrenderCount", if wipeOfferActive then surrendered else 0)
-	world:SetAttribute("WipeSquadCount", if wipeOfferActive then squadCount else 0)
+	world:SetAttribute(Attr.World.WipeReviveActive, wipeOfferActive)
+	world:SetAttribute(Attr.World.WipeReviveEndsAt, if wipeOfferActive then wipeOfferEndsAt else 0)
+	world:SetAttribute(Attr.World.WipeReviveDuration, Config.WIPE_REVIVE_SECONDS)
+	world:SetAttribute(Attr.World.WipeSurrenderCount, if wipeOfferActive then surrendered else 0)
+	world:SetAttribute(Attr.World.WipeSquadCount, if wipeOfferActive then squadCount else 0)
 end
 
 local function clearWipeOfferState()
@@ -92,13 +93,13 @@ local function clearWipeOfferState()
 	wipeOfferEndsAt = 0
 	table.clear(surrenderedPlayers)
 	for _, p in ipairs(Players:GetPlayers()) do
-		p:SetAttribute("WipeSurrendered", false)
+		p:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end
 	syncWipeWorldAttributes()
 end
 
 function ReviveService.isDowned(player: Player): boolean
-	return player:GetAttribute("Downed") == true
+	return player:GetAttribute(Attr.Player.Downed) == true
 end
 
 function ReviveService.isWipeOfferActive(): boolean
@@ -120,10 +121,9 @@ local function finalizeWipeDefeat()
 	if outcome == "defeat" then
 		table.clear(downedProgress)
 		for _, p in ipairs(Players:GetPlayers()) do
-			p:SetAttribute("Downed", false)
-			p:SetAttribute("ReviveProgress", 0)
-			p:SetAttribute("ReviveHelpers", 0)
-			p:SetAttribute("WipeSurrendered", false)
+			p:SetAttribute(Attr.Player.Downed, false)
+			p:SetAttribute(Attr.Player.ReviveProgress, 0)
+			p:SetAttribute(Attr.Player.WipeSurrendered, false)
 		end
 		-- Transition RunState to `"defeat"` BEFORE killing Humanoids so `Humanoid.Died` listeners
 		-- see the run is already over and never re-open a wipe offer or schedule a respawn.
@@ -151,9 +151,8 @@ local function startWipeOffer()
 	wipeOfferEndsAt = now() + Config.WIPE_REVIVE_SECONDS
 	table.clear(surrenderedPlayers)
 	for _, p in ipairs(Players:GetPlayers()) do
-		p:SetAttribute("WipeSurrendered", false)
-		p:SetAttribute("ReviveProgress", 0)
-		p:SetAttribute("ReviveHelpers", 0)
+		p:SetAttribute(Attr.Player.WipeSurrendered, false)
+		p:SetAttribute(Attr.Player.ReviveProgress, 0)
 	end
 	syncWipeWorldAttributes()
 end
@@ -165,7 +164,7 @@ function ReviveService.onLethalDamage(player: Player): boolean
 	if isInRun and not isInRun() then
 		return false
 	end
-	if player:GetAttribute("Downed") == true or wipeOfferActive then
+	if player:GetAttribute(Attr.Player.Downed) == true or wipeOfferActive then
 		return true
 	end
 
@@ -177,9 +176,8 @@ function ReviveService.onLethalDamage(player: Player): boolean
 	end
 
 	downedProgress[player] = 0
-	player:SetAttribute("Downed", true)
-	player:SetAttribute("ReviveProgress", 0)
-	player:SetAttribute("ReviveHelpers", 0)
+	player:SetAttribute(Attr.Player.Downed, true)
+	player:SetAttribute(Attr.Player.ReviveProgress, 0)
 	if onPlayerDowned then
 		onPlayerDowned(player)
 	end
@@ -194,7 +192,7 @@ function ReviveService.onLethalDamage(player: Player): boolean
 	return true
 end
 
--- Called by `RunService` if a character dies outside `CombatService.hurt` (e.g. void or Reset).
+-- Called by `RunDirector` if a character dies outside `CombatService.hurt` (e.g. void or Reset).
 function ReviveService.onCharacterDied(player: Player)
 	downedProgress[player] = nil
 	if isInRun and not isInRun() then
@@ -219,7 +217,7 @@ function ReviveService.surrenderWipe(player: Player)
 		return
 	end
 	surrenderedPlayers[player] = true
-	player:SetAttribute("WipeSurrendered", true)
+	player:SetAttribute(Attr.Player.WipeSurrendered, true)
 	syncWipeWorldAttributes()
 	local surrendered, squadCount = countSurrenders()
 	if ReviveRules.allSurrendered(surrendered, squadCount) then
@@ -229,15 +227,14 @@ end
 
 local function completeRevive(player: Player)
 	downedProgress[player] = nil
-	player:SetAttribute("Downed", false)
-	player:SetAttribute("ReviveProgress", 0)
-	player:SetAttribute("ReviveHelpers", 0)
+	player:SetAttribute(Attr.Player.Downed, false)
+	player:SetAttribute(Attr.Player.ReviveProgress, 0)
 
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character and humanoid and humanoid.Health > 0 then
 		humanoid.Health = ReviveRules.reviveHealth(humanoid.MaxHealth)
-		character:SetAttribute("InvulnerableUntil", now() + Config.ALLY_REVIVE_IMMUNITY_SECONDS)
+		character:SetAttribute(Attr.Character.InvulnerableUntil, now() + Config.ALLY_REVIVE_IMMUNITY_SECONDS)
 	end
 	if onPlayerRevived then
 		onPlayerRevived(player)
@@ -250,7 +247,7 @@ end
 
 function ReviveService.reviveDownedAll()
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player:GetAttribute("Downed") == true then
+		if player:GetAttribute(Attr.Player.Downed) == true then
 			completeRevive(player)
 		end
 	end
@@ -260,10 +257,9 @@ function ReviveService.resetAll()
 	table.clear(downedProgress)
 	clearWipeOfferState()
 	for _, player in ipairs(Players:GetPlayers()) do
-		player:SetAttribute("Downed", false)
-		player:SetAttribute("ReviveProgress", 0)
-		player:SetAttribute("ReviveHelpers", 0)
-		player:SetAttribute("WipeSurrendered", false)
+		player:SetAttribute(Attr.Player.Downed, false)
+		player:SetAttribute(Attr.Player.ReviveProgress, 0)
+		player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end
 end
 
@@ -337,14 +333,14 @@ local function step(dt: number)
 	end
 
 	for player, curProg in pairs(downedProgress) do
-		if not player.Parent or player:GetAttribute("Downed") ~= true then
+		if not player.Parent or player:GetAttribute(Attr.Player.Downed) ~= true then
 			downedProgress[player] = nil
 			continue
 		end
 		local downedPos = rootPositionOf(player)
 		if not downedPos then
 			downedProgress[player] = 0
-			player:SetAttribute("ReviveProgress", 0)
+			player:SetAttribute(Attr.Player.ReviveProgress, 0)
 			continue
 		end
 
@@ -353,9 +349,9 @@ local function step(dt: number)
 			if candidate ~= player and isPlayerStanding(candidate) then
 				local pos = rootPositionOf(candidate)
 				if pos then
-					local stunnedUntil = candidate:GetAttribute("StunnedUntil")
+					local stunnedUntil = candidate:GetAttribute(Attr.Player.StunnedUntil)
 					local stunned = type(stunnedUntil) == "number" and t < stunnedUntil
-					local grabbed = candidate:GetAttribute("Grabbed") == true
+					local grabbed = candidate:GetAttribute(Attr.Player.Grabbed) == true
 					if ReviveRules.isValidRescuer(pos, downedPos, false, stunned, grabbed) then
 						helpers += 1
 					end
@@ -364,12 +360,11 @@ local function step(dt: number)
 		end
 
 		local nextProg, completed = ReviveRules.stepChannel(curProg, dt, helpers)
-		player:SetAttribute("ReviveHelpers", helpers)
 		if completed then
 			completeRevive(player)
 		else
 			downedProgress[player] = nextProg
-			player:SetAttribute("ReviveProgress", nextProg)
+			player:SetAttribute(Attr.Player.ReviveProgress, nextProg)
 		end
 	end
 end
@@ -392,19 +387,17 @@ function ReviveService.start(deps: {
 	syncWipeWorldAttributes()
 
 	Players.PlayerAdded:Connect(function(player: Player)
-		player:SetAttribute("Downed", false)
-		player:SetAttribute("ReviveProgress", 0)
-		player:SetAttribute("ReviveHelpers", 0)
-		player:SetAttribute("WipeSurrendered", false)
+		player:SetAttribute(Attr.Player.Downed, false)
+		player:SetAttribute(Attr.Player.ReviveProgress, 0)
+		player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end)
 	for _, player in ipairs(Players:GetPlayers()) do
-		player:SetAttribute("Downed", false)
-		player:SetAttribute("ReviveProgress", 0)
-		player:SetAttribute("ReviveHelpers", 0)
-		player:SetAttribute("WipeSurrendered", false)
+		player:SetAttribute(Attr.Player.Downed, false)
+		player:SetAttribute(Attr.Player.ReviveProgress, 0)
+		player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end
 
-	RunServiceEngine.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(step)
 end
 
 return ReviveService

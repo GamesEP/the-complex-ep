@@ -8,12 +8,17 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 |---|---|
 | `shared/features/combat/CombatAnim` | Pure: procedural player poses (combo, block/parry, jump/land, dash, spin) and interrupt priorities. |
 | `shared/features/combat/CombatAudio` | Pure: combo cue selection, uploaded-vs-fallback id resolution, pitch variation. |
+| `shared/features/combat/CombatModifiers` | Pure: what a run-upgrade attribute means once read — a missing or nonsense value is no bonus (a multiplier is 1, never 0), how far a cooldown multiplier may shrink, and how the dash and ability cooldowns combine their factors. The reads are `CombatService/CombatModifiers`. |
 | `shared/features/combat/CombatState` | Pure: player combat state machine & movement policy (`WalkSpeed=0`/`AutoRotate=false` during Startup/Active/Lunge/Hitstop/Ability, opposite-direction lunge abort, Startup ±35° micro-pivot, hitstop/whiff cancel timing, Recovery move-cancel, heavy-only HeavyCharge interruption). |
 | `shared/features/combat/Defense` | Pure: hit resolution priority (`invulnerable > parry > block > hit`), 50% defense buff stacking, and WalkSpeed calculation (including `attackLocked`). |
-| `shared/features/combat/Melee` | Pure: the combo, the swing arc, the spin radius, forward target selection and attack lunge math. Both realms call it. |
-| `shared/features/drops/Drops` | Pure: 30% drop roll, weighted kind selection, heal clamp, and damage/speed buff math. |
-| `shared/features/enemies/Brain` | Pure: data-driven multi-phase state machine deciding what an enemy or boss does each frame from its pre-resolved `EnemySpecs`. |
-| `shared/features/enemies/Difficulty` | Pure: 4-tier difficulty scaling (`easy`, `normal`, `hard`, `deadzone`) for wave counts (bosses stay at 1), health, damage, and speed across every resolved phase. |
+| `shared/features/combat/Targeting` | Pure: the soft target lock — whether a lock is still alive, how big an enemy body is for targeting, and which enemy an attack snaps onto (scored by `Melee.pickTarget`). The client half that reads the bodies is `CombatInput/TargetLock`. |
+| `shared/features/combat/Melee` | Pure: the combo, the swing arc, the spin radius, forward target selection and attack lunge math. Both realms call it. `EnemyService` gets `Melee.inArc` through `start` for the boss heavy arc. |
+| `shared/features/combat/DropBuffs` | Pure: what a picked-up drop does — heal clamp, damage/speed/defense buff windows, HUD remaining fraction, and the extra Dash charge a Speed Buff grants. |
+| `shared/features/drops/Drops` | Pure: 30% drop roll and weighted kind selection. The kinds themselves are `Config.DropKind`. |
+| `shared/core/Arena` | Pure: keeping a point inside the room (`clamp`) and clear of the active layout's solid props (`avoidObstacles`, `hitsObstacle`, the `Obstacle` type). Used by combat, drops, enemies and debug. |
+| `shared/core/Difficulty` | Pure: the 4 difficulty tiers (`easy`, `normal`, `hard`, `deadzone`): `isValid` and `get`. Used by party, run, the start screen and the HUD. |
+| `shared/features/enemies/Brain` + `Brain*` | Pure: data-driven multi-phase state machine deciding what an enemy or boss does each frame from its pre-resolved `EnemySpecs`. `Brain` is the name the server requires; `BrainState`, `BrainMachine`, `BrainAttacks`, `BrainBossPhases`, `BrainHooks`, `BrainHitstun`, `BrainMechanics` and `BrainFixtures` beside it are the parts ([layout](#brain)). |
+| `shared/features/enemies/DifficultyScaling` | Pure: how a difficulty tier and the party size scale wave counts (bosses stay at 1), health, damage, and speed across every resolved phase. |
 | `shared/features/enemies/EnemyAnim` | Pure: procedural enemy limb poses for walking, weapon-specific melee windup/strike (`sword`, `dual`, `axe`, `mace`), Boss Oh attacks, and death collapse. |
 | `shared/features/enemies/EnemySpecs` | Pure: compiles `Config.ENEMY_KINDS` + `Config.ENEMY_ATTACKS` + weapon variants + multi-phase `phases[2..N]` overrides + `Difficulty` scaling once at spawn time. |
 | `shared/features/enemies/GothicRig` | Pure: keyframe sampler for every skinned Gothic enemy (all non-boss kinds), picked by the model's `SkinnedRig` attribute. A per-rig profile maps server phases onto clip slices: locomotion, the generic windup/strike split at `impact`, specials (`phantomStep`, `slamWindup`, `spin`, `axeThrowWindup`, `fuse`, `lunge`, `holding`, `rushWindup`, `rush`, `areaWindup`, `contactWindup`, `contactActive`, `beamCharge`, `evade`), the strike tail after a special windup, the gun recoil tail on `fire`/`beamFire`, hitstun, stun and death; a Cazador's profile also carries the barrel tip its shots leave from (`muzzleWorld`). See [Gothic skinned rigs](#gothic-skinned-rigs). |
@@ -22,24 +27,24 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `shared/features/enemies/Hitbox` | Pure: 3D ellipsoid hit checks for projectiles, melee strikes and oval explosions. |
 | `shared/features/enemies/SpatialGrid` | Pure: uniform 2D spatial hash grid for local enemy lookups without full-list scans. |
 | `shared/features/enemies/Tactics` | Pure: squad AI coordination (melee attack tokens, flanking orbit, ranged stagger/strafe, exploder intercept lead, grabber flank bias, co-op spread). |
-| `shared/features/enemies/Waves` | Pure: what a wave contains, where it spawns, keeping things inside the room and clear of `Config.ARENA_PILLARS`. |
-| `server/features/combat/CombatService` | The player's stats, test sword equipping, drop buff application, the three remotes, and `hurt`. |
+| `shared/features/enemies/Waves` | Pure: what a wave contains, the `MAX_ACTIVE_ENEMIES` cap on it (`capWave`), and where it spawns. |
+| `server/features/combat/CombatService/` | The player's stats, test sword equipping, drop buff application, the combat remotes, and `hurt`. `init` is the character lifecycle, the melee remotes and the combat Heartbeat; `CombatModifiers`, `CombatCommon`, `CombatHits`, `CombatDefense`, `CombatAbilities` and `CombatDebug` are the parts ([layout](#combatservice)). |
 | `server/features/drops/DropService` | Spawns `.rbxmx` combat drops on enemy kills, handles pickup radius, expiration and room reset. |
-| `server/features/enemies/EnemyService` | Spawns, moves and damages enemies; carries out what `Brain` decides. |
-| `server/features/enemies/WaveDirector` | Runs the waves; resets the room when everybody is dead. |
-| `client/core/Vfx` | Shared effect primitives: smooth Beam rings, particle bursts, light flashes. See [Effect primitives](#effect-primitives). |
+| `server/features/enemies/EnemyService/` | Spawns, moves and damages enemies; carries out what `Brain` decides. `init` is the public API, the Heartbeat step and the board; `Spawn`, `Motion`, `Actions` + `BossActions`, `Projectiles`, `Axe`, `Hazards`, `Grab`, `Boss`, `Debug` and `Common` are the parts ([layout](#enemyservice)). |
+| `server/features/enemies/WaveDirector` | Runs the waves of the room `RunDirector` hands it (`runRoom`), scaled (`Waves.scaleHorde`, `DifficultyScaling.scaleWave`), capped (`Waves.capWave`), and placed around the far perimeter (`Waves.spawnRingFar`), and reports the clear. |
+| `client/core/Vfx` | Shared effect primitives `Effects` and `EnemyAnimator` both build on: smooth Beam rings (`ring`, `circle`), particle bursts (`burst`), pooled light flashes (`flash`), plus inert/smooth VFX parts and segment/list helpers. See [Effect primitives](#effect-primitives). |
 | `client/features/camera/IsoCamera` | The isometric camera. |
-| `client/features/combat/CombatInput` | Attack, dash and spin on every input device. |
-| `client/features/combat/Effects` | The local player's own swing, dash and spin visuals, local SFX and local animation triggers. |
+| `client/features/combat/CombatInput/` | Attack, dash, block and the ability slots on every input device, predicted before the server confirms. `init` is the public API and the shared `Context`; `Status`, `TargetLock`, `CombatMotion`, `ActionState`, `MeleeInput`, `DefensiveInput`, `AbilityInput`, `CombatFrame` and `InputBindings` are the parts ([layout](#combatinput)). |
+| `client/features/combat/Effects/` | The local player's predicted combat visuals (combo, dash and double jump, heavy charge and cleave, lock ring, the three original abilities), the drafted abilities' broadcast visuals, local SFX and local animation triggers. `init` is the public surface and the `CombatVfx` listener; `ComboVfx`, `MovementVfx`, `HeavyVfx`, `LockIndicator`, `OriginalAbilityVfx`, `AbilityVfx` and `Common` are the parts ([layout](#effects)). |
 | `client/features/combat/PlayerAnimator` | Procedural `Stepped` joint animator for every player's character (`AnimationConstraint` and `Motor6D`). |
 | `client/features/combat/SoundPlayer` | 3D spatial combat audio player, preloading, and `CombatSfx` listener. |
 | `client/features/combat/ui/AbilityEmblems` | Geometric vector icon builders for each ability emblem rendered inside `CombatHud`'s actuators. |
-| `client/features/combat/ui/CombatHud` | Health, cooldowns, active buff timers, wave. |
+| `client/features/combat/ui/CombatHud/` | Health, squad vitals, cooldowns, active buff timers, wave, boss bar, urgent plates. `init` is the root component and the only caller of hooks; `VitalsPanel`, `SectorHeader`, `BossHealthBar`, `UrgentOverlays` and `HazardArc` are the zones. How it is put together and how to add a zone or a buff: [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud). |
 | `client/features/drops/DropVisuals` | Client-only bobbing and rotation for drops in `workspace.World.Drops`. |
-| `client/features/enemies/EnemyAnimator` | Client-side 60 FPS `Motor6D.C0` & skinned `Bone.Transform` animator for rigged `.rbxmx` enemies (walking, weapon attacks, Gothic skinned-rig clips via `GothicRig`, axe throw/retrieve, ranged recoil, and client-side death collapses). |
-| `client/features/world/ArenaTheme` | Smoothly tweens `ComplexArena` neon accents, PointLights, and `Lighting` ambient across `Config.WAVE_THEMES` as `World.Wave` advances. |
+| `client/features/enemies/EnemyAnimator/` | Client-side 60 FPS `Motor6D.C0` & skinned `Bone.Transform` animator for rigged `.rbxmx` enemies (walking, weapon attacks, Gothic skinned-rig clips via `GothicRig`, axe throw/retrieve, ranged recoil, and client-side death collapses), plus every enemy telegraph and one-shot effect. `init` owns the rig state and the frame; `RigPose`, `EnemyTelegraphs`, `EnemyOverlays`, `EnemyVfx`, `EnemyDeaths` and `ToxicPools` are the parts ([layout](#enemyanimator)). |
+| `client/features/world/ArenaTheme` | Smoothly tweens the active arena's neon accents, PointLights, and `Lighting` ambient to the floor's palette (`Config.FLOOR_THEMES`, normal or boss room), `Config.CLEARED_THEME` on a clear, and a Hub palette. `Config.WAVE_THEMES` is the fallback and the debug override. |
 
-Every number is in `Config/Combat.luau`, `Config/Drops.luau`, `Config/Enemies.luau`, `Config/EnemyAttacks.luau`, `Config/Difficulty.luau`, `Config/World.luau`, `Config/Audio.luau` and `Config/Animations.luau`.
+Every number is in `Config/Combat.luau`, `Config/Drops.luau`, `Config/Enemies.luau`, `Config/EnemyAttacks.luau`, `Config/Difficulty.luau`, `Config/World.luau`, `Config/Audio.luau` and `Config/Animations.luau` — except the purely cosmetic numbers of `Effects` and `EnemyAnimator`, which are named constants at the top of the part that draws them (see [Module layout](#module-layout)).
 
 ## Who decides what
 
@@ -52,8 +57,8 @@ Each action is predicted on the client and confirmed by the server:
 
 | Action | Client, at once | Server, on the remote |
 |---|---|---|
-| Attack | Resolves lock/forward target (extended to `STAFF_AIM_ASSIST_RANGE` with no lunge for ranged Support); for melee, tracks a zero-overshoot lunge stopping at sweet-spot range (`radius + ATTACK_LUNGE_STOP_DISTANCE`), plays 3-phase swing+recovery anim/SFX (cancelable from `cancelAt`), fires `Attack(aim)` | Checks light/finisher swing interval (`Melee.attackInterval`), advances the combo; damages & applies hitstun/daze (`light` / `medium`) to every enemy in the melee arc for Tank/Damage, or launches a traveling `staffBolt` (with finisher splash on step 3) for Support |
-| Heavy Attack (hold Attack 0.8 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts role-tinted charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (0.8 s) triggers role-specific heavy VFX/SFX and fires `HeavyAttack(aim)` | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then executes Tank seismic slam (+stun), Damage twin X-slash, or Support explosive arcane orb (+AoE stun); enemies hit take heavy hitstun |
+| Attack | Resolves lock/forward target (`AIM_ASSIST_RANGE`), tracks a zero-overshoot lunge stopping at sweet-spot range (`radius + ATTACK_LUNGE_STOP_DISTANCE`), plays 3-phase swing+recovery anim/SFX (cancelable from `cancelAt`), fires `Attack(aim)` | Checks light/finisher swing interval (`Melee.attackInterval`), advances the combo; damages & applies hitstun/daze (`light` / `medium`) to every enemy in the melee arc |
+| Heavy Attack (hold Attack 0.8 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts the charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (0.8 s) triggers the heavy cleave VFX/SFX and fires `HeavyAttack(aim)` | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then sweeps a wide crescent cleave (`HEAVY_ATTACK_RANGE` × `HEAVY_ATTACK_ARC`); enemies hit take heavy hitstun |
 | Dash | Immediately cancels active/recovery combat animations & lunges, applies dash velocity, fires `Dash()` | Checks the cooldown, sets `DashReadyAt`, grants `InvulnerableUntil` |
 | Spin (`1` + `E`) | Lunges up to `SPIN_LUNGE_MAX_DISTANCE` stopping at sweet-spot range, draws the ring, plays 3-phase spin+recovery anim (cancelable at `cancelAt`), fires `Spin()` | Checks `SpinReadyAt`, damages & medium-hitstuns everything in `SPIN_RADIUS` |
 | Stinger (`2` + `E`) | Applies high-speed forward thrust `LinearVelocity` stopping right at sweet-spot range (`radius + STINGER_STOP_DISTANCE`) before a locked target (or full `STINGER_DISTANCE` with no target), draws lance streak & recovery anim, fires `Stinger(aim)` | Checks `StingerReadyAt`, pierces & heavy-hitstuns every enemy along `Melee.inCorridor` (`STINGER_DISTANCE` × `STINGER_WIDTH`) |
@@ -79,10 +84,10 @@ recovery-cancels arrive a little closer than the exact interval so network jitte
 chain.
 
 **Enemy hitstun and progressive suppression (`Brain.applyHitstun` + `Brain.dazeSpeedFactor`).**
-Every player attack and skill goes through `CombatService`'s `hitEnemy` (so the class multiplier and
-the Damage passive always apply) and passes a hit tier (`light`, `medium`, `heavy`) and attacker
-origin into `EnemyService.damage`; class abilities default to `light`, staff bolts are `light` /
-`medium` (finisher) / `heavy` (charged orb). Hits interrupt normal enemy windups, ranged bursts, rail-beam charges,
+Every player attack and skill goes through `hitEnemy` (`CombatService/CombatHits`) (so the upgrade damage
+multiplier and crit roll always apply) and passes a hit tier (`light`, `medium`, `heavy`) and
+attacker origin into `EnemyService.damage`; the drafted abilities on `UseAbility` default to
+`light`. Hits interrupt normal enemy windups, ranged bursts, rail-beam charges,
 mace slam windups, and dual spins, putting the target into the `hitstun` phase (flinching via
 `EnemyAnim.hitstunPose` driven by `HitCount`), pushing back its next attack/evade cooldowns by
 `ENEMY_HIT_ACTION_DELAY`, applying a short damped recoil away from the attacker (clamped inside
@@ -223,37 +228,38 @@ counted from the start of the windup (`cooldownOn = "start"`). Measured in Studi
 attack templates (range, token gating, windup/active/recover timings, cooldown trigger, emitted
 `Phase`/actions, hitstun immunity, telegraph colors, SFX cues, alert/HUD flags, limb pose keys,
 and standardized numeric tunables) live in `Config/EnemyAttacks.luau`. `EnemyService` reads
-telegraphs, alerts, and SFX directly from the active resolved attack and replicates `AttackId` and
-`AttackPose` alongside `Phase` so `EnemyAnimator` dispatches attack poses via
+telegraphs, alerts, and SFX directly from the active resolved attack and replicates `AttackPose`
+alongside `Phase` so `EnemyAnimator` dispatches attack poses via
 `EnemyAnim.evaluateAttackPose` without hardcoded phase switches. Each entry in `Config.ENEMY_KINDS`
 declares a `locomotion` policy, an ordered `attacks` array referencing templates with only its own
 overrides, optional `variants` (which override `health` and add/patch attacks), and optional
 `phases[2..N]` entries for multi-phase encounters. Each phase entry can scale cadence/speed, modify
 existing attacks (`modifyAttacks`), unlock new attacks (`unlockAttacks`), retire obsolete attacks
 (`disableAttacks`), and schedule opening `resetCooldowns`. At spawn time `EnemySpecs.resolve`
-compiles all phases and applies `Difficulty.scaleResolvedSpec` once, so `Brain.step` and
+compiles all phases and applies `DifficultyScaling.scaleResolvedSpec` once, so `Brain.step` and
 `EnemyService` read the active phase's pre-resolved attacks with zero per-frame merging. For 3+
-phase bosses, `tryTriggerPhaseShift` advances sequentially one phase at a time (clamping HP just
+phase bosses, `Boss.tryTriggerPhaseShift` (`EnemyService/Boss`) advances sequentially one phase at a time (clamping HP just
 above the following threshold if a single burst would otherwise skip a phase) and mirrors
 `enemy.state.bossPhase` onto `BossPhase`.
 
-**Difficulty scaling (`Config/Difficulty.luau` + `shared/features/enemies/Difficulty`).** Players
+**Difficulty scaling (`Config/Difficulty.luau` + `shared/core/Difficulty` + `shared/features/enemies/DifficultyScaling`).** Players
 select one of 4 tiers (`easy`, `normal`, `hard`, `deadzone` — *Fácil*, *Normal*, *Difícil*, *Zona
-Muerta*) via the contracted `ChooseDifficulty` remote in `ClassSelect`, stored on
+Muerta*) via the contracted `ChooseDifficulty` remote in `StartScreen`, stored on
 `workspace.World:GetAttribute("Difficulty")`. `WaveDirector` scales non-boss wave counts with
-`Difficulty.scaleWave` (reserving bosses at `1`), and `EnemySpecs.resolve` runs
-`Difficulty.scaleResolvedSpec` on every enemy's resolved spec to scale `health`, movement speeds,
+`DifficultyScaling.scaleWave` (reserving bosses at `1`, then capped by `Waves.capWave`), and
+`EnemySpecs.resolve` runs `DifficultyScaling.scaleResolvedSpec` on every enemy's resolved spec to scale `health`, movement speeds,
 and every phase's attack damage and speed fields uniformly. Changing difficulty while the room is
 paused resets the queued wave cleanly.
 
-**Boss "Oh" (Wave 6, `assets/models/BossOh.rbxmx`).** An 11-stud rigged mechanical titan spawning
+**Boss "Oh" (Floor 2, Room 5, `assets/models/BossOh.rbxmx`).** An 11-stud rigged mechanical titan spawning
 near the North Blast Door with `650` base HP (scaled by difficulty) and 50% stun duration
 resistance. `Brain` cycles three telegraphed attacks:
 - **Frontal Cone Smash (`bossConeWindup` -> `bossConeSmash`):** 0.85 s ground fan warning (`115°`,
-  `24` studs), followed by an overhead maul sweep dealing `coneDamage` and `coneStunDuration`.
+  `24` studs), followed by an overhead maul sweep dealing `damage` (`26`) and a `stunDuration` (`0.9 s`) stun —
+  the `bossCone` entry in `Config.ENEMY_ATTACKS`.
 - **Seismic Meteor Leap (`bossLeapWindup` -> `bossLeap`):** triggered at `16–55` studs on cooldown;
   locks a red ground impact ring (`18` studs), arcs `16` studs high over `0.72 s`, and slams the
-  landing zone for `leapDamage` + `leapStunDuration`.
+  landing zone for `damage` (`32`) + `stunDuration` (`1.2 s`) — the `bossLeap` entry.
 - **360° Plasma Nova (`bossNovaWindup` -> `bossNovaFire`):** 1.0 s reactor overcharge ring, then
   fires 2 staggered rings of 10 plasma orbs (blocked by the 4 reactor pillars or reflectable via
   Parry).
@@ -262,26 +268,30 @@ resistance. `Brain` cycles three telegraphed attacks:
 
 ## Waves
 
-`WaveDirector` runs a room's waves in order (plans/gdd/systems.md, "Ritmo"):
+A room's waves come from its entry in `Config.FLOORS` (see [run.md](run.md)). `RunDirector` hands
+them to `WaveDirector.runRoom(waves, onRoomCleared)`, which runs them in order (`plans/gdd/systems.md`,
+"Ritmo"):
 
-- **Size.** `FloorGenerator.scaleHorde` multiplies every non-boss count by `Config.WAVE_SIZE_MULT`
-  (`1.15`) before difficulty and co-op scaling, capped strictly at `MAX_ACTIVE_ENEMIES`.
+- **Size.** `Waves.scaleHorde` multiplies every non-boss count by `Config.WAVE_SIZE_MULT` (`1.15`)
+  before difficulty and live party-size scaling (`DifficultyScaling.scaleWave`), capped strictly at
+  `MAX_ACTIVE_ENEMIES` (`Waves.capWave`) as each wave spawns so a teammate leaving mid-run rescales
+  the next wave.
 - **Where.** `Waves.spawnRingFar` distributes the wave around the outer perimeter ring (`SPAWN_INSET`
   inside the walls, rotated each wave), filtering out any slot within `Config.ENEMY_MIN_SPAWN_DISTANCE`
   (`48` studs) of any living player (falling back to the farthest perimeter arc if players cover the
-  whole ring). Bosses still enter from the North Blast Door bay.
+  whole ring) and pushed clear of the active layout's props (`Arena.avoidObstacles`). Bosses still
+  enter from the North Blast Door bay.
 - **When.** Every wave must be fully cleared (`Config.WAVE_CHAIN_REMAINING = 0`) before the next
-  wave spawns after a `Config.WAVE_GAP_SECONDS` (`1.6 s`) breather; clearing the last wave opens the
-  room door.
+  wave spawns after a `Config.WAVE_GAP_SECONDS` (`1.6 s`) breather; clearing the last wave sets
+  `RoomState = "cleared"` and calls `onRoomCleared` to open the room door.
 
 The spawn has no ForceField (`SpawnLocation.Duration = 0` in `WorldBuilder`). Roblox's default
-10-second shield made the whole first wave harmless; with the room resetting on death there is
-nothing left for it to protect.
+10-second shield made the whole first wave harmless.
 
-When the last living player dies the room resets: the board is cleared and the waves start again
-once somebody has respawned. A `generation` counter makes the reset safe: the old loop sees that
-its generation is no longer current at its next check and stops, so it can never spawn into the
-new room.
+A `generation` counter makes stopping safe: `stop()` and every new `runRoom` bump it, and the old
+loop sees that its generation is no longer current at its next check and exits, so it can never
+spawn into the next room or a retried run. A full-squad wipe is the run's, not the room's:
+`RunDirector` switches to `defeat` (see [revive.md](revive.md)).
 
 The HUD reads the room from attributes on `workspace.World`: `Wave`, `WaveCount`, `EnemiesLeft`,
 `RoomState` (`waiting` | `fighting` | `cleared`).
@@ -301,7 +311,7 @@ button.
 |---|---|---|---|
 | Attack (tap) / Heavy Attack (hold 0.8 s) | Left click | X, R2 | Radial `ATK` actuator |
 | Dash | Left Shift, Q | B, L2 | Radial `DSH` actuator |
-| Active Ability (the class's slots `1` / `2` / `3`, see [classes.md](classes.md)) | `1`/`2`/`3` select, `E` cast | D-Pad select, Y / R1 cast | Direct radial ability actuators |
+| Active Ability (the drafted slots `1` / `2` / `3`, see [abilities.md](abilities.md)) | `1`/`2`/`3` select, `E` cast | D-Pad select, Y / R1 cast | Direct radial ability actuators |
 | Block / Parry (hold) | Right click, F | L1 | Radial `BLK` actuator |
 
 Every input device — mouse, gamepad and touch — uses the same DMC-style soft target lock,
@@ -434,11 +444,13 @@ and are applied on the client by `client/features/combat/PlayerAnimator`:
 All combat 3D models (`ComplexArena`, `TestSword`, `DropHeal`, `DropDamage`, `DropSpeed`,
 `DropDefense`, the enemies and the bosses) are tracked `.rbxmx` assets under `assets/models/`,
 mounted at `ReplicatedStorage.Models` via `default.project.json` (never built part-by-part at
-runtime, per `CLAUDE.md`). The arena, props and bosses are generated by
-`lune run scripts/generate-arena.luau` and `lune run scripts/generate-models.luau`. Every non-boss
-enemy (`EnemyMelee*`, `EnemyRanged*`, `EnemyExploder`, `EnemyGrabber`, `EnemyArea`, `EnemyContact`) is
-a Gothic skinned rig assembled from a Blender export — see [Gothic skinned rigs](#gothic-skinned-rigs);
-`generate-models.luau` no longer writes them, so re-running it cannot replace them. The bosses still anchor only an invisible `Body` root and rig every visible part
+runtime, per `CLAUDE.md`). The arena, props, weapons, drops and bosses are generated by
+`scripts/generate-arena.luau` and `scripts/generate-models.luau` (regenerate with `make models`,
+checked by `make models-check`; see `assets/README.md`). Every non-boss enemy (`EnemyMelee*`,
+`EnemyRanged*`, `EnemyExploder`, `EnemyGrabber`, `EnemyArea`, `EnemyContact`) is a Gothic skinned
+rig assembled from a Blender export — see [Gothic skinned rigs](#gothic-skinned-rigs);
+`generate-models.luau` no longer writes them and `make models-check` verifies they stay intact. The
+bosses still anchor only an invisible `Body` root and rig every visible part
 (including `TorsoCore`) via `Group`-tagged `Motor6D` pivots so `EnemyService` updates `Body.CFrame`
 while `EnemyAnimator` drives hierarchical 60 FPS limb poses (head and arms inherit `torso`
 crouches/twists/recoil, and dual-blade `spinPose` rotates the whole connected body around `Body`'s
@@ -471,9 +483,9 @@ FPS without Humanoids.
   never obstructed while keeping players inside. Inside the room sit **4 solid quadrant reactor
   pillars** at `(±38, ±38)` (SE kept shorter at `8.5` studs for camera sightline) plus **5 solid
   chest-high tactical cover bunkers** (`Config.ARENA_PILLARS`), recessed glowing floor turbine
-  vents, overhead pillar conduit bridges, and perimeter industrial props. `Waves.avoidObstacles`
-  and `Waves.hitsObstacle` keep enemy movement, spawns, drops, and projectiles (`EnemyService` +
-  `CombatService` `staffBolt` + `DropService`) respecting every pillar and bunker as real tactical
+  vents, overhead pillar conduit bridges, and perimeter industrial props. `Arena.avoidObstacles`
+  and `Arena.hitsObstacle` keep enemy movement, spawns, drops, and projectiles (`EnemyService` +
+  `DropService`) respecting every pillar and bunker as real tactical
   cover. Every standing structure and perimeter prop except the 5 cover bunkers (pillars, crates,
   barrels, cryo tanks, consoles, server racks, pallets, bollards) carries a full-height (`36` stud)
   invisible anti-climb collision hull (`CanCollide = true`, `CanQuery = true`) paired with a 4-wall
@@ -483,14 +495,14 @@ FPS without Humanoids.
   can jump onto and stand on top of. All decorative floor plates and vents are `CanCollide = false` so dashes and
   lunges never snag. Client horizontal impulses (Dash, Estocada, Attack Lunge, and `Knockback`)
   use bounded finite `MaxForce` + per-frame `RespectCanCollide` spherecast wall-stops and an
-  out-of-bounds clamp in `CombatInput` so dashing into walls or pillars stops flush without flinging.
+  out-of-bounds clamp in `CombatInput/CombatMotion` so dashing into walls or pillars stops flush without flinging.
 
 - **Test sword:** `CombatService` clones `ReplicatedStorage.Models.TestSword` on `CharacterAdded`
   and `CharacterAppearanceLoaded`, welding its `PrimaryPart` (`Grip`) to `RightHand`
   (`RightGripAttachment`) with a `WeldConstraint`, pitched forward by `Config.SWORD_GRIP_PITCH`
   (70°). That attachment's `-Z` runs *down* the forearm, so the old 25° pitch with the full-size
   blade planted the tip ~2 studs under the floor whenever the arm relaxed. The model is generated
-  at `SWORD_SCALE = 0.8` (`scripts/generate-models.luau`); measured in Studio, the tip now stays
+  at `SWORD_SCALE = 0.8` (`scripts/models/weapons.luau`); measured in Studio, the tip now stays
   above the floor at rest, walking and through the combo. **`CombatAnim.blockPose` is solved
   against that pitch** — the guard holds the blade level across the chest only while the mount
   angle is unchanged, so re-solve the guard if the pitch moves.
@@ -522,8 +534,8 @@ FPS without Humanoids.
 
 ## Effect primitives
 
-`client/core/Vfx` is what both `combat/Effects` and `enemies/EnemyAnimator` draw rings, sparks and
-light with:
+`client/core/Vfx` is what both `combat/Effects` and `enemies/EnemyAnimator` draw rings, sparks,
+light, and inert parts with:
 
 - **`Vfx.ring`** — a smooth floor ring expanding over its life: four Beams, one per quarter, curved
   into a circle with Bezier handles (`0.5523 × r`). It replaces the loops of 12–14 ellipsoid parts
@@ -537,15 +549,189 @@ light with:
   floor and whoever stands in it. Every hit flashes, so at most `Config.VFX_MAX_LIVE_FLASHES` (8) are
   alive at once; past that a new flash re-arms the nearest live one (measured: 30 requested at once,
   8 lights, 0 left 1.2 s later).
+- **Part and line helpers** (`ghost`, `smoothPart`, `spawnTweenedPart`, `makeVfxPart`, `flatUnit`,
+  `positionSegment`, `destroyPartList`) — anchored, collision-free, query-free neon/smooth parts
+  and segment stretch helpers shared by both features.
 
 Particle textures are Roblox's built-in `rbxasset://textures/particles/*` (sparkles, fire, smoke):
 they ship with every client, so nothing is uploaded and nothing is universe-scoped. Everything is
 parented to `workspace.Terrain` attachments and removed when it ends — checked in Studio after a
 wave of shots, explosions and pools: 0 attachments and 0 beams left behind.
 
+## Module layout
+
+The large combat and enemy modules are **folder modules**: a folder whose `init.luau` is the
+ModuleScript, with its parts beside it as children. Rojo turns `EnemyService/init.luau` into a
+ModuleScript named `EnemyService`, so every `require` of it reads exactly as it would for a single
+file and no caller knows the parts exist. Nothing outside a folder requires one
+of its parts; a part reaches a sibling through `script.Parent.<Name>`.
+
+**A part never requires `init`.** `init` requires every part while it loads, so a part requiring
+it back is a cycle. Where a part needs the public API, it goes through the context
+(`EnemyService`'s parts call `ctx.api.damage`, `ctx.api.count`, …), late-bound the same way the
+public function would be.
+
+**One context table, created once and only ever cleared.** `EnemyService`, `CombatService`,
+`CombatInput` and `EnemyAnimator` each build a single table of the state more than one part
+touches (`Types.Context`, or `CombatInput/Context`) at require time and hand it to every part's
+`init` before anything can step a frame. The tables in it are never replaced —
+a reset is `table.clear` — so a part caches the table it needs in a module local inside `init`,
+and its hot loop reads that local rather than indexing the context per enemy per frame. Replace one
+of those tables instead of clearing it and every part that cached the old one goes on stepping a
+list nobody writes to any more, with no error. What does change after require — the dependencies
+`start` hands in, `folder`, `worldRef`, `maxEnemyRadius`, the debug AI mode — is read through `ctx`
+at call time, never cached. State only one part uses stays a local in that part.
+
+`Effects` and `EnemyAnimator` draw with `client/core/Vfx` (above). Their cosmetic numbers
+(colours, sizes, fade times) are named constants at the top of the part that draws them rather than
+in `Config`, because no gameplay rule depends on them.
+
+### EnemyService
+
+`init` is the public API, the Heartbeat `step` and the board (`enemies`, `projectiles`,
+`hazardZones`, `shockRings`, the spatial grid and the per-player stagger clocks). Beside it:
+
+| Part | Owns |
+|---|---|
+| `Spawn` | Choosing the weapon variant, resolving the spec once, cloning the model, and the enemy record every other part steps. |
+| `Motion` | The per-state steppers (hitstun recoil, Paso Fantasma dashes, leaps, charges, beam and sweep aim, gravity well), `Tactics` steering, crowd separation, prowling. The hot path — one call per living enemy per frame — so everything it reads repeatedly is a local. |
+| `Actions` | `onPhaseChanged` (telegraph, alert icon, windup SFX, HUD warnings) and the `HANDLERS` table keyed by `Brain.Intent.action`. A handler returning `true` ends that enemy's step. |
+| `BossActions` | What each boss primes when a windup starts, and its action handlers. `Actions` merges them into its own table and asserts no action is handled twice. |
+| `Projectiles` | Every shot, orb and blade, parry reflection, and the thrown axe's flight. |
+| `Axe` | The throw, the axe embedded in the floor, the retrieve. |
+| `Hazards` | Boss shock rings, mortar zones, the Voltaico contact aura, and the heavy stun hits slams and smashes share. |
+| `Grab` | Catching, holding and releasing a player. |
+| `Boss` | The boss bar on `workspace.World` and `tryTriggerPhaseShift`. |
+| `Debug` | The admin hooks `DebugService` calls. |
+| `Common` | Moving an enemy, keeping it in the room, phase replication, the telegraph highlight, clearing the fields an interrupt leaves behind. A leaf: it requires no other part. |
+
+`step` reuses one scratch `StepContext` for every enemy so a Heartbeat allocates no table per
+enemy. That is only safe because `stepEnemy` is synchronous: a `task.delay` callback must never
+capture it, or it fires reading whichever enemy was stepped last. Numbers that must agree with
+gameplay but belong to no single attack template (boss stun resistance, blocked-stun share, reach
+scale, squad-AI jitter, the boss moves' ring and pull tunables) are in `Config/Enemies.luau`.
+
+### CombatService
+
+`init` is the character lifecycle (spawn, weapon, reset, upgrades, drops), the melee remotes
+(`Attack`, `HeavyCharge`, `HeavyAttack`, `Dash`) and the combat Heartbeat. Its context holds the
+`start` dependencies (`enemies`, `isPaused`, `onLethalDamage`, always read through the table), the
+per-player `heavyCharges`, `overDriveTokens` and `dashStates`, and the live `activeHitboxes`,
+`boomerangs` and `healZones` lists.
+
+| Part | Owns |
+|---|---|
+| `CombatModifiers` | Reading the run-upgrade attributes. Stateless; each read hands the raw value to the pure rule in `shared/features/combat/CombatModifiers`, which is what `make test` asserts. Also `ownedAbilityLevel`, the ability damage and cooldown scaling, and the drop-buff damage reduction. |
+| `CombatCommon` | The server clock, the living root, teammate broadcasts, `isStunned`, `refreshWalkSpeed`, and cancelling a heavy charge or an Over Drive channel. |
+| `CombatHits` | `hitEnemy` — every player hit goes through it, so the upgrade multiplier and crit roll always apply — the lingering melee hitboxes, and the one-shot `applyAreaHit` the abilities use. |
+| `CombatDefense` | `hurt`, the grab gate and lock, `stun`, the HUD warnings, and the `Block` remote. |
+| `CombatAbilities` | The shared cast gate (`tryBeginAbilityCast`), Spin, Stinger, Over Drive, `UseAbility` and its `ABILITY_HANDLERS`, and the boomerang and heal-zone steps. |
+| `CombatDebug` | The admin hooks and the combat log the Dev Panel reads. |
+
+The public names (`CombatService.hurt`, `.stun`, `.block`, `.useAbility`, the debug hooks, …) are
+assigned on `init` from the parts, so callers and the server bootstrap never name a part. Each
+Heartbeat steps the hitboxes, then the boomerangs, then the heal zones.
+
+### CombatInput
+
+`init` is the public API (`beginAttack`, `dash`, `castSlot`, `beginKnockback`, …) and owns one
+`Context` (`CombatInput/Context.luau`) handed to every part. Unlike the server contexts this one is
+mostly scalars — predicted ready times, the action in flight, the lock — and the parts read and
+write its fields directly. It exists for the generation tokens (`lungeToken`, `stepToken`,
+`dashToken`, `startupToken`, `chargeToken`): a dash, block, knockback or stun cancels in-flight
+motion by bumping one, and the single-velocity-owner rule on `HumanoidRootPart` only holds while
+every part bumps and compares the *same* counter. A copy in one file would let a dash cancel a lunge
+another file still thinks is live.
+
+| Part | Owns |
+|---|---|
+| `Status` | The gate checks (stunned, downed, input gated), the combat phase, and the WalkSpeed / AutoRotate / JumpPower that phase allows (`syncMovementPolicy`). |
+| `TargetLock` | Reading the living enemy bodies; the lock rule itself is the pure, self-tested `shared/features/combat/Targeting`. |
+| `CombatMotion` | Every velocity on the root: the lunge, the cleave step, the dash's bounded `LinearVelocity`, and the per-Heartbeat wall guard and arena clamp. |
+| `ActionState` | The action in flight and its cancel window, the input buffer, interrupts, and the server's `CombatVfx` confirmations. |
+| `MeleeInput`, `DefensiveInput`, `AbilityInput` | The predicted actions: combo and Heavy Attack; dash and guard; slot selection and every ability cast. |
+| `CombatFrame` | The per-frame `RenderStepped` loop. |
+| `InputBindings` | The `ContextActionService` bindings, the attribute listeners that interrupt combat on a grab, stun or downing, and Double Jump. |
+
+**`CombatFrame`'s step order is its behaviour.** A buffered move fires *before* the finished action
+expires, so a combo never leaks a frame of locomotion between hits; then the lock is kept or
+broken, the recovery move-cancel is resolved, and only then is the movement policy written.
+Reordering those calls changes what the player feels with nothing failing.
+
+### Effects
+
+`init` is the public surface — each `Effects.*` function is assigned from a part — and owns the
+`CombatVfx` listener that draws teammates' Stinger and heavy cleave, every Over Drive charge and
+wave, and the drafted abilities' broadcasts. Each effect family is a part that owns its own state:
+
+| Part | Owns |
+|---|---|
+| `ComboVfx` | The swing crescent, the windup, the hit spark. |
+| `MovementVfx` | Dash afterimages and wind ribbon, the double jump's air ring. |
+| `HeavyVfx` | The charge aura and the crescent cleave. Holds the one charge in flight, so starting a charge always ends the last. |
+| `LockIndicator` | The ground lock ring, called every frame by `CombatFrame`; built once and then only moved. |
+| `OriginalAbilityVfx` | Torbellino, Estocada, and Corte Final's channel and waves. |
+| `AbilityVfx` | The six drafted abilities on `UseAbility`, including the live heal-zone list `clearZones` empties. |
+| `Common` | `rootOfPlayer` and `spawnCharacterEcho`, the two stateless helpers more than one family needs. |
+
+### EnemyAnimator
+
+`init` owns the state — the rigs, toxic pools, in-flight ballistics, death clones and the
+`_EnemyCorpses` folder — and the frame. Its context carries those tables plus the rig-part helpers
+(`makeVfxPart`, `ensureRigPart`, `clearRigPart`, `clearRigPartList`); each part copies what it
+uses into module locals in its `init`, so per-frame code never looks a table up per enemy.
+
+| Part | Owns |
+|---|---|
+| `RigPose` | Finding `Group`-tagged joints and skinned `Bone`s, resolving and applying Motor6D and Gothic skinned-rig poses (`GothicRig`). Stateless. |
+| `EnemyTelegraphs` | The per-frame attack telegraphs: beam aim and orb (anchored to Gothic barrel muzzles), slam zone, spin trails, the bosses' guides, Voltaico's lightning. |
+| `EnemyOverlays` | The per-frame alert icon, stun halo, in-hand axe hiding, parry glint, and the Paso Fantasma ribbons and afterimages. |
+| `EnemyVfx` | One-shot effects spawned by server `EnemyAnim` events, plus `stepBallistics` for in-flight debris. |
+| `EnemyDeaths` | Client-side death clone spawning (`spawn`) and per-frame collapse stepping (`step`) for both Motor6D and Gothic skinned rigs. |
+| `ToxicPools` | The acid pools drawn over every hazard zone (using smooth `Vfx.circle` rims). |
+
+Each `RenderStepped` steps every rig — `RigPose.resolveTargetPose`, then the telegraph and overlay
+updaters, then blend and `applyPose`, then the Paso Fantasma trails, which must run *after* the
+pose so an afterimage captures this frame's limbs — and then the pools, the ballistics and the
+death clones.
+
+**Every per-rig effect must be listed in `RIG_SINGLE_VFX_FIELDS` or `RIG_LIST_VFX_FIELDS`** in
+`init`, which is what `detachEnemy` clears. Effect parts live in `_EnemyCorpses`, never under the
+enemy model (target-locking walks `World.Enemies` and must never latch onto one), so the enemy's
+own destruction does not take them with it: a field missing from those lists outlives its enemy.
+The few instances that must ride on the rig — the alert billboard, Voltaico's point light, the
+Paso Fantasma ribbons and their attachments — are parented to its own parts, and are listed too.
+
+### Brain
+
+`shared/features/enemies/Brain` is the module the server requires. It re-exports the state
+machine's types and assigns its functions from the `Brain*` siblings, none of which requires
+`Brain` back.
+
+| Part | Owns |
+|---|---|
+| `BrainState` | The `State` / `Intent` types and the constructors every transition builds with. |
+| `BrainMachine` | `step`, the per-frame dispatch. Resolves the locks itself (hitstun, holding, spent, axe retrieve, boss phase shift, recovery), hands a running attack to `BrainAttacks.advance` and an idle enemy to `BrainAttacks.choose`. |
+| `BrainAttacks` | One attack's lifecycle — windup → active → finisher → recover from its `ResolvedAttack` fields — and choosing the next attack from chase. Names no specific enemy. |
+| `BrainBossPhases` | Entering and leaving the `bossPhaseShift` lock. |
+| `BrainHooks` | Transitions that need a world event `EnemyService` observes: a grab connecting, a rush hitting a wall, an axe picked up. |
+| `BrainHitstun` | What a player hit does to the State. |
+| `BrainMechanics` | Blast reach, wander steering, daze slowdown, grab-escape progress. |
+| `BrainFixtures` | The specs more than one selfTest needs, defined once. Test-only. |
+
+`Brain`, `BrainMachine`, `BrainHitstun` and `BrainMechanics` each carry a `selfTest` for their
+own concern; `BrainMachine`'s walks every archetype through a full attack cycle against real
+`EnemySpecs`. `BrainState`, `BrainAttacks`, `BrainBossPhases` and `BrainHooks` have none of their
+own and are exercised through those.
+
+### CombatHud
+
+The HUD's root component is the only caller of hooks, and the zones take props. The rule and how
+to add a zone or a buff are in [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud).
+
 ## What is not verified offline
 
-`make test` covers `CombatAnim`, `CombatAudio`, `Defense`, `Drops`, `Melee`, `Brain`, `Difficulty`, `EnemyAnim`, `EnemySpecs`, `Facing`, `Hitbox`, `SpatialGrid`, `Tactics` and `Waves`. Everything that needs a DataModel — the camera,
+`make test` covers `Abilities`, `CombatAnim`, `CombatAudio`, `CombatModifiers`, `CombatState`, `Defense`, `DropBuffs`, `Drops`, `Melee`, `Targeting`, `Brain` (with `BrainMachine`, `BrainHitstun` and `BrainMechanics`), `DifficultyScaling`, `EnemyAnim`, `EnemySpecs`, `Facing`, `GothicRig`, `Hitbox`, `SpatialGrid`, `Tactics`, `Waves`, and in `core/` `Arena` and `Difficulty`. Everything that needs a DataModel — the camera,
 the dash's feel, the touch buttons' placement, enemies moving, 3D audio playback and volume balance, animation silhouettes and feel, sword grip alignment, drop pickup feel, the HUD — only shows up in Studio.
 The touch buttons in particular sit where `ContextActionService` puts them by default; check them
 with phone emulation before relying on them.

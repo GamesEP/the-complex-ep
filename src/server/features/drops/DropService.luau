@@ -12,10 +12,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Drops = require(Shared.features.drops.Drops)
-local Waves = require(Shared.features.enemies.Waves)
+local Arena = require(Shared.core.Arena)
 
 local DropService = {}
 
@@ -76,7 +77,7 @@ local function step()
 	local t = now()
 	-- Spawn the 50% defense buff periodically across the map while a fight is active (at most one
 	-- on the floor at a time so pickups never pile up).
-	if worldRef and worldRef:GetAttribute("RoomState") == "fighting" then
+	if worldRef and worldRef:GetAttribute(Attr.World.RoomState) == "fighting" then
 		if nextDefenseSpawnAt == 0 then
 			nextDefenseSpawnAt = t + Config.DEFENSE_SPAWN_INTERVAL
 		elseif t >= nextDefenseSpawnAt then
@@ -109,7 +110,13 @@ local function step()
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if humanoid and humanoid.Health > 0 and player:GetAttribute("Downed") ~= true and root and root:IsA("BasePart") then
+			if
+				humanoid
+				and humanoid.Health > 0
+				and player:GetAttribute(Attr.Player.Downed) ~= true
+				and root
+				and root:IsA("BasePart")
+			then
 				local dx = root.Position.X - drop.position.X
 				local dz = root.Position.Z - drop.position.Z
 				if dx * dx + dz * dz <= Config.DROP_PICKUP_RADIUS * Config.DROP_PICKUP_RADIUS then
@@ -137,9 +144,9 @@ function DropService.spawn(kind: Drops.DropKind, position: Vector3): Model?
 		return nil
 	end
 
-	local clamped = Waves.clamp(position, Config.ROOM_SIZE, WALL_MARGIN)
-	local obstacles = Config.getArenaObstacles(worldRef and worldRef:GetAttribute("ArenaModel"))
-	local clearPos = Waves.avoidObstacles(clamped, 2.2, obstacles)
+	local clamped = Arena.clamp(position, Config.ROOM_SIZE, WALL_MARGIN)
+	local obstacles = Config.getArenaObstacles(worldRef and worldRef:GetAttribute(Attr.World.ArenaModel))
+	local clearPos = Arena.avoidObstacles(clamped, 2.2, obstacles)
 	local dropPos = Vector3.new(clearPos.X, Config.DROP_HEIGHT, clearPos.Z)
 
 	local model = template:Clone()
@@ -148,8 +155,7 @@ function DropService.spawn(kind: Drops.DropKind, position: Vector3): Model?
 		model.PrimaryPart = core
 		model.WorldPivot = core.CFrame
 	end
-	model:SetAttribute("DropKind", kind)
-	model:SetAttribute("BaseY", dropPos.Y)
+	model:SetAttribute(Attr.Drop.BaseY, dropPos.Y)
 	model:PivotTo(CFrame.new(dropPos))
 	model.Parent = folder
 
@@ -179,7 +185,11 @@ function DropService.clear()
 	nextDefenseSpawnAt = 0
 end
 
-function DropService.start(dependencies: { world: Instance, onPickup: (Player, Drops.DropKind) -> boolean, isPaused: (() -> boolean)? })
+function DropService.start(dependencies: {
+	world: Instance,
+	onPickup: (Player, Drops.DropKind) -> boolean,
+	isPaused: (() -> boolean)?,
+})
 	worldRef = dependencies.world
 	onPickup = dependencies.onPickup
 	isPaused = dependencies.isPaused

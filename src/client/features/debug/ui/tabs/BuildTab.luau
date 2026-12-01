@@ -4,6 +4,7 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
@@ -13,14 +14,14 @@ local ui = require(Client.ui.theme.Widgets)
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
 
 local PLAYER_ATTRS = {
-	"AbilitySlot1",
-	"AbilitySlot2",
-	"AbilitySlot3",
-	"AbilityLevel1",
-	"AbilityLevel2",
-	"AbilityLevel3",
-	"HasDoubleJump",
-	"HasDoubleDash",
+	Attr.Player.AbilitySlot1,
+	Attr.Player.AbilitySlot2,
+	Attr.Player.AbilitySlot3,
+	Attr.Player.AbilityLevel1,
+	Attr.Player.AbilityLevel2,
+	Attr.Player.AbilityLevel3,
+	Attr.Player.HasDoubleJump,
+	Attr.Player.HasDoubleDash,
 }
 
 local DROP_KINDS = {
@@ -37,8 +38,8 @@ local function BuildTab(props: { player: Player })
 
 	local slotButtons: { [string]: any } = {}
 	for slot = 1, Config.ABILITY_SLOTS do
-		local id = attrs[`AbilitySlot{slot}`]
-		local lv = attrs[`AbilityLevel{slot}`] or 0
+		local id = attrs[Attr.abilitySlot(slot)]
+		local lv = attrs[Attr.abilityLevel(slot)] or 0
 		local def = if type(id) == "string" and id ~= "" then Config.ABILITIES[id] else nil
 		local label = if def then `S{slot}: {def.name} Lv.{lv}` else `S{slot}: Vacío`
 		slotButtons[`Slot_{slot}`] = React.createElement(DevPrimitives.ChipButton, {
@@ -196,10 +197,16 @@ local function BuildTab(props: { player: Player })
 		PassHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Pasivas de Movimiento", order = 8 }),
 		PassRow = React.createElement(DevPrimitives.WrapRow, { order = 9 }, passiveButtons),
 
-		StatHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Mejoras de Estadísticas", order = 10 }),
+		StatHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ text = "Mejoras de Estadísticas", order = 10 }
+		),
 		StatRow = React.createElement(DevPrimitives.WrapRow, { order = 11 }, statButtons),
 
-		DropHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Spawnear Drops en el Suelo", order = 12 }),
+		DropHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ text = "Spawnear Drops en el Suelo", order = 12 }
+		),
 		DropRow = React.createElement(DevPrimitives.WrapRow, { order = 13 }, dropButtons),
 
 		BuffHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Aplicar Buff Directo", order = 14 }),

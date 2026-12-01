@@ -87,6 +87,16 @@ jobs:
       - name: Run tests
         run: lune run scripts/run-tests.luau
 
+      # The one class of error the tests above cannot see: a require through a name nobody
+      # bound builds clean, passes every suite, and takes the whole realm's bootstrap down on
+      # the first frame of the live server. A workflow_dispatch or a direct push to staging
+      # reaches here without having passed CI, so this gate has to be here too, ahead of the
+      # asset sync for the same reason as the tests. Same commands as ci.yml.
+      - name: Check for undefined globals
+        run: |
+          make lsp-defs
+          make globals
+
       # Media has to exist on Roblox before the place that references it goes live, so this
       # runs first and commits the ids it got back.
       #

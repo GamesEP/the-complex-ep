@@ -4,6 +4,7 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
@@ -13,14 +14,14 @@ local ui = require(Client.ui.theme.Widgets)
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
 
 local PLAYER_ATTRS = {
-	"Health",
-	"MaxHealth",
-	"UpgradeDamageMult",
-	"UpgradeSpeedMult",
-	"UpgradeCooldownMult",
-	"DebugGodMode",
-	"DebugNoCooldowns",
-	"DebugDamageMult",
+	Attr.Player.Health,
+	Attr.Player.MaxHealth,
+	Attr.Player.UpgradeDamageMult,
+	Attr.Player.UpgradeSpeedMult,
+	Attr.Player.UpgradeCooldownMult,
+	Attr.Player.DebugGodMode,
+	Attr.Player.DebugNoCooldowns,
+	Attr.Player.DebugDamageMult,
 }
 
 local function CheatsTab(props: { player: Player })
@@ -59,7 +60,14 @@ local function CheatsTab(props: { player: Player })
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Readout = React.createElement(ui.Title, {
-			text = string.format("HP %d/%d · Dmg %.2fx · Spd %.2fx · CDR %.2fx", hp, maxHp, upgDmg * dmgMult, upgSpd, upgCdr),
+			text = string.format(
+				"HP %d/%d · Dmg %.2fx · Spd %.2fx · CDR %.2fx",
+				hp,
+				maxHp,
+				upgDmg * dmgMult,
+				upgSpd,
+				upgCdr
+			),
 			font = ui.MONO_FONT,
 			textSize = 11,
 			color = ui.KINETIC,
@@ -91,7 +99,10 @@ local function CheatsTab(props: { player: Player })
 		DmgHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Multiplicador de Daño", order = 4 }),
 		DmgRow = React.createElement(DevPrimitives.WrapRow, { order = 5 }, multButtons),
 
-		HpHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Vida (ignora God Mode al autodañarse)", order = 6 }),
+		HpHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ text = "Vida (ignora God Mode al autodañarse)", order = 6 }
+		),
 		HpRow = React.createElement(DevPrimitives.WrapRow, { order = 7 }, {
 			FullHeal = React.createElement(DevPrimitives.ChipButton, {
 				text = "Curar 100%",

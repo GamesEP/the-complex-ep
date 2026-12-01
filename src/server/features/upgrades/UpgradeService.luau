@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local UpgradePool = require(Shared.features.upgrades.UpgradePool)
@@ -48,21 +49,21 @@ local function syncAttributes(player: Player, build: UpgradePool.PlayerBuild)
 	for slot = 1, Config.ABILITY_SLOTS do
 		local id = build.slots[slot] or ""
 		local level = if id ~= "" then (build.levels[id] or 1) else 0
-		player:SetAttribute(`AbilitySlot{slot}`, id)
-		player:SetAttribute(`AbilityLevel{slot}`, level)
+		player:SetAttribute(Attr.abilitySlot(slot), id)
+		player:SetAttribute(Attr.abilityLevel(slot), level)
 	end
-	player:SetAttribute("UpgradeMaxHealthBonus", build.maxHealthBonus)
-	player:SetAttribute("UpgradeDamageMult", 1 + build.damageBonus)
-	player:SetAttribute("UpgradeSpeedMult", 1 + build.speedBonus)
-	player:SetAttribute("UpgradeCooldownMult", build.cooldownMult)
-	player:SetAttribute("UpgradeCritChance", build.critChance)
-	player:SetAttribute("UpgradeLifeOnKill", build.lifeOnKill)
-	player:SetAttribute("UpgradeHeavyChargeMult", build.heavyChargeMult)
-	player:SetAttribute("UpgradeParryBonus", build.parryBonus)
-	player:SetAttribute("HasDoubleJump", build.hasDoubleJump)
-	player:SetAttribute("HasDoubleDash", build.hasDoubleDash)
-	player:SetAttribute("HasDashBoost", build.hasDashBoost)
-	player:SetAttribute("HasSwiftDash", build.hasSwiftDash)
+	player:SetAttribute(Attr.Player.UpgradeMaxHealthBonus, build.maxHealthBonus)
+	player:SetAttribute(Attr.Player.UpgradeDamageMult, 1 + build.damageBonus)
+	player:SetAttribute(Attr.Player.UpgradeSpeedMult, 1 + build.speedBonus)
+	player:SetAttribute(Attr.Player.UpgradeCooldownMult, build.cooldownMult)
+	player:SetAttribute(Attr.Player.UpgradeCritChance, build.critChance)
+	player:SetAttribute(Attr.Player.UpgradeLifeOnKill, build.lifeOnKill)
+	player:SetAttribute(Attr.Player.UpgradeHeavyChargeMult, build.heavyChargeMult)
+	player:SetAttribute(Attr.Player.UpgradeParryBonus, build.parryBonus)
+	player:SetAttribute(Attr.Player.HasDoubleJump, build.hasDoubleJump)
+	player:SetAttribute(Attr.Player.HasDoubleDash, build.hasDoubleDash)
+	player:SetAttribute(Attr.Player.HasDashBoost, build.hasDashBoost)
+	player:SetAttribute(Attr.Player.HasSwiftDash, build.hasSwiftDash)
 end
 
 local function pushOffer(player: Player, build: UpgradePool.PlayerBuild)
@@ -172,7 +173,12 @@ end
 -- Admin debug hooks (called only through DebugService)
 --=============================================================================
 
-function UpgradeService.debugSetSlot(player: Player, slot: number, abilityId: string, level: number?): (boolean, string?)
+function UpgradeService.debugSetSlot(
+	player: Player,
+	slot: number,
+	abilityId: string,
+	level: number?
+): (boolean, string?)
 	local build = ensureBuild(player)
 	if not UpgradePool.setSlot(build, slot, abilityId, level) then
 		return false, "invalid slot or abilityId"

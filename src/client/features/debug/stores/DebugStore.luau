@@ -100,8 +100,8 @@ function DebugStore.setOverlay(name: OverlayName, enabled: boolean): boolean
 	if (cur :: any)[name] == nil then
 		return false
 	end
-	local copy = table.clone(cur)
-	;(copy :: any)[name] = enabled == true
+	local copy = table.clone(cur);
+	(copy :: any)[name] = enabled == true
 	DebugStore.overlays(copy)
 	return true
 end
@@ -120,8 +120,8 @@ function DebugStore.setHitboxLayer(layer: HitboxLayerName, enabled: boolean): bo
 	if (cur :: any)[layer] == nil then
 		return false
 	end
-	local copy = table.clone(cur)
-	;(copy :: any)[layer] = enabled == true
+	local copy = table.clone(cur);
+	(copy :: any)[layer] = enabled == true
 	DebugStore.hitboxLayers(copy)
 	return true
 end
@@ -163,11 +163,7 @@ function DebugStore.setTonemapperOverride(presetId: string?)
 end
 
 function DebugStore.pushLog(entry: DebugCommands.LogEntry)
-	local nextLog = DebugCommands.appendLog(
-		DebugStore.combatLog(),
-		entry,
-		Config.DEBUG_LOG_MAX_ENTRIES
-	)
+	local nextLog = DebugCommands.appendLog(DebugStore.combatLog(), entry, Config.DEBUG_LOG_MAX_ENTRIES)
 	DebugStore.combatLog(nextLog)
 end
 
@@ -235,7 +231,10 @@ function DebugStore.selfTest()
 	assert(layersBefore.pillars == true, "previous hitboxLayers snapshot must remain untouched")
 	assert(not DebugStore.setHitboxLayer("unknown" :: any, false), "unknown hitbox layer must fail")
 	DebugStore.setAllHitboxLayers(false)
-	assert(not DebugStore.hitboxLayers().playerAim and not DebugStore.hitboxLayers().doorZone, "setAllHitboxLayers(false) disables all")
+	assert(
+		not DebugStore.hitboxLayers().playerAim and not DebugStore.hitboxLayers().doorZone,
+		"setAllHitboxLayers(false) disables all"
+	)
 
 	-- Theme / tonemapper override normalization.
 	DebugStore.setThemeOverride("boss_room")
@@ -261,7 +260,10 @@ function DebugStore.selfTest()
 	assert(not DebugStore.isOpen(), "reset closes panel")
 	assert(DebugStore.activeTab() == "run", "reset restores default tab")
 	assert(not DebugStore.overlays().metrics, "reset clears overlays")
-	assert(DebugStore.hitboxLayers().playerAim and DebugStore.hitboxLayers().pillars, "reset restores default hitbox layers")
+	assert(
+		DebugStore.hitboxLayers().playerAim and DebugStore.hitboxLayers().pillars,
+		"reset restores default hitbox layers"
+	)
 	assert(#DebugStore.combatLog() == 0, "reset clears combatLog")
 	assert(DebugStore.lastCommandStatus() == nil, "reset clears commandStatus")
 end

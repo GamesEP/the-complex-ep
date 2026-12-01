@@ -109,7 +109,9 @@ function Tactics.steerToSector(
 ): Vector3
 	local fromTarget = Vector3.new(position.X - targetPosition.X, 0, position.Z - targetPosition.Z)
 	local dist = fromTarget.Magnitude
-	local radialOut = if dist > 1e-3 then fromTarget / dist else Vector3.new(math.cos(targetAngle), 0, math.sin(targetAngle))
+	local radialOut = if dist > 1e-3
+		then fromTarget / dist
+		else Vector3.new(math.cos(targetAngle), 0, math.sin(targetAngle))
 	local currentAngle = math.atan2(radialOut.Z, radialOut.X)
 	local dAngle = angleDelta(currentAngle, targetAngle)
 
@@ -150,7 +152,9 @@ function Tactics.pincerApproach(
 ): Vector3
 	local toTarget = Vector3.new(targetPosition.X - position.X, 0, targetPosition.Z - position.Z)
 	local dist = toTarget.Magnitude
-	local radialIn = if dist > 1e-3 then toTarget / dist else Vector3.new(-math.cos(targetAngle), 0, -math.sin(targetAngle))
+	local radialIn = if dist > 1e-3
+		then toTarget / dist
+		else Vector3.new(-math.cos(targetAngle), 0, -math.sin(targetAngle))
 	if dist < 5.5 or curveWeight <= 0 then
 		return radialIn
 	end
@@ -224,8 +228,14 @@ function Tactics.assignMeleeTokens(candidates: { MeleeCandidate }, maxAttackers:
 
 	for _, bucket in pairs(byTarget) do
 		table.sort(bucket, function(a, b)
-			local aCommitted = a.phase == "windup" or a.phase == "spin" or a.phase == "phantomStep" or a.phase == "slamWindup"
-			local bCommitted = b.phase == "windup" or b.phase == "spin" or b.phase == "phantomStep" or b.phase == "slamWindup"
+			local aCommitted = a.phase == "windup"
+				or a.phase == "spin"
+				or a.phase == "phantomStep"
+				or a.phase == "slamWindup"
+			local bCommitted = b.phase == "windup"
+				or b.phase == "spin"
+				or b.phase == "phantomStep"
+				or b.phase == "slamWindup"
 			if aCommitted ~= bCommitted then
 				return aCommitted
 			end
@@ -484,7 +494,8 @@ function Tactics.selfTest()
 	-- Exploder intercept leads ahead of moving targets at mid-range and collapses cleanly at point-blank.
 	local leadFar = Tactics.interceptPoint(Vector3.new(0, 0, 0), Vector3.new(0, 0, 20), Vector3.new(20, 0, 0), 0.35, 12)
 	assert(leadFar.X > 4, "exploder leads ahead of moving player at mid-range")
-	local leadClose = Tactics.interceptPoint(Vector3.new(0, 0, 0), Vector3.new(0, 0, 3), Vector3.new(20, 0, 0), 0.35, 12)
+	local leadClose =
+		Tactics.interceptPoint(Vector3.new(0, 0, 0), Vector3.new(0, 0, 3), Vector3.new(20, 0, 0), 0.35, 12)
 	assert(math.abs(leadClose.X) < 0.01, "exploder aims straight at player once in detonation range")
 
 	-- Grabber curves sideways when approaching from directly in front of player.
@@ -539,8 +550,14 @@ function Tactics.selfTest()
 	assert(spiral.Z > 0.5 and math.abs(spiral.X) > 0.25, "spiralApproach closes in with a lateral curve")
 
 	-- Artillero grab-exclusion safety prevents dropping hazard zones onto a held teammate.
-	assert(not Tactics.isGrabSafeZone(Vector3.new(5, 0, 0), 11, { Vector3.new(0, 0, 0) }, 2), "zone overlapping grabbed player is rejected")
-	assert(Tactics.isGrabSafeZone(Vector3.new(25, 0, 0), 11, { Vector3.new(0, 0, 0) }, 2), "zone well clear of grabbed player is safe")
+	assert(
+		not Tactics.isGrabSafeZone(Vector3.new(5, 0, 0), 11, { Vector3.new(0, 0, 0) }, 2),
+		"zone overlapping grabbed player is rejected"
+	)
+	assert(
+		Tactics.isGrabSafeZone(Vector3.new(25, 0, 0), 11, { Vector3.new(0, 0, 0) }, 2),
+		"zone well clear of grabbed player is safe"
+	)
 end
 
 return Tactics

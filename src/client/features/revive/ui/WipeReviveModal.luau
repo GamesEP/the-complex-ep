@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
@@ -27,26 +28,30 @@ local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
 local WIPE_ATTRIBUTES = {
-	"WipeReviveActive",
-	"WipeReviveEndsAt",
-	"WipeReviveDuration",
-	"WipeSurrenderCount",
-	"WipeSquadCount",
+	Attr.World.WipeReviveActive,
+	Attr.World.WipeReviveEndsAt,
+	Attr.World.WipeReviveDuration,
+	Attr.World.WipeSurrenderCount,
+	Attr.World.WipeSquadCount,
 }
 
 local function WipeReviveModal(props)
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
 	local state = hooks.useAttributes(props.world, WIPE_ATTRIBUTES)
-	local surrenderedAttr = hooks.useAttribute(player, "WipeSurrendered") == true
+	local surrenderedAttr = hooks.useAttribute(player, Attr.Player.WipeSurrendered) == true
 
 	local active = state.WipeReviveActive == true
 	local endsAt = if type(state.WipeReviveEndsAt) == "number" then state.WipeReviveEndsAt else 0
 	local duration = if type(state.WipeReviveDuration) == "number" and state.WipeReviveDuration > 0
 		then state.WipeReviveDuration
 		else Config.WIPE_REVIVE_SECONDS
-	local surrenderCount = if type(state.WipeSurrenderCount) == "number" then math.floor(state.WipeSurrenderCount) else 0
-	local squadCount = if type(state.WipeSquadCount) == "number" then math.max(math.floor(state.WipeSquadCount), 1) else 1
+	local surrenderCount = if type(state.WipeSurrenderCount) == "number"
+		then math.floor(state.WipeSurrenderCount)
+		else 0
+	local squadCount = if type(state.WipeSquadCount) == "number"
+		then math.max(math.floor(state.WipeSquadCount), 1)
+		else 1
 
 	local pending, setPending = React.useState(false)
 	local remaining, setRemaining = React.useBinding(duration)
@@ -62,11 +67,11 @@ local function WipeReviveModal(props)
 
 	-- Per-frame countdown via bindings so the modal never re-renders at 60 fps (`docs/ui-architecture.md`).
 	hooks.useSignal(RunService.Heartbeat, function()
-		if props.world:GetAttribute("WipeReviveActive") ~= true then
+		if props.world:GetAttribute(Attr.World.WipeReviveActive) ~= true then
 			return
 		end
-		local attrEnds = props.world:GetAttribute("WipeReviveEndsAt")
-		local attrDur = props.world:GetAttribute("WipeReviveDuration")
+		local attrEnds = props.world:GetAttribute(Attr.World.WipeReviveEndsAt)
+		local attrDur = props.world:GetAttribute(Attr.World.WipeReviveDuration)
 		local targetEnd = if type(attrEnds) == "number" then attrEnds else endsAt
 		local targetDur = if type(attrDur) == "number" and attrDur > 0 then attrDur else Config.WIPE_REVIVE_SECONDS
 		local rem, frac = ReviveRules.wipeCountdownRemaining(targetEnd, workspace:GetServerTimeNow(), targetDur)
@@ -130,7 +135,9 @@ local function WipeReviveModal(props)
 				Font = ui.MONO_FONT,
 				TextSize = 12,
 				TextColor3 = ui.STRIKE,
-				Text = if isSolo then "CAÍDO  //  ÚLTIMA OPORTUNIDAD" else "ESCUADRÓN CAÍDO  //  ÚLTIMA OPORTUNIDAD",
+				Text = if isSolo
+					then "CAÍDO  //  ÚLTIMA OPORTUNIDAD"
+					else "ESCUADRÓN CAÍDO  //  ÚLTIMA OPORTUNIDAD",
 			}),
 			Heading = React.createElement("TextLabel", {
 				LayoutOrder = 2,
@@ -222,7 +229,7 @@ function screen.start()
 	local world = workspace:WaitForChild("World")
 
 	ContextActionService:BindActionAtPriority("WipeReviveSurrender", function(_, inputState: Enum.UserInputState)
-		if world:GetAttribute("WipeReviveActive") ~= true then
+		if world:GetAttribute(Attr.World.WipeReviveActive) ~= true then
 			return Enum.ContextActionResult.Pass
 		end
 		if inputState == Enum.UserInputState.Begin then

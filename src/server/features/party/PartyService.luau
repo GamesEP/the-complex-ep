@@ -12,8 +12,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
-local Difficulty = require(Shared.features.enemies.Difficulty)
+local Difficulty = require(Shared.core.Difficulty)
 local PartyRules = require(Shared.features.party.PartyRules)
 local Remotes = require(Shared.core.Net.Remotes)
 
@@ -37,21 +38,21 @@ end
 local function syncPlayerAttributes(player: Player)
 	local party = PartyRules.getPlayerParty(state, player.UserId)
 	if not party then
-		player:SetAttribute("PartyId", "")
-		player:SetAttribute("PartyRole", "")
-		player:SetAttribute("PartyPrivacy", "")
-		player:SetAttribute("PartyDifficulty", soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
-		player:SetAttribute("PartyLocked", false)
-		player:SetAttribute("PartyOrder", 0)
+		player:SetAttribute(Attr.Player.PartyId, "")
+		player:SetAttribute(Attr.Player.PartyRole, "")
+		player:SetAttribute(Attr.Player.PartyPrivacy, "")
+		player:SetAttribute(Attr.Player.PartyDifficulty, soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
+		player:SetAttribute(Attr.Player.PartyLocked, false)
+		player:SetAttribute(Attr.Player.PartyOrder, 0)
 		return
 	end
 	local order = table.find(party.members, player.UserId) or 1
-	player:SetAttribute("PartyId", party.id)
-	player:SetAttribute("PartyRole", if party.leaderId == player.UserId then "leader" else "member")
-	player:SetAttribute("PartyPrivacy", party.privacy)
-	player:SetAttribute("PartyDifficulty", party.difficulty)
-	player:SetAttribute("PartyLocked", party.locked)
-	player:SetAttribute("PartyOrder", order)
+	player:SetAttribute(Attr.Player.PartyId, party.id)
+	player:SetAttribute(Attr.Player.PartyRole, if party.leaderId == player.UserId then "leader" else "member")
+	player:SetAttribute(Attr.Player.PartyPrivacy, party.privacy)
+	player:SetAttribute(Attr.Player.PartyDifficulty, party.difficulty)
+	player:SetAttribute(Attr.Player.PartyLocked, party.locked)
+	player:SetAttribute(Attr.Player.PartyOrder, order)
 end
 
 local function syncAllPlayers()
@@ -60,6 +61,9 @@ local function syncAllPlayers()
 	end
 end
 
+-- The party remotes are declared `hub` in the net contract, so their handlers below never see a
+-- Run. `requestLaunch` is the exception: it is reached through `StartRun`, which carries no phase
+-- because it means something in both places, so it keeps this check.
 local function canEditInHub(): boolean
 	return isHubMode == nil or isHubMode()
 end
@@ -84,7 +88,12 @@ function PartyService.setDifficulty(player: Player, diffId: string): boolean
 	end
 	local ok, err = PartyRules.setDifficulty(state, player.UserId, diffId)
 	if not ok then
-		notify(player, "notice", { tone = "warn", text = if err == "not_leader" then "Solo el líder puede cambiar la dificultad." else "No se pudo cambiar la dificultad." })
+		notify(player, "notice", {
+			tone = "warn",
+			text = if err == "not_leader"
+				then "Solo el líder puede cambiar la dificultad."
+				else "No se pudo cambiar la dificultad.",
+		})
 		return false
 	end
 	syncAllPlayers()
@@ -92,38 +101,42 @@ function PartyService.setDifficulty(player: Player, diffId: string): boolean
 end
 
 function PartyService.createParty(player: Player, privacy: string)
-	if not canEditInHub() then
-		return
-	end
 	local resolvedPrivacy = if PartyRules.isValidPrivacy(privacy) then privacy else "open"
-	local party, err = PartyRules.createParty(state, player.UserId, resolvedPrivacy, soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
+	local party, err = PartyRules.createParty(
+		state,
+		player.UserId,
+		resolvedPrivacy,
+		soloDifficulty[player] or Config.DEFAULT_DIFFICULTY
+	)
 	if not party then
-		notify(player, "notice", { tone = "warn", text = if err == "party_locked" then "El grupo está iniciando una run." else "No se pudo crear el grupo." })
+		notify(player, "notice", {
+			tone = "warn",
+			text = if err == "party_locked" then "El grupo está iniciando una run." else "No se pudo crear el grupo.",
+		})
 		return
 	end
 	syncAllPlayers()
 end
 
 function PartyService.setPartyPrivacy(player: Player, privacy: string)
-	if not canEditInHub() then
-		return
-	end
 	local ok, err = PartyRules.setPrivacy(state, player.UserId, privacy)
 	if not ok then
 		if err == "not_in_party" then
 			PartyService.createParty(player, privacy)
 			return
 		end
-		notify(player, "notice", { tone = "warn", text = if err == "not_leader" then "Solo el líder puede cambiar la privacidad." else "No se pudo actualizar el grupo." })
+		notify(player, "notice", {
+			tone = "warn",
+			text = if err == "not_leader"
+				then "Solo el líder puede cambiar la privacidad."
+				else "No se pudo actualizar el grupo.",
+		})
 		return
 	end
 	syncAllPlayers()
 end
 
 function PartyService.joinParty(player: Player, partyId: string)
-	if not canEditInHub() then
-		return
-	end
 	local ok, err = PartyRules.joinOpen(state, player.UserId, partyId)
 	if not ok then
 		local text = "No se pudo unir al grupo."
@@ -141,9 +154,6 @@ function PartyService.joinParty(player: Player, partyId: string)
 end
 
 function PartyService.invitePlayer(player: Player, targetUserId: number)
-	if not canEditInHub() then
-		return
-	end
 	local target = Players:GetPlayerByUserId(math.floor(targetUserId))
 	if not target then
 		notify(player, "notice", { tone = "warn", text = "Ese jugador ya no está en el Hub." })
@@ -177,9 +187,6 @@ function PartyService.invitePlayer(player: Player, targetUserId: number)
 end
 
 function PartyService.respondInvite(player: Player, partyId: string, accept: boolean)
-	if not canEditInHub() then
-		return
-	end
 	local ok, res = PartyRules.respondInvite(state, player.UserId, partyId, accept, now())
 	notify(player, "inviteCleared", { partyId = partyId })
 	if not ok then
@@ -197,9 +204,6 @@ function PartyService.respondInvite(player: Player, partyId: string, accept: boo
 end
 
 function PartyService.leaveParty(player: Player)
-	if not canEditInHub() then
-		return
-	end
 	local party = PartyRules.getPlayerParty(state, player.UserId)
 	if party and party.locked then
 		return
@@ -217,9 +221,6 @@ function PartyService.leaveParty(player: Player)
 end
 
 function PartyService.kickMember(player: Player, targetUserId: number)
-	if not canEditInHub() then
-		return
-	end
 	local targetId = math.floor(targetUserId)
 	local ok, err = PartyRules.kick(state, player.UserId, targetId)
 	if not ok then
@@ -239,7 +240,8 @@ function PartyService.requestLaunch(player: Player)
 	if not canEditInHub() then
 		return
 	end
-	local payload, err = PartyRules.lockForRun(state, player.UserId, soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
+	local payload, err =
+		PartyRules.lockForRun(state, player.UserId, soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
 	if not payload then
 		local text = if err == "not_leader"
 			then "Solo el líder del grupo puede iniciar la run."
@@ -291,7 +293,11 @@ function PartyService.forget(player: Player)
 	if newLeaderId then
 		local newLeader = Players:GetPlayerByUserId(newLeaderId)
 		if newLeader then
-			notify(newLeader, "notice", { tone = "info", text = "El líder anterior salió. Ahora eres líder del grupo." })
+			notify(
+				newLeader,
+				"notice",
+				{ tone = "info", text = "El líder anterior salió. Ahora eres líder del grupo." }
+			)
 		end
 	end
 end

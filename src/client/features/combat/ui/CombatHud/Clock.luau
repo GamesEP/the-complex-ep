@@ -1,0 +1,116 @@
+--[[
+	The CombatHud's per-frame sample: reads the player's replicated ready-at / until times and
+	writes cooldown fills, countdowns, heavy charge and stun into the root's bindings. It is the
+	body of the root's Heartbeat handler, not a hook — it sets bindings and never state, so the
+	screen does not re-render per frame (docs/ui-architecture.md).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
+local Config = require(Shared.core.Config)
+local DropBuffs = require(Shared.features.combat.DropBuffs)
+local Melee = require(Shared.features.combat.Melee)
+local Abilities = require(Shared.features.combat.Abilities)
+
+local Buffs = require(script.Parent.Buffs)
+local Common = require(script.Parent.Common)
+
+-- The binding setters the root owns; built once per render and read on every Heartbeat.
+export type Sinks = {
+	setDashCharge: (number) -> (),
+	setDashSubLabel: (string) -> (),
+	setBlockCharge: (number) -> (),
+	slotTimers: { Common.TimerBinding },
+	buffTimers: { Common.TimerBinding },
+	setHeavyCharge: (number) -> (),
+	setStunRemaining: (number) -> (),
+}
+
+-- Floor on a dash or ability cooldown once the upgrade and level multipliers are applied.
+local MIN_DRAWN_COOLDOWN = 0.35
+
+local Clock = {}
+
+local function slotTimes(player: Player, slot: number, cdMult: number): (any, number)
+	local abilityId = player:GetAttribute(Attr.abilitySlot(slot))
+	local ability = if type(abilityId) == "string" and abilityId ~= "" then Config.ABILITIES[abilityId] else nil
+	if not ability then
+		return nil, 1
+	end
+	local lvAttr = player:GetAttribute(Attr.abilityLevel(slot))
+	local lv = if type(lvAttr) == "number" and lvAttr >= 1 then math.floor(lvAttr) else 1
+	local _, lvCdMult = Abilities.levelMultipliers(lv)
+	return player:GetAttribute(ability.readyAttribute),
+		math.max(ability.cooldown * lvCdMult * cdMult, MIN_DRAWN_COOLDOWN)
+end
+
+function Clock.tick(player: Player, sinks: Sinks)
+	local charge = Common.charge
+	local remainingSeconds = Common.remainingSeconds
+
+	local now = workspace:GetServerTimeNow()
+	local dashReadyAt = player:GetAttribute(Attr.Player.DashReadyAt)
+	local blockReadyAt = player:GetAttribute(Attr.Player.BlockReadyAt)
+	local cdMultAttr = player:GetAttribute(Attr.Player.UpgradeCooldownMult)
+	local cdMult = if type(cdMultAttr) == "number" and cdMultAttr > 0
+		then math.max(cdMultAttr, Config.MIN_COOLDOWN_MULTIPLIER)
+		else 1
+
+	local speedBuffUntil = player:GetAttribute(Attr.Player.SpeedBuffUntil)
+	local dashChargesAttr = player:GetAttribute(Attr.Player.DashCharges)
+	local doubleDash = player:GetAttribute(Attr.Player.HasDoubleDash) == true
+	local maxDash = DropBuffs.maxDashCharges(speedBuffUntil, now, doubleDash)
+	local dashCooldown = math.max(Config.DASH_COOLDOWN * cdMult, MIN_DRAWN_COOLDOWN)
+	local dashSecs = remainingSeconds(dashReadyAt, now)
+	local availableDash = if dashSecs <= 0.05
+		then maxDash
+		elseif type(dashChargesAttr) == "number" then math.clamp(dashChargesAttr, 0, maxDash)
+		else 0
+	if availableDash > 0 then
+		sinks.setDashCharge(1)
+		sinks.setDashSubLabel(if maxDash >= 2 then `x{availableDash}` else "RDY")
+	else
+		sinks.setDashCharge(charge(dashReadyAt, dashCooldown, now))
+		sinks.setDashSubLabel(string.format("%.1fs", dashSecs))
+	end
+	sinks.setBlockCharge(charge(blockReadyAt, Config.BLOCK_COOLDOWN, now))
+
+	for slot = 1, 3 do
+		local readyAt, cooldown = slotTimes(player, slot, cdMult)
+		sinks.slotTimers[slot].setCharge(charge(readyAt, cooldown, now))
+		sinks.slotTimers[slot].setRemain(remainingSeconds(readyAt, now))
+	end
+
+	for index, spec in ipairs(Buffs.SPECS) do
+		local untilTime = player:GetAttribute(spec.attribute)
+		sinks.buffTimers[index].setCharge(DropBuffs.buffRemaining(untilTime, spec.duration, now))
+		sinks.buffTimers[index].setRemain(remainingSeconds(untilTime, now))
+	end
+
+	if player:GetAttribute(Attr.Player.ChargingHeavy) == true then
+		local heavyMult = player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult)
+		local chargeSeconds = Config.HEAVY_CHARGE_SECONDS
+			* (if type(heavyMult) == "number" and heavyMult > 0 then heavyMult else 1)
+		sinks.setHeavyCharge(
+			Melee.chargeProgress(player:GetAttribute(Attr.Player.HeavyChargeStart), now, chargeSeconds)
+		)
+	else
+		sinks.setHeavyCharge(0)
+	end
+
+	local stunnedUntil = player:GetAttribute(Attr.Player.StunnedUntil)
+	if
+		player:GetAttribute(Attr.Player.Downed) ~= true
+		and player:GetAttribute(Attr.Player.Grabbed) ~= true
+		and type(stunnedUntil) == "number"
+		and now < stunnedUntil
+	then
+		sinks.setStunRemaining(stunnedUntil - now)
+	else
+		sinks.setStunRemaining(0)
+	end
+end
+
+return Clock

@@ -9,6 +9,7 @@
 	an owned active, (b) a replacement offer, or (c) a stat upgrade.
 ]]
 
+local Attr = require(script.Parent.Parent.Parent.core.Attr)
 local Config = require(script.Parent.Parent.Parent.core.Config)
 
 local UpgradePool = {}
@@ -78,23 +79,16 @@ function UpgradePool.initial(): PlayerBuild
 end
 
 function UpgradePool.hasPassive(build: PlayerBuild, attribute: string): boolean
-	if attribute == "HasDoubleJump" then
+	if attribute == Attr.Player.HasDoubleJump then
 		return build.hasDoubleJump
-	elseif attribute == "HasDoubleDash" then
+	elseif attribute == Attr.Player.HasDoubleDash then
 		return build.hasDoubleDash
-	elseif attribute == "HasDashBoost" then
+	elseif attribute == Attr.Player.HasDashBoost then
 		return build.hasDashBoost
-	elseif attribute == "HasSwiftDash" then
+	elseif attribute == Attr.Player.HasSwiftDash then
 		return build.hasSwiftDash
 	end
 	return false
-end
-
-function UpgradePool.critMultiplier(critChance: number, roll: number): number
-	if critChance > 0 and roll < math.min(critChance, Config.MAX_CRIT_CHANCE or 0.75) then
-		return Config.CRIT_DAMAGE_MULTIPLIER or 1.6
-	end
-	return 1
 end
 
 function UpgradePool.slotOf(build: PlayerBuild, abilityId: string): number?
@@ -110,14 +104,6 @@ function UpgradePool.abilityLevel(build: PlayerBuild, abilityId: string): number
 	return build.levels[abilityId] or 0
 end
 
--- Damage and cooldown multipliers for an owned active ability at `level` (1..ABILITY_MAX_LEVEL).
-function UpgradePool.levelMultipliers(level: number): (number, number)
-	local extra = math.max(level - 1, 0)
-	local dmgMult = 1 + extra * Config.ABILITY_LEVEL_DAMAGE_STEP
-	local cdMult = math.max(1 - extra * Config.ABILITY_LEVEL_COOLDOWN_STEP, 0.5)
-	return dmgMult, cdMult
-end
-
 local function upgradeEffectCopy(abilityId: string): string
 	if abilityId == "bulwark" or abilityId == "protectField" then
 		return "+20% duración · -10% recarga"
@@ -127,7 +113,11 @@ local function upgradeEffectCopy(abilityId: string): string
 	return "+25% daño · -10% recarga"
 end
 
-local function makeAbilityCard(abilityId: string, kind: "newAbility" | "upgradeAbility" | "replaceAbility", level: number): UpgradeCard
+local function makeAbilityCard(
+	abilityId: string,
+	kind: "newAbility" | "upgradeAbility" | "replaceAbility",
+	level: number
+): UpgradeCard
 	local def = Config.ABILITIES[abilityId]
 	local name = if def then def.name else abilityId
 	local color = if def and def.color then def.color else STAT_COLOR
@@ -211,7 +201,7 @@ end
 
 -- Rolls 3 distinct starter active abilities for the beginning of a run (`START_ABILITY_CHOICES`).
 function UpgradePool.rollStarter(build: PlayerBuild, rng: (() -> number)?): Offer
-	local rand = rng or math.random
+	local rand: () -> number = rng or math.random
 	local pool = shuffleCopy(Config.UPGRADE_ABILITY_ORDER, rand)
 	local cards: { UpgradeCard } = {}
 	local count = math.min(Config.START_ABILITY_CHOICES, #pool)
@@ -231,7 +221,7 @@ end
 -- unowned active ability converts randomly into (a) upgrading an owned active, (b) a replacement
 -- offer, or (c) a stat upgrade.
 function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?): Offer
-	local rand = rng or math.random
+	local rand: () -> number = rng or math.random
 	local slotsFull = #build.slots >= Config.ABILITY_SLOTS
 
 	-- Collect upgradeable owned abilities and unowned abilities.
@@ -333,7 +323,7 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 	if not head or head.isStarter then
 		return
 	end
-	local rand = rng or math.random
+	local rand: () -> number = rng or math.random
 	local usedIds: { [string]: boolean } = {}
 	for _, card in ipairs(head.cards) do
 		usedIds[card.id] = true
@@ -414,7 +404,12 @@ function UpgradePool.applyPick(
 			build.levels[card.abilityId] = 1
 		else
 			-- Slots filled while this offer sat in queue: require a valid replaceSlot (1..3).
-			if not replaceSlot or replaceSlot < 1 or replaceSlot > Config.ABILITY_SLOTS or math.floor(replaceSlot) ~= replaceSlot then
+			if
+				not replaceSlot
+				or replaceSlot < 1
+				or replaceSlot > Config.ABILITY_SLOTS
+				or math.floor(replaceSlot) ~= replaceSlot
+			then
 				return false, 0, nil
 			end
 			local oldId = build.slots[replaceSlot]
@@ -438,7 +433,12 @@ function UpgradePool.applyPick(
 			local cur = build.levels[card.abilityId] or 1
 			build.levels[card.abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
 		else
-			if not replaceSlot or replaceSlot < 1 or replaceSlot > Config.ABILITY_SLOTS or math.floor(replaceSlot) ~= replaceSlot then
+			if
+				not replaceSlot
+				or replaceSlot < 1
+				or replaceSlot > Config.ABILITY_SLOTS
+				or math.floor(replaceSlot) ~= replaceSlot
+			then
 				return false, 0, nil
 			end
 			local oldId = build.slots[replaceSlot]
@@ -467,7 +467,8 @@ function UpgradePool.applyPick(
 		elseif def.stat == "lifeOnKill" then
 			build.lifeOnKill += def.amount
 		elseif def.stat == "heavyHaste" then
-			build.heavyChargeMult = math.max(build.heavyChargeMult * (1 - def.amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
+			build.heavyChargeMult =
+				math.max(build.heavyChargeMult * (1 - def.amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
 		elseif def.stat == "parryBonus" then
 			build.parryBonus += def.amount
 		end
@@ -476,13 +477,13 @@ function UpgradePool.applyPick(
 		if not def then
 			return false, 0, nil
 		end
-		if def.attribute == "HasDoubleJump" then
+		if def.attribute == Attr.Player.HasDoubleJump then
 			build.hasDoubleJump = true
-		elseif def.attribute == "HasDoubleDash" then
+		elseif def.attribute == Attr.Player.HasDoubleDash then
 			build.hasDoubleDash = true
-		elseif def.attribute == "HasDashBoost" then
+		elseif def.attribute == Attr.Player.HasDashBoost then
 			build.hasDashBoost = true
-		elseif def.attribute == "HasSwiftDash" then
+		elseif def.attribute == Attr.Player.HasSwiftDash then
 			build.hasSwiftDash = true
 		end
 	else
@@ -496,7 +497,7 @@ end
 
 -- Auto-resolves every remaining queued offer randomly (used when exiting a floor).
 function UpgradePool.autoResolveAll(build: PlayerBuild, rng: (() -> number)?): number
-	local rand = rng or math.random
+	local rand: () -> number = rng or math.random
 	local totalHeal = 0
 	local guard = 0
 	while #build.queue > 0 and guard < 64 do
@@ -594,10 +595,10 @@ function UpgradePool.setPassiveDirect(build: PlayerBuild, passiveId: string, ena
 	if not def then
 		return false
 	end
-	if def.attribute == "HasDoubleJump" then
+	if def.attribute == Attr.Player.HasDoubleJump then
 		build.hasDoubleJump = enabled == true
 		return true
-	elseif def.attribute == "HasDoubleDash" then
+	elseif def.attribute == Attr.Player.HasDoubleDash then
 		build.hasDoubleDash = enabled == true
 		return true
 	end
@@ -619,7 +620,10 @@ function UpgradePool.selfTest()
 	local build = UpgradePool.initial()
 	local starter = UpgradePool.rollStarter(build, detRng)
 	assert(#starter.cards == 3 and starter.isStarter, "starter rolls 3 active abilities")
-	assert(starter.cards[1].id ~= starter.cards[2].id and starter.cards[2].id ~= starter.cards[3].id, "starter cards are distinct")
+	assert(
+		starter.cards[1].id ~= starter.cards[2].id and starter.cards[2].id ~= starter.cards[3].id,
+		"starter cards are distinct"
+	)
 
 	UpgradePool.enqueue(build, starter)
 	assert(UpgradePool.currentOffer(build) == starter and UpgradePool.pendingBehind(build) == 0, "queue head matches")
@@ -653,7 +657,10 @@ function UpgradePool.selfTest()
 	UpgradePool.enqueue(build, replaceOffer)
 	assert(not UpgradePool.applyPick(build, 50, 1, nil), "replaceAbility requires a slot index")
 	assert(UpgradePool.applyPick(build, 50, 1, 2), "replaceAbility swaps slot 2 cleanly")
-	assert(build.slots[2] == "healPulse" and build.levels.healPulse == 1 and build.levels.stinger == nil, "slot 2 swapped cleanly")
+	assert(
+		build.slots[2] == "healPulse" and build.levels.healPulse == 1 and build.levels.stinger == nil,
+		"slot 2 swapped cleanly"
+	)
 
 	-- Floor-exit auto-resolve drains the entire queue cleanly.
 	UpgradePool.enqueue(build, UpgradePool.rollRoomOffer(build, detRng))
@@ -661,14 +668,23 @@ function UpgradePool.selfTest()
 	UpgradePool.autoResolveAll(build, detRng)
 	assert(#build.queue == 0, "autoResolveAll empties the queue")
 
-	-- Level scaling math and honest upgrade copy per ability type.
-	local d1, c1 = UpgradePool.levelMultipliers(1)
-	local d3, c3 = UpgradePool.levelMultipliers(3)
-	assert(d1 == 1 and c1 == 1 and d3 > d1 and c3 < c1, "ability levels boost damage and lower cooldown")
-	assert(string.find(makeAbilityCard("bulwark", "upgradeAbility", 2).effect, "duración") ~= nil, "bulwark level copy mentions duration")
-	assert(string.find(makeAbilityCard("protectField", "upgradeAbility", 2).effect, "duración") ~= nil, "protectField level copy mentions duration")
-	assert(string.find(makeAbilityCard("healPulse", "upgradeAbility", 2).effect, "curación") ~= nil, "healPulse level copy mentions healing")
-	assert(string.find(makeAbilityCard("spin", "upgradeAbility", 2).effect, "daño") ~= nil, "spin level copy mentions damage")
+	-- Honest upgrade copy per ability type.
+	assert(
+		string.find(makeAbilityCard("bulwark", "upgradeAbility", 2).effect, "duración") ~= nil,
+		"bulwark level copy mentions duration"
+	)
+	assert(
+		string.find(makeAbilityCard("protectField", "upgradeAbility", 2).effect, "duración") ~= nil,
+		"protectField level copy mentions duration"
+	)
+	assert(
+		string.find(makeAbilityCard("healPulse", "upgradeAbility", 2).effect, "curación") ~= nil,
+		"healPulse level copy mentions healing"
+	)
+	assert(
+		string.find(makeAbilityCard("spin", "upgradeAbility", 2).effect, "daño") ~= nil,
+		"spin level copy mentions damage"
+	)
 
 	-- Queued duplicate passive sanitization: picking Double Jump from Offer 1 replaces the
 	-- now-redundant Double Jump card in Offer 2 with a fresh stat card so no pick is wasted.
@@ -696,10 +712,7 @@ function UpgradePool.selfTest()
 	assert(nextHead.cards[1].kind == "stat", "redundant Double Jump in Offer 2 converted to stat card")
 	assert(nextHead.cards[2].kind == "stat", "already-maxed spin upgrade in Offer 2 converted to stat card")
 
-	-- HS-14 expanded synergies & Lv.4 scaling: crit, life-on-kill, heavy haste, parry bonus, dash passives.
-	local d4, c4 = UpgradePool.levelMultipliers(4)
-	assert(d4 > d3 and c4 < c3, "Lv.4 evolution rank scales beyond Lv.3")
-	assert(UpgradePool.critMultiplier(0.3, 0.1) > 1 and UpgradePool.critMultiplier(0.3, 0.9) == 1, "critMultiplier rolls cleanly")
+	-- HS-14 expanded synergies: crit, life-on-kill, heavy haste, parry bonus, dash passives.
 	local synBuild = UpgradePool.initial()
 	UpgradePool.enqueue(synBuild, {
 		offerId = 201,
@@ -729,11 +742,20 @@ function UpgradePool.selfTest()
 	assert(UpgradePool.setSlot(dbg, 2, "overdrive", 3), "setSlot equips overdrive Lv.3")
 	assert(UpgradePool.setSlot(dbg, 1, "overdrive", 3), "moving owned ability deduplicates slots")
 	assert(#dbg.slots == 1 and dbg.slots[1] == "overdrive", "no duplicate ability across slots")
-	assert(UpgradePool.clearSlot(dbg, 1) and #dbg.slots == 0 and dbg.levels.overdrive == nil, "clearSlot removes ability cleanly")
+	assert(
+		UpgradePool.clearSlot(dbg, 1) and #dbg.slots == 0 and dbg.levels.overdrive == nil,
+		"clearSlot removes ability cleanly"
+	)
 	local statOk, heal = UpgradePool.applyStatDirect(dbg, "stat_hp", 2)
 	assert(statOk and heal == 50 and dbg.maxHealthBonus == 50, "applyStatDirect stacks HP bonus and heal")
-	assert(UpgradePool.setPassiveDirect(dbg, "passive_double_jump", true) and dbg.hasDoubleJump, "setPassiveDirect enables double jump")
-	assert(UpgradePool.setPassiveDirect(dbg, "passive_double_jump", false) and not dbg.hasDoubleJump, "setPassiveDirect disables double jump")
+	assert(
+		UpgradePool.setPassiveDirect(dbg, "passive_double_jump", true) and dbg.hasDoubleJump,
+		"setPassiveDirect enables double jump"
+	)
+	assert(
+		UpgradePool.setPassiveDirect(dbg, "passive_double_jump", false) and not dbg.hasDoubleJump,
+		"setPassiveDirect disables double jump"
+	)
 end
 
 return UpgradePool

@@ -497,10 +497,19 @@ function DebugCommands.selfTest()
 	assert(not DebugCommands.validate("jumpRoom", { room = 0 / 0 }), "NaN room must fail")
 	assert(DebugCommands.validate("setDifficulty", { difficulty = "deadzone" }), "deadzone must pass")
 	assert(not DebugCommands.validate("setDifficulty", { difficulty = "impossible" }), "unknown difficulty must fail")
-	assert(DebugCommands.validate("spawnEnemy", { kind = "ranged", weapon = "minigun", count = 5 }), "spawnEnemy must pass")
+	assert(
+		DebugCommands.validate("spawnEnemy", { kind = "ranged", weapon = "minigun", count = 5 }),
+		"spawnEnemy must pass"
+	)
 	assert(not DebugCommands.validate("spawnEnemy", { kind = "ranged", count = 999 }), "over-cap count must fail")
-	assert(DebugCommands.validate("setAbilitySlot", { slot = 3, abilityId = "overdrive", level = 3 }), "setAbilitySlot must pass")
-	assert(not DebugCommands.validate("setAbilitySlot", { slot = 4, abilityId = "overdrive", level = 1 }), "slot 4 must fail")
+	assert(
+		DebugCommands.validate("setAbilitySlot", { slot = 3, abilityId = "overdrive", level = 3 }),
+		"setAbilitySlot must pass"
+	)
+	assert(
+		not DebugCommands.validate("setAbilitySlot", { slot = 4, abilityId = "overdrive", level = 1 }),
+		"slot 4 must fail"
+	)
 	assert(not DebugCommands.validate("setBossHpPercent", { percent = 0 }), "0% boss HP must fail")
 	assert(DebugCommands.validate("setBossHpPercent", { percent = 0.5 }), "50% boss HP must pass")
 	assert(DebugCommands.validate("adjustHealth", { mode = "damage", amount = 25 }), "damage 25 must pass")
@@ -524,7 +533,10 @@ function DebugCommands.selfTest()
 	local log1 = DebugCommands.appendLog(log0, { seq = 1, tag = "HIT", text = "a", kind = "hit" }, 2)
 	local log2 = DebugCommands.appendLog(log1, { seq = 2, tag = "HIT", text = "b", kind = "hit" }, 2)
 	local log3 = DebugCommands.appendLog(log2, { seq = 3, tag = "PARRY", text = "c", kind = "parry" }, 2)
-	assert(#log0 == 0 and #log1 == 1 and #log2 == 2 and #log3 == 2, "appendLog must not mutate prior snapshots and must cap")
+	assert(
+		#log0 == 0 and #log1 == 1 and #log2 == 2 and #log3 == 2,
+		"appendLog must not mutate prior snapshots and must cap"
+	)
 	assert(log3[1].seq == 2 and log3[2].seq == 3, "appendLog must retain newest entries")
 end
 

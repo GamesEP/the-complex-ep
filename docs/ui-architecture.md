@@ -114,6 +114,48 @@ however long the list is.
 
 ---
 
+## A screen with zones: CombatHud
+
+`client/features/combat/ui/CombatHud/` is the largest screen and the shape to copy for any screen
+big enough to split. It is a folder module: `init.luau` holds `start`, the mount and the root
+`CombatHud` component, and each zone of the screen is a child module that receives plain props and
+bindings.
+
+| Module | What it draws |
+|---|---|
+| `VitalsPanel` | Top-left column: the vitals plate, squadmates' rows (`SquadVitals`), passive badges and the timed buff chips (`Buffs`). |
+| `SectorHeader` | Top-center: floor, room, difficulty, wave and hostiles. |
+| `BossHealthBar` | Bottom-center boss plate, when `read` finds a boss worth a bar. |
+| `UrgentOverlays` | Bottom-center: downed/revive, heavy charge, stun and grab escape, lifted above the boss bar when one is showing. |
+| `HazardArc` | Bottom-right actuators for Attack, Dash, Block and the three ability slots. |
+
+Beside them, `Clock` is the per-frame sample, `Common` the cooldown maths and binding maps more
+than one zone uses, and `ProgressTrack` the bar every plate draws progress with.
+
+**Hooks are called only in the root.** Every attribute, atom, binding and the Heartbeat
+subscription is called from the `CombatHud` component in `init`, in one fixed order; the zone
+components call none and are plain functions of their props. That keeps every subscription the
+HUD holds in one place, in an order that cannot drift between files, and lets a zone be read,
+moved or deleted without touching one. The two custom hooks defined beside the zones —
+`Common.useTimerBinding` and `SquadVitals.useSquadVitals` — are called from the root too.
+
+**The per-frame work is `Clock.tick`**, run by the root's `useSignal(RunService.Heartbeat, …)`
+handler. It writes cooldown fills, countdowns, heavy charge and stun into the root's bindings and
+never sets state, so the screen does not re-render per frame.
+
+**To add a zone**, add a module under `CombatHud/` that takes props — bindings for anything that
+moves every frame — read whatever it needs in the root, and mount it among the root's
+`Scaled.Frame` children. Any hook it would need goes in the root and is passed down.
+
+**To add a timed buff**, add one entry to `Buffs.SPECS` (attribute, duration, colour, text) and one
+more `Common.useTimerBinding(0)` to the root's `buffTimers`. `SPECS` drives both the chips and the
+timers `Clock` feeds, so chip *i* and timer *i* are the same buff by construction. The timers are
+written out rather than built in a loop because each is two hooks, and a hook count must never
+change between renders. Miss the second step and both the buff strip and `Clock` index a timer that
+does not exist, and the HUD errors.
+
+---
+
 ## Stores
 
 A store is the seam between the plain modules and React. It lives in

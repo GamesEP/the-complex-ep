@@ -26,7 +26,7 @@ y cada jefe ocupa la última de las 5 salas de su planta (no hay sala extra).
 
 | Jefe | Dónde aparece | Notas |
 |---|---|---|
-| **Oh** (`BossOh`, `OH — TITÁN DEL SECTOR`) | Planta 2 (y **Oleada 6** en el corte jugable) | Primera parte de OhMyGon, peleada sola (`650` HP base, `11` studs de altura, resistencia del `50%` a aturdimientos). Titán mecánico pesado con núcleo de reactor expuesto y mazo sísmico, con **3 ataques telegrafiados**: (1) **Demolición Frontal** — barre un cono delantero de `115°` y `24` studs (`0,85 s` de aviso con abanico rojo en el suelo, `20` de daño y aturdimiento de `0,9 s`); (2) **Salto Titánico** — salto parabólico hacia el jugador lejano (`16–55` studs, círculo rojo en la zona de aterrizaje) que golpea un radio de `18` studs al caer (`25` de daño, aturdimiento de `1,1 s`); (3) **Pulso de Núcleo** — sobrecarga su reactor (`1,0 s`) y dispara **2 anillos escalonados de 10 orbes de plasma en 360°** (`14` de daño por orbe, bloqueables con pilares o reflejables con Parry). |
+| **Oh** (`BossOh`, `OH — TITÁN DEL SECTOR`) | Planta 2 | Primera parte de OhMyGon, peleada sola (`650` HP base, `11` studs de altura, resistencia del `50%` a aturdimientos). Titán mecánico pesado con núcleo de reactor expuesto y mazo sísmico, con **3 ataques telegrafiados**: (1) **Demolición Frontal** — barre un cono delantero de `115°` y `24` studs (`0,85 s` de aviso con abanico rojo en el suelo, `20` de daño y aturdimiento de `0,9 s`); (2) **Salto Titánico** — salto parabólico hacia el jugador lejano (`16–55` studs, círculo rojo en la zona de aterrizaje) que golpea un radio de `18` studs al caer (`25` de daño, aturdimiento de `1,1 s`); (3) **Pulso de Núcleo** — sobrecarga su reactor (`1,0 s`) y dispara **2 anillos escalonados de 10 orbes de plasma en 360°** (`14` de daño por orbe, bloqueables con pilares o reflejables con Parry). |
 | **My** (`BossMy`, `MY — FILO DEL SECTOR`) | Planta 3 | Segunda parte, peleada sola (`700` HP base, inmune al hitstun normal, resistencia del `50%` a stuns duros). Unidad ágil con doble hoja fotónica y propulsores violeta/cian, con **3 ataques telegrafiados**: (1) **Corte Relámpago** — telegrafía una línea de carga (`0,65 s`) y encadena `2–3` dashes cortantes dejando estela energética (esquivable lateralmente o reflejable con Parry al cruce); (2) **Barrido Fotónico** — carga un rayo continuo (`0,85 s`) y barre un arco de `140°` (obliga a saltar por encima, cubrirse tras un pilar o atravesarlo con Dash); (3) **Cuchillas en Cruz** — salta hacia atrás y dispara 4 proyectiles cortantes en abanico (reflejables con Parry). |
 | **Gon** (`BossGon`, `GON — NÚCLEO DE CONTENCIÓN`) | Planta 4 | Tercera parte, peleada sola (`780` HP base, inmune al hitstun normal, resistencia del `50%` a stuns duros). Unidad pesada de contención con generadores esmeralda/ámbar, con **3 ataques telegrafiados**: (1) **Lluvia de Contención** — marca `4–5` zonas circulares en la sala (`1,1 s` de aviso) que detonan y dejan áreas dañinas durante `4 s`; (2) **Pozo Gravitatorio** — abre un vórtice en el suelo (`0,9 s`) que atrae hacia el centro y explota al terminar (exige Dash/salto para romper el tirón); (3) **Anillo Sísmico Doble** — emite 2 ondas rasas consecutivas en el suelo (obliga a saltar en ritmo o usar Dash). |
 | **OhMyGon** (`BossOhMyGon`, `OHMYGON — FUSIÓN DEL COMPLEJO`) | Planta 5 (la última) | Oh, My y Gon fusionados (`1100` HP base, **2 fases**, inmune al hitstun normal, resistencia del `50%` a stuns duros). **Fase 1 (`100% → 50%` HP):** alterna ataques ya aprendidos de Oh (Demolición Frontal / Salto Titánico), My (Corte Relámpago / Barrido Fotónico) y Gon (Lluvia de Contención / Pozo Gravitatorio). **Transición (`50%` HP):** pausa telegráfica de `1,5 s` con invulnerabilidad, empuje visual no dañino, iluminación a rojo núcleo e indicador `FASE 2` en `BossBar`. **Fase 2 (`<50%` HP):** cadencia `25%` más rápida y combos encadenados de los patrones ya enseñados (ej. Pozo Gravitatorio + Salto Titánico, Barrido Fotónico + Pulso de Núcleo), sin introducir mecánicas nuevas. |
@@ -36,7 +36,7 @@ fusión reconozca lo que está viendo. *(Cerrado en `HS-02`.)*
 
 ## Dificultad
 
-Antes de empezar a pelear (en la misma pantalla de selección de clase), el grupo elige uno de **4
+Antes de empezar a pelear (en la pantalla de inicio de run, o en el Hub si va en grupo), el grupo elige uno de **4
 niveles de dificultad** (`Config.DIFFICULTIES`, replicado en `workspace.World:GetAttribute("Difficulty")`).
 La dificultad recalibra la cantidad de enemigos por oleada, su daño, su velocidad de movimiento y su
 vida. Los jefes (`isBoss = true`, como **Oh**) escalan vida, daño y velocidad, pero **nunca se
@@ -87,10 +87,9 @@ escapa limpiamente), y el jefe **Oh** es completamente inmune al hitstun normal 
 stuns duros al 50% de duración).
 
 Los números de cada tipo (vida, velocidad, daño, alcance, tiempos) están en
-`Config.ENEMY_KINDS`, y las oleadas de la sala de prueba en `Config.WAVES` (6 oleadas; el Coloso
-aparece a partir de la oleada 4 y el jefe **Oh** cierra la oleada 6). Por ahora existen cuatro tipos
-base más el primer jefe en el corte de combate: cuerpo a cuerpo (Centinela), a distancia (Cazador),
-explosivo (Detonante), agarrador (Coloso) y jefe (**Oh**).
+`Config.ENEMY_KINDS`, sus ataques en `Config.ENEMY_ATTACKS`, y las oleadas de cada sala en
+`Config.FLOORS`. Las 6 oleadas fijas de la antigua sala de prueba (`Config.WAVES`, con **Oh** en la
+oleada 6) ya no se juegan: desde la run de 5 plantas, Oh aparece en la sala 5 de la planta 2.
 
 El Coloso es el caso extremo: el único enemigo que castiga ir solo, porque un compañero puede
 salvarte. En los tres controles (PC, mando y móvil) se escapa pulsando el mismo botón de ataque

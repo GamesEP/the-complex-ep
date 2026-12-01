@@ -1,0 +1,299 @@
+--!strict
+--[[
+	Every attribute name in the game, grouped by the instance that holds it.
+
+	Replicated state is this game's preferred server→client channel, and an attribute is addressed
+	by nothing but its name: a server writing `"Downed"` and a client reading `"Dowend"` agree in
+	every test and the client sees `nil` forever. A constant here turns that into an error — offline
+	in the `attributes` suite, which also refuses a string literal in any attribute call, and at
+	first use, because an unknown key on a group throws instead of answering `nil`.
+
+	Each value is the attribute's real name, so renaming a constant never renames an attribute.
+	Known keys are plain fields: only a miss reaches the metatable, so a hot loop pays nothing.
+	See docs/net-contract.md.
+]]
+
+local Attr = {}
+
+-- A miss on a group is a typo, and a typo that answers nil is a silent desync. Only `__index` is
+-- set, and only on the group: every registered name is a raw field and never reaches it.
+local function group<T>(groupName: string, names: T): T
+	return setmetatable(names :: any, {
+		__index = function(_: any, key: any)
+			error(`Attr.{groupName}.{tostring(key)} is not a registered attribute`, 2)
+		end,
+		__newindex = function(_: any, key: any)
+			error(`Attr.{groupName}.{tostring(key)} cannot be added at runtime — register it in Attr`, 2)
+		end,
+	}) :: any
+end
+
+-- `workspace.World`: the room, the run and the server mode, read by every client's HUD.
+Attr.World = group("World", {
+	ArenaModel = "ArenaModel",
+	BossHealth = "BossHealth",
+	BossMaxHealth = "BossMaxHealth",
+	BossName = "BossName",
+	BossPhase = "BossPhase",
+	DebugAiMode = "DebugAiMode",
+	DebugSandbox = "DebugSandbox",
+	Difficulty = "Difficulty",
+	DoorOpen = "DoorOpen",
+	EnemiesLeft = "EnemiesLeft",
+	Floor = "Floor",
+	FloorCount = "FloorCount",
+	IsBossRoom = "IsBossRoom",
+	Room = "Room",
+	RoomCount = "RoomCount",
+	RoomName = "RoomName",
+	RoomState = "RoomState",
+	RoomsCleared = "RoomsCleared",
+	RunElapsed = "RunElapsed",
+	RunKills = "RunKills",
+	RunStartedAt = "RunStartedAt",
+	RunState = "RunState",
+	ServerMode = "ServerMode",
+	TotalRoomCount = "TotalRoomCount",
+	Wave = "Wave",
+	WaveCount = "WaveCount",
+	WipeReviveActive = "WipeReviveActive",
+	WipeReviveDuration = "WipeReviveDuration",
+	WipeReviveEndsAt = "WipeReviveEndsAt",
+	WipeSquadCount = "WipeSquadCount",
+	WipeSurrenderCount = "WipeSurrenderCount",
+})
+
+-- The `Player` object. Survives respawn, so anything about the person rather than the body.
+-- Feature flags are here too but not listed: their names are built by `Flags.attribute`.
+Attr.Player = group("Player", {
+	AbilityLevel1 = "AbilityLevel1",
+	AbilityLevel2 = "AbilityLevel2",
+	AbilityLevel3 = "AbilityLevel3",
+	AbilitySlot1 = "AbilitySlot1",
+	AbilitySlot2 = "AbilitySlot2",
+	AbilitySlot3 = "AbilitySlot3",
+	BlockReadyAt = "BlockReadyAt",
+	Blocking = "Blocking",
+	BulwarkReadyAt = "BulwarkReadyAt",
+	BulwarkUntil = "BulwarkUntil",
+	ChargingHeavy = "ChargingHeavy",
+	DamageBuffUntil = "DamageBuffUntil",
+	DashCharges = "DashCharges",
+	DashReadyAt = "DashReadyAt",
+	DebugDamageMult = "DebugDamageMult",
+	DebugGodMode = "DebugGodMode",
+	DebugNoCooldowns = "DebugNoCooldowns",
+	DefenseBuffUntil = "DefenseBuffUntil",
+	Downed = "Downed",
+	ExecuteReadyAt = "ExecuteReadyAt",
+	GrabGoal = "GrabGoal",
+	GrabImmuneUntil = "GrabImmuneUntil",
+	GrabProgress = "GrabProgress",
+	GrabWarningUntil = "GrabWarningUntil",
+	Grabbed = "Grabbed",
+	HasDashBoost = "HasDashBoost",
+	HasDoubleDash = "HasDoubleDash",
+	HasDoubleJump = "HasDoubleJump",
+	HasSwiftDash = "HasSwiftDash",
+	HealPulseReadyAt = "HealPulseReadyAt",
+	Health = "Health",
+	HeavyChargeStart = "HeavyChargeStart",
+	HeavyReadyAt = "HeavyReadyAt",
+	IsAdmin = "IsAdmin",
+	-- Client-local: set from the Studio command bar to emulate a phone (ScreenMetrics).
+	LayoutTouch = "LayoutTouch",
+	LayoutViewport = "LayoutViewport",
+	MaxHealth = "MaxHealth",
+	OverDriveChargeStart = "OverDriveChargeStart",
+	OverDriveCharging = "OverDriveCharging",
+	OverDriveReadyAt = "OverDriveReadyAt",
+	ParryUntil = "ParryUntil",
+	ParryWarningUntil = "ParryWarningUntil",
+	PartyDifficulty = "PartyDifficulty",
+	PartyId = "PartyId",
+	PartyLocked = "PartyLocked",
+	PartyOrder = "PartyOrder",
+	PartyPrivacy = "PartyPrivacy",
+	PartyRole = "PartyRole",
+	ProtectBuffUntil = "ProtectBuffUntil",
+	ProtectFieldReadyAt = "ProtectFieldReadyAt",
+	ReviveProgress = "ReviveProgress",
+	ShockwaveReadyAt = "ShockwaveReadyAt",
+	SpeedBuffUntil = "SpeedBuffUntil",
+	SpinReadyAt = "SpinReadyAt",
+	StingerReadyAt = "StingerReadyAt",
+	StunnedUntil = "StunnedUntil",
+	TauntReadyAt = "TauntReadyAt",
+	UpgradeCooldownMult = "UpgradeCooldownMult",
+	UpgradeCritChance = "UpgradeCritChance",
+	UpgradeDamageMult = "UpgradeDamageMult",
+	UpgradeHeavyChargeMult = "UpgradeHeavyChargeMult",
+	UpgradeLifeOnKill = "UpgradeLifeOnKill",
+	UpgradeMaxHealthBonus = "UpgradeMaxHealthBonus",
+	UpgradeParryBonus = "UpgradeParryBonus",
+	UpgradeSpeedMult = "UpgradeSpeedMult",
+	WipeSurrendered = "WipeSurrendered",
+})
+
+-- The player's character model. Gone with the body, which is the point for i-frames.
+Attr.Character = group("Character", {
+	InvulnerableUntil = "InvulnerableUntil",
+})
+
+-- An enemy model under `World.Enemies`. `Phase` and its siblings drive every client's animator.
+Attr.Enemy = group("Enemy", {
+	AlertIcon = "AlertIcon",
+	AttackPose = "AttackPose",
+	AxeThrown = "AxeThrown",
+	BeamDir = "BeamDir",
+	BeamLocked = "BeamLocked",
+	BeamRange = "BeamRange",
+	BoneScale = "BoneScale",
+	BossConeArc = "BossConeArc",
+	BossConeDir = "BossConeDir",
+	BossConeRange = "BossConeRange",
+	BossLeapRadius = "BossLeapRadius",
+	BossLeapTarget = "BossLeapTarget",
+	ContactRadius = "ContactRadius",
+	DazeStacks = "DazeStacks",
+	DebugDummy = "DebugDummy",
+	Health = "Health",
+	HitCount = "HitCount",
+	Kind = "Kind",
+	MaxHealth = "MaxHealth",
+	MyDashDir = "MyDashDir",
+	ParryTelegraph = "ParryTelegraph",
+	Phase = "Phase",
+	PhaseDuration = "PhaseDuration",
+	PhaseStartedAt = "PhaseStartedAt",
+	SkinnedRig = "SkinnedRig",
+	SlamRadius = "SlamRadius",
+	StunnedUntil = "StunnedUntil",
+	SweepActive = "SweepActive",
+	SweepDir = "SweepDir",
+	SweepRange = "SweepRange",
+	Weapon = "Weapon",
+})
+
+-- A Motor6D in an enemy rig asset, stamped by `scripts/lib/model-parts.luau`.
+Attr.Joint = group("Joint", {
+	Group = "Group",
+})
+
+-- The outer part of an area hazard, which the client dresses as VFX.
+Attr.Hazard = group("Hazard", {
+	HazardActive = "HazardActive",
+	HazardFade = "HazardFade",
+	HazardRadius = "HazardRadius",
+	HazardZone = "HazardZone",
+})
+
+-- A pickup model under `World.Drops`.
+Attr.Drop = group("Drop", {
+	BaseY = "BaseY",
+})
+
+-- A weapon model: the grip angles are authored on the asset (`scripts/models/weapons.luau`),
+-- `EquippedWeapon` marks the clone welded to a character.
+Attr.Weapon = group("Weapon", {
+	EquippedWeapon = "EquippedWeapon",
+	GripPitch = "GripPitch",
+	GripRoll = "GripRoll",
+	GripYaw = "GripYaw",
+})
+
+-- The arena and hub models under `workspace.World`, telling them apart from everything else there.
+Attr.Map = group("Map", {
+	IsArenaModel = "IsArenaModel",
+	IsHubModel = "IsHubModel",
+})
+
+-- Client-local: what `HubIsolation` hid on a part or effect, so it can put it back.
+Attr.HubIsolation = group("HubIsolation", {
+	OrigEnabled = "_HubOrigEnabled",
+	OrigTrans = "_HubOrigTrans",
+})
+
+-- Per-slot names, indexed by slot. A slot outside the list is a bug, so it throws like a typo.
+local ABILITY_SLOT = { Attr.Player.AbilitySlot1, Attr.Player.AbilitySlot2, Attr.Player.AbilitySlot3 }
+local ABILITY_LEVEL = { Attr.Player.AbilityLevel1, Attr.Player.AbilityLevel2, Attr.Player.AbilityLevel3 }
+
+function Attr.abilitySlot(slot: number): string
+	return ABILITY_SLOT[slot] or error(`no ability slot {slot}`, 2)
+end
+
+function Attr.abilityLevel(slot: number): string
+	return ABILITY_LEVEL[slot] or error(`no ability slot {slot}`, 2)
+end
+
+-- Every registered name, as a set per group. The `attributes` suite asks this rather than
+-- walking the groups itself, so it cannot drift from what `group` built.
+function Attr.groups(): { [string]: { [string]: string } }
+	local out = {}
+	for groupName, names in pairs(Attr :: any) do
+		if type(names) == "table" then
+			local copy = {}
+			for key, value in pairs(names) do
+				copy[key] = value
+			end
+			out[groupName] = copy
+		end
+	end
+	return out
+end
+
+-- Whether `name` is a real attribute name in any group — for names held as data, like each
+-- ability's `readyAttribute` in Config.
+function Attr.isRegistered(name: string): boolean
+	for _, names in Attr.groups() do
+		for _, value in names do
+			if value == name then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function Attr.selfTest()
+	local groups = Attr.groups()
+	local count = 0
+	for groupName, names in groups do
+		local seen: { [string]: string } = {}
+		for key, value in names do
+			assert(type(value) == "string" and value ~= "", `Attr.{groupName}.{key} is not a name`)
+			assert(seen[value] == nil, `Attr.{groupName}.{key} and .{seen[value]} are both "{value}"`)
+			seen[value] = key
+			count += 1
+		end
+	end
+	assert(count > 0, "the registry is empty")
+
+	assert(Attr.World.RunState == "RunState", "a known key reads back its own name")
+	assert(Attr.HubIsolation.OrigTrans == "_HubOrigTrans", "a constant's name is the attribute's, not the key")
+	assert(Attr.abilitySlot(2) == "AbilitySlot2" and Attr.abilityLevel(3) == "AbilityLevel3", "slot names")
+
+	local ok, err = pcall(function()
+		return (Attr.Player :: any).Dwoned
+	end)
+	assert(not ok, "an unknown key errors instead of answering nil")
+	assert(
+		string.find(tostring(err), "Attr.Player.Dwoned is not a registered attribute", 1, true) ~= nil,
+		`the error names the key: {err}`
+	)
+	assert(not pcall(Attr.abilitySlot, 4), "a slot past the last errors")
+	-- Required here rather than at the top: the registry itself depends on nothing.
+	local Config = require(script.Parent.Config) :: any
+	assert(
+		#ABILITY_SLOT == Config.ABILITY_SLOTS and #ABILITY_LEVEL == Config.ABILITY_SLOTS,
+		`Config.ABILITY_SLOTS is {Config.ABILITY_SLOTS} but Attr names {#ABILITY_SLOT} slots`
+	)
+	assert(not pcall(function()
+		(Attr.World :: any).Invented = "Invented"
+	end), "a group cannot grow at runtime")
+
+	assert(Attr.isRegistered("SpinReadyAt") and not Attr.isRegistered("Dwoned"), "isRegistered")
+	assert(rawget(Attr.Enemy :: any, "Phase") == "Phase", "a known key is a raw field, never the metamethod")
+end
+
+return Attr

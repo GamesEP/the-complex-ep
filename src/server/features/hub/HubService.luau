@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local HubService = {}
@@ -41,8 +42,7 @@ end
 function HubService.enterHub()
 	mode = "hub"
 	if world then
-		world:SetAttribute("ServerMode", "hub")
-		world:SetAttribute("HubMaxPlayers", Config.HUB_MAX_PLAYERS)
+		world:SetAttribute(Attr.World.ServerMode, "hub")
 	end
 	local pivot = CFrame.new(0, 0, 0)
 	if worldBuilder and worldBuilder.swapHub then
@@ -68,7 +68,7 @@ end
 function HubService.enterLocalRun()
 	mode = "run"
 	if world then
-		world:SetAttribute("ServerMode", "run")
+		world:SetAttribute(Attr.World.ServerMode, "run")
 	end
 end
 
@@ -81,8 +81,7 @@ function HubService.start(deps: {
 	worldBuilder = deps.worldBuilder
 	mode = deps.initialMode
 
-	world:SetAttribute("ServerMode", mode)
-	world:SetAttribute("HubMaxPlayers", Config.HUB_MAX_PLAYERS)
+	world:SetAttribute(Attr.World.ServerMode, mode)
 
 	if mode == "hub" then
 		HubService.enterHub()

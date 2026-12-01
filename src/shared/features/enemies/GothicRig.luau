@@ -10,6 +10,8 @@
 	below only says which slice of which clip plays in which enemy phase. See docs/combat.md.
 ]]
 
+local Attr = require(script.Parent.Parent.Parent.core.Attr)
+
 local GothicRig = {}
 
 export type BonePose = { [string]: CFrame }
@@ -204,7 +206,7 @@ local PROFILES: { [string]: Profile } = {
 		specials = { axeThrowWindup = { clip = "Axe_Throw", from = 0, to = 15 } },
 		strikes = { axeThrowWindup = { clip = "Axe_Throw", from = 15, to = 38 } },
 		sprints = { axeRetrieve = 1.6 },
-		stow = { attribute = "AxeThrown", bone = "Axe" },
+		stow = { attribute = Attr.Enemy.AxeThrown, bone = "Axe" },
 	}),
 	GothicDetonante = makeProfile("GothicDetonante", require(script.Parent.gothic.DetonanteClips), {
 		idle = "Idle_Detonante",
@@ -418,7 +420,12 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 	end
 
 	if phase == "windup" then
-		return sampleSlice(profile, { clip = profile.attack, from = 0, to = profile.impact }, state.phaseProgress, state.clock),
+		return sampleSlice(
+			profile,
+			{ clip = profile.attack, from = 0, to = profile.impact },
+			state.phaseProgress,
+			state.clock
+		),
 			false
 	end
 
@@ -484,7 +491,7 @@ function GothicRig.selfTest()
 		for clipName in pairs(profile.clips) do
 			local pose = GothicRig.sampleClip(profile, clipName, 0.37, false)
 			for _, bone in ipairs(profile.bones) do
-				assert(pose[bone] ~= nil, `{id}.{clipName} must populate {bone}`)
+				assert(pose[bone], `{id}.{clipName} must populate {bone}`)
 			end
 		end
 
@@ -513,7 +520,10 @@ function GothicRig.selfTest()
 
 		-- Stun differs from the plain hitstun hold.
 		local st = GothicRig.resolvePose(profile, state({ isStunned = true, clock = 1.1 }))
-		assert(angleBetween(st.Head, GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false).Head) > 1e-3, `{id}: stun sways`)
+		assert(
+			angleBetween(st.Head, GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false).Head) > 1e-3,
+			`{id}: stun sways`
+		)
 	end
 
 	-- Each weapon's signature special is wired to its server phase.
@@ -532,7 +542,8 @@ function GothicRig.selfTest()
 
 	-- After the slam windup, the strike plays the slam, not the plain smash.
 	local mace = PROFILES.GothicMace
-	local slam = GothicRig.resolvePose(mace, state({ phase = "recover", strikeU = 0.5, lastWindupPhase = "slamWindup" }))
+	local slam =
+		GothicRig.resolvePose(mace, state({ phase = "recover", strikeU = 0.5, lastWindupPhase = "slamWindup" }))
 	local smash = GothicRig.resolvePose(mace, state({ phase = "recover", strikeU = 0.5, lastWindupPhase = "windup" }))
 	assert(angleBetween(slam.UpperArm_R, smash.UpperArm_R) > math.rad(5), "mace slam strike differs from smash")
 
@@ -541,7 +552,14 @@ function GothicRig.selfTest()
 	assert(PROFILES.GothicMace.stow == nil, "mace keeps its weapon")
 
 	-- Every server phase of the non-melee kinds has a pose of its own (Config.ENEMY_ATTACKS).
-	local function differs(id: string, a: { [string]: any }, b: { [string]: any }, bone: string, why: string, minDeg: number?)
+	local function differs(
+		id: string,
+		a: { [string]: any },
+		b: { [string]: any },
+		bone: string,
+		why: string,
+		minDeg: number?
+	)
 		local p = PROFILES[id]
 		local poseA = GothicRig.resolvePose(p, state(a))
 		local poseB = GothicRig.resolvePose(p, state(b))
@@ -558,9 +576,21 @@ function GothicRig.selfTest()
 	end
 	local chase = { phase = "chase", speedFactor = 0 }
 	differs("GothicDetonante", chase, { phase = "fuse", phaseProgress = 0.9 }, "UpperArm_R", "fuse throws the arms up")
-	differs("GothicColoso", chase, { phase = "lunge", phaseProgress = 0.8 }, "UpperArm_L", "lunge drives the arms forward")
+	differs(
+		"GothicColoso",
+		chase,
+		{ phase = "lunge", phaseProgress = 0.8 },
+		"UpperArm_L",
+		"lunge drives the arms forward"
+	)
 	differs("GothicColoso", chase, { phase = "holding", clock = 0.2 }, "Forearm_R", "holding crushes in a hug")
-	differs("GothicColoso", chase, { phase = "rushWindup", phaseProgress = 0.6 }, "Spine", "rush windup drops the shoulder")
+	differs(
+		"GothicColoso",
+		chase,
+		{ phase = "rushWindup", phaseProgress = 0.6 },
+		"Spine",
+		"rush windup drops the shoulder"
+	)
 	differs("GothicColoso", chase, { phase = "rush", clock = 0.1 }, "Thigh_L", "rush charges")
 	differs("GothicArtillero", chase, { phase = "areaWindup", phaseProgress = 1 }, "UpperArm_L", "mortar aims skyward")
 	differs(
@@ -570,8 +600,20 @@ function GothicRig.selfTest()
 		"UpperArm_L",
 		"mortar kicks on launch"
 	)
-	differs("GothicVoltaico", chase, { phase = "contactWindup", phaseProgress = 1 }, "UpperArm_L", "surge flares the claws")
-	differs("GothicVoltaico", chase, { phase = "contactActive", clock = 0.3 }, "UpperArm_R", "surge stride keeps the arms out")
+	differs(
+		"GothicVoltaico",
+		chase,
+		{ phase = "contactWindup", phaseProgress = 1 },
+		"UpperArm_L",
+		"surge flares the claws"
+	)
+	differs(
+		"GothicVoltaico",
+		chase,
+		{ phase = "contactActive", clock = 0.3 },
+		"UpperArm_R",
+		"surge stride keeps the arms out"
+	)
 	for _, id in ipairs({ "GothicRifle", "GothicShotgun", "GothicCannon", "GothicMinigun" }) do
 		differs(id, chase, { phase = "evade", phaseProgress = 0.35 }, "Thigh_L", "evade tucks the legs")
 		-- The minigun buzzes a few degrees per round instead of kicking once.
@@ -579,12 +621,15 @@ function GothicRig.selfTest()
 		differs(id, chase, { phase = "chase", fireElapsed = 0.06 }, "Gun", "a shot lifts and kicks the gun", kick)
 	end
 	differs("GothicRifle", chase, { phase = "beamCharge", phaseProgress = 0.5 }, "Thigh_R", "rifle braces for the beam")
-	differs("GothicCannon", chase, { phase = "beamCharge", phaseProgress = 0.5 }, "Thigh_R", "cannon braces for the beam")
-	assert(PROFILES.GothicShotgun.specials.beamCharge == nil, "only the rifle and cannon charge a beam")
-	assert(
-		(PROFILES.GothicMinigun.fireSeconds or 0) > GothicRig.FIRE_SECONDS,
-		"the minigun buzz spans its whole burst"
+	differs(
+		"GothicCannon",
+		chase,
+		{ phase = "beamCharge", phaseProgress = 0.5 },
+		"Thigh_R",
+		"cannon braces for the beam"
 	)
+	assert(PROFILES.GothicShotgun.specials.beamCharge == nil, "only the rifle and cannon charge a beam")
+	assert((PROFILES.GothicMinigun.fireSeconds or 0) > GothicRig.FIRE_SECONDS, "the minigun buzz spans its whole burst")
 	assert(PROFILES.GothicDual.fire == nil, "melee rigs have no recoil tail")
 
 	-- Shots leave the gun: in front of the body and up at the shoulder, never from its feet.

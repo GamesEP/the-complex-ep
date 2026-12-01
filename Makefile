@@ -36,7 +36,7 @@ SOURCEMAP_CMD = rojo sourcemap $(PROJECT) --output $(SOURCEMAP)
 PORT ?= 34872
 
 .DEFAULT_GOAL := help
-.PHONY: help setup plugin plugin-win dev serve place build packages sourcemap watch-sourcemap fmt check test test-list globals style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset syncback syncback-dry logs stamp
+.PHONY: help setup plugin plugin-win dev serve place build packages sourcemap watch-sourcemap fmt check test test-list globals types models models-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset syncback syncback-dry logs stamp
 
 ## help: List available targets
 help:
@@ -151,9 +151,9 @@ lsp-defs:
 	./scripts/fetch-luau-defs.sh
 
 ## analyze: Type-check against the Roblox API. Needs `make lsp-defs` first.
-##          Not part of `make check`: a growing codebase accumulates type findings that are
-##          not worth gating on, and the moment this fails for something nobody intends to fix
-##          it stops being run at all. `make globals` is the part that can gate.
+##          Not part of `make check` on its own: the codebase has type findings nobody intends to
+##          fix today, and a gate that always fails stops being run. `make types` is the part of
+##          it that gates, against a baseline.
 analyze: sourcemap
 	@test -f .lsp/globalTypes.d.luau || { echo "error: run 'make lsp-defs' first"; exit 1; }
 	luau-lsp analyze --sourcemap=$(SOURCEMAP) --definitions=.lsp/globalTypes.d.luau \
@@ -175,8 +175,26 @@ globals: sourcemap
 		echo "OK — no undefined globals."; \
 	fi
 
-## check: What CI runs — the offline suites pass, no undefined globals, and the project builds
-check: test globals build
+## types: Fail when any file has more type errors than scripts/type-baseline.json allows
+##        A ratchet, not a zero gate: the count may only go down. Lower the baseline in the
+##        same change that fixes errors with `lune run scripts/check-types.luau --update`.
+##        Needs `make lsp-defs` first.
+types: sourcemap
+	lune run scripts/check-types.luau
+
+## models: Regenerate every .rbxmx in assets/models/ from the Lune generators
+##         Those models are generator-owned: an edit made in Studio is overwritten by the next
+##         run. Change the generator, then run this. See assets/README.md.
+models:
+	lune run scripts/build-models.luau
+
+## models-check: Fail when assets/models/ no longer matches what its generators produce
+models-check:
+	lune run scripts/build-models.luau --check
+
+## check: What CI runs — the offline suites pass, every file is formatted, no undefined globals,
+##        no new type errors, the models match their generators, and the project builds
+check: test style-check models-check globals types build
 	@echo "OK — $(PROJECT) builds."
 
 ## clean: Remove build outputs and scratch places

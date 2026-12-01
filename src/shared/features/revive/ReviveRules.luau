@@ -97,11 +97,7 @@ end
 
 -- Computes remaining seconds, normalized remaining fraction (`0..1`), and expiration flag for an
 -- active wipe-revive countdown (`endsAt` and `now` in matching clock units).
-function ReviveRules.wipeCountdownRemaining(
-	endsAt: number,
-	now: number,
-	duration: number?
-): (number, number, boolean)
+function ReviveRules.wipeCountdownRemaining(endsAt: number, now: number, duration: number?): (number, number, boolean)
 	local total = math.max(duration or Config.WIPE_REVIVE_SECONDS, 0.1)
 	local remaining = math.max(endsAt - now, 0)
 	local fraction = math.clamp(remaining / total, 0, 1)
@@ -142,9 +138,15 @@ function ReviveRules.selfTest()
 	local nearPos = Vector3.new(10 + Config.ALLY_REVIVE_RADIUS - 0.5, 0, 10)
 	local farPos = Vector3.new(10 + Config.ALLY_REVIVE_RADIUS + 1.0, 0, 10)
 	assert(ReviveRules.isValidRescuer(nearPos, downedPos, false, false, false), "standing ally inside 8 studs channels")
-	assert(not ReviveRules.isValidRescuer(farPos, downedPos, false, false, false), "ally outside 8 studs cannot channel")
+	assert(
+		not ReviveRules.isValidRescuer(farPos, downedPos, false, false, false),
+		"ally outside 8 studs cannot channel"
+	)
 	assert(not ReviveRules.isValidRescuer(nearPos, downedPos, true, false, false), "downed ally cannot channel")
-	assert(not ReviveRules.isValidRescuer(nearPos, downedPos, false, true, false), "hard-stunned ally interrupts channel")
+	assert(
+		not ReviveRules.isValidRescuer(nearPos, downedPos, false, true, false),
+		"hard-stunned ally interrupts channel"
+	)
 	assert(not ReviveRules.isValidRescuer(nearPos, downedPos, false, false, true), "grabbed ally interrupts channel")
 
 	-- 3. Exact 5 s channel completion with 1 helper, reset on 0 helpers, faster with 2 helpers.
@@ -164,7 +166,10 @@ function ReviveRules.selfTest()
 
 	-- 5. Wipe countdown remaining, unanimous surrender, and squad wipe detection.
 	local remMid, fracMid, expMid = ReviveRules.wipeCountdownRemaining(120, 110, 20)
-	assert(math.abs(remMid - 10) < 1e-5 and math.abs(fracMid - 0.5) < 1e-5 and not expMid, "halfway through 20s wipe countdown")
+	assert(
+		math.abs(remMid - 10) < 1e-5 and math.abs(fracMid - 0.5) < 1e-5 and not expMid,
+		"halfway through 20s wipe countdown"
+	)
 	local remEnd, fracEnd, expEnd = ReviveRules.wipeCountdownRemaining(120, 121, 20)
 	assert(remEnd == 0 and fracEnd == 0 and expEnd, "expired wipe countdown clamps cleanly to 0")
 	assert(not ReviveRules.allSurrendered(0, 1), "solo has not surrendered at 0/1")
@@ -173,7 +178,10 @@ function ReviveRules.selfTest()
 	assert(ReviveRules.allSurrendered(2, 2), "co-op surrenders when all members agree")
 
 	assert(not ReviveRules.isSquadWiped({ { standing = true }, { standing = false } }), "not wiped while 1 stands")
-	assert(ReviveRules.isSquadWiped({ { standing = false }, { standing = false } }), "wiped when all members are downed")
+	assert(
+		ReviveRules.isSquadWiped({ { standing = false }, { standing = false } }),
+		"wiped when all members are downed"
+	)
 	assert(ReviveRules.resolveWipe(nil) == "defeat", "default wipe hook resolves to defeat")
 	assert(ReviveRules.resolveWipe(function()
 		return "revived"

@@ -114,17 +114,29 @@ function Hitbox.selfTest()
 	local beamOrigin = Vector3.new(0, 2.4, 0)
 	local beamDir = Vector3.new(0, 0, -1)
 	assert(Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(0, 3, -25), 2.4, 3.2), "player on beam centerline is hit")
-	assert(Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(2.0, 3, -40), 2.4, 3.2), "player inside beam width is hit")
-	assert(not Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(4.0, 3, -25), 2.4, 3.2), "sidestepped player dodges beam")
+	assert(
+		Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(2.0, 3, -40), 2.4, 3.2),
+		"player inside beam width is hit"
+	)
+	assert(
+		not Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(4.0, 3, -25), 2.4, 3.2),
+		"sidestepped player dodges beam"
+	)
 	assert(not Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(0, 3, 5), 2.4, 3.2), "behind shooter is never hit")
-	assert(not Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(0, 3, -60), 2.4, 3.2), "beyond beam range is never hit")
+	assert(
+		not Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(0, 3, -60), 2.4, 3.2),
+		"beyond beam range is never hit"
+	)
 	assert(not Hitbox.inBeam(beamOrigin, beamDir, 55, Vector3.new(0, 6.5, -25), 2.4, 3.2), "high jump clears beam")
 
 	-- Artillero ground hazard zone (Y=0, R=11, H=3.6): grounded player hit, jumping clears.
 	local zonePos = Vector3.new(0, 0, 0)
 	assert(Hitbox.inGroundZone(zonePos, Vector3.new(8, 3, 0), 11, 3.6), "standing player inside ground zone is hit")
 	assert(not Hitbox.inGroundZone(zonePos, Vector3.new(12, 3, 0), 11, 3.6), "player outside zone radius is safe")
-	assert(not Hitbox.inGroundZone(zonePos, Vector3.new(4, 5.2, 0), 11, 3.6), "jumping player clears ground hazard height")
+	assert(
+		not Hitbox.inGroundZone(zonePos, Vector3.new(4, 5.2, 0), 11, 3.6),
+		"jumping player clears ground hazard height"
+	)
 end
 
 return Hitbox

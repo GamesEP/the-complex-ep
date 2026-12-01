@@ -1,0 +1,58 @@
+# Abilities
+
+Nine active abilities, drafted and levelled through the run's 1-of-3 upgrade choices
+(`docs/upgrades.md`). Every player starts the run with the test sword, the same stats and no
+abilities (Pillar 1, `plans/gdd/pillars.md`); what they can cast is whatever they have drafted into
+their three slots.
+
+| | |
+|---|---|
+| `shared/core/Config/Abilities` | The catalogue (`Config.ABILITIES`: name, cooldown, ready attribute, colour, HUD glyph) and every ability's tunables. |
+| `shared/features/combat/Abilities` | Pure maths both realms share: the Coraza and Barrera damage cuts, the execute bonus, the boomerang's flight path, level scaling (`levelMultipliers`) and the crit roll (`critMultiplier`). Combat is its only user, so it lives in combat. |
+| `server/features/upgrades/UpgradeService` | Drafting: writes `AbilitySlot1..3` / `AbilityLevel1..3` on the player. |
+| `server/features/combat/CombatService/` | Ownership and cooldown checks, and what each ability does: the cast gate and handlers in `CombatAbilities`, the slot and level reads in `CombatModifiers` (see [combat.md](combat.md#combatservice)). |
+| `server/features/enemies/EnemyService` | Taunt targeting, the hard stun, and the shockwave's push and slow. |
+| `client/features/combat/CombatInput`, `ui/CombatHud`, `Effects` | Firing, drawing and showing whatever the player drafted into each slot. |
+
+## Ownership is the slot attributes
+
+`AbilitySlot1..3` (the ability id, `""` when empty) and `AbilityLevel1..3` (`1..4`) on the Player
+are the whole record of what a player owns. `ownedAbilityLevel` (`CombatService/CombatModifiers`)
+reads them, and `tryBeginAbilityCast` (`CombatService/CombatAbilities`) refuses any ability no slot
+holds — so a client cannot fire an ability it never drafted by sending its id. The level scales
+damage and cooldown through `Abilities.levelMultipliers`.
+
+## Casting
+
+The three original abilities (`Torbellino`/`spin`, `Estocada`/`stinger`, `Corte Final`/`overdrive`)
+keep their own remotes (`Spin`, `Stinger`, `OverDrive`) and attribute names. The other six share one
+contracted remote, `UseAbility(id, aim)`, dispatched by `CombatService.useAbility` through
+`ABILITY_HANDLERS` (both in `CombatAbilities`) after the same checks (the contract's `fighting` and `standing` phases, then
+owned, not grabbed/blocking/stunned/charging, off cooldown). Every cooldown is `Config.ABILITIES[id].readyAttribute` in server time,
+which is how the HUD draws any slot without knowing which ability is in it.
+
+| Ability | What the server does |
+|---|---|
+| Rugido (`taunt`) | `EnemyService.stun` (`TAUNT_STUN_DURATION`, cancels windups/fuses/grabs) + `EnemyService.taunt` + light shock damage to every enemy in `TAUNT_RADIUS`. |
+| Coraza (`bulwark`) | Sets `BulwarkUntil` (`BULWARK_DURATION`): self-buff cutting all incoming damage by `BULWARK_REDUCTION` (`75%`), shown as a HUD chip and a ForceField aura. |
+| Vórtice (`execute`) | Launches a server-stepped boomerang along `Abilities.boomerangPosition` (`BOOMERANG_RANGE` out, homing back to the caster's live position), slicing enemies on both passes, with the `Abilities.executeDamage` bonus below `EXECUTE_THRESHOLD`. |
+| Santuario (`healPulse`) | Immediate `HEAL_ZONE_INITIAL_BURST` heal plus a persistent `HEAL_ZONE_DURATION` ground zone (`healZones`) ticking `HEAL_ZONE_HEAL_PER_SECOND` to every player inside. |
+| Barrera (`protectField`) | Sets `ProtectBuffUntil` (`PROTECT_BUFF_DURATION`) on every living player in the squad (`-45%` incoming damage), shown as a HUD chip and a ForceField aura. |
+| Repulsión (`shockwave`) | Damages, shoves (`EnemyService.shove`), slows, and hard-stuns (`EnemyService.stun`, `SHOCKWAVE_STUN_DURATION`) every enemy around the caster. |
+
+Every hit on a player goes through `CombatService.hurt`, which multiplies incoming damage by
+`Abilities.bulwarkMultiplier` and `Abilities.protectMultiplier` (they stack multiplicatively).
+
+The server's combat tick (`stepCombat`, connected to `Heartbeat` by
+`CombatService.startCombatTick`) advances the lingering melee hitboxes, the boomerangs and the
+healing zones. It is the whole server side of player combat, not only the abilities: without it no
+swing lands.
+
+Visuals for the six shared abilities come from a `CombatVfx` broadcast to every client, the caster
+included, so nobody draws them twice; the caster's own pose (`Effects.sharedAbilityLocal`) is the
+only local prediction.
+
+## Not verified
+
+Multi-player co-op testing of squad-wide `Barrera` and `Santuario` healing ticks across 2–4 live
+clients; solo Studio tests verify exact HP deltas with Roblox's default `Health` script disabled.

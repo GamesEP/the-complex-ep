@@ -3,7 +3,8 @@
 -- re-run the exporter against the .blend instead. Each bone key is { qx, qy, qz, qw [, px, py, pz] },
 -- the bone's own delta in Roblox mesh axes about its head (see docs/combat.md, Gothic skinned rigs).
 
-return {
+-- stylua: ignore
+local data: { fps: number, bones: { string }, clips: { [string]: { frames: number, keys: { { [string]: any } } } } } = {
 	fps = 30,
 	bones = { "Root", "Spine", "Chest", "Head", "UpperArm_L", "Forearm_L", "UpperArm_R", "Forearm_R", "Thigh_L", "Shin_L", "Thigh_R", "Shin_R" },
 	clips = {
@@ -105,3 +106,5 @@ return {
 		},
 	},
 }
+
+return data

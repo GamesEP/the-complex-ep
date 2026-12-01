@@ -11,7 +11,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
-local Difficulty = require(script.Parent.Difficulty)
+local DifficultyScaling = require(script.Parent.DifficultyScaling)
 local EnemyAnim = require(script.Parent.EnemyAnim)
 
 local EnemySpecs = {}
@@ -460,7 +460,7 @@ function EnemySpecs.resolveRaw(
 	}
 
 	if diffId ~= nil or partySize ~= nil then
-		return Difficulty.scaleResolvedSpec(resolved, diffId, partySize) :: ResolvedEnemySpec
+		return DifficultyScaling.scaleResolvedSpec(resolved, diffId, partySize) :: ResolvedEnemySpec
 	end
 	return resolved
 end
@@ -583,7 +583,10 @@ function EnemySpecs.selfTest()
 	local p3 = normalSpec.phases[3]
 
 	assert(#p1.attacks == 3 and p1.attacksById.myDash.steps == 3, "phase 1 has base dash count")
-	assert(p1.attacksById.bossNova.params.waves == 2 and p1.attacksById.bossNova.params.orbCount == 10, "phase 1 keeps base nova params")
+	assert(
+		p1.attacksById.bossNova.params.waves == 2 and p1.attacksById.bossNova.params.orbCount == 10,
+		"phase 1 keeps base nova params"
+	)
 
 	assert(p2.attacksById.myDash.steps == 4, "phase 2 modifies myDash steps")
 	assert(math.abs(p2.attacksById.myDash.windup - 0.45) < 1e-6, "phase 2 scales windup by 0.75")
@@ -596,14 +599,20 @@ function EnemySpecs.selfTest()
 	assert(p3.attacks[1].id == "gonRings", "phase 3 inserts unlocked attack at priority 1")
 	assert(p3.attacksById.bossCone == nil, "phase 3 disables bossCone")
 	assert(p3.attacksById.myDash.steps == 4, "phase 3 inherits phase 2 attack modifications cumulatively")
-	assert(math.abs(p3.attacksById.myDash.windup - 0.36) < 1e-6, "phase 3 cadenceScale applies to base (0.60), not compounded")
+	assert(
+		math.abs(p3.attacksById.myDash.windup - 0.36) < 1e-6,
+		"phase 3 cadenceScale applies to base (0.60), not compounded"
+	)
 	assert(math.abs(p3.speed - 18) < 1e-6, "phase 3 scales movement speed by 1.20")
 
 	-- Difficulty scaling scales health, speeds, and every phase's unlocked/modified damage without mutating templates.
 	local deadSpec = EnemySpecs.resolveRaw("testBoss", syntheticBoss, nil, "deadzone", 4)
 	assert(deadSpec.health > normalSpec.health, "deadzone + 4p co-op scales boss HP")
 	assert(deadSpec.phases[3].attacksById.gonRings.damage > 25, "deadzone scales newly unlocked Phase 3 attack damage")
-	assert(deadSpec.phases[2].attacksById.myDash.speed > p2.attacksById.myDash.speed, "deadzone scales dash speed uniformly")
+	assert(
+		deadSpec.phases[2].attacksById.myDash.speed > p2.attacksById.myDash.speed,
+		"deadzone scales dash speed uniformly"
+	)
 	assert(Config.ENEMY_ATTACKS.bossNova.params.waves == 2, "resolve never mutates Config.ENEMY_ATTACKS")
 	-- 3. Validate every real enemy kind, weapon variant, phase threshold, and difficulty tier in Config.ENEMY_KINDS.
 	local kindCount = 0

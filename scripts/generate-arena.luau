@@ -3,8 +3,11 @@
 	Generates the tracked 3D arena model `assets/models/ComplexArena.rbxmx` using Lune
 	(`@lune/roblox`).
 
-	Run whenever the arena geometry changes:
-		lune run scripts/generate-arena.luau
+	Run `make models` whenever the arena geometry changes, or this generator alone:
+		lune run scripts/generate-arena.luau [--out <dir>]
+
+	Generator-owned: an edit made in Studio is overwritten by the next `make models`, and
+	`make models-check` fails while the tracked file differs from this output. See assets/README.md.
 
 	Visual theme: industrial sci-fi facility ("The Complex") designed for the fixed isometric
 	camera (`CAMERA_YAW = 45`, `CAMERA_PITCH = 50`, positioned at +X/+Z looking toward -X/-Z):
@@ -18,8 +21,9 @@
 	Stamps explicit `PrimaryPart` (`Floor`) and `WorldPivot` at the origin (CLAUDE.md).
 ]]
 
-local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+
+local ModelOutput = require("./lib/model-output")
 
 local Instance = roblox.Instance
 local CFrame = roblox.CFrame
@@ -27,7 +31,7 @@ local Vector3 = roblox.Vector3
 local Color3 = roblox.Color3
 local Enum = roblox.Enum
 
-local OUT_DIR = "assets/models"
+local OUT_DIR = ModelOutput.outDir()
 local ROOM = 140
 local HALF = ROOM / 2 -- 70
 local WALL_T = 3
@@ -946,7 +950,17 @@ local function buildInteriorStructures(root: any, layout: ArenaLayoutSpec)
 	-- and server racks tucked cleanly near the walls so the combat lanes stay wide and fast).
 	local decor = folder("DecorProps", structures)
 
-	local function addCrate(name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, yawDeg: number, accent: any)
+	local function addCrate(
+		name: string,
+		x: number,
+		y: number,
+		z: number,
+		sx: number,
+		sy: number,
+		sz: number,
+		yawDeg: number,
+		accent: any
+	)
 		local cf = CFrame.new(x, y + sy / 2, z) * CFrame.Angles(0, math.rad(yawDeg), 0)
 		part({
 			name = name,
@@ -960,7 +974,13 @@ local function buildInteriorStructures(root: any, layout: ArenaLayoutSpec)
 		})
 		if y <= 0.1 then
 			-- Solid full-height hull on floor-level crates so players cannot pass through or climb them.
-			addNoClimbHull(`{name}_Hull`, sx + 0.2, sz + 0.2, CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yawDeg), 0), decor)
+			addNoClimbHull(
+				`{name}_Hull`,
+				sx + 0.2,
+				sz + 0.2,
+				CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(yawDeg), 0),
+				decor
+			)
 		end
 		part({
 			name = `{name}_Stripe`,
@@ -1495,13 +1515,6 @@ local ARENA_SPECS: { ArenaLayoutSpec } = {
 	},
 }
 
-if not fs.isDir(OUT_DIR) then
-	fs.writeDir(OUT_DIR)
-end
 for _, layout in ipairs(ARENA_SPECS) do
-	local arena = buildArenaVariant(layout)
-	local xml = roblox.serializeModel({ arena }, true)
-	local outPath = `{OUT_DIR}/{layout.name}.rbxmx`
-	fs.writeFile(outPath, xml)
-	print(`wrote {outPath} ({#xml} bytes)`)
+	ModelOutput.write(OUT_DIR, `{layout.name}.rbxmx`, buildArenaVariant(layout))
 end

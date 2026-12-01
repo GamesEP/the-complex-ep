@@ -13,9 +13,9 @@
 ]]
 
 local PARTS = {
+	"Abilities",
 	"Animations",
 	"Audio",
-	"Classes",
 	"Combat",
 	"Debug",
 	"Diagnostics",
@@ -46,5 +46,22 @@ for _, name in ipairs(PARTS) do
 		Config[key] = value
 	end
 end
+
+-- Types a feature names as `Config.X`. The merge above is dynamic, so the type checker cannot see
+-- through it; without these lines each such annotation is an unknown type. Requiring a part here
+-- again returns the same cached table, so this costs nothing at runtime.
+local Difficulty = require(script.Difficulty)
+local Drops = require(script.Drops)
+local Floors = require(script.Floors)
+local Upgrades = require(script.Upgrades)
+local World = require(script.World)
+
+export type DifficultyDef = Difficulty.DifficultyDef
+export type DropKind = Drops.DropKind
+export type RoomPoolEntry = Floors.RoomPoolEntry
+export type FloorDef = Floors.FloorDef
+export type StatUpgradeDef = Upgrades.StatUpgradeDef
+export type PassiveUpgradeDef = Upgrades.PassiveUpgradeDef
+export type WaveTheme = World.WaveTheme
 
 return Config

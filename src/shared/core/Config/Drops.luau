@@ -3,6 +3,10 @@
 -- See docs/combat.md and plans/gdd/systems.md.
 local Config = {}
 
+-- What a drop can be. A type here rather than in either feature, because the drops feature rolls
+-- one and combat applies it.
+export type DropKind = "heal" | "damage" | "speed" | "defense"
+
 -- Probability that a defeated enemy drops an item (30%).
 Config.DROP_CHANCE = 0.30
 

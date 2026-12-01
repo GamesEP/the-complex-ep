@@ -194,7 +194,7 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 		}
 	end,
 
-	-- Rugido (Tank war-cry stun): radiating sonic shock rings + diamond core + rays.
+	-- Rugido (war-cry stun): radiating sonic shock rings + diamond core + rays.
 	taunt = function(diameter, iconColor)
 		local outerSz = math.round(diameter * 0.62)
 		local midSz = math.round(diameter * 0.4)
@@ -236,7 +236,7 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 		}
 	end,
 
-	-- Coraza (Tank -75% armored shell): shield crest with dark inner armor cross.
+	-- Coraza (-75% armored shell): shield crest with dark inner armor cross.
 	bulwark = function(diameter, iconColor)
 		local shieldW = math.round(diameter * 0.46)
 		local shieldH = math.round(diameter * 0.34)
@@ -306,7 +306,7 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 		}
 	end,
 
-	-- Santuario (Support 10 s healing zone): zone halo + medical cross (+).
+	-- Santuario (10 s healing zone): zone halo + medical cross (+).
 	healPulse = function(diameter, iconColor)
 		local haloSz = math.round(diameter * 0.62)
 		local armLen = math.round(diameter * 0.38)
@@ -318,7 +318,7 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 		}
 	end,
 
-	-- Barrera (Support squad defense buff): barrier dome protecting 3 squad nodes.
+	-- Barrera (squad defense buff): barrier dome protecting 3 squad nodes.
 	protectField = function(diameter, iconColor)
 		local domeSz = math.round(diameter * 0.62)
 		local pipSz = math.max(math.round(diameter * 0.13), 6)
@@ -330,7 +330,7 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 		}
 	end,
 
-	-- Repulsión (Support push + stun shockwave): burst ring + 4 blast rays + core.
+	-- Repulsión (push + stun shockwave): burst ring + 4 blast rays + core.
 	shockwave = function(diameter, iconColor)
 		local ringSz = math.round(diameter * 0.54)
 		local rayLen = math.round(diameter * 0.24)

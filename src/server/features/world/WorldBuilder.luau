@@ -9,6 +9,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 
 local WorldBuilder = {}
@@ -78,14 +79,14 @@ local function mountArena(world: Folder, arenaName: string): (Model?, CFrame)
 			floor.PivotOffset = CFrame.new(0, floor.Size.Y / 2, 0)
 			arena.PrimaryPart = floor
 		end
-		arena:SetAttribute("IsArenaModel", true)
+		arena:SetAttribute(Attr.Map.IsArenaModel, true)
 		arena:PivotTo(CFrame.new(0, 0, 0))
 		arena.Parent = world
-		world:SetAttribute("ArenaModel", arena.Name)
+		world:SetAttribute(Attr.World.ArenaModel, arena.Name)
 		return arena, arena:GetPivot()
 	end
 	warn(`missing arena model "{arenaName}" under ReplicatedStorage.Models — using fallback room`)
-	world:SetAttribute("ArenaModel", Config.ARENA_MODEL)
+	world:SetAttribute(Attr.World.ArenaModel, Config.ARENA_MODEL)
 	return nil, buildFallback(world)
 end
 
@@ -100,15 +101,15 @@ function WorldBuilder.swapArena(world: Instance, arenaName: string): CFrame
 		if
 			child:IsA("Model")
 			and (
-				child:GetAttribute("IsArenaModel") == true
-				or child:GetAttribute("IsHubModel") == true
+				child:GetAttribute(Attr.Map.IsArenaModel) == true
+				or child:GetAttribute(Attr.Map.IsHubModel) == true
 				or child.Name:sub(1, 12) == "ComplexArena"
 				or child.Name == Config.HUB_MODEL
 			)
 		then
-			if child.Name == arenaName and child:GetAttribute("IsArenaModel") == true then
+			if child.Name == arenaName and child:GetAttribute(Attr.Map.IsArenaModel) == true then
 				-- Already mounted: keep it in place cleanly.
-				world:SetAttribute("ArenaModel", arenaName)
+				world:SetAttribute(Attr.World.ArenaModel, arenaName)
 				return child:GetPivot()
 			end
 			table.insert(oldModels, child)
@@ -138,14 +139,14 @@ function WorldBuilder.swapHub(world: Instance, hubName: string?): CFrame
 		if
 			child:IsA("Model")
 			and (
-				child:GetAttribute("IsArenaModel") == true
-				or child:GetAttribute("IsHubModel") == true
+				child:GetAttribute(Attr.Map.IsArenaModel) == true
+				or child:GetAttribute(Attr.Map.IsHubModel) == true
 				or child.Name:sub(1, 12) == "ComplexArena"
 				or child.Name == targetName
 			)
 		then
-			if child.Name == targetName and child:GetAttribute("IsHubModel") == true then
-				world:SetAttribute("ArenaModel", targetName)
+			if child.Name == targetName and child:GetAttribute(Attr.Map.IsHubModel) == true then
+				world:SetAttribute(Attr.World.ArenaModel, targetName)
 				return child:GetPivot()
 			end
 			table.insert(oldModels, child)
@@ -162,10 +163,10 @@ function WorldBuilder.swapHub(world: Instance, hubName: string?): CFrame
 			floor.PivotOffset = CFrame.new(0, floor.Size.Y / 2, 0)
 			hub.PrimaryPart = floor
 		end
-		hub:SetAttribute("IsHubModel", true)
+		hub:SetAttribute(Attr.Map.IsHubModel, true)
 		hub:PivotTo(CFrame.new(0, 0, 0))
 		hub.Parent = world
-		world:SetAttribute("ArenaModel", hub.Name)
+		world:SetAttribute(Attr.World.ArenaModel, hub.Name)
 		pivot = hub:GetPivot()
 	else
 		warn(`missing hub model "{targetName}" under ReplicatedStorage.Models — falling back to arena`)

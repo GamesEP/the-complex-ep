@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local CombatState = require(Shared.features.combat.CombatState)
 local Melee = require(Shared.features.combat.Melee)
 
@@ -468,10 +469,10 @@ function MeleeInput.beginAttackHold()
 		Effects.startCharge(currentRoot)
 		Remotes.HeavyCharge:FireServer(true)
 
-		local chargeMultAttr = player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult)
-		local chargeMult = if type(chargeMultAttr) == "number" and chargeMultAttr > 0
-			then math.max(chargeMultAttr, Config.MIN_HEAVY_CHARGE_MULT or 0.45)
-			else 1
+		local chargeMult = CombatModifiers.flooredMultiplier(
+			player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult),
+			Config.MIN_HEAVY_CHARGE_MULT or 0.45
+		)
 		local remaining = math.max(Config.HEAVY_CHARGE_SECONDS * chargeMult - Config.HEAVY_CHARGE_DELAY, 0)
 		task.delay(remaining, function()
 			if ctx.chargeToken ~= myToken or not ctx.chargingHeavy then

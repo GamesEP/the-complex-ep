@@ -18,6 +18,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local CombatAnim = require(Shared.features.combat.CombatAnim)
+local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local Melee = require(Shared.features.combat.Melee)
 
 local PlayerAnimator = {}
@@ -263,10 +264,10 @@ local function onStepped(_time: number, step: number)
 			)
 			applyPose(rig, CombatAnim.overdriveChargePose(progress))
 		elseif player:GetAttribute(Attr.Player.ChargingHeavy) == true then
-			local heavyMultAttr = player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult)
-			local heavyMult = if type(heavyMultAttr) == "number" and heavyMultAttr > 0
-				then math.max(heavyMultAttr, Config.MIN_HEAVY_CHARGE_MULT or 0.45)
-				else 1
+			local heavyMult = CombatModifiers.flooredMultiplier(
+				player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult),
+				Config.MIN_HEAVY_CHARGE_MULT or 0.45
+			)
 			local progress = Melee.chargeProgress(
 				player:GetAttribute(Attr.Player.HeavyChargeStart),
 				serverNow,

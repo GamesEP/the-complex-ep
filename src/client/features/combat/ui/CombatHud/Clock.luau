@@ -91,9 +91,11 @@ function Clock.tick(player: Player, sinks: Sinks)
 	end
 
 	if player:GetAttribute(Attr.Player.ChargingHeavy) == true then
-		local heavyMult = player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult)
-		local chargeSeconds = Config.HEAVY_CHARGE_SECONDS
-			* (if type(heavyMult) == "number" and heavyMult > 0 then heavyMult else 1)
+		local heavyMult = CombatModifiers.flooredMultiplier(
+			player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult),
+			Config.MIN_HEAVY_CHARGE_MULT or 0.45
+		)
+		local chargeSeconds = Config.HEAVY_CHARGE_SECONDS * heavyMult
 		sinks.setHeavyCharge(
 			Melee.chargeProgress(player:GetAttribute(Attr.Player.HeavyChargeStart), now, chargeSeconds)
 		)

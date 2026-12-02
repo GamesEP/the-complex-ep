@@ -33,7 +33,21 @@ hand a Windows contributor's agent the string "CLAUDE.md" as its entire instruct
 - Every client→server remote needs a line in `shared/core/Net/Contract.luau` or the server
   refuses to connect it.
 - Tunables live in `src/shared/core/Config/`, never inline in logic.
-- `make check` before claiming something works. If only Studio can confirm it, say so.
+- **Typecheck & format cleanly:** New or edited `src/` modules use `--!strict` with 0 type errors
+  (`scripts/type-baseline.json` stays `{}`), 0 non-deprecation `luau-lsp` lints, and pass
+  `stylua --check`.
+- **Keep files and functions small:** Aim for `< ~1,000` lines per file and `<= ~100` lines per
+  function (split large modules into `<Name>/init.luau` + `Types.luau` + siblings with a shared
+  context table and cached hot-loop locals; keep React hooks in the root and extract hook-free
+  children).
+- **Single source of truth:** Never use raw attribute string literals (register and read them via
+  `shared/core/Attr`), never duplicate gameplay formulas across realms (put pure rules in
+  `shared/features/` with a `selfTest`), and build client VFX through `client/core/Vfx` with
+  typed spec tables.
+- **Keep public surfaces lean:** Leave internal helpers `local`, prune dead exports/Config
+  keys/write-only attributes, and do not reintroduce the retired class system.
+- `make check` before claiming something works. If only Studio can confirm it, say so (use `[~]`
+  in plans/roadmaps until Studio/CI checks finish).
 - **Three homes for a fact**: `plans/gdd/` for what the game is, `docs/` for how a subsystem
   works, a comment for why *this line* is the way it is. Docs change in the same commit as the
   feature; comments link to the docs rather than repeating them, so no thirty-line blocks.

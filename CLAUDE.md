@@ -62,6 +62,26 @@ Four rules hold this together:
 - **Config is a folder merged flat by its `init.luau`.** `Config.MOVE_SPEED` reads the same
   however many files the tunables are spread across, and a key defined by two parts is an error
   at require time rather than a silent last-writer-wins.
+- **Keep files under ~1,000 lines and functions under ~100 lines.** When a module grows past a
+  single clean file, split it into a **folder module** (`<Name>/init.luau`, `Types.luau`, and
+  focused sibling modules) sharing cross-submodule mutable state through one context table owned
+  by `init.luau` and passed once to each sibling's `init(ctx)`. Inside hot per-frame loops, cache
+  context sub-tables and functions as module locals at `init(ctx)` rather than indexing `ctx.*`
+  every frame. The only permitted >100-line function exception is a documented hook-bound React
+  root component (such as `CombatHud`).
+- **Single source of truth for shared rules and client VFX.** Never duplicate cooldown, floor,
+  charge-time, multiplier, targeting, or mode formulas across server, client input, animator, and
+  HUD — put the pure rule once in `shared/features/<feature>/` (e.g., `CombatModifiers`,
+  `DropBuffs`, `Abilities`, `Targeting`, `ServerMode`, `ClientReport`) with a `selfTest` and call
+  it from every realm. Build client VFX (rings, circles, bursts, flashes, tweened parts, segments,
+  and skinned-rig silhouettes) through `client/core/Vfx`, prefer typed spec tables (`RingSpec`,
+  `BurstSpec`, `SilhouetteSpec`) over 5+ positional parameters, and keep purely cosmetic VFX
+  numbers as named constants at the top of the VFX module rather than inline literals.
+- **Keep public surfaces lean and prune dead code.** Leave helpers `local` unless another module
+  actually calls them. When refactoring or retiring a system, delete unused exports, unused
+  `Config` keys, and write-only attributes in the same change. Do not reintroduce retired
+  class-system concepts (`Class` attribute or class-based branching) — abilities and passives
+  come strictly from run-upgrade slots (`Attr.abilitySlot` / `Attr.abilityLevel`).
 
 ### Adding a feature
 
@@ -109,8 +129,9 @@ at all is what turns "we forgot" into "it does not start".
 - **Prefer replicated state to a reply.** A remote is for *events*. State the client displays
   belongs on an attribute, which replicates on its own, needs no "send me the current value"
   remote, reaches every client rather than the one that asked, and cannot get out of sync.
-  Attribute names come from `shared/core/Attr`, never a string literal — the `attributes` suite
-  refuses one.
+  Register every attribute in `shared/core/Attr` (grouped by holder with strict `__index`) and
+  reference it via `Attr.<Group>.<Key>` or `Attr.abilitySlot` / `Attr.abilityLevel` — never a raw
+  string literal (enforced by the `attributes` suite). Do not write attributes that nothing reads.
 - **A server→client broadcast needs no contract entry.** The contract is about what a *client*
   is allowed to send.
 - **Refusals are silent to the sender** and counted by `core/Net/Telemetry`.
@@ -151,6 +172,11 @@ happens with nobody listening. React Lua is React 17 — there is no `useSyncExt
 
 **A hook call inside a loop is a hook call waiting to be skipped.** `useAttributes(instance,
 names)` exists for the panels that need one value per item in a list.
+
+**Decompose large React screens into hook-free child modules/builders.** Keep all hooks in the
+root component in a fixed top-level order and pass props down — never split one component's hooks
+across files. A hook-bound root component (e.g., `CombatHud`) is the only legitimate reason for a
+function to stay above ~100 lines.
 
 **A store is the seam, and it is plain Luau** — no instance, no signal object, no service beyond
 the one lookup that finds Charm. That is what lets `make test ONLY=ui` load every store in the
@@ -206,10 +232,11 @@ bootstrap with it. `make globals` runs `luau-lsp analyze` and fails on `Unknown 
 it is deliberately narrower than `make analyze`, which cannot gate once a codebase has
 pre-existing type findings. It needs `make lsp-defs` once per machine.
 
-**`make types` is a ratchet, not a zero gate.** It fails when any file has more type errors than
-`scripts/type-baseline.json` records for it, or when a file absent from the baseline has any. Fix
-errors and lower the baseline in the same change (`lune run scripts/check-types.luau --update`);
-never raise a number to make a change pass.
+**`make types` enforces zero type errors, and new/edited `src/` modules use `--!strict`.**
+`scripts/type-baseline.json` is at `{}` (0 type errors across all of `src/`) and must stay there
+— never add or raise a baseline entry to make a change pass. Also keep non-deprecation `luau-lsp`
+lints (such as `ImplicitReturn`) at zero, and format with `make style` so `make style-check`
+stays green.
 
 It also catches the subtler half of the same class: **a `local` read a few lines above its own
 declaration is the global of that name**, so it is silently `nil` rather than an error.
@@ -219,10 +246,17 @@ suite that needs a service does not belong in them. Real verification means runn
 
 ### What belongs in a test, and what cannot
 
-Extract the decision. A rule that is `(inputs) -> outcome` with no service in the middle can be a
-shared module with a `selfTest`, and then it is asserted in milliseconds instead of costing a
-sync, a Play and a look. Anything that needs a DataModel, a physics step or a frame cannot be,
-and pretending otherwise produces a test that stubs so much it is testing the stubs.
+Extract the decision. A rule that is `(inputs) -> outcome` with no service in the middle —
+including pure server decisions, with an injectable clock where time is involved — belongs in
+`shared/features/` (or `server/core/`) with a `selfTest`, and then it is asserted in milliseconds
+instead of costing a sync, a Play and a look. Anything that needs a DataModel, a physics step or
+a frame cannot be, and pretending otherwise produces a test that stubs so much it is testing the
+stubs.
+
+**Never register `selfTest` calls by hand in `Bootstrap.server.luau`.** `shared/core/SelfTests`
+walks `Shared` automatically; define `function Module.selfTest()` on non-`init` module files so
+Studio (`SelfTests.run`) and offline (`scripts/run-tests.luau`) discover the exact same set.
+Split long `selfTest` bodies into named topic helpers without dropping assertions.
 
 The orderings are the case worth the effort: "a message arrived about something already
 replaced", "an effect fired before its screen mounted". Those need two clients and a stopwatch to
@@ -292,9 +326,11 @@ builder, not the model. `syncback.project.json` deliberately omits anything in t
 rooms, effects, weapons) as `.rbxmx` files under `assets/` mounted by `default.project.json`, and
 have game code `:Clone()` them instead of constructing parts with `Instance.new` at runtime.
 Generate `.rbxmx` files with Lune (`@lune/roblox`, `roblox.serializeModel`) — never hand-edit raw
-XML — and always stamp an explicit `PrimaryPart` and pivot. **Everything in `assets/models/` is
-generator-owned**: change its generator under `scripts/` and run `make models`; `make models-check`
-fails on a model that no longer matches. See [assets/README.md](assets/README.md). Only use `.fbx` for highly complex objects when the developer explicitly requests `.fbx`.
+XML — and always stamp an explicit `PrimaryPart` and pivot. **`assets/models/` has two ownership
+groups enforced by `scripts/build-models.luau`**: 17 Lune generator-owned models (`scripts/models/*`,
+regenerated with `make models` and checked byte-for-byte by `make models-check`) and 12
+Blender-authored enemy rigs (`BLENDER_OWNED`, never overwritten by Lune generators). See
+[assets/README.md](assets/README.md). Only use `.fbx` for highly complex objects when the developer explicitly requests `.fbx`.
 
 ---
 
@@ -421,6 +457,11 @@ The `doc-drift` skill checks all of this against the code — GDD numbers agains
 paths against the tree, subsystems with no doc. Worth running before a release or after a large
 refactor.
 
+**Keep plan and roadmap checkboxes honest:** `[x]` means implemented and verified in every
+required environment (including Studio when needed), `[~]` means verified offline (`make check`)
+with Studio or CI checks still pending (naming what remains), and `[ ]` means not started. Never
+mark `[x]` on a Studio-dependent change that only passed offline checks.
+
 ## The two build files stay in step
 
 `Makefile` and `make.ps1` are two ports of one thing: the same targets, the same `KEY=VALUE`
@@ -453,6 +494,14 @@ than reimplementing it in PowerShell. One implementation, and CI calls it direct
   for code exploration in a project that has `.tokensave/`, not exploration agents.
 - **`make check` before you say it works.** "It should work" is not a result. If Studio is
   needed to be sure, say that it is and say what you did verify.
+- **Start new or refactored `src/` modules with `--!strict`**, keep `scripts/type-baseline.json`
+  at `{}` (0 type errors), introduce 0 non-deprecation `luau-lsp` lints, and run `make style`.
+- **Keep files under ~1,000 lines and functions under ~100 lines.** Split large modules into
+  folder modules (`init.luau` + `Types.luau` + siblings with a shared context table and cached
+  hot-loop locals), split React screens into hook-free children, and keep internal helpers `local`.
+- **Never duplicate gameplay formulas or raw attribute strings.** Put shared math/modifiers in
+  `shared/features/` with a `selfTest`, route client VFX through `client/core/Vfx` using typed
+  spec tables, register every attribute in `shared/core/Attr`, and prune dead exports/keys/writes.
 - **Update the docs and the GDD in the same change**, per the section above. And keep `Makefile`
   and `make.ps1` in step.
 - **Comment the *why*, in the shape of the surrounding code.** This codebase's comments explain

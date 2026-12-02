@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Abilities = require(Shared.features.combat.Abilities)
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 local Hitbox = require(Shared.features.enemies.Hitbox)
@@ -234,11 +235,19 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			-- both earn the miss.
 			local strikeAtk = atk or ctx.phaseSpec.attacksById.meleeStrike
 			local reach = (strikeAtk and (strikeAtk.radius or strikeAtk.maxRange)) or 6
-			local strikeRadius = (reach + enemy.radius) * REACH_SCALE
+			local barrierBonus = if Abilities.isBarrierActive(
+					target.player:GetAttribute(Attr.Player.ProtectBuffUntil),
+					target.player:GetAttribute(Attr.Player.ProtectShieldHP),
+					ctx.t
+				)
+				then Config.PROTECT_BARRIER_RADIUS
+				else 0
+			local strikeRadius = (reach + enemy.radius) * REACH_SCALE + barrierBonus
 			local strikeHeight = (strikeAtk and strikeAtk.height) or enemy.spec.size.Y
 			local strikeDamage = (strikeAtk and strikeAtk.damage) or 10
 			if Hitbox.inEllipsoid(position, target.root.Position, strikeRadius, strikeHeight) then
-				local _, outcome = board.hurt(target.player, strikeDamage, { canBlock = true, canParry = true })
+				local _, outcome =
+					board.hurt(target.player, strikeDamage, { canBlock = true, canParry = true, origin = position })
 				if outcome == "parry" then
 					-- Parrying a melee strike hard-stuns the attacker in place with dazed visuals.
 					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
@@ -275,8 +284,16 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local strikeHeight = (atk and atk.height) or enemy.spec.size.Y
 		local tickDamage = (atk and atk.tickDamage) or 6
 		for _, candidate in ipairs(ctx.list) do
-			if Hitbox.inEllipsoid(position, candidate.root.Position, spinRadius, strikeHeight) then
-				local _, outcome = board.hurt(candidate.player, tickDamage, { canBlock = true, canParry = true })
+			local barrierBonus = if Abilities.isBarrierActive(
+					candidate.player:GetAttribute(Attr.Player.ProtectBuffUntil),
+					candidate.player:GetAttribute(Attr.Player.ProtectShieldHP),
+					ctx.t
+				)
+				then Config.PROTECT_BARRIER_RADIUS
+				else 0
+			if Hitbox.inEllipsoid(position, candidate.root.Position, spinRadius + barrierBonus, strikeHeight) then
+				local _, outcome =
+					board.hurt(candidate.player, tickDamage, { canBlock = true, canParry = true, origin = position })
 				if outcome == "parry" then
 					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
 					break

@@ -2,10 +2,13 @@
 --[[
 	Drafted abilities on the shared `UseAbility` remote (docs/abilities.md):
 	- Rugido (`taunt`): inward-contracting magnetic vortex rings + roar pillar + pull tethers.
-	- Coraza (`bulwark`): 4 orbiting golden-steel armor plates + reactive counter-blast.
+	- Coraza (`bulwark`): full-body translucent tempered-bronze second skin (`VfxBulwarkArmor.rbxmx`)
+	  with occluded Highlight rim, rising bronze embers & reactive counter-blast.
 	- Vórtice (`boomerang`): twin counter-spinning neon-magenta scythes + apex flash.
 	- Santuario (`healZone`): pooled layered `GroundAoE` (`supportSanctuary`) + light pillar.
-	- Barrera (`protectBuff`): silver-gold squad tethers + 3 orbiting runic blades + slice sparks.
+	- Barrera (`protectBuff`): cathedral stained-glass cut icosahedron (`VfxProtectBarrier.rbxmx`)
+	  with dark wrought-iron lead lines, dual Glass + ForceField crystalline panels, shimmer sweep,
+	  sealed floor glow & interior crystal motes.
 	- Descarga (`shockwave`): sky thunderbolt + pillar + multi-hop chain lightning.
 
 	Drawn from the server's CombatVfx broadcast, the caster included, so every player sees the same
@@ -40,7 +43,12 @@ local BOOMERANG_SPIN_RATE = 30
 local BOOMERANG_ARC_OFFSET = 2.5
 local BOOMERANG_DEBRIS = 0.24
 
-type OrbitRig = { model: Model, conn: RBXScriptConnection, circle: Vfx.Circle? }
+type OrbitRig = {
+	model: Model,
+	conn: RBXScriptConnection,
+	circle: Vfx.Circle?,
+	lastHitAt: number?,
+}
 local activeBulwarkRigs: { [Instance]: OrbitRig } = {}
 local activeProtectRigs: { [Instance]: OrbitRig } = {}
 
@@ -189,7 +197,83 @@ function AbilityVfx.taunt(target: any, radius: number, pulledPositions: { any }?
 	})
 end
 
--- Coraza (`bulwark`): 4 heavy rotating golden-steel armor plates + floor circle + forge burst.
+local function getVfxModelTemplate(name: string): Model?
+	local models = ReplicatedStorage:FindFirstChild("Models")
+	if not models then
+		return nil
+	end
+	local template = models:FindFirstChild(name)
+	if template and template:IsA("Model") then
+		return template
+	end
+	return nil
+end
+
+local function buildLimbBronzeShell(
+	limb: BasePart,
+	fallbackTemplate: BasePart?,
+	pad: number,
+	color: Color3,
+	parent: Model
+): BasePart?
+	local shell: BasePart
+	if limb:IsA("MeshPart") then
+		local cloned = limb:Clone()
+		cloned:ClearAllChildren()
+		pcall(function()
+			(cloned :: any).TextureID = ""
+		end)
+		cloned.Size = limb.Size + Vector3.new(pad, pad, pad)
+		shell = cloned
+	else
+		local specialMesh = limb:FindFirstChildOfClass("SpecialMesh")
+		if specialMesh then
+			local cloned = limb:Clone()
+			for _, child in ipairs(cloned:GetChildren()) do
+				if child:IsA("SpecialMesh") then
+					child.TextureId = ""
+					child.Scale = child.Scale * 1.12
+				else
+					child:Destroy()
+				end
+			end
+			cloned.Size = limb.Size + Vector3.new(pad * 0.5, pad * 0.5, pad * 0.5)
+			shell = cloned
+		elseif fallbackTemplate then
+			local cloned = fallbackTemplate:Clone()
+			cloned.Size = limb.Size + Vector3.new(pad, pad, pad)
+			shell = cloned
+		else
+			return nil
+		end
+	end
+
+	shell.Name = `BronzeShell_{limb.Name}`
+	shell.Material = Enum.Material.ForceField
+	shell.Color = color
+	shell.Transparency = 1
+	shell.Anchored = false
+	shell.Massless = true
+	shell.CanCollide = false
+	shell.CanQuery = false
+	shell.CanTouch = false
+	shell.CastShadow = false
+	shell.CFrame = limb.CFrame
+	shell.Parent = parent
+
+	local weld = Instance.new("Weld")
+	weld.Name = "BulwarkShellWeld"
+	weld.Part0 = limb
+	weld.Part1 = shell
+	weld.C0 = CFrame.identity
+	weld.C1 = CFrame.identity
+	weld.Parent = shell
+
+	return shell
+end
+
+-- Coraza (`bulwark`): full-body translucent tempered-bronze second skin (`VfxBulwarkArmor.rbxmx`)
+-- tightly hugging every limb of the character with an occluded bronze Highlight and rising embers.
 function AbilityVfx.bulwark(target: any, seconds: number)
 	local root = rootOfPlayer(target)
 	if not root then
@@ -197,106 +281,156 @@ function AbilityVfx.bulwark(target: any, seconds: number)
 	end
 	stopOrbitRig(activeBulwarkRigs, root)
 
+	local cfg = Config.VFX_BULWARK_ARMOR
 	local ground = Vector3.new(root.Position.X, 0.28, root.Position.Z)
 	Vfx.ring({
 		position = ground,
-		from = 1.2,
-		to = 8.5,
-		color = Color3.fromRGB(255, 195, 65),
-		duration = 0.36,
-		width = 0.72,
-	})
-	Vfx.pillar({
-		position = ground,
-		radius = 2.2,
-		height = 12,
-		color = Color3.fromRGB(255, 180, 55),
-		coreColor = Color3.fromRGB(255, 248, 210),
-		duration = 0.3,
-		rings = 1,
+		from = 1.4,
+		to = 7.4,
+		color = cfg.ringColor,
+		duration = 0.30,
+		width = 0.65,
 	})
 	Vfx.burst({
-		position = root.Position - Vector3.new(0, 1.2, 0),
-		color = Color3.fromRGB(255, 245, 185),
-		fadeTo = Color3.fromRGB(255, 145, 35),
-		count = 22,
-		speed = NumberRange.new(8, 16),
-		lifetime = NumberRange.new(0.38, 0.68),
-		size = 0.55,
-		spread = 45,
-		gravity = -8,
-		drag = 2,
+		position = root.Position + Vector3.new(0, 0.4, 0),
+		color = cfg.sparkColor,
+		fadeTo = cfg.sparkFadeTo,
+		count = 20,
+		speed = NumberRange.new(7, 15),
+		lifetime = NumberRange.new(0.28, 0.52),
+		size = 0.42,
+		spread = 65,
+		gravity = 10,
+		drag = 3,
 	})
 	Vfx.flash({
-		position = root.Position,
-		color = Color3.fromRGB(255, 195, 65),
-		range = 16,
-		brightness = 4.0,
-		duration = 0.35,
+		position = root.Position + Vector3.new(0, 0.4, 0),
+		color = cfg.flashColor,
+		range = 14,
+		brightness = 3.2,
+		duration = 0.28,
 	})
 
-	local model = Instance.new("Model")
-	model.Name = "BulwarkReactivePlates"
-	model.Parent = workspace
-
-	type PlatePair = { armor: Part, rim: Part }
-	local plates: { PlatePair } = {}
-	for i = 1, 4 do
-		local armor = Vfx.makeVfxPart(
-			model,
-			`BulwarkPlate_{i}`,
-			Color3.fromRGB(255, 188, 52),
-			Enum.Material.ForceField,
-			nil,
-			0.14,
-			false
-		)
-		armor.Size = Vector3.new(2.15, 2.75, 0.24)
-		armor.CFrame = CFrame.new(root.Position)
-
-		local rim = Vfx.smoothPart(
-			Vector3.new(2.35, 0.22, 0.34),
-			CFrame.new(root.Position),
-			Color3.fromRGB(255, 245, 185),
-			0.08
-		)
-		rim.Parent = model
-		table.insert(plates, { armor = armor, rim = rim })
+	local character = root.Parent
+	local template = getVfxModelTemplate("VfxBulwarkArmor")
+	if not character or not character:IsA("Model") or not template then
+		return
 	end
 
-	local floorRingLoop = Vfx.circle(Color3.fromRGB(255, 185, 55), true)
+	local armorModel = template:Clone()
+	armorModel.Name = "BulwarkBronzeSkin"
+
+	local fallbackChild = armorModel:FindFirstChild("ShellTemplate")
+	local fallbackTemplate: BasePart? = if fallbackChild and fallbackChild:IsA("BasePart") then fallbackChild else nil
+
+	local rootCandidate = armorModel.PrimaryPart or armorModel:FindFirstChild("Root")
+	local emitterRoot: BasePart? = if rootCandidate and rootCandidate:IsA("BasePart") then rootCandidate else nil
+	local armorLight: PointLight? = nil
+	local armorEmbers: ParticleEmitter? = nil
+	if emitterRoot then
+		local torsoCandidate = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or root
+		local torso: BasePart = if torsoCandidate and torsoCandidate:IsA("BasePart") then torsoCandidate else root
+		emitterRoot.Anchored = false
+		emitterRoot.Massless = true
+		emitterRoot.CanCollide = false
+		emitterRoot.CanQuery = false
+		emitterRoot.CanTouch = false
+		emitterRoot.CastShadow = false
+		emitterRoot.CFrame = torso.CFrame
+		local rootWeld = Instance.new("Weld")
+		rootWeld.Name = "BulwarkRootWeld"
+		rootWeld.Part0 = torso
+		rootWeld.Part1 = emitterRoot
+		rootWeld.C0 = CFrame.identity
+		rootWeld.C1 = CFrame.identity
+		rootWeld.Parent = emitterRoot
+
+		local lightInst = emitterRoot:FindFirstChild("ArmorLight")
+		if lightInst and lightInst:IsA("PointLight") then
+			lightInst.Color = cfg.lightColor
+			lightInst.Brightness = 0
+			armorLight = lightInst
+		end
+		local emberInst = emitterRoot:FindFirstChild("ArmorEmbers")
+		if emberInst and emberInst:IsA("ParticleEmitter") then
+			emberInst.Enabled = true
+			armorEmbers = emberInst
+		end
+	end
+
+	local shells: { BasePart } = {}
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
+			local shell = buildLimbBronzeShell(child, fallbackTemplate, cfg.shellPad, cfg.bronzeColor, armorModel)
+			if shell then
+				table.insert(shells, shell)
+			end
+		end
+	end
+	if fallbackTemplate then
+		fallbackTemplate:Destroy()
+	end
+	if #shells == 0 then
+		armorModel:Destroy()
+		return
+	end
+
+	local highlightInst = armorModel:FindFirstChild("ArmorHighlight")
+	local highlight: Highlight? = if highlightInst and highlightInst:IsA("Highlight") then highlightInst else nil
+	if highlight then
+		highlight.Adornee = armorModel
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+		highlight.FillColor = cfg.fillColor
+		highlight.OutlineColor = cfg.outlineColor
+		highlight.FillTransparency = 1
+		highlight.OutlineTransparency = 1
+	end
+
+	armorModel.Parent = character
+
 	local startedAt = os.clock()
+	local fadeInSec = math.max(cfg.fadeInSeconds, 0.01)
+	local fadeOutSec = math.max(cfg.fadeOutSeconds, 0.01)
+
 	local entry: OrbitRig
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
-		if elapsed >= seconds or not root:IsDescendantOf(workspace) or not model.Parent then
+		if elapsed >= seconds or not root:IsDescendantOf(workspace) or not armorModel.Parent then
 			conn:Disconnect()
-			floorRingLoop:destroy()
 			if activeBulwarkRigs[root] == entry then
 				activeBulwarkRigs[root] = nil
 			end
-			if model.Parent then
-				model:Destroy()
+			if armorModel.Parent then
+				armorModel:Destroy()
 			end
 			return
 		end
-		local pos = root.Position
-		local fade = if elapsed > seconds - 0.35 then (elapsed - (seconds - 0.35)) / 0.35 else 0
-		local orbitR = 3.6 + 0.14 * math.sin(elapsed * 6)
-		floorRingLoop:set(Vector3.new(pos.X, 0.22, pos.Z), orbitR, 0.42, 0.32 + 0.68 * fade)
-		for i, pair in ipairs(plates) do
-			local angle = elapsed * 2.1 + (i - 1) * (math.pi * 0.5)
-			local bob = math.sin(elapsed * 4.5 + i * 1.5) * 0.22
-			local pPos = Vector3.new(pos.X + math.cos(angle) * orbitR, pos.Y + bob, pos.Z + math.sin(angle) * orbitR)
-			local faceOut = CFrame.lookAt(pPos, Vector3.new(pos.X, pPos.Y, pos.Z)) * CFrame.Angles(0, math.pi, 0)
-			pair.armor.CFrame = faceOut
-			pair.armor.Transparency = math.clamp(0.16 + 0.84 * fade, 0, 1)
-			pair.rim.CFrame = faceOut * CFrame.new(0, 1.15, 0.06)
-			pair.rim.Transparency = math.clamp(0.08 + 0.92 * fade, 0, 1)
+
+		local visIn = math.clamp(elapsed / fadeInSec, 0, 1)
+		local visOut = if elapsed > seconds - fadeOutSec then math.clamp((seconds - elapsed) / fadeOutSec, 0, 1) else 1
+		local vis = math.min(visIn, visOut)
+		local fade = 1 - vis
+
+		local pulse = math.sin(elapsed * cfg.pulseSpeed) * cfg.pulseAmplitude
+		local baseShellT = math.clamp(cfg.shellTransparency + pulse, 0.12, 0.65)
+		local finalShellT = math.clamp(baseShellT + (1 - baseShellT) * fade, 0, 1)
+		for _, shell in ipairs(shells) do
+			shell.Transparency = finalShellT
+		end
+		if highlight then
+			highlight.FillTransparency = math.clamp(cfg.fillTransparency + (1 - cfg.fillTransparency) * fade, 0, 1)
+			highlight.OutlineTransparency =
+				math.clamp(cfg.outlineTransparency + (1 - cfg.outlineTransparency) * fade, 0, 1)
+		end
+		if armorLight then
+			armorLight.Brightness = cfg.lightBrightness * vis
+		end
+		if armorEmbers then
+			armorEmbers.Enabled = fade < 0.35
 		end
 	end)
-	entry = { model = model, conn = conn, circle = floorRingLoop }
+	entry = { model = armorModel, conn = conn }
 	activeBulwarkRigs[root] = entry
 end
 
@@ -559,10 +693,188 @@ function AbilityVfx.healZone(position: Vector3, radius: number, seconds: number)
 	table.insert(activeHealZones, entry)
 end
 
--- Barrera (`protectField`): silver-gold squad tether beams + 3 spinning runic blades per player.
+type BarrierFacet = {
+	index: number,
+	fractureRank: number,
+	color: Color3,
+	shattered: boolean,
+	glassA: BasePart?,
+	glassB: BasePart?,
+	fieldA: BasePart,
+	fieldB: BasePart,
+	localCenter: Vector3,
+	localNormal: Vector3,
+	azimuth: number,
+	elevation: number,
+}
+
+-- Scattered fracture order across the 15 facets so hits shatter stained-glass panels organically
+-- around the dome instead of peeling sequentially in a circle.
+local FACET_FRACTURE_RANK: { [number]: number } = {
+	[11] = 1,
+	[6] = 2,
+	[14] = 3,
+	[2] = 4,
+	[9] = 5,
+	[13] = 6,
+	[4] = 7,
+	[7] = 8,
+	[15] = 9,
+	[1] = 10,
+	[10] = 11,
+	[12] = 12,
+	[3] = 13,
+	[8] = 14,
+	[5] = 15,
+}
+
+local function stainedGlassColor(facetIndex: number): Color3
+	local cfg = Config.VFX_PROTECT_BARRIER
+	if facetIndex <= 5 then
+		return if facetIndex % 2 == 0 then cfg.amberColor else cfg.cobaltColor
+	elseif facetIndex <= 10 then
+		return if (facetIndex - 5) % 2 == 0 then cfg.crimsonColor else cfg.cobaltColor
+	elseif facetIndex == 12 then
+		return cfg.amberColor
+	elseif facetIndex == 14 then
+		return cfg.crimsonColor
+	end
+	return cfg.cobaltColor
+end
+
+local function shatterFacetVisual(worldCenter: Vector3, color: Color3)
+	Vfx.debris({
+		origin = worldCenter,
+		count = 4,
+		radius = 0.8,
+		color = color,
+		accentColor = Color3.fromRGB(245, 248, 255),
+		speed = 16,
+		upSpeed = 9,
+		duration = 0.42,
+		size = 0.42,
+		stretch = true,
+	})
+	Vfx.burst({
+		position = worldCenter,
+		color = Color3.fromRGB(245, 250, 255),
+		fadeTo = color,
+		count = 6,
+		speed = NumberRange.new(8, 16),
+		lifetime = NumberRange.new(0.18, 0.34),
+		size = 0.34,
+		drag = 5,
+	})
+end
+
+local function collectBarrierParts(
+	barrierModel: Model
+): ({ BasePart }, { BarrierFacet }, BasePart?, PointLight?, ParticleEmitter?)
+	local cfg = Config.VFX_PROTECT_BARRIER
+	-- Rojo 7 live-sync can drop `Model.PrimaryPart` on `.rbxmx` imports; restore it by name so
+	-- `PivotTo` always rotates cleanly around `Root`.
+	local rootCandidate = barrierModel.PrimaryPart or barrierModel:FindFirstChild("Root")
+	local rootPart: BasePart? = if rootCandidate and rootCandidate:IsA("BasePart") then rootCandidate else nil
+	if rootPart then
+		barrierModel.PrimaryPart = rootPart
+		barrierModel.WorldPivot = rootPart.CFrame
+	end
+	local rootCF = if rootPart then rootPart.CFrame else CFrame.identity
+	local leadParts: { BasePart } = {}
+	local fieldA: { [number]: BasePart } = {}
+	local fieldB: { [number]: BasePart } = {}
+	local glassA: { [number]: BasePart } = {}
+	local glassB: { [number]: BasePart } = {}
+	local baseSeal: BasePart? = nil
+	local light: PointLight? = nil
+	local motes: ParticleEmitter? = nil
+
+	if rootPart then
+		local foundLight = rootPart:FindFirstChild("BarrierLight")
+		if foundLight and foundLight:IsA("PointLight") then
+			foundLight.Color = cfg.lightColor
+			foundLight.Range = cfg.lightRange
+			foundLight.Brightness = 0
+			light = foundLight
+		end
+		local foundMotes = rootPart:FindFirstChild("CrystalMotes")
+		if foundMotes and foundMotes:IsA("ParticleEmitter") then
+			foundMotes.Enabled = true
+			motes = foundMotes
+		end
+	end
+
+	for _, child in ipairs(barrierModel:GetChildren()) do
+		if child:IsA("BasePart") and child ~= rootPart then
+			if child.Name == "BaseSeal" then
+				child.Color = cfg.cobaltColor
+				child.Transparency = 1
+				baseSeal = child
+			else
+				local layer, idxStr, half = string.match(child.Name, "^(Facet|Glass)_(%d+)_([AB])$")
+				if layer and idxStr and half then
+					local idx = tonumber(idxStr)
+					if idx then
+						child.Color = stainedGlassColor(idx)
+						child.Transparency = 1
+						if layer == "Facet" then
+							if half == "A" then
+								fieldA[idx] = child
+							else
+								fieldB[idx] = child
+							end
+						else
+							if half == "A" then
+								glassA[idx] = child
+							else
+								glassB[idx] = child
+							end
+						end
+					end
+				else
+					child.Color = cfg.leadColor
+					child.Transparency = 1
+					table.insert(leadParts, child)
+				end
+			end
+		end
+	end
+
+	local facets: { BarrierFacet } = {}
+	for idx, partA in pairs(fieldA) do
+		local partB = fieldB[idx]
+		if partB then
+			local localCenter = rootCF:PointToObjectSpace((partA.Position + partB.Position) * 0.5)
+			local localNormal = if localCenter.Magnitude > 1e-4 then localCenter.Unit else Vector3.yAxis
+			table.insert(facets, {
+				index = idx,
+				fractureRank = FACET_FRACTURE_RANK[idx] or idx,
+				color = stainedGlassColor(idx),
+				shattered = false,
+				glassA = glassA[idx],
+				glassB = glassB[idx],
+				fieldA = partA,
+				fieldB = partB,
+				localCenter = localCenter,
+				localNormal = localNormal,
+				azimuth = math.atan2(localNormal.Z, localNormal.X),
+				elevation = localNormal.Y,
+			})
+		end
+	end
+
+	return leadParts, facets, baseSeal, light, motes
+end
+
+-- Barrera (`protectField`): cathedral stained-glass cut icosahedron (`VfxProtectBarrier.rbxmx`)
+-- with dark lead ribs, dual translucent panels, shimmer sweep, floor seal & progressive fracture.
 function AbilityVfx.protectBuff(seconds: number, caster: any?)
 	local casterRoot = if caster then rootOfPlayer(caster) else nil
-	local orbitRadius = 5.8
+	local template = getVfxModelTemplate("VfxProtectBarrier")
+	local cfg = Config.VFX_PROTECT_BARRIER
+	local fadeInSec = math.max(cfg.fadeInSeconds, 0.01)
+	local fadeOutSec = math.max(cfg.fadeOutSeconds, 0.01)
+
 	for _, targetPlayer in ipairs(Players:GetPlayers()) do
 		local root = if targetPlayer:GetAttribute(Attr.Player.Downed) ~= true then rootOfPlayer(targetPlayer) else nil
 		if root and root:IsDescendantOf(workspace) then
@@ -572,126 +884,282 @@ function AbilityVfx.protectBuff(seconds: number, caster: any?)
 				Vfx.tether({
 					from = casterRoot,
 					to = root,
-					color = Color3.fromRGB(142, 212, 252),
-					coreColor = Color3.fromRGB(255, 244, 214),
-					duration = 0.55,
-					width = 0.9,
-					curve = 3.5,
+					color = cfg.cobaltColor,
+					coreColor = cfg.amberColor,
+					duration = 0.50,
+					width = 0.78,
+					curve = 3.2,
 				})
 			end
 			Vfx.ring({
 				position = Vector3.new(root.Position.X, 0.28, root.Position.Z),
 				from = 1.4,
-				to = orbitRadius + 2.5,
-				color = Color3.fromRGB(218, 178, 88),
-				duration = 0.38,
-				width = 0.62,
+				to = cfg.radius + 1.8,
+				color = cfg.cobaltColor,
+				duration = 0.36,
+				width = 0.55,
 			})
 			Vfx.burst({
 				position = root.Position,
-				color = Color3.fromRGB(255, 244, 214),
-				fadeTo = Color3.fromRGB(142, 212, 252),
+				color = cfg.amberColor,
+				fadeTo = cfg.cobaltColor,
 				count = 16,
-				speed = NumberRange.new(8, 16),
-				lifetime = NumberRange.new(0.35, 0.6),
-				size = 0.45,
+				speed = NumberRange.new(6, 13),
+				lifetime = NumberRange.new(0.32, 0.55),
+				size = 0.38,
 				gravity = -4,
 			})
 			Vfx.flash({
 				position = root.Position,
-				color = Color3.fromRGB(142, 212, 252),
-				range = 16,
-				brightness = 3.4,
-				duration = 0.32,
+				color = cfg.lightColor,
+				range = 15,
+				brightness = 2.8,
+				duration = 0.28,
 			})
 
-			local model = Instance.new("Model")
-			model.Name = "SquadOrbitalBlades"
-			model.Parent = workspace
-
-			type BladeOrbiter = { blade: Part, core: Part, trail: Trail }
-			local orbiters: { BladeOrbiter } = {}
-			for _ = 1, 3 do
-				local blade = Vfx.smoothPart(
-					Vector3.new(0.45, 0.24, 3.2),
-					CFrame.new(root.Position),
-					Color3.fromRGB(142, 212, 252),
-					0.12
-				)
-				blade.Parent = model
-				local core = Vfx.smoothPart(
-					Vector3.new(0.22, 0.14, 2.4),
-					CFrame.new(root.Position),
-					Color3.fromRGB(255, 244, 214),
-					0.04
-				)
-				core.Parent = model
-
-				local a0 = Instance.new("Attachment")
-				a0.Position = Vector3.new(0, 0, -1.2)
-				a0.Parent = blade
-				local a1 = Instance.new("Attachment")
-				a1.Position = Vector3.new(0, 0, 1.2)
-				a1.Parent = blade
-				local trail = Instance.new("Trail")
-				trail.Attachment0 = a0
-				trail.Attachment1 = a1
-				trail.Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 244, 214)),
-					ColorSequenceKeypoint.new(0.45, Color3.fromRGB(142, 212, 252)),
-					ColorSequenceKeypoint.new(1, Color3.fromRGB(218, 178, 88)),
-				})
-				trail.Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.22),
-					NumberSequenceKeypoint.new(1, 1),
-				})
-				trail.Lifetime = 0.24
-				trail.LightEmission = 1
-				trail.Parent = blade
-
-				table.insert(orbiters, { blade = blade, core = core, trail = trail })
+			if not template then
+				continue
 			end
 
+			local barrierModel = template:Clone()
+			barrierModel.Name = "ProtectStainedGlassBarrier"
+			local leadParts, facets, baseSeal, light, motes = collectBarrierParts(barrierModel)
+			barrierModel:PivotTo(CFrame.new(root.Position + Vector3.new(0, cfg.offsetY, 0)))
+			barrierModel.Parent = workspace
+
+			local floorRing = Vfx.circle(cfg.cobaltColor, true)
 			local startedAt = os.clock()
+			local facetCount = math.max(#facets, 1)
+			local leadCount = math.max(#leadParts, 1)
 			local entry: OrbitRig
 			local conn: RBXScriptConnection
 			conn = RunService.RenderStepped:Connect(function()
-				local elapsed = os.clock() - startedAt
-				if elapsed >= seconds or not root:IsDescendantOf(workspace) or not model.Parent then
+				local clock = os.clock()
+				local elapsed = clock - startedAt
+				local rawHp = targetPlayer:GetAttribute(Attr.Player.ProtectShieldHP)
+				local rawMax = targetPlayer:GetAttribute(Attr.Player.ProtectShieldMaxHP)
+				local shieldDepleted = elapsed > 0.15 and type(rawHp) == "number" and rawHp <= 0
+				if
+					elapsed >= seconds
+					or shieldDepleted
+					or not root:IsDescendantOf(workspace)
+					or not barrierModel.Parent
+				then
 					conn:Disconnect()
+					floorRing:destroy()
 					if activeProtectRigs[root] == entry then
 						activeProtectRigs[root] = nil
 					end
-					if model.Parent then
-						model:Destroy()
+					if barrierModel.Parent then
+						barrierModel:Destroy()
 					end
 					return
 				end
-				local pos = root.Position
-				local fade = if elapsed > seconds - 0.35 then (elapsed - (seconds - 0.35)) / 0.35 else 0
-				for i, orb in ipairs(orbiters) do
-					local angle = elapsed * 5.2 + (i - 1) * (math.pi * 2 / 3)
-					local yBob = math.sin(elapsed * 6.5 + i * 2) * 0.42
-					local pt = Vector3.new(
-						pos.X + math.cos(angle) * orbitRadius,
-						pos.Y + yBob,
-						pos.Z + math.sin(angle) * orbitRadius
-					)
-					local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
-					local cf = CFrame.lookAt(pt, pt + tangent) * CFrame.Angles(0, 0, math.rad(18))
-					orb.blade.CFrame = cf
-					orb.core.CFrame = cf
-					orb.blade.Transparency = math.clamp(0.12 + 0.88 * fade, 0, 1)
-					orb.core.Transparency = math.clamp(0.04 + 0.96 * fade, 0, 1)
-					if fade > 0.5 then
-						orb.trail.Enabled = false
+
+				local integrity = if type(rawHp) == "number"
+						and type(rawMax) == "number"
+						and rawMax > 0
+					then math.clamp(rawHp / rawMax, 0, 1)
+					else 1
+				local intactFacets = math.clamp(math.ceil(integrity * facetCount), 0, facetCount)
+				local shatteredCutoff = facetCount - intactFacets
+
+				local hitAge = if entry.lastHitAt then clock - entry.lastHitAt else 99
+				local hitFlash = if hitAge < 0.22 then (1 - hitAge / 0.22) * 0.34 else 0
+				local strainFlicker = if integrity < 0.65
+					then (0.65 - integrity) * 0.18 * math.abs(math.sin(elapsed * 22))
+					else 0
+
+				local visIn = math.clamp(elapsed / fadeInSec, 0, 1)
+				local visOut = if elapsed > seconds - fadeOutSec
+					then math.clamp((seconds - elapsed) / fadeOutSec, 0, 1)
+					else 1
+				local vis = math.min(visIn, visOut)
+				local fade = 1 - vis
+				local pulse = math.sin(elapsed * cfg.pulseSpeed) * cfg.pulseAmplitude
+
+				local centerPos = root.Position + Vector3.new(0, cfg.offsetY, 0)
+				local rotCF = CFrame.Angles(0, elapsed * cfg.spinSpeed, 0)
+				local barrierCF = CFrame.new(centerPos) * rotCF
+				barrierModel:PivotTo(barrierCF)
+
+				floorRing:set(
+					Vector3.new(root.Position.X, 0.22, root.Position.Z),
+					cfg.floorRingRadius,
+					cfg.floorRingWidth,
+					math.clamp(cfg.floorRingTransparency + (1 - cfg.floorRingTransparency) * fade, 0, 1)
+				)
+
+				if baseSeal then
+					local sealBase = math.clamp(cfg.baseSealTransparency + pulse * 0.8 - hitFlash * 0.4, 0.25, 0.92)
+					baseSeal.Transparency = math.clamp(sealBase + (1 - sealBase) * fade, 0, 1)
+				end
+
+				-- Progressive lead-rib fracturing once the barrier drops below 40% HP.
+				local intactLeads = if integrity < 0.40
+					then math.clamp(math.ceil((integrity / 0.40) * leadCount), 4, leadCount)
+					else leadCount
+				local leadT = math.clamp(cfg.leadTransparency + (1 - cfg.leadTransparency) * fade, 0, 1)
+				for idx, lead in ipairs(leadParts) do
+					lead.Transparency = if idx <= intactLeads then leadT else 1
+				end
+				if light then
+					light.Brightness = (cfg.lightBrightness * (0.45 + 0.55 * integrity) + hitFlash * 2.5) * vis
+				end
+				if motes then
+					motes.Enabled = fade < 0.35
+				end
+
+				local cam = workspace.CurrentCamera
+				local camPos = if cam then cam.CFrame.Position else centerPos + Vector3.new(0, 40, 40)
+				for _, facet in ipairs(facets) do
+					local worldCenter = barrierCF:PointToWorldSpace(facet.localCenter)
+					if facet.fractureRank <= shatteredCutoff then
+						if not facet.shattered then
+							facet.shattered = true
+							facet.fieldA.Transparency = 1
+							facet.fieldB.Transparency = 1
+							if facet.glassA and facet.glassB then
+								facet.glassA.Transparency = 1
+								facet.glassB.Transparency = 1
+							end
+							shatterFacetVisual(worldCenter, facet.color)
+						end
+						continue
+					end
+
+					local worldNormal = rotCF:VectorToWorldSpace(facet.localNormal)
+					local toCam = camPos - worldCenter
+					local ndotv = if toCam.Magnitude > 1e-4 then math.abs(worldNormal:Dot(toCam.Unit)) else 1
+					local fresnel = math.pow(math.clamp(1 - ndotv, 0, 1), cfg.fresnelPower)
+					local sweepWave = math.sin(elapsed * cfg.shimmerSpeed + facet.azimuth * 2 + facet.elevation * 1.5)
+					local sweep = math.pow(math.max(0, sweepWave), 4)
+
+					local fieldBase = cfg.fieldCenterTransparency
+						+ (cfg.fieldEdgeTransparency - cfg.fieldCenterTransparency) * fresnel
+						- sweep * cfg.shimmerStrength
+						- hitFlash
+						+ pulse
+						+ strainFlicker
+					local fieldT = math.clamp(fieldBase + (1 - fieldBase) * fade, 0.04, 1)
+					facet.fieldA.Transparency = fieldT
+					facet.fieldB.Transparency = fieldT
+
+					if facet.glassA and facet.glassB then
+						local glassBase = cfg.glassCenterTransparency
+							+ (cfg.glassEdgeTransparency - cfg.glassCenterTransparency) * fresnel
+							- sweep * (cfg.shimmerStrength * 0.65)
+							- hitFlash * 0.5
+							+ pulse * 0.5
+						local glassT = math.clamp(glassBase + (1 - glassBase) * fade, 0.18, 1)
+						facet.glassA.Transparency = glassT
+						facet.glassB.Transparency = glassT
 					end
 				end
 			end)
-			entry = { model = model, conn = conn }
+			entry = { model = barrierModel, conn = conn, circle = floorRing }
 			activeProtectRigs[root] = entry
 		end
 	end
+end
+
+-- Barrera hit ripple & impact sparks right on the outer stained-glass dome surface.
+function AbilityVfx.protectHit(target: any, _remainingHp: number, _maxHp: number, origin: Vector3?)
+	local root = rootOfPlayer(target)
+	if not root then
+		return
+	end
+	local rig = activeProtectRigs[root]
+	if rig then
+		rig.lastHitAt = os.clock()
+	end
+	local cfg = Config.VFX_PROTECT_BARRIER
+	local hitPoint = root.Position + Vector3.new(0, 0.6, 0)
+	if origin then
+		local flat = Vector3.new(origin.X - root.Position.X, 0, origin.Z - root.Position.Z)
+		if flat.Magnitude > 1e-3 then
+			hitPoint = root.Position + flat.Unit * cfg.radius + Vector3.new(0, 0.4, 0)
+		end
+	end
+	Vfx.burst({
+		position = hitPoint,
+		color = Color3.fromRGB(245, 250, 255),
+		fadeTo = cfg.cobaltColor,
+		count = 12,
+		speed = NumberRange.new(10, 22),
+		lifetime = NumberRange.new(0.16, 0.34),
+		size = 0.40,
+		drag = 5,
+	})
+	Vfx.flash({
+		position = hitPoint,
+		color = cfg.lightColor,
+		range = 12,
+		brightness = 3.4,
+		duration = 0.16,
+	})
+end
+
+-- Barrera total shatter: destroys the active dome and bursts stained-glass shards outward.
+function AbilityVfx.protectBreak(target: any, pos: Vector3?)
+	local root = rootOfPlayer(target)
+	if root then
+		stopOrbitRig(activeProtectRigs, root)
+	end
+	local center = pos or (if root then root.Position else nil)
+	if not center then
+		return
+	end
+	local cfg = Config.VFX_PROTECT_BARRIER
+	Vfx.ring({
+		position = Vector3.new(center.X, 0.3, center.Z),
+		from = cfg.radius * 0.7,
+		to = cfg.radius + 4.5,
+		color = cfg.cobaltColor,
+		duration = 0.36,
+		width = 0.85,
+	})
+	Vfx.flash({
+		position = center + Vector3.new(0, 0.8, 0),
+		color = cfg.amberColor,
+		range = 20,
+		brightness = 4.6,
+		duration = 0.28,
+	})
+	Vfx.debris({
+		origin = center + Vector3.new(0, 1.0, 0),
+		count = 12,
+		radius = cfg.radius * 0.65,
+		color = cfg.cobaltColor,
+		accentColor = cfg.amberColor,
+		speed = 24,
+		upSpeed = 12,
+		duration = 0.55,
+		size = 0.55,
+		stretch = true,
+	})
+	Vfx.debris({
+		origin = center + Vector3.new(0, 1.0, 0),
+		count = 6,
+		radius = cfg.radius * 0.65,
+		color = cfg.crimsonColor,
+		accentColor = cfg.leadColor,
+		speed = 20,
+		upSpeed = 10,
+		duration = 0.50,
+		size = 0.48,
+		stretch = true,
+	})
+	Vfx.burst({
+		position = center + Vector3.new(0, 0.8, 0),
+		color = Color3.fromRGB(245, 250, 255),
+		fadeTo = cfg.cobaltColor,
+		count = 26,
+		speed = NumberRange.new(12, 26),
+		lifetime = NumberRange.new(0.24, 0.48),
+		size = 0.48,
+		drag = 4,
+	})
 end
 
 function AbilityVfx.orbitSlice(position: Vector3)

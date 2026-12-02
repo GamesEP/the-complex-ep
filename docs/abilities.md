@@ -34,14 +34,15 @@ which is how the HUD draws any slot without knowing which ability is in it.
 | Ability | What the server does |
 |---|---|
 | Rugido (`taunt`) | `EnemyService.stun` (`TAUNT_STUN_DURATION`, cancels windups/fuses/grabs) + `EnemyService.taunt` + light shock damage to every enemy in `TAUNT_RADIUS`. |
-| Coraza (`bulwark`) | Sets `BulwarkUntil` (`BULWARK_DURATION`): self-buff cutting all incoming damage by `BULWARK_REDUCTION` (`75%`), shown as a HUD chip and a ForceField aura. |
+| Coraza (`bulwark`) | Sets `BulwarkUntil` (`BULWARK_DURATION`): self-buff cutting all incoming damage by `BULWARK_REDUCTION` (`50%`), shown as a HUD chip and a full-body translucent tempered-bronze second skin (`VfxBulwarkArmor.rbxmx`). |
 | Vórtice (`execute`) | Launches a server-stepped boomerang along `Abilities.boomerangPosition` (`BOOMERANG_RANGE` out, homing back to the caster's live position), slicing enemies on both passes, with the `Abilities.executeDamage` bonus below `EXECUTE_THRESHOLD`. |
 | Santuario (`healPulse`) | Immediate `HEAL_ZONE_INITIAL_BURST` heal plus a persistent `HEAL_ZONE_DURATION` ground zone (`healZones`) ticking `HEAL_ZONE_HEAL_PER_SECOND` to every player inside. |
-| Barrera (`protectField`) | Sets `ProtectBuffUntil` (`PROTECT_BUFF_DURATION`) on every living player in the squad (`-45%` incoming damage), shown as a HUD chip and a ForceField aura. |
+| Barrera (`protectField`) | Sets `ProtectBuffUntil` (`PROTECT_BUFF_DURATION`) and a destructible shield HP pool (`ProtectShieldHP` / `ProtectShieldMaxHP`, base `PROTECT_BARRIER_HP` scaled by ability level) on every living player in the squad: grants `100%` damage/stun/grab invulnerability while intact, excludes enemies outside `PROTECT_BARRIER_RADIUS`, intercepts projectiles and melee blows on the outer dome, and progressively fractures/shatters its stained-glass facets (`VfxProtectBarrier.rbxmx`) as it absorbs hits. |
 | Repulsión (`shockwave`) | Damages, shoves (`EnemyService.shove`), slows, and hard-stuns (`EnemyService.stun`, `SHOCKWAVE_STUN_DURATION`) every enemy around the caster. |
 
-Every hit on a player goes through `CombatService.hurt`, which multiplies incoming damage by
-`Abilities.bulwarkMultiplier` and `Abilities.protectMultiplier` (they stack multiplicatively).
+Every hit on a player goes through `CombatService.hurt`: Dash i-frames dodge first, an intact
+Barrera (`Abilities.isBarrierActive`) absorbs `100%` of the hit into `ProtectShieldHP`
+(`Abilities.absorbBarrierHit`), and otherwise `Abilities.bulwarkMultiplier` cuts damage by `50%`.
 
 The server's combat tick (`stepCombat`, connected to `Heartbeat` by
 `CombatService.startCombatTick`) advances the lingering melee hitboxes, the boomerangs and the

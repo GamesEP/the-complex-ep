@@ -110,6 +110,12 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		if type(arg1) == "number" then
 			AbilityVfx.protectBuff(arg1, arg2)
 		end
+	elseif kind == "protectHit" then
+		if type(arg2) == "number" and type(arg3) == "number" then
+			AbilityVfx.protectHit(arg1, arg2, arg3, if typeof(arg4) == "Vector3" then arg4 else nil)
+		end
+	elseif kind == "protectBreak" then
+		AbilityVfx.protectBreak(arg1, if typeof(arg2) == "Vector3" then arg2 else nil)
 	elseif kind == "orbitSlice" then
 		if typeof(arg1) == "Vector3" then
 			AbilityVfx.orbitSlice(arg1)

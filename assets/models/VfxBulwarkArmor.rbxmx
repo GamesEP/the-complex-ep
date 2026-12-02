@@ -1,0 +1,149 @@
+<roblox version="4">
+  <Item class="Model" referent="0">
+    <Properties>
+      <string name="Name">VfxBulwarkArmor</string>
+      <Ref name="PrimaryPart">1</Ref>
+      <CoordinateFrame name="WorldPivot">
+        <X>0</X>
+        <Y>0</Y>
+        <Z>0</Z>
+        <R00>1</R00>
+        <R01>0</R01>
+        <R02>0</R02>
+        <R10>0</R10>
+        <R11>1</R11>
+        <R12>0</R12>
+        <R20>0</R20>
+        <R21>0</R21>
+        <R22>1</R22>
+      </CoordinateFrame>
+    </Properties>
+    <Item class="Part" referent="1">
+      <Properties>
+        <string name="Name">Root</string>
+        <bool name="Anchored">false</bool>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CastShadow">false</bool>
+        <bool name="Massless">true</bool>
+        <token name="Material">272</token>
+        <Vector3 name="size">
+          <X>2.199997</X>
+          <Y>4.399994</Y>
+          <Z>1.800003</Z>
+        </Vector3>
+        <float name="Transparency">1</float>
+      </Properties>
+      <Item class="PointLight" referent="2">
+        <Properties>
+          <string name="Name">ArmorLight</string>
+          <float name="Brightness">1.15</float>
+          <Color3 name="Color">
+            <R>0.89411765</R>
+            <G>0.63529414</G>
+            <B>0.30588236</B>
+          </Color3>
+          <float name="Range">12</float>
+          <bool name="Shadows">false</bool>
+        </Properties>
+      </Item>
+      <Item class="ParticleEmitter" referent="3">
+        <Properties>
+          <string name="Name">ArmorEmbers</string>
+          <Vector3 name="Acceleration">
+            <X>0</X>
+            <Y>1.6000061</Y>
+            <Z>0</Z>
+          </Vector3>
+          <float name="Brightness">2.6</float>
+          <ColorSequence name="Color">0 1 0.8784314 0.59607846 0 0.5 0.8156863 0.57254905 0.2901961 0 1 0.5176471 0.28235295 0.10980392 0 </ColorSequence>
+          <float name="Drag">1.2</float>
+          <token name="EmissionDirection">1</token>
+          <bool name="Enabled">true</bool>
+          <NumberRange name="Lifetime">0.55 1.05 </NumberRange>
+          <float name="LightEmission">1</float>
+          <float name="LightInfluence">0</float>
+          <float name="Rate">22</float>
+          <NumberRange name="RotSpeed">-60 60 </NumberRange>
+          <NumberRange name="Rotation">0 360 </NumberRange>
+          <NumberSequence name="Size">0 0.24 0 0.45 0.16 0 1 0.02 0 </NumberSequence>
+          <NumberRange name="Speed">1.8 4.2 </NumberRange>
+          <Vector2 name="SpreadAngle">
+            <X>35</X>
+            <Y>35</Y>
+          </Vector2>
+          <Content name="TextureContent">
+            <uri>rbxasset://textures/particles/sparkles_main.dds</uri>
+          </Content>
+          <NumberSequence name="Transparency">0 0.15 0 0.75 0.4 0 1 1 0 </NumberSequence>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Part" referent="4">
+      <Properties>
+        <string name="Name">ShellTemplate</string>
+        <bool name="Anchored">false</bool>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CastShadow">false</bool>
+        <Color3uint8 name="Color3uint8">13668938</Color3uint8>
+        <bool name="Massless">true</bool>
+        <token name="Material">1584</token>
+        <Vector3 name="size">
+          <X>1</X>
+          <Y>1</Y>
+          <Z>1</Z>
+        </Vector3>
+        <float name="Transparency">0.28</float>
+      </Properties>
+    </Item>
+    <Item class="Highlight" referent="5">
+      <Properties>
+        <string name="Name">ArmorHighlight</string>
+        <token name="DepthMode">1</token>
+        <Color3 name="FillColor">
+          <R>0.7294118</R>
+          <G>0.4862745</G>
+          <B>0.21960784</B>
+        </Color3>
+        <float name="FillTransparency">0.84</float>
+        <Color3 name="OutlineColor">
+          <R>0.9647059</R>
+          <G>0.74509805</G>
+          <B>0.4</B>
+        </Color3>
+        <float name="OutlineTransparency">0.18</float>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

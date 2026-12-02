@@ -85,11 +85,10 @@ function CombatModifiers.debugDamageMult(player: Player): number
 	return Rules.multiplier(player:GetAttribute(Attr.Player.DebugDamageMult))
 end
 
--- How much of a hit survives Coraza (-75%) and the squad-wide Barrera. They stack
--- multiplicatively.
+-- How much of a hit survives Coraza (-50%). Barrera absorbs 100% into its own shield HP in
+-- `CombatDefense.hurt` before damage ever reaches the player.
 function CombatModifiers.buffReduction(player: Player, t: number): number
 	return Abilities.bulwarkMultiplier(player:GetAttribute(Attr.Player.BulwarkUntil), t)
-		* Abilities.protectMultiplier(player:GetAttribute(Attr.Player.ProtectBuffUntil), t)
 end
 
 return CombatModifiers

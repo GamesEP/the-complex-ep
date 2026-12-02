@@ -64,7 +64,7 @@ local SPECS: { BuffSpec } = {
 		attribute = Attr.Player.BulwarkUntil,
 		duration = Config.BULWARK_DURATION,
 		order = 5,
-		color = Color3.fromRGB(115, 190, 255),
+		color = Color3.fromRGB(224, 162, 84),
 		text = `CORAZA -{math.round(Config.BULWARK_REDUCTION * 100)}%`,
 	},
 	{
@@ -73,7 +73,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.PROTECT_BUFF_DURATION,
 		order = 6,
 		color = Color3.fromRGB(90, 205, 255),
-		text = `BARRERA +{math.round(Config.PROTECT_BUFF_REDUCTION * 100)}%`,
+		text = `BARRERA {math.round(Config.PROTECT_BUFF_REDUCTION * 100)}%`,
 	},
 }
 

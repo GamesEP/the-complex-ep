@@ -56,12 +56,12 @@ Config.UPGRADE_ABILITY_ORDER = {
 Config.UPGRADE_ABILITY_COPY = {
 	spin = "Giro 360° cortante en área",
 	taunt = "Atrae enemigos y marca +25% daño",
-	bulwark = "-75% daño y contraataque explosivo",
+	bulwark = "Coraza de bronce (-50% daño)",
 	stinger = "Embestida perforante veloz",
 	execute = "Dagas giratorias ida y vuelta",
 	overdrive = "3 ondas cortantes a distancia",
 	healPulse = "Santuario curativo de 10 s",
-	protectField = "Espadas rúnicas y -45% daño grupal",
+	protectField = "Barrera de vitral (100% escudo absorbente)",
 	shockwave = "Empuje y rayos de tormenta (×6)",
 } :: { [string]: string }
 

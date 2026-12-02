@@ -575,6 +575,15 @@ client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and 
   parry deflects (`parryDeflect`), exploder cores, beam muzzles, chain snaps, and shadow poofs.
 - **`client/core/BeamVfx`** (`VfxBeamLance.rbxmx`): pooled 3-layer scrolling `Beam` lance driving
   Mago de Vitral's `arcaneLance`.
+- **`client/features/combat/Effects/AbilityVfx`** (`VfxProtectBarrier.rbxmx`, `VfxBulwarkArmor.rbxmx`):
+  defensive ability prefabs cloned per cast — Barrera wraps each living player in a translucent
+  cathedral stained-glass cut icosahedron (`PROTECT_BARRIER_RADIUS = 6.2`, 25 dark wrought-iron
+  lead edges + 15 dual-layer specular `SmoothPlastic` and `ForceField` facets driven by real-time
+  camera Fresnel, a traveling crystalline light sweep, a sealed floor disc/ring, interior crystal
+  motes, and progressive facet shattering as `ProtectShieldHP` drops from hits), while Coraza wraps
+  the caster's full body (every limb without altering shoulder silhouette) in a translucent
+  tempered-bronze `ForceField` second skin with an occluded bronze `Highlight` rim and slow rising
+  embers tuned by `Config.VFX_BULWARK_ARMOR`.
 
 Particle textures are Roblox's built-in `rbxasset://textures/particles/*` (sparkles, fire, smoke):
 they ship with every client, so nothing is uploaded and nothing is universe-scoped. Everything is

@@ -375,21 +375,25 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 		Remotes.CombatVfx:FireAllClients("healZone", floorPoint, Config.HEAL_ZONE_RADIUS, Config.HEAL_ZONE_DURATION)
 	end,
 
-	-- Barrera: grants a team-wide defense buff to EVERY living player in the squad (see `buffReduction`).
+	-- Barrera: wraps every living player in a 100%-absorbing stained-glass barrier with its own
+	-- HP pool (scaled by ability level) that blocks enemies outside `PROTECT_BARRIER_RADIUS`.
 	protectField = function(player, root, _facing, t, level)
 		local duration = levelledDuration(Config.PROTECT_BUFF_DURATION, level)
 		local untilAt = t + duration
+		local maxShield = math.round(Config.PROTECT_BARRIER_HP * abilityDamageScale(level))
 		for _, other in ipairs(Players:GetPlayers()) do
 			if rootOf(other) then
 				local current = other:GetAttribute(Attr.Player.ProtectBuffUntil)
 				if type(current) ~= "number" or untilAt > current then
 					other:SetAttribute(Attr.Player.ProtectBuffUntil, untilAt)
 				end
+				other:SetAttribute(Attr.Player.ProtectShieldMaxHP, maxShield)
+				other:SetAttribute(Attr.Player.ProtectShieldHP, maxShield)
 			end
 		end
 		broadcastAnimOthers(player, "protectField")
 		Remotes.CombatSfx:FireAllClients("dropBuff", root.Position)
-		Remotes.CombatVfx:FireAllClients("protectBuff", duration)
+		Remotes.CombatVfx:FireAllClients("protectBuff", duration, player)
 	end,
 
 	-- Repulsión: expanding shockwave that damages, shoves away, and hard-stuns every enemy around the caster.

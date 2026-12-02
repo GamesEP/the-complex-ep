@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Abilities = require(Shared.features.combat.Abilities)
 local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
 local Melee = require(Shared.features.combat.Melee)
@@ -84,10 +85,59 @@ function CombatDefense.hurt(
 	end
 
 	local t = now()
+	local canDodge = if options then options.canDodge ~= false else true
+	local invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil)
+	if canDodge and type(invulnerableUntil) == "number" and t < invulnerableUntil then
+		return false, "invulnerable"
+	end
+
+	-- Intact Barrera makes the player 100% invulnerable to damage while absorbing the hit into
+	-- its own destructible HP pool (firing progressive fracture / shatter visuals to clients).
+	if
+		Abilities.isBarrierActive(
+			player:GetAttribute(Attr.Player.ProtectBuffUntil),
+			player:GetAttribute(Attr.Player.ProtectShieldHP),
+			t
+		)
+	then
+		local shieldHp = player:GetAttribute(Attr.Player.ProtectShieldHP) :: number
+		local rawMax = player:GetAttribute(Attr.Player.ProtectShieldMaxHP)
+		local maxShieldHp = if type(rawMax) == "number" and rawMax > 0 then rawMax else Config.PROTECT_BARRIER_HP
+		local remaining, broke = Abilities.absorbBarrierHit(shieldHp, amount)
+		player:SetAttribute(Attr.Player.ProtectShieldHP, remaining)
+
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local pos = if root and root:IsA("BasePart") then root.Position else Vector3.zero
+		if broke then
+			player:SetAttribute(Attr.Player.ProtectBuffUntil, 0)
+			Remotes.CombatSfx:FireAllClients("enemyExploderBlast", pos)
+			Remotes.CombatVfx:FireAllClients("protectBreak", player, pos)
+			emitDebugLog("SHIELD", `Barrier shattered absorbing {math.floor(amount + 0.5)} dmg`, "info", player)
+		else
+			Remotes.CombatSfx:FireAllClients("playerBlock", pos)
+			Remotes.CombatVfx:FireAllClients(
+				"protectHit",
+				player,
+				remaining,
+				maxShieldHp,
+				if options then options.origin else nil
+			)
+			emitDebugLog(
+				"SHIELD",
+				`Barrier absorbed {math.floor(amount + 0.5)} dmg ({math.floor(remaining + 0.5)}/{math.floor(
+					maxShieldHp + 0.5
+				)})`,
+				"info",
+				player
+			)
+		end
+		return true, "block"
+	end
+
 	amount *= CombatModifiers.buffReduction(player, t)
 	local finalDamage, resolvedOutcome = Defense.resolveHit(amount, {
 		now = t,
-		invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil),
+		invulnerableUntil = invulnerableUntil,
 		blocking = player:GetAttribute(Attr.Player.Blocking) == true,
 		parryUntil = player:GetAttribute(Attr.Player.ParryUntil),
 		defenseBuffUntil = player:GetAttribute(Attr.Player.DefenseBuffUntil),
@@ -160,7 +210,7 @@ function CombatDefense.hurt(
 end
 
 -- Returns whether a grabber may latch onto `player` right now. Respects Dash invulnerability
--- (`InvulnerableUntil`), existing grabs, and post-escape immunity so Dash cleanly dodges grabs.
+-- (`InvulnerableUntil`), active Barrera, existing grabs, and post-escape immunity.
 function CombatDefense.canGrab(player: Player): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -173,6 +223,15 @@ function CombatDefense.canGrab(player: Player): boolean
 	local t = now()
 	local invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil)
 	if type(invulnerableUntil) == "number" and t < invulnerableUntil then
+		return false
+	end
+	if
+		Abilities.isBarrierActive(
+			player:GetAttribute(Attr.Player.ProtectBuffUntil),
+			player:GetAttribute(Attr.Player.ProtectShieldHP),
+			t
+		)
+	then
 		return false
 	end
 	local immuneUntil = player:GetAttribute(Attr.Player.GrabImmuneUntil)
@@ -210,6 +269,15 @@ function CombatDefense.stun(player: Player, duration: number)
 		return
 	end
 	local t = now()
+	if
+		Abilities.isBarrierActive(
+			player:GetAttribute(Attr.Player.ProtectBuffUntil),
+			player:GetAttribute(Attr.Player.ProtectShieldHP),
+			t
+		)
+	then
+		return
+	end
 	local untilAt = t + duration
 	local current = player:GetAttribute(Attr.Player.StunnedUntil)
 	if type(current) ~= "number" or untilAt > current then

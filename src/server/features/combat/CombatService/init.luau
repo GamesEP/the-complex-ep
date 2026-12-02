@@ -283,6 +283,8 @@ local function onCharacter(player: Player, character: Model)
 	player:SetAttribute(Attr.Player.GrabImmuneUntil, 0)
 	player:SetAttribute(Attr.Player.BulwarkUntil, 0)
 	player:SetAttribute(Attr.Player.ProtectBuffUntil, 0)
+	player:SetAttribute(Attr.Player.ProtectShieldHP, 0)
+	player:SetAttribute(Attr.Player.ProtectShieldMaxHP, 0)
 	for _, ability in pairs(Config.ABILITIES) do
 		player:SetAttribute(ability.readyAttribute, 0)
 	end
@@ -444,6 +446,8 @@ function CombatService.resetPlayerForRun(player: Player)
 	player:SetAttribute(Attr.Player.GrabImmuneUntil, 0)
 	player:SetAttribute(Attr.Player.BulwarkUntil, 0)
 	player:SetAttribute(Attr.Player.ProtectBuffUntil, 0)
+	player:SetAttribute(Attr.Player.ProtectShieldHP, 0)
+	player:SetAttribute(Attr.Player.ProtectShieldMaxHP, 0)
 	for _, ability in pairs(Config.ABILITIES) do
 		player:SetAttribute(ability.readyAttribute, 0)
 	end

@@ -86,9 +86,9 @@ Config.TAUNT_DURATION = 5
 Config.TAUNT_STUN_DURATION = 2.6
 Config.TAUNT_DAMAGE = 8
 
--- Coraza (bulwark): personal armored buff cutting ALL incoming damage by 75%.
+-- Coraza (bulwark): personal tempered-bronze armor buff cutting ALL incoming damage by 50%.
 Config.BULWARK_DURATION = 5.5
-Config.BULWARK_REDUCTION = 0.75
+Config.BULWARK_REDUCTION = 0.50
 
 -- Vórtice (execute): throws twin spinning daggers out and curves them back to
 -- the player's live position, slicing enemies on both the outbound and return passes.
@@ -108,9 +108,12 @@ Config.HEAL_ZONE_TICK_SECONDS = 0.5
 Config.HEAL_ZONE_HEAL_PER_SECOND = 14
 Config.HEAL_ZONE_INITIAL_BURST = 12
 
--- Barrera (protectField): team-wide defense buff applied to every living player.
+-- Barrera (protectField): team-wide 100%-absorbing stained-glass barrier with its own HP pool
+-- (`PROTECT_BARRIER_HP`, scaled by ability level) that keeps enemies outside `PROTECT_BARRIER_RADIUS`.
 Config.PROTECT_BUFF_DURATION = 8
-Config.PROTECT_BUFF_REDUCTION = 0.45
+Config.PROTECT_BUFF_REDUCTION = 1.0
+Config.PROTECT_BARRIER_HP = 70
+Config.PROTECT_BARRIER_RADIUS = 6.2
 
 -- Repulsión (shockwave): damages, pushes back, and stuns every enemy around the caster.
 Config.SHOCKWAVE_RADIUS = 15

@@ -13,6 +13,7 @@ local Arena = require(Shared.core.Arena)
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Abilities = require(Shared.features.combat.Abilities)
 local Brain = require(Shared.features.enemies.Brain)
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 local Facing = require(Shared.features.enemies.Facing)
@@ -373,22 +374,26 @@ local function hitPlayerProjectile(
 	t: number
 ): (boolean, Vector3)
 	for _, target in ipairs(list) do
+		local barrierUp = Abilities.isBarrierActive(
+			target.player:GetAttribute(Attr.Player.ProtectBuffUntil),
+			target.player:GetAttribute(Attr.Player.ProtectShieldHP),
+			t
+		)
+		local hitRadius = if barrierUp
+			then math.max(Config.PROJECTILE_HIT_RADIUS, Config.PROTECT_BARRIER_RADIUS)
+			else Config.PROJECTILE_HIT_RADIUS
+		local hitHeight = if barrierUp
+			then math.max(Config.PROJECTILE_HIT_HEIGHT, Config.PROTECT_BARRIER_RADIUS)
+			else Config.PROJECTILE_HIT_HEIGHT
 		-- Checked in 3D (X/Z + Y): a dashing or jumping player is not hit, and the shot
-		-- carries on past them.
-		if
-			Hitbox.inEllipsoid(
-				position,
-				target.root.Position,
-				Config.PROJECTILE_HIT_RADIUS,
-				Config.PROJECTILE_HIT_HEIGHT
-			)
-		then
+		-- carries on past them; an active Barrera intercepts shots right on its outer dome.
+		if Hitbox.inEllipsoid(position, target.root.Position, hitRadius, hitHeight) then
 			local landed, outcome =
 				ctx.hurt(target.player, shot.damage, { canBlock = true, canParry = shot.canParry, origin = position })
 			if outcome == "parry" then
 				return false, applyProjectileParry(shot, position, t)
 			elseif landed then
-				if shot.isChainHook then
+				if shot.isChainHook and not barrierUp then
 					local stunDur = (shot.chainStun or 0.65) * (if outcome == "block" then 0.45 else 1)
 					local stunPlayer = ctx.stunPlayer
 					if stunPlayer and stunDur > 0 then

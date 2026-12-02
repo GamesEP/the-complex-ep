@@ -29,6 +29,46 @@ function Abilities.protectMultiplier(protectUntil: any, now: number): number
 	return 1
 end
 
+-- Whether a player's stained-glass Barrera is currently intact (both timer and HP remaining).
+function Abilities.isBarrierActive(protectUntil: any, shieldHp: any, now: number): boolean
+	return type(protectUntil) == "number" and now < protectUntil and type(shieldHp) == "number" and shieldHp > 0
+end
+
+-- Applies one incoming hit to an intact Barrera shield. Returns `(remainingHp, broke)`: the player
+-- takes zero damage while the barrier holds (including shield-gate on the breaking blow).
+function Abilities.absorbBarrierHit(shieldHp: number, incomingDamage: number): (number, boolean)
+	local dmg = math.max(incomingDamage, 0)
+	local remaining = math.max(shieldHp - dmg, 0)
+	return remaining, remaining <= 0
+end
+
+-- Planar exclusion rule keeping enemies strictly outside an active Barrera dome. Returns
+-- `(pushedPos, wasInside)` with `enemyPos.Y` preserved.
+function Abilities.barrierPushOut(
+	enemyPos: Vector3,
+	barrierPos: Vector3,
+	barrierRadius: number,
+	enemyRadius: number
+): (Vector3, boolean)
+	local minDist = barrierRadius + enemyRadius
+	local dx = enemyPos.X - barrierPos.X
+	local dz = enemyPos.Z - barrierPos.Z
+	local distSq = dx * dx + dz * dz
+	if distSq >= minDist * minDist then
+		return enemyPos, false
+	end
+	local dirX, dirZ
+	if distSq > 1e-8 then
+		local invDist = 1 / math.sqrt(distSq)
+		dirX = dx * invDist
+		dirZ = dz * invDist
+	else
+		dirX = 1
+		dirZ = 0
+	end
+	return Vector3.new(barrierPos.X + dirX * minDist, enemyPos.Y, barrierPos.Z + dirZ * minDist), true
+end
+
 -- Bonus damage when finishing an enemy at or below EXECUTE_THRESHOLD of max health.
 function Abilities.executeDamage(base: number, health: number, maxHealth: number): number
 	if maxHealth > 0 and health / maxHealth <= Config.EXECUTE_THRESHOLD then
@@ -94,7 +134,7 @@ function Abilities.selfTest()
 	end
 
 	-- Defense buffs.
-	assert(math.abs(Abilities.bulwarkMultiplier(15, 10) - 0.25) < 1e-6, "bulwark cuts incoming damage by 75%")
+	assert(math.abs(Abilities.bulwarkMultiplier(15, 10) - 0.50) < 1e-6, "bulwark cuts incoming damage by 50%")
 	assert(
 		Abilities.bulwarkMultiplier(10, 10) == 1 and Abilities.bulwarkMultiplier(nil, 10) == 1,
 		"expired bulwark does nothing"
@@ -104,6 +144,22 @@ function Abilities.selfTest()
 		"squad shield cuts incoming damage"
 	)
 	assert(Abilities.protectMultiplier(10, 10) == 1, "expired squad shield does nothing")
+
+	-- Destructible Barrera rules (active gate, shield absorption, enemy planar exclusion).
+	assert(Abilities.isBarrierActive(15, 40, 10) == true, "barrier with timer and HP is active")
+	assert(Abilities.isBarrierActive(15, 0, 10) == false, "broken barrier (0 HP) is inactive")
+	assert(Abilities.isBarrierActive(10, 40, 10) == false, "expired barrier is inactive")
+	local rem1, broke1 = Abilities.absorbBarrierHit(70, 25)
+	assert(rem1 == 45 and not broke1, "partial barrier hit reduces HP without breaking")
+	local rem2, broke2 = Abilities.absorbBarrierHit(20, 35)
+	assert(rem2 == 0 and broke2, "overkill hit breaks barrier cleanly at 0 HP")
+	local pushed, wasIn = Abilities.barrierPushOut(Vector3.new(3, 2, 0), Vector3.new(0, 3, 0), 6.2, 1.5)
+	assert(
+		wasIn and math.abs(pushed.X - 7.7) < 1e-4 and math.abs(pushed.Y - 2) < 1e-4,
+		"enemy inside barrier is pushed outside to barrierRadius + enemyRadius keeping Y"
+	)
+	local kept, wasIn2 = Abilities.barrierPushOut(Vector3.new(9, 2, 0), Vector3.new(0, 3, 0), 6.2, 1.5)
+	assert(not wasIn2 and kept == Vector3.new(9, 2, 0), "enemy already outside barrier is untouched")
 
 	-- Execute bonus.
 	assert(Abilities.executeDamage(24, 100, 100) == 24, "a healthy enemy takes base boomerang damage")

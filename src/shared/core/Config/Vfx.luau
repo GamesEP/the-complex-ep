@@ -761,4 +761,56 @@ Config.VFX_BEAM = {
 	},
 }
 
+-- Barrera (`protectField`): cathedral stained-glass cut icosahedron (`VfxProtectBarrier.rbxmx`)
+-- with dual translucent sheen + ForceField layers, shimmer sweep, floor seal & crystal motes.
+Config.VFX_PROTECT_BARRIER = {
+	radius = 6.2,
+	offsetY = 0.05,
+	spinSpeed = 0.24,
+	fresnelPower = 1.75,
+	glassCenterTransparency = 0.91,
+	glassEdgeTransparency = 0.72,
+	fieldCenterTransparency = 0.80,
+	fieldEdgeTransparency = 0.26,
+	shimmerStrength = 0.14,
+	pulseAmplitude = 0.04,
+	pulseSpeed = 2.6,
+	shimmerSpeed = 2.2,
+	baseSealTransparency = 0.78,
+	floorRingRadius = 5.55,
+	floorRingWidth = 0.46,
+	floorRingTransparency = 0.42,
+	leadTransparency = 0.12,
+	leadColor = Color3.fromRGB(20, 18, 24),
+	cobaltColor = Color3.fromRGB(64, 138, 255),
+	amberColor = Color3.fromRGB(246, 174, 62),
+	crimsonColor = Color3.fromRGB(220, 52, 78),
+	lightColor = Color3.fromRGB(96, 158, 255),
+	lightBrightness = 1.45,
+	lightRange = 18,
+	fadeInSeconds = 0.18,
+	fadeOutSeconds = 0.35,
+}
+
+-- Coraza (`bulwark`): full-body translucent tempered-bronze second skin (`VfxBulwarkArmor.rbxmx`).
+Config.VFX_BULWARK_ARMOR = {
+	shellPad = 0.22,
+	bronzeColor = Color3.fromRGB(208, 146, 74),
+	shellTransparency = 0.28,
+	pulseAmplitude = 0.07,
+	pulseSpeed = 2.6,
+	fillColor = Color3.fromRGB(186, 124, 56),
+	fillTransparency = 0.84,
+	outlineColor = Color3.fromRGB(246, 190, 102),
+	outlineTransparency = 0.18,
+	lightColor = Color3.fromRGB(228, 162, 78),
+	lightBrightness = 1.15,
+	fadeInSeconds = 0.16,
+	fadeOutSeconds = 0.35,
+	ringColor = Color3.fromRGB(208, 148, 76),
+	sparkColor = Color3.fromRGB(255, 224, 152),
+	sparkFadeTo = Color3.fromRGB(168, 104, 46),
+	flashColor = Color3.fromRGB(238, 176, 86),
+}
+
 return Config

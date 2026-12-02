@@ -24,6 +24,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Abilities = require(Shared.features.combat.Abilities)
 local Brain = require(Shared.features.enemies.Brain)
 local SpatialGrid = require(Shared.features.enemies.SpatialGrid)
 local Tactics = require(Shared.features.enemies.Tactics)
@@ -390,6 +391,67 @@ local function stepPassive(enemy: Enemy, t: number)
 	end
 end
 
+type ActiveBarrier = {
+	player: Player,
+	root: BasePart,
+	radius: number,
+}
+
+local function collectActiveBarriers(list: { TargetEntry }, t: number): ({ ActiveBarrier }, { [Player]: number })
+	local barriers: { ActiveBarrier } = {}
+	local byPlayer: { [Player]: number } = {}
+	local radius = Config.PROTECT_BARRIER_RADIUS
+	for _, entry in ipairs(list) do
+		if
+			Abilities.isBarrierActive(
+				entry.player:GetAttribute(Attr.Player.ProtectBuffUntil),
+				entry.player:GetAttribute(Attr.Player.ProtectShieldHP),
+				t
+			)
+		then
+			table.insert(barriers, { player = entry.player, root = entry.root, radius = radius })
+			byPlayer[entry.player] = radius
+		end
+	end
+	return barriers, byPlayer
+end
+
+-- Keeps every living enemy strictly outside any intact Barrera dome. A Coloso charging (`rush`)
+-- into the stained-glass perimeter bounces off cleanly and damages the barrier instead of entering.
+local function enforceBarrierExclusion(enemy: Enemy, barriers: { ActiveBarrier }, t: number)
+	if enemy.dead or enemy.grabTarget or #barriers == 0 then
+		return
+	end
+	for _, barrier in ipairs(barriers) do
+		if
+			not Abilities.isBarrierActive(
+				barrier.player:GetAttribute(Attr.Player.ProtectBuffUntil),
+				barrier.player:GetAttribute(Attr.Player.ProtectShieldHP),
+				t
+			)
+		then
+			continue
+		end
+		local pushed, wasInside =
+			Abilities.barrierPushOut(enemy.body.Position, barrier.root.Position, barrier.radius, enemy.radius)
+		if wasInside then
+			local safePos = clampEnemyPos(pushed, enemy.radius)
+			moveEnemy(enemy, CFrame.new(safePos) * enemy.body.CFrame.Rotation)
+			grid:move(enemy, safePos.X, safePos.Z)
+			if enemy.state.phase == "rush" then
+				local phaseSpec = activePhaseSpec(enemy)
+				local rushAtk = phaseSpec.attacksById.rush
+				local recover = (rushAtk and rushAtk.recover) or phaseSpec.recover or 1.1
+				enemy.state = Brain.endRush(enemy.state, recover, t)
+				Common.clearActionState(enemy, { clearRush = true, clearTelegraph = true })
+				syncPhase(enemy, t)
+				local rushDamage = (rushAtk and rushAtk.damage) or 18
+				ctx.hurt(barrier.player, rushDamage, { heavy = true, origin = safePos })
+			end
+		end
+	end
+end
+
 local function step(dt: number)
 	-- Frozen while the run is paused: no movement, no attacks, no projectiles, no grab
 	-- drain. Everything is on timers in server time, so nothing fires late when it resumes beyond
@@ -400,6 +462,7 @@ local function step(dt: number)
 	end
 	local t = now()
 	local list, grabbedPositions = targets()
+	local activeBarriers, barrierRadiusByPlayer = collectActiveBarriers(list, t)
 	local assignedTarget, assignedDistance, meleeTokens, closeSectors, rangedSectors = assignTargets(list, t)
 	-- Read once per step: only a debug remote changes it, never anything inside the loop.
 	local aiMode = ctx.debugAiMode
@@ -412,10 +475,15 @@ local function step(dt: number)
 			end
 			if enemy.passive == true then
 				stepPassive(enemy, t)
+				enforceBarrierExclusion(enemy, activeBarriers, t)
 				continue
 			end
 			local target = assignedTarget[enemy]
-			local dist = assignedDistance[enemy] or math.huge
+			local rawDist = assignedDistance[enemy] or math.huge
+			local targetBarrierRadius = if target then barrierRadiusByPlayer[target.player] else nil
+			-- Measure reach to the outer stained-glass wall when the target has an intact Barrera
+			-- so enemies stopped outside the dome still swing at and fracture the barrier.
+			local dist = if targetBarrierRadius then math.max(0, rawDist - targetBarrierRadius) else rawDist
 			local canAttack, sectorAngle = attackGate(enemy, target, t, meleeTokens, closeSectors, rangedSectors)
 			if aiMode == "noAttack" then
 				canAttack = false
@@ -451,6 +519,7 @@ local function step(dt: number)
 				grid:move(enemy, pushed.X, pushed.Z)
 			end
 			if t < enemy.stunUntil then
+				enforceBarrierExclusion(enemy, activeBarriers, t)
 				continue
 			elseif enemy.model:GetAttribute(Attr.Enemy.Phase) == "stunned" then
 				Common.setTelegraph(enemy, false)
@@ -462,6 +531,7 @@ local function step(dt: number)
 			local haste = if enemy.buffedUntil > t then enemy.hasteFactor else 1
 			local enemyDt = (if t < enemy.slowUntil then dt * enemy.slowFactor else dt) * haste
 			stepEnemy(enemy, list, grabbedPositions, target, dist, canAttack, sectorAngle, enemyDt, t)
+			enforceBarrierExclusion(enemy, activeBarriers, t)
 		end
 	end
 	for i = #enemies, 1, -1 do

@@ -17,7 +17,7 @@ local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 local HubIsolation = {}
 
 local localPlayer = Players.LocalPlayer
-local world: Instance = nil :: any
+local world: Instance? = nil
 local connections: { [Player]: { RBXScriptConnection } } = {}
 
 local function isHubMode(): boolean
@@ -27,7 +27,8 @@ end
 local function applyDescendantHidden(inst: Instance, hidden: boolean)
 	if inst:IsA("BasePart") then
 		inst.LocalTransparencyModifier = if hidden then 1 else 0
-	elseif inst:IsA("Decal") or inst:IsA("Texture") then
+	elseif inst:IsA("Decal") then
+		-- Matches both Decal and Texture (Texture inherits from Decal).
 		-- Preserve original transparency via attribute on first hide.
 		if hidden then
 			if inst:GetAttribute(Attr.HubIsolation.OrigTrans) == nil then
@@ -113,8 +114,9 @@ local function watchPlayer(player: Player)
 end
 
 function HubIsolation.start()
-	world = workspace:WaitForChild("World")
-	world:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refreshAll)
+	local worldNode = workspace:WaitForChild("World")
+	world = worldNode
+	worldNode:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refreshAll)
 
 	Players.PlayerAdded:Connect(watchPlayer)
 	Players.PlayerRemoving:Connect(function(player: Player)

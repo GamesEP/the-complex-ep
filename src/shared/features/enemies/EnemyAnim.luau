@@ -74,16 +74,14 @@ function EnemyAnim.blend(a: LimbPose, b: LimbPose, alpha: number): LimbPose
 	}
 end
 
--- Locomotion pose: adapts stride and stance per enemy kind & weapon (`melee`, `ranged`,
--- `exploder`, `grabber`), transitioning smoothly to mechanical idle breathing when stationary.
--- Head, leftArm, and rightArm inherit `torso` hierarchically in `EnemyAnimator`, so `head` only
--- carries neck rotation (no duplicate torso translation).
-function EnemyAnim.walkPose(phase: number, speedFactor: number, weapon: string?, kind: string?): LimbPose
-	local s = clamp01(speedFactor)
-	local stride = math.sin(phase)
-	local bounce = math.abs(math.cos(phase))
-	local idleBreath = math.sin(phase * 0.45) * 0.04 * (1 - s)
-
+local function specialKindWalkPose(
+	kind: string,
+	phase: number,
+	s: number,
+	stride: number,
+	bounce: number,
+	idleBreath: number
+): LimbPose?
 	if kind == "exploder" then
 		-- Frantic, hunched high-tempo sprint carrying strapped C4/TNT.
 		local fast = math.sin(phase * 1.45)
@@ -145,6 +143,25 @@ function EnemyAnim.walkPose(phase: number, speedFactor: number, weapon: string?,
 			leftArm = CFrame.Angles(0.12 - fast * 0.32 * s, 0.2, -0.26),
 			rightArm = CFrame.Angles(0.12 + fast * 0.32 * s, -0.2, 0.26),
 		}
+	end
+	return nil
+end
+
+-- Locomotion pose: adapts stride and stance per enemy kind & weapon (`melee`, `ranged`,
+-- `exploder`, `grabber`), transitioning smoothly to mechanical idle breathing when stationary.
+-- Head, leftArm, and rightArm inherit `torso` hierarchically in `EnemyAnimator`, so `head` only
+-- carries neck rotation (no duplicate torso translation).
+function EnemyAnim.walkPose(phase: number, speedFactor: number, weapon: string?, kind: string?): LimbPose
+	local s = clamp01(speedFactor)
+	local stride = math.sin(phase)
+	local bounce = math.abs(math.cos(phase))
+	local idleBreath = math.sin(phase * 0.45) * 0.04 * (1 - s)
+
+	if kind then
+		local special = specialKindWalkPose(kind, phase, s, stride, bounce, idleBreath)
+		if special then
+			return special
+		end
 	end
 
 	local legAmp = 0.62 * s
@@ -833,12 +850,15 @@ end
 -- Self test
 --=============================================================================
 
-function EnemyAnim.selfTest()
+local function testLocomotionAndMeleePoses()
 	-- Walk cycle drives opposite legs cleanly and differs from idle.
 	local walkA = EnemyAnim.walkPose(math.pi * 0.5, 1, "sword")
 	local walkB = EnemyAnim.walkPose(math.pi * 1.5, 1, "sword")
 	assert(walkA.leftLeg ~= walkA.rightLeg, "walk stride separates left and right legs")
 	assert(walkA.leftLeg ~= walkB.leftLeg, "walk cycle oscillates across phase")
+	for _, name in ipairs(GROUPS) do
+		assert((walkA :: any)[name] ~= nil, `walk pose must include {name}`)
+	end
 
 	-- Every weapon variant produces a distinct attack windup and follow-through.
 	local wSword = EnemyAnim.windupPose(1, "sword")
@@ -867,7 +887,9 @@ function EnemyAnim.selfTest()
 	assert(root1.Position.Y < root0.Position.Y - 1, "death collapse drops body toward floor")
 	assert(root1.Position.Z > root0.Position.Z + 1, "death collapse knocks body backward")
 	assert(limbs1.rightArm ~= CFrame.identity and fade0 == 0 and fade1 == 1, "death splays limbs and fades out")
+end
 
+local function testSpecialEnemyPoses()
 	-- Dual-blade tornado spin rotates the whole body cleanly via `root` rather than spinning
 	-- each limb independently around its own shoulder/hip pivot.
 	local spA = EnemyAnim.spinPose(0)
@@ -931,6 +953,9 @@ function EnemyAnim.selfTest()
 	local stA = EnemyAnim.stunPose(0)
 	local stB = EnemyAnim.stunPose(0.25)
 	assert(stA.head ~= stB.head and stA.torso.Position.Y < -0.1, "stun pose hunches and sways dazedly")
+end
+
+local function testBossAndRegistryPoses()
 	assert(EnemyAnim.bossConeWindupPose(1, 0).rightArm ~= CFrame.identity, "boss cone windup hoists maul")
 	assert(EnemyAnim.bossLeapWindupPose(1, 0).torso.Position.Y < -0.5, "boss leap windup crouches low")
 	assert(
@@ -959,10 +984,6 @@ function EnemyAnim.selfTest()
 		"hitstun reels enemy backward and alternates twist per hit"
 	)
 
-	for _, name in ipairs(GROUPS) do
-		assert((walkA :: any)[name] ~= nil, `walk pose must include {name}`)
-	end
-
 	-- Every registered attack pose key evaluates cleanly and returns all required limb groups.
 	for poseKey in pairs(ATTACK_POSE_EVALUATORS) do
 		assert(EnemyAnim.isValidAttackPose(poseKey), `pose key "{poseKey}" must report valid`)
@@ -970,6 +991,12 @@ function EnemyAnim.selfTest()
 		assert(evaluated ~= nil and (evaluated :: any).torso ~= nil, `attack pose "{poseKey}" must return a LimbPose`)
 	end
 	assert(not EnemyAnim.isValidAttackPose("nonexistentPose"), "unknown pose key rejected")
+end
+
+function EnemyAnim.selfTest()
+	testLocomotionAndMeleePoses()
+	testSpecialEnemyPoses()
+	testBossAndRegistryPoses()
 end
 
 return EnemyAnim

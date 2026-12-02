@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Single-floor 5-room Run controller (plans/gdd/loop.md, plans/roadmap.md VS-11..VS-12, VS-22).
 
@@ -239,15 +240,16 @@ local function beginCurrentRoom(myGen: number)
 		if runGeneration ~= myGen or flow.status ~= "fighting" then
 			return
 		end
-		flow = RunFlow.onRoomCleared(flow, now())
+		local nextFlow = RunFlow.onRoomCleared(flow, now())
+		flow = nextFlow
 		syncWorldAttributes()
 
-		if flow.status == "victory" then
+		if nextFlow.status == "victory" then
 			if upgradeService then
 				upgradeService.autoResolveAll()
 			end
 			Remotes.CombatSfx:FireAllClients("bossOhVictory", Vector3.new(0, 4, 0))
-		elseif flow.status == "transition" then
+		elseif nextFlow.status == "transition" then
 			-- Zero-pause 1-of-3 upgrade offer on every room clear + unlock North Blast Door!
 			if upgradeService then
 				upgradeService.offerRoomClearAll()
@@ -533,21 +535,22 @@ function RunDirector.debugClearRoom(): (boolean, string?)
 	end
 
 	if flow.status == "fighting" then
-		flow = RunFlow.onRoomCleared(flow, now())
+		local nextFlow = RunFlow.onRoomCleared(flow, now())
+		flow = nextFlow
 		syncWorldAttributes()
-		if flow.status == "victory" then
+		if nextFlow.status == "victory" then
 			if upgradeService then
 				upgradeService.autoResolveAll()
 			end
 			Remotes.CombatSfx:FireAllClients("bossOhVictory", Vector3.new(0, 4, 0))
 			return true, "Final room cleared (Victory)"
-		elseif flow.status == "transition" then
+		elseif nextFlow.status == "transition" then
 			if upgradeService then
 				upgradeService.offerRoomClearAll()
 			end
 			setBlastDoorOpen(true, false)
 			Remotes.CombatSfx:FireAllClients("doorOpen", Vector3.new(0, 6, -65))
-			return true, `Room {flow.room} cleared (Door open)`
+			return true, `Room {nextFlow.room} cleared (Door open)`
 		end
 	elseif flow.status == "transition" then
 		setBlastDoorOpen(true, false)

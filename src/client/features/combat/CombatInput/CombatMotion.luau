@@ -319,6 +319,49 @@ local function redirectLunge(
 	end
 end
 
+-- Stops a tracked lunge on arrival or wall contact, turns toward the target if it is still in
+-- workspace, and invokes `onComplete`.
+local function finishLunge(root: BasePart, targetBody: BasePart?, finalDir: Vector3, onComplete: (Vector3) -> ())
+	clearLunge(true)
+	local finalAim = finalDir
+	if targetBody and targetBody:IsDescendantOf(workspace) then
+		finalAim = Melee.flat(targetBody.Position - root.Position) or finalDir
+	end
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + finalAim)
+	onComplete(finalAim)
+end
+
+-- Updates a tracked lunge's aim toward `targetBody` for one frame and reports whether the lunge
+-- has entered the target's sweet-spot (including one frame of brake lookahead).
+local function trackLungeTarget(
+	root: BasePart,
+	targetBody: BasePart?,
+	targetRadius: number,
+	stopDist: number,
+	speed: number,
+	dt: number,
+	currentAim: Vector3,
+	move: Context.ActiveMove
+): (Vector3, boolean)
+	-- IsDescendantOf(workspace) rather than .Parent: server Destroy() leaves client child
+	-- pointers intact (see docs/roblox-gotchas.md).
+	if not targetBody or not targetBody:IsDescendantOf(workspace) then
+		return currentAim, false
+	end
+	local toTarget = Vector3.new(targetBody.Position.X - root.Position.X, 0, targetBody.Position.Z - root.Position.Z)
+	local dist = toTarget.Magnitude
+	local nextAim = if dist > 1e-3 then toTarget / dist else currentAim
+	local sweetSpot = targetRadius + stopDist
+	local lookahead = speed * math.min(dt, LUNGE_LOOKAHEAD_MAX_DT) * LUNGE_LOOKAHEAD_FRACTION
+	if dist <= sweetSpot + lookahead then
+		return nextAim, true
+	end
+	move.velocity.LineDirection = nextAim
+	move.direction = nextAim
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + nextAim)
+	return nextAim, false
+end
+
 -- Tracks a horizontal `LinearVelocity` impulse toward `targetBody` (or along `aim` if untargeted)
 -- on `RenderStepped`, braking and zeroing horizontal velocity the exact frame the player enters
 -- sweet-spot range (`targetRadius + stopDist`) so attacks & skills never overshoot past the target.
@@ -359,22 +402,11 @@ function CombatMotion.startTrackedLunge(spec: LungeSpec): boolean
 		onComplete(aim)
 		return false
 	end
-	local velocity = move.velocity
 
 	local startPos = root.Position
 	local startedAt = os.clock()
 	local maxDuration = (lungeDist / speed) + LUNGE_DURATION_SLACK
 	local currentAim = aim
-
-	local function finish(finalDir: Vector3)
-		clearLunge(true)
-		local finalAim = finalDir
-		if targetBody and targetBody:IsDescendantOf(workspace) then
-			finalAim = Melee.flat(targetBody.Position - root.Position) or finalDir
-		end
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + finalAim)
-		onComplete(finalAim)
-	end
 
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function(dt: number)
@@ -400,36 +432,18 @@ function CombatMotion.startTrackedLunge(spec: LungeSpec): boolean
 
 		local elapsed = os.clock() - startedAt
 		local traveled = Melee.distance(startPos, root.Position)
-		local reachedSweetSpot = false
-
-		-- IsDescendantOf(workspace) rather than .Parent: server Destroy() leaves client child
-		-- pointers intact (see docs/roblox-gotchas.md).
-		if targetBody and targetBody:IsDescendantOf(workspace) then
-			local toTarget =
-				Vector3.new(targetBody.Position.X - root.Position.X, 0, targetBody.Position.Z - root.Position.Z)
-			local dist = toTarget.Magnitude
-			if dist > 1e-3 then
-				currentAim = toTarget / dist
-			end
-			local sweetSpot = targetRadius + stopDist
-			local lookahead = speed * math.min(dt, LUNGE_LOOKAHEAD_MAX_DT) * LUNGE_LOOKAHEAD_FRACTION
-			if dist <= sweetSpot + lookahead then
-				reachedSweetSpot = true
-			else
-				velocity.LineDirection = currentAim
-				move.direction = currentAim
-				root.CFrame = CFrame.lookAt(root.Position, root.Position + currentAim)
-			end
-		end
+		local reachedSweetSpot: boolean
+		currentAim, reachedSweetSpot =
+			trackLungeTarget(root, targetBody, targetRadius, stopDist, speed, dt, currentAim, move)
 
 		if reachedSweetSpot or traveled >= lungeDist or elapsed >= maxDuration then
-			finish(currentAim)
+			finishLunge(root, targetBody, currentAim, onComplete)
 		end
 	end)
 
 	move.conn = conn
 	move.onWall = function()
-		finish(currentAim)
+		finishLunge(root, targetBody, currentAim, onComplete)
 	end
 	ctx.activeLunge = move
 	return true

@@ -455,7 +455,7 @@ end
 -- Self test
 --=============================================================================
 
-function Tactics.selfTest()
+local function testTokensAndPositioning()
 	-- Attack tokens: cap at maxAttackers per target, prioritize active windup, skip recover.
 	local tokens = Tactics.assignMeleeTokens({
 		{ id = "a", targetKey = "p1", distance = 5, phase = "recover" },
@@ -503,7 +503,9 @@ function Tactics.selfTest()
 	assert(math.abs(frontCurve.X) > 0.25, "grabber angles toward flank when in front of player")
 	local backDirect = Tactics.grabberApproach(Vector3.new(0, 0, 15), Vector3.zero, Vector3.new(0, 0, -1), 1, 0.45)
 	assert(math.abs(backDirect.X) < 0.01 and backDirect.Z < -0.99, "grabber goes straight in from behind")
+end
 
+local function testSectorsAndSpecialApproaches()
 	-- Sector dispersion spreads even identically positioned enemies across 360 degrees.
 	local clumped: { SectorEntry } = {}
 	for i = 1, 4 do
@@ -558,6 +560,11 @@ function Tactics.selfTest()
 		Tactics.isGrabSafeZone(Vector3.new(25, 0, 0), 11, { Vector3.new(0, 0, 0) }, 2),
 		"zone well clear of grabbed player is safe"
 	)
+end
+
+function Tactics.selfTest()
+	testTokensAndPositioning()
+	testSectorsAndSpecialApproaches()
 end
 
 return Tactics

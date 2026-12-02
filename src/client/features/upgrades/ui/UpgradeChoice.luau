@@ -44,16 +44,13 @@ local function isRunActive(world: Instance?): boolean
 	return rs == "fighting" or rs == "transition"
 end
 
-local function readOwnedSlots(player: Player): ({ string }, { number })
+local function readOwnedSlots(player: Player): { string }
 	local slots: { string } = {}
-	local levels: { number } = {}
 	for i = 1, Config.ABILITY_SLOTS do
 		local id = player:GetAttribute(Attr.abilitySlot(i))
-		local lv = player:GetAttribute(Attr.abilityLevel(i))
 		slots[i] = if type(id) == "string" then id else ""
-		levels[i] = if type(lv) == "number" then math.floor(lv) else 0
 	end
-	return slots, levels
+	return slots
 end
 
 local function needsSlotReplacement(player: Player, card: UpgradeStore.CardData): boolean
@@ -175,6 +172,157 @@ local function UpgradeTicket(props)
 	})
 end
 
+local function buildReplaceCards(
+	offer: UpgradeStore.OfferData,
+	replacingIndex: number,
+	ownedSlots: { string },
+	slotLevels: { any },
+	cardWidth: number,
+	compact: boolean,
+	touch: boolean,
+	cards: { [string]: any }
+): (string, Color3)
+	local chosen = offer.cards[replacingIndex]
+	local chosenAbility = if chosen and chosen.abilityId then Config.ABILITIES[chosen.abilityId] else nil
+	local chosenName = if chosenAbility then chosenAbility.name elseif chosen then chosen.title else "Habilidad"
+	for s = 1, Config.ABILITY_SLOTS do
+		local abilityId = ownedSlots[s]
+		local ability = Config.ABILITIES[abilityId]
+		local rawLv = slotLevels[s]
+		local lv = if type(rawLv) == "number" and rawLv > 0 then math.floor(rawLv) else 1
+		cards[`Slot_{s}`] = React.createElement(UpgradeTicket, {
+			name = `ReplaceSlot{s}`,
+			order = s,
+			width = cardWidth,
+			compact = compact,
+			touch = touch,
+			accent = if ability and ability.color then ability.color else ui.STRIKE,
+			category = `RANURA {s}  ·  NV.{lv}`,
+			keycap = CARD_KEYS[s] or tostring(s),
+			title = if ability then ability.name else abilityId,
+			effect = "Reemplazar esta habilidad",
+			onActivate = function()
+				triggerCard(s)
+			end,
+		})
+	end
+	return `3/3 LLENAS — REEMPLAZAR PARA {string.upper(chosenName)}`, ui.STRIKE
+end
+
+local function buildOfferCards(
+	offer: UpgradeStore.OfferData,
+	ownedSlots: { string },
+	cardWidth: number,
+	compact: boolean,
+	touch: boolean,
+	cards: { [string]: any }
+): (string, Color3)
+	for idx, card in ipairs(offer.cards) do
+		local willReplace = UpgradeStore.needsSlotReplacement(card, ownedSlots)
+		local accent = if typeof(card.color) == "Color3" then card.color else ui.HAZARD
+		cards[`Card_{idx}`] = React.createElement(UpgradeTicket, {
+			name = `UpgradeCard{idx}`,
+			order = idx,
+			width = cardWidth,
+			compact = compact,
+			touch = touch,
+			accent = accent,
+			category = UpgradeStore.categoryLabel(card, willReplace),
+			keycap = CARD_KEYS[idx] or tostring(idx),
+			title = card.title,
+			effect = card.effect,
+			onActivate = function()
+				triggerCard(idx)
+			end,
+		})
+	end
+	local title = if offer.isStarter then "ELIGE TU HABILIDAD INICIAL" else "MEJORA DE SALA — ELIGE 1"
+	local accent = if offer.isStarter then ui.KINETIC else ui.HAZARD
+	return title, accent
+end
+
+local function UpgradeHeaderRow(props)
+	return React.createElement("Frame", {
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(0, 22),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+	}, {
+		RowLayout = React.createElement("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		TitlePill = React.createElement("Frame", {
+			LayoutOrder = 1,
+			Size = UDim2.fromOffset(0, 20),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = ui.INK,
+			BackgroundTransparency = 0.12,
+			BorderSizePixel = 0,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+			Stroke = React.createElement(ui.Outline, { color = props.accent, thickness = 1 }),
+			Pad = React.createElement("UIPadding", {
+				PaddingLeft = UDim.new(0, 8),
+				PaddingRight = UDim.new(0, 8),
+			}),
+			Text = React.createElement("TextLabel", {
+				Size = UDim2.fromOffset(0, 20),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				Font = ui.MONO_FONT,
+				TextSize = if props.compact then 10 else 11,
+				TextColor3 = props.accent,
+				Text = if not props.touch then `{props.title}  [Q / E / F]` else props.title,
+			}),
+		}),
+		QueueChip = if props.pending > 0
+			then React.createElement("Frame", {
+				LayoutOrder = 2,
+				Size = UDim2.fromOffset(0, 20),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = ui.HAZARD,
+				BorderSizePixel = 0,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+				Pad = React.createElement("UIPadding", {
+					PaddingLeft = UDim.new(0, 6),
+					PaddingRight = UDim.new(0, 6),
+				}),
+				Text = React.createElement("TextLabel", {
+					Size = UDim2.fromOffset(0, 20),
+					AutomaticSize = Enum.AutomaticSize.X,
+					BackgroundTransparency = 1,
+					Font = ui.DISPLAY_FONT,
+					TextSize = 11,
+					TextColor3 = ui.INK,
+					Text = `+{props.pending}`,
+				}),
+			})
+			else nil,
+		CancelReplace = if props.replacing
+			then React.createElement("TextButton", {
+				LayoutOrder = 3,
+				Size = UDim2.fromOffset(64, 20),
+				BackgroundColor3 = ui.STEEL,
+				BorderSizePixel = 0,
+				Font = ui.MONO_FONT,
+				TextSize = 10,
+				TextColor3 = ui.TEXT,
+				Text = "VOLVER",
+				[React.Event.Activated] = function()
+					UpgradeStore.cancelReplace()
+				end,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+				Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
+			})
+			else nil,
+	})
+end
+
 local function UpgradeChoice(props)
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
@@ -210,63 +358,26 @@ local function UpgradeChoice(props)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
-
 	local ownedSlots = {
 		if type(slot1) == "string" then slot1 else "",
 		if type(slot2) == "string" then slot2 else "",
 		if type(slot3) == "string" then slot3 else "",
 	}
-	local headerTitle: string
-	local headerAccent = ui.HAZARD
+
+	local headerTitle, headerAccent
 	if replacingIndex then
-		local chosen = offer.cards[replacingIndex]
-		local chosenAbility = if chosen and chosen.abilityId then Config.ABILITIES[chosen.abilityId] else nil
-		local chosenName = if chosenAbility then chosenAbility.name elseif chosen then chosen.title else "Habilidad"
-		headerTitle = `3/3 LLENAS — REEMPLAZAR PARA {string.upper(chosenName)}`
-		headerAccent = ui.STRIKE
-		local slotLevels = { level1, level2, level3 }
-		for s = 1, Config.ABILITY_SLOTS do
-			local abilityId = ownedSlots[s]
-			local ability = Config.ABILITIES[abilityId]
-			local lv = if type(slotLevels[s]) == "number" and slotLevels[s] > 0 then math.floor(slotLevels[s]) else 1
-			cards[`Slot_{s}`] = React.createElement(UpgradeTicket, {
-				name = `ReplaceSlot{s}`,
-				order = s,
-				width = cardWidth,
-				compact = metrics.compact,
-				touch = metrics.touch,
-				accent = if ability and ability.color then ability.color else ui.STRIKE,
-				category = `RANURA {s}  ·  NV.{lv}`,
-				keycap = CARD_KEYS[s] or tostring(s),
-				title = if ability then ability.name else abilityId,
-				effect = "Reemplazar esta habilidad",
-				onActivate = function()
-					triggerCard(s)
-				end,
-			})
-		end
+		headerTitle, headerAccent = buildReplaceCards(
+			offer,
+			replacingIndex,
+			ownedSlots,
+			{ level1, level2, level3 },
+			cardWidth,
+			metrics.compact,
+			metrics.touch,
+			cards
+		)
 	else
-		headerTitle = if offer.isStarter then "ELIGE TU HABILIDAD INICIAL" else "MEJORA DE SALA — ELIGE 1"
-		headerAccent = if offer.isStarter then ui.KINETIC else ui.HAZARD
-		for idx, card in ipairs(offer.cards) do
-			local willReplace = UpgradeStore.needsSlotReplacement(card, ownedSlots)
-			local accent = if typeof(card.color) == "Color3" then card.color else ui.HAZARD
-			cards[`Card_{idx}`] = React.createElement(UpgradeTicket, {
-				name = `UpgradeCard{idx}`,
-				order = idx,
-				width = cardWidth,
-				compact = metrics.compact,
-				touch = metrics.touch,
-				accent = accent,
-				category = UpgradeStore.categoryLabel(card, willReplace),
-				keycap = CARD_KEYS[idx] or tostring(idx),
-				title = card.title,
-				effect = card.effect,
-				onActivate = function()
-					triggerCard(idx)
-				end,
-			})
-		end
+		headerTitle, headerAccent = buildOfferCards(offer, ownedSlots, cardWidth, metrics.compact, metrics.touch, cards)
 	end
 
 	return React.createElement(Scaled.Frame, nil, {
@@ -284,84 +395,13 @@ local function UpgradeChoice(props)
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			HeaderRow = React.createElement("Frame", {
-				LayoutOrder = 1,
-				Size = UDim2.fromOffset(0, 22),
-				AutomaticSize = Enum.AutomaticSize.X,
-				BackgroundTransparency = 1,
-			}, {
-				RowLayout = React.createElement("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 6),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				TitlePill = React.createElement("Frame", {
-					LayoutOrder = 1,
-					Size = UDim2.fromOffset(0, 20),
-					AutomaticSize = Enum.AutomaticSize.X,
-					BackgroundColor3 = ui.INK,
-					BackgroundTransparency = 0.12,
-					BorderSizePixel = 0,
-				}, {
-					Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-					Stroke = React.createElement(ui.Outline, { color = headerAccent, thickness = 1 }),
-					Pad = React.createElement("UIPadding", {
-						PaddingLeft = UDim.new(0, 8),
-						PaddingRight = UDim.new(0, 8),
-					}),
-					Text = React.createElement("TextLabel", {
-						Size = UDim2.fromOffset(0, 20),
-						AutomaticSize = Enum.AutomaticSize.X,
-						BackgroundTransparency = 1,
-						Font = ui.MONO_FONT,
-						TextSize = if metrics.compact then 10 else 11,
-						TextColor3 = headerAccent,
-						Text = if not metrics.touch then `{headerTitle}  [Q / E / F]` else headerTitle,
-					}),
-				}),
-				QueueChip = if pending > 0
-					then React.createElement("Frame", {
-						LayoutOrder = 2,
-						Size = UDim2.fromOffset(0, 20),
-						AutomaticSize = Enum.AutomaticSize.X,
-						BackgroundColor3 = ui.HAZARD,
-						BorderSizePixel = 0,
-					}, {
-						Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-						Pad = React.createElement("UIPadding", {
-							PaddingLeft = UDim.new(0, 6),
-							PaddingRight = UDim.new(0, 6),
-						}),
-						Text = React.createElement("TextLabel", {
-							Size = UDim2.fromOffset(0, 20),
-							AutomaticSize = Enum.AutomaticSize.X,
-							BackgroundTransparency = 1,
-							Font = ui.DISPLAY_FONT,
-							TextSize = 11,
-							TextColor3 = ui.INK,
-							Text = `+{pending}`,
-						}),
-					})
-					else nil,
-				CancelReplace = if replacingIndex
-					then React.createElement("TextButton", {
-						LayoutOrder = 3,
-						Size = UDim2.fromOffset(64, 20),
-						BackgroundColor3 = ui.STEEL,
-						BorderSizePixel = 0,
-						Font = ui.MONO_FONT,
-						TextSize = 10,
-						TextColor3 = ui.TEXT,
-						Text = "VOLVER",
-						[React.Event.Activated] = function()
-							UpgradeStore.cancelReplace()
-						end,
-					}, {
-						Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-						Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
-					})
-					else nil,
+			HeaderRow = React.createElement(UpgradeHeaderRow, {
+				title = headerTitle,
+				accent = headerAccent,
+				compact = metrics.compact,
+				touch = metrics.touch,
+				pending = pending,
+				replacing = replacingIndex ~= nil,
 			}),
 			CardsRow = React.createElement("Frame", {
 				LayoutOrder = 2,

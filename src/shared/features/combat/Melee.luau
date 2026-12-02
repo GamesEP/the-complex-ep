@@ -306,7 +306,7 @@ end
 -- Self test
 --=============================================================================
 
-function Melee.selfTest()
+local function testComboAndGeometry()
 	-- The combo.
 	assert(Melee.nextStep(0, -math.huge, 10, 3, 0.6) == 1, "a first press is hit 1")
 	assert(Melee.nextStep(1, 10, 10.3, 3, 0.6) == 2, "a press inside the window continues")
@@ -349,6 +349,11 @@ function Melee.selfTest()
 	)
 
 	assert(Melee.flat(Vector3.new(0, -3, 0)) == nil, "a vertical direction has no flat part")
+end
+
+local function testTargetPicking()
+	local origin = Vector3.new(0, 0, 0)
+	local north = Vector3.new(0, 0, -1)
 
 	-- Forward target picking: aligned ahead beats closer off-angle, never snaps behind or sideways.
 	local offAngle = Vector3.new(math.sin(math.rad(55)), 0, -math.cos(math.rad(55))) * 6
@@ -430,6 +435,11 @@ function Melee.selfTest()
 		range = 15,
 		cone = 120,
 	}) == nil, "vertical facing picks nothing")
+end
+
+local function testStickyLockAndCharge()
+	local origin = Vector3.new(0, 0, 0)
+	local north = Vector3.new(0, 0, -1)
 
 	-- Sticky combo targeting: keeps preferred enemy while still heading toward it, even if a
 	-- closer/more-centered enemy appears; releases when steering away or out of range.
@@ -493,6 +503,11 @@ function Melee.selfTest()
 	assert(not Melee.isChargeReady(10, 12.5, 3, 0.15), "2.5 s is not ready for a 3 s charge")
 	assert(Melee.isChargeReady(10, 12.86, 3, 0.15), "within slack of 3 s is accepted")
 	assert(Melee.isChargeReady(10, 13.0, 3, 0), "exact 3 s is ready")
+end
+
+local function testSoftLockPersistence()
+	local origin = Vector3.new(0, 0, 0)
+	local north = Vector3.new(0, 0, -1)
 
 	-- Soft-lock persistence: neutral input keeps lock even if target shifts sideways/behind;
 	-- steering in general direction keeps lock; steering elsewhere or leaving range breaks lock.
@@ -571,6 +586,11 @@ function Melee.selfTest()
 		hasMoveInput = false,
 	})
 	assert(neutralKept ~= nil and neutralKept.index == 2, "neutral input keeps locked target regardless of look angle")
+end
+
+local function testCadenceAndHitboxes()
+	local origin = Vector3.new(0, 0, 0)
+	local north = Vector3.new(0, 0, -1)
 
 	-- Finisher attack interval uses longer cadence only after the final combo hit.
 	assert(Melee.attackInterval(1, 3, 0.36, 0.50) == 0.36, "light step uses base interval")
@@ -598,6 +618,14 @@ function Melee.selfTest()
 		),
 		"corridor hitbox includes target radius"
 	)
+end
+
+function Melee.selfTest()
+	testComboAndGeometry()
+	testTargetPicking()
+	testStickyLockAndCharge()
+	testSoftLockPersistence()
+	testCadenceAndHitboxes()
 end
 
 return Melee

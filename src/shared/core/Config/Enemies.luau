@@ -74,7 +74,7 @@ export type EnemyKind = {
 -- the melee line takes a combo or so and grows with its weapon (24 sword up to 42 mace), and the
 -- grabber is the wall of the wave at 90 — it holds a teammate hostage, so killing it has to be
 -- a decision the group commits to, not a stray swing. Variants override `health` per weapon.
-Config.ENEMY_KINDS = {
+local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Telegraphs every swing with a windup, so a dash during it always works. Spawns across
 	-- four rigged `.rbxmx` weapon variants, each adding its signature attack ahead of `meleeStrike`.
 	melee = {
@@ -129,7 +129,7 @@ Config.ENEMY_KINDS = {
 				health = 18,
 				weight = 4,
 				attacks = { { ref = "beam", priority = 2 } },
-			},
+			} :: EnemyVariant,
 			{
 				model = "EnemyRangedShotgun",
 				weapon = "shotgun",
@@ -149,7 +149,7 @@ Config.ENEMY_KINDS = {
 						},
 					},
 				},
-			},
+			} :: EnemyVariant,
 			{
 				model = "EnemyRangedCarbine",
 				weapon = "plasma",
@@ -177,7 +177,7 @@ Config.ENEMY_KINDS = {
 						},
 					},
 				},
-			},
+			} :: EnemyVariant,
 			{
 				model = "EnemyRangedMinigun",
 				weapon = "minigun",
@@ -197,7 +197,7 @@ Config.ENEMY_KINDS = {
 						},
 					},
 				},
-			},
+			} :: EnemyVariant,
 		},
 		health = 18,
 		speed = 10.5,
@@ -406,7 +406,8 @@ Config.ENEMY_KINDS = {
 			},
 		},
 	},
-} :: { [string]: EnemyKind }
+}
+Config.ENEMY_KINDS = ENEMY_KINDS
 
 -- Grabber escape & damage tuning (plans/gdd/content.md).
 Config.GRAB_ESCAPE_PRESSES = 10

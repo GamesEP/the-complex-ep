@@ -741,7 +741,7 @@ local function hasJoint(pose: Pose, joint: string): boolean
 	return (pose.joints[joint] :: CFrame?) ~= nil
 end
 
-function CombatAnim.selfTest()
+local function testPriorityAndRecovery()
 	-- Spec keys & priority ordering: spin > dash > attack > land.
 	assert(CombatAnim.specKey("attack", 1) == "attack", "step 1 uses light attack spec")
 	assert(CombatAnim.specKey("attack", 3) == "attackHeavy", "step 3 uses heavy attack spec")
@@ -778,7 +778,9 @@ function CombatAnim.selfTest()
 		not CombatAnim.inRecovery("attack", 1, Config.ANIMATIONS.attack.duration + 0.01),
 		"finished attack is no longer in recovery"
 	)
+end
 
+local function testCoreActionPoses()
 	-- Combo steps 1 and 2 swing in opposite directions; step 3 uses an overhead cleave.
 	local a1 = CombatAnim.evaluate("attack", 1, 0.22)
 	local a2 = CombatAnim.evaluate("attack", 2, 0.22)
@@ -808,7 +810,9 @@ function CombatAnim.selfTest()
 	assert(rise.joints.RightHip ~= fall.joints.RightHip, "rising and falling jump poses differ")
 	local land = CombatAnim.evaluate("land", nil, Config.ANIMATIONS.land.duration * 0.5)
 	assert(land.active and land.joints.Root.Position.Y < -0.1, "landing squashes root downward")
+end
 
+local function testDefenseHeavyAndSpecs()
 	-- Block, Parry, Stagger, and Heavy Charge/Attack poses.
 	local blk = CombatAnim.blockPose()
 	assert(
@@ -883,6 +887,12 @@ function CombatAnim.selfTest()
 		local pose = CombatAnim.evaluate(key, nil, Config.ANIMATIONS[key].duration * 0.4)
 		assert(pose.active and hasJoint(pose, "RightShoulder"), `{key} animates distinct upper-body pose`)
 	end
+end
+
+function CombatAnim.selfTest()
+	testPriorityAndRecovery()
+	testCoreActionPoses()
+	testDefenseHeavyAndSpecs()
 end
 
 return CombatAnim

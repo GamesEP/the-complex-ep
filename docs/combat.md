@@ -110,7 +110,7 @@ disappearing on them.
 ## Enemies
 
 Each kind has a player-facing name in `Config.ENEMY_KINDS[kind].displayName`; the table key is the
-internal id used by `Brain`, `Tactics`, `Config.WAVES` and the asset names, and is deliberately not
+internal id used by `Brain`, `Tactics`, `Config.FLOORS` and the asset names, and is deliberately not
 renamed. Read the name from Config anywhere it reaches a screen — never write it into UI code.
 
 | Internal id | Name | Role |
@@ -206,8 +206,8 @@ is `Grabbed`, `EnemyService`'s `targets()` skips them so every other enemy (and 
 projectiles/explosions) ignores the trapped player: in co-op they keep chasing free teammates, and
 when no free target exists (solo or full-party grab) they keep prowling the room via
 `Brain.wanderDirection` while steering outside `Config.ENEMY_GRAB_AVOID_RADIUS` instead of
-freezing, and any active enemy windup resets cleanly. Grabbers enter `Config.WAVES` starting on
-wave 4 of 5.
+freezing, and any active enemy windup resets cleanly. Grabbers appear in room wave tables under
+`Config.FLOORS`.
 
 **Grabber rush (embestida).** When the target is beyond grab reach (`grab.maxRange`) and inside
 `rush`'s `minRange..maxRange` off cooldown, `Brain` puts the grabber into
@@ -549,7 +549,7 @@ light, and inert parts with:
   floor and whoever stands in it. Every hit flashes, so at most `Config.VFX_MAX_LIVE_FLASHES` (8) are
   alive at once; past that a new flash re-arms the nearest live one (measured: 30 requested at once,
   8 lights, 0 left 1.2 s later).
-- **Part and line helpers** (`ghost`, `smoothPart`, `spawnTweenedPart`, `makeVfxPart`, `flatUnit`,
+- **Part and line helpers** (`smoothPart`, `spawnTweenedPart`, `makeVfxPart`, `flatUnit`,
   `positionSegment`, `destroyPartList`) — anchored, collision-free, query-free neon/smooth parts
   and segment stretch helpers shared by both features.
 

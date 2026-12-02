@@ -24,15 +24,33 @@ local PLAYER_ATTRS = {
 	Attr.Player.DebugDamageMult,
 }
 
-local function CheatsTab(props: { player: Player })
-	local attrs = hooks.useAttributes(props.player, PLAYER_ATTRS)
-	local god = attrs.DebugGodMode == true
-	local noCd = attrs.DebugNoCooldowns == true
-	local dmgMult = attrs.DebugDamageMult or 1
+local function buildToggleButtons(god: boolean, noCd: boolean): { [string]: any }
+	return {
+		God = React.createElement(DevPrimitives.ChipButton, {
+			text = if god then "God Mode: ON" else "God Mode: OFF",
+			active = god,
+			accent = ui.VITAL,
+			order = 1,
+			onActivated = function()
+				DevPrimitives.send("setGodMode", { enabled = not god })
+			end,
+		}),
+		NoCd = React.createElement(DevPrimitives.ChipButton, {
+			text = if noCd then "No Cooldowns: ON" else "No Cooldowns: OFF",
+			active = noCd,
+			accent = ui.KINETIC,
+			order = 2,
+			onActivated = function()
+				DevPrimitives.send("setNoCooldowns", { enabled = not noCd })
+			end,
+		}),
+	}
+end
 
-	local multButtons: { [string]: any } = {}
+local function buildDamageMultButtons(dmgMult: number): { [string]: any }
+	local buttons: { [string]: any } = {}
 	for i, mult in ipairs(Config.DEBUG_DAMAGE_MULTS) do
-		multButtons[`Mult_{mult}`] = React.createElement(DevPrimitives.ChipButton, {
+		buttons[`Mult_{mult}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = `{mult}x`,
 			active = dmgMult == mult,
 			accent = if mult > 1 then ui.STRIKE else ui.HAZARD,
@@ -42,6 +60,43 @@ local function CheatsTab(props: { player: Player })
 			end,
 		})
 	end
+	return buttons
+end
+
+local function buildHealthButtons(): { [string]: any }
+	return {
+		FullHeal = React.createElement(DevPrimitives.ChipButton, {
+			text = "Curar 100%",
+			accent = ui.VITAL,
+			order = 1,
+			onActivated = function()
+				DevPrimitives.send("adjustHealth", { mode = "full" })
+			end,
+		}),
+		SelfDmg = React.createElement(DevPrimitives.ChipButton, {
+			text = "-25 HP",
+			accent = ui.HEAVY,
+			order = 2,
+			onActivated = function()
+				DevPrimitives.send("adjustHealth", { mode = "damage", amount = 25 })
+			end,
+		}),
+		Set1 = React.createElement(DevPrimitives.ChipButton, {
+			text = "Fijar 1 HP",
+			accent = ui.STRIKE,
+			order = 3,
+			onActivated = function()
+				DevPrimitives.send("adjustHealth", { mode = "set1" })
+			end,
+		}),
+	}
+end
+
+local function CheatsTab(props: { player: Player })
+	local attrs = hooks.useAttributes(props.player, PLAYER_ATTRS)
+	local god = attrs.DebugGodMode == true
+	local noCd = attrs.DebugNoCooldowns == true
+	local dmgMult = attrs.DebugDamageMult or 1
 
 	local hp = math.floor(attrs.Health or 0)
 	local maxHp = math.floor(attrs.MaxHealth or Config.PLAYER_MAX_HEALTH)
@@ -75,60 +130,16 @@ local function CheatsTab(props: { player: Player })
 		}),
 
 		TogglesHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Toggles de Combate", order = 2 }),
-		TogglesRow = React.createElement(DevPrimitives.WrapRow, { order = 3 }, {
-			God = React.createElement(DevPrimitives.ChipButton, {
-				text = if god then "God Mode: ON" else "God Mode: OFF",
-				active = god,
-				accent = ui.VITAL,
-				order = 1,
-				onActivated = function()
-					DevPrimitives.send("setGodMode", { enabled = not god })
-				end,
-			}),
-			NoCd = React.createElement(DevPrimitives.ChipButton, {
-				text = if noCd then "No Cooldowns: ON" else "No Cooldowns: OFF",
-				active = noCd,
-				accent = ui.KINETIC,
-				order = 2,
-				onActivated = function()
-					DevPrimitives.send("setNoCooldowns", { enabled = not noCd })
-				end,
-			}),
-		}),
+		TogglesRow = React.createElement(DevPrimitives.WrapRow, { order = 3 }, buildToggleButtons(god, noCd)),
 
 		DmgHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Multiplicador de Daño", order = 4 }),
-		DmgRow = React.createElement(DevPrimitives.WrapRow, { order = 5 }, multButtons),
+		DmgRow = React.createElement(DevPrimitives.WrapRow, { order = 5 }, buildDamageMultButtons(dmgMult)),
 
 		HpHeader = React.createElement(
 			DevPrimitives.SectionHeader,
 			{ text = "Vida (ignora God Mode al autodañarse)", order = 6 }
 		),
-		HpRow = React.createElement(DevPrimitives.WrapRow, { order = 7 }, {
-			FullHeal = React.createElement(DevPrimitives.ChipButton, {
-				text = "Curar 100%",
-				accent = ui.VITAL,
-				order = 1,
-				onActivated = function()
-					DevPrimitives.send("adjustHealth", { mode = "full" })
-				end,
-			}),
-			SelfDmg = React.createElement(DevPrimitives.ChipButton, {
-				text = "-25 HP",
-				accent = ui.HEAVY,
-				order = 2,
-				onActivated = function()
-					DevPrimitives.send("adjustHealth", { mode = "damage", amount = 25 })
-				end,
-			}),
-			Set1 = React.createElement(DevPrimitives.ChipButton, {
-				text = "Fijar 1 HP",
-				accent = ui.STRIKE,
-				order = 3,
-				onActivated = function()
-					DevPrimitives.send("adjustHealth", { mode = "set1" })
-				end,
-			}),
-		}),
+		HpRow = React.createElement(DevPrimitives.WrapRow, { order = 7 }, buildHealthButtons()),
 	})
 end
 

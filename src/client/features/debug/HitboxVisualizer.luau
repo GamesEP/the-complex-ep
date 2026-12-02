@@ -197,136 +197,194 @@ local function buildStaticGuides(folder: Folder)
 	applyStaticLayerVisibility(DebugStore.hitboxLayers())
 end
 
-local function stepDynamic()
-	if not overlayFolder then
-		return
+local function findNearestEnemyInCone(origin: Vector3, forward: Vector3, range: number, halfConeRad: number): Vector3?
+	local world = workspace:FindFirstChild("World")
+	local enemiesFolder = world and world:FindFirstChild("Enemies")
+	if not enemiesFolder then
+		return nil
 	end
-	local layers = DebugStore.hitboxLayers()
-	local player = Players.LocalPlayer
-	local character = player and player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
 
-	if aimLeftPart and aimRightPart and aimArcPart and lockLinePart then
-		if layers.playerAim and root and root:IsA("BasePart") then
-			local origin = Vector3.new(root.Position.X, 0.6, root.Position.Z)
-			local lookFlat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-			local forward = if lookFlat.Magnitude > 1e-3 then lookFlat.Unit else Vector3.new(0, 0, -1)
-			local range = Config.AIM_ASSIST_RANGE or 18
-			local halfConeRad = math.rad((Config.AIM_ASSIST_CONE or 120) * 0.5)
-
-			local leftDir = (CFrame.Angles(0, halfConeRad, 0):VectorToWorldSpace(forward)).Unit
-			local rightDir = (CFrame.Angles(0, -halfConeRad, 0):VectorToWorldSpace(forward)).Unit
-			positionBeam(aimLeftPart, origin, origin + leftDir * range, 0.22)
-			positionBeam(aimRightPart, origin, origin + rightDir * range, 0.22)
-			positionFlatRing(aimArcPart, Vector3.new(origin.X, 0.15, origin.Z), range, 0.08)
-
-			-- Highlight nearest enemy inside aim-assist cone.
-			local bestPos: Vector3? = nil
-			local bestDist = range
-			local world = workspace:FindFirstChild("World")
-			local enemiesFolder = world and world:FindFirstChild("Enemies")
-			if enemiesFolder then
-				local cosLimit = math.cos(halfConeRad)
-				for _, model in ipairs(enemiesFolder:GetChildren()) do
-					if model:IsA("Model") then
-						local body = model.PrimaryPart or model:FindFirstChild("Body")
-						if body and body:IsA("BasePart") then
-							local toEnemy = Vector3.new(body.Position.X - origin.X, 0, body.Position.Z - origin.Z)
-							local dist = toEnemy.Magnitude
-							if dist > 1e-3 and dist <= bestDist and (toEnemy.Unit):Dot(forward) >= cosLimit then
-								bestDist = dist
-								bestPos = Vector3.new(body.Position.X, 1.2, body.Position.Z)
-							end
-						end
-					end
+	local bestPos: Vector3? = nil
+	local bestDist = range
+	local cosLimit = math.cos(halfConeRad)
+	for _, model in ipairs(enemiesFolder:GetChildren()) do
+		if model:IsA("Model") then
+			local body = model.PrimaryPart or model:FindFirstChild("Body")
+			if body and body:IsA("BasePart") then
+				local toEnemy = Vector3.new(body.Position.X - origin.X, 0, body.Position.Z - origin.Z)
+				local dist = toEnemy.Magnitude
+				if dist > 1e-3 and dist <= bestDist and (toEnemy.Unit):Dot(forward) >= cosLimit then
+					bestDist = dist
+					bestPos = Vector3.new(body.Position.X, 1.2, body.Position.Z)
 				end
 			end
-			if bestPos then
-				positionBeam(lockLinePart, Vector3.new(origin.X, 1.2, origin.Z), bestPos, 0.26)
-			else
-				lockLinePart.CFrame = HIDDEN_CF
-			end
-		else
-			aimLeftPart.CFrame = HIDDEN_CF
-			aimRightPart.CFrame = HIDDEN_CF
-			aimArcPart.CFrame = HIDDEN_CF
-			lockLinePart.CFrame = HIDDEN_CF
 		end
 	end
+	return bestPos
+end
 
+local function updateAimCone(layers: DebugStore.HitboxLayers, root: Instance?)
+	if not (aimLeftPart and aimRightPart and aimArcPart and lockLinePart) then
+		return
+	end
+	if not (layers.playerAim and root and root:IsA("BasePart")) then
+		aimLeftPart.CFrame = HIDDEN_CF
+		aimRightPart.CFrame = HIDDEN_CF
+		aimArcPart.CFrame = HIDDEN_CF
+		lockLinePart.CFrame = HIDDEN_CF
+		return
+	end
+
+	local origin = Vector3.new(root.Position.X, 0.6, root.Position.Z)
+	local lookFlat = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	local forward = if lookFlat.Magnitude > 1e-3 then lookFlat.Unit else Vector3.new(0, 0, -1)
+	local range = Config.AIM_ASSIST_RANGE or 18
+	local halfConeRad = math.rad((Config.AIM_ASSIST_CONE or 120) * 0.5)
+
+	local leftDir = (CFrame.Angles(0, halfConeRad, 0):VectorToWorldSpace(forward)).Unit
+	local rightDir = (CFrame.Angles(0, -halfConeRad, 0):VectorToWorldSpace(forward)).Unit
+	positionBeam(aimLeftPart, origin, origin + leftDir * range, 0.22)
+	positionBeam(aimRightPart, origin, origin + rightDir * range, 0.22)
+	positionFlatRing(aimArcPart, Vector3.new(origin.X, 0.15, origin.Z), range, 0.08)
+
+	local bestPos = findNearestEnemyInCone(origin, forward, range, halfConeRad)
+	if bestPos then
+		positionBeam(lockLinePart, Vector3.new(origin.X, 1.2, origin.Z), bestPos, 0.26)
+	else
+		lockLinePart.CFrame = HIDDEN_CF
+	end
+end
+
+local function drawArcAttack(
+	leftPart: Part,
+	rightPart: Part,
+	fillPart: Part,
+	corridorPart: Part,
+	origin: Vector3,
+	forward: Vector3,
+	range: number,
+	arcDeg: number,
+	color: Color3
+)
+	-- Arc sector: left/right radial edges + curved chord segments along `range` + center disc.
+	corridorPart.CFrame = HIDDEN_CF
+	local halfRad = math.rad(math.clamp(arcDeg, 10, 360) * 0.5)
+	local leftDir = (CFrame.Angles(0, halfRad, 0):VectorToWorldSpace(forward)).Unit
+	local rightDir = (CFrame.Angles(0, -halfRad, 0):VectorToWorldSpace(forward)).Unit
+	leftPart.Color = color
+	rightPart.Color = color
+	positionBeam(leftPart, origin, origin + leftDir * range, 0.28)
+	positionBeam(rightPart, origin, origin + rightDir * range, 0.28)
+
+	local segCount = #atkArcSegments
+	for i = 1, segCount do
+		local a0 = halfRad - ((i - 1) / segCount) * (halfRad * 2)
+		local a1 = halfRad - (i / segCount) * (halfRad * 2)
+		local p0 = origin + (CFrame.Angles(0, a0, 0):VectorToWorldSpace(forward)).Unit * range
+		local p1 = origin + (CFrame.Angles(0, a1, 0):VectorToWorldSpace(forward)).Unit * range
+		local seg = atkArcSegments[i]
+		seg.Color = color
+		positionBeam(seg, p0, p1, 0.26)
+	end
+	fillPart.Color = color
+	fillPart.Transparency = 0.82
+	positionFlatRing(fillPart, Vector3.new(origin.X, 0.22, origin.Z), range, 0.1)
+end
+
+local function updateActiveAttack(layers: DebugStore.HitboxLayers)
 	-- Live lingering melee attack hitbox (shown even when swinging into empty air; flashes green
 	-- when the server confirms an enemy was hit).
-	local colors = Config.DEBUG_OVERLAY_COLORS
 	local atk = activeAttack
 	if atk and os.clock() >= atk.endsAt then
 		activeAttack = nil
 		atk = nil
 	end
-	if layers.attackHitbox and atk and atkLeftPart and atkRightPart and atkFillPart and atkCorridorPart then
-		local originPos = atk.origin
-		if not atk.fixedOrigin and atk.owner.Character then
-			local ownerRoot = atk.owner.Character:FindFirstChild("HumanoidRootPart")
-			if ownerRoot and ownerRoot:IsA("BasePart") then
-				originPos = ownerRoot.Position
-			end
-		end
-		local origin = Vector3.new(originPos.X, 0.85, originPos.Z)
-		local color = if atk.hitConnected then colors.attackHitConfirm else colors.attackHitbox
-		local flat = Vector3.new(atk.facing.X, 0, atk.facing.Z)
-		local forward = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
-
-		if atk.shape == "radius" then
-			atkLeftPart.CFrame = HIDDEN_CF
-			atkRightPart.CFrame = HIDDEN_CF
-			atkCorridorPart.CFrame = HIDDEN_CF
-			for _, seg in ipairs(atkArcSegments) do
-				seg.CFrame = HIDDEN_CF
-			end
-			atkFillPart.Color = color
-			atkFillPart.Transparency = 0.62
-			positionFlatRing(atkFillPart, Vector3.new(origin.X, 0.45, origin.Z), atk.range, 0.25)
-		elseif atk.shape == "corridor" then
-			atkLeftPart.CFrame = HIDDEN_CF
-			atkRightPart.CFrame = HIDDEN_CF
-			atkFillPart.CFrame = HIDDEN_CF
-			for _, seg in ipairs(atkArcSegments) do
-				seg.CFrame = HIDDEN_CF
-			end
-			local width = math.max(atk.param * 2, 1)
-			local center = origin + forward * (atk.range * 0.5)
-			atkCorridorPart.Color = color
-			atkCorridorPart.Transparency = 0.58
-			atkCorridorPart.Size = Vector3.new(width, 0.4, atk.range)
-			atkCorridorPart.CFrame = CFrame.lookAt(center, center + forward)
-		else
-			-- Arc sector: left/right radial edges + curved chord segments along `range` + center disc.
-			atkCorridorPart.CFrame = HIDDEN_CF
-			local halfRad = math.rad(math.clamp(atk.param, 10, 360) * 0.5)
-			local leftDir = (CFrame.Angles(0, halfRad, 0):VectorToWorldSpace(forward)).Unit
-			local rightDir = (CFrame.Angles(0, -halfRad, 0):VectorToWorldSpace(forward)).Unit
-			atkLeftPart.Color = color
-			atkRightPart.Color = color
-			positionBeam(atkLeftPart, origin, origin + leftDir * atk.range, 0.28)
-			positionBeam(atkRightPart, origin, origin + rightDir * atk.range, 0.28)
-
-			local segCount = #atkArcSegments
-			for i = 1, segCount do
-				local a0 = halfRad - ((i - 1) / segCount) * (halfRad * 2)
-				local a1 = halfRad - (i / segCount) * (halfRad * 2)
-				local p0 = origin + (CFrame.Angles(0, a0, 0):VectorToWorldSpace(forward)).Unit * atk.range
-				local p1 = origin + (CFrame.Angles(0, a1, 0):VectorToWorldSpace(forward)).Unit * atk.range
-				local seg = atkArcSegments[i]
-				seg.Color = color
-				positionBeam(seg, p0, p1, 0.26)
-			end
-			atkFillPart.Color = color
-			atkFillPart.Transparency = 0.82
-			positionFlatRing(atkFillPart, Vector3.new(origin.X, 0.22, origin.Z), atk.range, 0.1)
-		end
-	else
+	if not (layers.attackHitbox and atk and atkLeftPart and atkRightPart and atkFillPart and atkCorridorPart) then
 		hideAttackParts()
+		return
 	end
 
+	local originPos = atk.origin
+	if not atk.fixedOrigin and atk.owner.Character then
+		local ownerRoot = atk.owner.Character:FindFirstChild("HumanoidRootPart")
+		if ownerRoot and ownerRoot:IsA("BasePart") then
+			originPos = ownerRoot.Position
+		end
+	end
+	local origin = Vector3.new(originPos.X, 0.85, originPos.Z)
+	local colors = Config.DEBUG_OVERLAY_COLORS
+	local color = if atk.hitConnected then colors.attackHitConfirm else colors.attackHitbox
+	local flat = Vector3.new(atk.facing.X, 0, atk.facing.Z)
+	local forward = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+
+	if atk.shape == "radius" then
+		atkLeftPart.CFrame = HIDDEN_CF
+		atkRightPart.CFrame = HIDDEN_CF
+		atkCorridorPart.CFrame = HIDDEN_CF
+		for _, seg in ipairs(atkArcSegments) do
+			seg.CFrame = HIDDEN_CF
+		end
+		atkFillPart.Color = color
+		atkFillPart.Transparency = 0.62
+		positionFlatRing(atkFillPart, Vector3.new(origin.X, 0.45, origin.Z), atk.range, 0.25)
+	elseif atk.shape == "corridor" then
+		atkLeftPart.CFrame = HIDDEN_CF
+		atkRightPart.CFrame = HIDDEN_CF
+		atkFillPart.CFrame = HIDDEN_CF
+		for _, seg in ipairs(atkArcSegments) do
+			seg.CFrame = HIDDEN_CF
+		end
+		local width = math.max(atk.param * 2, 1)
+		local center = origin + forward * (atk.range * 0.5)
+		atkCorridorPart.Color = color
+		atkCorridorPart.Transparency = 0.58
+		atkCorridorPart.Size = Vector3.new(width, 0.4, atk.range)
+		atkCorridorPart.CFrame = CFrame.lookAt(center, center + forward)
+	else
+		drawArcAttack(
+			atkLeftPart,
+			atkRightPart,
+			atkFillPart,
+			atkCorridorPart,
+			origin,
+			forward,
+			atk.range,
+			atk.param,
+			color
+		)
+	end
+end
+
+local function resolveEnemyRingSpec(model: Model, kind: string): (number, Color3)
+	local colors = Config.DEBUG_OVERLAY_COLORS
+	local resolved = getResolvedKind(kind)
+	if not resolved then
+		return 5, colors.enemyReach
+	end
+
+	local p1 = resolved.phases[1]
+	if kind == "exploder" then
+		local blast = p1.attacksById.explode
+		return (blast and blast.radius) or 10, colors.blastOval
+	elseif resolved.isBoss then
+		local phase = model:GetAttribute(Attr.Enemy.Phase)
+		local leap = p1.attacksById.bossLeap
+		local cone = p1.attacksById.bossCone
+		local radius = if (phase == "bossLeapWindup" or phase == "bossLeap") and leap
+			then (leap.radius or 18)
+			elseif cone then (cone.radius or 24)
+			else 16
+		return radius, colors.bossHazard
+	elseif resolved.locomotion.mode == "keepAway" then
+		return 4.5, colors.enemyReach
+	end
+
+	local primary = p1.attacksById.meleeStrike or p1.attacksById.grab or p1.attacks[1]
+	local radius = if primary and primary.maxRange < math.huge then primary.maxRange else 5
+	return radius, colors.enemyReach
+end
+
+local function updateEnemyReachRings(layers: DebugStore.HitboxLayers)
 	-- Enemy reach / hazard rings (pooled up to MAX_ENEMY_RINGS).
 	local world = workspace:FindFirstChild("World")
 	local enemiesFolder = world and world:FindFirstChild("Enemies")
@@ -340,33 +398,7 @@ local function stepDynamic()
 				local body = model.PrimaryPart or model:FindFirstChild("Body")
 				if body and body:IsA("BasePart") then
 					local kind = tostring(model:GetAttribute(Attr.Enemy.Kind) or model.Name)
-					local resolved = getResolvedKind(kind)
-					local radius = 5
-					local color = colors.enemyReach
-					if resolved then
-						local p1 = resolved.phases[1]
-						if kind == "exploder" then
-							local blast = p1.attacksById.explode
-							radius = (blast and blast.radius) or 10
-							color = colors.blastOval
-						elseif resolved.isBoss then
-							local phase = model:GetAttribute(Attr.Enemy.Phase)
-							local leap = p1.attacksById.bossLeap
-							local cone = p1.attacksById.bossCone
-							radius = if (phase == "bossLeapWindup" or phase == "bossLeap") and leap
-								then (leap.radius or 18)
-								elseif cone then (cone.radius or 24)
-								else 16
-							color = colors.bossHazard
-						elseif resolved.locomotion.mode == "keepAway" then
-							radius = 4.5
-						else
-							local primary = p1.attacksById.meleeStrike or p1.attacksById.grab or p1.attacks[1]
-							if primary and primary.maxRange < math.huge then
-								radius = primary.maxRange
-							end
-						end
-					end
+					local radius, color = resolveEnemyRingSpec(model, kind)
 					used += 1
 					local ring = enemyRings[used]
 					ring.Color = color
@@ -378,6 +410,20 @@ local function stepDynamic()
 	for i = used + 1, #enemyRings do
 		enemyRings[i].CFrame = HIDDEN_CF
 	end
+end
+
+local function stepDynamic()
+	if not overlayFolder then
+		return
+	end
+	local layers = DebugStore.hitboxLayers()
+	local player = Players.LocalPlayer
+	local character = player and player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+
+	updateAimCone(layers, root)
+	updateActiveAttack(layers)
+	updateEnemyReachRings(layers)
 end
 
 local function enable()

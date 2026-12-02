@@ -35,6 +35,133 @@ local WIPE_ATTRIBUTES = {
 	Attr.World.WipeSquadCount,
 }
 
+local function CountdownTrack(props)
+	return React.createElement("Frame", {
+		LayoutOrder = props.layoutOrder,
+		Size = UDim2.new(1, 0, 0, 12),
+		BackgroundColor3 = ui.STEEL,
+		BorderSizePixel = 0,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = 2 }),
+		Edge = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
+		Fill = React.createElement("Frame", {
+			Size = props.fraction:map(function(f: number)
+				return UDim2.fromScale(math.clamp(f, 0, 1), 1)
+			end),
+			BackgroundColor3 = ui.STRIKE,
+			BorderSizePixel = 0,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = 2 }),
+		}),
+	})
+end
+
+local function buildPaidReviveButton(robuxCost: number)
+	return React.createElement("TextButton", {
+		Name = "PaidReviveButton",
+		LayoutOrder = 6,
+		Size = UDim2.new(1, 0, 0, 42),
+		BackgroundColor3 = ui.STEEL,
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Active = false,
+		Font = ui.DISPLAY_FONT,
+		TextSize = 14,
+		TextColor3 = ui.MUTED,
+		Text = `REVIVIR ESCUADRÓN ({robuxCost} R$  ·  PRÓXIMAMENTE)`,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1.5, transparency = 0.4 }),
+	})
+end
+
+local function buildSurrenderButton(alreadySurrendered: boolean, label: string, onSurrender: () -> ())
+	return React.createElement("TextButton", {
+		Name = "SurrenderButton",
+		LayoutOrder = 7,
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundColor3 = if alreadySurrendered then ui.STEEL else ui.STRIKE,
+		BorderSizePixel = 0,
+		Font = ui.DISPLAY_FONT,
+		TextSize = 15,
+		TextColor3 = if alreadySurrendered then ui.MUTED else ui.INK,
+		Text = label,
+		[React.Event.Activated] = onSurrender,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+	})
+end
+
+local function WipeRevivePlate(props)
+	return React.createElement(ui.Panel, {
+		name = "WipeRevivePlate",
+		width = props.panelWidth,
+		padding = 20,
+		accentColor = ui.STRIKE,
+		accent = "left",
+		accentWidth = 5,
+		strokeColor = ui.STRIKE,
+		strokeThickness = 2,
+		anchorPoint = Vector2.new(0.5, 0.5),
+		position = UDim2.fromScale(0.5, 0.5),
+	}, {
+		List = React.createElement("UIListLayout", {
+			Padding = UDim.new(0, 10),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Badge = React.createElement("TextLabel", {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 16),
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = ui.STRIKE,
+			Text = if props.isSolo
+				then "CAÍDO  //  ÚLTIMA OPORTUNIDAD"
+				else "ESCUADRÓN CAÍDO  //  ÚLTIMA OPORTUNIDAD",
+		}),
+		Heading = React.createElement("TextLabel", {
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, 32),
+			BackgroundTransparency = 1,
+			Font = ui.TITLE_FONT,
+			TextSize = if props.compact then 24 else 28,
+			TextColor3 = ui.TEXT,
+			Text = "¿CONTINUAR LA RUN?",
+		}),
+		Countdown = React.createElement("TextLabel", {
+			Name = "CountdownText",
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 48),
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = if props.compact then 38 else 46,
+			TextColor3 = ui.HAZARD,
+			Text = props.remaining:map(function(secs: number)
+				return string.format("%02ds", math.ceil(math.max(secs, 0)))
+			end),
+		}),
+		Track = React.createElement(CountdownTrack, {
+			layoutOrder = 4,
+			fraction = props.fraction,
+		}),
+		Subtitle = React.createElement("TextLabel", {
+			LayoutOrder = 5,
+			Size = UDim2.new(1, 0, 0, 28),
+			BackgroundTransparency = 1,
+			Font = ui.BODY_FONT,
+			TextSize = 13,
+			TextWrapped = true,
+			TextColor3 = ui.MUTED,
+			Text = "Cuando el contador llegue a 0, el escuadrón caerá y la run terminará.",
+		}),
+		ReviveOffer = buildPaidReviveButton(props.robuxCost),
+		Surrender = buildSurrenderButton(props.alreadySurrendered, props.surrenderLabel, props.onSurrender),
+	})
+end
+
 local function WipeReviveModal(props)
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
@@ -111,114 +238,16 @@ local function WipeReviveModal(props)
 			Text = "",
 			Active = true,
 		}),
-		Plate = React.createElement(ui.Panel, {
-			name = "WipeRevivePlate",
-			width = panelWidth,
-			padding = 20,
-			accentColor = ui.STRIKE,
-			accent = "left",
-			accentWidth = 5,
-			strokeColor = ui.STRIKE,
-			strokeThickness = 2,
-			anchorPoint = Vector2.new(0.5, 0.5),
-			position = UDim2.fromScale(0.5, 0.5),
-		}, {
-			List = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, 10),
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-			Badge = React.createElement("TextLabel", {
-				LayoutOrder = 1,
-				Size = UDim2.new(1, 0, 0, 16),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = 12,
-				TextColor3 = ui.STRIKE,
-				Text = if isSolo
-					then "CAÍDO  //  ÚLTIMA OPORTUNIDAD"
-					else "ESCUADRÓN CAÍDO  //  ÚLTIMA OPORTUNIDAD",
-			}),
-			Heading = React.createElement("TextLabel", {
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 32),
-				BackgroundTransparency = 1,
-				Font = ui.TITLE_FONT,
-				TextSize = if metrics.compact then 24 else 28,
-				TextColor3 = ui.TEXT,
-				Text = "¿CONTINUAR LA RUN?",
-			}),
-			Countdown = React.createElement("TextLabel", {
-				Name = "CountdownText",
-				LayoutOrder = 3,
-				Size = UDim2.new(1, 0, 0, 48),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = if metrics.compact then 38 else 46,
-				TextColor3 = ui.HAZARD,
-				Text = remaining:map(function(secs: number)
-					return string.format("%02ds", math.ceil(math.max(secs, 0)))
-				end),
-			}),
-			Track = React.createElement("Frame", {
-				LayoutOrder = 4,
-				Size = UDim2.new(1, 0, 0, 12),
-				BackgroundColor3 = ui.STEEL,
-				BorderSizePixel = 0,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = 2 }),
-				Edge = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
-				Fill = React.createElement("Frame", {
-					Size = fraction:map(function(f: number)
-						return UDim2.fromScale(math.clamp(f, 0, 1), 1)
-					end),
-					BackgroundColor3 = ui.STRIKE,
-					BorderSizePixel = 0,
-				}, {
-					Corner = React.createElement(ui.Round, { radius = 2 }),
-				}),
-			}),
-			Subtitle = React.createElement("TextLabel", {
-				LayoutOrder = 5,
-				Size = UDim2.new(1, 0, 0, 28),
-				BackgroundTransparency = 1,
-				Font = ui.BODY_FONT,
-				TextSize = 13,
-				TextWrapped = true,
-				TextColor3 = ui.MUTED,
-				Text = "Cuando el contador llegue a 0, el escuadrón caerá y la run terminará.",
-			}),
-			ReviveOffer = React.createElement("TextButton", {
-				Name = "PaidReviveButton",
-				LayoutOrder = 6,
-				Size = UDim2.new(1, 0, 0, 42),
-				BackgroundColor3 = ui.STEEL,
-				BackgroundTransparency = 0.25,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Active = false,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 14,
-				TextColor3 = ui.MUTED,
-				Text = `REVIVIR ESCUADRÓN ({robuxCost} R$  ·  PRÓXIMAMENTE)`,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1.5, transparency = 0.4 }),
-			}),
-			Surrender = React.createElement("TextButton", {
-				Name = "SurrenderButton",
-				LayoutOrder = 7,
-				Size = UDim2.new(1, 0, 0, 44),
-				BackgroundColor3 = if alreadySurrendered then ui.STEEL else ui.STRIKE,
-				BorderSizePixel = 0,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 15,
-				TextColor3 = if alreadySurrendered then ui.MUTED else ui.INK,
-				Text = surrenderLabel,
-				[React.Event.Activated] = onSurrender,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-			}),
+		Plate = React.createElement(WipeRevivePlate, {
+			panelWidth = panelWidth,
+			compact = metrics.compact,
+			isSolo = isSolo,
+			remaining = remaining,
+			fraction = fraction,
+			robuxCost = robuxCost,
+			alreadySurrendered = alreadySurrendered,
+			surrenderLabel = surrenderLabel,
+			onSurrender = onSurrender,
 		}),
 	})
 end

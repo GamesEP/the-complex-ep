@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Pure tonemapping operators and 1024x32 (32^3) 3D LUT generator.
 

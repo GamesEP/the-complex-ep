@@ -68,11 +68,16 @@ local function isIntegerInRange(v: any, minVal: number, maxVal: number): boolean
 	return isFiniteNumber(v) and v % 1 == 0 and v >= minVal and v <= maxVal
 end
 
-local function inList(list: { string }, value: any): boolean
+local function inList<T>(list: { T }, value: any): boolean
 	if type(value) ~= "string" then
 		return false
 	end
-	return table.find(list, value) ~= nil
+	for _, item in ipairs(list) do
+		if item == value then
+			return true
+		end
+	end
+	return false
 end
 
 --=============================================================================
@@ -99,7 +104,7 @@ end
 --=============================================================================
 
 function DebugCommands.isValidTab(tab: any): boolean
-	return inList(DebugCommands.TABS :: { string }, tab)
+	return inList(DebugCommands.TABS, tab)
 end
 
 function DebugCommands.isValidDifficulty(diffId: any): boolean
@@ -295,88 +300,125 @@ DebugCommands.PRESETS = {
 -- Command payload validation
 --=============================================================================
 
-function DebugCommands.validate(action: any, payload: any): (boolean, string?)
-	if type(action) ~= "string" then
-		return false, "action must be a string"
-	end
-	if type(payload) ~= "table" then
-		return false, "payload must be a table"
-	end
+type PayloadValidator = (payload: { [string]: any }) -> (boolean, string?)
 
+local function validateNoArgs(_payload: { [string]: any }): (boolean, string?)
+	return true, nil
+end
+
+local function validateEnabledFlag(payload: { [string]: any }): (boolean, string?)
+	if type(payload.enabled) ~= "boolean" then
+		return false, "enabled must be boolean"
+	end
+	return true, nil
+end
+
+local function validateDropKind(payload: { [string]: any }): (boolean, string?)
+	if not DebugCommands.isValidDrop(payload.kind) then
+		return false, "unknown drop kind"
+	end
+	return true, nil
+end
+
+local function validateSpawnEnemy(payload: { [string]: any }): (boolean, string?)
+	if not DebugCommands.isValidEnemy(payload.kind, payload.weapon) then
+		return false, "unknown enemy kind or weapon variant"
+	end
+	local count = if payload.count == nil then 1 else payload.count
+	if not isIntegerInRange(count, 1, Config.DEBUG_MAX_SPAWN_COUNT) then
+		return false, `count must be 1..{Config.DEBUG_MAX_SPAWN_COUNT}`
+	end
+	if payload.aroundPlayer ~= nil and type(payload.aroundPlayer) ~= "boolean" then
+		return false, "aroundPlayer must be boolean"
+	end
+	return true, nil
+end
+
+local function validateSetAbilitySlot(payload: { [string]: any }): (boolean, string?)
+	if not isIntegerInRange(payload.slot, 1, Config.ABILITY_SLOTS) then
+		return false, `slot must be 1..{Config.ABILITY_SLOTS}`
+	end
+	if not DebugCommands.isValidAbility(payload.abilityId) then
+		return false, "unknown abilityId"
+	end
+	local level = if payload.level == nil then 1 else payload.level
+	if not isIntegerInRange(level, 1, Config.ABILITY_MAX_LEVEL) then
+		return false, `level must be 1..{Config.ABILITY_MAX_LEVEL}`
+	end
+	return true, nil
+end
+
+local function validateAdjustHealth(payload: { [string]: any }): (boolean, string?)
+	if not inList(DebugCommands.HEALTH_MODES, payload.mode) then
+		return false, "mode must be full, damage, or set1"
+	end
+	if payload.mode == "damage" then
+		local amount = if payload.amount == nil then 25 else payload.amount
+		if not isFiniteNumber(amount) or amount <= 0 or amount > 10000 then
+			return false, "damage amount must be in (0, 10000]"
+		end
+	end
+	return true, nil
+end
+
+local ACTION_VALIDATORS: { [string]: PayloadValidator } = {
 	-- Phase 1: Run, Room & Wave Controls
-	if action == "jumpRoom" then
+	jumpRoom = function(payload)
 		if not isIntegerInRange(payload.room, 1, #Config.FLOOR_ROOMS) then
 			return false, `room must be 1..{#Config.FLOOR_ROOMS}`
 		end
 		return true, nil
-	elseif action == "clearRoom" or action == "openDoor" or action == "teleportSpawn" or action == "respawnPlayer" then
-		return true, nil
-	elseif action == "setDifficulty" then
+	end,
+	clearRoom = validateNoArgs,
+	openDoor = validateNoArgs,
+	teleportSpawn = validateNoArgs,
+	respawnPlayer = validateNoArgs,
+	setDifficulty = function(payload)
 		if not DebugCommands.isValidDifficulty(payload.difficulty) then
 			return false, "unknown difficulty"
 		end
 		return true, nil
-	elseif action == "forceRunState" then
+	end,
+	forceRunState = function(payload)
 		if not inList(DebugCommands.FORCE_STATES, payload.state) then
 			return false, "state must be preparing, victory, or defeat"
 		end
 		return true, nil
-	elseif action == "setSandbox" then
-		if type(payload.enabled) ~= "boolean" then
-			return false, "enabled must be boolean"
-		end
-		return true, nil
+	end,
+	setSandbox = validateEnabledFlag,
 
 	-- Phase 2: Enemy & Boss Spawner + AI Controls
-	elseif action == "spawnEnemy" then
-		if not DebugCommands.isValidEnemy(payload.kind, payload.weapon) then
-			return false, "unknown enemy kind or weapon variant"
-		end
-		local count = if payload.count == nil then 1 else payload.count
-		if not isIntegerInRange(count, 1, Config.DEBUG_MAX_SPAWN_COUNT) then
-			return false, `count must be 1..{Config.DEBUG_MAX_SPAWN_COUNT}`
-		end
-		if payload.aroundPlayer ~= nil and type(payload.aroundPlayer) ~= "boolean" then
-			return false, "aroundPlayer must be boolean"
-		end
-		return true, nil
-	elseif action == "spawnDummy" or action == "killAllEnemies" then
-		return true, nil
-	elseif action == "setBossHpPercent" then
+	spawnEnemy = validateSpawnEnemy,
+	spawnDummy = validateNoArgs,
+	killAllEnemies = validateNoArgs,
+	setBossHpPercent = function(payload)
 		if not isFiniteNumber(payload.percent) or payload.percent <= 0 or payload.percent > 1 then
 			return false, "percent must be in (0, 1]"
 		end
 		return true, nil
-	elseif action == "setAiMode" then
+	end,
+	setAiMode = function(payload)
 		if not inList(DebugCommands.AI_MODES, payload.mode) then
 			return false, "mode must be normal, noAttack, or frozen"
 		end
 		return true, nil
-	elseif action == "forceSpecial" then
+	end,
+	forceSpecial = function(payload)
 		if payload.move ~= nil and payload.move ~= "" and not inList(DebugCommands.BOSS_OH_MOVES, payload.move) then
 			return false, "unknown boss move"
 		end
 		return true, nil
+	end,
 
 	-- Phase 3: Build, Upgrades, Drops & Combat Cheats
-	elseif action == "setAbilitySlot" then
-		if not isIntegerInRange(payload.slot, 1, Config.ABILITY_SLOTS) then
-			return false, `slot must be 1..{Config.ABILITY_SLOTS}`
-		end
-		if not DebugCommands.isValidAbility(payload.abilityId) then
-			return false, "unknown abilityId"
-		end
-		local level = if payload.level == nil then 1 else payload.level
-		if not isIntegerInRange(level, 1, Config.ABILITY_MAX_LEVEL) then
-			return false, `level must be 1..{Config.ABILITY_MAX_LEVEL}`
-		end
-		return true, nil
-	elseif action == "clearAbilitySlot" then
+	setAbilitySlot = validateSetAbilitySlot,
+	clearAbilitySlot = function(payload)
 		if not isIntegerInRange(payload.slot, 1, Config.ABILITY_SLOTS) then
 			return false, `slot must be 1..{Config.ABILITY_SLOTS}`
 		end
 		return true, nil
-	elseif action == "pushUpgradeOffer" then
+	end,
+	pushUpgradeOffer = function(payload)
 		local count = if payload.count == nil then 1 else payload.count
 		if not isIntegerInRange(count, 1, 10) then
 			return false, "count must be 1..10"
@@ -385,7 +427,8 @@ function DebugCommands.validate(action: any, payload: any): (boolean, string?)
 			return false, "isStarter must be boolean"
 		end
 		return true, nil
-	elseif action == "addStatUpgrade" then
+	end,
+	addStatUpgrade = function(payload)
 		if not DebugCommands.isValidStat(payload.statId) then
 			return false, "unknown statId"
 		end
@@ -394,52 +437,47 @@ function DebugCommands.validate(action: any, payload: any): (boolean, string?)
 			return false, "count must be 1..10"
 		end
 		return true, nil
-	elseif action == "setPassive" then
+	end,
+	setPassive = function(payload)
 		if not DebugCommands.isValidPassive(payload.passiveId) then
 			return false, "unknown passiveId"
 		end
-		if type(payload.enabled) ~= "boolean" then
-			return false, "enabled must be boolean"
-		end
-		return true, nil
-	elseif action == "resetBuild" then
-		return true, nil
-	elseif action == "spawnDrop" or action == "applyBuff" then
-		if not DebugCommands.isValidDrop(payload.kind) then
-			return false, "unknown drop kind"
-		end
-		return true, nil
-	elseif action == "setGodMode" or action == "setNoCooldowns" then
-		if type(payload.enabled) ~= "boolean" then
-			return false, "enabled must be boolean"
-		end
-		return true, nil
-	elseif action == "setDamageMult" then
+		return validateEnabledFlag(payload)
+	end,
+	resetBuild = validateNoArgs,
+	spawnDrop = validateDropKind,
+	applyBuff = validateDropKind,
+	setGodMode = validateEnabledFlag,
+	setNoCooldowns = validateEnabledFlag,
+	setDamageMult = function(payload)
 		if not isFiniteNumber(payload.mult) or payload.mult <= 0 or payload.mult > 1000 then
 			return false, "mult must be in (0, 1000]"
 		end
 		return true, nil
-	elseif action == "adjustHealth" then
-		if not inList(DebugCommands.HEALTH_MODES, payload.mode) then
-			return false, "mode must be full, damage, or set1"
-		end
-		if payload.mode == "damage" then
-			local amount = if payload.amount == nil then 25 else payload.amount
-			if not isFiniteNumber(amount) or amount <= 0 or amount > 10000 then
-				return false, "damage amount must be in (0, 10000]"
-			end
-		end
-		return true, nil
+	end,
+	adjustHealth = validateAdjustHealth,
 
 	-- Phase 4: One-click playtest presets
-	elseif action == "runPreset" then
+	runPreset = function(payload)
 		if type(payload.presetId) ~= "string" or DebugCommands.PRESETS[payload.presetId] == nil then
 			return false, "unknown presetId"
 		end
 		return true, nil
-	end
+	end,
+}
 
-	return false, `unknown action "{action}"`
+function DebugCommands.validate(action: any, payload: any): (boolean, string?)
+	if type(action) ~= "string" then
+		return false, "action must be a string"
+	end
+	if type(payload) ~= "table" then
+		return false, "payload must be a table"
+	end
+	local validator = ACTION_VALIDATORS[action]
+	if not validator then
+		return false, `unknown action "{action}"`
+	end
+	return validator(payload)
 end
 
 --=============================================================================

@@ -1,8 +1,9 @@
+--!strict
 --[[
 	The shared effect primitives the combat and enemy features draw with:
 	- Smooth Beam floor rings (`ring`, `circle`), particle bursts (`burst`), and pooled point
 	  light flashes (`flash`) — client-only, self-cleaning, driven by one lazy Heartbeat.
-	- Anchored, collision-free, query-free VFX parts (`ghost`, `smoothPart`, `makeVfxPart`,
+	- Anchored, collision-free, query-free VFX parts (`smoothPart`, `makeVfxPart`,
 	  `spawnTweenedPart`) and line/list helpers (`flatUnit`, `positionSegment`, `destroyPartList`).
 
 	The Beam rings replace part loops where a clean circle reads better from the isometric camera.
@@ -370,7 +371,7 @@ function Vfx.flatUnit(direction: Vector3, fallback: Vector3?): Vector3
 	return if flat.Magnitude > 1e-3 then flat.Unit else (fallback or Vector3.new(0, 0, -1))
 end
 
-function Vfx.ghost(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType?): Part
+local function ghost(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType?): Part
 	local part = inertPart()
 	part.Material = Enum.Material.Neon
 	part.Color = color
@@ -409,7 +410,7 @@ function Vfx.spawnTweenedPart(spec: TweenedPartSpec): Part
 			spec.color,
 			if spec.transparency ~= nil then spec.transparency else 0.25
 		)
-		else Vfx.ghost(spec.size, spec.cframe, spec.color, spec.shape)
+		else ghost(spec.size, spec.cframe, spec.color, spec.shape)
 	if spec.material then
 		part.Material = spec.material
 	end

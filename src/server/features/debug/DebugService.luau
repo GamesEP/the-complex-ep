@@ -53,7 +53,11 @@ end
 
 local function syncAdminAttribute(player: Player)
 	local allowed = canPlayerUse(player)
-	adminPlayers[player] = if allowed then true else nil
+	if allowed then
+		adminPlayers[player] = true
+	else
+		adminPlayers[player] = nil
+	end
 	player:SetAttribute(Attr.Player.IsAdmin, allowed)
 end
 
@@ -144,10 +148,18 @@ function DebugService.forget(player: Player)
 	adminPlayers[player] = nil
 end
 
-function DebugService.start(dependencies: Dependencies)
-	deps = dependencies
+local function playerForwardPos(player: Player, dist: number): Vector3
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+		local dir = if look.Magnitude > 1e-3 then look.Unit else Vector3.new(0, 0, -1)
+		return root.Position + dir * dist
+	end
+	return Vector3.new(0, 0, -dist)
+end
 
-	-- Phase 1: Run, Room & Wave Controls.
+local function registerRunHandlers(dependencies: Dependencies)
 	DebugService.register("jumpRoom", function(_player, payload)
 		return dependencies.runDirector.debugJumpRoom(payload.room)
 	end)
@@ -172,54 +184,51 @@ function DebugService.start(dependencies: Dependencies)
 	DebugService.register("respawnPlayer", function(player)
 		return dependencies.runDirector.debugRespawnPlayer(player)
 	end)
+end
 
-	-- Phase 2: Enemy & Boss Spawner + AI Controls.
-	local function playerForwardPos(player: Player, dist: number): Vector3
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if root and root:IsA("BasePart") then
-			local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-			local dir = if look.Magnitude > 1e-3 then look.Unit else Vector3.new(0, 0, -1)
-			return root.Position + dir * dist
-		end
-		return Vector3.new(0, 0, -dist)
+local function spawnEnemiesForCommand(
+	dependencies: Dependencies,
+	player: Player,
+	payload: { [string]: any }
+): (boolean, string?)
+	-- If spawning while on the start screen, enter Sandbox automatically so enemies & combat run.
+	if dependencies.world:GetAttribute(Attr.World.RunState) == "preparing" then
+		dependencies.runDirector.debugSetSandbox(true)
 	end
+	local kind: string = payload.kind
+	local weapon: string? = payload.weapon
+	local count = math.clamp(math.floor(payload.count or 1), 1, Config.DEBUG_MAX_SPAWN_COUNT)
+	local diffId = dependencies.runDirector.getDifficulty()
+	local aroundPlayer = payload.aroundPlayer == true or count <= 3
+	local spawned = 0
 
+	for i = 1, count do
+		local rawPos: Vector3
+		if kind == "bossOh" and count == 1 and not payload.aroundPlayer then
+			rawPos = Vector3.new(0, 0, -(Config.ROOM_SIZE.Y / 2 - 18))
+		elseif aroundPlayer then
+			local basePos = playerForwardPos(player, 18)
+			local spreadAngle = if count > 1 then ((i - 1) / count) * math.pi * 2 else 0
+			local radius = if count > 1 then 7 else 0
+			rawPos = basePos + Vector3.new(math.cos(spreadAngle) * radius, 0, math.sin(spreadAngle) * radius)
+		else
+			rawPos = dependencies.spawnPoint(i, count, Config.ROOM_SIZE, 13, 0)
+		end
+		local clamped = Arena.clamp(rawPos, Config.ROOM_SIZE, 6)
+		local obstacles = Config.getArenaObstacles(dependencies.world:GetAttribute(Attr.World.ArenaModel))
+		local safePos = Arena.avoidObstacles(clamped, 3.5, obstacles)
+		if dependencies.enemyService.spawn(kind, safePos, diffId, { weapon = weapon }) then
+			spawned += 1
+		end
+	end
+	local label = if weapon and weapon ~= "" then `{kind}:{weapon}` else kind
+	return spawned > 0, `Spawned {spawned}x {label}`
+end
+
+local function registerEnemyHandlers(dependencies: Dependencies)
 	DebugService.register("spawnEnemy", function(player, payload)
-		-- If spawning while on the start screen, enter Sandbox automatically so enemies & combat run.
-		if dependencies.world:GetAttribute(Attr.World.RunState) == "preparing" then
-			dependencies.runDirector.debugSetSandbox(true)
-		end
-		local kind: string = payload.kind
-		local weapon: string? = payload.weapon
-		local count = math.clamp(math.floor(payload.count or 1), 1, Config.DEBUG_MAX_SPAWN_COUNT)
-		local diffId = dependencies.runDirector.getDifficulty()
-		local aroundPlayer = payload.aroundPlayer == true or count <= 3
-		local spawned = 0
-
-		for i = 1, count do
-			local rawPos: Vector3
-			if kind == "bossOh" and count == 1 and not payload.aroundPlayer then
-				rawPos = Vector3.new(0, 0, -(Config.ROOM_SIZE.Y / 2 - 18))
-			elseif aroundPlayer then
-				local basePos = playerForwardPos(player, 18)
-				local spreadAngle = if count > 1 then ((i - 1) / count) * math.pi * 2 else 0
-				local radius = if count > 1 then 7 else 0
-				rawPos = basePos + Vector3.new(math.cos(spreadAngle) * radius, 0, math.sin(spreadAngle) * radius)
-			else
-				rawPos = dependencies.spawnPoint(i, count, Config.ROOM_SIZE, 13, 0)
-			end
-			local clamped = Arena.clamp(rawPos, Config.ROOM_SIZE, 6)
-			local obstacles = Config.getArenaObstacles(dependencies.world:GetAttribute(Attr.World.ArenaModel))
-			local safePos = Arena.avoidObstacles(clamped, 3.5, obstacles)
-			if dependencies.enemyService.spawn(kind, safePos, diffId, { weapon = weapon }) then
-				spawned += 1
-			end
-		end
-		local label = if weapon and weapon ~= "" then `{kind}:{weapon}` else kind
-		return spawned > 0, `Spawned {spawned}x {label}`
+		return spawnEnemiesForCommand(dependencies, player, payload)
 	end)
-
 	DebugService.register("spawnDummy", function(player)
 		if dependencies.world:GetAttribute(Attr.World.RunState) == "preparing" then
 			dependencies.runDirector.debugSetSandbox(true)
@@ -239,8 +248,9 @@ function DebugService.start(dependencies: Dependencies)
 		local pos = playerForwardPos(player, 0)
 		return dependencies.enemyService.debugForceSpecial(pos, payload.move)
 	end)
+end
 
-	-- Phase 3: Build Editor, Upgrades, Drops & Player Combat Cheats.
+local function registerBuildAndCheatHandlers(dependencies: Dependencies)
 	if dependencies.combatService and dependencies.combatService.setDebugLogHook then
 		dependencies.combatService.setDebugLogHook(DebugService.emitCombatLog)
 	end
@@ -289,7 +299,9 @@ function DebugService.start(dependencies: Dependencies)
 	DebugService.register("adjustHealth", function(player, payload)
 		return dependencies.combatService.debugAdjustHealth(player, payload.mode, payload.amount)
 	end)
+end
 
+local function registerPresetHandler()
 	-- Phase 4: Built-in preset runner: executes every step of a validated preset in order.
 	DebugService.register("runPreset", function(player: Player, payload: { [string]: any })
 		local preset = DebugCommands.PRESETS[payload.presetId]
@@ -307,6 +319,15 @@ function DebugService.start(dependencies: Dependencies)
 		end
 		return true, `Preset "{preset.title}" applied`
 	end)
+end
+
+function DebugService.start(dependencies: Dependencies)
+	deps = dependencies
+
+	registerRunHandlers(dependencies)
+	registerEnemyHandlers(dependencies)
+	registerBuildAndCheatHandlers(dependencies)
+	registerPresetHandler()
 
 	Players.PlayerAdded:Connect(syncAdminAttribute)
 	for _, player in ipairs(Players:GetPlayers()) do

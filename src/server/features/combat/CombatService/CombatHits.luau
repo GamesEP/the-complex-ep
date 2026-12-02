@@ -1,3 +1,4 @@
+--!strict
 --[[
 	How a player's attack reaches an enemy: `hitEnemy` (the upgrade multiplier and crit roll every
 	hit goes through), the lingering server-authoritative melee hitboxes and their per-Heartbeat

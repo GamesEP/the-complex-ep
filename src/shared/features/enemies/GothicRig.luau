@@ -465,27 +465,50 @@ local function angleBetween(a: CFrame, b: CFrame): number
 	return math.abs(angle)
 end
 
-function GothicRig.selfTest()
-	local function state(overrides: { [string]: any }): State
-		local s: State = {
-			phase = "chase",
-			phaseProgress = 0,
-			isStunned = false,
-			hitstunU = nil,
-			strikeU = nil,
-			fireElapsed = nil,
-			lastWindupPhase = nil,
-			clock = 0.4,
-			idleTime = 0.4,
-			walkCycles = 0.25,
-			speedFactor = 1,
-		}
-		for k, v in pairs(overrides) do
-			(s :: any)[k] = v
-		end
-		return s
+local function makeTestState(overrides: { [string]: any }): State
+	local s: State = {
+		phase = "chase",
+		phaseProgress = 0,
+		isStunned = false,
+		hitstunU = nil,
+		strikeU = nil,
+		fireElapsed = nil,
+		lastWindupPhase = nil,
+		clock = 0.4,
+		idleTime = 0.4,
+		walkCycles = 0.25,
+		speedFactor = 1,
+	}
+	for k, v in pairs(overrides) do
+		(s :: any)[k] = v
 	end
+	return s
+end
 
+local function assertPhaseDiffers(
+	id: string,
+	a: { [string]: any },
+	b: { [string]: any },
+	bone: string,
+	why: string,
+	minDeg: number?
+)
+	local p = PROFILES[id]
+	local poseA = GothicRig.resolvePose(p, makeTestState(a))
+	local poseB = GothicRig.resolvePose(p, makeTestState(b))
+	-- "Gun" is the whole chain down to the right forearm, the gun's real heading: a recoil is
+	-- shared between the chest rocking back and the arm, so neither bone alone shows it.
+	local function pick(pose: BonePose): CFrame
+		if bone == "Gun" then
+			return (pose.Root * pose.Spine * pose.Chest * pose.UpperArm_R * pose.Forearm_R).Rotation
+		end
+		return pose[bone]
+	end
+	local turned = angleBetween(pick(poseA), pick(poseB))
+	assert(turned > math.rad(minDeg or 10), `{id}: {why} (turned {math.floor(math.deg(turned) * 10) / 10} deg)`)
+end
+
+local function testAllProfiles()
 	for id, profile in pairs(PROFILES) do
 		-- Every clip populates every bone at any time.
 		for clipName in pairs(profile.clips) do
@@ -496,14 +519,14 @@ function GothicRig.selfTest()
 		end
 
 		-- The walk cycle swings the legs apart and differs half a cycle later.
-		local walkA = GothicRig.resolvePose(profile, state({ walkCycles = 0.25 }))
-		local walkB = GothicRig.resolvePose(profile, state({ walkCycles = 0.75 }))
+		local walkA = GothicRig.resolvePose(profile, makeTestState({ walkCycles = 0.25 }))
+		local walkB = GothicRig.resolvePose(profile, makeTestState({ walkCycles = 0.75 }))
 		assert(angleBetween(walkA.Thigh_L, walkB.Thigh_L) > math.rad(10), `{id}: walk cycle must swing the thighs`)
 
 		-- The windup ends where the strike begins, so the handover never pops.
-		local w1 = GothicRig.resolvePose(profile, state({ phase = "windup", phaseProgress = 1 }))
-		local s0 = GothicRig.resolvePose(profile, state({ phase = "recover", strikeU = 0 }))
-		local w0 = GothicRig.resolvePose(profile, state({ phase = "windup", phaseProgress = 0 }))
+		local w1 = GothicRig.resolvePose(profile, makeTestState({ phase = "windup", phaseProgress = 1 }))
+		local s0 = GothicRig.resolvePose(profile, makeTestState({ phase = "recover", strikeU = 0 }))
+		local w0 = GothicRig.resolvePose(profile, makeTestState({ phase = "windup", phaseProgress = 0 }))
 		assert(angleBetween(w1.UpperArm_R, s0.UpperArm_R) < math.rad(2), `{id}: windup must hand over to strike`)
 		-- Upper arm alone, or the whole arm: the Cazadores lift their gun mostly at the elbow.
 		local armTurn = math.max(
@@ -519,13 +542,15 @@ function GothicRig.selfTest()
 		assert(fadeMid == 0 and fadeEnd == 1, `{id}: death fades only after collapsing`)
 
 		-- Stun differs from the plain hitstun hold.
-		local st = GothicRig.resolvePose(profile, state({ isStunned = true, clock = 1.1 }))
+		local st = GothicRig.resolvePose(profile, makeTestState({ isStunned = true, clock = 1.1 }))
 		assert(
 			angleBetween(st.Head, GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false).Head) > 1e-3,
 			`{id}: stun sways`
 		)
 	end
+end
 
+local function testMeleeSpecials()
 	-- Each weapon's signature special is wired to its server phase.
 	assert(PROFILES.GothicSentinel.specials.phantomStep, "sentinel: Paso Fantasma pose")
 	assert(PROFILES.GothicMace.specials.slamWindup and PROFILES.GothicMace.strikes.slamWindup, "mace: slam")
@@ -534,8 +559,8 @@ function GothicRig.selfTest()
 
 	-- The dual spin really turns the whole body around the vertical axis.
 	local dual = PROFILES.GothicDual
-	local spinA = GothicRig.resolvePose(dual, state({ phase = "spin", clock = 0 }))
-	local spinB = GothicRig.resolvePose(dual, state({ phase = "spin", clock = 0.1 }))
+	local spinA = GothicRig.resolvePose(dual, makeTestState({ phase = "spin", clock = 0 }))
+	local spinB = GothicRig.resolvePose(dual, makeTestState({ phase = "spin", clock = 0.1 }))
 	local _, yawA = spinA.Root:ToEulerAnglesYXZ()
 	local _, yawB = spinB.Root:ToEulerAnglesYXZ()
 	assert(math.abs(yawA - yawB) > math.rad(30), "dual spin must rotate the root quickly")
@@ -543,71 +568,70 @@ function GothicRig.selfTest()
 	-- After the slam windup, the strike plays the slam, not the plain smash.
 	local mace = PROFILES.GothicMace
 	local slam =
-		GothicRig.resolvePose(mace, state({ phase = "recover", strikeU = 0.5, lastWindupPhase = "slamWindup" }))
-	local smash = GothicRig.resolvePose(mace, state({ phase = "recover", strikeU = 0.5, lastWindupPhase = "windup" }))
+		GothicRig.resolvePose(mace, makeTestState({ phase = "recover", strikeU = 0.5, lastWindupPhase = "slamWindup" }))
+	local smash =
+		GothicRig.resolvePose(mace, makeTestState({ phase = "recover", strikeU = 0.5, lastWindupPhase = "windup" }))
 	assert(angleBetween(slam.UpperArm_R, smash.UpperArm_R) > math.rad(5), "mace slam strike differs from smash")
 
 	-- Only the axe rig stows its weapon, and only while the axe is thrown.
 	assert(PROFILES.GothicAxe.stow and PROFILES.GothicAxe.stow.bone == "Axe", "axe stows its axe bone")
 	assert(PROFILES.GothicMace.stow == nil, "mace keeps its weapon")
+end
 
+local function testNonMeleePhases()
 	-- Every server phase of the non-melee kinds has a pose of its own (Config.ENEMY_ATTACKS).
-	local function differs(
-		id: string,
-		a: { [string]: any },
-		b: { [string]: any },
-		bone: string,
-		why: string,
-		minDeg: number?
-	)
-		local p = PROFILES[id]
-		local poseA = GothicRig.resolvePose(p, state(a))
-		local poseB = GothicRig.resolvePose(p, state(b))
-		-- "Gun" is the whole chain down to the right forearm, the gun's real heading: a recoil is
-		-- shared between the chest rocking back and the arm, so neither bone alone shows it.
-		local function pick(pose: BonePose): CFrame
-			if bone == "Gun" then
-				return (pose.Root * pose.Spine * pose.Chest * pose.UpperArm_R * pose.Forearm_R).Rotation
-			end
-			return pose[bone]
-		end
-		local turned = angleBetween(pick(poseA), pick(poseB))
-		assert(turned > math.rad(minDeg or 10), `{id}: {why} (turned {math.floor(math.deg(turned) * 10) / 10} deg)`)
-	end
 	local chase = { phase = "chase", speedFactor = 0 }
-	differs("GothicDetonante", chase, { phase = "fuse", phaseProgress = 0.9 }, "UpperArm_R", "fuse throws the arms up")
-	differs(
+	assertPhaseDiffers(
+		"GothicDetonante",
+		chase,
+		{ phase = "fuse", phaseProgress = 0.9 },
+		"UpperArm_R",
+		"fuse throws the arms up"
+	)
+	assertPhaseDiffers(
 		"GothicColoso",
 		chase,
 		{ phase = "lunge", phaseProgress = 0.8 },
 		"UpperArm_L",
 		"lunge drives the arms forward"
 	)
-	differs("GothicColoso", chase, { phase = "holding", clock = 0.2 }, "Forearm_R", "holding crushes in a hug")
-	differs(
+	assertPhaseDiffers(
+		"GothicColoso",
+		chase,
+		{ phase = "holding", clock = 0.2 },
+		"Forearm_R",
+		"holding crushes in a hug"
+	)
+	assertPhaseDiffers(
 		"GothicColoso",
 		chase,
 		{ phase = "rushWindup", phaseProgress = 0.6 },
 		"Spine",
 		"rush windup drops the shoulder"
 	)
-	differs("GothicColoso", chase, { phase = "rush", clock = 0.1 }, "Thigh_L", "rush charges")
-	differs("GothicArtillero", chase, { phase = "areaWindup", phaseProgress = 1 }, "UpperArm_L", "mortar aims skyward")
-	differs(
+	assertPhaseDiffers("GothicColoso", chase, { phase = "rush", clock = 0.1 }, "Thigh_L", "rush charges")
+	assertPhaseDiffers(
+		"GothicArtillero",
+		chase,
+		{ phase = "areaWindup", phaseProgress = 1 },
+		"UpperArm_L",
+		"mortar aims skyward"
+	)
+	assertPhaseDiffers(
 		"GothicArtillero",
 		{ phase = "areaWindup", phaseProgress = 1 },
 		{ phase = "recover", phaseProgress = 0.15 },
 		"UpperArm_L",
 		"mortar kicks on launch"
 	)
-	differs(
+	assertPhaseDiffers(
 		"GothicVoltaico",
 		chase,
 		{ phase = "contactWindup", phaseProgress = 1 },
 		"UpperArm_L",
 		"surge flares the claws"
 	)
-	differs(
+	assertPhaseDiffers(
 		"GothicVoltaico",
 		chase,
 		{ phase = "contactActive", clock = 0.3 },
@@ -615,13 +639,26 @@ function GothicRig.selfTest()
 		"surge stride keeps the arms out"
 	)
 	for _, id in ipairs({ "GothicRifle", "GothicShotgun", "GothicCannon", "GothicMinigun" }) do
-		differs(id, chase, { phase = "evade", phaseProgress = 0.35 }, "Thigh_L", "evade tucks the legs")
+		assertPhaseDiffers(id, chase, { phase = "evade", phaseProgress = 0.35 }, "Thigh_L", "evade tucks the legs")
 		-- The minigun buzzes a few degrees per round instead of kicking once.
 		local kick = if id == "GothicMinigun" then 5 else 10
-		differs(id, chase, { phase = "chase", fireElapsed = 0.06 }, "Gun", "a shot lifts and kicks the gun", kick)
+		assertPhaseDiffers(
+			id,
+			chase,
+			{ phase = "chase", fireElapsed = 0.06 },
+			"Gun",
+			"a shot lifts and kicks the gun",
+			kick
+		)
 	end
-	differs("GothicRifle", chase, { phase = "beamCharge", phaseProgress = 0.5 }, "Thigh_R", "rifle braces for the beam")
-	differs(
+	assertPhaseDiffers(
+		"GothicRifle",
+		chase,
+		{ phase = "beamCharge", phaseProgress = 0.5 },
+		"Thigh_R",
+		"rifle braces for the beam"
+	)
+	assertPhaseDiffers(
 		"GothicCannon",
 		chase,
 		{ phase = "beamCharge", phaseProgress = 0.5 },
@@ -631,7 +668,9 @@ function GothicRig.selfTest()
 	assert(PROFILES.GothicShotgun.specials.beamCharge == nil, "only the rifle and cannon charge a beam")
 	assert((PROFILES.GothicMinigun.fireSeconds or 0) > GothicRig.FIRE_SECONDS, "the minigun buzz spans its whole burst")
 	assert(PROFILES.GothicDual.fire == nil, "melee rigs have no recoil tail")
+end
 
+local function testMuzzlesAndUnknownProfile()
 	-- Shots leave the gun: in front of the body and up at the shoulder, never from its feet.
 	for _, id in ipairs({ "GothicRifle", "GothicShotgun", "GothicCannon", "GothicMinigun" }) do
 		local p = PROFILES[id]
@@ -650,6 +689,13 @@ function GothicRig.selfTest()
 
 	-- Unknown rigs resolve to nothing rather than a wrong skeleton.
 	assert(GothicRig.profile("Nope") == nil and GothicRig.profile(nil) == nil, "unknown rig ids return nil")
+end
+
+function GothicRig.selfTest()
+	testAllProfiles()
+	testMeleeSpecials()
+	testNonMeleePhases()
+	testMuzzlesAndUnknownProfile()
 end
 
 return GothicRig

@@ -208,6 +208,168 @@ function ui.Button(props)
 	})
 end
 
+local function buildFillTransparency(fill: any, filledAlpha: number, emptyAlpha: number): any
+	if fill == nil then
+		return nil
+	end
+	if type(fill) == "number" then
+		return radialFillSequence(fill, filledAlpha, emptyAlpha)
+	end
+	return fill:map(function(value: number)
+		return radialFillSequence(value, filledAlpha, emptyAlpha)
+	end)
+end
+
+local function buildActuatorLabel(props, diameter: number, baseZ: number)
+	return React.createElement("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = if props.subLabel ~= nil then UDim2.fromScale(0.5, 0.42) else UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0.86, 0, 0, math.round(diameter * 0.34)),
+		BackgroundTransparency = 1,
+		Font = props.font or Theme.DISPLAY_FONT,
+		TextSize = props.textSize or math.max(11, math.round(diameter * 0.24)),
+		TextColor3 = props.textColor or Theme.TEXT,
+		TextStrokeColor3 = Theme.INK,
+		TextStrokeTransparency = 0.4,
+		Text = props.label,
+		ZIndex = baseZ + 3,
+	})
+end
+
+local function buildActuatorFill(fillColor: Color3, fillTransparency: any, baseZ: number)
+	return React.createElement("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = fillColor,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = baseZ + 1,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = Theme.CORNER_ROUND }),
+		Sweep = React.createElement("UIGradient", {
+			Rotation = -90,
+			Transparency = fillTransparency,
+		}),
+	})
+end
+
+local function buildActuatorSubLabel(props, diameter: number, baseZ: number)
+	return React.createElement("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = if props.emblem and (props.label == nil or props.label == "")
+			then UDim2.fromScale(0.5, 0.5)
+			else UDim2.fromScale(0.5, 0.72),
+		Size = UDim2.new(0.84, 0, 0, math.round(diameter * 0.28)),
+		BackgroundTransparency = 1,
+		Font = if props.emblem then Theme.DISPLAY_FONT else Theme.MONO_FONT,
+		TextSize = props.subTextSize or math.max(9, math.round(diameter * 0.17)),
+		TextColor3 = props.subColor or Theme.MUTED,
+		TextStrokeColor3 = Theme.INK,
+		TextStrokeTransparency = if props.emblem then 0.2 else 1,
+		Text = props.subLabel,
+		ZIndex = baseZ + 3,
+	})
+end
+
+local function buildActuatorKeycap(props, ringColor: Color3, baseZ: number, selected: boolean)
+	return React.createElement("TextLabel", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, 4, 1, 4),
+		Size = UDim2.fromOffset(0, 16),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = if selected then ringColor else Theme.INK,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Font = Theme.MONO_FONT,
+		TextSize = 10,
+		TextColor3 = if selected then Theme.INK else Theme.TEXT,
+		Text = props.keycap,
+		ZIndex = baseZ + 4,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = Theme.CORNER }),
+		Edge = React.createElement(ui.Outline, {
+			color = if selected then ringColor else Theme.BORDER,
+			thickness = 1,
+			transparency = 0.1,
+		}),
+		Pad = React.createElement(ui.Pad, { left = 4, right = 4, top = 0, bottom = 0 }),
+	})
+end
+
+local function buildActuatorChildren(
+	props,
+	diameter: number,
+	ringColor: Color3,
+	fillColor: Color3,
+	fillTransparency: any,
+	baseZ: number,
+	selected: boolean,
+	ringThickness: number
+): { [string]: any }
+	local children: { [string]: any } = {
+		Corner = React.createElement(ui.Round, { radius = Theme.CORNER_ROUND }),
+		Steel = React.createElement("UIGradient", {
+			Rotation = 90,
+			Color = STEEL_GRADIENT,
+		}),
+		Ring = React.createElement(ui.Outline, {
+			color = if selected then Theme.TEXT else ringColor,
+			thickness = ringThickness,
+			transparency = if props.ringTransparency ~= nil then props.ringTransparency else 0,
+		}),
+	}
+	if props.emblem then
+		children.Emblem = React.createElement("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = baseZ + 2,
+		}, props.emblem)
+	end
+	if props.label ~= nil and props.label ~= "" then
+		children.Label = buildActuatorLabel(props, diameter, baseZ)
+	end
+	if fillTransparency ~= nil then
+		children.Fill = buildActuatorFill(fillColor, fillTransparency, baseZ)
+	end
+	if props.subLabel ~= nil then
+		children.SubLabel = buildActuatorSubLabel(props, diameter, baseZ)
+	end
+	if props.keycap and not props.hideKeycap then
+		children.Keycap = buildActuatorKeycap(props, ringColor, baseZ, selected)
+	end
+	return children
+end
+
+-- Track the InputObject's own state transition rather than relying on InputEnded on the button
+-- alone: if a thumb slides off the actuator before lifting, hold actions (Block, Heavy Charge)
+-- must still release cleanly.
+local function makeActuatorInputBegan(props, releaseConnRef)
+	return function(_, input: InputObject)
+		if not isPointerInput(input) then
+			return
+		end
+		if props.onPress then
+			props.onPress()
+		end
+		if props.onRelease then
+			if releaseConnRef.current then
+				releaseConnRef.current:Disconnect()
+				releaseConnRef.current = nil
+			end
+			releaseConnRef.current = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+				local state = input.UserInputState
+				if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+					if releaseConnRef.current then
+						releaseConnRef.current:Disconnect()
+						releaseConnRef.current = nil
+					end
+					props.onRelease()
+				end
+			end)
+		end
+	end
+end
+
 -- Machined circular actuator: dark steel gradient core with a semantic luminous outer ring.
 -- Renders as a TextButton when `interactive` is true so touch presses sink and never reach the
 -- camera; renders as a Frame when read-only so desktop telemetry never steals mouse clicks.
@@ -230,114 +392,10 @@ function ui.Actuator(props)
 	local baseZ = props.zIndex or 2
 	local selected = props.selected == true
 	local ringThickness = props.ringThickness or (if selected then Theme.ACTUATOR_STROKE + 1 else Theme.ACTUATOR_STROKE)
+	local fillTransparency = buildFillTransparency(props.fill, filledAlpha, emptyAlpha)
 
-	local fillTransparency = nil
-	if props.fill ~= nil then
-		if type(props.fill) == "number" then
-			fillTransparency = radialFillSequence(props.fill, filledAlpha, emptyAlpha)
-		else
-			fillTransparency = props.fill:map(function(value: number)
-				return radialFillSequence(value, filledAlpha, emptyAlpha)
-			end)
-		end
-	end
-
-	local children: { [string]: any } = {
-		Corner = React.createElement(ui.Round, { radius = Theme.CORNER_ROUND }),
-		Steel = React.createElement("UIGradient", {
-			Rotation = 90,
-			Color = STEEL_GRADIENT,
-		}),
-		Ring = React.createElement(ui.Outline, {
-			color = if selected then Theme.TEXT else ringColor,
-			thickness = ringThickness,
-			transparency = if props.ringTransparency ~= nil then props.ringTransparency else 0,
-		}),
-	}
-
-	if props.emblem then
-		children.Emblem = React.createElement("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ZIndex = baseZ + 2,
-		}, props.emblem)
-	end
-
-	if props.label ~= nil and props.label ~= "" then
-		children.Label = React.createElement("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = if props.subLabel ~= nil then UDim2.fromScale(0.5, 0.42) else UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0.86, 0, 0, math.round(diameter * 0.34)),
-			BackgroundTransparency = 1,
-			Font = props.font or Theme.DISPLAY_FONT,
-			TextSize = props.textSize or math.max(11, math.round(diameter * 0.24)),
-			TextColor3 = props.textColor or Theme.TEXT,
-			TextStrokeColor3 = Theme.INK,
-			TextStrokeTransparency = 0.4,
-			Text = props.label,
-			ZIndex = baseZ + 3,
-		})
-	end
-
-	if fillTransparency ~= nil then
-		children.Fill = React.createElement("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = fillColor,
-			BackgroundTransparency = 0,
-			BorderSizePixel = 0,
-			ZIndex = baseZ + 1,
-		}, {
-			Corner = React.createElement(ui.Round, { radius = Theme.CORNER_ROUND }),
-			Sweep = React.createElement("UIGradient", {
-				Rotation = -90,
-				Transparency = fillTransparency,
-			}),
-		})
-	end
-
-	if props.subLabel ~= nil then
-		children.SubLabel = React.createElement("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = if props.emblem and (props.label == nil or props.label == "")
-				then UDim2.fromScale(0.5, 0.5)
-				else UDim2.fromScale(0.5, 0.72),
-			Size = UDim2.new(0.84, 0, 0, math.round(diameter * 0.28)),
-			BackgroundTransparency = 1,
-			Font = if props.emblem then Theme.DISPLAY_FONT else Theme.MONO_FONT,
-			TextSize = props.subTextSize or math.max(9, math.round(diameter * 0.17)),
-			TextColor3 = props.subColor or Theme.MUTED,
-			TextStrokeColor3 = Theme.INK,
-			TextStrokeTransparency = if props.emblem then 0.2 else 1,
-			Text = props.subLabel,
-			ZIndex = baseZ + 3,
-		})
-	end
-
-	if props.keycap and not props.hideKeycap then
-		children.Keycap = React.createElement("TextLabel", {
-			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, 4, 1, 4),
-			Size = UDim2.fromOffset(0, 16),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = if selected then ringColor else Theme.INK,
-			BackgroundTransparency = 0.05,
-			BorderSizePixel = 0,
-			Font = Theme.MONO_FONT,
-			TextSize = 10,
-			TextColor3 = if selected then Theme.INK else Theme.TEXT,
-			Text = props.keycap,
-			ZIndex = baseZ + 4,
-		}, {
-			Corner = React.createElement(ui.Round, { radius = Theme.CORNER }),
-			Edge = React.createElement(ui.Outline, {
-				color = if selected then ringColor else Theme.BORDER,
-				thickness = 1,
-				transparency = 0.1,
-			}),
-			Pad = React.createElement(ui.Pad, { left = 4, right = 4, top = 0, bottom = 0 }),
-		})
-	end
+	local children =
+		buildActuatorChildren(props, diameter, ringColor, fillColor, fillTransparency, baseZ, selected, ringThickness)
 
 	local sharedProps: { [any]: any } = {
 		Name = props.name or "Actuator",
@@ -355,33 +413,7 @@ function ui.Actuator(props)
 		sharedProps.Text = ""
 		sharedProps.AutoButtonColor = false
 		sharedProps.Active = true
-		-- Track the InputObject's own state transition rather than relying on InputEnded on the
-		-- button alone: if a thumb slides off the actuator before lifting, hold actions (Block,
-		-- Heavy Charge) must still release cleanly.
-		sharedProps[React.Event.InputBegan] = function(_, input: InputObject)
-			if not isPointerInput(input) then
-				return
-			end
-			if props.onPress then
-				props.onPress()
-			end
-			if props.onRelease then
-				if releaseConnRef.current then
-					releaseConnRef.current:Disconnect()
-					releaseConnRef.current = nil
-				end
-				releaseConnRef.current = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
-					local state = input.UserInputState
-					if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-						if releaseConnRef.current then
-							releaseConnRef.current:Disconnect()
-							releaseConnRef.current = nil
-						end
-						props.onRelease()
-					end
-				end)
-			end
-		end
+		sharedProps[React.Event.InputBegan] = makeActuatorInputBegan(props, releaseConnRef)
 		return React.createElement("TextButton", sharedProps, children)
 	end
 

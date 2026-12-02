@@ -139,7 +139,7 @@ está abierta, los enemigos esperan.
 
 ## Pantallas de hitos posteriores
 
-- **Hub y Lista de jugadores** (`client/features/party/ui/HubPartyUi.luau`): se hizo en el hito de
+- **Hub y Lista de jugadores** (`client/features/party/ui/HubPartyUi/`): se hizo en el hito de
   **Grupos** (`HS-26`). Las reglas están en Hub y Grupos de [systems.md](systems.md); cómo está
   hecha, en [docs/hub-and-party.md](../../docs/hub-and-party.md).
 - **Cartel de revivir del grupo** (`client/features/revive/ui/WipeReviveModal.luau`): ya muestra la

@@ -54,7 +54,7 @@ Actions run, or a commit the developer makes — named in its **Result** note, `
 | `SH-04` | `[~]` | `SH-10` | `[x]` |
 | `SH-05` | `[~]` | `SH-11` | `[x]` |
 | `SH-06` | `[~]` | `SH-12` | `[ ]` |
-| | | `SH-13` | `[ ]` |
+| | | `SH-13` | `[~]` |
 
 **Roblox Studio was not reachable for this whole branch** — its MCP server failed to connect — so
 nothing here has been run in Studio. Every `[~]` task needs the Studio checks its own **Result**
@@ -165,12 +165,11 @@ Follow-ups, none of them started:
   files in the table are at zero.
 - **Result.** `scripts/check-types.luau` + `scripts/type-baseline.json`, wired as `make types`
   into `check`, `make.ps1` and CI. `--update` only ever lowers the baseline; `--rebaseline` is for a
-  `luau-lsp` bump. The five files in the table are at 0 and `--!strict` (`Brain` and `Difficulty`
-  as the modules they became), and 53 of 183 source files are now strict.
-  Deviation: the ratchet counts **distinct error sites** (line, column, message), not output lines.
-  `luau-lsp` repeats each error a number of times that depends on filesystem order, which is why
-  this plan's 268, a later 241 and `HEAD`'s 200 differed for the same code. The total is now 22
-  distinct errors across 12 files (`lune run scripts/check-types.luau`).
+  `luau-lsp` bump. Deviation: the ratchet counts **distinct error sites** (line, column, message),
+  not output lines, because `luau-lsp` repeats each error a filesystem-order-dependent number of
+  times (268 / 241 / 200 for the same code). All 12 remaining baseline files, plus `GothicRig`,
+  all 12 Gothic clip files, `Tonemapper`, and `client/core/Vfx`, are now at **0** errors; the
+  baseline is `{}` (`0` distinct errors across all of `src/`).
 
 
 ## SH-04 · Remove the retired class system
@@ -575,7 +574,7 @@ Follow-ups, none of them started:
 
 ## SH-13 · Long functions outside the split modules
 
-- [ ] **Problem.** `SH-09` met its size targets inside the modules it split, but 37 functions in
+- [~] **Problem.** `SH-09` met its size targets inside the modules it split, but 37 functions in
   `src/` are still over 100 lines, measured from each `function` to its matching `end`; they are
   listed in `SH-09`'s **Result**. Most are React screens (the debug panel and its tabs,
   `UpgradeChoice`, `WipeReviveModal`, `RunResult`, `StartScreen`, `HubPartyUi`, `Widgets.Actuator`)
@@ -593,3 +592,17 @@ Follow-ups, none of them started:
 - **Done when.** No function in `src/` is over ~100 lines except a hook-bound root component, each
   named in this section with its reason; `make check` passes; the screens touched still render and
   survive a respawn in Studio.
+- **Result.** `HubPartyUi.luau` (1,062 lines) is now a 5-file folder module under
+  `client/features/party/ui/HubPartyUi/` (`init`, `HubState`, `HubHeader`, `SquadPanel`,
+  `HubRosterPanel`; largest part 374 lines). Every other long `selfTest` body, logic function
+  (including `GothicRig.selfTest` and `OriginalAbilityVfx.spin`), debug panel/tab, and UI screen
+  (`UpgradeChoice`, `WipeReviveModal`, `RunResult`, `StartScreen`, `Widgets.Actuator`) was
+  decomposed into named steps or hook-free child components/builders without splitting any
+  component's hooks. Every function in `src/` is now `<= 100` lines except one documented
+  hook-bound root component:
+  - `src/client/features/combat/ui/CombatHud/init.luau` — `CombatHud` (152 lines): owns all root
+    React hooks (`useLayout`, `useAttributes`, `useAtomBinding`, `useEffect`) and distributes props
+    to its 10 hook-free zone children (`docs/ui-architecture.md`).
+  **Studio:** verify the refactored UI screens (`HubPartyUi`, `DevPanel` + tabs, `DebugMetrics`,
+  `UpgradeChoice`, `WipeReviveModal`, `RunResult`, `StartScreen`, and `Widgets.Actuator`) render
+  and survive a respawn, and `HitboxVisualizer` + `DebugService` commands behave as before.

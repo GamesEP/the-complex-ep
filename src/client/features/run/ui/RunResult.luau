@@ -72,6 +72,163 @@ local function StatRow(props)
 	})
 end
 
+local function readResultMetrics(state)
+	local floor = if type(state.Floor) == "number" then math.floor(state.Floor) else 1
+	local floorCount = if type(state.FloorCount) == "number"
+		then math.floor(state.FloorCount)
+		else Config.FLOORS_PER_RUN
+	local roomsCleared = if type(state.RoomsCleared) == "number" then math.floor(state.RoomsCleared) else 0
+	local totalRoomCount = if type(state.TotalRoomCount) == "number"
+		then math.floor(state.TotalRoomCount)
+		else Config.ROOMS_PER_FLOOR * floorCount
+	return {
+		diff = Difficulty.get(state.Difficulty),
+		floor = floor,
+		floorCount = floorCount,
+		roomsCleared = roomsCleared,
+		totalRoomCount = totalRoomCount,
+		elapsed = if type(state.RunElapsed) == "number" then state.RunElapsed else 0,
+		kills = if type(state.RunKills) == "number" then math.floor(state.RunKills) else 0,
+	}
+end
+
+local function ResultStats(props)
+	local stats = props.stats
+	return React.createElement("Frame", {
+		LayoutOrder = props.layoutOrder,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+	}, {
+		Stack = React.createElement("UIListLayout", {
+			Padding = UDim.new(0, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Rooms = React.createElement(StatRow, {
+			order = 1,
+			label = "SALAS SUPERADAS",
+			value = `{stats.roomsCleared} / {stats.totalRoomCount}`,
+			color = props.accent,
+		}),
+		Time = React.createElement(StatRow, {
+			order = 2,
+			label = "TIEMPO DE RUN",
+			value = formatDuration(stats.elapsed),
+		}),
+		Kills = React.createElement(StatRow, {
+			order = 3,
+			label = "HOSTILES ELIMINADOS",
+			value = tostring(stats.kills),
+		}),
+		Diff = React.createElement(StatRow, {
+			order = 4,
+			label = "DIFICULTAD",
+			value = stats.diff.shortName,
+			color = stats.diff.color,
+		}),
+	})
+end
+
+local function RunResultPlate(props)
+	local stats = props.stats
+	local floorTag = string.format("PISO %02d/%02d", stats.floor, stats.floorCount)
+	local subtitleText = if props.isVictory
+		then (if stats.floorCount > 1
+			then "Has vencido a OhMyGon y completado las 5 plantas."
+			else "Has vencido al Jefe Oh y completado el sector.")
+		else "Vuelve a intentarlo con una nueva combinación de mejoras."
+
+	return React.createElement(ui.Panel, {
+		name = "RunResultPlate",
+		width = props.panelWidth,
+		padding = if props.compact then 14 else 20,
+		accentColor = props.accent,
+		accent = "left",
+		accentWidth = 5,
+		strokeColor = props.accent,
+		strokeThickness = 2,
+		anchorPoint = Vector2.new(0.5, 0.5),
+		position = UDim2.new(0.5, 0, 0.5, if props.compact then math.floor(Layout.inset() * 0.35) else 0),
+	}, {
+		List = React.createElement("UIListLayout", {
+			Padding = UDim.new(0, if props.compact then 7 else 10),
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Badge = React.createElement("TextLabel", {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 16),
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = props.accent,
+			Text = if props.isVictory
+				then `{floorTag}  //  AMENAZA NEUTRALIZADA`
+				else `{floorTag}  //  ESCUADRÓN DERROTADO`,
+		}),
+		Heading = React.createElement("TextLabel", {
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, if props.compact then 28 else 34),
+			BackgroundTransparency = 1,
+			Font = ui.TITLE_FONT,
+			TextSize = if props.compact then 24 else 32,
+			TextColor3 = ui.TEXT,
+			Text = if props.isVictory then "COMPLEJO DESPEJADO" else "CAÍDA EN COMBATE",
+		}),
+		Subtitle = React.createElement("TextLabel", {
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Font = ui.BODY_FONT,
+			TextSize = 13,
+			TextWrapped = true,
+			TextColor3 = ui.MUTED,
+			Text = subtitleText,
+		}),
+		Divider = React.createElement("Frame", {
+			LayoutOrder = 4,
+			Size = UDim2.new(1, 0, 0, 1),
+			BackgroundColor3 = ui.BORDER,
+			BorderSizePixel = 0,
+		}),
+		Stats = React.createElement(ResultStats, {
+			layoutOrder = 5,
+			stats = stats,
+			accent = props.accent,
+		}),
+		Retry = React.createElement("TextButton", {
+			Name = "RetryButton",
+			LayoutOrder = 6,
+			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundColor3 = props.accent,
+			BorderSizePixel = 0,
+			Font = ui.DISPLAY_FONT,
+			TextSize = 16,
+			TextColor3 = ui.INK,
+			Text = if props.pending then "CARGANDO..." else "REINTENTAR RUN",
+			[React.Event.Activated] = props.onRetry,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		}),
+		ReturnHub = React.createElement("TextButton", {
+			Name = "ReturnHubButton",
+			LayoutOrder = 7,
+			Size = UDim2.new(1, 0, 0, 38),
+			BackgroundColor3 = ui.STEEL,
+			BorderSizePixel = 0,
+			Font = ui.DISPLAY_FONT,
+			TextSize = 14,
+			TextColor3 = ui.TEXT,
+			Text = "VOLVER AL HUB",
+			[React.Event.Activated] = props.onReturnHub,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+			Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1.5 }),
+		}),
+	})
+end
+
 local function RunResult(props)
 	local metrics = Scaled.useLayout()
 	local state = hooks.useAttributes(props.world, RESULT_ATTRIBUTES)
@@ -90,19 +247,8 @@ local function RunResult(props)
 
 	local isVictory = runState == "victory"
 	local accent = if isVictory then ui.VITAL else ui.STRIKE
-	local diff = Difficulty.get(state.Difficulty)
-	local floor = if type(state.Floor) == "number" then math.floor(state.Floor) else 1
-	local floorCount = if type(state.FloorCount) == "number"
-		then math.floor(state.FloorCount)
-		else Config.FLOORS_PER_RUN
-	local roomsCleared = if type(state.RoomsCleared) == "number" then math.floor(state.RoomsCleared) else 0
-	local totalRoomCount = if type(state.TotalRoomCount) == "number"
-		then math.floor(state.TotalRoomCount)
-		else Config.ROOMS_PER_FLOOR * floorCount
-	local elapsed = if type(state.RunElapsed) == "number" then state.RunElapsed else 0
-	local kills = if type(state.RunKills) == "number" then math.floor(state.RunKills) else 0
+	local stats = readResultMetrics(state)
 	local panelWidth = math.min(if metrics.compact then 360 else 420, metrics.room.X - 2 * ui.MARGIN)
-	local floorTag = string.format("PISO %02d/%02d", floor, floorCount)
 
 	local function onRetry()
 		if pending then
@@ -130,126 +276,15 @@ local function RunResult(props)
 			Text = "",
 			Active = true,
 		}),
-		Plate = React.createElement(ui.Panel, {
-			name = "RunResultPlate",
-			width = panelWidth,
-			padding = if metrics.compact then 14 else 20,
-			accentColor = accent,
-			accent = "left",
-			accentWidth = 5,
-			strokeColor = accent,
-			strokeThickness = 2,
-			anchorPoint = Vector2.new(0.5, 0.5),
-			position = UDim2.new(0.5, 0, 0.5, if metrics.compact then math.floor(Layout.inset() * 0.35) else 0),
-		}, {
-			List = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, if metrics.compact then 7 else 10),
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-			Badge = React.createElement("TextLabel", {
-				LayoutOrder = 1,
-				Size = UDim2.new(1, 0, 0, 16),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = 12,
-				TextColor3 = accent,
-				Text = if isVictory
-					then `{floorTag}  //  AMENAZA NEUTRALIZADA`
-					else `{floorTag}  //  ESCUADRÓN DERROTADO`,
-			}),
-			Heading = React.createElement("TextLabel", {
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, if metrics.compact then 28 else 34),
-				BackgroundTransparency = 1,
-				Font = ui.TITLE_FONT,
-				TextSize = if metrics.compact then 24 else 32,
-				TextColor3 = ui.TEXT,
-				Text = if isVictory then "COMPLEJO DESPEJADO" else "CAÍDA EN COMBATE",
-			}),
-			Subtitle = React.createElement("TextLabel", {
-				LayoutOrder = 3,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				Font = ui.BODY_FONT,
-				TextSize = 13,
-				TextWrapped = true,
-				TextColor3 = ui.MUTED,
-				Text = if isVictory
-					then (if floorCount > 1
-						then "Has vencido a OhMyGon y completado las 5 plantas."
-						else "Has vencido al Jefe Oh y completado el sector.")
-					else "Vuelve a intentarlo con una nueva combinación de mejoras.",
-			}),
-			Divider = React.createElement("Frame", {
-				LayoutOrder = 4,
-				Size = UDim2.new(1, 0, 0, 1),
-				BackgroundColor3 = ui.BORDER,
-				BorderSizePixel = 0,
-			}),
-			Stats = React.createElement("Frame", {
-				LayoutOrder = 5,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-			}, {
-				Stack = React.createElement("UIListLayout", {
-					Padding = UDim.new(0, 4),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				Rooms = React.createElement(StatRow, {
-					order = 1,
-					label = "SALAS SUPERADAS",
-					value = `{roomsCleared} / {totalRoomCount}`,
-					color = accent,
-				}),
-				Time = React.createElement(StatRow, {
-					order = 2,
-					label = "TIEMPO DE RUN",
-					value = formatDuration(elapsed),
-				}),
-				Kills = React.createElement(StatRow, {
-					order = 3,
-					label = "HOSTILES ELIMINADOS",
-					value = tostring(kills),
-				}),
-				Diff = React.createElement(StatRow, {
-					order = 4,
-					label = "DIFICULTAD",
-					value = diff.shortName,
-					color = diff.color,
-				}),
-			}),
-			Retry = React.createElement("TextButton", {
-				Name = "RetryButton",
-				LayoutOrder = 6,
-				Size = UDim2.new(1, 0, 0, 44),
-				BackgroundColor3 = accent,
-				BorderSizePixel = 0,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 16,
-				TextColor3 = ui.INK,
-				Text = if pending then "CARGANDO..." else "REINTENTAR RUN",
-				[React.Event.Activated] = onRetry,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-			}),
-			ReturnHub = React.createElement("TextButton", {
-				Name = "ReturnHubButton",
-				LayoutOrder = 7,
-				Size = UDim2.new(1, 0, 0, 38),
-				BackgroundColor3 = ui.STEEL,
-				BorderSizePixel = 0,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 14,
-				TextColor3 = ui.TEXT,
-				Text = "VOLVER AL HUB",
-				[React.Event.Activated] = onReturnHub,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1.5 }),
-			}),
+		Plate = React.createElement(RunResultPlate, {
+			panelWidth = panelWidth,
+			compact = metrics.compact,
+			isVictory = isVictory,
+			accent = accent,
+			stats = stats,
+			pending = pending,
+			onRetry = onRetry,
+			onReturnHub = onReturnHub,
 		}),
 	})
 end

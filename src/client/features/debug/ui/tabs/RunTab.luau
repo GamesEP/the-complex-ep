@@ -23,18 +23,12 @@ local WORLD_ATTRS = {
 	Attr.World.DebugSandbox,
 }
 
-local function RunTab(props: { world: Instance })
-	local world = hooks.useAttributes(props.world, WORLD_ATTRS)
-	local currentRoom = world.Room or 1
-	local currentDiff = world.Difficulty or Config.DEFAULT_DIFFICULTY
-	local runState = world.RunState or "preparing"
-	local sandbox = world.DebugSandbox == true
-
-	local roomButtons: { [string]: any } = {}
+local function buildRoomButtons(currentRoom: number, runState: string): { [string]: any }
+	local buttons: { [string]: any } = {}
 	for i = 1, #Config.FLOOR_ROOMS do
 		local def = Config.FLOOR_ROOMS[i]
 		local label = if def.isBossRoom then `R{i} BOSS` else `R{i}`
-		roomButtons[`Room{i}`] = React.createElement(DevPrimitives.ChipButton, {
+		buttons[`Room{i}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = label,
 			active = currentRoom == i and runState == "fighting",
 			accent = if def.isBossRoom then ui.STRIKE else ui.HAZARD,
@@ -44,11 +38,45 @@ local function RunTab(props: { world: Instance })
 			end,
 		})
 	end
+	return buttons
+end
 
-	local diffButtons: { [string]: any } = {}
+local function buildFlowButtons(doorOpen: boolean, sandbox: boolean): { [string]: any }
+	return {
+		ClearRoom = React.createElement(DevPrimitives.ChipButton, {
+			text = "Limpiar Sala",
+			accent = ui.VITAL,
+			order = 1,
+			onActivated = function()
+				DevPrimitives.send("clearRoom", {})
+			end,
+		}),
+		OpenDoor = React.createElement(DevPrimitives.ChipButton, {
+			text = if doorOpen then "Puerta Abierta" else "Abrir Puerta",
+			active = doorOpen,
+			accent = ui.VITAL,
+			order = 2,
+			onActivated = function()
+				DevPrimitives.send("openDoor", {})
+			end,
+		}),
+		Sandbox = React.createElement(DevPrimitives.ChipButton, {
+			text = if sandbox then "Sandbox: ON" else "Sandbox: OFF",
+			active = sandbox,
+			accent = ui.KINETIC,
+			order = 3,
+			onActivated = function()
+				DevPrimitives.send("setSandbox", { enabled = not sandbox })
+			end,
+		}),
+	}
+end
+
+local function buildDifficultyButtons(currentDiff: string): { [string]: any }
+	local buttons: { [string]: any } = {}
 	for i, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local def = Config.DIFFICULTIES[diffId]
-		diffButtons[`Diff_{diffId}`] = React.createElement(DevPrimitives.ChipButton, {
+		buttons[`Diff_{diffId}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = def.shortName,
 			active = currentDiff == diffId,
 			accent = def.color,
@@ -58,6 +86,66 @@ local function RunTab(props: { world: Instance })
 			end,
 		})
 	end
+	return buttons
+end
+
+local function buildRunStateButtons(runState: string): { [string]: any }
+	return {
+		Preparing = React.createElement(DevPrimitives.ChipButton, {
+			text = "Preparing",
+			active = runState == "preparing",
+			order = 1,
+			onActivated = function()
+				DevPrimitives.send("forceRunState", { state = "preparing" })
+			end,
+		}),
+		Victory = React.createElement(DevPrimitives.ChipButton, {
+			text = "Victory",
+			active = runState == "victory",
+			accent = ui.VITAL,
+			order = 2,
+			onActivated = function()
+				DevPrimitives.send("forceRunState", { state = "victory" })
+			end,
+		}),
+		Defeat = React.createElement(DevPrimitives.ChipButton, {
+			text = "Defeat",
+			active = runState == "defeat",
+			accent = ui.STRIKE,
+			order = 3,
+			onActivated = function()
+				DevPrimitives.send("forceRunState", { state = "defeat" })
+			end,
+		}),
+	}
+end
+
+local function buildPlayerButtons(): { [string]: any }
+	return {
+		Teleport = React.createElement(DevPrimitives.ChipButton, {
+			text = "TP a Spawn",
+			order = 1,
+			onActivated = function()
+				DevPrimitives.send("teleportSpawn", {})
+			end,
+		}),
+		Respawn = React.createElement(DevPrimitives.ChipButton, {
+			text = "Respawn (Test UI)",
+			accent = ui.HEAVY,
+			order = 2,
+			onActivated = function()
+				DevPrimitives.send("respawnPlayer", {})
+			end,
+		}),
+	}
+end
+
+local function RunTab(props: { world: Instance })
+	local world = hooks.useAttributes(props.world, WORLD_ATTRS)
+	local currentRoom = world.Room or 1
+	local currentDiff = world.Difficulty or Config.DEFAULT_DIFFICULTY
+	local runState = world.RunState or "preparing"
+	local sandbox = world.DebugSandbox == true
 
 	return React.createElement("Frame", {
 		Size = UDim2.new(1, 0, 0, 0),
@@ -77,92 +165,26 @@ local function RunTab(props: { world: Instance })
 			order = 1,
 		}),
 		RoomsHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Saltar a Sala", order = 2 }),
-		RoomsRow = React.createElement(DevPrimitives.WrapRow, { order = 3 }, roomButtons),
+		RoomsRow = React.createElement(DevPrimitives.WrapRow, { order = 3 }, buildRoomButtons(currentRoom, runState)),
 
 		FlowHeader = React.createElement(
 			DevPrimitives.SectionHeader,
 			{ text = "Control de Sala y Oleadas", order = 4 }
 		),
-		FlowRow = React.createElement(DevPrimitives.WrapRow, { order = 5 }, {
-			ClearRoom = React.createElement(DevPrimitives.ChipButton, {
-				text = "Limpiar Sala",
-				accent = ui.VITAL,
-				order = 1,
-				onActivated = function()
-					DevPrimitives.send("clearRoom", {})
-				end,
-			}),
-			OpenDoor = React.createElement(DevPrimitives.ChipButton, {
-				text = if world.DoorOpen then "Puerta Abierta" else "Abrir Puerta",
-				active = world.DoorOpen == true,
-				accent = ui.VITAL,
-				order = 2,
-				onActivated = function()
-					DevPrimitives.send("openDoor", {})
-				end,
-			}),
-			Sandbox = React.createElement(DevPrimitives.ChipButton, {
-				text = if sandbox then "Sandbox: ON" else "Sandbox: OFF",
-				active = sandbox,
-				accent = ui.KINETIC,
-				order = 3,
-				onActivated = function()
-					DevPrimitives.send("setSandbox", { enabled = not sandbox })
-				end,
-			}),
-		}),
+		FlowRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ order = 5 },
+			buildFlowButtons(world.DoorOpen == true, sandbox)
+		),
 
 		DiffHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Dificultad en Vivo", order = 6 }),
-		DiffRow = React.createElement(DevPrimitives.WrapRow, { order = 7 }, diffButtons),
+		DiffRow = React.createElement(DevPrimitives.WrapRow, { order = 7 }, buildDifficultyButtons(currentDiff)),
 
 		StateHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Forzar Estado de Run", order = 8 }),
-		StateRow = React.createElement(DevPrimitives.WrapRow, { order = 9 }, {
-			Preparing = React.createElement(DevPrimitives.ChipButton, {
-				text = "Preparing",
-				active = runState == "preparing",
-				order = 1,
-				onActivated = function()
-					DevPrimitives.send("forceRunState", { state = "preparing" })
-				end,
-			}),
-			Victory = React.createElement(DevPrimitives.ChipButton, {
-				text = "Victory",
-				active = runState == "victory",
-				accent = ui.VITAL,
-				order = 2,
-				onActivated = function()
-					DevPrimitives.send("forceRunState", { state = "victory" })
-				end,
-			}),
-			Defeat = React.createElement(DevPrimitives.ChipButton, {
-				text = "Defeat",
-				active = runState == "defeat",
-				accent = ui.STRIKE,
-				order = 3,
-				onActivated = function()
-					DevPrimitives.send("forceRunState", { state = "defeat" })
-				end,
-			}),
-		}),
+		StateRow = React.createElement(DevPrimitives.WrapRow, { order = 9 }, buildRunStateButtons(runState)),
 
 		PlayerHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Posición y Respawn", order = 10 }),
-		PlayerRow = React.createElement(DevPrimitives.WrapRow, { order = 11 }, {
-			Teleport = React.createElement(DevPrimitives.ChipButton, {
-				text = "TP a Spawn",
-				order = 1,
-				onActivated = function()
-					DevPrimitives.send("teleportSpawn", {})
-				end,
-			}),
-			Respawn = React.createElement(DevPrimitives.ChipButton, {
-				text = "Respawn (Test UI)",
-				accent = ui.HEAVY,
-				order = 2,
-				onActivated = function()
-					DevPrimitives.send("respawnPlayer", {})
-				end,
-			}),
-		}),
+		PlayerRow = React.createElement(DevPrimitives.WrapRow, { order = 11 }, buildPlayerButtons()),
 	})
 end
 

@@ -112,12 +112,7 @@ function UpgradeStore.categoryLabel(card: CardData, willReplace: boolean?): stri
 	return string.upper(card.category)
 end
 
-function UpgradeStore.selfTest()
-	UpgradeStore.reset()
-	assert(not UpgradeStore.hasOffer(), "starts with no active offer")
-	assert(UpgradeStore.pending() == 0, "starts with 0 pending offers")
-	assert(UpgradeStore.replacingCardIndex() == nil, "starts outside replace mode")
-
+local function makeSampleCards(): (CardData, CardData, CardData, CardData, CardData)
 	local cardNew: CardData = {
 		id = "newAbility_spin",
 		kind = "newAbility",
@@ -164,7 +159,16 @@ function UpgradeStore.selfTest()
 		category = "passive",
 		color = nil,
 	}
+	return cardNew, cardUpgrade, cardReplace, cardStat, cardPassive
+end
 
+local function testSlotRulesAndLabels(
+	cardNew: CardData,
+	cardUpgrade: CardData,
+	cardReplace: CardData,
+	cardStat: CardData,
+	cardPassive: CardData
+)
 	-- Slot replacement rules match server UpgradePool.applyPick.
 	local emptySlots = { "", "", "" }
 	local partialSlots = { "taunt", "stinger", "" }
@@ -198,6 +202,13 @@ function UpgradeStore.selfTest()
 	assert(UpgradeStore.categoryLabel(cardUpgrade) == "SUBIR NIVEL", "upgradeAbility label")
 	assert(UpgradeStore.categoryLabel(cardStat) == "ESTADÍSTICA", "stat label")
 	assert(UpgradeStore.categoryLabel(cardPassive) == "PASIVA", "passive label")
+end
+
+local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardData, cardReplace: CardData)
+	UpgradeStore.reset()
+	assert(not UpgradeStore.hasOffer(), "starts with no active offer")
+	assert(UpgradeStore.pending() == 0, "starts with 0 pending offers")
+	assert(UpgradeStore.replacingCardIndex() == nil, "starts outside replace mode")
 
 	local sampleOffer: OfferData = {
 		offerId = 1,
@@ -229,6 +240,12 @@ function UpgradeStore.selfTest()
 	assert(Config.UPGRADE_CHOICES == 3, "config keeps 3 upgrade choices")
 	UpgradeStore.reset()
 	assert(not UpgradeStore.hasOffer(), "reset clears offer")
+end
+
+function UpgradeStore.selfTest()
+	local cardNew, cardUpgrade, cardReplace, cardStat, cardPassive = makeSampleCards()
+	testSlotRulesAndLabels(cardNew, cardUpgrade, cardReplace, cardStat, cardPassive)
+	testOfferStateTransitions(cardNew, cardUpgrade, cardReplace)
 end
 
 return UpgradeStore

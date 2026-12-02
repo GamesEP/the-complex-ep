@@ -189,6 +189,44 @@ local OD_WAVE_FADE_FROM = 0.62
 local OD_WAVE_FADE_SPAN = 0.38
 local OD_WAVE_DEBRIS = 0.2
 
+-- Positions the twin opposing 6-segment whirlwind blade ribbons for one frame.
+local function updateSpinRibbons(segs: { Part }, pos: Vector3, radius: number, elapsed: number, u: number)
+	local baseAngle = elapsed * SPIN_TURN_RATE
+	local curR = radius * (SPIN_START_REACH + SPIN_GROW_REACH * (1 - (1 - u) * (1 - u)))
+	local fade = if u > SPIN_FADE_FROM then (u - SPIN_FADE_FROM) / SPIN_FADE_SPAN else 0
+	for bladeIdx = 0, 1 do
+		local bladeBase = baseAngle + bladeIdx * math.pi
+		local tilt = if bladeIdx == 0 then 1 else -1
+		for seg = 1, SPIN_BLADE_SEGMENTS do
+			local p = segs[bladeIdx * SPIN_BLADE_SEGMENTS + seg]
+			local a0 = bladeBase - (seg - 1) * SPIN_SEGMENT_STEP
+			local a1 = bladeBase - seg * SPIN_SEGMENT_STEP
+			local frac = (seg - 1) / (SPIN_BLADE_SEGMENTS - 1)
+			local rSeg = curR * (1 - frac * SPIN_TAIL_SHRINK)
+			local pt0 = Vector3.new(
+				pos.X + math.cos(a0) * rSeg,
+				pos.Y + math.sin(a0) * SPIN_WOBBLE * tilt,
+				pos.Z + math.sin(a0) * rSeg
+			)
+			local pt1 = Vector3.new(
+				pos.X + math.cos(a1) * rSeg,
+				pos.Y + math.sin(a1) * SPIN_WOBBLE * tilt,
+				pos.Z + math.sin(a1) * rSeg
+			)
+			local mid = (pt0 + pt1) * 0.5
+			local chord = math.max((pt1 - pt0).Magnitude * SPIN_CHORD_OVERLAP, SPIN_MIN_CHORD)
+			p.Size = Vector3.new(
+				SPIN_RIBBON_WIDTH * (1 - frac * SPIN_RIBBON_WIDTH_TAPER),
+				SPIN_RIBBON_HEIGHT * (1 - frac * SPIN_RIBBON_HEIGHT_TAPER),
+				chord
+			)
+			p.CFrame = CFrame.lookAt(mid, pt0) * CFrame.Angles(0, 0, math.rad(SPIN_RIBBON_TILT_DEG * tilt))
+			p.Transparency =
+				math.clamp(SPIN_RIBBON_TRANSPARENCY + frac * SPIN_RIBBON_TAIL_FADE + fade * SPIN_RIBBON_END_FADE, 0, 1)
+		end
+	end
+end
+
 -- Silky 360° whirlwind spin: twin opposing curved golden-amber blade ribbons + smooth Beam
 -- floor shock ring + flying embers, flash, and soft ForceField wind dome.
 function OriginalAbilityVfx.spin(root: BasePart)
@@ -247,7 +285,6 @@ function OriginalAbilityVfx.spin(root: BasePart)
 
 	local startedAt = os.clock()
 	local duration = SPIN_SECONDS
-	local segStep = SPIN_SEGMENT_STEP
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
@@ -257,44 +294,7 @@ function OriginalAbilityVfx.spin(root: BasePart)
 			model:Destroy()
 			return
 		end
-		local pos = root.Position
-		local baseAngle = elapsed * SPIN_TURN_RATE
-		local curR = radius * (SPIN_START_REACH + SPIN_GROW_REACH * (1 - (1 - u) * (1 - u)))
-		local fade = if u > SPIN_FADE_FROM then (u - SPIN_FADE_FROM) / SPIN_FADE_SPAN else 0
-		for bladeIdx = 0, 1 do
-			local bladeBase = baseAngle + bladeIdx * math.pi
-			local tilt = if bladeIdx == 0 then 1 else -1
-			for seg = 1, SPIN_BLADE_SEGMENTS do
-				local p = segs[bladeIdx * SPIN_BLADE_SEGMENTS + seg]
-				local a0 = bladeBase - (seg - 1) * segStep
-				local a1 = bladeBase - seg * segStep
-				local frac = (seg - 1) / (SPIN_BLADE_SEGMENTS - 1)
-				local rSeg = curR * (1 - frac * SPIN_TAIL_SHRINK)
-				local pt0 = Vector3.new(
-					pos.X + math.cos(a0) * rSeg,
-					pos.Y + math.sin(a0) * SPIN_WOBBLE * tilt,
-					pos.Z + math.sin(a0) * rSeg
-				)
-				local pt1 = Vector3.new(
-					pos.X + math.cos(a1) * rSeg,
-					pos.Y + math.sin(a1) * SPIN_WOBBLE * tilt,
-					pos.Z + math.sin(a1) * rSeg
-				)
-				local mid = (pt0 + pt1) * 0.5
-				local chord = math.max((pt1 - pt0).Magnitude * SPIN_CHORD_OVERLAP, SPIN_MIN_CHORD)
-				p.Size = Vector3.new(
-					SPIN_RIBBON_WIDTH * (1 - frac * SPIN_RIBBON_WIDTH_TAPER),
-					SPIN_RIBBON_HEIGHT * (1 - frac * SPIN_RIBBON_HEIGHT_TAPER),
-					chord
-				)
-				p.CFrame = CFrame.lookAt(mid, pt0) * CFrame.Angles(0, 0, math.rad(SPIN_RIBBON_TILT_DEG * tilt))
-				p.Transparency = math.clamp(
-					SPIN_RIBBON_TRANSPARENCY + frac * SPIN_RIBBON_TAIL_FADE + fade * SPIN_RIBBON_END_FADE,
-					0,
-					1
-				)
-			end
-		end
+		updateSpinRibbons(segs, root.Position, radius, elapsed, u)
 	end)
 
 	SoundPlayer.play("playerSpin")

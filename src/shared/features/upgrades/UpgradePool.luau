@@ -377,6 +377,106 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 	end
 end
 
+local function replaceAbilitySlot(build: PlayerBuild, abilityId: string, replaceSlot: number?): boolean
+	if
+		not replaceSlot
+		or replaceSlot < 1
+		or replaceSlot > Config.ABILITY_SLOTS
+		or math.floor(replaceSlot) ~= replaceSlot
+	then
+		return false
+	end
+	local oldId = build.slots[replaceSlot]
+	if oldId then
+		build.levels[oldId] = nil
+	end
+	build.slots[replaceSlot] = abilityId
+	build.levels[abilityId] = 1
+	return true
+end
+
+local function applyAbilityCard(build: PlayerBuild, card: UpgradeCard, replaceSlot: number?): boolean
+	local abilityId = card.abilityId
+	if not abilityId then
+		return false
+	end
+	local existingSlot = UpgradePool.slotOf(build, abilityId)
+	if card.kind == "newAbility" then
+		if existingSlot then
+			local cur = build.levels[abilityId] or 1
+			build.levels[abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
+			return true
+		elseif #build.slots < Config.ABILITY_SLOTS then
+			table.insert(build.slots, abilityId)
+			build.levels[abilityId] = 1
+			return true
+		end
+		-- Slots filled while this offer sat in queue: require a valid replaceSlot (1..3).
+		return replaceAbilitySlot(build, abilityId, replaceSlot)
+	elseif card.kind == "upgradeAbility" then
+		if existingSlot then
+			local cur = build.levels[abilityId] or 1
+			build.levels[abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
+		elseif #build.slots < Config.ABILITY_SLOTS then
+			table.insert(build.slots, abilityId)
+			build.levels[abilityId] = 1
+		end
+		return true
+	elseif card.kind == "replaceAbility" then
+		if existingSlot then
+			local cur = build.levels[abilityId] or 1
+			build.levels[abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
+			return true
+		end
+		return replaceAbilitySlot(build, abilityId, replaceSlot)
+	end
+	return false
+end
+
+local function applyStatCard(build: PlayerBuild, statId: string?): (boolean, number)
+	local def = findStatDef(statId)
+	if not def then
+		return false, 0
+	end
+	local healDelta = 0
+	if def.stat == "maxHealth" then
+		build.maxHealthBonus += def.amount
+		healDelta = def.amount
+	elseif def.stat == "damage" then
+		build.damageBonus += def.amount
+	elseif def.stat == "speed" then
+		build.speedBonus += def.amount
+	elseif def.stat == "cooldown" then
+		build.cooldownMult = math.max(build.cooldownMult * (1 - def.amount), Config.MIN_COOLDOWN_MULTIPLIER)
+	elseif def.stat == "crit" then
+		build.critChance = math.min(build.critChance + def.amount, Config.MAX_CRIT_CHANCE or 0.75)
+	elseif def.stat == "lifeOnKill" then
+		build.lifeOnKill += def.amount
+	elseif def.stat == "heavyHaste" then
+		build.heavyChargeMult = math.max(build.heavyChargeMult * (1 - def.amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
+	elseif def.stat == "parryBonus" then
+		build.parryBonus += def.amount
+	end
+	return true, healDelta
+end
+
+local function applyPassiveCard(build: PlayerBuild, passiveId: string?): boolean
+	local def = findPassiveDef(passiveId)
+	if not def then
+		return false
+	end
+	if def.attribute == Attr.Player.HasDoubleJump then
+		build.hasDoubleJump = true
+	elseif def.attribute == Attr.Player.HasDoubleDash then
+		build.hasDoubleDash = true
+	elseif def.attribute == Attr.Player.HasDashBoost then
+		build.hasDashBoost = true
+	elseif def.attribute == Attr.Player.HasSwiftDash then
+		build.hasSwiftDash = true
+	end
+	return true
+end
+
 -- Applies a player's pick from the head of the queue. Returns `(ok, healAmount, pickedCard)`.
 function UpgradePool.applyPick(
 	build: PlayerBuild,
@@ -393,100 +493,16 @@ function UpgradePool.applyPick(
 	end
 	local card = offer.cards[cardIndex]
 	local healDelta = 0
+	local ok = false
 
-	if card.kind == "newAbility" and card.abilityId then
-		local existingSlot = UpgradePool.slotOf(build, card.abilityId)
-		if existingSlot then
-			local cur = build.levels[card.abilityId] or 1
-			build.levels[card.abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
-		elseif #build.slots < Config.ABILITY_SLOTS then
-			table.insert(build.slots, card.abilityId)
-			build.levels[card.abilityId] = 1
-		else
-			-- Slots filled while this offer sat in queue: require a valid replaceSlot (1..3).
-			if
-				not replaceSlot
-				or replaceSlot < 1
-				or replaceSlot > Config.ABILITY_SLOTS
-				or math.floor(replaceSlot) ~= replaceSlot
-			then
-				return false, 0, nil
-			end
-			local oldId = build.slots[replaceSlot]
-			if oldId then
-				build.levels[oldId] = nil
-			end
-			build.slots[replaceSlot] = card.abilityId
-			build.levels[card.abilityId] = 1
-		end
-	elseif card.kind == "upgradeAbility" and card.abilityId then
-		if UpgradePool.slotOf(build, card.abilityId) then
-			local cur = build.levels[card.abilityId] or 1
-			build.levels[card.abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
-		elseif #build.slots < Config.ABILITY_SLOTS then
-			table.insert(build.slots, card.abilityId)
-			build.levels[card.abilityId] = 1
-		end
-	elseif card.kind == "replaceAbility" and card.abilityId then
-		local existingSlot = UpgradePool.slotOf(build, card.abilityId)
-		if existingSlot then
-			local cur = build.levels[card.abilityId] or 1
-			build.levels[card.abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
-		else
-			if
-				not replaceSlot
-				or replaceSlot < 1
-				or replaceSlot > Config.ABILITY_SLOTS
-				or math.floor(replaceSlot) ~= replaceSlot
-			then
-				return false, 0, nil
-			end
-			local oldId = build.slots[replaceSlot]
-			if oldId then
-				build.levels[oldId] = nil
-			end
-			build.slots[replaceSlot] = card.abilityId
-			build.levels[card.abilityId] = 1
-		end
+	if card.kind == "newAbility" or card.kind == "upgradeAbility" or card.kind == "replaceAbility" then
+		ok = applyAbilityCard(build, card, replaceSlot)
 	elseif card.kind == "stat" then
-		local def = findStatDef(card.statId)
-		if not def then
-			return false, 0, nil
-		end
-		if def.stat == "maxHealth" then
-			build.maxHealthBonus += def.amount
-			healDelta = def.amount
-		elseif def.stat == "damage" then
-			build.damageBonus += def.amount
-		elseif def.stat == "speed" then
-			build.speedBonus += def.amount
-		elseif def.stat == "cooldown" then
-			build.cooldownMult = math.max(build.cooldownMult * (1 - def.amount), Config.MIN_COOLDOWN_MULTIPLIER)
-		elseif def.stat == "crit" then
-			build.critChance = math.min(build.critChance + def.amount, Config.MAX_CRIT_CHANCE or 0.75)
-		elseif def.stat == "lifeOnKill" then
-			build.lifeOnKill += def.amount
-		elseif def.stat == "heavyHaste" then
-			build.heavyChargeMult =
-				math.max(build.heavyChargeMult * (1 - def.amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
-		elseif def.stat == "parryBonus" then
-			build.parryBonus += def.amount
-		end
+		ok, healDelta = applyStatCard(build, card.statId)
 	elseif card.kind == "passive" then
-		local def = findPassiveDef(card.passiveId)
-		if not def then
-			return false, 0, nil
-		end
-		if def.attribute == Attr.Player.HasDoubleJump then
-			build.hasDoubleJump = true
-		elseif def.attribute == Attr.Player.HasDoubleDash then
-			build.hasDoubleDash = true
-		elseif def.attribute == Attr.Player.HasDashBoost then
-			build.hasDashBoost = true
-		elseif def.attribute == Attr.Player.HasSwiftDash then
-			build.hasSwiftDash = true
-		end
-	else
+		ok = applyPassiveCard(build, card.passiveId)
+	end
+	if not ok then
 		return false, 0, nil
 	end
 
@@ -609,7 +625,7 @@ end
 -- Self test
 --=============================================================================
 
-function UpgradePool.selfTest()
+local function testOfferRollAndQueue()
 	local seed = 0.13
 	local function detRng(): number
 		seed = (seed * 7.31 + 0.29) % 1
@@ -667,7 +683,9 @@ function UpgradePool.selfTest()
 	UpgradePool.enqueue(build, UpgradePool.rollRoomOffer(build, detRng))
 	UpgradePool.autoResolveAll(build, detRng)
 	assert(#build.queue == 0, "autoResolveAll empties the queue")
+end
 
+local function testCopySanitizationAndSynergies()
 	-- Honest upgrade copy per ability type.
 	assert(
 		string.find(makeAbilityCard("bulwark", "upgradeAbility", 2).effect, "duración") ~= nil,
@@ -734,7 +752,9 @@ function UpgradePool.selfTest()
 		},
 	})
 	assert(UpgradePool.applyPick(synBuild, 202, 3) and synBuild.hasSwiftDash, "swift dash passive activates cleanly")
+end
 
+local function testDirectBuildHelpers()
 	-- Direct debug build-editing helpers.
 	local dbg = UpgradePool.initial()
 	assert(UpgradePool.setSlot(dbg, 1, "spin", 2), "setSlot equips spin Lv.2")
@@ -756,6 +776,12 @@ function UpgradePool.selfTest()
 		UpgradePool.setPassiveDirect(dbg, "passive_double_jump", false) and not dbg.hasDoubleJump,
 		"setPassiveDirect disables double jump"
 	)
+end
+
+function UpgradePool.selfTest()
+	testOfferRollAndQueue()
+	testCopySanitizationAndSynergies()
+	testDirectBuildHelpers()
 end
 
 return UpgradePool

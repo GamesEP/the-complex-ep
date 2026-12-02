@@ -91,70 +91,64 @@ end
 -- Self test
 --=============================================================================
 
-function Defense.selfTest()
-	local base: HitContext = {
-		now = 10,
-		invulnerableUntil = 0,
-		blocking = false,
-		parryUntil = 0,
-		defenseBuffUntil = 0,
-		canBlock = true,
-		canParry = true,
-		blockReduction = Config.BLOCK_DAMAGE_REDUCTION,
-		defenseReduction = Config.BUFF_DEFENSE_REDUCTION,
-	}
-
+local function testGuardAndBuffHits(base: HitContext)
 	-- Normal unmitigated hit.
-	local dmg, out = Defense.resolveHit(20, base)
-	assert(dmg == 20 and out == "hit", "unmitigated hit takes full damage")
+	local hitDmg, hitOut = Defense.resolveHit(20, base)
+	assert(hitDmg == 20 and hitOut == "hit", "unmitigated hit takes full damage")
 
 	-- Dash i-frames beat everything.
 	local dashCtx = table.clone(base)
 	dashCtx.invulnerableUntil = 10.2
 	dashCtx.blocking = true
 	dashCtx.parryUntil = 10.2
-	dmg, out = Defense.resolveHit(20, dashCtx)
-	assert(dmg == 0 and out == "invulnerable", "dash i-frames take priority and deal 0")
+	local dashDmg, dashOut = Defense.resolveHit(20, dashCtx)
+	assert(dashDmg == 0 and dashOut == "invulnerable", "dash i-frames take priority and deal 0")
 
 	-- Perfect Parry negates 100% damage.
 	local parryCtx = table.clone(base)
 	parryCtx.blocking = true
 	parryCtx.parryUntil = 10.2
-	dmg, out = Defense.resolveHit(20, parryCtx)
-	assert(dmg == 0 and out == "parry", "parry inside PARRY_WINDOW deals 0")
+	local parryDmg, parryOut = Defense.resolveHit(20, parryCtx)
+	assert(parryDmg == 0 and parryOut == "parry", "parry inside PARRY_WINDOW deals 0")
 
 	-- Normal Block (after Parry window) cuts damage by BLOCK_DAMAGE_REDUCTION (70%).
 	local blockCtx = table.clone(base)
 	blockCtx.blocking = true
 	blockCtx.parryUntil = 9.5
-	dmg, out = Defense.resolveHit(20, blockCtx)
+	local blockDmg, blockOut = Defense.resolveHit(20, blockCtx)
 	assert(
-		math.abs(dmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION)) < 1e-6 and out == "block",
+		math.abs(blockDmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION)) < 1e-6 and blockOut == "block",
 		"block reduces damage by 70%"
 	)
 
 	-- 50% Defense buff halves unblocked damage and stacks with Block.
 	local defCtx = table.clone(base)
 	defCtx.defenseBuffUntil = 20
-	dmg, out = Defense.resolveHit(20, defCtx)
-	assert(math.abs(dmg - 10) < 1e-6 and out == "hit", "50% defense buff halves damage")
+	local defDmg, defOut = Defense.resolveHit(20, defCtx)
+	assert(math.abs(defDmg - 10) < 1e-6 and defOut == "hit", "50% defense buff halves damage")
 
 	local bothCtx = table.clone(blockCtx)
 	bothCtx.defenseBuffUntil = 20
-	dmg, out = Defense.resolveHit(20, bothCtx)
+	local bothDmg, bothOut = Defense.resolveHit(20, bothCtx)
 	assert(
-		math.abs(dmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION) * 0.5) < 1e-6 and out == "block",
+		math.abs(bothDmg - 20 * (1 - Config.BLOCK_DAMAGE_REDUCTION) * 0.5) < 1e-6 and bothOut == "block",
 		"defense buff stacks with block"
 	)
+end
 
+local function testSpecialHits(base: HitContext)
 	-- Unblockable grab drain still benefits from the 50% Defense buff.
-	local grabCtx = table.clone(defCtx)
+	local grabCtx = table.clone(base)
+	grabCtx.defenseBuffUntil = 20
 	grabCtx.blocking = true
 	grabCtx.parryUntil = 11
 	grabCtx.canBlock = false
 	grabCtx.canParry = false
-	dmg, out = Defense.resolveHit(8, grabCtx)
-	assert(math.abs(dmg - 4) < 1e-6 and out == "hit", "unblockable drain ignores guard but keeps 50% defense buff")
+	local grabDmg, grabOut = Defense.resolveHit(8, grabCtx)
+	assert(
+		math.abs(grabDmg - 4) < 1e-6 and grabOut == "hit",
+		"unblockable drain ignores guard but keeps 50% defense buff"
+	)
 
 	-- Parry-only Paso Fantasma strike: bypasses Dash i-frames and passive Block, countered only by Parry.
 	local phantomDashCtx = table.clone(base)
@@ -162,21 +156,23 @@ function Defense.selfTest()
 	phantomDashCtx.canDodge = false
 	phantomDashCtx.canBlock = false
 	phantomDashCtx.canParry = true
-	dmg, out = Defense.resolveHit(15, phantomDashCtx)
-	assert(dmg == 15 and out == "hit", "parry-only strike bypasses dash i-frames")
+	local pDashDmg, pDashOut = Defense.resolveHit(15, phantomDashCtx)
+	assert(pDashDmg == 15 and pDashOut == "hit", "parry-only strike bypasses dash i-frames")
 
 	local phantomBlockCtx = table.clone(phantomDashCtx)
 	phantomBlockCtx.blocking = true
 	phantomBlockCtx.parryUntil = 9.5
-	dmg, out = Defense.resolveHit(15, phantomBlockCtx)
-	assert(dmg == 15 and out == "hit", "parry-only strike bypasses passive block outside parry window")
+	local pBlockDmg, pBlockOut = Defense.resolveHit(15, phantomBlockCtx)
+	assert(pBlockDmg == 15 and pBlockOut == "hit", "parry-only strike bypasses passive block outside parry window")
 
 	local phantomParryCtx = table.clone(phantomDashCtx)
 	phantomParryCtx.blocking = true
 	phantomParryCtx.parryUntil = 10.2
-	dmg, out = Defense.resolveHit(15, phantomParryCtx)
-	assert(dmg == 0 and out == "parry", "parry negates parry-only strike completely")
+	local pParryDmg, pParryOut = Defense.resolveHit(15, phantomParryCtx)
+	assert(pParryDmg == 0 and pParryOut == "parry", "parry negates parry-only strike completely")
+end
 
+local function testWalkSpeed()
 	-- WalkSpeed combinations.
 	local baseWalk: WalkSpeedContext = {
 		baseSpeed = 26,
@@ -219,6 +215,23 @@ function Defense.selfTest()
 	attackLockedWalk.stunned = false
 	attackLockedWalk.attackLocked = true
 	assert(Defense.walkSpeed(attackLockedWalk) == 0, "attack-locked player has 0 WalkSpeed regardless of speed buff")
+end
+
+function Defense.selfTest()
+	local base: HitContext = {
+		now = 10,
+		invulnerableUntil = 0,
+		blocking = false,
+		parryUntil = 0,
+		defenseBuffUntil = 0,
+		canBlock = true,
+		canParry = true,
+		blockReduction = Config.BLOCK_DAMAGE_REDUCTION,
+		defenseReduction = Config.BUFF_DEFENSE_REDUCTION,
+	}
+	testGuardAndBuffHits(base)
+	testSpecialHits(base)
+	testWalkSpeed()
 end
 
 return Defense

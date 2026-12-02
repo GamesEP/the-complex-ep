@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The shapes CombatService's submodules pass between them, and the context table `init.luau`
 	owns and hands to each submodule's `init`. Types only; requiring this returns an empty table.
@@ -14,6 +15,8 @@ export type Enemy = {
 	radius: number,
 	health: number,
 	dead: boolean?,
+	kind: string,
+	weapon: string?,
 	spec: any,
 	state: any,
 }

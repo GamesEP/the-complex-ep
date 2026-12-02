@@ -117,6 +117,74 @@ local function DifficultyBar(props)
 	})
 end
 
+local function BaseLoadoutPanel(props)
+	return React.createElement(ui.Panel, {
+		name = "BaseLoadout",
+		order = 4,
+		size = UDim2.new(0, props.width, 0, 0),
+		padding = 14,
+		accentColor = ui.HAZARD,
+		accent = "left",
+	}, {
+		Stack = React.createElement("UIListLayout", {
+			Padding = UDim.new(0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Title = React.createElement("TextLabel", {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, 18),
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = ui.HAZARD,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = "EQUIPO INICIAL UNIVERSAL  //  PISO 1 (5 SALAS)",
+		}),
+		Stats = React.createElement("TextLabel", {
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Font = ui.BODY_FONT,
+			TextSize = 14,
+			TextColor3 = ui.TEXT,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			Text = `Vida {Config.PLAYER_MAX_HEALTH}  ·  Velocidad {Config.MOVE_SPEED}  ·  Espada Base (Combo 3 golpes + Ataque Pesado)  ·  Dash  ·  Bloqueo / Parry`,
+		}),
+		Progression = React.createElement("TextLabel", {
+			LayoutOrder = 3,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = ui.MUTED,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			Text = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte hasta derrotar al Jefe Oh.",
+		}),
+	})
+end
+
+local function StartRunButton(props)
+	return React.createElement("TextButton", {
+		Name = "StartRunButton",
+		LayoutOrder = 5,
+		Size = UDim2.fromOffset(math.min(props.cardWidth, 320), 48),
+		BackgroundColor3 = props.color,
+		BorderSizePixel = 0,
+		Font = ui.DISPLAY_FONT,
+		TextSize = 18,
+		TextColor3 = ui.INK,
+		Text = if props.pending then "INICIANDO..." else "INICIAR RUN",
+		[React.Event.Activated] = props.onActivate,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
+	})
+end
+
 local function StartRunScreen(props)
 	local metrics = Scaled.useLayout()
 	local serverMode = hooks.useAttribute(props.world, Attr.World.ServerMode)
@@ -199,67 +267,12 @@ local function StartRunScreen(props)
 				compact = metrics.compact,
 				maxWidth = available,
 			}),
-			Loadout = React.createElement(ui.Panel, {
-				name = "BaseLoadout",
-				order = 4,
-				size = UDim2.new(0, cardWidth, 0, 0),
-				padding = 14,
-				accentColor = ui.HAZARD,
-				accent = "left",
-			}, {
-				Stack = React.createElement("UIListLayout", {
-					Padding = UDim.new(0, 6),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				Title = React.createElement("TextLabel", {
-					LayoutOrder = 1,
-					Size = UDim2.new(1, 0, 0, 18),
-					BackgroundTransparency = 1,
-					Font = ui.MONO_FONT,
-					TextSize = 12,
-					TextColor3 = ui.HAZARD,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = "EQUIPO INICIAL UNIVERSAL  //  PISO 1 (5 SALAS)",
-				}),
-				Stats = React.createElement("TextLabel", {
-					LayoutOrder = 2,
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					BackgroundTransparency = 1,
-					Font = ui.BODY_FONT,
-					TextSize = 14,
-					TextColor3 = ui.TEXT,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextWrapped = true,
-					Text = `Vida {Config.PLAYER_MAX_HEALTH}  ·  Velocidad {Config.MOVE_SPEED}  ·  Espada Base (Combo 3 golpes + Ataque Pesado)  ·  Dash  ·  Bloqueo / Parry`,
-				}),
-				Progression = React.createElement("TextLabel", {
-					LayoutOrder = 3,
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					BackgroundTransparency = 1,
-					Font = ui.MONO_FONT,
-					TextSize = 12,
-					TextColor3 = ui.MUTED,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextWrapped = true,
-					Text = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte hasta derrotar al Jefe Oh.",
-				}),
-			}),
-			StartButton = React.createElement("TextButton", {
-				Name = "StartRunButton",
-				LayoutOrder = 5,
-				Size = UDim2.fromOffset(math.min(cardWidth, 320), 48),
-				BackgroundColor3 = currentDef.color,
-				BorderSizePixel = 0,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 18,
-				TextColor3 = ui.INK,
-				Text = if pending then "INICIANDO..." else "INICIAR RUN",
-				[React.Event.Activated] = startRun,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
+			Loadout = React.createElement(BaseLoadoutPanel, { width = cardWidth }),
+			StartButton = React.createElement(StartRunButton, {
+				cardWidth = cardWidth,
+				color = currentDef.color,
+				pending = pending,
+				onActivate = startRun,
 			}),
 		}),
 	})

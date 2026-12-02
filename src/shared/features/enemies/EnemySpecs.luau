@@ -307,6 +307,103 @@ local function applyCadenceScale(atk: ResolvedAttack, cadenceScale: number)
 	end
 end
 
+local function applyVariantOverrides(
+	kindName: string,
+	baseAttacks: { ResolvedAttack },
+	baseHealth: number,
+	variantSpec: { [string]: any },
+	keepAway: number?,
+	catalog: { [string]: any }?
+): number
+	local health = if type(variantSpec.health) == "number" then variantSpec.health else baseHealth
+	if variantSpec.modifyAttacks then
+		local byId = indexAttacks(baseAttacks)
+		for attackId, patch in pairs(variantSpec.modifyAttacks) do
+			local target = byId[attackId]
+			assert(target ~= nil, `EnemySpecs: variant for "{kindName}" modifies unknown attack "{attackId}"`)
+			applyAttackPatch(target, patch, keepAway)
+		end
+	end
+	if variantSpec.attacks then
+		for _, entry in ipairs(variantSpec.attacks) do
+			local resolved = EnemySpecs.resolveAttack(entry, keepAway, catalog)
+			insertWithPriority(baseAttacks, resolved, entry.priority)
+		end
+	end
+	return health
+end
+
+local function resolveBossPhase(
+	kindName: string,
+	phaseIndex: number,
+	pDef: BossPhaseDef,
+	prevPhase: ResolvedPhaseSpec,
+	baseSpeed: number,
+	baseRecover: number,
+	prevCadence: number,
+	prevSpeedScale: number,
+	keepAway: number?,
+	catalog: { [string]: any }?
+): (ResolvedPhaseSpec, number, number)
+	local cadenceScale = if type(pDef.cadenceScale) == "number" then pDef.cadenceScale else prevCadence
+	local speedScale = if type(pDef.speedScale) == "number" then pDef.speedScale else prevSpeedScale
+
+	-- Clone previous phase's attacks, filtering out any disabled moves.
+	local disabled: { [string]: boolean } = {}
+	if pDef.disableAttacks then
+		for _, id in ipairs(pDef.disableAttacks) do
+			disabled[id] = true
+		end
+	end
+
+	local nextAttacks: { ResolvedAttack } = {}
+	for _, atk in ipairs(prevPhase.attacks) do
+		if not disabled[atk.id] then
+			local copy = cloneAttack(atk)
+			-- Reset scaled timings back to base before applying this phase's cadenceScale.
+			copy.windup = copy._baseWindup
+			copy.cooldown = copy._baseCooldown
+			copy.recover = copy._baseRecover
+			table.insert(nextAttacks, copy)
+		end
+	end
+
+	if pDef.modifyAttacks then
+		local byId = indexAttacks(nextAttacks)
+		for attackId, patch in pairs(pDef.modifyAttacks) do
+			local target = byId[attackId]
+			assert(target ~= nil, `EnemySpecs: phase {phaseIndex} of "{kindName}" modifies unknown attack "{attackId}"`)
+			applyAttackPatch(target, patch, keepAway)
+		end
+	end
+
+	if pDef.unlockAttacks then
+		for _, entry in ipairs(pDef.unlockAttacks) do
+			local resolved = EnemySpecs.resolveAttack(entry, keepAway, catalog)
+			insertWithPriority(nextAttacks, resolved, entry.priority)
+		end
+	end
+
+	for _, atk in ipairs(nextAttacks) do
+		applyCadenceScale(atk, cadenceScale)
+	end
+
+	local nextPhase: ResolvedPhaseSpec = {
+		phaseIndex = phaseIndex,
+		hpThreshold = pDef.hpThreshold,
+		shiftDuration = pDef.shiftDuration or 1.5,
+		telegraphColor = pDef.telegraphColor or DEFAULT_SHIFT_COLOR,
+		burstColor = pDef.burstColor or DEFAULT_BURST_COLOR,
+		sfx = pDef.sfx or DEFAULT_SHIFT_SFX,
+		speed = baseSpeed * speedScale,
+		recover = baseRecover * cadenceScale,
+		attacks = nextAttacks,
+		attacksById = indexAttacks(nextAttacks),
+		resetCooldowns = if pDef.resetCooldowns then table.clone(pDef.resetCooldowns) else nil,
+	}
+	return nextPhase, cadenceScale, speedScale
+end
+
 -- Resolves an arbitrary raw enemy spec table (used by both production `resolve` and pure unit tests).
 function EnemySpecs.resolveRaw(
 	kindName: string,
@@ -326,26 +423,9 @@ function EnemySpecs.resolveRaw(
 		table.insert(baseAttacks, EnemySpecs.resolveAttack(entry, keepAway, catalog))
 	end
 
-	-- Apply weapon variant overrides: health, extra attacks (with priority), and patches by id.
 	local baseHealth = rawSpec.health or 1
 	if variantSpec then
-		if type(variantSpec.health) == "number" then
-			baseHealth = variantSpec.health
-		end
-		if variantSpec.modifyAttacks then
-			local byId = indexAttacks(baseAttacks)
-			for attackId, patch in pairs(variantSpec.modifyAttacks) do
-				local target = byId[attackId]
-				assert(target ~= nil, `EnemySpecs: variant for "{kindName}" modifies unknown attack "{attackId}"`)
-				applyAttackPatch(target, patch, keepAway)
-			end
-		end
-		if variantSpec.attacks then
-			for _, entry in ipairs(variantSpec.attacks) do
-				local resolved = EnemySpecs.resolveAttack(entry, keepAway, catalog)
-				insertWithPriority(baseAttacks, resolved, entry.priority)
-			end
-		end
+		baseHealth = applyVariantOverrides(kindName, baseAttacks, baseHealth, variantSpec, keepAway, catalog)
 	end
 
 	local baseSpeed = rawSpec.speed or 10
@@ -373,66 +453,18 @@ function EnemySpecs.resolveRaw(
 		local prevSpeedScale = 1
 		local phaseIndex = 2
 		while rawPhases[phaseIndex] do
-			local pDef: BossPhaseDef = rawPhases[phaseIndex]
-			local cadenceScale = if type(pDef.cadenceScale) == "number" then pDef.cadenceScale else prevCadence
-			local speedScale = if type(pDef.speedScale) == "number" then pDef.speedScale else prevSpeedScale
-
-			-- Clone previous phase's attacks, filtering out any disabled moves.
-			local disabled: { [string]: boolean } = {}
-			if pDef.disableAttacks then
-				for _, id in ipairs(pDef.disableAttacks) do
-					disabled[id] = true
-				end
-			end
-
-			local nextAttacks: { ResolvedAttack } = {}
-			for _, atk in ipairs(prevPhase.attacks) do
-				if not disabled[atk.id] then
-					local copy = cloneAttack(atk)
-					-- Reset scaled timings back to base before applying this phase's cadenceScale.
-					copy.windup = copy._baseWindup
-					copy.cooldown = copy._baseCooldown
-					copy.recover = copy._baseRecover
-					table.insert(nextAttacks, copy)
-				end
-			end
-
-			if pDef.modifyAttacks then
-				local byId = indexAttacks(nextAttacks)
-				for attackId, patch in pairs(pDef.modifyAttacks) do
-					local target = byId[attackId]
-					assert(
-						target ~= nil,
-						`EnemySpecs: phase {phaseIndex} of "{kindName}" modifies unknown attack "{attackId}"`
-					)
-					applyAttackPatch(target, patch, keepAway)
-				end
-			end
-
-			if pDef.unlockAttacks then
-				for _, entry in ipairs(pDef.unlockAttacks) do
-					local resolved = EnemySpecs.resolveAttack(entry, keepAway, catalog)
-					insertWithPriority(nextAttacks, resolved, entry.priority)
-				end
-			end
-
-			for _, atk in ipairs(nextAttacks) do
-				applyCadenceScale(atk, cadenceScale)
-			end
-
-			local nextPhase: ResolvedPhaseSpec = {
-				phaseIndex = phaseIndex,
-				hpThreshold = pDef.hpThreshold,
-				shiftDuration = pDef.shiftDuration or 1.5,
-				telegraphColor = pDef.telegraphColor or DEFAULT_SHIFT_COLOR,
-				burstColor = pDef.burstColor or DEFAULT_BURST_COLOR,
-				sfx = pDef.sfx or DEFAULT_SHIFT_SFX,
-				speed = baseSpeed * speedScale,
-				recover = baseRecover * cadenceScale,
-				attacks = nextAttacks,
-				attacksById = indexAttacks(nextAttacks),
-				resetCooldowns = if pDef.resetCooldowns then table.clone(pDef.resetCooldowns) else nil,
-			}
+			local nextPhase, cadenceScale, speedScale = resolveBossPhase(
+				kindName,
+				phaseIndex,
+				rawPhases[phaseIndex],
+				prevPhase,
+				baseSpeed,
+				baseRecover,
+				prevCadence,
+				prevSpeedScale,
+				keepAway,
+				catalog
+			)
 			table.insert(resolvedPhases, nextPhase)
 			prevPhase = nextPhase
 			prevCadence = cadenceScale
@@ -509,7 +541,7 @@ end
 -- Self test
 --=============================================================================
 
-function EnemySpecs.selfTest()
+local function testAttackCatalog()
 	-- 1. Every entry in Config.ENEMY_ATTACKS resolves cleanly and references valid SFX & pose keys.
 	local attackCount = 0
 	for id, def in pairs(Config.ENEMY_ATTACKS) do
@@ -535,9 +567,38 @@ function EnemySpecs.selfTest()
 		attackCount += 1
 	end
 	assert(attackCount >= 21, `expected at least 21 attack templates, got {attackCount}`)
+end
 
+local function testSyntheticBossPhases()
 	-- 2. Variant overrides, params shallow-merge, and 3-phase cumulative escalation + difficulty scaling.
-	local syntheticBoss = {
+	local attacks: { AttackEntry } = {
+		{ ref = "bossNova", cooldown = 10.0 },
+		{ ref = "myDash", steps = 3, windup = 0.6, cooldown = 8.0 },
+		{ ref = "bossCone", maxRange = 18 },
+	}
+	local phases: { [number]: BossPhaseDef } = {
+		[2] = {
+			hpThreshold = 0.60,
+			shiftDuration = 1.5,
+			cadenceScale = 0.75,
+			modifyAttacks = {
+				myDash = { steps = 4 },
+				bossNova = { params = { waves = 3 } },
+			},
+			resetCooldowns = { myDash = 0.5 },
+		},
+		[3] = {
+			hpThreshold = 0.25,
+			shiftDuration = 1.8,
+			cadenceScale = 0.60,
+			speedScale = 1.20,
+			unlockAttacks = {
+				{ ref = "gonRings", priority = 1, initialDelay = 1.0, damage = 25 },
+			},
+			disableAttacks = { "bossCone" },
+		},
+	}
+	local syntheticBoss: { [string]: any } = {
 		displayName = "TestBoss",
 		isBoss = true,
 		health = 1000,
@@ -546,33 +607,8 @@ function EnemySpecs.selfTest()
 		size = Vector3.new(6, 10, 6),
 		color = Color3.fromRGB(200, 40, 40),
 		locomotion = { mode = "chase" },
-		attacks = {
-			{ ref = "bossNova", cooldown = 10.0 },
-			{ ref = "myDash", steps = 3, windup = 0.6, cooldown = 8.0 },
-			{ ref = "bossCone", maxRange = 18 },
-		},
-		phases = {
-			[2] = {
-				hpThreshold = 0.60,
-				shiftDuration = 1.5,
-				cadenceScale = 0.75,
-				modifyAttacks = {
-					myDash = { steps = 4 },
-					bossNova = { params = { waves = 3 } },
-				},
-				resetCooldowns = { myDash = 0.5 },
-			},
-			[3] = {
-				hpThreshold = 0.25,
-				shiftDuration = 1.8,
-				cadenceScale = 0.60,
-				speedScale = 1.20,
-				unlockAttacks = {
-					{ ref = "gonRings", priority = 1, initialDelay = 1.0, damage = 25 },
-				},
-				disableAttacks = { "bossCone" },
-			},
-		},
+		attacks = attacks,
+		phases = phases,
 	}
 
 	local normalSpec = EnemySpecs.resolveRaw("testBoss", syntheticBoss, nil, "normal", 1)
@@ -608,12 +644,18 @@ function EnemySpecs.selfTest()
 	-- Difficulty scaling scales health, speeds, and every phase's unlocked/modified damage without mutating templates.
 	local deadSpec = EnemySpecs.resolveRaw("testBoss", syntheticBoss, nil, "deadzone", 4)
 	assert(deadSpec.health > normalSpec.health, "deadzone + 4p co-op scales boss HP")
-	assert(deadSpec.phases[3].attacksById.gonRings.damage > 25, "deadzone scales newly unlocked Phase 3 attack damage")
 	assert(
-		deadSpec.phases[2].attacksById.myDash.speed > p2.attacksById.myDash.speed,
+		(deadSpec.phases[3].attacksById.gonRings.damage or 0) > 25,
+		"deadzone scales newly unlocked Phase 3 attack damage"
+	)
+	assert(
+		(deadSpec.phases[2].attacksById.myDash.speed or 0) > (p2.attacksById.myDash.speed or 0),
 		"deadzone scales dash speed uniformly"
 	)
 	assert(Config.ENEMY_ATTACKS.bossNova.params.waves == 2, "resolve never mutates Config.ENEMY_ATTACKS")
+end
+
+local function testEnemyKindsCatalog()
 	-- 3. Validate every real enemy kind, weapon variant, phase threshold, and difficulty tier in Config.ENEMY_KINDS.
 	local kindCount = 0
 	for kindName, rawSpec in pairs(Config.ENEMY_KINDS) do
@@ -666,6 +708,12 @@ function EnemySpecs.selfTest()
 	assert(omgP2.attacksById.myBlades.params.count == 6, "OhMyGon Phase 2 escalates myBlades to 6 blades")
 	assert(omgP2.attacksById.gonRain.params.count == 5, "OhMyGon Phase 2 escalates gonRain to 5 zones")
 	assert(omgP2.attacksById.gonRings.params.count == 3, "OhMyGon Phase 2 escalates gonRings to 3 rings")
+end
+
+function EnemySpecs.selfTest()
+	testAttackCatalog()
+	testSyntheticBossPhases()
+	testEnemyKindsCatalog()
 end
 
 return EnemySpecs

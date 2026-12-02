@@ -233,7 +233,7 @@ end
 -- Self test
 --=============================================================================
 
-function CombatState.selfTest()
+local function testMovementAndCancel()
 	-- Movement policy: completely removed during Startup, Active, Lunge, Hitstop, Ability, Dash, CC, Downed.
 	for _, locked in ipairs({
 		"lunge",
@@ -294,7 +294,9 @@ function CombatState.selfTest()
 	)
 	assert(CombatState.isSteeringAway(northRef, Vector3.new(1, 0, 0), 120), "90 deg breaks general direction")
 	assert(CombatState.isSteeringAway(northRef, Vector3.new(0, 0, 1), 120), "opposite direction steers away")
+end
 
+local function testLungePivotAndHitstop()
 	-- Opposite-direction lunge abort (> 120 deg aborts; neutral / forward / 90 deg does not).
 	local north = Vector3.new(0, 0, -1)
 	local south = Vector3.new(0, 0, 1)
@@ -323,7 +325,9 @@ function CombatState.selfTest()
 	local dHeavy, sHeavy = CombatState.hitstopSpec("heavy", false)
 	local _, sArmored = CombatState.hitstopSpec("heavy", true)
 	assert(dHeavy > dLight and sHeavy > sLight and sArmored > sHeavy, "hitstop scales with tier and armor")
+end
 
+local function testInterruptsAndHitboxWindows()
 	-- Heavy charge interruption: ONLY heavy attacks / CC / lethal cancel charge; light hits do not.
 	assert(not CombatState.shouldCancelHeavyCharge({ outcome = "hit" }), "light hit does NOT cancel heavy charge")
 	assert(
@@ -382,6 +386,12 @@ function CombatState.selfTest()
 	assert(CombatState.activeHitboxDuration("heavyAttack") == Config.HEAVY_ATTACK_ACTIVE_SECONDS, "heavy active window")
 	assert(CombatState.activeHitboxDuration("spin") == Config.SPIN_ACTIVE_SECONDS, "spin active window")
 	assert(CombatState.activeHitboxDuration("stinger") == Config.STINGER_ACTIVE_SECONDS, "stinger active window")
+end
+
+function CombatState.selfTest()
+	testMovementAndCancel()
+	testLungePivotAndHitstop()
+	testInterruptsAndHitboxWindows()
 end
 
 return CombatState

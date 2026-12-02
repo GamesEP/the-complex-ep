@@ -33,8 +33,12 @@ local function cloneWaves(waves: { { [string]: number } }): { { [string]: number
 	return out
 end
 
+local function defaultRng(): number
+	return math.random()
+end
+
 function FloorGenerator.generateFloor(floorIndex: number, rng: (() -> number)?): { RoomPlan }
-	local rand = rng or math.random
+	local rand = rng or defaultRng
 	local floorDef = Config.FLOORS[floorIndex] or Config.FLOORS[1]
 	local roomsPerFloor = math.max(Config.ROOMS_PER_FLOOR or 5, 1)
 	local hasBoss = floorDef.bossRoom ~= nil
@@ -109,7 +113,7 @@ function FloorGenerator.generateFloor(floorIndex: number, rng: (() -> number)?):
 end
 
 function FloorGenerator.generateRun(rng: (() -> number)?): RunPlan
-	local rand = rng or math.random
+	local rand = rng or defaultRng
 	local floorsCount = math.max(Config.FLOORS_PER_RUN or 5, 1)
 	local run: RunPlan = {}
 	for f = 1, floorsCount do

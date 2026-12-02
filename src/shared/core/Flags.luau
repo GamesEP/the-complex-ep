@@ -135,11 +135,7 @@ local function spec(fields: any): Spec
 	return fields
 end
 
-function Flags.selfTest()
-	local ENV = "development"
-	local OTHER = "production"
-
-	--- Names ---------------------------------------------------------------
+local function testCatalogNames()
 	-- A flag name becomes an attribute name, and SetAttribute throws on anything outside
 	-- [A-Za-z0-9_]. Caught here rather than on the first player to join a real server.
 	for name, entry in pairs(Config.FLAGS) do
@@ -154,33 +150,35 @@ function Flags.selfTest()
 		local rollout = entry.rollout or 0
 		assert(rollout >= 0 and rollout <= 100, `flag "{name}" has a rollout outside 0..100`)
 	end
+end
 
+local function testResolutionRules(env: string, other: string)
 	--- Precedence ----------------------------------------------------------
-	local everything = spec({ default = { [ENV] = true }, staff = true, rollout = 100 })
+	local everything = spec({ default = { [env] = true }, staff = true, rollout = 100 })
 
 	assert(
-		Flags.resolve("X", everything, { environment = ENV, userId = 1, isStaff = true, override = false }) == false,
+		Flags.resolve("X", everything, { environment = env, userId = 1, isStaff = true, override = false }) == false,
 		"an override must beat staff, the rollout and the default — otherwise it is not a kill switch"
 	)
 	assert(
-		Flags.resolve("X", spec({ default = false }), { environment = ENV, userId = 1, override = true }) == true,
+		Flags.resolve("X", spec({ default = false }), { environment = env, userId = 1, override = true }) == true,
 		"an override turns a flag on as well as off"
 	)
 	assert(
 		Flags.resolve(
 			"X",
 			spec({ default = false, staff = true }),
-			{ environment = ENV, userId = 1, isStaff = true, override = nil }
+			{ environment = env, userId = 1, isStaff = true, override = nil }
 		) == true,
 		"staff beats the default"
 	)
 	assert(
-		Flags.resolve("X", spec({ default = false, staff = true }), { environment = ENV, userId = 1, isStaff = false })
+		Flags.resolve("X", spec({ default = false, staff = true }), { environment = env, userId = 1, isStaff = false })
 			== false,
 		"staff is not everyone"
 	)
 	assert(
-		Flags.resolve("X", spec({ default = false, staff = false }), { environment = ENV, userId = 1, isStaff = true })
+		Flags.resolve("X", spec({ default = false, staff = false }), { environment = env, userId = 1, isStaff = true })
 			== false,
 		"a flag that is not staff-enabled stays off for staff"
 	)
@@ -191,15 +189,15 @@ function Flags.selfTest()
 	-- whole catalogue with it.
 	for _, junk in ipairs({ "true", 1, {}, "" } :: { any }) do
 		assert(
-			Flags.resolve("X", spec({ default = true }), { environment = ENV, userId = 1, override = junk }) == true,
+			Flags.resolve("X", spec({ default = true }), { environment = env, userId = 1, override = junk }) == true,
 			"a non-boolean override must be ignored, not treated as false"
 		)
 	end
 
 	--- Environment defaults ------------------------------------------------
-	local perEnv = spec({ default = { [ENV] = true, [OTHER] = false } })
-	assert(Flags.resolve("X", perEnv, { environment = ENV, userId = 1 }) == true)
-	assert(Flags.resolve("X", perEnv, { environment = OTHER, userId = 1 }) == false)
+	local perEnv = spec({ default = { [env] = true, [other] = false } })
+	assert(Flags.resolve("X", perEnv, { environment = env, userId = 1 }) == true)
+	assert(Flags.resolve("X", perEnv, { environment = other, userId = 1 }) == false)
 	assert(
 		Flags.resolve("X", perEnv, { environment = "qa", userId = 1 }) == false,
 		"an environment the flag says nothing about is off — a new environment must not inherit a feature by accident"
@@ -207,17 +205,18 @@ function Flags.selfTest()
 
 	--- Rollout -------------------------------------------------------------
 	local tenth = spec({ default = false, rollout = 10 })
-	assert(Flags.resolve("X", tenth, { environment = ENV, userId = 0 }) == false, "a rollout needs a real user id")
+	assert(Flags.resolve("X", tenth, { environment = env, userId = 0 }) == false, "a rollout needs a real user id")
 	assert(
-		Flags.resolve("X", spec({ default = false, rollout = 100 }), { environment = ENV, userId = 7 }) == true,
+		Flags.resolve("X", spec({ default = false, rollout = 100 }), { environment = env, userId = 7 }) == true,
 		"100% is everybody"
 	)
 	assert(
-		Flags.resolve("X", spec({ default = false, rollout = 0 }), { environment = ENV, userId = 7 }) == false,
+		Flags.resolve("X", spec({ default = false, rollout = 0 }), { environment = env, userId = 7 }) == false,
 		"0% is nobody"
 	)
+end
 
-	--- The hash ------------------------------------------------------------
+local function testBucketHash()
 	assert(
 		Flags.bucket("X", 12345) == Flags.bucket("X", 12345),
 		"the bucket must be stable, or a player flickers in and out of a feature"
@@ -251,13 +250,24 @@ function Flags.selfTest()
 			`decile {i - 1} holds {count} of {SAMPLE} ids — the rollout hash is not spreading players evenly`
 		)
 	end
+end
 
-	--- The catalogue -------------------------------------------------------
-	local resolved = Flags.all({ environment = ENV, userId = 1 }, { EXAMPLE_TOAST = false })
+local function testCatalogResolution(env: string)
+	local resolved = Flags.all({ environment = env, userId = 1 }, { EXAMPLE_TOAST = false })
 	for name in pairs(Config.FLAGS) do
 		assert(type(resolved[name]) == "boolean", `Flags.all left "{name}" unresolved`)
 	end
 	assert(resolved.NOT_A_FLAG == nil, "Flags.all must not invent a flag an override mentions")
+end
+
+function Flags.selfTest()
+	local ENV = "development"
+	local OTHER = "production"
+
+	testCatalogNames()
+	testResolutionRules(ENV, OTHER)
+	testBucketHash()
+	testCatalogResolution(ENV)
 end
 
 return Flags

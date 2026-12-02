@@ -1,0 +1,184 @@
+--!strict
+--[[
+	Isolated Hub & Co-op Party screen (`plans/gdd/ui.md`, `plans/roadmap.md HS-26`).
+
+	Visible while `World.ServerMode == "hub"`:
+	  - Left/Top panel: Squad Roster (1-4 slots), Open/Private privacy toggle, Leader Kick controls,
+	    Difficulty selector (`Fácil`, `Normal`, `Difícil`, `Zona Muerta`), and bold **INICIAR RUN**
+	    button (solo or leader).
+	  - Right/Bottom panel: Live scrollable Hub player list (`Active = true` for input sinking) with
+	    one-click **UNIRSE** (to open parties) or **INVITAR** (creates/invites to party).
+	  - Top-center toast: Private party invitation banner with live countdown bar (`PARTY_INVITE_SECONDS`)
+	    and **ACEPTAR** / **RECHAZAR** buttons, plus status notices.
+
+	Root component and mount; every hook is called from `HubPartyUi` below in a fixed order, and
+	child modules (`HubHeader`, `SquadPanel`, `HubRosterPanel`) are hook-free (`docs/ui-architecture.md`).
+]]
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
+local Config = require(Shared.core.Config)
+local Remotes = require(Shared.core.Net.Remotes)
+
+local React = require(ReplicatedStorage:WaitForChild("Packages").react)
+
+local Client = script:FindFirstAncestor("Client")
+local UI = require(Client.ui.Mount)
+local Layout = require(Client.ui.ScreenMetrics)
+local Scaled = require(Client.ui.DesignScale)
+local hooks = require(Client.ui.hooks)
+local ui = require(Client.ui.theme.Widgets)
+
+local PartyStore = require(script.Parent.Parent.stores.PartyStore)
+
+local HubHeader = require(script.HubHeader)
+local HubRosterPanel = require(script.HubRosterPanel)
+local HubState = require(script.HubState)
+local SquadPanel = require(script.SquadPanel)
+
+local localPlayer = Players.LocalPlayer
+
+local function HubPartyUi(props): any
+	local metrics = Scaled.useLayout()
+	local serverMode = hooks.useAttribute(props.world, Attr.World.ServerMode)
+	local roster = HubState.useHubRoster()
+	local invites = hooks.useAtom(PartyStore.invites)
+	local notice = hooks.useAtom(PartyStore.notice)
+	local launching = hooks.useAtom(PartyStore.launching)
+	local clockNow = HubState.useHubClock(serverMode)
+
+	if serverMode ~= "hub" then
+		return nil
+	end
+
+	local view = HubState.resolveViewState(roster, localPlayer.UserId, launching)
+	local compact = metrics.compact
+	local topOffset = ui.MARGIN + Layout.inset()
+	local availableW = metrics.room.X - 2 * ui.MARGIN
+	-- Landscape phones have >= 900 design units of room at UI_MIN_SCALE, so side-by-side panels
+	-- keep both Squad + Start Run and Hub Roster visible without vertical scrolling or clipping.
+	local twoColumn = availableW >= 780
+	local leftW = if twoColumn then math.min(math.floor(availableW * 0.56), 540) else math.min(availableW, 560)
+	local rightW = if twoColumn then math.min(availableW - leftW - 14, 380) else leftW
+	local headerClear = if compact then 46 else 64
+	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + headerClear + ui.MARGIN))
+
+	local bodyChildren = {
+		Layout = React.createElement("UIListLayout", {
+			FillDirection = if twoColumn then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = if twoColumn then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
+			Padding = UDim.new(0, 14),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Squad = React.createElement(SquadPanel, {
+			width = leftW,
+			compact = compact,
+			localUserId = localPlayer.UserId,
+			view = view,
+		}),
+		Players = React.createElement(HubRosterPanel, {
+			width = rightW,
+			twoColumn = twoColumn,
+			compact = compact,
+			roster = roster,
+			localUserId = localPlayer.UserId,
+			view = view,
+		}),
+	}
+
+	return React.createElement(Scaled.Frame, nil, {
+		-- Subtle dark top header banner leaving the 3D Hub visible behind the side/bottom cards.
+		TopBanner = React.createElement(HubHeader, {
+			topOffset = topOffset,
+			compact = compact,
+			availableWidth = availableW,
+			invites = invites,
+			notice = notice,
+			clockNow = clockNow,
+		}),
+		Body = if twoColumn
+			then React.createElement("Frame", {
+				Name = "HubBody",
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, topOffset + headerClear),
+				Size = bodySize,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+			}, bodyChildren)
+			else React.createElement("ScrollingFrame", {
+				Name = "HubBody",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -ui.MARGIN),
+				Size = bodySize,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Active = true,
+				ScrollBarThickness = 4,
+				CanvasSize = UDim2.fromScale(0, 0),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			}, bodyChildren),
+	})
+end
+
+local screen = {}
+
+function screen.start()
+	local world = workspace:WaitForChild("World")
+
+	Remotes.PartyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
+		local t = workspace:GetServerTimeNow()
+		if kind == "invite" and type(payload) == "table" and type(payload.partyId) == "string" then
+			PartyStore.addInvite({
+				partyId = payload.partyId,
+				fromUserId = payload.fromUserId or 0,
+				fromName = tostring(payload.fromName or "Agente"),
+				expiresAt = if type(payload.expiresAt) == "number"
+					then payload.expiresAt
+					else t + Config.PARTY_INVITE_SECONDS,
+			})
+		elseif kind == "inviteCleared" and type(payload) == "table" and type(payload.partyId) == "string" then
+			PartyStore.removeInvite(payload.partyId)
+		elseif kind == "notice" and type(payload) == "table" and type(payload.text) == "string" then
+			local tone: "info" | "warn" | "error" = if payload.tone == "error"
+				then "error"
+				elseif payload.tone == "warn" then "warn"
+				else "info"
+			PartyStore.showNotice(tone, payload.text, t)
+		elseif kind == "launchFailed" then
+			PartyStore.setLaunching(false)
+			local msg = if type(payload) == "table" and type(payload.text) == "string"
+				then payload.text
+				else "No se pudo iniciar la run."
+			PartyStore.showNotice("error", msg, t, 6)
+		end
+	end)
+
+	ContextActionService:BindActionAtPriority("HubStartRunConfirm", function(_, inputState: Enum.UserInputState)
+		if world:GetAttribute(Attr.World.ServerMode) ~= "hub" then
+			return Enum.ContextActionResult.Pass
+		end
+		if inputState == Enum.UserInputState.Begin and not PartyStore.launching() then
+			local role = localPlayer:GetAttribute(Attr.Player.PartyRole)
+			local pid = localPlayer:GetAttribute(Attr.Player.PartyId)
+			if
+				(pid == nil or pid == "" or role == "leader")
+				and localPlayer:GetAttribute(Attr.Player.PartyLocked) ~= true
+			then
+				PartyStore.setLaunching(true)
+				Remotes.StartRun:FireServer()
+			end
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value + 55, Enum.KeyCode.Return, Enum.KeyCode.ButtonA)
+
+	return UI.mount("HubPartyUi", function()
+		return React.createElement(HubPartyUi, { world = world })
+	end, { displayOrder = 48 })
+end
+
+return screen

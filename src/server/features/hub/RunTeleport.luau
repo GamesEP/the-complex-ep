@@ -68,8 +68,11 @@ function RunTeleport.extractTeleportDifficulty(player: Player): string?
 		return nil
 	end
 	local tdata = joinData.TeleportData
-	if type(tdata) == "table" and type(tdata.difficulty) == "string" then
-		return tdata.difficulty
+	if type(tdata) == "table" then
+		local difficulty = (tdata :: { [string]: any }).difficulty
+		if type(difficulty) == "string" then
+			return difficulty
+		end
 	end
 	return nil
 end
@@ -149,7 +152,10 @@ function RunTeleport.launchParty(
 	end
 
 	local options = Instance.new("TeleportOptions")
-	options.ReservedServerAccessCode = accessCodeOrErr
+	-- `globalTypes.d.luau` omits `ReservedServerAccessCode` from `TeleportOptions`, though it is the
+	-- live Roblox property used with `ReserveServer`.
+	local optionsAny: any = options
+	optionsAny.ReservedServerAccessCode = accessCodeOrErr
 	options:SetTeleportData({
 		partyId = payload.partyId,
 		leaderId = payload.leaderId,

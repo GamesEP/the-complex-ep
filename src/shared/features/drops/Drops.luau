@@ -38,7 +38,8 @@ function Drops.roll(chanceRoll: number, kindRoll: number, dropChance: number, we
 
 	local target = math.clamp(kindRoll, 0, 0.999999) * total
 	local cursor = 0
-	for _, kind in ipairs(KINDS) do
+	for i = 1, #KINDS do
+		local kind: DropKind = KINDS[i]
 		local w = weights[kind] or 0
 		if w > 0 then
 			cursor += w

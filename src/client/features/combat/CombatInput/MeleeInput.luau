@@ -300,6 +300,47 @@ function MeleeInput.attack()
 end
 local attack = MeleeInput.attack
 
+local function runHeavySwing(
+	root: BasePart,
+	heavyAim: Vector3,
+	heavyTarget: BasePart?,
+	heavyRadius: number,
+	allowStep: boolean
+)
+	local windupDur = if allowStep then Config.HEAVY_ATTACK_STARTUP_SECONDS else Config.ATTACK_POST_LUNGE_SETTLE_SECONDS
+	beginMeleeStartup({
+		root = root,
+		initialAim = heavyAim,
+		startupSeconds = windupDur,
+		stepDistance = Config.HEAVY_ATTACK_STEP_DISTANCE,
+		targetBody = heavyTarget,
+		targetRadius = heavyRadius,
+		allowStep = allowStep,
+		onStart = function(startedAt: number)
+			ctx.lastSwingAt = startedAt
+			recordAction({
+				actionName = "heavyAttack",
+				startedAt = startedAt,
+				startupSeconds = windupDur,
+				useWhiffPenalty = true,
+				aimDir = heavyAim,
+			})
+		end,
+		onActive = function(finalAim: Vector3)
+			local doneClock = os.clock()
+			if heavyTarget and heavyTarget:IsDescendantOf(workspace) then
+				ctx.lastEngageAt = doneClock
+			end
+			local activeAction = ctx.activeAction
+			if activeAction then
+				activeAction.aimDir = finalAim
+			end
+			Effects.heavyAttack(root, finalAim, true)
+			Remotes.HeavyAttack:FireServer(finalAim)
+		end,
+	})
+end
+
 local function releaseHeavyAttack()
 	ctx.chargingHeavy = false
 	ctx.attackHeld = false
@@ -343,43 +384,6 @@ local function releaseHeavyAttack()
 	ctx.lastEngageAt = if targetBody then clock else -math.huge
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aim)
 
-	local function runHeavy(heavyAim: Vector3, heavyTarget: BasePart?, heavyRadius: number, allowStep: boolean)
-		local windupDur = if allowStep
-			then Config.HEAVY_ATTACK_STARTUP_SECONDS
-			else Config.ATTACK_POST_LUNGE_SETTLE_SECONDS
-		beginMeleeStartup({
-			root = root,
-			initialAim = heavyAim,
-			startupSeconds = windupDur,
-			stepDistance = Config.HEAVY_ATTACK_STEP_DISTANCE,
-			targetBody = heavyTarget,
-			targetRadius = heavyRadius,
-			allowStep = allowStep,
-			onStart = function(startedAt: number)
-				ctx.lastSwingAt = startedAt
-				recordAction({
-					actionName = "heavyAttack",
-					startedAt = startedAt,
-					startupSeconds = windupDur,
-					useWhiffPenalty = true,
-					aimDir = heavyAim,
-				})
-			end,
-			onActive = function(finalAim: Vector3)
-				local doneClock = os.clock()
-				if heavyTarget and heavyTarget:IsDescendantOf(workspace) then
-					ctx.lastEngageAt = doneClock
-				end
-				local activeAction = ctx.activeAction
-				if activeAction then
-					activeAction.aimDir = finalAim
-				end
-				Effects.heavyAttack(root, finalAim, true)
-				Remotes.HeavyAttack:FireServer(finalAim)
-			end,
-		})
-	end
-
 	if pick and targetBody and clock >= ctx.dashEndsAt then
 		startTrackedLunge({
 			root = root,
@@ -390,15 +394,15 @@ local function releaseHeavyAttack()
 			stopDist = Config.ATTACK_LUNGE_STOP_DISTANCE,
 			speed = Config.ATTACK_LUNGE_SPEED,
 			onComplete = function(finalAim: Vector3)
-				runHeavy(finalAim, targetBody, targetRadius, false)
+				runHeavySwing(root, finalAim, targetBody, targetRadius, false)
 			end,
 			allowMoveAbort = true,
 			onAbort = function(abortAim: Vector3, abortBody: BasePart?, abortRadius: number)
-				runHeavy(abortAim, abortBody, abortRadius, true)
+				runHeavySwing(root, abortAim, abortBody, abortRadius, true)
 			end,
 		})
 	else
-		runHeavy(aim, targetBody, targetRadius, true)
+		runHeavySwing(root, aim, targetBody, targetRadius, true)
 	end
 end
 

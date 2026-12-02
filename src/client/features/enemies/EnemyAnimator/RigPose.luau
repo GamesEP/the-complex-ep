@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Rig joints, skinned Gothic bones, and poses: finding the `Group`-tagged Motor6Ds on an enemy's
 	`Body` or the `Bone` descendants on a skinned Gothic rig, choosing the pose a rig should be

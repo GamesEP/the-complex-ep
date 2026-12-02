@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Area damage that outlives the attack that made it, or covers more than one player: boss shock
 	rings, the Artillero's (and Gon's) mortar zones, the Voltaico's contact aura, and the heavy
@@ -273,7 +274,7 @@ function Hazards.launchAreaHazard(
 	attack: EnemySpecs.ResolvedAttack?
 )
 	local atk = attack or Common.activePhaseSpec(enemy).attacksById.areaMortar
-	local params = if atk then atk.params else {}
+	local params: { [string]: any } = if atk then atk.params else {}
 	local radius = (atk and atk.radius) or 11
 	local height = (atk and atk.height) or 3.6
 	local telegraphDur = params.telegraph or 1.05

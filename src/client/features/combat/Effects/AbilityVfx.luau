@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Drafted abilities on the shared `UseAbility` remote (docs/abilities.md).
 
@@ -133,35 +134,26 @@ local BOOMERANG_SPIN_RATE = 26
 local BOOMERANG_ARC_OFFSET = 2.35
 local BOOMERANG_DEBRIS = 0.24
 
--- Santuario (heal zone): a floor veil, twelve orbiting rim arcs, and rising glowing motes.
+-- Santuario (heal zone): a floor veil, a smooth breathing Beam rim, and rising glowing motes.
 local HEAL_RING_COLOR = Color3.fromRGB(85, 245, 145)
 local HEAL_RING_SECONDS = 0.45
 local HEAL_VEIL_THICKNESS = 0.14
 local HEAL_VEIL_Y = 0.14
 local HEAL_VEIL_COLOR = Color3.fromRGB(70, 235, 135)
 local HEAL_VEIL_TRANSPARENCY = 0.76
-local HEAL_ARCS = 12
-local HEAL_ARC_LIGHT = Color3.fromRGB(155, 255, 195)
-local HEAL_ARC_DARK = Color3.fromRGB(80, 245, 145)
-local HEAL_ARC_SIZE = Vector3.new(0.38, 0.18, 2.2)
-local HEAL_ARC_Y = 0.22
-local HEAL_ARC_SPAWN_TRANSPARENCY = 0.28
+local HEAL_RIM_COLOR = Color3.fromRGB(115, 255, 175)
+local HEAL_RIM_Y = 0.22
+local HEAL_RIM_WIDTH = 0.48
+local HEAL_RIM_WIDTH_PULSE = 0.1
+local HEAL_RIM_BREATHE_RATE = 3.2
+local HEAL_RIM_RADIUS_PULSE = 0.02
+local HEAL_RIM_FADE = 0.24
+local HEAL_RIM_FADE_PULSE = 0.14
 local HEAL_FADE_SECONDS = 0.35
 local HEAL_DEBRIS = 0.4
 local HEAL_VEIL_PULSE_RATE = 5.2
 local HEAL_VEIL_FADE = 0.72
 local HEAL_VEIL_FADE_PULSE = 0.12
-local HEAL_ARC_LENGTH_OVERLAP = 1.18
-local HEAL_ORBIT_SPEED = 0.65
-local HEAL_WOBBLE_RATE = 4.2
-local HEAL_WOBBLE = 0.18
-local HEAL_BOB_RATE = 3
-local HEAL_BOB = 0.05
-local HEAL_ARC_WIDTH = 0.38
-local HEAL_ARC_HEIGHT = 0.18
-local HEAL_ARC_FADE = 0.24
-local HEAL_ARC_FADE_PULSE = 0.16
-local HEAL_ARC_FADE_RATE = 5
 local HEAL_MOTE_INTERVAL = 0.22
 local HEAL_MOTE_SPREAD = 0.85
 local HEAL_MOTE_Y = 0.5
@@ -503,6 +495,7 @@ end
 
 type ActiveHealZone = {
 	model: Model,
+	rim: Vfx.Circle,
 	conn: RBXScriptConnection,
 }
 -- Every heal zone still drawing, so the server's `clearZones` (a run ending) can stop them early.
@@ -511,6 +504,7 @@ local activeHealZones: { ActiveHealZone } = {}
 function AbilityVfx.clearHealZones()
 	for _, zone in ipairs(activeHealZones) do
 		zone.conn:Disconnect()
+		zone.rim:destroy()
 		if zone.model.Parent then
 			zone.model:Destroy()
 		end
@@ -539,8 +533,8 @@ local function spawnHealMote(position: Vector3, radius: number)
 	})
 end
 
--- Santuario persistent 10 s Healing Zone: soft ForceField emerald floor veil + smooth orbiting
--- curved perimeter arcs + gently rising healing motes (zero flat solid neon pancake).
+-- Santuario persistent 10 s Healing Zone: soft ForceField emerald floor veil + smooth breathing
+-- Beam perimeter ring + gently rising healing motes (zero flat solid neon pancake).
 function AbilityVfx.healZone(position: Vector3, radius: number, seconds: number)
 	floorRing(position, radius, HEAL_RING_COLOR, HEAL_RING_SECONDS)
 
@@ -557,19 +551,9 @@ function AbilityVfx.healZone(position: Vector3, radius: number, seconds: number)
 	veil.Material = Enum.Material.ForceField
 	veil.Parent = model
 
-	local arcCount = HEAL_ARCS
-	local rimArcs: { Part } = {}
-	for i = 1, arcCount do
-		local col = if i % 2 == 0 then HEAL_ARC_LIGHT else HEAL_ARC_DARK
-		local seg = Vfx.smoothPart(
-			HEAL_ARC_SIZE,
-			CFrame.new(position.X, HEAL_ARC_Y, position.Z),
-			col,
-			HEAL_ARC_SPAWN_TRANSPARENCY
-		)
-		seg.Parent = model
-		table.insert(rimArcs, seg)
-	end
+	local rimCenter = Vector3.new(position.X, HEAL_RIM_Y, position.Z)
+	local rim = Vfx.circle(HEAL_RIM_COLOR, true)
+	rim:set(rimCenter, radius, HEAL_RIM_WIDTH, HEAL_RIM_FADE)
 
 	local startedAt = os.clock()
 	local lastParticleAt = -1
@@ -579,6 +563,7 @@ function AbilityVfx.healZone(position: Vector3, radius: number, seconds: number)
 		local elapsed = os.clock() - startedAt
 		if elapsed >= seconds or not model.Parent then
 			conn:Disconnect()
+			rim:destroy()
 			local idx = table.find(activeHealZones, entry)
 			if idx then
 				table.remove(activeHealZones, idx)
@@ -593,27 +578,20 @@ function AbilityVfx.healZone(position: Vector3, radius: number, seconds: number)
 		end
 		local pulse = 0.5 + 0.5 * math.sin(elapsed * HEAL_VEIL_PULSE_RATE)
 		veil.Transparency = HEAL_VEIL_FADE + HEAL_VEIL_FADE_PULSE * pulse
-		local rimLen = (2 * math.pi * radius) / arcCount * HEAL_ARC_LENGTH_OVERLAP
-		for i, seg in ipairs(rimArcs) do
-			local a = elapsed * HEAL_ORBIT_SPEED + (i / arcCount) * math.pi * 2
-			local rWobble = radius + math.sin(elapsed * HEAL_WOBBLE_RATE + i) * HEAL_WOBBLE
-			local pt = Vector3.new(
-				position.X + math.cos(a) * rWobble,
-				HEAL_ARC_Y + math.sin(elapsed * HEAL_BOB_RATE + i) * HEAL_BOB,
-				position.Z + math.sin(a) * rWobble
-			)
-			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-			seg.Size = Vector3.new(HEAL_ARC_WIDTH, HEAL_ARC_HEIGHT, rimLen)
-			seg.CFrame = CFrame.lookAt(pt, pt + tangent)
-			seg.Transparency = HEAL_ARC_FADE + HEAL_ARC_FADE_PULSE * math.sin(elapsed * HEAL_ARC_FADE_RATE + i)
-		end
+		local breathe = math.sin(elapsed * HEAL_RIM_BREATHE_RATE)
+		rim:set(
+			rimCenter,
+			radius * (1 + HEAL_RIM_RADIUS_PULSE * breathe),
+			HEAL_RIM_WIDTH + HEAL_RIM_WIDTH_PULSE * breathe,
+			HEAL_RIM_FADE + HEAL_RIM_FADE_PULSE * (0.5 - 0.5 * breathe)
+		)
 
 		if elapsed - lastParticleAt >= HEAL_MOTE_INTERVAL then
 			lastParticleAt = elapsed
 			spawnHealMote(position, radius)
 		end
 	end)
-	entry = { model = model, conn = conn }
+	entry = { model = model, rim = rim, conn = conn }
 	table.insert(activeHealZones, entry)
 end
 

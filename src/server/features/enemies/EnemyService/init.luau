@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The enemies: spawning them, moving them, letting them act, and taking damage.
 
@@ -218,7 +219,7 @@ local function stepEnemy(
 			+ math.random() * (Config.AI_SHIFT_MAX_SECONDS - Config.AI_SHIFT_MIN_SECONDS)
 	end
 
-	local before = enemy.state.phase
+	local before: Brain.Phase = enemy.state.phase
 	local state, intent = Brain.step(enemy.spec, enemy.state, distance, t, canAttack)
 	enemy.state = state
 	local phaseSpec = activePhaseSpec(enemy)
@@ -323,7 +324,7 @@ local function assignTargets(
 							id = enemy,
 							targetKey = playerKey,
 							distance = dist,
-							phase = enemy.state.phase,
+							phase = enemy.state.phase :: string,
 						})
 					end
 				end

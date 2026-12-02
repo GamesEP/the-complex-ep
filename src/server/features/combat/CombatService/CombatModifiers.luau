@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The run-upgrade readers: each reads one attribute off the player and hands the raw value to
 	the pure rule in `shared/features/combat/CombatModifiers`, which is what `make test` asserts.
@@ -26,7 +27,7 @@ function CombatModifiers.upgradeSpeedMult(player: Player): number
 	return Rules.multiplier(player:GetAttribute(Attr.Player.UpgradeSpeedMult))
 end
 
-function CombatModifiers.upgradeCooldownMult(player: Player): number
+local function upgradeCooldownMult(player: Player): number
 	return Rules.flooredMultiplier(player:GetAttribute(Attr.Player.UpgradeCooldownMult), Config.MIN_COOLDOWN_MULTIPLIER)
 end
 
@@ -53,12 +54,7 @@ function CombatModifiers.dashCooldownFor(player: Player): number
 	local swift = if player:GetAttribute(Attr.Player.HasSwiftDash) == true
 		then (Config.SWIFT_DASH_COOLDOWN_MULT or 0.75)
 		else 1
-	return Rules.dashCooldown(
-		Config.DASH_COOLDOWN,
-		CombatModifiers.upgradeCooldownMult(player),
-		swift,
-		Config.DASH_MIN_COOLDOWN
-	)
+	return Rules.dashCooldown(Config.DASH_COOLDOWN, upgradeCooldownMult(player), swift, Config.DASH_MIN_COOLDOWN)
 end
 
 -- Returns the player's current level (1..ABILITY_MAX_LEVEL) for `abilityId` from their drafted
@@ -82,12 +78,7 @@ function CombatModifiers.abilityCooldown(player: Player, baseCooldown: number, l
 		return 0
 	end
 	local _, cdMult = Abilities.levelMultipliers(level)
-	return Rules.abilityCooldown(
-		baseCooldown,
-		cdMult,
-		CombatModifiers.upgradeCooldownMult(player),
-		Config.ABILITY_MIN_COOLDOWN
-	)
+	return Rules.abilityCooldown(baseCooldown, cdMult, upgradeCooldownMult(player), Config.ABILITY_MIN_COOLDOWN)
 end
 
 function CombatModifiers.debugDamageMult(player: Player): number

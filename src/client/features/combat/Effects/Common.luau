@@ -1,10 +1,11 @@
+--!strict
 --[[
 	The two helpers more than one effect family needs: finding a player's root from a broadcast
 	argument, and the neon afterimage the dash and the Stinger both leave behind. Stateless.
 ]]
 
-local Debris = game:GetService("Debris")
-local TweenService = game:GetService("TweenService")
+local Client = script:FindFirstAncestor("Client")
+local Vfx = require(Client.core.Vfx)
 
 local Common = {}
 
@@ -25,34 +26,16 @@ end
 
 -- Spawns a translucent neon silhouette echo of a character's current pose (clean afterimage wake).
 function Common.spawnCharacterEcho(character: Model, tint: Color3, startTransparency: number, fadeSeconds: number)
-	local folder = Instance.new("Model")
-	folder.Name = "AbilityEcho"
-	for _, desc in ipairs(character:GetDescendants()) do
-		if desc:IsA("BasePart") and desc.Name ~= "HumanoidRootPart" and desc.Transparency < ECHO_SKIP_TRANSPARENCY then
-			local copy = Instance.new("Part")
-			if desc:IsA("Part") then
-				copy.Shape = desc.Shape
-			end
-			copy.Anchored = true
-			copy.CanCollide = false
-			copy.CanQuery = false
-			copy.CanTouch = false
-			copy.CastShadow = false
-			copy.Material = Enum.Material.Neon
-			copy.Color = tint
-			copy.Transparency = startTransparency
-			copy.Size = desc.Size
-			copy.CFrame = desc.CFrame
-			copy.Parent = folder
-			TweenService:Create(
-				copy,
-				TweenInfo.new(fadeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Transparency = 1 }
-			):Play()
-		end
-	end
-	folder.Parent = workspace
-	Debris:AddItem(folder, fadeSeconds + ECHO_DEBRIS_GRACE)
+	Vfx.silhouette({
+		model = character,
+		name = "AbilityEcho",
+		color = tint,
+		transparency = startTransparency,
+		duration = fadeSeconds,
+		skipName = "HumanoidRootPart",
+		skipTransparency = ECHO_SKIP_TRANSPARENCY,
+		lifetime = fadeSeconds + ECHO_DEBRIS_GRACE,
+	})
 end
 
 return Common

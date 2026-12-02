@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Client-side procedural animator for rigged `.rbxmx` enemies (walking, weapon-specific attack
 	windup/strike, and client-side death collapse clones).

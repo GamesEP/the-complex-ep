@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The boss bar and the multi-phase boss transition. The boss's own moves are in `BossActions`;
 	clearing their lingering effects is `Common.clearBossEffects`, since an interrupt on any enemy

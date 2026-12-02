@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The local player's own swing, dash and spin, drawn the instant they press — before the server
 	has heard about it. Client-only parts: nobody else sees them, and nothing collides with them.

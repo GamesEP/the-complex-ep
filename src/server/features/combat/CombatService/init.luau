@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The player's side of a fight: their stats, their swings, their dash and spin, and the one
 	function anything uses to hurt them.
@@ -339,7 +340,7 @@ function CombatService.applyUpgrades(player: Player, healDelta: number)
 
 	local t = now()
 	local maxDash = DropBuffs.maxDashCharges(player:GetAttribute(Attr.Player.SpeedBuffUntil), t, hasDoubleDash(player))
-	local state = dashStates[player] or { charges = maxDash, rechargeAt = 0 }
+	local state: { charges: number, rechargeAt: number } = dashStates[player] or { charges = maxDash, rechargeAt = 0 }
 	if state.charges < maxDash and (state.rechargeAt == 0 or t >= state.rechargeAt) then
 		state.charges = maxDash
 		state.rechargeAt = 0

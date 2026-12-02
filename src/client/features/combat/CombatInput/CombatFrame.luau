@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The per-frame DMC combat loop (`RenderStepped`): fires buffered recovery-cancels on frame 1 of
 	recovery, maintains or breaks the soft target lock based on directional input, gently tracks
@@ -183,7 +184,7 @@ local function applyRecoveryMoveCancel(
 	moveDirNow: Vector3?,
 	brokeLockThisFrame: boolean
 ): CombatState.Phase
-	local phaseNow = currentPhase(clock)
+	local phaseNow: CombatState.Phase = currentPhase(clock)
 	local activeAction = ctx.activeAction
 	if activeAction and phaseNow == "recovery" and moveDirNow ~= nil then
 		local steeringAway = false
@@ -288,7 +289,7 @@ function CombatFrame.step(dt: number)
 
 	local moveDirNow = Melee.flat(humanoid.MoveDirection)
 	local brokeLockThisFrame = maintainSoftLock(root, clock, moveDirNow)
-	local phaseNow = applyRecoveryMoveCancel(clock, moveDirNow, brokeLockThisFrame)
+	local phaseNow: CombatState.Phase = applyRecoveryMoveCancel(clock, moveDirNow, brokeLockThisFrame)
 
 	-- 5. Enforce WalkSpeed & AutoRotate for the resolved phase.
 	syncMovementPolicy(humanoid, clock, false)

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The state CombatInput's parts share, as one table `init.luau` creates and hands to each part's
 	`init`. Every field here is read or written by more than one part; state only one part uses

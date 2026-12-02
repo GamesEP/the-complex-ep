@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Everything enemies shoot: the ranged weapons' shots and tracers, a boss's orbs and blades, and
 	the thrown axe in flight. One list, stepped once per Heartbeat: a shot moves, stops at a wall or
@@ -104,7 +105,7 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 	Common.moveEnemy(enemy, CFrame.lookAt(origin, origin + heading))
 	enemy.aimAtTargetUntil = Common.now() + Config.ENEMY_FIRE_ANIM_SECONDS + FIRE_AIM_HOLD_MARGIN
 	local atk = attack or Common.activePhaseSpec(enemy).attacksById.rangedFire
-	local params = if atk then atk.params else {}
+	local params: { [string]: any } = if atk then atk.params else {}
 	local pelletCount = math.max(params.pelletCount or 1, 1)
 	local pelletSpreadDeg = params.pelletSpreadDeg or 0
 	local spreadDeg = params.burstSpreadDeg or 0
@@ -154,7 +155,7 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 			part.Position = spawnPos
 		end
 		part.Parent = folder
-		table.insert(projectiles, {
+		local shot: Projectile = {
 			part = part,
 			position = spawnPos,
 			velocity = velocity,
@@ -166,7 +167,8 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 			shooter = enemy,
 			laneY = laneY,
 			pointBlankFrom = if muzzle then Vector3.new(origin.X, laneY, origin.Z) else nil,
-		})
+		}
+		table.insert(projectiles, shot)
 	end
 
 	if enemy.hasJoints then
@@ -234,8 +236,9 @@ local function finishProjectile(shot: Projectile, prevPos: Vector3, axeMissed: b
 			-- over and retrieve it before fighting with it again.
 			Axe.clearDroppedAxe(thrower)
 			local landPos = Common.clampEnemyPos(prevPos, DROPPED_AXE_CLEARANCE)
-			thrower.droppedAxePos = Vector3.new(landPos.X, 0, landPos.Z)
-			thrower.droppedAxePart = Axe.createDroppedAxe(thrower.droppedAxePos)
+			local droppedPos = Vector3.new(landPos.X, 0, landPos.Z)
+			thrower.droppedAxePos = droppedPos
+			thrower.droppedAxePart = Axe.createDroppedAxe(droppedPos)
 			thrower.model:SetAttribute(Attr.Enemy.AxeThrown, true)
 			thrower.state = Brain.enterAxeRetrieve(thrower.state)
 			Common.setTelegraph(thrower, false)

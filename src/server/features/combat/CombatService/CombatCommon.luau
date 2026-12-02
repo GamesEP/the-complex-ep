@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The helpers every part of CombatService reaches for: the server clock, the living root, the
 	teammate broadcasts, the stun check, WalkSpeed, and cancelling a heavy charge or an Over Drive

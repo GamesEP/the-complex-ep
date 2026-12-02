@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The three original abilities, which keep their own remotes (docs/abilities.md): Torbellino
 	(spin), Estocada (stinger) and Corte Final (overdrive: the channelled aura and the crescent

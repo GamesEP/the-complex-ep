@@ -1,3 +1,4 @@
+--!strict
 --[[
 	What CombatInput asks before acting: is the player stunned, downed, gated out of combat, which
 	phase of the combat state machine they are in, and the WalkSpeed/AutoRotate that phase allows.
@@ -11,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
 local Abilities = require(Shared.features.combat.Abilities)
@@ -75,19 +77,24 @@ function Status.hasDoubleDash(): boolean
 end
 
 function Status.cooldownMult(): number
-	local v = player:GetAttribute(Attr.Player.UpgradeCooldownMult)
-	if type(v) ~= "number" or v <= 0 then
-		return 1
-	end
-	return math.max(v, Config.MIN_COOLDOWN_MULTIPLIER)
+	return CombatModifiers.flooredMultiplier(
+		player:GetAttribute(Attr.Player.UpgradeCooldownMult),
+		Config.MIN_COOLDOWN_MULTIPLIER
+	)
 end
 local cooldownMult = Status.cooldownMult
+
+function Status.dashCooldown(): number
+	local swiftMult = if player:GetAttribute(Attr.Player.HasSwiftDash) == true
+		then (Config.SWIFT_DASH_COOLDOWN_MULT or 0.75)
+		else 1
+	return CombatModifiers.dashCooldown(Config.DASH_COOLDOWN, cooldownMult(), swiftMult, Config.DASH_MIN_COOLDOWN)
+end
 
 function Status.abilitySlotInfo(slot: number): (string?, number)
 	local attr = player:GetAttribute(Attr.abilitySlot(slot))
 	if type(attr) == "string" and attr ~= "" then
-		local lv = player:GetAttribute(Attr.abilityLevel(slot))
-		return attr, if type(lv) == "number" and lv >= 1 then math.floor(lv) else 1
+		return attr, CombatModifiers.abilityLevel(player:GetAttribute(Attr.abilityLevel(slot)))
 	end
 	return nil, 0
 end
@@ -95,7 +102,7 @@ end
 function Status.effectiveCooldown(baseCooldown: number, level: number): number
 	local _, lvCd = Abilities.levelMultipliers(math.max(level, 1))
 	-- The same floor CombatService applies, so the predicted cooldown cannot run ahead of the server's.
-	return math.max(baseCooldown * lvCd * cooldownMult(), Config.ABILITY_MIN_COOLDOWN)
+	return CombatModifiers.abilityCooldown(baseCooldown, lvCd, cooldownMult(), Config.ABILITY_MIN_COOLDOWN)
 end
 
 -- The combat input gate. Matches RunDirector.isPaused(): blocks combat inputs while in the Hub,
@@ -223,7 +230,7 @@ local walkSpeedCtx: Defense.WalkSpeedContext = {
 -- Only exits Recovery early when `allowRecoveryMoveCancel` is explicitly true (steering away with
 -- no buffered action), preventing any WalkSpeed/AutoRotate leak between combo attacks.
 function Status.syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecoveryMoveCancel: boolean?)
-	local phase = currentPhase(clock)
+	local phase: CombatState.Phase = currentPhase(clock)
 	local canUnlockRecovery = allowRecoveryMoveCancel == true and ctx.bufferedAction == nil
 	local policy = CombatState.movementPolicy(phase, canUnlockRecovery)
 	if humanoid.AutoRotate ~= policy.autoRotate then

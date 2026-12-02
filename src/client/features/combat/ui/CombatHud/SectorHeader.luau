@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Top-center Sector Hazard pill: floor, room, difficulty, wave and hostiles, read from the
 	attributes the server keeps on the World folder. `roomLabel` is the wording, `SectorHeader`

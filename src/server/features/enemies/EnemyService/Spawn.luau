@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Putting an enemy on the board: choosing its weapon variant, resolving its spec once
 	(`EnemySpecs.resolve`), cloning its `.rbxmx` model (or a plain part when it has none), and the

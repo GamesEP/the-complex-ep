@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The fight's HUD under the Hazard Arc design system (docs/ui-design-system.md):
 	- Top-left: sharp architectural Vitals plate + active timed drop buff chips with live countdowns.
@@ -73,7 +74,7 @@ local ROOM_ATTRIBUTES = {
 -- How far the urgent plates lift to sit above the boss bar when one is showing.
 local BOSS_BAR_CLEARANCE = 62
 
-local function CombatHud(props)
+local function CombatHud(props: any): any
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
 

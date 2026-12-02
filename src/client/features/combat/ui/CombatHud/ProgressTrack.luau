@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The thin filled bar every CombatHud plate draws progress with — health, revive, heavy charge,
 	grab escape, boss HP — with optional evenly spaced tick marks.
@@ -13,7 +14,7 @@ local ui = require(Client.ui.theme.Widgets)
 
 local DEFAULT_HEIGHT = 10
 
-local function ProgressTrack(props)
+local function ProgressTrack(props: any)
 	local height = props.height or DEFAULT_HEIGHT
 	local children: { [string]: any } = {
 		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),

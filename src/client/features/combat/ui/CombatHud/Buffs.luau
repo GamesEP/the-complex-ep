@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Timed drop buff chips under the vitals plate, one per `SPECS` entry, each with a live
 	countdown. `SPECS` is also what `Clock` walks to feed the timers, so the chip at index i and the

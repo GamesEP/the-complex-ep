@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Where input and server state reach CombatInput: the ContextActionService bindings (one binding
 	per action covers keyboard, mouse and gamepad; touch is CombatHud's, calling the public API),
@@ -95,8 +96,10 @@ local ABILITY_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, run: () -> () 
 	},
 }
 
-local ATTACK_INPUTS = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 }
-local BLOCK_INPUTS = { Enum.UserInputType.MouseButton2, Enum.KeyCode.F, Enum.KeyCode.ButtonL1 }
+local ATTACK_INPUTS: { Enum.UserInputType | Enum.KeyCode } =
+	{ Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 }
+local BLOCK_INPUTS: { Enum.UserInputType | Enum.KeyCode } =
+	{ Enum.UserInputType.MouseButton2, Enum.KeyCode.F, Enum.KeyCode.ButtonL1 }
 
 function InputBindings.bindInputs()
 	for name, action in pairs(ACTIONS) do

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The player's defensive side: `hurt` (the one way anything damages a player), the grab gate and
 	the grab lock, stuns, the HUD warnings, and the Block remote that raises guard and opens the
@@ -84,7 +85,7 @@ function CombatDefense.hurt(
 
 	local t = now()
 	amount *= CombatModifiers.buffReduction(player, t)
-	local finalDamage, outcome = Defense.resolveHit(amount, {
+	local finalDamage, resolvedOutcome = Defense.resolveHit(amount, {
 		now = t,
 		invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil),
 		blocking = player:GetAttribute(Attr.Player.Blocking) == true,
@@ -96,6 +97,7 @@ function CombatDefense.hurt(
 		blockReduction = Config.BLOCK_DAMAGE_REDUCTION,
 		defenseReduction = Config.BUFF_DEFENSE_REDUCTION,
 	})
+	local outcome = resolvedOutcome :: Defense.HitOutcome
 
 	if outcome == "invulnerable" then
 		return false, "invulnerable"
@@ -142,18 +144,19 @@ function CombatDefense.hurt(
 		Remotes.CombatVfx:FireClient(player, "parryOnlyHit", pos or Vector3.zero)
 	end
 
+	local resolvedOutcome: Defense.HitOutcome = if outcome == "block" then "block" else "hit"
 	if finalDamage > 0 then
 		local onLethalDamage = ctx.onLethalDamage
 		if humanoid.Health - finalDamage <= 0 and onLethalDamage then
 			if onLethalDamage(player) then
 				humanoid.Health = 1
-				return true, outcome
+				return true, resolvedOutcome
 			end
 		end
 		humanoid:TakeDamage(finalDamage)
-		emitDebugLog("HURT", `Took {math.floor(finalDamage + 0.5)} dmg ({outcome})`, "hurt", player)
+		emitDebugLog("HURT", `Took {math.floor(finalDamage + 0.5)} dmg ({resolvedOutcome})`, "hurt", player)
 	end
-	return true, outcome
+	return true, resolvedOutcome
 end
 
 -- Returns whether a grabber may latch onto `player` right now. Respects Dash invulnerability

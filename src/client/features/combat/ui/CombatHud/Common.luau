@@ -1,3 +1,4 @@
+--!strict
 --[[
 	What more than one CombatHud zone uses: cooldown maths over replicated ready-at times, the
 	health palette, the binding maps that turn a 0..1 binding into a fill or a visibility, and the
@@ -46,13 +47,13 @@ function Common.healthColor(ratio: number): Color3
 	return ui.VITAL
 end
 
-function Common.fillOf(binding)
+function Common.fillOf(binding: any): any
 	return binding:map(function(value: number)
 		return UDim2.fromScale(math.clamp(value, 0, 1), 1)
 	end)
 end
 
-function Common.activeOf(binding)
+function Common.activeOf(binding: any): any
 	return binding:map(function(value: number)
 		return value > 0
 	end)

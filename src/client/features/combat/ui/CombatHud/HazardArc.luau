@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Bottom-right Hazard Arc: machined circular actuators for Attack, Dash, Block and the three
 	drafted ability slots (docs/abilities.md). Read-only plus click-to-select on PC/console; one-tap
@@ -90,7 +91,7 @@ end
 
 -- One drafted slot's actuator, or nil for an empty slot. A plain element builder, not a
 -- component: it adds no layer to the tree and calls no hook.
-local function abilityActuator(spec: AbilitySlotSpec, props, touch: boolean, clear: number, skillSize: number)
+local function abilityActuator(spec: AbilitySlotSpec, props: any, touch: boolean, clear: number, skillSize: number): any
 	local slot = spec.slot
 	local abilityId = props.slotAbility[slot]
 	if not abilityId then
@@ -128,7 +129,7 @@ local function abilityActuator(spec: AbilitySlotSpec, props, touch: boolean, cle
 	})
 end
 
-local function HazardArc(props)
+local function HazardArc(props: any)
 	-- Bottom-right radial arc geometry: on touch devices the 6 actuators wrap cleanly around
 	-- Roblox's built-in bottom-right jump button using real-pixel-compensated `Layout.jumpClearance()`
 	-- so jump is never obscured at any UIScale; on PC/console they fan tightly in the corner.

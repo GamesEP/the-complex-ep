@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The client half of the soft target lock: reads the living enemy bodies out of `World.Enemies`
 	and the locked one out of the shared context, and lets `shared/features/combat/Targeting`
@@ -22,7 +23,7 @@ function TargetLock.init(context: Context.Context)
 end
 
 -- Snapshots every living enemy body in `World.Enemies` as flat targets for `Melee.pickTarget`.
-function TargetLock.enemyTargets(): ({ Melee.Target }, { BasePart })
+local function enemyTargets(): ({ Melee.Target }, { BasePart })
 	local targets: { Melee.Target } = {}
 	local bodies: { BasePart } = {}
 	local world = workspace:FindFirstChild("World")
@@ -40,7 +41,6 @@ function TargetLock.enemyTargets(): ({ Melee.Target }, { BasePart })
 	end
 	return targets, bodies
 end
-local enemyTargets = TargetLock.enemyTargets
 
 -- Resolves the attack/ability target: keeps `lockedTarget` while neutral (`moveDir == nil`) or
 -- steering in its general direction (`TARGET_LOCK_CONE`); steering any other direction drops the

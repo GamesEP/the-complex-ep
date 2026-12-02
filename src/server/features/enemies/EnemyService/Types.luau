@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The types every part of EnemyService shares: the enemy record, the things it puts on the board
 	(shots, hazard zones, shock rings), the per-step context, and the context table `init.luau`

@@ -55,7 +55,7 @@ local PARTY_ATTRIBUTES = {
 
 local HubState = {}
 
-function HubState.snapshotPlayers(): { PlayerSnapshot }
+local function snapshotPlayers(): { PlayerSnapshot }
 	local list: { PlayerSnapshot } = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		local pid = p:GetAttribute(Attr.Player.PartyId)
@@ -95,14 +95,14 @@ function HubState.snapshotPlayers(): { PlayerSnapshot }
 end
 
 function HubState.useHubRoster(): { PlayerSnapshot }
-	local roster, setRoster = React.useState(HubState.snapshotPlayers)
+	local roster, setRoster = React.useState(snapshotPlayers)
 
 	React.useEffect(function()
 		local conns: { RBXScriptConnection } = {}
 		local playerConns: { [Player]: { RBXScriptConnection } } = {}
 
 		local function refresh()
-			setRoster(HubState.snapshotPlayers())
+			setRoster(snapshotPlayers())
 		end
 
 		local function watchPlayer(p: Player)

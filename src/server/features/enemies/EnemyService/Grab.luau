@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The Coloso's grab: catching a player, holding them in its claws while draining health, and
 	letting go — on an escape, a stun, its death, or the victim leaving. Whether a player can be

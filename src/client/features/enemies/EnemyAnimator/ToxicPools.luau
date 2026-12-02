@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The bubbling acid pools layered over every hazard zone the server places (Artillero mortar
 	puddles, Gon's toxic floor): a vapour emitter, counter-rotating surface swirls, an undulating

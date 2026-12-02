@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Per-frame overlays on an enemy that are not an attack's hit area: the overhead alert icon,
 	the stun halo, the axe enemy's in-hand axe hiding while its axe is thrown, the Paso Fantasma
@@ -320,14 +321,15 @@ local function updateStunHalo(rig: Rig, pos: Vector3, isStunned: boolean, clock:
 	end
 	local orbs = rig.stunOrbs
 	if not orbs then
-		orbs = {}
+		local created: { Part } = {}
 		for i = 1, STUN_STAR_COUNT do
 			local color = if i == 1 then STUN_STAR_COLOR_BRIGHT else STUN_STAR_COLOR
 			local star = makeVfxPart("EnemyStunStar", color, Enum.Material.Neon, Enum.PartType.Ball, 0.1)
 			star.Size = Vector3.one * STUN_STAR_SIZE
-			table.insert(orbs, star)
+			table.insert(created, star)
 		end
-		rig.stunOrbs = orbs
+		rig.stunOrbs = created
+		orbs = created
 	end
 	local haloY = pos.Y + rig.body.Size.Y / 2 + STUN_HALO_HEIGHT
 	local orbitR = math.max(rig.body.Size.X * STUN_ORBIT_SCALE, STUN_ORBIT_MIN)

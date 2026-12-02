@@ -1,3 +1,4 @@
+--!strict
 --[[
 	One-shot enemy effects: each is spawned by a server `EnemyAnim` event (or by a telegraph),
 	plays out on its own tweens and `Debris` lifetime, and is never touched again. Ballistic
@@ -64,7 +65,7 @@ local EXPLOSION = table.freeze({
 	LIGHT_RANGE_SCALE = 2.6,
 	LIGHT_MIN_RANGE = 36,
 	LIGHT_BRIGHTNESS = 5.5,
-	LIGHT_TWEEN = TweenInfo.new(0.26, QUAD, OUT),
+	LIGHT_DURATION = 0.26,
 
 	FIREBALL_COUNT = 4,
 	FIREBALL_ALT_COLOR = Color3.fromRGB(255, 175, 45),
@@ -108,27 +109,15 @@ local EXPLOSION = table.freeze({
 	SHRAPNEL_LIFE_MIN = 0.42,
 	SHRAPNEL_LIFE_SPREAD = 0.3,
 
-	EMBER_HOST_SIZE = Vector3.new(2, 1, 2),
-	EMBER_COLOR = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 140)),
-		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 110, 32)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 36, 40)),
-	}),
-	EMBER_SIZE = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.7),
-		NumberSequenceKeypoint.new(1, 0.1),
-	}),
-	EMBER_TRANSPARENCY = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.05),
-		NumberSequenceKeypoint.new(1, 1),
-	}),
+	EMBER_COLOR = Color3.fromRGB(255, 240, 140),
+	EMBER_FADE = Color3.fromRGB(255, 110, 32),
+	EMBER_SIZE = 0.7,
 	EMBER_LIFETIME = NumberRange.new(0.45, 0.9),
 	EMBER_SPEED = NumberRange.new(10, 26),
-	EMBER_SPREAD = Vector2.new(85, 85),
-	EMBER_ACCELERATION = Vector3.new(0, -18, 0),
+	EMBER_SPREAD = 85,
+	EMBER_GRAVITY = 18,
 	EMBER_LIGHT_EMISSION = 0.85,
 	EMBER_BURST = 22,
-	EMBER_LIFETIME_HOST = 1.1,
 })
 
 -- Paso Fantasma finisher: a crescent of arc segments plus radiating sparks.
@@ -174,7 +163,7 @@ local PHANTOM_SLASH = table.freeze({
 local STEP_GHOST = table.freeze({
 	SKIP_TRANSPARENCY = 0.95, -- parts this see-through are already invisible; skip them
 	ALPHA = 0.42,
-	TWEEN = TweenInfo.new(0.32, QUAD, OUT),
+	DURATION = 0.32,
 	LIFETIME = 0.36,
 })
 
@@ -185,14 +174,12 @@ local SLAM = table.freeze({
 	OUTER_DURATION = 0.36,
 	OUTER_COLOR = Color3.fromRGB(255, 145, 45),
 	OUTER_THICKNESS = 0.65,
-	OUTER_SEGS = 14,
 	INNER_LIFT = Vector3.new(0, 0.08, 0),
 	INNER_START_RADIUS = 1.2,
 	INNER_REACH = 0.62, -- of the slam radius
 	INNER_DURATION = 0.26,
 	INNER_COLOR = Color3.fromRGB(255, 235, 160),
 	INNER_THICKNESS = 0.46,
-	INNER_SEGS = 12,
 
 	DOME_COLOR = Color3.fromRGB(255, 165, 60),
 	DOME_ALPHA = 0.22,
@@ -277,7 +264,6 @@ local BOSS_SHOCK_RING = table.freeze({
 	COLOR = Color3.fromRGB(85, 255, 145),
 	START_RADIUS = 2.0,
 	THICKNESS = 0.75,
-	SEGS = 16,
 })
 
 -- Per-frame: ballistic sparks and droplets.
@@ -308,11 +294,9 @@ type ShockRingSpec = {
 	duration: number,
 	color: Color3,
 	thickness: number?,
-	segCount: number?,
 }
 
--- A smooth expanding floor ring (Vfx.ring). It used to be `segCount` ellipsoids, which read as a
--- jagged polygon from the isometric camera; `segCount` is kept for callers.
+-- A smooth expanding floor ring (`Vfx.ring`).
 local function spawnSmoothShockRing(spec: ShockRingSpec)
 	local startR = math.max(spec.startRadius, 1.0)
 	Vfx.ring({
@@ -389,20 +373,18 @@ local function spawnExplosionCore(center: Vector3, blastRadius: number)
 	local core = makeVfxPart("ExploderCoreFlash", EXPLOSION.CORE_COLOR, Enum.Material.Neon, Enum.PartType.Ball, 0.0)
 	core.Size = Vector3.one * EXPLOSION.CORE_SIZE
 	core.Position = center
-	local light = Instance.new("PointLight")
-	light.Color = EXPLOSION.LIGHT_COLOR
-	light.Range = math.max(blastRadius * EXPLOSION.LIGHT_RANGE_SCALE, EXPLOSION.LIGHT_MIN_RANGE)
-	light.Brightness = EXPLOSION.LIGHT_BRIGHTNESS
-	light.Shadows = false
-	light.Parent = core
 	TweenService:Create(core, EXPLOSION.CORE_TWEEN, {
 		Size = Vector3.one * (blastRadius * EXPLOSION.CORE_GROWTH),
 		Transparency = 1,
 	}):Play()
-	TweenService:Create(light, EXPLOSION.LIGHT_TWEEN, {
-		Brightness = 0,
-	}):Play()
 	Debris:AddItem(core, EXPLOSION.CORE_LIFETIME)
+	Vfx.flash({
+		position = center,
+		color = EXPLOSION.LIGHT_COLOR,
+		range = math.max(blastRadius * EXPLOSION.LIGHT_RANGE_SCALE, EXPLOSION.LIGHT_MIN_RANGE),
+		brightness = EXPLOSION.LIGHT_BRIGHTNESS,
+		duration = EXPLOSION.LIGHT_DURATION,
+	})
 end
 
 -- 2. Staggered inner fiery fireball puffs expanding rapidly outward.
@@ -512,23 +494,19 @@ local function spawnExplosionShrapnel(center: Vector3, blastRadius: number, t: n
 end
 
 -- 6. One-shot rising glowing ember & ash burst.
-local function spawnExplosionEmbers(center: Vector3, hotColor: Color3)
-	local emitterHost = makeVfxPart("ExploderEmberHost", hotColor, Enum.Material.SmoothPlastic, nil, 1, false)
-	emitterHost.Size = EXPLOSION.EMBER_HOST_SIZE
-	emitterHost.Position = center
-	local embers = Instance.new("ParticleEmitter")
-	embers.Color = EXPLOSION.EMBER_COLOR
-	embers.Size = EXPLOSION.EMBER_SIZE
-	embers.Transparency = EXPLOSION.EMBER_TRANSPARENCY
-	embers.Lifetime = EXPLOSION.EMBER_LIFETIME
-	embers.Speed = EXPLOSION.EMBER_SPEED
-	embers.SpreadAngle = EXPLOSION.EMBER_SPREAD
-	embers.Acceleration = EXPLOSION.EMBER_ACCELERATION
-	embers.LightEmission = EXPLOSION.EMBER_LIGHT_EMISSION
-	embers.Enabled = false
-	embers.Parent = emitterHost
-	embers:Emit(EXPLOSION.EMBER_BURST)
-	Debris:AddItem(emitterHost, EXPLOSION.EMBER_LIFETIME_HOST)
+local function spawnExplosionEmbers(center: Vector3)
+	Vfx.burst({
+		position = center,
+		color = EXPLOSION.EMBER_COLOR,
+		fadeTo = EXPLOSION.EMBER_FADE,
+		count = EXPLOSION.EMBER_BURST,
+		speed = EXPLOSION.EMBER_SPEED,
+		lifetime = EXPLOSION.EMBER_LIFETIME,
+		size = EXPLOSION.EMBER_SIZE,
+		spread = EXPLOSION.EMBER_SPREAD,
+		gravity = EXPLOSION.EMBER_GRAVITY,
+		emission = EXPLOSION.EMBER_LIGHT_EMISSION,
+	})
 end
 
 -- Multi-layered cinematic explosion for Detonante (`exploder`): blinding core flash + dynamic
@@ -545,7 +523,7 @@ function EnemyVfx.spawnExplosion(origin: Vector3, blastRadius: number, accentCol
 	spawnExplosionSmoke(floorBase, blastRadius)
 	spawnExplosionShockRim(floorBase, blastRadius)
 	spawnExplosionShrapnel(center, blastRadius, t)
-	spawnExplosionEmbers(center, hotColor)
+	spawnExplosionEmbers(center)
 end
 
 -- Bright cyan-white spark streaks radiating from the cut.
@@ -645,43 +623,16 @@ end
 -- Spawns a Paso Fantasma (Phantom Step) neon afterimage silhouette of the enemy's current pose in
 -- `_EnemyCorpses` so target-locking never selects afterimages.
 function EnemyVfx.spawnPhantomStepGhost(model: Model, tint: Color3)
-	local ghost = Instance.new("Model")
-	ghost.Name = "PhantomStepGhost"
-	for _, desc in ipairs(model:GetDescendants()) do
-		if desc:IsA("BasePart") and desc.Transparency < STEP_GHOST.SKIP_TRANSPARENCY then
-			local copy: BasePart
-			if desc:IsA("MeshPart") then
-				local clonedMesh = desc:Clone()
-				for _, ch in ipairs(clonedMesh:GetChildren()) do
-					if not ch:IsA("Bone") then
-						ch:Destroy()
-					end
-				end
-				clonedMesh.TextureID = ""
-				copy = clonedMesh
-			else
-				local p = Instance.new("Part")
-				if desc:IsA("Part") then
-					p.Shape = desc.Shape
-				end
-				p.Size = desc.Size
-				copy = p
-			end
-			copy.Anchored = true
-			copy.CanCollide = false
-			copy.CanQuery = false
-			copy.CanTouch = false
-			copy.CastShadow = false
-			copy.Material = Enum.Material.Neon
-			copy.Color = tint
-			copy.Transparency = STEP_GHOST.ALPHA
-			copy.CFrame = desc.CFrame
-			copy.Parent = ghost
-			TweenService:Create(copy, STEP_GHOST.TWEEN, { Transparency = 1 }):Play()
-		end
-	end
-	ghost.Parent = getCorpseFolder()
-	Debris:AddItem(ghost, STEP_GHOST.LIFETIME)
+	Vfx.silhouette({
+		model = model,
+		name = "PhantomStepGhost",
+		color = tint,
+		transparency = STEP_GHOST.ALPHA,
+		duration = STEP_GHOST.DURATION,
+		parent = getCorpseFolder(),
+		skipTransparency = STEP_GHOST.SKIP_TRANSPARENCY,
+		lifetime = STEP_GHOST.LIFETIME,
+	})
 end
 
 -- Tumbling rounded stone/ember floor debris thrown out by a slam: each chunk rises to a peak,
@@ -742,7 +693,6 @@ function EnemyVfx.spawnSlamShockwave(origin: Vector3, radius: number)
 		duration = S.OUTER_DURATION,
 		color = S.OUTER_COLOR,
 		thickness = S.OUTER_THICKNESS,
-		segCount = S.OUTER_SEGS,
 	})
 	spawnSmoothShockRing({
 		origin = floorPos + S.INNER_LIFT,
@@ -751,7 +701,6 @@ function EnemyVfx.spawnSlamShockwave(origin: Vector3, radius: number)
 		duration = S.INNER_DURATION,
 		color = S.INNER_COLOR,
 		thickness = S.INNER_THICKNESS,
-		segCount = S.INNER_SEGS,
 	})
 
 	-- The floor lit by the impact, and grit kicked up off it.
@@ -887,7 +836,6 @@ function EnemyVfx.spawnBossShockRing(origin: Vector3, radius: number, duration: 
 		duration = duration,
 		color = color or BOSS_SHOCK_RING.COLOR,
 		thickness = BOSS_SHOCK_RING.THICKNESS,
-		segCount = BOSS_SHOCK_RING.SEGS,
 	})
 end
 

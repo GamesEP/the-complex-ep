@@ -70,14 +70,17 @@ function Dispatcher.connect(name: string, handler: (Player, ...any) -> ())
 
 	remote.OnServerEvent:Connect(function(player: Player, ...)
 		if contract.admin and not deps.isAdmin(player) then
-			return Telemetry.reject(player, name, "not admin")
+			Telemetry.reject(player, name, "not admin")
+			return
 		end
 		if type(contract.rate) == "number" and not RateLimiter.allow(player, name, contract.rate) then
-			return Telemetry.reject(player, name, "rate")
+			Telemetry.reject(player, name, "rate")
+			return
 		end
 		for index, check in phaseChecks do
 			if not check(player) then
-				return Telemetry.reject(player, name, `phase:{phaseNames[index]}`)
+				Telemetry.reject(player, name, `phase:{phaseNames[index]}`)
+				return
 			end
 		end
 		if contract.args then
@@ -86,7 +89,8 @@ function Dispatcher.connect(name: string, handler: (Player, ...any) -> ())
 			-- which are exactly the ones a rate limit is protecting.
 			for index, check in ipairs(contract.args) do
 				if not check((select(index, ...))) then
-					return Telemetry.reject(player, name, `arg {index}`)
+					Telemetry.reject(player, name, `arg {index}`)
+					return
 				end
 			end
 		end

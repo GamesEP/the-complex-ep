@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The heavy attack: the orbiting charge aura while the button is held, and the golden crescent
 	cleave on release. Owns the one charge in flight, so starting a charge always ends the last.

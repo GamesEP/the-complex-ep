@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Top-left column: the local player's vitals plate, squadmates' rows, passive badges and the
 	timed buff chips, stacked by one UIListLayout.
@@ -23,7 +24,7 @@ local HEALTH_TICKS = 3
 local BADGE_HEIGHT = 20
 local BADGE_GAP = 6
 
-local function PassiveBadge(props)
+local function PassiveBadge(props: any)
 	return React.createElement("Frame", {
 		LayoutOrder = props.order,
 		Size = UDim2.fromOffset(0, BADGE_HEIGHT),
@@ -50,7 +51,7 @@ local function PassiveBadge(props)
 	})
 end
 
-local function VitalsPanel(props)
+local function VitalsPanel(props: any)
 	local squadStripChildren = SquadVitals.strip(props.squadMates)
 
 	-- Top-left: sharp Sector Hazard vitals plate + timed drop buffs stacked underneath so

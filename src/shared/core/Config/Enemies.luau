@@ -438,17 +438,6 @@ Config.PROJECTILE_MUZZLE_DROP_MIN_REACH = 1.5
 -- (exploder blast damage and crowd separation) without scanning every enemy in the room.
 Config.ENEMY_GRID_CELL_SIZE = 12
 
--- One table per wave: kind -> count. Grabber enters starting on wave 4; Wave 6 is the first
--- boss encounter ("Oh"). Counts of non-boss kinds are scaled by the chosen difficulty.
-Config.WAVES = {
-	{ melee = 3 },
-	{ melee = 3, ranged = 2 },
-	{ melee = 2, ranged = 2, exploder = 1, area = 1 },
-	{ melee = 3, ranged = 2, exploder = 1, contact = 1, grabber = 1 },
-	{ melee = 3, ranged = 2, exploder = 1, area = 2, contact = 2, grabber = 1 },
-	{ bossOh = 1 },
-} :: { { [string]: number } }
-
 -- Wave pacing (plans/gdd/systems.md, "Ritmo"): lively groups that arrive from the outer walls
 -- after the current wave is fully cleared, never popping in on top of a player mid-fight.
 -- Every non-boss count in a room table is multiplied by this (Waves.scaleHorde).
@@ -460,7 +449,6 @@ Config.WAVE_GAP_SECONDS = 1.6
 -- Minimum planar clearance (studs) kept between every living player and any newly spawned enemy
 -- along the outer perimeter ring (Waves.spawnRingFar).
 Config.ENEMY_MIN_SPAWN_DISTANCE = 48
-Config.ROOM_RESTART_SECONDS = 5
 
 -- Enemies keep well apart so waves cannot easily be herded into one tight ball.
 Config.ENEMY_SPACING = 9.5

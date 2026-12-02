@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The combat state machine's bookkeeping: recording the action in flight and its cancel window,
 	buffering an input pressed too early, and tearing it all down on an interrupt. Also the

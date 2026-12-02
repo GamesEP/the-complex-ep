@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The basic three-hit combo: the blade-trail crescent of each swing, the local windup pose, and the
 	impact burst on a confirmed hit.

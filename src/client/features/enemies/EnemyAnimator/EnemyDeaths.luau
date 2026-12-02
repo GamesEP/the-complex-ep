@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Client-side death-collapse clones for both Motor6D and skinned Gothic enemy rigs.
 

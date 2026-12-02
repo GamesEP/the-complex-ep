@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The attack button: the basic combo on a tap, the Heavy Attack on a hold. Each swing is
 	predicted here (aim, lunge, windup, slash drawn) and confirmed by the server, which decides what

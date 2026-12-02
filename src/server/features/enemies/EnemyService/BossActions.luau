@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The bosses' moves (Oh, My, Gon and OhMyGon): what each one primes when its windup starts, and
 	the action handlers `Actions` merges into its table. The per-frame part of a move that lasts
@@ -151,7 +152,7 @@ local function emitNovaRing(
 		)
 		part.Position = orbPos
 		part.Parent = board.folder
-		table.insert(projectiles, {
+		local shot: Types.Projectile = {
 			part = part,
 			position = orbPos,
 			velocity = dir * orbSpeed,
@@ -161,7 +162,8 @@ local function emitNovaRing(
 			isTracer = false,
 			canParry = true,
 			shooter = enemy,
-		})
+		}
+		table.insert(projectiles, shot)
 	end
 end
 
@@ -270,7 +272,7 @@ BossActions.HANDLERS = {
 		-- Boss Oh / OhMyGon: fires staggered 360-deg rings of plasma orbs (jumpable, cover-blockable, and parriable!).
 		local enemy = ctx.enemy
 		local atk = ctx.attack or ctx.phaseSpec.attacksById.bossNova
-		local params = if atk then atk.params else {}
+		local params: { [string]: any } = if atk then atk.params else {}
 		local wavesCount = params.waves or 2
 		local orbCount = params.orbCount or 10
 		local orbSpeed = (atk and atk.projectileSpeed) or 34
@@ -312,7 +314,7 @@ BossActions.HANDLERS = {
 		local enemy = ctx.enemy
 		local position = ctx.position
 		local atk = ctx.attack or ctx.phaseSpec.attacksById.myBlades
-		local params = if atk then atk.params else {}
+		local params: { [string]: any } = if atk then atk.params else {}
 		local baseDir = flatDirTo(position, ctx.target.root.Position)
 		local count = params.count or 4
 		local spread = params.spreadDeg or 54
@@ -337,7 +339,7 @@ BossActions.HANDLERS = {
 			blade.CFrame = CFrame.lookAt(spawnPos, spawnPos + dir)
 			Common.attachSphereMesh(blade)
 			blade.Parent = folder
-			table.insert(projectiles, {
+			local shot: Types.Projectile = {
 				part = blade,
 				position = spawnPos,
 				velocity = dir * speed,
@@ -347,7 +349,8 @@ BossActions.HANDLERS = {
 				isTracer = true,
 				canParry = true,
 				shooter = enemy,
-			})
+			}
+			table.insert(projectiles, shot)
 		end
 		Remotes.CombatSfx:FireAllClients("enemyRangedFire", position)
 		return nil
@@ -412,7 +415,7 @@ BossActions.HANDLERS = {
 	gonRingsFire = function(ctx: StepContext): boolean?
 		local enemy = ctx.enemy
 		local atk = ctx.attack or ctx.phaseSpec.attacksById.gonRings
-		local params = if atk then atk.params else {}
+		local params: { [string]: any } = if atk then atk.params else {}
 		local count = params.count or 2
 		local maxR = (atk and atk.radius) or 46
 		local dur = params.duration or 1.25

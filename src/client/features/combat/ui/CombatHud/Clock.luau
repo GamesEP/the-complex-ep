@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The CombatHud's per-frame sample: reads the player's replicated ready-at / until times and
 	writes cooldown fills, countdowns, heavy charge and stun into the root's bindings. It is the
@@ -10,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
 local Abilities = require(Shared.features.combat.Abilities)
@@ -28,9 +30,6 @@ export type Sinks = {
 	setStunRemaining: (number) -> (),
 }
 
--- Floor on a dash or ability cooldown once the upgrade and level multipliers are applied.
-local MIN_DRAWN_COOLDOWN = 0.35
-
 local Clock = {}
 
 local function slotTimes(player: Player, slot: number, cdMult: number): (any, number)
@@ -39,11 +38,10 @@ local function slotTimes(player: Player, slot: number, cdMult: number): (any, nu
 	if not ability then
 		return nil, 1
 	end
-	local lvAttr = player:GetAttribute(Attr.abilityLevel(slot))
-	local lv = if type(lvAttr) == "number" and lvAttr >= 1 then math.floor(lvAttr) else 1
+	local lv = CombatModifiers.abilityLevel(player:GetAttribute(Attr.abilityLevel(slot)))
 	local _, lvCdMult = Abilities.levelMultipliers(lv)
 	return player:GetAttribute(ability.readyAttribute),
-		math.max(ability.cooldown * lvCdMult * cdMult, MIN_DRAWN_COOLDOWN)
+		CombatModifiers.abilityCooldown(ability.cooldown, lvCdMult, cdMult, Config.ABILITY_MIN_COOLDOWN)
 end
 
 function Clock.tick(player: Player, sinks: Sinks)
@@ -53,16 +51,19 @@ function Clock.tick(player: Player, sinks: Sinks)
 	local now = workspace:GetServerTimeNow()
 	local dashReadyAt = player:GetAttribute(Attr.Player.DashReadyAt)
 	local blockReadyAt = player:GetAttribute(Attr.Player.BlockReadyAt)
-	local cdMultAttr = player:GetAttribute(Attr.Player.UpgradeCooldownMult)
-	local cdMult = if type(cdMultAttr) == "number" and cdMultAttr > 0
-		then math.max(cdMultAttr, Config.MIN_COOLDOWN_MULTIPLIER)
-		else 1
+	local cdMult = CombatModifiers.flooredMultiplier(
+		player:GetAttribute(Attr.Player.UpgradeCooldownMult),
+		Config.MIN_COOLDOWN_MULTIPLIER
+	)
 
 	local speedBuffUntil = player:GetAttribute(Attr.Player.SpeedBuffUntil)
 	local dashChargesAttr = player:GetAttribute(Attr.Player.DashCharges)
 	local doubleDash = player:GetAttribute(Attr.Player.HasDoubleDash) == true
+	local swiftMult = if player:GetAttribute(Attr.Player.HasSwiftDash) == true
+		then (Config.SWIFT_DASH_COOLDOWN_MULT or 0.75)
+		else 1
 	local maxDash = DropBuffs.maxDashCharges(speedBuffUntil, now, doubleDash)
-	local dashCooldown = math.max(Config.DASH_COOLDOWN * cdMult, MIN_DRAWN_COOLDOWN)
+	local dashCooldown = CombatModifiers.dashCooldown(Config.DASH_COOLDOWN, cdMult, swiftMult, Config.DASH_MIN_COOLDOWN)
 	local dashSecs = remainingSeconds(dashReadyAt, now)
 	local availableDash = if dashSecs <= 0.05
 		then maxDash

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The axe Centinela's thrown battle-axe: the throw itself, and the axe left embedded in the floor
 	when it misses, which the enemy must run back and pick up (`Motion` steps the retrieve). The

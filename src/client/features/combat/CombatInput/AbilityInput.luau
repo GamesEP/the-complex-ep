@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The ability button and the slot keys: which drafted ability the selected slot holds, and the
 	predicted cast of each (Giro, Stinger, Over Drive, and every ability on the shared `UseAbility`

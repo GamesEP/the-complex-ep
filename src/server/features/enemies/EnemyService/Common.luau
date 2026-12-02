@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The helpers every part of EnemyService uses: moving an enemy, keeping it in the room, replicating
 	its phase, its telegraph highlight, and clearing the per-action fields an interrupt leaves

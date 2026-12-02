@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Per-frame attack telegraphs: what a player reads before an enemy's hit lands. Rail-beam aim
 	line and charge orb, mace slam zone, dual-blade spin trails, the bosses' cone, leap, nova,
@@ -328,33 +329,36 @@ end
 local function ensureSpinParts(rig: Rig): ({ Part }, { Part }, { Part })
 	local trails = rig.spinTrails
 	if not trails then
-		trails = {}
+		local created: { Part } = {}
 		for i = 1, SPIN_TRAIL_COUNT do
 			local segIdx = ((i - 1) % SPIN_BLADE_SEGS) + 1
 			local color = if segIdx == 1
 				then SPIN_TRAIL_TIP_COLOR
 				elseif segIdx <= 3 then SPIN_TRAIL_COLOR
 				else SPIN_TRAIL_TAIL_COLOR
-			table.insert(trails, makeVfxPart(`DualSpinTrail_{i}`, color, Enum.Material.Neon, nil, 0.1))
+			table.insert(created, makeVfxPart(`DualSpinTrail_{i}`, color, Enum.Material.Neon, nil, 0.1))
 		end
-		rig.spinTrails = trails
+		rig.spinTrails = created
+		trails = created
 	end
 	local sparks = rig.spinSparks
 	if not sparks then
-		sparks = {}
+		local created: { Part } = {}
 		for i = 1, SPIN_SPARK_COUNT do
 			local col = if i % 2 == 0 then SPIN_SPARK_COLOR_HOT else SPIN_SPARK_COLOR
-			table.insert(sparks, makeVfxPart(`DualSpinSpark_{i}`, col, Enum.Material.Neon, nil, 0.15))
+			table.insert(created, makeVfxPart(`DualSpinSpark_{i}`, col, Enum.Material.Neon, nil, 0.15))
 		end
-		rig.spinSparks = sparks
+		rig.spinSparks = created
+		sparks = created
 	end
 	local rimSegs = rig.spinRimSegs
 	if not rimSegs then
-		rimSegs = {}
+		local created: { Part } = {}
 		for i = 1, SPIN_RIM_SEGS do
-			table.insert(rimSegs, makeVfxPart(`DualSpinRim_{i}`, SPIN_RIM_COLOR, Enum.Material.Neon, nil, 0.68))
+			table.insert(created, makeVfxPart(`DualSpinRim_{i}`, SPIN_RIM_COLOR, Enum.Material.Neon, nil, 0.68))
 		end
-		rig.spinRimSegs = rimSegs
+		rig.spinRimSegs = created
+		rimSegs = created
 	end
 	return trails :: { Part }, sparks :: { Part }, rimSegs :: { Part }
 end
@@ -459,13 +463,14 @@ local function updateBossCone(rig: Rig, model: Model, pos: Vector3, phase: any, 
 	local halfArc = math.rad((if type(coneArc) == "number" then coneArc else BOSS_CONE_DEFAULT_ARC) * 0.5)
 	local fan = rig.bossConeArc
 	if not fan then
-		fan = {}
+		local created: { Part } = {}
 		for i = 1, BOSS_CONE_RAYS do
 			local isEdge = i == 1 or i == BOSS_CONE_RAYS
 			local color = if isEdge then BOSS_CONE_EDGE_COLOR else BOSS_CONE_COLOR
-			table.insert(fan, makeVfxPart(`BossConeGuide_{i}`, color, Enum.Material.Neon, nil, 0.55))
+			table.insert(created, makeVfxPart(`BossConeGuide_{i}`, color, Enum.Material.Neon, nil, 0.55))
 		end
-		rig.bossConeArc = fan
+		rig.bossConeArc = created
+		fan = created
 	end
 	for i, ray in ipairs(fan :: { Part }) do
 		if ray.Parent then
@@ -592,33 +597,36 @@ end
 local function ensureVoltaicParts(rig: Rig, contactRadius: number): ({ Part }, { Part }, { Part })
 	local bolts = rig.contactBolts
 	if not bolts then
-		bolts = {}
+		local created: { Part } = {}
 		for i = 1, VOLTAIC_BOLTS * VOLTAIC_SEGS_PER_BOLT do
-			table.insert(bolts, makeVfxPart(`VoltaicBolt_{i}`, VOLTAIC_BOLT_COLOR, Enum.Material.Neon, nil, 0.1))
+			table.insert(created, makeVfxPart(`VoltaicBolt_{i}`, VOLTAIC_BOLT_COLOR, Enum.Material.Neon, nil, 0.1))
 		end
-		rig.contactBolts = bolts
+		rig.contactBolts = created
+		bolts = created
 	end
 	local sparks = rig.contactSparks
 	if not sparks then
-		sparks = {}
+		local created: { Part } = {}
 		for i = 1, VOLTAIC_BOLTS do
 			table.insert(
-				sparks,
+				created,
 				makeVfxPart(`VoltaicSpark_{i}`, VOLTAIC_SPARK_COLOR, Enum.Material.Neon, Enum.PartType.Ball, 0.2)
 			)
 		end
-		rig.contactSparks = sparks
+		rig.contactSparks = created
+		sparks = created
 	end
 	local ringSegs = rig.contactRingSegs
 	if not ringSegs then
-		ringSegs = {}
+		local created: { Part } = {}
 		for i = 1, VOLTAIC_RING_SEGS do
 			table.insert(
-				ringSegs,
+				created,
 				makeVfxPart(`VoltaicPerimeter_{i}`, VOLTAIC_RING_COLOR, Enum.Material.Neon, nil, 0.55)
 			)
 		end
-		rig.contactRingSegs = ringSegs
+		rig.contactRingSegs = created
+		ringSegs = created
 	end
 	if not rig.contactLight or not rig.contactLight.Parent then
 		local pl = Instance.new("PointLight")

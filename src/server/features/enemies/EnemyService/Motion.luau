@@ -1,3 +1,4 @@
+--!strict
 --[[
 	How an enemy moves each Heartbeat: the per-state steppers (hitstun recoil, the Paso Fantasma
 	dashes, leaps, charges, the beam and sweep aim, the gravity well), tactical steering from the
@@ -413,7 +414,7 @@ end
 local function stepRush(ctx: StepContext)
 	local enemy = ctx.enemy
 	local atk = ctx.attack or ctx.phaseSpec.attacksById.rush
-	local params = if atk then atk.params else {}
+	local params: { [string]: any } = if atk then atk.params else {}
 	local rushDir = enemy.rushDirection or flatDirTo(ctx.position, ctx.target.root.Position)
 	local rushSpeed = (atk and atk.speed) or (ctx.phaseSpec.speed * 4)
 	local candidatePos = ctx.position + rushDir * rushSpeed * ctx.dt

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The ground lock-on ring under the locked enemy. CombatInput calls `update` every frame with the
 	current target (or nil), so the parts are built once and moved, never rebuilt.

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Evasive movement: the dash's afterimages and wind ribbon, and the double jump's air ring.
 ]]

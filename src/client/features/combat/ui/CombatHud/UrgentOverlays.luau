@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Bottom-center urgent plates: downed/revive, heavy charge, stun and grab escape. They share one
 	anchor (above the boss bar when there is one) because at most one of them matters at a time.
@@ -140,7 +141,7 @@ end
 
 -- Always mounted; its visibility is a binding on the stun countdown, so it shows and hides
 -- without a render.
-local function stunBanner(props)
+local function stunBanner(props: any)
 	return React.createElement(ui.Panel, {
 		name = "StunBanner",
 		size = UDim2.fromOffset(0, 0),
@@ -171,7 +172,7 @@ local function stunBanner(props)
 	})
 end
 
-local function grabEscape(props)
+local function grabEscape(props: any)
 	return React.createElement(ui.Panel, {
 		name = "GrabEscape",
 		width = props.width,
@@ -223,7 +224,7 @@ local function grabEscape(props)
 	})
 end
 
-local function UrgentOverlays(props)
+local function UrgentOverlays(props: any)
 	-- Fragment mounts every overlay directly onto Scaled.Frame so bottom-center anchors stay exact.
 	return React.createElement(React.Fragment, nil, {
 		DownedBanner = if props.downed then downedBanner(props) else nil,

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Squadmates' health under the local vitals plate: `useSquadVitals` keeps a sorted snapshot of
 	every other player's replicated health/downed/revive/grab attributes, and `strip` turns it into
@@ -124,7 +125,7 @@ function SquadVitals.useSquadVitals(localPlayer: Player)
 end
 
 -- A plain element builder, not a component: it adds no layer to the tree and calls no hook.
-local function mateRow(mate, idx: number)
+local function mateRow(mate: any, idx: number)
 	local ratio = if mate.downed
 		then mate.reviveProgress
 		else math.clamp(mate.health / math.max(mate.maxHealth, 1), 0, 1)

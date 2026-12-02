@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Bottom-center boss plate. `read` decides from the World attributes whether there is a boss
 	worth a bar at all; the urgent overlays stack above it when there is.
@@ -45,7 +46,7 @@ local function read(room: { [string]: any }): Boss?
 	return nil
 end
 
-local function BossHealthBar(props)
+local function BossHealthBar(props: any)
 	local ratio = math.clamp(props.health / props.maxHealth, 0, 1)
 	local label = if props.phase >= 2 then `UNIT // {props.name}  ·  FASE {props.phase}` else `UNIT // {props.name}`
 

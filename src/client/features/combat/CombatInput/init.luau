@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The player's kit on every input: attack, dash and spin, on mouse and keyboard, touch and
 	gamepad (plans/gdd/technical.md: no control may exist on only one of them).

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The ability kit: the shared cast gate, the dedicated Spin / Stinger / Over Drive remotes, the
 	drafted abilities behind `UseAbility`, and the per-Heartbeat step of what they leave behind

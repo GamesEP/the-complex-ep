@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Admin debug hooks, called only through DebugService: God Mode, No Cooldowns, the damage
 	multiplier, self-heal and self-damage, and the combat log hook the dev panel reads. `emit` is

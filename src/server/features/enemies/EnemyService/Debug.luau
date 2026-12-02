@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Admin debug hooks, reached only through DebugService: the AI mode switch, clearing the board,
 	setting the boss's health, a passive training dummy, and forcing a special move. See

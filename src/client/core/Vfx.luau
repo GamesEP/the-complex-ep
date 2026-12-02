@@ -91,6 +91,18 @@ export type TweenedPartSpec = {
 	lifetime: number?,
 }
 
+export type SilhouetteSpec = {
+	model: Model,
+	name: string,
+	color: Color3,
+	transparency: number,
+	duration: number,
+	parent: Instance?,
+	skipName: string?,
+	skipTransparency: number?,
+	lifetime: number?,
+}
+
 type LiveRing = {
 	spec: RingSpec,
 	startedAt: number,
@@ -465,6 +477,51 @@ function Vfx.positionSegment(part: Part, p0: Vector3, p1: Vector3, thickness: nu
 	local mid = (p0 + p1) * 0.5
 	part.Size = Vector3.new(thickness, thickness, len)
 	part.CFrame = CFrame.lookAt(mid, p1)
+end
+
+-- Spawns a translucent neon silhouette of a model's current pose that fades to transparent and
+-- self-cleans via Debris. Preserves skinned `MeshPart` bones (for Gothic rigs) and `Part` shapes.
+function Vfx.silhouette(spec: SilhouetteSpec)
+	local skipAlpha = spec.skipTransparency or 0.95
+	local skipName = spec.skipName
+	local tweenInfo = TweenInfo.new(spec.duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local ghost = Instance.new("Model")
+	ghost.Name = spec.name
+	for _, desc in ipairs(spec.model:GetDescendants()) do
+		if desc:IsA("BasePart") and desc.Transparency < skipAlpha and desc.Name ~= skipName then
+			local copy: BasePart
+			if desc:IsA("MeshPart") then
+				local clonedMesh = desc:Clone()
+				for _, ch in ipairs(clonedMesh:GetChildren()) do
+					if not ch:IsA("Bone") then
+						ch:Destroy()
+					end
+				end
+				clonedMesh.TextureID = ""
+				copy = clonedMesh
+			else
+				local p = Instance.new("Part")
+				if desc:IsA("Part") then
+					p.Shape = desc.Shape
+				end
+				p.Size = desc.Size
+				copy = p
+			end
+			copy.Anchored = true
+			copy.CanCollide = false
+			copy.CanQuery = false
+			copy.CanTouch = false
+			copy.CastShadow = false
+			copy.Material = Enum.Material.Neon
+			copy.Color = spec.color
+			copy.Transparency = spec.transparency
+			copy.CFrame = desc.CFrame
+			copy.Parent = ghost
+			TweenService:Create(copy, tweenInfo, { Transparency = 1 }):Play()
+		end
+	end
+	ghost.Parent = spec.parent or workspace
+	Debris:AddItem(ghost, spec.lifetime or (spec.duration + 0.05))
 end
 
 -- Destroys every part in `list` that is still parented. Leaves the list itself alone; clearing

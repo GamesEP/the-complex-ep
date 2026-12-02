@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Every velocity CombatInput puts on HumanoidRootPart: the attack lunge, the forward cleave step,
 	the dash's bounded LinearVelocity, and the per-Heartbeat wall guard that stops each of them
@@ -148,7 +149,7 @@ function CombatMotion.startSafeVelocity(root: BasePart, direction: Vector3, spee
 end
 local startSafeVelocity = CombatMotion.startSafeVelocity
 
-function CombatMotion.clearLunge(hardStop: boolean?)
+local function clearLunge(hardStop: boolean?)
 	local activeLunge = ctx.activeLunge
 	if activeLunge then
 		local moveRoot = activeLunge.root
@@ -163,9 +164,8 @@ function CombatMotion.clearLunge(hardStop: boolean?)
 		dampenAfterMove(moveRoot, hardStop == true)
 	end
 end
-local clearLunge = CombatMotion.clearLunge
 
-function CombatMotion.clearStep(hardStop: boolean?)
+local function clearStep(hardStop: boolean?)
 	local activeStep = ctx.activeStep
 	if activeStep then
 		local moveRoot = activeStep.root
@@ -178,7 +178,6 @@ function CombatMotion.clearStep(hardStop: boolean?)
 		dampenAfterMove(moveRoot, hardStop == true)
 	end
 end
-local clearStep = CombatMotion.clearStep
 
 function CombatMotion.clearDash(hardStop: boolean?)
 	local activeDash = ctx.activeDash

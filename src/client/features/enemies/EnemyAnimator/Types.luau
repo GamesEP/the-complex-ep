@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The shapes the enemy animator's submodules share: a rigged enemy and the client-only effects
 	that outlive a frame, plus the context `init` owns and hands to each submodule's `init`.

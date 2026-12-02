@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The two inputs that interrupt an attack rather than start one: the dash (charges, cooldown and
 	its bounded LinearVelocity) and the hold-to-block guard. Both cancel whatever the combat state
@@ -60,11 +61,7 @@ function DefensiveInput.dash()
 	local t = now()
 	local maxCharges =
 		DropBuffs.maxDashCharges(player:GetAttribute(Attr.Player.SpeedBuffUntil), t, Status.hasDoubleDash())
-	local swiftMult = if player:GetAttribute(Attr.Player.HasSwiftDash) == true
-		then (Config.SWIFT_DASH_COOLDOWN_MULT or 0.75)
-		else 1
-	-- The same floor CombatService applies, read from one key so the two cannot drift apart.
-	local dashCooldown = math.max(Config.DASH_COOLDOWN * Status.cooldownMult() * swiftMult, Config.DASH_MIN_COOLDOWN)
+	local dashCooldown = Status.dashCooldown()
 	local allowed, nextCharges, nextRechargeAt =
 		DropBuffs.consumeDash(ctx.dashCharges, ctx.dashRechargeAt, maxCharges, t, dashCooldown, 0)
 	if not allowed then

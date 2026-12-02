@@ -1,3 +1,4 @@
+--!strict
 --[[
 	What an enemy does when `Brain` says so: the phase-change side effects (telegraph, alert icon,
 	windup SFX, HUD warnings) and the `ACTION_HANDLERS` table, keyed by `Brain.Intent.action`. The
@@ -448,7 +449,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 	fire = function(ctx)
 		local enemy = ctx.enemy
 		local atk = ctx.attack or ctx.phaseSpec.attacksById.rangedFire
-		local params = if atk then atk.params else {}
+		local params: { [string]: any } = if atk then atk.params else {}
 		lastRangedShotAt[ctx.target.player] = ctx.t
 		local burstCount = params.burstCount or 1
 		if burstCount > 1 then

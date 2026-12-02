@@ -119,6 +119,14 @@ Config.ANIMATIONS = {
 		blendIn = 0.10,
 		blendOut = 0.36,
 	},
+	-- Aerial double-jump acrobatic 360-degree spin flip, cancelable mid-air into attacks or dash.
+	doubleJump = {
+		duration = 0.42,
+		cancelAt = 0.16,
+		priority = 3,
+		blendIn = 0.08,
+		blendOut = 0.24,
+	},
 	-- Short athletic landing squash when touching down from a jump.
 	land = {
 		duration = 0.22,

@@ -216,7 +216,13 @@ function Tactics.assignMeleeTokens(candidates: { MeleeCandidate }, maxAttackers:
 
 	local byTarget: { [any]: { MeleeCandidate } } = {}
 	for _, c in ipairs(candidates) do
-		if c.phase ~= "recover" and c.phase ~= "spent" and c.phase ~= "holding" then
+		if
+			c.phase ~= "recover"
+			and c.phase ~= "spent"
+			and c.phase ~= "holding"
+			and c.phase ~= "axeRetrieve"
+			and c.phase ~= "hitstun"
+		then
 			local bucket = byTarget[c.targetKey]
 			if not bucket then
 				bucket = {}

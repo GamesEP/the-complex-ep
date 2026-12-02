@@ -142,7 +142,7 @@ end
 -- Admin debug transition: force `preparing`, `victory`, or `defeat` regardless of current phase.
 function RunFlow.forceStatus(state: State, status: "preparing" | "victory" | "defeat", now: number): State
 	if status == "preparing" then
-		return RunFlow.initial(state.roomCount)
+		return RunFlow.initial(state.roomCount, state.floorCount)
 	end
 	local nextState = table.clone(state)
 	if nextState.startedAt <= 0 then
@@ -151,8 +151,9 @@ function RunFlow.forceStatus(state: State, status: "preparing" | "victory" | "de
 	nextState.status = status
 	nextState.endedAt = now
 	if status == "victory" then
+		nextState.floor = state.floorCount
 		nextState.room = state.roomCount
-		nextState.roomsCleared = state.roomCount
+		nextState.roomsCleared = state.roomCount * state.floorCount
 	end
 	return nextState
 end
@@ -256,9 +257,15 @@ function RunFlow.selfTest()
 	)
 
 	-- Doorway trigger geometry check.
-	assert(RunFlow.inDoorZone(Vector3.new(0, 3, -63)), "standing in North Blast Door triggers advance")
+	assert(
+		RunFlow.inDoorZone(Vector3.new(0, 3, Config.BLAST_DOOR_TRIGGER_Z - 3)),
+		"standing in North Blast Door triggers advance"
+	)
 	assert(not RunFlow.inDoorZone(Vector3.new(0, 3, -30)), "center arena does not trigger door")
-	assert(not RunFlow.inDoorZone(Vector3.new(30, 3, -63)), "far NE corner outside door width does not trigger")
+	assert(
+		not RunFlow.inDoorZone(Vector3.new(30, 3, Config.BLAST_DOOR_TRIGGER_Z - 3)),
+		"far NE corner outside door width does not trigger"
+	)
 
 	-- Admin debug jump & force-status transitions.
 	local jumped = RunFlow.jumpToRoom(RunFlow.initial(5), 5, 25)
@@ -268,8 +275,11 @@ function RunFlow.selfTest()
 	)
 	local forcedWin = RunFlow.forceStatus(jumped, "victory", 40)
 	assert(
-		is(forcedWin.status, "victory") and forcedWin.roomsCleared == 5 and forcedWin.endedAt == 40,
-		"forceStatus victory completes floor"
+		is(forcedWin.status, "victory")
+			and forcedWin.floor == forcedWin.floorCount
+			and forcedWin.roomsCleared == forcedWin.roomCount * forcedWin.floorCount
+			and forcedWin.endedAt == 40,
+		"forceStatus victory completes run"
 	)
 	local forcedLoss = RunFlow.forceStatus(jumped, "defeat", 45)
 	assert(is(forcedLoss.status, "defeat") and forcedLoss.endedAt == 45, "forceStatus defeat ends run")

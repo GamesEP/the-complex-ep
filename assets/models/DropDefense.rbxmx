@@ -41,13 +41,13 @@
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">4952575</Color3uint8>
+        <Color3uint8 name="Color3uint8">3157054</Color3uint8>
         <bool name="Massless">false</bool>
-        <token name="Material">288</token>
+        <token name="Material">1088</token>
         <Vector3 name="size">
-          <X>1.6499939</X>
-          <Y>1.8500061</Y>
-          <Z>0.44999695</Z>
+          <X>1.699997</X>
+          <Y>1.8999939</Y>
+          <Z>0.41999817</Z>
         </Vector3>
         <token name="TopSurface">0</token>
         <float name="Transparency">0</float>
@@ -57,9 +57,9 @@
           <string name="Name">PointLight</string>
           <float name="Brightness">1.6</float>
           <Color3 name="Color">
-            <R>0.29411766</R>
-            <G>0.5686275</G>
-            <B>1</B>
+            <R>0.93333334</R>
+            <G>0.7529412</G>
+            <B>0.32156864</B>
           </Color3>
           <float name="Range">12</float>
           <bool name="Shadows">false</bool>
@@ -73,7 +73,7 @@
         <token name="BottomSurface">0</token>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>-0.75</Y>
+          <Y>-0.7799988</Y>
           <Z>0</Z>
           <R00>0.70710754</R00>
           <R01>-0.70710754</R01>
@@ -89,19 +89,54 @@
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">4952575</Color3uint8>
+        <Color3uint8 name="Color3uint8">3157054</Color3uint8>
         <bool name="Massless">false</bool>
-        <token name="Material">288</token>
+        <token name="Material">1088</token>
         <Vector3 name="size">
-          <X>1.1499939</X>
-          <Y>1.1499939</Y>
-          <Z>0.41999817</Z>
+          <X>1.199997</X>
+          <Y>1.199997</Y>
+          <Z>0.3999939</Z>
         </Vector3>
         <token name="TopSurface">0</token>
         <float name="Transparency">0</float>
       </Properties>
     </Item>
     <Item class="Part" referent="4">
+      <Properties>
+        <string name="Name">ShieldInlay</string>
+        <bool name="Anchored">true</bool>
+        <token name="BottomSurface">0</token>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>0.08000183</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CastShadow">false</bool>
+        <Color3uint8 name="Color3uint8">6461672</Color3uint8>
+        <bool name="Massless">false</bool>
+        <token name="Material">288</token>
+        <Vector3 name="size">
+          <X>1.2799988</X>
+          <Y>1.4799957</Y>
+          <Z>0.47999573</Z>
+        </Vector3>
+        <token name="TopSurface">0</token>
+        <float name="Transparency">0</float>
+      </Properties>
+    </Item>
+    <Item class="Part" referent="5">
       <Properties>
         <string name="Name">Trim</string>
         <bool name="Anchored">true</bool>
@@ -124,26 +159,26 @@
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">16766815</Color3uint8>
+        <Color3uint8 name="Color3uint8">15646802</Color3uint8>
         <bool name="Massless">false</bool>
         <token name="Material">288</token>
         <Vector3 name="size">
-          <X>0.41999817</X>
-          <Y>2.050003</Y>
+          <X>0.3600006</X>
+          <Y>2.149994</Y>
           <Z>0.55999756</Z>
         </Vector3>
         <token name="TopSurface">0</token>
         <float name="Transparency">0</float>
       </Properties>
     </Item>
-    <Item class="Part" referent="5">
+    <Item class="Part" referent="6">
       <Properties>
         <string name="Name">CrossTrim</string>
         <bool name="Anchored">true</bool>
         <token name="BottomSurface">0</token>
         <CoordinateFrame name="CFrame">
           <X>0</X>
-          <Y>0.19999695</Y>
+          <Y>0.22000122</Y>
           <Z>0</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -159,19 +194,19 @@
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">16766815</Color3uint8>
+        <Color3uint8 name="Color3uint8">15646802</Color3uint8>
         <bool name="Massless">false</bool>
         <token name="Material">288</token>
         <Vector3 name="size">
-          <X>1.800003</X>
-          <Y>0.38000488</Y>
+          <X>1.8200073</X>
+          <Y>0.3600006</Y>
           <Z>0.55999756</Z>
         </Vector3>
         <token name="TopSurface">0</token>
         <float name="Transparency">0</float>
       </Properties>
     </Item>
-    <Item class="Part" referent="6">
+    <Item class="Part" referent="7">
       <Properties>
         <string name="Name">Aura</string>
         <bool name="Anchored">true</bool>
@@ -194,7 +229,7 @@
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">4952575</Color3uint8>
+        <Color3uint8 name="Color3uint8">15646802</Color3uint8>
         <bool name="Massless">false</bool>
         <token name="Material">288</token>
         <token name="shape">0</token>
@@ -204,7 +239,7 @@
           <Z>2.899994</Z>
         </Vector3>
         <token name="TopSurface">0</token>
-        <float name="Transparency">0.74</float>
+        <float name="Transparency">0.76</float>
       </Properties>
     </Item>
   </Item>

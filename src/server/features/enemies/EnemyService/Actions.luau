@@ -163,9 +163,9 @@ function Actions.onPhaseChanged(ctx: StepContext)
 	syncAlerts(enemy, ctx, activeAtk)
 	BossActions.primePhase(ctx)
 
-	if before == "evade" then
-		-- Ensure ground elevation snaps cleanly to exact floor height on landing.
-		local baseY = enemy.spec.size.Y / 2
+	if before == "evade" or before == "gargoyleDive" then
+		-- Ensure elevation snaps cleanly back to standard floor/hover height after aerial moves.
+		local baseY = Common.enemyBaseY(enemy)
 		if math.abs(position.Y - baseY) > 0.01 then
 			position = Vector3.new(position.X, baseY, position.Z)
 			ctx.position = position
@@ -325,6 +325,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local enemy = ctx.enemy
 		local atk = ctx.attack or ctx.phaseSpec.attacksById.beam
 		local dir = flatDirTo(ctx.position, ctx.target.root.Position)
+		enemy.burstLeft = 0
 		enemy.beamDirection = dir
 		enemy.beamLocked = false
 		enemy.model:SetAttribute(Attr.Enemy.BeamDir, dir)
@@ -437,6 +438,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.phantomTarget = Vector3.new(clamped.X, baseY, clamped.Z)
 		enemy.phantomStartedAt = ctx.t
 		enemy.phantomDuration = (atk and atk.activeDuration) or 0.15
+		Remotes.EnemyAnim:FireAllClients("phantomHop", enemy.phantomOrigin, enemy.phantomTarget)
 		Remotes.CombatSfx:FireAllClients("playerDash", position)
 		return nil
 	end,
@@ -448,7 +450,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	fire = function(ctx)
 		local enemy = ctx.enemy
-		local atk = ctx.attack or ctx.phaseSpec.attacksById.rangedFire
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.rangedFire or ctx.phaseSpec.attacksById.gargoyleBurst
 		local params: { [string]: any } = if atk then atk.params else {}
 		lastRangedShotAt[ctx.target.player] = ctx.t
 		local burstCount = params.burstCount or 1
@@ -457,6 +459,267 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			enemy.nextBurstAt = ctx.t + (params.burstInterval or 0.18)
 		end
 		Projectiles.fire(enemy, ctx.target.root, atk)
+		return nil
+	end,
+
+	preacherBuff = function(ctx)
+		-- Predicador de Reliquias: projects golden light beams onto up to 3 nearby allies,
+		-- granting temporary relic shields and movement/attack haste.
+		local enemy = ctx.enemy
+		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.preacherBuff
+		local params: { [string]: any } = if atk then atk.params else {}
+		local radius = (atk and atk.radius) or 34
+		local maxTargets = params.maxTargets or 3
+		local shieldHp = params.shieldHp or 22
+		local duration = params.duration or 6.0
+		local hasteFactor = params.hasteFactor or 1.35
+
+		local candidates: { { ally: Enemy, score: number } } = {}
+		local nearby = grid:queryRadius(position.X, position.Z, radius + board.maxEnemyRadius)
+		for _, other in ipairs(nearby) do
+			if other ~= enemy and not other.dead and other.kind ~= "preacher" and other.body and other.body.Parent then
+				local d =
+					Vector3.new(other.body.Position.X - position.X, 0, other.body.Position.Z - position.Z).Magnitude
+				if d <= radius then
+					local score = d + (if other.shieldHp > 0 then 100 else 0)
+					table.insert(candidates, { ally = other, score = score })
+				end
+			end
+		end
+		table.sort(candidates, function(a, b)
+			return a.score < b.score
+		end)
+
+		local allyPositions: { Vector3 } = {}
+		local count = math.min(#candidates, maxTargets)
+		for i = 1, count do
+			local ally = candidates[i].ally
+			ally.shieldHp = math.max(ally.shieldHp, shieldHp)
+			ally.buffedUntil = math.max(ally.buffedUntil, ctx.t + duration)
+			ally.hasteFactor = math.max(ally.hasteFactor, hasteFactor)
+			ally.model:SetAttribute(Attr.Enemy.RelicShield, ally.shieldHp)
+			ally.model:SetAttribute(Attr.Enemy.RelicHasteUntil, ally.buffedUntil)
+			table.insert(allyPositions, ally.body.Position)
+		end
+		if enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+		end
+		Remotes.EnemyAnim:FireAllClients("preacherBuff", enemy.model, allyPositions)
+		Remotes.CombatSfx:FireAllClients("dropBuff", position)
+		return nil
+	end,
+
+	gargoyleDiveLaunch = function(ctx)
+		-- Centinela Gárgola: locks landing point at ground level and begins swooping dive.
+		local enemy = ctx.enemy
+		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.gargoyleDive
+		local groundY = enemy.spec.size.Y / 2
+		local rawTarget = Vector3.new(ctx.target.root.Position.X, groundY, ctx.target.root.Position.Z)
+		local safeTarget = Common.clampEnemyPos(rawTarget, enemy.radius)
+		enemy.diveOrigin = Vector3.new(position.X, Common.enemyBaseY(enemy), position.Z)
+		enemy.diveTarget = Vector3.new(safeTarget.X, groundY, safeTarget.Z)
+		enemy.diveStartedAt = ctx.t
+		enemy.diveDuration = (atk and atk.activeDuration) or 0.54
+		return nil
+	end,
+
+	gargoyleDiveImpact = function(ctx)
+		-- Centinela Gárgola: ground talon slash at the bottom of the dive before rising back aloft.
+		local enemy = ctx.enemy
+		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.gargoyleDive
+		local radius = (atk and atk.radius) or 7.5
+		local height = (atk and atk.height) or 4.6
+		local damage = (atk and atk.damage) or 13
+		enemy.diveOrigin = nil
+		enemy.diveTarget = nil
+		Remotes.EnemyAnim:FireAllClients("gargoyleDive", Vector3.new(position.X, 0.3, position.Z), radius)
+		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", position)
+		for _, candidate in ipairs(ctx.list) do
+			if Hitbox.inEllipsoid(position, candidate.root.Position, radius, height) then
+				local _, outcome = board.hurt(
+					candidate.player,
+					damage,
+					{ canBlock = true, canParry = true, heavy = true, origin = position }
+				)
+				if outcome == "parry" then
+					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+					break
+				end
+			end
+		end
+		return nil
+	end,
+
+	jailerChainThrow = function(ctx)
+		-- Carcelero de Cadenas: hurls a blazing anchor chain hook that roots and drags the target.
+		local enemy = ctx.enemy
+		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.jailerChain
+		local params: { [string]: any } = if atk then atk.params else {}
+		local dir = flatDirTo(position, ctx.target.root.Position)
+		local speed = (atk and atk.projectileSpeed) or 62
+		local damage = (atk and atk.damage) or 9
+		local maxDist = params.maxDistance or 36
+		local stunDur = (atk and atk.stunDuration) or 0.65
+		local pullFraction = params.pullFraction or 0.72
+		local canParry = params.canParry ~= false
+		local spawnPos = Vector3.new(position.X + dir.X * 2.4, Config.PROJECTILE_HEIGHT + 0.4, position.Z + dir.Z * 2.4)
+		local velocity = dir * speed
+		local folder = board.folder
+
+		local projModel, pivot = Projectiles.cloneProjectileModel("ProjectileOrganSlug")
+		local part: BasePart
+		if projModel and pivot then
+			projModel.Name = "JailerChainHook"
+			projModel:PivotTo(CFrame.lookAt(spawnPos, spawnPos + velocity))
+			projModel.Parent = folder
+			part = pivot
+		else
+			local fallback = Instance.new("Part")
+			fallback.Name = "JailerChainHook"
+			fallback.Shape = Enum.PartType.Ball
+			fallback.Anchored = true
+			fallback.CanCollide = false
+			fallback.CanQuery = false
+			fallback.CanTouch = false
+			fallback.Material = Enum.Material.Neon
+			fallback.Color = Color3.fromRGB(255, 118, 34)
+			fallback.Size = Vector3.one * 1.9
+			fallback.Position = spawnPos
+			fallback.Parent = folder
+			part = fallback
+		end
+		table.insert(board.projectiles, {
+			part = part,
+			model = projModel,
+			position = spawnPos,
+			velocity = velocity,
+			expiresAt = ctx.t + math.max(maxDist / speed + 0.15, 0.4),
+			damage = damage,
+			reflected = false,
+			isTracer = true,
+			isChainHook = true,
+			chainStun = stunDur,
+			chainPullFraction = pullFraction,
+			originPos = spawnPos,
+			maxDistance = maxDist,
+			canParry = canParry,
+			shooter = enemy,
+		})
+		if enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+		end
+		Remotes.EnemyAnim:FireAllClients(
+			"jailerChain",
+			enemy.model,
+			spawnPos,
+			spawnPos + dir * math.min(maxDist, ctx.distance + 4)
+		)
+		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", position)
+		return nil
+	end,
+
+	inquisitorBlink = function(ctx)
+		-- Inquisidor Sombrío: dissolves into dark-violet smoke and teleports behind the target's back.
+		local enemy = ctx.enemy
+		local position = ctx.position
+		local targetRoot = ctx.target.root
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.inquisitorVanish
+		local behindDist = (atk and atk.params.behindDistance) or 5.0
+		local look = targetRoot.CFrame.LookVector
+		local backFlat = Vector3.new(-look.X, 0, -look.Z)
+		local backDir = if backFlat.Magnitude > 1e-3 then backFlat.Unit else flatDirTo(targetRoot.Position, position)
+		local baseY = Common.enemyBaseY(enemy)
+		local rawAmbush = Vector3.new(
+			targetRoot.Position.X + backDir.X * behindDist,
+			baseY,
+			targetRoot.Position.Z + backDir.Z * behindDist
+		)
+		local ambushXZ = Common.clampEnemyPos(rawAmbush, enemy.radius)
+		local ambushPos = Vector3.new(ambushXZ.X, baseY, ambushXZ.Z)
+
+		Remotes.EnemyAnim:FireAllClients("shadowVanish", position)
+		Common.placeAndTrack(enemy, ambushPos, Vector3.new(targetRoot.Position.X, baseY, targetRoot.Position.Z))
+		ctx.position = ambushPos
+		Remotes.EnemyAnim:FireAllClients("shadowVanish", ambushPos)
+		Remotes.CombatSfx:FireAllClients("playerDash", ambushPos)
+		return nil
+	end,
+
+	inquisitorFlurry = function(ctx)
+		-- Inquisidor Sombrío: rapid 2-hit twin-blade ambush combo after appearing behind the target.
+		local enemy = ctx.enemy
+		local target = ctx.target
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.inquisitorVanish
+		local params: { [string]: any } = if atk then atk.params else {}
+		local radius = (atk and atk.radius) or 6.5
+		local height = (atk and atk.height) or 4.5
+		local damage = (atk and atk.damage) or 7
+		local flurryDelay = params.flurryDelay or 0.16
+
+		local function landSlash()
+			if enemy.dead or not enemy.body.Parent then
+				return
+			end
+			local pos = enemy.body.Position
+			Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", pos)
+			if enemy.hasJoints then
+				Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+			end
+			if target.root.Parent and Hitbox.inEllipsoid(pos, target.root.Position, radius, height) then
+				local _, outcome = board.hurt(target.player, damage, { canBlock = true, canParry = true, origin = pos })
+				if outcome == "parry" then
+					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+				end
+			end
+		end
+
+		landSlash()
+		task.delay(flurryDelay, function()
+			local isPaused = board.isPaused
+			if enemy.dead or (isPaused and isPaused()) then
+				return
+			end
+			local tNow = Common.now()
+			if tNow < enemy.stunUntil or enemy.state.phase == "hitstun" then
+				return
+			end
+			landSlash()
+		end)
+		return nil
+	end,
+
+	houndBite = function(ctx)
+		-- Sabueso Autómata: fast forward pounce-bite that lunges toward the target to snap.
+		local enemy = ctx.enemy
+		local target = ctx.target
+		local position = ctx.position
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.houndBite
+		local lungeDist = (atk and atk.params.lungeDistance) or 5.5
+		local dir = flatDirTo(position, target.root.Position)
+		local stepDist = math.min(lungeDist, math.max(ctx.distance - 2.2, 0))
+		local baseY = Common.enemyBaseY(enemy)
+		local pounceXZ = Common.clampEnemyPos(position + dir * stepDist, enemy.radius)
+		local nextPos = Vector3.new(pounceXZ.X, baseY, pounceXZ.Z)
+		Common.placeAndTrack(enemy, nextPos, Vector3.new(target.root.Position.X, baseY, target.root.Position.Z))
+		ctx.position = nextPos
+
+		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", nextPos)
+		if enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+		end
+		local reach = (atk and atk.radius) or 6.5
+		local height = (atk and atk.height) or 3.8
+		local damage = (atk and atk.damage) or 6
+		if Hitbox.inEllipsoid(nextPos, target.root.Position, reach, height) then
+			local _, outcome = board.hurt(target.player, damage, { canBlock = true, canParry = true, origin = nextPos })
+			if outcome == "parry" then
+				board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+			end
+		end
 		return nil
 	end,
 
@@ -472,6 +735,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 	end,
 
 	contactSurgeStart = function(ctx)
+		local atk = ctx.attack or ctx.phaseSpec.attacksById.contactSurge
+		local rad = (atk and atk.radius) or 5.5
+		Remotes.EnemyAnim:FireAllClients("contactSurge", ctx.position, rad)
 		Remotes.CombatSfx:FireAllClients("enemyContactZap", ctx.position)
 		return nil
 	end,

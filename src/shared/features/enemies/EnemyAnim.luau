@@ -147,17 +147,95 @@ local function specialKindWalkPose(
 	return nil
 end
 
+local function bossWalkPose(kind: string, phase: number, s: number, idleBreath: number, bossPhase: number?): LimbPose?
+	if kind == "bossOh" then
+		local stomp = math.sin(phase * 0.65)
+		local thud = math.abs(math.cos(phase * 0.65))
+		local breath = math.sin(phase * 0.4) * 0.08
+		return {
+			torso = CFrame.new(stomp * 0.14 * s, thud * 0.24 * s + breath, 0)
+				* CFrame.Angles(-0.14 * s - 0.06, stomp * 0.22 * s, -stomp * 0.11 * s),
+			head = CFrame.Angles(0.12 * s, -stomp * 0.16 * s, stomp * 0.06 * s),
+			leftLeg = CFrame.Angles(stomp * 0.52 * s, 0, -0.06),
+			rightLeg = CFrame.Angles(-stomp * 0.52 * s, 0, 0.06),
+			leftArm = CFrame.Angles(-stomp * 0.42 * s + 0.16, 0.12, -0.22 - thud * 0.06 * s),
+			rightArm = CFrame.Angles(0.28 + stomp * 0.32 * s, -0.14, 0.24 + thud * 0.08 * s),
+		}
+	elseif kind == "bossMy" then
+		local stalk = math.sin(phase * 1.25)
+		local glide = math.abs(math.cos(phase * 1.25))
+		local sway = math.sin(phase * 0.7) * 0.06
+		return {
+			torso = CFrame.new(0, glide * 0.16 * s - 0.28 + sway, -0.14 * s)
+				* CFrame.Angles(-0.34 * s - 0.12, stalk * 0.18 * s, -stalk * 0.12 * s),
+			head = CFrame.Angles(0.28 * s + 0.1, -stalk * 0.16 * s, stalk * 0.08 * s),
+			leftLeg = CFrame.Angles(stalk * 0.78 * s, 0, -0.08),
+			rightLeg = CFrame.Angles(-stalk * 0.78 * s, 0, 0.08),
+			leftArm = CFrame.Angles(-0.38 - stalk * 0.28 * s, 0.26, -0.48 - glide * 0.12 * s),
+			rightArm = CFrame.Angles(-0.38 + stalk * 0.28 * s, -0.26, 0.48 + glide * 0.12 * s),
+		}
+	elseif kind == "bossGon" then
+		local march = math.sin(phase * 0.72)
+		local heave = math.sin(phase * 1.44) * 0.08
+		return {
+			torso = CFrame.new(0, math.abs(math.cos(phase * 0.72)) * 0.18 * s + heave, 0)
+				* CFrame.Angles(-0.10 * s, march * 0.14 * s, -march * 0.07 * s),
+			head = CFrame.Angles(0.08 * s, -march * 0.12 * s, 0),
+			leftLeg = CFrame.Angles(march * 0.48 * s, 0, -0.10),
+			rightLeg = CFrame.Angles(-march * 0.48 * s, 0, 0.10),
+			leftArm = CFrame.Angles(0.32 + heave * 0.9, 0.24, -0.34 - march * 0.1 * s),
+			rightArm = CFrame.Angles(0.32 - heave * 0.9, -0.24, 0.34 - march * 0.1 * s),
+		}
+	elseif kind == "bossOhMyGon" then
+		if (bossPhase or 1) >= 2 then
+			local hover = math.sin(phase * 1.35)
+			local tilt = math.cos(phase * 0.9)
+			return {
+				root = CFrame.new(0, 0.65 + hover * 0.26, 0) * CFrame.Angles(-0.22 * s, 0, tilt * 0.06),
+				torso = CFrame.Angles(-0.14 + hover * 0.08, tilt * 0.14, 0),
+				head = CFrame.Angles(0.14 - hover * 0.06, -tilt * 0.12, 0),
+				leftLeg = CFrame.Angles(0.38 + hover * 0.14, 0, -0.16),
+				rightLeg = CFrame.Angles(0.16 - hover * 0.14, 0, 0.16),
+				leftArm = CFrame.Angles(0.25 + hover * 0.22, 0.32, -0.62 - hover * 0.12),
+				rightArm = CFrame.Angles(0.35 - hover * 0.22, -0.32, 0.62 + hover * 0.12),
+			}
+		end
+		local strideApex = math.sin(phase * 0.78)
+		local weight = math.abs(math.cos(phase * 0.78))
+		return {
+			torso = CFrame.new(strideApex * 0.12 * s, weight * 0.22 * s + idleBreath, 0)
+				* CFrame.Angles(-0.16 * s, strideApex * 0.2 * s, -strideApex * 0.09 * s),
+			head = CFrame.Angles(0.14 * s, -strideApex * 0.16 * s, 0),
+			leftLeg = CFrame.Angles(strideApex * 0.56 * s, 0, -0.08),
+			rightLeg = CFrame.Angles(-strideApex * 0.56 * s, 0, 0.08),
+			leftArm = CFrame.Angles(0.18 - strideApex * 0.36 * s, 0.22, -0.34),
+			rightArm = CFrame.Angles(0.28 + strideApex * 0.32 * s, -0.22, 0.34),
+		}
+	end
+	return nil
+end
+
 -- Locomotion pose: adapts stride and stance per enemy kind & weapon (`melee`, `ranged`,
 -- `exploder`, `grabber`), transitioning smoothly to mechanical idle breathing when stationary.
 -- Head, leftArm, and rightArm inherit `torso` hierarchically in `EnemyAnimator`, so `head` only
 -- carries neck rotation (no duplicate torso translation).
-function EnemyAnim.walkPose(phase: number, speedFactor: number, weapon: string?, kind: string?): LimbPose
+function EnemyAnim.walkPose(
+	phase: number,
+	speedFactor: number,
+	weapon: string?,
+	kind: string?,
+	bossPhase: number?
+): LimbPose
 	local s = clamp01(speedFactor)
 	local stride = math.sin(phase)
 	local bounce = math.abs(math.cos(phase))
 	local idleBreath = math.sin(phase * 0.45) * 0.04 * (1 - s)
 
 	if kind then
+		local boss = bossWalkPose(kind, phase, s, idleBreath, bossPhase)
+		if boss then
+			return boss
+		end
 		local special = specialKindWalkPose(kind, phase, s, stride, bounce, idleBreath)
 		if special then
 			return special
@@ -542,6 +620,29 @@ function EnemyAnim.bossConeWindupPose(progress: number, clock: number): LimbPose
 	}
 end
 
+-- Boss Oh / OhMyGon directional cone strike follow-through: slams the raised Titanic Maul
+-- violently down into the arena floor (0..0.30), holds trembling ground-crush (0.30..0.58),
+-- then wrenches back to stance (0.58..1.0).
+function EnemyAnim.bossConeStrikePose(progress: number, clock: number?): LimbPose
+	local u = clamp01(progress)
+	local startPose = EnemyAnim.bossConeWindupPose(1, clock or 0)
+	local tremor = math.sin((clock or 0) * 44) * 0.03
+	local impactPose: LimbPose = {
+		torso = CFrame.new(0, -0.58, -0.45) * CFrame.Angles(-0.46 + tremor, 0.58, -0.12),
+		head = CFrame.Angles(0.38, -0.45, 0),
+		leftLeg = CFrame.Angles(-0.42, 0, -0.18),
+		rightLeg = CFrame.Angles(0.56, 0, 0.18),
+		leftArm = CFrame.Angles(-0.28, 0.35, -0.62),
+		rightArm = CFrame.Angles(-0.48 + tremor, 0.65, -0.24),
+	}
+	if u < 0.30 then
+		return EnemyAnim.blend(startPose, impactPose, easeOutCubic(u / 0.30))
+	elseif u < 0.58 then
+		return impactPose
+	end
+	return EnemyAnim.blend(impactPose, EnemyAnim.neutral(), easeInOutQuad((u - 0.58) / 0.42))
+end
+
 -- Boss Oh seismic leap windup: deep coiled hydraulic crouch bracing both legs before launch.
 function EnemyAnim.bossLeapWindupPose(progress: number, clock: number): LimbPose
 	local p = easeOutCubic(progress)
@@ -827,6 +928,25 @@ local ATTACK_POSE_EVALUATORS: { [string]: AttackPoseEvaluator } = {
 		return EnemyAnim.bossGonChannelPose(progress, clock)
 	end,
 }
+
+-- Applies dynamic turn banking and forward acceleration pitch onto any Motor6D LimbPose.
+function EnemyAnim.applyBanking(pose: LimbPose, turnRate: number, accel: number): LimbPose
+	if math.abs(turnRate) < 0.05 and math.abs(accel) < 0.05 then
+		return pose
+	end
+	local bank = math.clamp(turnRate * 0.065, -0.24, 0.24)
+	local headLead = math.clamp(turnRate * 0.11, -0.38, 0.38)
+	local pitchLean = math.clamp(-accel * 0.12, -0.18, 0.18)
+	return {
+		root = pose.root,
+		torso = pose.torso * CFrame.Angles(pitchLean, -bank * 0.35, -bank),
+		head = pose.head * CFrame.Angles(-pitchLean * 0.5, headLead, bank * 0.4),
+		leftLeg = pose.leftLeg,
+		rightLeg = pose.rightLeg,
+		leftArm = pose.leftArm * CFrame.Angles(0, 0, -bank * 0.3),
+		rightArm = pose.rightArm * CFrame.Angles(0, 0, -bank * 0.3),
+	}
+end
 
 function EnemyAnim.isValidAttackPose(poseKey: string): boolean
 	return ATTACK_POSE_EVALUATORS[poseKey] ~= nil

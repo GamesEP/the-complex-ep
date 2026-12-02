@@ -75,6 +75,11 @@ export type State = {
 	idleTime: number,
 	walkCycles: number,
 	speedFactor: number,
+	-- Optional runtime dynamics computed by EnemyAnimator for procedural secondary motion.
+	turnRate: number?,
+	accel: number?,
+	hitCount: number?,
+	strikeCount: number?,
 }
 
 local FPS = 30
@@ -158,7 +163,7 @@ local function cazador(
 		beamMuzzle = options.beamMuzzle,
 	}
 	if options.beam then
-		spec.specials.beamCharge = { clip = "Beam_Charge", from = 0, to = 39 }
+		spec.specials.beamCharge = { clip = "Beam_Charge", from = 0, to = 37 }
 	end
 	return spec
 end
@@ -263,39 +268,107 @@ local PROFILES: { [string]: Profile } = {
 		"GothicRifle",
 		require(script.Parent.gothic.RifleClips),
 		cazador("Rifle", require(script.Parent.gothic.RifleClips), {
-			beam = true,
-			muzzle = Vector3.new(-0.02, 2.13, -3.57),
-			beamMuzzle = Vector3.new(0.01, 1.92, -3.52),
+			muzzle = Vector3.new(-0.02, 2.19, -3.75),
 		})
 	),
 	GothicShotgun = makeProfile(
 		"GothicShotgun",
 		require(script.Parent.gothic.ShotgunClips),
-		cazador("Shotgun", require(script.Parent.gothic.ShotgunClips), { muzzle = Vector3.new(0, 2.11, -2.55) })
+		cazador("Shotgun", require(script.Parent.gothic.ShotgunClips), { muzzle = Vector3.new(0.01, 2.21, -2.92) })
 	),
 	GothicCannon = makeProfile(
 		"GothicCannon",
 		require(script.Parent.gothic.CannonClips),
 		cazador("Cannon", require(script.Parent.gothic.CannonClips), {
 			beam = true,
-			muzzle = Vector3.new(-0.02, 2.13, -3.23),
-			beamMuzzle = Vector3.new(0.01, 1.91, -3.18),
+			muzzle = Vector3.new(-0.01, 2.08, -3.45),
+			beamMuzzle = Vector3.new(0.01, 1.86, -3.41),
 		})
 	),
-	-- The minigun's volley is six rounds 0.11 s apart, so its buzz plays over the whole burst.
+	-- The organ-gun's volley is six rounds 0.11 s apart, so its buzz plays over the whole burst.
 	GothicMinigun = makeProfile(
 		"GothicMinigun",
 		require(script.Parent.gothic.MinigunClips),
 		cazador(
 			"Minigun",
 			require(script.Parent.gothic.MinigunClips),
-			{ fireSeconds = 0.7, muzzle = Vector3.new(0, 2.42, -3.11) }
+			{ fireSeconds = 0.7, muzzle = Vector3.new(0, 2.42, -3.37) }
 		)
 	),
+	GothicPreacher = makeProfile("GothicPreacher", require(script.Parent.gothic.PreacherClips), {
+		idle = "Idle_Preacher",
+		walk = "Walk_Preacher",
+		attack = "Channel_Preacher",
+		impact = 19,
+		hitstun = "Hitstun",
+		death = "Death_Preacher",
+		specials = {
+			preacherChannel = { clip = "Channel_Preacher", from = 0, to = 19 },
+		},
+		strikes = {
+			preacherChannel = { clip = "Channel_Preacher", from = 19, to = 41 },
+		},
+	}),
+	GothicGargoyle = makeProfile("GothicGargoyle", require(script.Parent.gothic.GargoyleClips), {
+		idle = "Idle_Gargoyle",
+		walk = "Walk_Gargoyle",
+		attack = "Dive_Gargoyle",
+		impact = 8,
+		hitstun = "Hitstun",
+		death = "Death_Gargoyle",
+		specials = {
+			gargoyleDiveWindup = { clip = "Dive_Gargoyle", from = 0, to = 8 },
+			gargoyleDive = { clip = "Dive_Gargoyle", from = 8, to = 25, snap = true },
+		},
+		fire = { clip = "Fire_Gargoyle", from = 0, to = 24 },
+		fireSeconds = 0.42,
+		muzzle = Vector3.new(0, 1.35, -2.35),
+	}),
+	GothicJailer = makeProfile("GothicJailer", require(script.Parent.gothic.JailerClips), {
+		idle = "Idle_Jailer",
+		walk = "Walk_Jailer",
+		attack = "ChainCast_Jailer",
+		impact = 9,
+		hitstun = "Hitstun",
+		death = "Death_Jailer",
+		specials = {
+			jailerChainWindup = { clip = "ChainCast_Jailer", from = 0, to = 9 },
+		},
+		strikes = {
+			jailerChainWindup = { clip = "ChainCast_Jailer", from = 9, to = 35 },
+		},
+	}),
+	GothicInquisitor = makeProfile("GothicInquisitor", require(script.Parent.gothic.InquisitorClips), {
+		idle = "Idle_Inquisitor",
+		walk = "Walk_Inquisitor",
+		attack = "ShadowSlash_Inquisitor",
+		impact = 5,
+		hitstun = "Hitstun",
+		death = "Death_Inquisitor",
+		specials = {
+			inquisitorVanish = { clip = "Vanish_Inquisitor", from = 0, to = 15, snap = true },
+			inquisitorBlink = { clip = "Vanish_Inquisitor", from = 7, to = 15, snap = true },
+		},
+	}),
+	GothicHound = makeProfile("GothicHound", require(script.Parent.gothic.HoundClips), {
+		idle = "Idle_Hound",
+		walk = "Walk_Hound",
+		attack = "Bite_Hound",
+		impact = 12,
+		hitstun = "Hitstun",
+		death = "Death_Hound",
+	}),
 }
 
 -- Every phase that winds up into a strike, so the animator can remember which one came last.
-GothicRig.WINDUP_PHASES = { windup = true, slamWindup = true, axeThrowWindup = true }
+GothicRig.WINDUP_PHASES = {
+	windup = true,
+	slamWindup = true,
+	axeThrowWindup = true,
+	preacherChannel = true,
+	gargoyleDiveWindup = true,
+	jailerChainWindup = true,
+}
 
 function GothicRig.profile(id: any): Profile?
 	if type(id) ~= "string" then
@@ -321,7 +394,13 @@ function GothicRig.blend(profile: Profile, a: BonePose, b: BonePose, alpha: numb
 	return out
 end
 
-function GothicRig.sampleClip(profile: Profile, clipName: string, timeSeconds: number, looped: boolean?): BonePose
+function GothicRig.sampleClip(
+	profile: Profile,
+	clipName: string,
+	timeSeconds: number,
+	looped: boolean?,
+	linear: boolean?
+): BonePose
 	local clip = profile.clips[clipName]
 	if not clip then
 		return GothicRig.neutral(profile)
@@ -338,6 +417,11 @@ function GothicRig.sampleClip(profile: Profile, clipName: string, timeSeconds: n
 		if t <= times[i + 1] then
 			local span = times[i + 1] - times[i]
 			local alpha = if span > 1e-5 then (t - times[i]) / span else 1
+			-- Smoothstep easing eliminates robotic linear pop-stops between authored Blender keys,
+			-- while continuous full-spin loops (`linear = true`) keep constant angular velocity.
+			if not linear then
+				alpha = alpha * alpha * (3 - 2 * alpha)
+			end
 			return GothicRig.blend(profile, clip.poses[i], clip.poses[i + 1], alpha)
 		end
 	end
@@ -346,7 +430,7 @@ end
 
 local function sampleSlice(profile: Profile, slice: Slice, progress: number, clock: number): BonePose
 	if slice.loop then
-		return GothicRig.sampleClip(profile, slice.clip, clock * (slice.rate or 1), true)
+		return GothicRig.sampleClip(profile, slice.clip, clock * (slice.rate or 1), true, slice.clip == "Tornado_Spin")
 	end
 	local from = (slice.from or 0) / FPS
 	local to = if slice.to then slice.to / FPS else profile.clips[slice.clip].duration
@@ -367,21 +451,160 @@ local function locomotion(profile: Profile, state: State, walkRate: number): Bon
 	return GothicRig.blend(profile, idle, GothicRig.sampleClip(profile, profile.walk, walkT, true), s)
 end
 
--- Dazed sway while hard-stunned (parry, Tank war cry, Support shockwave): the hitstun recoil
--- held at frame 4 with the torso and head wobbling on top.
+-- Helper to multiply an additive delta rotation/translation onto an existing bone pose safely.
+local function addBoneRot(
+	pose: BonePose,
+	bone: string,
+	pitchDeg: number,
+	yawDeg: number,
+	rollDeg: number,
+	posOffset: Vector3?
+)
+	local cur = pose[bone]
+	if not cur then
+		return
+	end
+	local rot = CFrame.Angles(math.rad(-pitchDeg), math.rad(yawDeg), math.rad(rollDeg))
+	if posOffset then
+		pose[bone] = CFrame.new(cur.Position + posOffset) * (rot * cur.Rotation)
+	else
+		pose[bone] = CFrame.new(cur.Position) * (rot * cur.Rotation)
+	end
+end
+
+local function addCloakRot(pose: BonePose, rx: number, ry: number, rz: number)
+	if rawget(pose, "Cloak_Tail") ~= nil then
+		addBoneRot(pose, "Cloak_Tail", rx, ry, rz)
+	end
+	if rawget(pose, "Cloak") ~= nil then
+		addBoneRot(pose, "Cloak", rx, ry, rz)
+	end
+end
+
+-- Buckled-knee dazed stagger while hard-stunned (parry, Rugido, Descarga): drops hips with
+-- asymmetric knee wobble, slumps shoulders/arms, and rolls the head in a heavy dizzy loop.
 local function stunPose(profile: Profile, clock: number): BonePose
-	local sway = math.sin(clock * 5.2)
-	local wobble = math.cos(clock * 7.4)
+	local sway = math.sin(clock * 4.6)
+	local wobble = math.cos(clock * 6.8)
+	local tremor = math.sin(clock * 15) * 0.5
 	local base = table.clone(GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false))
-	local function lean(bone: string, pitch: number, yaw: number, roll: number)
-		if base[bone] then
-			base[bone] = CFrame.Angles(math.rad(-pitch), math.rad(yaw), math.rad(roll)) * base[bone]
+	local isQuadruped = rawget(base, "FrontLeg_L") ~= nil
+	addBoneRot(
+		base,
+		"Root",
+		if isQuadruped then 1 + wobble * 2 else 4 + wobble * 3,
+		sway * 7,
+		sway * 5,
+		Vector3.new(sway * 0.14, (if isQuadruped then -0.04 else -0.22) - math.abs(wobble) * 0.05, 0)
+	)
+	addBoneRot(base, "Spine", (if isQuadruped then 2 else 10) + wobble * 4, sway * 12, sway * 8)
+	addBoneRot(base, "Chest", (if isQuadruped then 0 else 8) - wobble * 3, sway * 10, sway * 6)
+	addBoneRot(base, "Head", (if isQuadruped then 6 else 18) + wobble * 8, -sway * 22, sway * 14 + tremor * 3)
+	addBoneRot(base, "UpperArm_L", -12 + wobble * 8, 0, -14 - sway * 6)
+	addBoneRot(base, "UpperArm_R", -14 - wobble * 8, 0, 14 - sway * 6)
+	addBoneRot(base, "Thigh_L", -12 - sway * 5, 0, -4)
+	addBoneRot(base, "Shin_L", 20 + sway * 6, 0, 0)
+	addBoneRot(base, "Thigh_R", -12 + sway * 5, 0, 4)
+	addBoneRot(base, "Shin_R", 20 - sway * 6, 0, 0)
+	addCloakRot(base, 14 + math.abs(sway) * 8, -sway * 10, sway * 8)
+	return base
+end
+
+local WINDUP_TENSION_PHASES: { [string]: boolean } = {
+	windup = true,
+	slamWindup = true,
+	axeThrowWindup = true,
+	beamCharge = true,
+	fuse = true,
+	rushWindup = true,
+	areaWindup = true,
+	contactWindup = true,
+	preacherChannel = true,
+	gargoyleDiveWindup = true,
+	jailerChainWindup = true,
+}
+
+-- Procedural secondary-motion layer applied on top of baked clips: turn banking, velocity pitch,
+-- cloak billow & whip, escalating windup micro-tremor, alternating directional hitstun flinch,
+-- strike flourish variation, and living idle breathing/head-scan.
+local function applyDynamics(pose: BonePose, _profile: Profile, state: State): BonePose
+	local phase = state.phase or ""
+	if state.isStunned or phase == "spin" then
+		return pose
+	end
+	local out = table.clone(pose)
+	local clock = state.clock
+	local speed = clamp01(state.speedFactor)
+	local turn = math.clamp(state.turnRate or 0, -5, 5)
+	local accel = math.clamp(state.accel or 0, -1, 1)
+
+	-- 1. Directional alternating hitstun reel (whips upper body left/right across combo hits).
+	if phase == "hitstun" and state.hitstunU then
+		local u = clamp01(state.hitstunU)
+		local dir = if (state.hitCount or 1) % 2 == 1 then 1 else -1
+		local snap = math.sin(math.min(u * 2.2, 1) * math.pi * 0.5) * (1 - u * 0.65)
+		local shiver = math.sin(u * math.pi * 7) * 5 * (1 - u)
+		addBoneRot(out, "Spine", -8 * snap, dir * 18 * snap + shiver, dir * 8 * snap)
+		addBoneRot(out, "Chest", -10 * snap, dir * 22 * snap, dir * 10 * snap)
+		addBoneRot(out, "Head", -12 * snap, -dir * 20 * snap, -dir * 12 * snap)
+		addBoneRot(out, "UpperArm_L", -10 * snap, dir * 12 * snap, -14 * snap)
+		addBoneRot(out, "UpperArm_R", -10 * snap, -dir * 12 * snap, 14 * snap)
+		addCloakRot(out, 26 * snap, -dir * 22 * snap, dir * 14 * snap)
+		return out
+	end
+
+	-- 2. Turn banking, head anticipation lead, acceleration pitch, and dynamic cloak physics.
+	local isQuadruped = rawget(out, "FrontLeg_L") ~= nil
+	if math.abs(turn) > 0.05 or speed > 0.08 or math.abs(accel) > 0.05 then
+		local bank = math.clamp(turn * 3.8, -14, 14)
+		local headLead = math.clamp(turn * 6.5, -24, 24)
+		-- Quadrupeds carry a horizontal spine, so pitching Spine/Chest forward dips the front legs
+		-- toward the floor; keep quadruped pitch lean minimal while preserving turn banking.
+		local pitchLean = accel * (if isQuadruped then 1.5 else 7.5)
+		addBoneRot(out, "Spine", pitchLean * 0.6, -bank * 0.35, bank * 0.65)
+		addBoneRot(out, "Chest", pitchLean * 0.4, -bank * 0.45, bank * 0.5)
+		addBoneRot(out, "Head", -pitchLean * 0.4, headLead, -bank * 0.4)
+		local cloakBillow = speed * 14 + math.sin(clock * 9.5) * (2.5 + speed * 5.5) + math.max(accel, 0) * 10
+		addCloakRot(out, cloakBillow, -bank * 1.4, -bank * 0.9)
+	end
+
+	-- 3. Escalating windup charge tension & micro-tremor peaking before release (`sin(p * pi)` so
+	-- `p = 1` lands smoothly onto the exact authored strike handover with zero pop).
+	if WINDUP_TENSION_PHASES[phase] then
+		local p = clamp01(state.phaseProgress)
+		local env = math.sin(p * math.pi)
+		if env > 1e-3 then
+			local vib = math.sin(clock * (32 + p * 26)) * (2.4 + p * 4.2) * env
+			local coil = env * 6.0
+			addBoneRot(out, "Spine", -coil * 0.4, vib * 0.45, vib * 0.3)
+			addBoneRot(out, "Chest", -coil * 0.6, vib * 0.75, vib * 0.4)
+			addBoneRot(out, "Head", coil * 0.5, -vib * 0.6, 0)
+			addBoneRot(out, "UpperArm_R", -coil * 0.45 + vib * 0.45, 0, -vib * 0.35)
+			addCloakRot(out, 14 * env + math.abs(vib) * 1.4, vib * 0.9, 0)
 		end
 	end
-	lean("Spine", 6 + wobble * 4, sway * 10, sway * 6)
-	lean("Chest", 5 - wobble * 3, sway * 8, sway * 5)
-	lean("Head", 10 + wobble * 6, -sway * 16, sway * 10)
-	return base
+
+	-- 4. Subtle alternating strike flourish + weapon whip follow-through so swings feel organic.
+	local strikeU = state.strikeU
+	if strikeU and strikeU >= 0 and strikeU < 1 then
+		local alt = if (state.strikeCount or 1) % 2 == 1 then 1 else -1
+		local whip = math.sin(clamp01(strikeU) * math.pi)
+		addBoneRot(out, "Chest", 4 * whip, alt * 10 * whip, alt * 4 * whip)
+		addBoneRot(out, "UpperArm_R", 5 * whip, alt * 8 * whip, alt * 5 * whip)
+		addCloakRot(out, 22 * whip, -alt * 18 * whip, alt * 10 * whip)
+	end
+
+	-- 5. Organic living idle breathing & subtle scanning when nearly stationary.
+	if speed < 0.25 and not WINDUP_TENSION_PHASES[phase] and not (strikeU and strikeU >= 0 and strikeU < 1) then
+		local idleWeight = 1 - speed / 0.25
+		local breath = math.sin(state.idleTime * 2.4) * idleWeight
+		local scan = math.sin(state.idleTime * 0.85) * idleWeight
+		addBoneRot(out, "Chest", breath * 2.8, scan * 3.5, 0, Vector3.new(0, breath * 0.03, 0))
+		addBoneRot(out, "Head", -breath * 2.2, scan * 11, scan * 3)
+		addCloakRot(out, 5 * idleWeight + math.sin(state.idleTime * 1.9) * 4 * idleWeight, scan * 4, 0)
+	end
+
+	return out
 end
 
 -- Returns the target pose for this frame and whether it should snap rather than blend in (fast
@@ -392,22 +615,25 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 		return stunPose(profile, state.clock), false
 	elseif phase == "hitstun" and state.hitstunU then
 		local dur = profile.clips[profile.hitstun].duration
-		return GothicRig.sampleClip(profile, profile.hitstun, clamp01(state.hitstunU) * dur, false), false
+		local pose = GothicRig.sampleClip(profile, profile.hitstun, clamp01(state.hitstunU) * dur, false)
+		return applyDynamics(pose, profile, state), false
 	end
 
 	local special = profile.specials[phase]
 	if special then
-		return sampleSlice(profile, special, state.phaseProgress, state.clock), special.snap == true
+		local pose = sampleSlice(profile, special, state.phaseProgress, state.clock)
+		return applyDynamics(pose, profile, state), special.snap == true
 	end
 
 	local strikeU = state.strikeU
 	if strikeU and strikeU >= 0 and strikeU < 1 then
 		local tail = state.lastWindupPhase and profile.strikes[state.lastWindupPhase]
 		if tail then
-			return sampleSlice(profile, tail, strikeU, state.clock), strikeU < 0.24
+			local pose = sampleSlice(profile, tail, strikeU, state.clock)
+			return applyDynamics(pose, profile, state), strikeU < 0.24
 		end
-		return sampleSlice(profile, { clip = profile.attack, from = profile.impact }, strikeU, state.clock),
-			strikeU < 0.24
+		local pose = sampleSlice(profile, { clip = profile.attack, from = profile.impact }, strikeU, state.clock)
+		return applyDynamics(pose, profile, state), strikeU < 0.24
 	end
 
 	local fireElapsed = state.fireElapsed
@@ -415,21 +641,23 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 		local fireU = fireElapsed / (profile.fireSeconds or GothicRig.FIRE_SECONDS)
 		if fireU < 1 then
 			-- The first kick snaps so the shot reads as a punch rather than a drift.
-			return sampleSlice(profile, profile.fire, fireU, state.clock), fireU < 0.15
+			local pose = sampleSlice(profile, profile.fire, fireU, state.clock)
+			return applyDynamics(pose, profile, state), fireU < 0.15
 		end
 	end
 
 	if phase == "windup" then
-		return sampleSlice(
+		local pose = sampleSlice(
 			profile,
 			{ clip = profile.attack, from = 0, to = profile.impact },
 			state.phaseProgress,
 			state.clock
-		),
-			false
+		)
+		return applyDynamics(pose, profile, state), false
 	end
 
-	return locomotion(profile, state, profile.sprints[phase] or 1), false
+	local pose = locomotion(profile, state, profile.sprints[phase] or 1)
+	return applyDynamics(pose, profile, state), false
 end
 
 -- World position of the gun's barrel tip for a body at `bodyCFrame`, or nil for a rig with no gun.
@@ -518,22 +746,33 @@ local function testAllProfiles()
 			end
 		end
 
-		-- The walk cycle swings the legs apart and differs half a cycle later.
+		-- The walk cycle swings the locomotion limbs (wings for flying gargoyle, front legs for
+		-- quadruped hound, thighs for bipeds) and differs across half a cycle (either sin or cos phase).
+		local walk0 = GothicRig.resolvePose(profile, makeTestState({ walkCycles = 0.0 }))
+		local walkH = GothicRig.resolvePose(profile, makeTestState({ walkCycles = 0.5 }))
 		local walkA = GothicRig.resolvePose(profile, makeTestState({ walkCycles = 0.25 }))
 		local walkB = GothicRig.resolvePose(profile, makeTestState({ walkCycles = 0.75 }))
-		assert(angleBetween(walkA.Thigh_L, walkB.Thigh_L) > math.rad(10), `{id}: walk cycle must swing the thighs`)
+		local strideBone = if walkA.Wing_L then "Wing_L" elseif walkA.FrontLeg_L then "FrontLeg_L" else "Thigh_L"
+		local swing = math.max(
+			angleBetween(walk0[strideBone], walkH[strideBone]),
+			angleBetween(walkA[strideBone], walkB[strideBone])
+		)
+		assert(swing > math.rad(10), `{id}: walk cycle must swing {strideBone}`)
 
 		-- The windup ends where the strike begins, so the handover never pops.
 		local w1 = GothicRig.resolvePose(profile, makeTestState({ phase = "windup", phaseProgress = 1 }))
 		local s0 = GothicRig.resolvePose(profile, makeTestState({ phase = "recover", strikeU = 0 }))
 		local w0 = GothicRig.resolvePose(profile, makeTestState({ phase = "windup", phaseProgress = 0 }))
-		assert(angleBetween(w1.UpperArm_R, s0.UpperArm_R) < math.rad(2), `{id}: windup must hand over to strike`)
+		local attackBone = if w1.UpperArm_R then "UpperArm_R" else "FrontLeg_L"
+		assert(angleBetween(w1[attackBone], s0[attackBone]) < math.rad(2), `{id}: windup must hand over to strike`)
 		-- Upper arm alone, or the whole arm: the Cazadores lift their gun mostly at the elbow.
-		local armTurn = math.max(
-			angleBetween(w0.UpperArm_R, w1.UpperArm_R),
-			angleBetween(w0.UpperArm_R * w0.Forearm_R, w1.UpperArm_R * w1.Forearm_R)
-		)
-		assert(armTurn > math.rad(15), `{id}: windup must raise the weapon arm`)
+		local armTurn = if w0.UpperArm_R
+			then math.max(
+				angleBetween(w0.UpperArm_R, w1.UpperArm_R),
+				angleBetween(w0.UpperArm_R * w0.Forearm_R, w1.UpperArm_R * w1.Forearm_R)
+			)
+			else angleBetween(w0.FrontLeg_L, w1.FrontLeg_L)
+		assert(armTurn > math.rad(15), `{id}: windup must raise the attack limb`)
 
 		-- Death drops the body and fades only once it has fallen.
 		local _, fadeMid = GothicRig.deathPose(profile, 0.3)
@@ -638,6 +877,48 @@ local function testNonMeleePhases()
 		"UpperArm_R",
 		"surge stride keeps the arms out"
 	)
+	assertPhaseDiffers(
+		"GothicPreacher",
+		chase,
+		{ phase = "preacherChannel", phaseProgress = 1 },
+		"UpperArm_L",
+		"preacher raises the censer staff"
+	)
+	assertPhaseDiffers(
+		"GothicGargoyle",
+		chase,
+		{ phase = "gargoyleDiveWindup", phaseProgress = 1 },
+		"Wing_L",
+		"gargoyle draws wings back for dive"
+	)
+	assertPhaseDiffers(
+		"GothicGargoyle",
+		chase,
+		{ phase = "gargoyleDive", phaseProgress = 0.5 },
+		"UpperArm_R",
+		"gargoyle slashes forward in dive"
+	)
+	assertPhaseDiffers(
+		"GothicJailer",
+		chase,
+		{ phase = "jailerChainWindup", phaseProgress = 1 },
+		"UpperArm_R",
+		"jailer coils chain hook"
+	)
+	assertPhaseDiffers(
+		"GothicInquisitor",
+		chase,
+		{ phase = "inquisitorVanish", phaseProgress = 0.6 },
+		"UpperArm_L",
+		"inquisitor crouches into smoke"
+	)
+	assertPhaseDiffers(
+		"GothicHound",
+		chase,
+		{ phase = "windup", phaseProgress = 1 },
+		"FrontLeg_L",
+		"hound lunges for bite"
+	)
 	for _, id in ipairs({ "GothicRifle", "GothicShotgun", "GothicCannon", "GothicMinigun" }) do
 		assertPhaseDiffers(id, chase, { phase = "evade", phaseProgress = 0.35 }, "Thigh_L", "evade tucks the legs")
 		-- The minigun buzzes a few degrees per round instead of kicking once.
@@ -652,20 +933,14 @@ local function testNonMeleePhases()
 		)
 	end
 	assertPhaseDiffers(
-		"GothicRifle",
-		chase,
-		{ phase = "beamCharge", phaseProgress = 0.5 },
-		"Thigh_R",
-		"rifle braces for the beam"
-	)
-	assertPhaseDiffers(
 		"GothicCannon",
 		chase,
 		{ phase = "beamCharge", phaseProgress = 0.5 },
 		"Thigh_R",
 		"cannon braces for the beam"
 	)
-	assert(PROFILES.GothicShotgun.specials.beamCharge == nil, "only the rifle and cannon charge a beam")
+	assert(PROFILES.GothicRifle.specials.beamCharge == nil, "crossbowman does not charge a beam")
+	assert(PROFILES.GothicShotgun.specials.beamCharge == nil, "only the cannon charges a beam")
 	assert((PROFILES.GothicMinigun.fireSeconds or 0) > GothicRig.FIRE_SECONDS, "the minigun buzz spans its whole burst")
 	assert(PROFILES.GothicDual.fire == nil, "melee rigs have no recoil tail")
 end
@@ -683,9 +958,21 @@ local function testMuzzlesAndUnknownProfile()
 		local turned = GothicRig.muzzleWorld(p, CFrame.Angles(0, math.rad(90), 0), false) :: Vector3
 		assert(turned.X < -2, `{id}: muzzle follows the body's facing`)
 	end
-	assert(PROFILES.GothicRifle.beamMuzzle and PROFILES.GothicCannon.beamMuzzle, "beam guns brace their own muzzle")
+	assert(
+		PROFILES.GothicCannon.beamMuzzle and not PROFILES.GothicRifle.beamMuzzle,
+		"only the cannon braces a beam muzzle"
+	)
 	assert(GothicRig.muzzleWorld(PROFILES.GothicDual, CFrame.identity) == nil, "melee rigs have no muzzle")
 	assert(GothicRig.muzzleWorld(nil, CFrame.identity) == nil, "a part-built rig has no muzzle")
+
+	-- Dynamic secondary motion: turn banking tilts the spine, alternating hitCount flips hitstun.
+	local sent = PROFILES.GothicSentinel
+	local straight = GothicRig.resolvePose(sent, makeTestState({ speedFactor = 1, turnRate = 0 }))
+	local turning = GothicRig.resolvePose(sent, makeTestState({ speedFactor = 1, turnRate = 3.0 }))
+	assert(angleBetween(straight.Spine, turning.Spine) > math.rad(4), "turn banking tilts spine")
+	local hitOdd = GothicRig.resolvePose(sent, makeTestState({ phase = "hitstun", hitstunU = 0.25, hitCount = 1 }))
+	local hitEven = GothicRig.resolvePose(sent, makeTestState({ phase = "hitstun", hitstunU = 0.25, hitCount = 2 }))
+	assert(angleBetween(hitOdd.Chest, hitEven.Chest) > math.rad(15), "alternating hits flip hitstun twist")
 
 	-- Unknown rigs resolve to nothing rather than a wrong skeleton.
 	assert(GothicRig.profile("Nope") == nil and GothicRig.profile(nil) == nil, "unknown rig ids return nil")

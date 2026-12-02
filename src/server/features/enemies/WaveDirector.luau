@@ -26,6 +26,7 @@ local SPAWN_INSET = 13
 
 local world: Instance = nil :: any
 local getDifficulty: (() -> string)? = nil
+local isPaused: (() -> boolean)? = nil
 
 -- Bumped by every `stop()` / `runRoom()`: any older loop sees a stale generation and exits cleanly.
 local generation = 0
@@ -142,9 +143,16 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 			return generation == mine
 		end
 
+		local function waitWhilePaused(): boolean
+			while current() and isPaused and isPaused() do
+				task.wait(POLL_SECONDS)
+			end
+			return current()
+		end
+
 		world:SetAttribute(Attr.World.WaveCount, #waves)
 		for index, waveSpec in ipairs(waves) do
-			if not current() then
+			if not waitWhilePaused() then
 				return
 			end
 			world:SetAttribute(Attr.World.RoomState, "fighting")
@@ -159,13 +167,13 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 				if current() then
 					world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
 				end
-			until not current() or EnemyService.count() <= handOver
+			until not current() or (not (isPaused and isPaused()) and EnemyService.count() <= handOver)
 			if index < #waves and current() then
 				task.wait(Config.WAVE_GAP_SECONDS)
 			end
 		end
 
-		if not current() then
+		if not waitWhilePaused() then
 			return
 		end
 		world:SetAttribute(Attr.World.RoomState, "cleared")
@@ -177,9 +185,11 @@ end
 function WaveDirector.start(dependencies: {
 	world: Instance,
 	getDifficulty: (() -> string)?,
+	isPaused: (() -> boolean)?,
 })
 	world = dependencies.world
 	getDifficulty = dependencies.getDifficulty
+	isPaused = dependencies.isPaused
 	world:SetAttribute(Attr.World.Wave, 1)
 	world:SetAttribute(Attr.World.WaveCount, 1)
 	world:SetAttribute(Attr.World.EnemiesLeft, 0)

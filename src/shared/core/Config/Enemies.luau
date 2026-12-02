@@ -60,6 +60,7 @@ export type EnemyKind = {
 	size: Vector3,
 	color: Color3,
 	recover: number?,
+	hoverHeight: number?,
 	grabDamagePerSecond: number?,
 	passiveContactRadius: number?,
 	passiveContactDamage: number?,
@@ -116,9 +117,10 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		},
 	},
 
-	-- Holds its distance and shoots across 4 weapon variants: rifle (charged rail-beam), shotgun
-	-- (4-pellet spread), plasma carbine (2-round burst + beam), and minigun (6-round unparriable
-	-- tracer hail). All ranged units backstep-leap away when a player closes within `evade`.
+	-- Holds its distance and shoots across 4 medieval Gothic variants: Cazador de Brujas (heavy
+	-- crossbow bolts), Inquisidor de Trabuco (4-pellet blunderbuss spread), Mago de Vitral
+	-- (2-round arcane shard burst + charged beam), and Artillero de Órgano (6-round unparriable
+	-- organ-gun hail). All ranged units backstep-leap away when a player closes within `evade`.
 	ranged = {
 		displayName = "Cazador",
 		model = "EnemyRanged",
@@ -128,7 +130,13 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 				weapon = "rifle",
 				health = 18,
 				weight = 4,
-				attacks = { { ref = "beam", priority = 2 } },
+				modifyAttacks = {
+					rangedFire = {
+						params = {
+							projectileStyle = "bolt",
+						},
+					},
+				},
 			} :: EnemyVariant,
 			{
 				model = "EnemyRangedShotgun",
@@ -144,7 +152,7 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 							burstCount = 1,
 							pelletCount = 4,
 							pelletSpreadDeg = 36,
-							projectileStyle = "tracer",
+							projectileStyle = "buckshot",
 							canParry = true,
 						},
 					},
@@ -173,7 +181,7 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 							burstCount = 2,
 							burstInterval = 0.2,
 							burstSpreadDeg = 2,
-							projectileStyle = "orb",
+							projectileStyle = "shard",
 						},
 					},
 				},
@@ -192,7 +200,7 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 							burstCount = 6,
 							burstInterval = 0.12,
 							burstSpreadDeg = 5,
-							projectileStyle = "tracer",
+							projectileStyle = "emberSlug",
 							canParry = false,
 						},
 					},
@@ -211,9 +219,9 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		},
 	},
 
-	-- Fast, fragile suicide runner whose flattened oval blast also damages nearby enemies.
+	-- Fast, fragile suicide runner ("Portador de Pólvora") whose flattened oval blast also damages nearby enemies.
 	exploder = {
-		displayName = "Detonante",
+		displayName = "Portador de Pólvora",
 		model = "EnemyExploder",
 		health = 14,
 		speed = 19.5,
@@ -258,10 +266,10 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		},
 	},
 
-	-- High-voltage contact hazard unit ("Voltaico"): fast spiral chaser with a passive shock aura
-	-- and an active high-voltage surge.
+	-- High-voltage contact hazard unit ("Flagelante de Tormenta"): fast spiral chaser with a
+	-- passive shock aura and an active storm surge.
 	contact = {
-		displayName = "Voltaico",
+		displayName = "Flagelante de Tormenta",
 		model = "EnemyContact",
 		health = 28,
 		speed = 17.5,
@@ -277,10 +285,95 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		},
 	},
 
-	-- Boss "Oh" (Floor 2 Room 5): heavy mechanical titan — nova, meteor leap, frontal cone smash.
+	-- Backline Gothic cleric ("Predicador de Reliquias"): stays behind the frontline and projects
+	-- golden light beams to shield and haste up to 3 nearby allies, forcing players to dive the backline.
+	preacher = {
+		displayName = "Predicador de Reliquias",
+		model = "EnemyPreacher",
+		health = 24,
+		speed = 11.5,
+		size = Vector3.new(3.6, 5.6, 3.6),
+		color = Color3.fromRGB(255, 215, 115),
+		recover = 0.9,
+		locomotion = { mode = "keepAway", keepAway = 30, tooClose = 0.72, chaseBeyond = 1.2 },
+		attacks = {
+			{ ref = "evade" },
+			{ ref = "preacherBuff" },
+		},
+	},
+
+	-- Winged aerial skirmisher ("Centinela Gárgola"): hovers above low cover, fires rapid bursts
+	-- from the air, and executes parabolic dive-bomb slashes before rising back aloft.
+	gargoyle = {
+		displayName = "Centinela Gárgola",
+		model = "EnemyGargoyle",
+		health = 26,
+		speed = 16.5,
+		hoverHeight = 5.5,
+		size = Vector3.new(4.4, 5.2, 4.4),
+		color = Color3.fromRGB(165, 65, 72),
+		recover = 0.85,
+		locomotion = { mode = "keepAway", keepAway = 24, tooClose = 0.55, chaseBeyond = 1.15 },
+		attacks = {
+			{ ref = "gargoyleDive" },
+			{ ref = "gargoyleBurst" },
+		},
+	},
+
+	-- Crowd-control iron brute ("Carcelero de Cadenas"): launches fiery mid-range anchor chains
+	-- that briefly root and yank the player toward it or into nearby Exploders/Colosos.
+	jailer = {
+		displayName = "Carcelero de Cadenas",
+		model = "EnemyJailer",
+		health = 62,
+		speed = 12,
+		size = Vector3.new(4.8, 5.8, 4.8),
+		color = Color3.fromRGB(215, 95, 36),
+		recover = 1.1,
+		locomotion = { mode = "chase" },
+		attacks = {
+			{ ref = "jailerChain" },
+			{ ref = "meleeStrike", damage = 11, radius = 7.0, windup = 0.52 },
+		},
+	},
+
+	-- Stealth flanker ("Inquisidor Sombrío"): vanishes in dark-violet smoke to blink behind the
+	-- player's back for rapid dual-blade strikes, and blinks away when heavily damaged.
+	inquisitor = {
+		displayName = "Inquisidor Sombrío",
+		model = "EnemyInquisitor",
+		health = 26,
+		speed = 18.5,
+		size = Vector3.new(3.4, 5.2, 3.4),
+		color = Color3.fromRGB(145, 58, 220),
+		recover = 0.85,
+		locomotion = { mode = "chase", noTokenMove = "flank" },
+		attacks = {
+			{ ref = "inquisitorVanish" },
+			{ ref = "meleeStrike", damage = 7, windup = 0.36, cooldown = 1.2 },
+		},
+	},
+
+	-- Fast pack swarmer ("Sabueso Autómata"): fragile mechanical hounds that rush in packs of
+	-- 3-5 at high speed to surround players and flush them out of cover.
+	hound = {
+		displayName = "Sabueso Autómata",
+		model = "EnemyHound",
+		health = 12,
+		speed = 21.5,
+		size = Vector3.new(3.0, 3.4, 4.6),
+		color = Color3.fromRGB(255, 118, 36),
+		recover = 0.55,
+		locomotion = { mode = "chase" },
+		attacks = {
+			{ ref = "houndBite" },
+		},
+	},
+
+	-- Boss "Oh" (Floor 2 Room 5): heavy forge titan — ember nova, meteor leap, frontal cone smash.
 	bossOh = {
 		displayName = "Oh",
-		bossTitle = "OH — TITÁN DEL SECTOR",
+		bossTitle = "OH — TITÁN DE LA FORJA",
 		isBoss = true,
 		model = "BossOh",
 		health = 650,
@@ -296,10 +389,10 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		},
 	},
 
-	-- Boss "My" (Floor 3 Room 5): agile photonic assassin — sweeping laser, chained dashes, blades.
+	-- Boss "My" (Floor 3 Room 5): agile spectral duelist — lunar sweep, chained dashes, crescent blades.
 	bossMy = {
 		displayName = "My",
-		bossTitle = "MY — FILO DEL SECTOR",
+		bossTitle = "MY — LA HOJA ESPECTRAL",
 		isBoss = true,
 		model = "BossMy",
 		health = 700,
@@ -315,10 +408,10 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		},
 	},
 
-	-- Boss "Gon" (Floor 4 Room 5): bio-containment colossus — gravity well, mortar rain, seismic rings.
+	-- Boss "Gon" (Floor 4 Room 5): plague colossus — curse vortex, caustic rain, seismic rings.
 	bossGon = {
 		displayName = "Gon",
-		bossTitle = "GON — NÚCLEO DE CONTENCIÓN",
+		bossTitle = "GON — SEÑOR DE LA PLAGA",
 		isBoss = true,
 		model = "BossGon",
 		health = 780,
@@ -339,7 +432,7 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- 25% and escalates dash, nova, blade, rain, and ring counts purely through `phases[2]`.
 	bossOhMyGon = {
 		displayName = "OhMyGon",
-		bossTitle = "OHMYGON — FUSIÓN DEL COMPLEJO",
+		bossTitle = "OHMYGON — SOBERANO PROFANO",
 		isBoss = true,
 		model = "BossOhMyGon",
 		health = 1100,
@@ -441,14 +534,14 @@ Config.ENEMY_GRID_CELL_SIZE = 12
 -- Wave pacing (plans/gdd/systems.md, "Ritmo"): lively groups that arrive from the outer walls
 -- after the current wave is fully cleared, never popping in on top of a player mid-fight.
 -- Every non-boss count in a room table is multiplied by this (Waves.scaleHorde).
-Config.WAVE_SIZE_MULT = 1.15
+Config.WAVE_SIZE_MULT = 1.25
 -- Next wave waits until the whole current wave is defeated (0 stragglers remaining).
 Config.WAVE_CHAIN_REMAINING = 0
 -- Breather between consecutive waves once a horde is cleared.
 Config.WAVE_GAP_SECONDS = 1.6
 -- Minimum planar clearance (studs) kept between every living player and any newly spawned enemy
--- along the outer perimeter ring (Waves.spawnRingFar).
-Config.ENEMY_MIN_SPAWN_DISTANCE = 48
+-- along the outer perimeter ring (Waves.spawnRingFar) in the 180x180 Gothic arenas.
+Config.ENEMY_MIN_SPAWN_DISTANCE = 58
 
 -- Enemies keep well apart so waves cannot easily be herded into one tight ball.
 Config.ENEMY_SPACING = 9.5

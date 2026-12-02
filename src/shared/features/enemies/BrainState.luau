@@ -46,6 +46,12 @@ export type Phase =
 	| "gonGravity"
 	| "gonRingsWindup"
 	| "bossPhaseShift"
+	| "preacherChannel"
+	| "gargoyleDiveWindup"
+	| "gargoyleDive"
+	| "jailerChainWindup"
+	| "inquisitorVanish"
+	| "inquisitorBlink"
 
 -- Generic internal state-machine stages. Non-attack lifecycle hooks (`holding`, `axeRetrieve`,
 -- `spent`, `bossPhaseShift`) stay explicit primitives alongside the attack lifecycle stages.
@@ -88,6 +94,7 @@ export type MoveMode =
 	| "contactSurge"
 	| "myDash"
 	| "mySweep"
+	| "gargoyleDive"
 
 export type ActionName =
 	"strike"
@@ -121,6 +128,13 @@ export type ActionName =
 	| "gonGravityEnd"
 	| "gonRingsFire"
 	| "bossPhaseShiftDone"
+	| "preacherBuff"
+	| "gargoyleDiveLaunch"
+	| "gargoyleDiveImpact"
+	| "jailerChainThrow"
+	| "inquisitorBlink"
+	| "inquisitorFlurry"
+	| "houndBite"
 
 export type Intent = {
 	move: MoveMode,

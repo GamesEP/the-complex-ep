@@ -80,6 +80,7 @@ export type Enemy = {
 	axeInFlight: boolean,
 	droppedAxePart: Model?,
 	droppedAxePos: Vector3?,
+	axeRetrieveStartedAt: number?,
 	staggerStacks: number,
 	dazeUntil: number,
 	hitCount: number,
@@ -98,6 +99,17 @@ export type Enemy = {
 	gonGravityRing: Part?,
 	gonGravityCore: Part?,
 	gonGravityNextPullAt: number,
+	-- Predicador de Reliquias shield & haste buff state:
+	shieldHp: number,
+	buffedUntil: number,
+	hasteFactor: number,
+	-- Centinela Gárgola parabolic dive-bomb state:
+	diveOrigin: Vector3?,
+	diveTarget: Vector3?,
+	diveStartedAt: number,
+	diveDuration: number,
+	-- Inquisidor Sombrío reactive escape vanish cooldown:
+	vanishReadyAt: number,
 	passive: boolean?,
 }
 
@@ -132,7 +144,6 @@ export type HazardZone = {
 	nextTickAt: number,
 	shellOrigin: Vector3,
 	partOuter: Part,
-	partInner: Part,
 	partShell: Part?,
 }
 
@@ -146,6 +157,9 @@ export type Projectile = {
 	reflected: boolean,
 	isTracer: boolean,
 	isAxe: boolean?,
+	isChainHook: boolean?,
+	chainStun: number?,
+	chainPullFraction: number?,
 	originPos: Vector3?,
 	maxDistance: number?,
 	spinAngle: number?,

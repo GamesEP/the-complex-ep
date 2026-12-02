@@ -65,6 +65,10 @@ local function activePhaseSpec(enemy: Enemy): EnemySpecs.ResolvedPhaseSpec
 end
 Common.activePhaseSpec = activePhaseSpec
 
+function Common.enemyBaseY(enemy: Enemy): number
+	return enemy.spec.size.Y / 2 + (enemy.spec.hoverHeight or 0)
+end
+
 function Common.syncPhase(enemy: Enemy, t: number)
 	local state = enemy.state
 	local activeAtk = if state.activeAttackId then activePhaseSpec(enemy).attacksById[state.activeAttackId] else nil
@@ -89,10 +93,25 @@ Common.activeObstacles = activeObstacles
 
 -- Keeps any enemy (or grab hold point) strictly inside the room perimeter and outside every
 -- solid arena structure/prop (pillars, bunkers, cryo tanks, crates, consoles, racks, pallets).
-local function clampEnemyPos(candidate: Vector3, radius: number): Vector3
-	local clamped = Arena.clamp(candidate, Config.ROOM_SIZE, WALL_MARGIN)
-	local cleared = Arena.avoidObstacles(clamped, radius, activeObstacles())
-	return Arena.clamp(cleared, Config.ROOM_SIZE, WALL_MARGIN)
+local function clampEnemyPos(candidate: Vector3, radius: number, extraMargin: number?): Vector3
+	local margin = WALL_MARGIN + (extraMargin or 0)
+	local obstacles = activeObstacles()
+	local clamped = Arena.clamp(candidate, Config.ROOM_SIZE, margin)
+	local cleared = Arena.avoidObstacles(clamped, radius, obstacles)
+	local finalPos = Arena.clamp(cleared, Config.ROOM_SIZE, margin)
+	-- If avoiding a wall-adjacent pillar pushed us past the room wall and clamping pushed us
+	-- back into the pillar, nudge inward toward arena center until clear.
+	if Arena.hitsObstacle(finalPos, radius, obstacles) then
+		local inward = Vector3.new(-finalPos.X, 0, -finalPos.Z)
+		local dir = if inward.Magnitude > 1e-3 then inward.Unit else Vector3.new(0, 0, 1)
+		for stepIdx = 1, 8 do
+			local probe = Arena.clamp(finalPos + dir * (stepIdx * 2.5), Config.ROOM_SIZE, margin)
+			if not Arena.hitsObstacle(probe, radius, obstacles) then
+				return probe
+			end
+		end
+	end
+	return finalPos
 end
 Common.clampEnemyPos = clampEnemyPos
 

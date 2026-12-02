@@ -7,6 +7,7 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -106,18 +107,18 @@ local function ResultStats(props)
 		}),
 		Rooms = React.createElement(StatRow, {
 			order = 1,
-			label = "SALAS SUPERADAS",
+			label = "CÁMARAS PURGADAS",
 			value = `{stats.roomsCleared} / {stats.totalRoomCount}`,
 			color = props.accent,
 		}),
 		Time = React.createElement(StatRow, {
 			order = 2,
-			label = "TIEMPO DE RUN",
+			label = "TIEMPO DE INCURSIÓN",
 			value = formatDuration(stats.elapsed),
 		}),
 		Kills = React.createElement(StatRow, {
 			order = 3,
-			label = "HOSTILES ELIMINADOS",
+			label = "ENEMIGOS ABATIDOS",
 			value = tostring(stats.kills),
 		}),
 		Diff = React.createElement(StatRow, {
@@ -134,9 +135,9 @@ local function RunResultPlate(props)
 	local floorTag = string.format("PISO %02d/%02d", stats.floor, stats.floorCount)
 	local subtitleText = if props.isVictory
 		then (if stats.floorCount > 1
-			then "Has vencido a OhMyGon y completado las 5 plantas."
-			else "Has vencido al Jefe Oh y completado el sector.")
-		else "Vuelve a intentarlo con una nueva combinación de mejoras."
+			then "Has vencido a OhMyGon y purgado las 5 plantas de la fortaleza."
+			else "Has vencido a Oh y purgado la planta.")
+		else "Vuelve a intentarlo con una nueva senda de reliquias y dones."
 
 	return React.createElement(ui.Panel, {
 		name = "RunResultPlate",
@@ -163,8 +164,8 @@ local function RunResultPlate(props)
 			TextSize = 12,
 			TextColor3 = props.accent,
 			Text = if props.isVictory
-				then `{floorTag}  //  AMENAZA NEUTRALIZADA`
-				else `{floorTag}  //  ESCUADRÓN DERROTADO`,
+				then `{floorTag}  ✦  SANTUARIO PURGADO`
+				else `{floorTag}  ✦  COMPAÑÍA CAÍDA`,
 		}),
 		Heading = React.createElement("TextLabel", {
 			LayoutOrder = 2,
@@ -173,7 +174,7 @@ local function RunResultPlate(props)
 			Font = ui.TITLE_FONT,
 			TextSize = if props.compact then 24 else 32,
 			TextColor3 = ui.TEXT,
-			Text = if props.isVictory then "COMPLEJO DESPEJADO" else "CAÍDA EN COMBATE",
+			Text = if props.isVictory then "FORTALEZA PURGADA" else "CAÍDA EN COMBATE",
 		}),
 		Subtitle = React.createElement("TextLabel", {
 			LayoutOrder = 3,
@@ -206,7 +207,7 @@ local function RunResultPlate(props)
 			Font = ui.DISPLAY_FONT,
 			TextSize = 16,
 			TextColor3 = ui.INK,
-			Text = if props.pending then "CARGANDO..." else "REINTENTAR RUN",
+			Text = if props.pendingAction == "retry" then "CARGANDO..." else "REINTENTAR RUN",
 			[React.Event.Activated] = props.onRetry,
 		}, {
 			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
@@ -220,7 +221,7 @@ local function RunResultPlate(props)
 			Font = ui.DISPLAY_FONT,
 			TextSize = 14,
 			TextColor3 = ui.TEXT,
-			Text = "VOLVER AL HUB",
+			Text = if props.pendingAction == "hub" then "CARGANDO..." else "VOLVER AL HUB",
 			[React.Event.Activated] = props.onReturnHub,
 		}, {
 			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
@@ -233,13 +234,28 @@ local function RunResult(props)
 	local metrics = Scaled.useLayout()
 	local state = hooks.useAttributes(props.world, RESULT_ATTRIBUTES)
 	local runState = state.RunState
-	local pending, setPending = React.useState(false)
+	local pendingAction, setPendingAction = React.useState(nil :: ("retry" | "hub")?)
 
 	React.useEffect(function()
 		if runState ~= "victory" and runState ~= "defeat" then
-			setPending(false)
+			setPendingAction(nil)
 		end
 	end, { runState })
+
+	React.useEffect(function()
+		if pendingAction == nil then
+			return nil
+		end
+		local active = true
+		task.delay(6, function()
+			if active then
+				setPendingAction(nil)
+			end
+		end)
+		return function()
+			active = false
+		end
+	end, { pendingAction })
 
 	if runState ~= "victory" and runState ~= "defeat" then
 		return nil
@@ -251,18 +267,18 @@ local function RunResult(props)
 	local panelWidth = math.min(if metrics.compact then 360 else 420, metrics.room.X - 2 * ui.MARGIN)
 
 	local function onRetry()
-		if pending then
+		if pendingAction ~= nil then
 			return
 		end
-		setPending(true)
+		setPendingAction("retry")
 		Remotes.RetryRun:FireServer()
 	end
 
 	local function onReturnHub()
-		if pending then
+		if pendingAction ~= nil then
 			return
 		end
-		setPending(true)
+		setPendingAction("hub")
 		Remotes.ReturnToHub:FireServer()
 	end
 
@@ -282,7 +298,7 @@ local function RunResult(props)
 			isVictory = isVictory,
 			accent = accent,
 			stats = stats,
-			pending = pending,
+			pendingAction = pendingAction,
 			onRetry = onRetry,
 			onReturnHub = onReturnHub,
 		}),
@@ -294,16 +310,26 @@ local screen = {}
 function screen.start()
 	local world = workspace:WaitForChild("World")
 
-	ContextActionService:BindActionAtPriority("RunResultRetry", function(_, inputState: Enum.UserInputState)
-		local rs = world:GetAttribute(Attr.World.RunState)
-		if rs ~= "victory" and rs ~= "defeat" then
-			return Enum.ContextActionResult.Pass
-		end
-		if inputState == Enum.UserInputState.Begin then
-			Remotes.RetryRun:FireServer()
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.Return, Enum.KeyCode.ButtonA)
+	ContextActionService:BindActionAtPriority(
+		"RunResultRetry",
+		function(_, inputState: Enum.UserInputState, inputObject: InputObject)
+			local rs = world:GetAttribute(Attr.World.RunState)
+			if rs ~= "victory" and rs ~= "defeat" then
+				return Enum.ContextActionResult.Pass
+			end
+			if inputObject.KeyCode == Enum.KeyCode.ButtonA and GuiService.SelectedObject ~= nil then
+				return Enum.ContextActionResult.Pass
+			end
+			if inputState == Enum.UserInputState.Begin then
+				Remotes.RetryRun:FireServer()
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		Enum.ContextActionPriority.High.Value + 60,
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonA
+	)
 
 	return UI.mount("RunResult", function()
 		return React.createElement(RunResult, { world = world })

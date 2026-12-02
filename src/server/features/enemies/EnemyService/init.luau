@@ -252,10 +252,10 @@ local function stepEnemy(
 		end
 	end
 
-	-- Continue any in-progress multi-shot burst (double-shot shotgun/plasma or 6-round minigun).
+	-- Continue any in-progress multi-shot burst (double-shot shotgun/plasma, 6-round minigun, or gargoyle aerial burst).
 	if enemy.burstLeft > 0 and t >= enemy.nextBurstAt then
 		enemy.burstLeft -= 1
-		local fireAtk = phaseSpec.attacksById.rangedFire
+		local fireAtk = phaseSpec.attacksById.rangedFire or phaseSpec.attacksById.gargoyleBurst
 		enemy.nextBurstAt = t + ((fireAtk and fireAtk.params.burstInterval) or 0.18)
 		Projectiles.fire(enemy, target.root, fireAtk)
 	end
@@ -314,12 +314,23 @@ local function assignTargets(
 						targetPosition = chosen.position,
 						jitter = enemy.sectorJitter,
 					}
-					if enemy.kind == "ranged" or enemy.kind == "area" then
+					if
+						enemy.kind == "ranged"
+						or enemy.kind == "area"
+						or enemy.kind == "preacher"
+						or enemy.kind == "gargoyle"
+					then
 						table.insert(rangedSectorEntries, sectorEntry)
 					else
 						table.insert(closeSectorEntries, sectorEntry)
 					end
-					if enemy.kind == "melee" then
+					if
+						enemy.kind == "melee"
+						and enemy.state.phase ~= "axeRetrieve"
+						and enemy.state.phase ~= "hitstun"
+						and not enemy.axeInFlight
+						and t >= enemy.stunUntil
+					then
 						table.insert(meleeCandidates, {
 							id = enemy,
 							targetKey = playerKey,
@@ -352,13 +363,15 @@ local function attackGate(
 	local sectorAngle = 0
 	if target then
 		if enemy.kind == "melee" then
-			canAttack = meleeTokens[enemy] == true
+			canAttack = meleeTokens[enemy] == true and not enemy.axeInFlight
 			sectorAngle = closeSectors[enemy] or 0
 		elseif enemy.kind == "ranged" then
 			canAttack = Tactics.canFireStaggered(lastRangedShotAt[target.player], t, Config.AI_RANGED_STAGGER_SECONDS)
 			sectorAngle = rangedSectors[enemy] or 0
 		elseif enemy.kind == "area" then
 			canAttack = Tactics.canFireStaggered(lastAreaLaunchAt[target.player], t, AREA_STAGGER_SECONDS)
+			sectorAngle = rangedSectors[enemy] or 0
+		elseif enemy.kind == "preacher" or enemy.kind == "gargoyle" then
 			sectorAngle = rangedSectors[enemy] or 0
 		else
 			sectorAngle = closeSectors[enemy] or 0
@@ -413,11 +426,23 @@ local function step(dt: number)
 						or enemy.kind == "grabber"
 						or enemy.kind == "area"
 						or enemy.kind == "contact"
+						or enemy.kind == "preacher"
+						or enemy.kind == "gargoyle"
+						or enemy.kind == "jailer"
+						or enemy.kind == "inquisitor"
+						or enemy.kind == "hound"
 						or enemy.spec.isBoss == true
 					then
 						dist = math.max(dist, NO_ATTACK_DISTANCE)
 					end
 				end
+			end
+			if enemy.buffedUntil > 0 and t >= enemy.buffedUntil then
+				enemy.buffedUntil = 0
+				enemy.hasteFactor = 1
+				enemy.shieldHp = 0
+				enemy.model:SetAttribute(Attr.Enemy.RelicShield, 0)
+				enemy.model:SetAttribute(Attr.Enemy.RelicHasteUntil, 0)
 			end
 			if enemy.shoveVelocity and t < enemy.shoveUntil then
 				local here = enemy.body.Position
@@ -434,7 +459,8 @@ local function step(dt: number)
 				end
 				syncPhase(enemy, t)
 			end
-			local enemyDt = if t < enemy.slowUntil then dt * enemy.slowFactor else dt
+			local haste = if enemy.buffedUntil > t then enemy.hasteFactor else 1
+			local enemyDt = (if t < enemy.slowUntil then dt * enemy.slowFactor else dt) * haste
 			stepEnemy(enemy, list, grabbedPositions, target, dist, canAttack, sectorAngle, enemyDt, t)
 		end
 	end
@@ -552,7 +578,7 @@ end
 -- Hard-stuns an enemy for `duration` seconds: interrupts windups, abilities, beams, fuses, and
 -- even active grabs (freeing a held teammate), and flags `StunnedUntil` for visuals and DPS passive.
 function EnemyService.stun(enemy: Enemy, duration: number)
-	if enemy.dead or duration <= 0 then
+	if enemy.dead or duration <= 0 or enemy.passive == true or enemy.state.phase == "bossPhaseShift" then
 		return
 	end
 	if enemy.spec.isBoss == true then
@@ -563,8 +589,10 @@ function EnemyService.stun(enemy: Enemy, duration: number)
 		Grab.releaseGrab(enemy, t, true)
 	end
 	Common.clearActionState(enemy, CLEAR_STUN_OPTS)
+	enemy.diveOrigin = nil
+	enemy.diveTarget = nil
 	Common.resetBrainPreservingPhase(enemy, t)
-	local baseY = enemy.spec.size.Y / 2
+	local baseY = Common.enemyBaseY(enemy)
 	local pos = enemy.body.Position
 	if math.abs(pos.Y - baseY) > 0.05 then
 		local snapped = Vector3.new(pos.X, baseY, pos.Z)
@@ -661,6 +689,17 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 	if enemy.dead or enemy.state.phase == "bossPhaseShift" then
 		return
 	end
+	-- Predicador de Reliquias shield absorbs incoming damage before HP drains.
+	if enemy.shieldHp > 0 and amount > 0 then
+		local absorbed = math.min(enemy.shieldHp, amount)
+		enemy.shieldHp -= absorbed
+		amount -= absorbed
+		enemy.model:SetAttribute(Attr.Enemy.RelicShield, enemy.shieldHp)
+		if enemy.shieldHp <= 0 then
+			Remotes.CombatSfx:FireAllClients("playerBlock", enemy.body.Position)
+			Common.burst(enemy.body.Position, enemy.radius + 1.6, Color3.fromRGB(255, 225, 115))
+		end
+	end
 	enemy.health -= amount
 	if enemy.model:GetAttribute(Attr.Enemy.DebugDummy) == true and enemy.health <= DUMMY_REFILL_BELOW then
 		enemy.health = enemy.spec.health
@@ -675,6 +714,35 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		return
 	end
 	local t = now()
+	-- Inquisidor Sombrío reactive escape: vanishes into dark smoke to a safe flank when punished
+	-- below 55% HP (with a 10 s cooldown so players can finish it after forcing the escape).
+	if
+		enemy.kind == "inquisitor"
+		and enemy.passive ~= true
+		and enemy.health / enemy.spec.health <= 0.55
+		and t >= enemy.vanishReadyAt
+		and t >= enemy.stunUntil
+	then
+		enemy.vanishReadyAt = t + 10.0
+		local originPos = enemy.body.Position
+		local away = if hitInfo and hitInfo.sourcePos
+			then Common.flatDirTo(hitInfo.sourcePos, originPos, Common.randomHeading())
+			else Common.randomHeading()
+		local side = Vector3.new(-away.Z * enemy.orbitSign, 0, away.X * enemy.orbitSign)
+		local escapeDir = (away * 0.75 + side * 0.65).Unit
+		local baseY = Common.enemyBaseY(enemy)
+		local escapeXZ = clampEnemyPos(originPos + escapeDir * 20, enemy.radius)
+		local escapePos = Vector3.new(escapeXZ.X, baseY, escapeXZ.Z)
+
+		Remotes.EnemyAnim:FireAllClients("shadowVanish", originPos)
+		Common.placeAndTrack(enemy, escapePos, Vector3.new(originPos.X, baseY, originPos.Z))
+		Common.clearActionState(enemy, CLEAR_HITSTUN_OPTS)
+		Common.resetBrainPreservingPhase(enemy, t)
+		syncPhase(enemy, t)
+		Remotes.EnemyAnim:FireAllClients("shadowVanish", escapePos)
+		Remotes.CombatSfx:FireAllClients("playerDash", escapePos)
+		return
+	end
 	-- Multi-phase boss transition (invulnerable shift beat when HP crosses the next phase threshold).
 	if Boss.tryTriggerPhaseShift(enemy, t) then
 		Boss.syncBossHud(enemy)

@@ -1,17 +1,14 @@
 --!strict
 --[[
-	Per-frame attack telegraphs: what a player reads before an enemy's hit lands. Rail-beam aim
-	line and charge orb, mace slam zone, dual-blade spin trails, the bosses' cone, leap, nova,
-	sweep and dash guides, and Voltaico's lightning.
+	Per-frame attack telegraphs: what a player reads before an enemy's hit lands. Arcane lance aim
+	line and charge orb, pooled layered mace slam zone (`GroundAoE`), dual-blade spin trails, the
+	bosses' cone, leap, nova, sweep and dash guides, and Voltaico's pooled lightning storm cage.
 
-	Each `update*` runs every frame for every rig, from `stepRig`. It builds its parts on the
-	rig the first frame its phase is live (via `ensureRigPart` / a lazily filled list), moves them
-	while the phase lasts, and clears them the first frame it is not — so a rig that leaves a
+	Each `update*` runs every frame for every rig, from `stepRig`. It builds its parts (or acquires
+	its pooled `GroundAoE` handle) on the rig the first frame its phase is live, moves them while
+	the phase lasts, and clears/releases them the first frame it is not — so a rig that leaves a
 	phase for any reason, including death, never keeps a stale guide. Parts live in the corpse
 	folder, never under the enemy model. See docs/combat.md.
-
-	The constants below are cosmetic and stay out of `Config`. Server-driven sizes (beam range,
-	slam radius, cone arc, …) arrive as attributes; the defaults here only cover a missing one.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +18,7 @@ local Attr = require(Shared.core.Attr)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 
 local Client = script:FindFirstAncestor("Client")
+local GroundAoE = require(Client.core.GroundAoE)
 local Vfx = require(Client.core.Vfx)
 
 local Types = require(script.Parent.Types)
@@ -32,7 +30,7 @@ local EnemyTelegraphs = {}
 -- Roblox Cylinders extend along local +X; rotating +90 deg around Y aligns +X with forward (-Z).
 local BEAM_CYL_ROT = CFrame.Angles(0, math.rad(90), 0)
 
--- Concentric ground discs (mace slam, boss leap landing).
+-- Concentric ground discs (boss leap landing).
 local DISC_OUTER_Y = 0.16
 local DISC_INNER_Y = 0.22
 
@@ -53,23 +51,6 @@ type ConcentricDiscSpec = {
 	innerFillSlope: number,
 }
 
-local SLAM_DISC_SPEC: ConcentricDiscSpec = {
-	outerField = "slamOuter",
-	outerName = "MaceSlamOuter",
-	outerColor = Color3.fromRGB(255, 115, 45),
-	outerThickness = 0.24,
-	outerBaseAlpha = 0.58,
-	outerPulseAmp = 0.18,
-	outerPulseFreq = 18,
-	innerField = "slamInner",
-	innerName = "MaceSlamInner",
-	innerColor = Color3.fromRGB(255, 200, 65),
-	innerThickness = 0.3,
-	innerMinDiam = 1.5,
-	innerBaseAlpha = 0.52,
-	innerFillSlope = 0.34,
-}
-
 local BOSS_LEAP_DISC_SPEC: ConcentricDiscSpec = {
 	outerField = "bossLeapOuter",
 	outerName = "BossLeapOuter",
@@ -87,11 +68,11 @@ local BOSS_LEAP_DISC_SPEC: ConcentricDiscSpec = {
 	innerFillSlope = 0.34,
 }
 
--- Rail-beam aim line and charge orb.
-local BEAM_GUIDE_COLOR = Color3.fromRGB(90, 235, 255)
-local BEAM_LOCKED_COLOR = Color3.fromRGB(255, 70, 70)
-local BEAM_ORB_COLOR = Color3.fromRGB(160, 245, 255)
-local BEAM_ORB_LOCKED_COLOR = Color3.fromRGB(255, 120, 120)
+-- Arcane lance aim line and charge orb (stained-glass amber-gold -> crimson lock-on).
+local BEAM_GUIDE_COLOR = Color3.fromRGB(238, 178, 72)
+local BEAM_LOCKED_COLOR = Color3.fromRGB(255, 52, 58)
+local BEAM_ORB_COLOR = Color3.fromRGB(255, 224, 138)
+local BEAM_ORB_LOCKED_COLOR = Color3.fromRGB(255, 92, 72)
 local BEAM_ORB_ALPHA = 0.2
 local BEAM_DEFAULT_RANGE = 65
 local BEAM_ORIGIN_Y = 2.4
@@ -157,8 +138,8 @@ local BOSS_NOVA_HEIGHT = 0.34
 local BOSS_NOVA_Y = 0.24
 
 -- My's sweep beam and dash guide.
-local BOSS_MY_COLOR = Color3.fromRGB(224, 78, 255)
-local BOSS_SWEEP_ACTIVE_COLOR = Color3.fromRGB(85, 245, 255)
+local BOSS_MY_COLOR = Color3.fromRGB(184, 78, 255)
+local BOSS_SWEEP_ACTIVE_COLOR = Color3.fromRGB(238, 232, 255)
 local BOSS_SWEEP_DEFAULT_RANGE = 42
 local BOSS_SWEEP_ORIGIN_Y = 2.4
 local BOSS_DASH_LENGTH = 26
@@ -166,34 +147,28 @@ local BOSS_DASH_Y = 0.22
 local BOSS_DASH_WIDTH = 1.85
 local BOSS_DASH_HEIGHT = 0.18
 
--- Voltaico lightning.
+-- Voltaico high-voltage Tesla cage (pooled `voltaicStorm` floor + 7 bolts + 2 tilted 3D coil rings).
 local VOLTAIC_DEFAULT_RADIUS = 5.5
-local VOLTAIC_BOLTS = 5
+local VOLTAIC_BOLTS = 7
 local VOLTAIC_SEGS_PER_BOLT = 4
-local VOLTAIC_RING_SEGS = 12
+local VOLTAIC_COIL_SEGS = 12
 local VOLTAIC_BOLT_COLOR = Color3.fromRGB(90, 245, 255)
-local VOLTAIC_SPARK_COLOR = Color3.fromRGB(230, 252, 255)
-local VOLTAIC_RING_COLOR = Color3.fromRGB(70, 240, 255)
+local VOLTAIC_SPARK_COLOR = Color3.fromRGB(235, 252, 255)
 local VOLTAIC_IDLE_COLOR = Color3.fromRGB(255, 232, 95) -- the windup's yellow
 local VOLTAIC_ACTIVE_COLORS = {
-	Color3.fromRGB(220, 252, 255),
-	Color3.fromRGB(70, 242, 255),
-	Color3.fromRGB(255, 245, 120),
+	Color3.fromRGB(230, 252, 255),
+	Color3.fromRGB(68, 242, 255),
+	Color3.fromRGB(255, 242, 118),
 }
-local VOLTAIC_PERIMETER_ACTIVE_COLOR = Color3.fromRGB(75, 245, 255)
-local VOLTAIC_PERIMETER_IDLE_COLOR = Color3.fromRGB(255, 228, 85)
 local VOLTAIC_LIGHT_COLOR = Color3.fromRGB(85, 240, 255)
-local VOLTAIC_LIGHT_RANGE_SCALE = 2.4
-local VOLTAIC_LIGHT_BRIGHTNESS = 1.6
--- Bolt geometry is re-seeded this often (~18 Hz while active) for an electric crackle.
-local VOLTAIC_RESEED_ACTIVE = 0.055
-local VOLTAIC_RESEED_IDLE = 0.085
-local VOLTAIC_BODY_LIFT = 0.6
-local VOLTAIC_CHAIN_RADIUS = 0.92 -- of the contact radius
-local VOLTAIC_CHAIN_Y = 1.4
-local VOLTAIC_ACTIVE_THICKNESS = 0.24
-local VOLTAIC_IDLE_THICKNESS = 0.15
-local VOLTAIC_PERIMETER_Y = 0.16
+local VOLTAIC_LIGHT_RANGE_SCALE = 2.8
+local VOLTAIC_LIGHT_BRIGHTNESS = 1.8
+local VOLTAIC_RESEED_ACTIVE = 0.048
+local VOLTAIC_RESEED_IDLE = 0.078
+local VOLTAIC_BODY_LIFT = 0.65
+local VOLTAIC_CHAIN_RADIUS = 0.94 -- of the contact radius
+local VOLTAIC_ACTIVE_THICKNESS = 0.28
+local VOLTAIC_IDLE_THICKNESS = 0.16
 
 -- Scratch for one bolt's five vertices, reused every frame instead of allocated per bolt.
 local boltPoints: { Vector3 } = table.create(5)
@@ -247,7 +222,7 @@ local function updateConcentricDiscs(
 	inner.Transparency = spec.innerBaseAlpha - spec.innerFillSlope * fillFrac
 end
 
--- Client-only targeting laser line + growing muzzle charge orb while overcharging rail-beam.
+-- Client-only targeting laser line + growing muzzle charge orb while overcharging arcane lance.
 function EnemyTelegraphs.updateBeamTelegraph(
 	rig: Rig,
 	model: Model,
@@ -283,8 +258,6 @@ function EnemyTelegraphs.updateBeamTelegraph(
 	local rangeAttr = model:GetAttribute(Attr.Enemy.BeamRange)
 	local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else BEAM_DEFAULT_RANGE
 	local baseOrigin = Vector3.new(pos.X, BEAM_ORIGIN_Y, pos.Z)
-	-- The guide runs from the barrel at the brace the charge holds, and the orb gathers on it; the
-	-- server aims the body down `BeamDir` throughout, so the body's frame carries the muzzle there.
 	local muzzle = GothicRig.muzzleWorld(rig.gothic, rig.body.CFrame, true)
 	local origin = muzzle or baseOrigin
 	range = math.max(range - (origin - baseOrigin):Dot(unit), 0)
@@ -304,26 +277,34 @@ function EnemyTelegraphs.updateBeamTelegraph(
 	orb.Transparency = BEAM_ORB_ALPHA
 end
 
--- Client-only seismic ground danger zone while a heavy Mace enemy winds up its ground slam
--- (soft translucent ForceField ellipsoid dome instead of a harsh flat neon pancake).
+-- Client-only pooled layered seismic danger zone while a heavy Mace enemy winds up its slam.
 function EnemyTelegraphs.updateSlamTelegraph(
 	rig: Rig,
 	model: Model,
 	pos: Vector3,
 	phase: any,
 	phaseProgress: number,
+	dt: number,
 	clock: number
 )
 	if phase ~= "slamWindup" then
-		clearRigPart(rig, "slamOuter")
-		clearRigPart(rig, "slamInner")
+		if rig.slamAoE then
+			rig.slamAoE:release()
+			rig.slamAoE = nil
+		end
 		return
 	end
 
 	local radiusAttr = model:GetAttribute(Attr.Enemy.SlamRadius)
-	local slamDiameter = (if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else SLAM_DEFAULT_RADIUS)
-		* 2
-	updateConcentricDiscs(rig, SLAM_DISC_SPEC, pos.X, pos.Z, slamDiameter, phaseProgress, clock)
+	local slamRadius = if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else SLAM_DEFAULT_RADIUS
+	local groundPos = Vector3.new(pos.X, 0, pos.Z)
+	if not rig.slamAoE then
+		rig.slamAoE = GroundAoE.acquire("maceSeismic", groundPos, slamRadius)
+	end
+	if rig.slamAoE then
+		rig.slamAoE:reposition(groundPos, slamRadius)
+		rig.slamAoE:step(dt, clock, phaseProgress, false, 0)
+	end
 end
 
 local function ensureSpinParts(rig: Rig): ({ Part }, { Part }, { Part })
@@ -363,7 +344,6 @@ local function ensureSpinParts(rig: Rig): ({ Part }, { Part }, { Part })
 	return trails :: { Part }, sparks :: { Part }, rimSegs :: { Part }
 end
 
--- Two opposing curved tapered blade ribbons, each SPIN_BLADE_SEGS chords trailing its tip.
 local function drawSpinBlades(trails: { Part }, pos: Vector3, baseAngle: number)
 	for bladeIdx = 0, 1 do
 		local bladeBase = baseAngle + bladeIdx * math.pi
@@ -397,7 +377,6 @@ local function drawSpinBlades(trails: { Part }, pos: Vector3, baseAngle: number)
 	end
 end
 
--- Tangential steel spark streaks spinning off the outer edge of the blades.
 local function drawSpinSparks(sparks: { Part }, pos: Vector3, baseAngle: number, clock: number)
 	for k, sp in ipairs(sparks) do
 		if sp.Parent then
@@ -413,7 +392,6 @@ local function drawSpinSparks(sparks: { Part }, pos: Vector3, baseAngle: number,
 	end
 end
 
--- Subtle slim floor perimeter arcs (combined cleanly with blade trails so hitbox stays readable).
 local function drawSpinRim(rimSegs: { Part }, pos: Vector3, clock: number)
 	for k, seg in ipairs(rimSegs) do
 		if seg.Parent then
@@ -428,8 +406,6 @@ local function drawSpinRim(rimSegs: { Part }, pos: Vector3, clock: number)
 	end
 end
 
--- Dual-blade whirling sword-slash trails (2 opposing curved tapered crimson/white blade
--- ribbons + tangential metallic sparks + subtle slim perimeter edge dashes for hitbox read).
 function EnemyTelegraphs.updateSpinTrails(rig: Rig, pos: Vector3, phase: any, clock: number)
 	if phase ~= "spin" then
 		clearRigPart(rig, "spinRing")
@@ -446,7 +422,6 @@ function EnemyTelegraphs.updateSpinTrails(rig: Rig, pos: Vector3, phase: any, cl
 	drawSpinRim(rimSegs, pos, clock)
 end
 
--- Smooth tapered frontal cone rays fanning out to the cone's range as the windup fills.
 local function updateBossCone(rig: Rig, model: Model, pos: Vector3, phase: any, phaseProgress: number)
 	if phase ~= "bossConeWindup" then
 		clearRigPartList(rig, "bossConeArc")
@@ -488,7 +463,6 @@ local function updateBossCone(rig: Rig, model: Model, pos: Vector3, phase: any, 
 	end
 end
 
--- Soft ForceField landing zone at the leap target, filling through windup and flight.
 local function updateBossLeap(rig: Rig, model: Model, phase: any, phaseProgress: number, clock: number)
 	local leapTarget = model:GetAttribute(Attr.Enemy.BossLeapTarget)
 	if (phase == "bossLeapWindup" or phase == "bossLeap") and typeof(leapTarget) == "Vector3" then
@@ -506,7 +480,6 @@ local function updateBossLeap(rig: Rig, model: Model, phase: any, phaseProgress:
 	end
 end
 
--- Smooth 360 nova charge field contracting onto the boss.
 local function updateBossNova(rig: Rig, pos: Vector3, phase: any, phaseProgress: number, clock: number)
 	if phase == "bossNovaWindup" then
 		local ring =
@@ -520,7 +493,7 @@ local function updateBossNova(rig: Rig, pos: Vector3, phase: any, phaseProgress:
 	end
 end
 
--- Sweeping photonic laser beam: a thin guide while charging, a thick beam while live.
+-- Sweeping photonic laser beam: thin guide while charging, thick beam + ForceField sheath + ground scorch while live.
 local function updateBossSweep(rig: Rig, model: Model, pos: Vector3, phase: any, phaseProgress: number, clock: number)
 	local sweepDir = model:GetAttribute(Attr.Enemy.SweepDir)
 	if
@@ -540,19 +513,53 @@ local function updateBossSweep(rig: Rig, model: Model, pos: Vector3, phase: any,
 		local rangeAttr = model:GetAttribute(Attr.Enemy.SweepRange)
 		local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else BOSS_SWEEP_DEFAULT_RANGE
 		local active = phase == "mySweep" or model:GetAttribute(Attr.Enemy.SweepActive) == true
-		local thickness = if active then 2.2 + 0.35 * math.sin(clock * 32) else 0.32 + phaseProgress * 0.3
+		local thickness = if active then 1.65 + 0.3 * math.sin(clock * 36) else 0.32 + phaseProgress * 0.3
 		local origin = Vector3.new(pos.X, BOSS_SWEEP_ORIGIN_Y, pos.Z)
 		local mid = origin + unit * (range * 0.5)
+		local cylCf = CFrame.lookAt(mid, mid + unit) * BEAM_CYL_ROT
 		beam.Size = Vector3.new(range, thickness, thickness)
-		beam.CFrame = CFrame.lookAt(mid, mid + unit) * BEAM_CYL_ROT
+		beam.CFrame = cylCf
 		beam.Color = if active then BOSS_SWEEP_ACTIVE_COLOR else BOSS_MY_COLOR
-		beam.Transparency = if active then 0.08 else 0.45 - 0.25 * phaseProgress
+		beam.Transparency = if active then 0.04 else 0.45 - 0.25 * phaseProgress
+
+		if active then
+			local sheath = ensureRigPart(
+				rig,
+				"bossSweepOuter",
+				"BossMySweepSheath",
+				BOSS_MY_COLOR,
+				Enum.Material.ForceField,
+				Enum.PartType.Cylinder,
+				0.2
+			)
+			local outerThick = thickness * 2.15
+			sheath.Size = Vector3.new(range, outerThick, outerThick)
+			sheath.CFrame = cylCf
+			if clock - rig.lastStepVfxAt >= 0.075 then
+				rig.lastStepVfxAt = clock
+				local scorchPt = Vector3.new(origin.X, 0.35, origin.Z) + unit * (range * (0.28 + math.random() * 0.65))
+				Vfx.burst({
+					position = scorchPt,
+					color = BOSS_SWEEP_ACTIVE_COLOR,
+					fadeTo = BOSS_MY_COLOR,
+					count = 5,
+					speed = NumberRange.new(10, 22),
+					lifetime = NumberRange.new(0.16, 0.3),
+					size = 0.45,
+					spread = 55,
+					gravity = 24,
+					drag = 3,
+				})
+			end
+		else
+			clearRigPart(rig, "bossSweepOuter")
+		end
 	else
 		clearRigPart(rig, "bossSweepBeam")
+		clearRigPart(rig, "bossSweepOuter")
 	end
 end
 
--- Dash guide line growing out along My's dash direction.
 local function updateBossDash(rig: Rig, model: Model, pos: Vector3, phase: any, phaseProgress: number)
 	local dashDir = model:GetAttribute(Attr.Enemy.MyDashDir)
 	if phase == "myDashWindup" and typeof(dashDir) == "Vector3" and dashDir.Magnitude > 1e-3 then
@@ -568,8 +575,6 @@ local function updateBossDash(rig: Rig, model: Model, pos: Vector3, phase: any, 
 	end
 end
 
--- Boss Oh / My / OhMyGon telegraphs: smooth tapered frontal cone rays, soft ForceField leap
--- landing zone, smooth 360 nova charge field, sweeping photonic laser beam, and dash guide line.
 function EnemyTelegraphs.updateBossTelegraphs(
 	rig: Rig,
 	model: Model,
@@ -586,11 +591,13 @@ function EnemyTelegraphs.updateBossTelegraphs(
 end
 
 local function clearVoltaicArcs(rig: Rig)
-	clearRigPart(rig, "contactAura")
+	if rig.contactAoE then
+		rig.contactAoE:release()
+		rig.contactAoE = nil
+	end
 	clearRigPartList(rig, "contactArcs")
 	clearRigPartList(rig, "contactBolts")
 	clearRigPartList(rig, "contactSparks")
-	clearRigPartList(rig, "contactRingSegs")
 	clearRigPart(rig, "contactLight")
 end
 
@@ -599,10 +606,20 @@ local function ensureVoltaicParts(rig: Rig, contactRadius: number): ({ Part }, {
 	if not bolts then
 		local created: { Part } = {}
 		for i = 1, VOLTAIC_BOLTS * VOLTAIC_SEGS_PER_BOLT do
-			table.insert(created, makeVfxPart(`VoltaicBolt_{i}`, VOLTAIC_BOLT_COLOR, Enum.Material.Neon, nil, 0.1))
+			table.insert(created, makeVfxPart(`VoltaicBolt_{i}`, VOLTAIC_BOLT_COLOR, Enum.Material.Neon, nil, 0.08))
 		end
 		rig.contactBolts = created
 		bolts = created
+	end
+	local arcs = rig.contactArcs
+	if not arcs then
+		local created: { Part } = {}
+		for i = 1, VOLTAIC_COIL_SEGS do
+			local c = if i <= 6 then Color3.fromRGB(72, 242, 255) else Color3.fromRGB(225, 252, 255)
+			table.insert(created, makeVfxPart(`VoltaicCoilArc_{i}`, c, Enum.Material.Neon, nil, 0.24))
+		end
+		rig.contactArcs = created
+		arcs = created
 	end
 	local sparks = rig.contactSparks
 	if not sparks then
@@ -610,23 +627,11 @@ local function ensureVoltaicParts(rig: Rig, contactRadius: number): ({ Part }, {
 		for i = 1, VOLTAIC_BOLTS do
 			table.insert(
 				created,
-				makeVfxPart(`VoltaicSpark_{i}`, VOLTAIC_SPARK_COLOR, Enum.Material.Neon, Enum.PartType.Ball, 0.2)
+				makeVfxPart(`VoltaicSpark_{i}`, VOLTAIC_SPARK_COLOR, Enum.Material.Neon, Enum.PartType.Ball, 0.16)
 			)
 		end
 		rig.contactSparks = created
 		sparks = created
-	end
-	local ringSegs = rig.contactRingSegs
-	if not ringSegs then
-		local created: { Part } = {}
-		for i = 1, VOLTAIC_RING_SEGS do
-			table.insert(
-				created,
-				makeVfxPart(`VoltaicPerimeter_{i}`, VOLTAIC_RING_COLOR, Enum.Material.Neon, nil, 0.55)
-			)
-		end
-		rig.contactRingSegs = created
-		ringSegs = created
 	end
 	if not rig.contactLight or not rig.contactLight.Parent then
 		local pl = Instance.new("PointLight")
@@ -638,10 +643,9 @@ local function ensureVoltaicParts(rig: Rig, contactRadius: number): ({ Part }, {
 		pl.Parent = rig.body
 		rig.contactLight = pl
 	end
-	return bolts :: { Part }, sparks :: { Part }, ringSegs :: { Part }
+	return bolts :: { Part }, arcs :: { Part }, sparks :: { Part }
 end
 
--- Re-seed sharp zig-zag lightning geometry ~18 times per second for authentic electric crackle.
 local function reseedVoltaicBolts(rig: Rig, clock: number, isActive: boolean)
 	if clock < rig.nextBoltReseedAt and #rig.boltSeeds == VOLTAIC_BOLTS then
 		return
@@ -650,68 +654,105 @@ local function reseedVoltaicBolts(rig: Rig, clock: number, isActive: boolean)
 	table.clear(rig.boltSeeds)
 	for b = 1, VOLTAIC_BOLTS do
 		table.insert(rig.boltSeeds, {
-			angle = (b / VOLTAIC_BOLTS) * math.pi * 2 + (math.random() - 0.5) * 0.95,
-			distFrac = if isActive then (0.72 + math.random() * 0.34) else (0.32 + math.random() * 0.32),
+			angle = (b / VOLTAIC_BOLTS) * math.pi * 2 + (math.random() - 0.5) * 0.9,
+			distFrac = if isActive then (0.76 + math.random() * 0.3) else (0.38 + math.random() * 0.36),
 			jitter1 = Vector3.new(
-				(math.random() - 0.5) * 2.6,
-				(math.random() - 0.35) * 2.2,
-				(math.random() - 0.5) * 2.6
+				(math.random() - 0.5) * 2.8,
+				(math.random() - 0.35) * 2.4,
+				(math.random() - 0.5) * 2.8
 			),
 			jitter2 = Vector3.new(
-				(math.random() - 0.5) * 2.8,
-				(math.random() - 0.45) * 1.9,
-				(math.random() - 0.5) * 2.8
+				(math.random() - 0.5) * 3.0,
+				(math.random() - 0.45) * 2.1,
+				(math.random() - 0.5) * 3.0
 			),
 			colorIdx = math.random(1, 3),
 		})
 	end
 end
 
--- Each bolt is a five-vertex zig-zag from the body out to the danger edge, plus a spark at its
--- end. While active, the last bolt instead chains perimeter-to-perimeter around the outside.
+local function drawVoltaicCoils(
+	arcs: { Part },
+	originBody: Vector3,
+	contactRadius: number,
+	isActive: boolean,
+	phaseProgress: number,
+	clock: number
+)
+	local coilR = if isActive then (contactRadius * 0.58) else (contactRadius * (0.68 - phaseProgress * 0.28))
+	for ringIdx = 0, 1 do
+		local tilt = CFrame.Angles(
+			math.rad(if ringIdx == 0 then 34 else -38),
+			clock * (if ringIdx == 0 then 4.2 else -5.1) + ringIdx * 1.4,
+			math.rad(if ringIdx == 0 then 22 else -26)
+		)
+		local basis = CFrame.new(originBody) * tilt
+		for s = 1, 6 do
+			local segPart = arcs[ringIdx * 6 + s]
+			if segPart and segPart.Parent then
+				local a0 = (s - 1) / 6 * math.pi * 2
+				local a1 = (s - 0.25) / 6 * math.pi * 2
+				local p0 = basis * Vector3.new(math.cos(a0) * coilR, 0, math.sin(a0) * coilR)
+				local p1 = basis * Vector3.new(math.cos(a1) * coilR, 0, math.sin(a1) * coilR)
+				Vfx.positionSegment(segPart, p0, p1, if isActive then 0.24 else 0.15)
+				segPart.Color = if not isActive
+					then VOLTAIC_IDLE_COLOR
+					elseif ringIdx == 0 then Color3.fromRGB(72, 242, 255)
+					else Color3.fromRGB(225, 252, 255)
+				segPart.Transparency = if isActive
+					then (0.16 + 0.16 * math.sin(clock * 24 + s + ringIdx * 3))
+					else (0.48 - phaseProgress * 0.25)
+			end
+		end
+	end
+end
+
 local function drawVoltaicBolts(
 	rig: Rig,
 	bolts: { Part },
 	sparks: { Part },
 	pos: Vector3,
+	originBody: Vector3,
 	contactRadius: number,
 	isActive: boolean,
 	phaseProgress: number
 )
-	local originBody = Vector3.new(pos.X, pos.Y + VOLTAIC_BODY_LIFT, pos.Z)
 	for b = 1, VOLTAIC_BOLTS do
 		local seed = rig.boltSeeds[b]
-		local rEnd = contactRadius * seed.distFrac * (if isActive then 1 else (0.45 + 0.55 * phaseProgress))
+		local rEnd = contactRadius * seed.distFrac * (if isActive then 1 else (0.48 + 0.52 * phaseProgress))
 		local endPt: Vector3
 		local startPt: Vector3
-		if isActive and b == VOLTAIC_BOLTS then
-			-- One perimeter-to-perimeter chain arc snapping horizontally around the outside.
-			local s1 = rig.boltSeeds[1]
-			local s2 = rig.boltSeeds[3]
+		if isActive and b >= VOLTAIC_BOLTS - 1 then
+			-- Two perimeter-to-perimeter chain arcs whipping horizontally around the outside.
+			local i1 = if b == VOLTAIC_BOLTS then 1 else 2
+			local i2 = if b == VOLTAIC_BOLTS then 3 else 5
+			local s1 = rig.boltSeeds[i1]
+			local s2 = rig.boltSeeds[i2]
+			local arcY = if b == VOLTAIC_BOLTS then 1.35 else 2.25
 			startPt = Vector3.new(
 				pos.X + math.cos(s1.angle) * contactRadius * VOLTAIC_CHAIN_RADIUS,
-				VOLTAIC_CHAIN_Y,
+				arcY,
 				pos.Z + math.sin(s1.angle) * contactRadius * VOLTAIC_CHAIN_RADIUS
 			)
 			endPt = Vector3.new(
 				pos.X + math.cos(s2.angle) * contactRadius * VOLTAIC_CHAIN_RADIUS,
-				VOLTAIC_CHAIN_Y,
+				arcY,
 				pos.Z + math.sin(s2.angle) * contactRadius * VOLTAIC_CHAIN_RADIUS
 			)
 		else
 			startPt = originBody
-				+ Vector3.new(math.cos(seed.angle) * 0.9, (b % 2 - 0.5) * 0.9, math.sin(seed.angle) * 0.9)
+				+ Vector3.new(math.cos(seed.angle) * 0.95, (b % 2 - 0.5) * 1.0, math.sin(seed.angle) * 0.95)
 			endPt = Vector3.new(
 				pos.X + math.cos(seed.angle) * rEnd,
-				if isActive then 0.35 else (1.2 + (b % 2) * 1.1),
+				if isActive then 0.32 else (1.1 + (b % 2) * 1.1),
 				pos.Z + math.sin(seed.angle) * rEnd
 			)
 		end
 
 		boltPoints[1] = startPt
-		boltPoints[2] = startPt:Lerp(endPt, 0.28) + seed.jitter1 * (if isActive then 0.85 else 0.45)
-		boltPoints[3] = startPt:Lerp(endPt, 0.56) + seed.jitter2 * (if isActive then 0.95 else 0.5)
-		boltPoints[4] = startPt:Lerp(endPt, 0.82) - seed.jitter1 * (if isActive then 0.55 else 0.3)
+		boltPoints[2] = startPt:Lerp(endPt, 0.28) + seed.jitter1 * (if isActive then 0.9 else 0.48)
+		boltPoints[3] = startPt:Lerp(endPt, 0.56) + seed.jitter2 * (if isActive then 1.0 else 0.52)
+		boltPoints[4] = startPt:Lerp(endPt, 0.82) - seed.jitter1 * (if isActive then 0.6 else 0.32)
 		boltPoints[5] = endPt
 
 		local boltColor = if not isActive then VOLTAIC_IDLE_COLOR else VOLTAIC_ACTIVE_COLORS[seed.colorIdx]
@@ -720,56 +761,32 @@ local function drawVoltaicBolts(
 		for s = 1, VOLTAIC_SEGS_PER_BOLT do
 			local segPart = bolts[(b - 1) * VOLTAIC_SEGS_PER_BOLT + s]
 			if segPart and segPart.Parent then
-				Vfx.positionSegment(segPart, boltPoints[s], boltPoints[s + 1], baseThick * (1.1 - s * 0.14))
+				Vfx.positionSegment(segPart, boltPoints[s], boltPoints[s + 1], baseThick * (1.12 - s * 0.14))
 				segPart.Color = boltColor
-				segPart.Transparency = if isActive then 0.05 else 0.25
+				segPart.Transparency = if isActive then 0.04 else 0.24
 			end
 		end
 
 		local sp = sparks[b]
 		if sp and sp.Parent then
-			local sz = if isActive then (0.45 + math.random() * 0.55) else (0.25 + phaseProgress * 0.25)
+			local sz = if isActive then (0.5 + math.random() * 0.62) else (0.28 + phaseProgress * 0.28)
 			sp.Size = Vector3.one * sz
 			sp.Position = endPt
 			sp.Color = boltColor
-			sp.Transparency = if isActive then 0.12 else 0.45
+			sp.Transparency = if isActive then 0.1 else 0.42
 		end
 	end
 end
 
--- Subtle slim dashed outer perimeter so the exact electric danger range stays legible.
-local function drawVoltaicPerimeter(
-	ringSegs: { Part },
-	pos: Vector3,
-	contactRadius: number,
-	isActive: boolean,
-	phaseProgress: number,
-	clock: number
-)
-	local perimR = contactRadius * (if isActive then 1 else (0.5 + 0.5 * phaseProgress))
-	for k, seg in ipairs(ringSegs) do
-		if seg.Parent then
-			local a = clock * (if isActive then 3.2 else 1.6) + (k / VOLTAIC_RING_SEGS) * math.pi * 2
-			local pt = Vector3.new(pos.X + math.cos(a) * perimR, VOLTAIC_PERIMETER_Y, pos.Z + math.sin(a) * perimR)
-			local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
-			seg.Size = Vector3.new(0.22, 0.1, if isActive then 1.35 else 0.9)
-			seg.CFrame = CFrame.lookAt(pt, pt + tangent)
-			seg.Color = if isActive then VOLTAIC_PERIMETER_ACTIVE_COLOR else VOLTAIC_PERIMETER_IDLE_COLOR
-			seg.Transparency = if isActive
-				then (0.42 + 0.22 * math.sin(clock * 26 + k))
-				else (0.7 - 0.25 * phaseProgress)
-		end
-	end
-end
-
--- Voltaico (`contact`) jagged multi-segment lightning bolts + crackling ground spark nodes
--- + slim dashed danger perimeter (real jagged electricity, never a flat solid neon circle).
+-- Voltaico (`contact`) high-voltage Tesla cage: pooled electric rune floor (`voltaicStorm`) +
+-- 7 jagged lightning bolts + 2 tilted counter-rotating 3D coil rings + live scorch/charge sparks.
 function EnemyTelegraphs.updateVoltaicArcs(
 	rig: Rig,
 	model: Model,
 	pos: Vector3,
 	phase: any,
 	phaseProgress: number,
+	dt: number,
 	clock: number
 )
 	if phase ~= "contactWindup" and phase ~= "contactActive" then
@@ -781,17 +798,63 @@ function EnemyTelegraphs.updateVoltaicArcs(
 	local contactRadius = if type(radiusAttr) == "number" and radiusAttr > 0 then radiusAttr else VOLTAIC_DEFAULT_RADIUS
 	local isActive = phase == "contactActive"
 
-	local bolts, sparks, ringSegs = ensureVoltaicParts(rig, contactRadius)
+	local floorPos = Vector3.new(pos.X, 0, pos.Z)
+	if not rig.contactAoE then
+		rig.contactAoE = GroundAoE.acquire("voltaicStorm", floorPos, contactRadius)
+	end
+	if rig.contactAoE then
+		rig.contactAoE:reposition(floorPos, contactRadius)
+		rig.contactAoE:step(dt, clock, phaseProgress, isActive, 0)
+	end
+
+	local bolts, arcs, sparks = ensureVoltaicParts(rig, contactRadius)
 	reseedVoltaicBolts(rig, clock, isActive)
 
 	local light = rig.contactLight
 	if light then
-		light.Color = if isActive then VOLTAIC_BOLT_COLOR else VOLTAIC_IDLE_COLOR
-		light.Brightness = if isActive then (2.2 + math.random() * 1.4) else (0.8 + phaseProgress * 1.1)
+		light.Color = if isActive then Color3.fromRGB(88, 245, 255) else VOLTAIC_IDLE_COLOR
+		light.Brightness = if isActive then (2.6 + math.random() * 1.8) else (1.0 + phaseProgress * 1.6)
 	end
 
-	drawVoltaicBolts(rig, bolts, sparks, pos, contactRadius, isActive, phaseProgress)
-	drawVoltaicPerimeter(ringSegs, pos, contactRadius, isActive, phaseProgress, clock)
+	local originBody = Vector3.new(pos.X, pos.Y + VOLTAIC_BODY_LIFT, pos.Z)
+	if clock - rig.lastStepVfxAt >= (if isActive then 0.14 else 0.17) then
+		rig.lastStepVfxAt = clock
+		local a = math.random() * math.pi * 2
+		if isActive then
+			local scorchPt = Vector3.new(
+				pos.X + math.cos(a) * contactRadius * (0.72 + math.random() * 0.25),
+				0.32,
+				pos.Z + math.sin(a) * contactRadius * (0.72 + math.random() * 0.25)
+			)
+			Vfx.burst({
+				position = scorchPt,
+				color = Color3.fromRGB(235, 252, 255),
+				fadeTo = Color3.fromRGB(68, 230, 255),
+				count = 5,
+				speed = NumberRange.new(8, 18),
+				lifetime = NumberRange.new(0.14, 0.26),
+				size = 0.36,
+				spread = 65,
+				drag = 5,
+			})
+		else
+			local pullR = contactRadius * (1.15 - phaseProgress * 0.45)
+			Vfx.lightning({
+				from = Vector3.new(pos.X + math.cos(a) * pullR, 0.4 + math.random() * 1.4, pos.Z + math.sin(a) * pullR),
+				to = originBody,
+				color = VOLTAIC_IDLE_COLOR,
+				coreColor = Color3.fromRGB(245, 252, 255),
+				duration = 0.16,
+				segments = 4,
+				jitter = 0.9,
+				thickness = 0.2,
+				branches = 1,
+			})
+		end
+	end
+
+	drawVoltaicCoils(arcs, originBody, contactRadius, isActive, phaseProgress, clock)
+	drawVoltaicBolts(rig, bolts, sparks, pos, originBody, contactRadius, isActive, phaseProgress)
 end
 
 return EnemyTelegraphs

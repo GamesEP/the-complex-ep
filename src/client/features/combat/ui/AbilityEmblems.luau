@@ -330,54 +330,45 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 		}
 	end,
 
-	-- Repulsión (push + stun shockwave): burst ring + 4 blast rays + core.
+	-- Descarga (Chain Lightning Tempest): sharp zig-zag thunderbolt + electric halo.
 	shockwave = function(diameter, iconColor)
-		local ringSz = math.round(diameter * 0.54)
-		local rayLen = math.round(diameter * 0.24)
-		local coreSz = math.round(diameter * 0.19)
+		local segW = math.round(diameter * 0.30)
+		local midW = math.round(diameter * 0.26)
+		local sparkSz = math.max(math.round(diameter * 0.11), 5)
 		return {
-			BlastRing = ring(0.5, 0.5, ringSz, iconColor, 2.6),
-			RayTL = bar({
-				x = 0.29,
-				y = 0.29,
-				w = rayLen,
-				h = 4,
-				rotation = 45,
+			OuterArc = ring(0.5, 0.5, math.round(diameter * 0.64), iconColor, 2.0, 0.25),
+			BoltTop = bar({
+				x = 0.52,
+				y = 0.32,
+				w = segW,
+				h = 6,
+				rotation = -58,
 				color = iconColor,
-				zIndex = 2,
-				stroke = 1.2,
+				zIndex = 3,
+				stroke = 1.4,
 			}),
-			RayTR = bar({
-				x = 0.71,
-				y = 0.29,
-				w = rayLen,
-				h = 4,
-				rotation = -45,
+			BoltMid = bar({
+				x = 0.50,
+				y = 0.50,
+				w = midW,
+				h = 5,
+				rotation = 12,
 				color = iconColor,
-				zIndex = 2,
-				stroke = 1.2,
+				zIndex = 3,
+				stroke = 1.4,
 			}),
-			RayBL = bar({
-				x = 0.29,
-				y = 0.71,
-				w = rayLen,
-				h = 4,
-				rotation = -45,
+			BoltBot = bar({
+				x = 0.48,
+				y = 0.68,
+				w = segW,
+				h = 6,
+				rotation = -58,
 				color = iconColor,
-				zIndex = 2,
-				stroke = 1.2,
+				zIndex = 3,
+				stroke = 1.4,
 			}),
-			RayBR = bar({
-				x = 0.71,
-				y = 0.71,
-				w = rayLen,
-				h = 4,
-				rotation = 45,
-				color = iconColor,
-				zIndex = 2,
-				stroke = 1.2,
-			}),
-			Core = dot(0.5, 0.5, coreSz, iconColor, 1.6),
+			SparkL = dot(0.26, 0.56, sparkSz, iconColor, 1.2),
+			SparkR = dot(0.74, 0.44, sparkSz, iconColor, 1.2),
 		}
 	end,
 }

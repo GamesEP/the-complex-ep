@@ -160,7 +160,7 @@ local function buildFromTemplate(
 		local contactAtk = EnemySpecs.findAttack(effectiveSpec, "contactSurge")
 		model:SetAttribute(Attr.Enemy.ContactRadius, (contactAtk and contactAtk.radius) or 5.5)
 	end
-	local spawnCFrame = CFrame.new(position.X, spec.size.Y / 2, position.Z)
+	local spawnCFrame = CFrame.new(position.X, spec.size.Y / 2 + (spec.hoverHeight or 0), position.Z)
 	if hasJoints then
 		body.CFrame = spawnCFrame
 	else
@@ -188,7 +188,7 @@ local function buildPlain(kind: string, spec: any, position: Vector3): (Model, B
 	if kind == "exploder" then
 		part.Shape = Enum.PartType.Ball
 	end
-	part.Position = Vector3.new(position.X, spec.size.Y / 2, position.Z)
+	part.Position = Vector3.new(position.X, spec.size.Y / 2 + (spec.hoverHeight or 0), position.Z)
 	part.Parent = model
 	model.PrimaryPart = part
 	model.WorldPivot = part.CFrame
@@ -257,6 +257,7 @@ local function newEnemy(
 		axeInFlight = false,
 		droppedAxePart = nil,
 		droppedAxePos = nil,
+		axeRetrieveStartedAt = nil,
 		rushDirection = nil,
 		rushHit = nil,
 		tauntedBy = nil,
@@ -284,6 +285,14 @@ local function newEnemy(
 		gonGravityRing = nil,
 		gonGravityCore = nil,
 		gonGravityNextPullAt = 0,
+		shieldHp = 0,
+		buffedUntil = 0,
+		hasteFactor = 1,
+		diveOrigin = nil,
+		diveTarget = nil,
+		diveStartedAt = 0,
+		diveDuration = 0,
+		vanishReadyAt = 0,
 		passive = options ~= nil and options.passive == true,
 	}
 end

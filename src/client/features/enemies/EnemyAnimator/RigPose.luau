@@ -118,6 +118,7 @@ function RigPose.resolveTargetPose(
 	strikeElapsed: number,
 	fireElapsed: number,
 	isStunned: boolean,
+	bossPhase: number,
 	clock: number
 ): EnemyAnim.LimbPose
 	if isStunned then
@@ -146,7 +147,11 @@ function RigPose.resolveTargetPose(
 	end
 
 	if strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
-		return EnemyAnim.strikePose(strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS, rig.weapon)
+		local u = strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS
+		if rig.lastStrikeKind == "bossCone" or (rig.lastStrikeKind == "slam" and rig.kind:sub(1, 4) == "boss") then
+			return EnemyAnim.bossConeStrikePose(u, clock)
+		end
+		return EnemyAnim.strikePose(u, rig.weapon)
 	elseif fireElapsed >= 0 and fireElapsed < Config.ENEMY_FIRE_ANIM_SECONDS then
 		return EnemyAnim.firePose(fireElapsed / Config.ENEMY_FIRE_ANIM_SECONDS, rig.weapon)
 	elseif hasAttackPose then
@@ -161,7 +166,8 @@ function RigPose.resolveTargetPose(
 		return EnemyAnim.windupPose(phaseProgress, rig.weapon)
 	end
 
-	return EnemyAnim.walkPose(rig.walkPhase, rig.speedFactor, rig.weapon, rig.kind)
+	local walk = EnemyAnim.walkPose(rig.walkPhase, rig.speedFactor, rig.weapon, rig.kind, bossPhase)
+	return EnemyAnim.applyBanking(walk, rig.turnRate, rig.accel)
 end
 
 local function computeBoneRestRot(bone: Bone): CFrame
@@ -227,6 +233,7 @@ function RigPose.stepGothicPose(
 	phase: any,
 	phaseProgress: number,
 	duration: any,
+	hitCount: number,
 	strikeElapsed: number,
 	fireElapsed: number,
 	isStunned: boolean,
@@ -246,6 +253,10 @@ function RigPose.stepGothicPose(
 		idleTime = rig.boneIdleTime,
 		walkCycles = rig.boneWalkCycles,
 		speedFactor = rig.speedFactor,
+		turnRate = rig.turnRate,
+		accel = rig.accel,
+		hitCount = hitCount,
+		strikeCount = rig.strikeCount,
 	})
 	if snap then
 		rig.currentBonePose = targetBonePose

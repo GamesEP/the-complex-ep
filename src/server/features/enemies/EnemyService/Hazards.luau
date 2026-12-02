@@ -41,11 +41,8 @@ local SHOCK_RING_FADE = 0.36
 -- The mortar shell's lob: peak height of the arc, and the height it lands at.
 local SHELL_ARC_HEIGHT = 22
 local SHELL_LAND_HEIGHT = 0.5
--- The warning circle's flicker, and the active pool's breathing.
-local TELEGRAPH_FLICKER_RATE = 20
-local POOL_PULSE_RATE = 7.5
--- An active pool fades out over its last half second.
-local POOL_FADE_SECONDS = 0.5
+-- An active pool fades out over its last 0.6 s.
+local POOL_FADE_SECONDS = 0.6
 
 local ctx: Types.Context = nil :: any
 local hazardZones: { HazardZone } = nil :: any
@@ -60,9 +57,6 @@ end
 local function destroyHazardZone(zone: HazardZone)
 	if zone.partOuter.Parent then
 		zone.partOuter:Destroy()
-	end
-	if zone.partInner.Parent then
-		zone.partInner:Destroy()
 	end
 	if zone.partShell and zone.partShell.Parent then
 		zone.partShell:Destroy()
@@ -210,24 +204,6 @@ function Hazards.stepShockRings(list: { TargetEntry }, t: number)
 	end
 end
 
-local function floorDisc(name: string, color: Color3, transparency: number, size: Vector3, cframe: CFrame): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Shape = Enum.PartType.Block
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.ForceField
-	part.Color = color
-	part.Transparency = transparency
-	part.Size = size
-	part.CFrame = cframe
-	Common.attachSphereMesh(part)
-	return part
-end
-
 local function mortarShell(shellOrigin: Vector3): Part
 	local shell = Instance.new("Part")
 	shell.Name = "AreaMortarShell"
@@ -238,27 +214,35 @@ local function mortarShell(shellOrigin: Vector3): Part
 	shell.CanTouch = false
 	shell.CastShadow = false
 	shell.Material = Enum.Material.Neon
-	shell.Color = Color3.fromRGB(165, 255, 65)
-	shell.Size = Vector3.one * 1.5
+	shell.Color = Color3.fromRGB(175, 255, 70)
+	shell.Size = Vector3.new(1.55, 1.55, 2.15)
 	shell.Position = shellOrigin
+	local shellLight = Instance.new("PointLight")
+	shellLight.Color = Color3.fromRGB(145, 255, 65)
+	shellLight.Range = 16
+	shellLight.Brightness = 2.2
+	shellLight.Shadows = false
+	shellLight.Parent = shell
 	local shellTrail = Instance.new("ParticleEmitter")
 	shellTrail.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 255, 85)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(50, 150, 32)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 255, 110)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(130, 245, 55)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(35, 110, 24)),
 	})
 	shellTrail.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1.1),
-		NumberSequenceKeypoint.new(1, 0.1),
+		NumberSequenceKeypoint.new(0, 1.35),
+		NumberSequenceKeypoint.new(0.5, 0.85),
+		NumberSequenceKeypoint.new(1, 0.12),
 	})
 	shellTrail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0, 0.18),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	shellTrail.Lifetime = NumberRange.new(0.25, 0.45)
-	shellTrail.Rate = 40
-	shellTrail.Speed = NumberRange.new(1, 3)
-	shellTrail.SpreadAngle = Vector2.new(35, 35)
-	shellTrail.LightEmission = 0.7
+	shellTrail.Lifetime = NumberRange.new(0.28, 0.52)
+	shellTrail.Rate = 55
+	shellTrail.Speed = NumberRange.new(2, 5)
+	shellTrail.SpreadAngle = Vector2.new(32, 32)
+	shellTrail.LightEmission = 0.8
 	shellTrail.Parent = shell
 	return shell
 end
@@ -291,30 +275,29 @@ function Hazards.launchAreaHazard(
 	end
 
 	local folder = ctx.folder
-	local diam = radius * 2
-	local outer = floorDisc(
-		"AreaHazardOuter",
-		Color3.fromRGB(255, 165, 45),
-		0.56,
-		Vector3.new(diam, 0.22, diam),
-		CFrame.new(landPos.X, 0.14, landPos.Z)
-	)
+	-- Invisible server authority marker: all layered telegraph, detonation shockwave, and
+	-- scrolling acid pool visuals run strictly on the client via pooled `VfxGroundAoE` prefabs.
+	local outer = Instance.new("Part")
+	outer.Name = "AreaHazardOuter"
+	outer.Shape = Enum.PartType.Block
+	outer.Anchored = true
+	outer.CanCollide = false
+	outer.CanQuery = false
+	outer.CanTouch = false
+	outer.CastShadow = false
+	outer.Transparency = 1
+	outer.Size = Vector3.new(2, 0.2, 2)
+	outer.CFrame = CFrame.new(landPos.X, 0.1, landPos.Z)
 	outer:SetAttribute(Attr.Hazard.HazardZone, true)
+	outer:SetAttribute(Attr.Hazard.HazardPreset, "artilleroAcid")
 	outer:SetAttribute(Attr.Hazard.HazardRadius, radius)
 	outer:SetAttribute(Attr.Hazard.HazardActive, false)
 	outer:SetAttribute(Attr.Hazard.HazardFade, 0)
+	outer:SetAttribute(Attr.Hazard.HazardLaunchedAt, t)
+	outer:SetAttribute(Attr.Hazard.HazardTelegraph, telegraphDur)
 	outer.Parent = folder
 
-	local inner = floorDisc(
-		"AreaHazardInner",
-		Color3.fromRGB(165, 255, 70),
-		0.48,
-		Vector3.new(2.0, 0.26, 2.0),
-		CFrame.new(landPos.X, 0.2, landPos.Z)
-	)
-	inner.Parent = folder
-
-	local shellOrigin = enemy.body.Position + Vector3.new(0, 2.2, 0)
+	local shellOrigin = enemy.body.Position + Vector3.new(0, 2.4, 0)
 	local shell = mortarShell(shellOrigin)
 	shell.Parent = folder
 
@@ -333,28 +316,19 @@ function Hazards.launchAreaHazard(
 		nextTickAt = t + telegraphDur + tickEvery,
 		shellOrigin = shellOrigin,
 		partOuter = outer,
-		partInner = inner,
 		partShell = shell,
 	})
+	Remotes.EnemyAnim:FireAllClients("areaLaunch", shellOrigin, landPos, radius)
 	Remotes.CombatSfx:FireAllClients("enemyAreaLaunch", enemy.body.Position)
 end
 
-local function detonateZone(zone: HazardZone, list: { TargetEntry }, diam: number)
+local function detonateZone(zone: HazardZone, list: { TargetEntry })
 	zone.detonated = true
 	if zone.partShell and zone.partShell.Parent then
 		zone.partShell:Destroy()
 		zone.partShell = nil
 	end
-	-- Soft organic toxic sludge ellipsoid + translucent ForceField inner slick; client
-	-- EnemyAnimator layers smooth swirling currents, undulating rim, bubbles, and mist.
-	zone.partOuter.Material = Enum.Material.SmoothPlastic
-	zone.partOuter.Color = Color3.fromRGB(34, 96, 26)
-	zone.partOuter.Transparency = 0.28
 	zone.partOuter:SetAttribute(Attr.Hazard.HazardActive, true)
-	zone.partInner.Material = Enum.Material.ForceField
-	zone.partInner.Color = Color3.fromRGB(120, 240, 52)
-	zone.partInner.Size = Vector3.new(diam * 0.88, 0.26, diam * 0.88)
-	zone.partInner.Transparency = 0.56
 	Remotes.EnemyAnim:FireAllClients("toxicSplash", zone.position, zone.radius)
 	Remotes.CombatSfx:FireAllClients("enemyAreaDetonate", zone.position)
 	for _, target in ipairs(list) do
@@ -376,29 +350,31 @@ function Hazards.stepHazardZones(list: { TargetEntry }, t: number)
 			table.remove(hazardZones, i)
 		elseif not zone.detonated then
 			local u = math.clamp((t - zone.launchedAt) / math.max(zone.telegraphDuration, 0.05), 0, 1)
-			local diam = zone.radius * 2
-			local fillDiam = math.max(diam * u, 1.8)
-			zone.partInner.Size = Vector3.new(fillDiam, 0.26, fillDiam)
-			zone.partInner.Transparency = 0.56 - 0.34 * u
-			zone.partOuter.Transparency = 0.58 - 0.16 * math.abs(math.sin(t * TELEGRAPH_FLICKER_RATE))
 			if zone.partShell and zone.partShell.Parent then
 				local sx = zone.shellOrigin.X + (zone.position.X - zone.shellOrigin.X) * u
 				local sz = zone.shellOrigin.Z + (zone.position.Z - zone.shellOrigin.Z) * u
 				local sy = zone.shellOrigin.Y * (1 - u) + SHELL_LAND_HEIGHT * u + 4 * SHELL_ARC_HEIGHT * u * (1 - u)
-				zone.partShell.Position = Vector3.new(sx, sy, sz)
+				local nextU = math.min(u + 0.04, 1)
+				local nx = zone.shellOrigin.X + (zone.position.X - zone.shellOrigin.X) * nextU
+				local nz = zone.shellOrigin.Z + (zone.position.Z - zone.shellOrigin.Z) * nextU
+				local ny = zone.shellOrigin.Y * (1 - nextU)
+					+ SHELL_LAND_HEIGHT * nextU
+					+ 4 * SHELL_ARC_HEIGHT * nextU * (1 - nextU)
+				local curPos = Vector3.new(sx, sy, sz)
+				local nextPos = Vector3.new(nx, ny, nz)
+				if (nextPos - curPos).Magnitude > 1e-3 then
+					zone.partShell.CFrame = CFrame.lookAt(curPos, nextPos) * CFrame.Angles(0, 0, t * 14)
+				else
+					zone.partShell.Position = curPos
+				end
 			end
 			if t >= zone.telegraphEndsAt then
-				detonateZone(zone, list, diam)
+				detonateZone(zone, list)
 			end
 		else
-			-- Active bubbling toxic pool: subtle organic breathing on the sludge base + DoT ticks.
+			-- Active bubbling toxic pool: publish smooth dissipate fade + DoT ticks.
 			local remain = math.max(zone.expiresAt - t, 0)
 			local fade = if remain < POOL_FADE_SECONDS then 1 - remain / POOL_FADE_SECONDS else 0
-			local pulse = 0.84 + 0.08 * math.sin(t * POOL_PULSE_RATE)
-			local diam = zone.radius * 2
-			zone.partInner.Size = Vector3.new(diam * pulse, 0.26, diam * pulse)
-			zone.partOuter.Transparency = 0.28 + 0.72 * fade
-			zone.partInner.Transparency = 0.56 + 0.44 * fade
 			zone.partOuter:SetAttribute(Attr.Hazard.HazardFade, fade)
 			if t >= zone.nextTickAt then
 				zone.nextTickAt = t + zone.tickEvery
@@ -439,6 +415,7 @@ function Hazards.applyContactDamage(enemy: Enemy, pos: Vector3, list: { TargetEn
 			local landed = ctx.hurt(candidate.player, dmg, { canBlock = true, canParry = false, origin = pos })
 			if landed then
 				enemy.contactHitAt[candidate.player] = t + tickEvery
+				Remotes.EnemyAnim:FireAllClients("contactZap", pos, candidate.root.Position)
 				Remotes.CombatSfx:FireAllClients("enemyContactZap", candidate.root.Position)
 			end
 		end

@@ -4,20 +4,21 @@
 	windup/strike, and client-side death collapse clones).
 
 	Drives `Motor6D.C0` on `RenderStepped` for every enemy model in `World.Enemies` whose `Body`
-	carries `Group`-tagged Motor6Ds (`torso`, `head`, `leftLeg`, `rightLeg`, `leftArm`, `rightArm`).
-	Because the server only updates `Body.CFrame` (and phase attributes), limb animation runs at
-	60 FPS with zero Humanoid overhead and zero server-replication jitter.
+	carries `Group`-tagged Motor6Ds (`torso`, `head`, `leftLeg`, `rightLeg`, `leftArm`, `rightArm`),
+	and skinned `Bone.Transform` for Gothic rigs (`SkinnedRig` attribute). Because the server only
+	updates `Body.CFrame` (and phase attributes), limb animation runs at 60 FPS with zero Humanoid
+	overhead and zero server-replication jitter.
 
 	Death animations clone the `.rbxmx` template into a client-only folder outside `World.Enemies`
 	so target-locking (`CombatInput`) never latches onto a collapsing enemy. See docs/combat.md.
 
 	This module owns the state and the frame; the work is in its children:
 	  RigPose          Motor6D joints and skinned Gothic bones, target pose, applying a pose
-	  EnemyTelegraphs  per-frame attack telegraphs
-	  EnemyOverlays    per-frame alert, stun, axe, parry and Paso Fantasma overlays
-	  EnemyVfx         one-shot effects and ballistics
+	  EnemyTelegraphs  per-frame attack telegraphs (including pooled GroundAoE slam / voltaic)
+	  EnemyOverlays    per-frame alert, relic shield, stun, axe, parry and Paso Fantasma overlays
+	  EnemyVfx         one-shot effects (GroundAoE, BeamVfx, ImpactVfx, Vfx) and ballistics
 	  EnemyDeaths      client-side death-collapse clones
-	  ToxicPools       hazard-zone acid pools
+	  ToxicPools       pooled GroundAoE hazard zones
 	Each child that holds state gets it through `context` at require time below.
 ]]
 
@@ -58,6 +59,7 @@ local RECOIL_SNAP_SECONDS = 0.09
 -- How long to wait for a replicating enemy's `Body`, and for a rebuilt World's `Enemies`.
 local BODY_WAIT_SECONDS = 5
 local ENEMIES_WAIT_SECONDS = 5
+local GOTHIC_HIT_FLASH_SECONDS = 0.085
 
 local rigs: { [Model]: Rig } = {}
 local toxicPools: { [BasePart]: Types.ToxicPoolRig } = {}
@@ -72,15 +74,14 @@ local RIG_SINGLE_VFX_FIELDS = {
 	"beamGuide",
 	"beamOrb",
 	"parryGlint",
-	"slamOuter",
-	"slamInner",
 	"bossLeapOuter",
 	"bossLeapInner",
 	"bossNovaRing",
 	"alertGui",
-	"contactAura",
+	"relicShieldBubble",
 	"contactLight",
 	"bossSweepBeam",
+	"bossSweepOuter",
 	"bossDashLine",
 	"phantomBodyTrail",
 	"phantomBladeTrail",
@@ -95,7 +96,6 @@ local RIG_LIST_VFX_FIELDS = {
 	"contactArcs",
 	"contactBolts",
 	"contactSparks",
-	"contactRingSegs",
 	"phantomTrailAttachments",
 }
 
@@ -115,8 +115,6 @@ local function getCorpseFolder(): Folder
 	return f
 end
 
--- Every enemy VFX part goes in the corpse folder, outside `World.Enemies`, for the same reason the
--- death clones do: target-locking must never latch onto one.
 local function makeVfxPart(
 	name: string,
 	color: Color3,
@@ -164,8 +162,6 @@ local function clearRigPartList(rig: Rig, field: string)
 	end
 end
 
--- Handed to every child at require time, before `start` can run a frame. The tables are never
--- reassigned, so a child holding its own reference to one always sees the live state.
 local context: Types.Context = {
 	rigs = rigs,
 	toxicPools = toxicPools,
@@ -183,7 +179,6 @@ EnemyDeaths.init(context)
 EnemyTelegraphs.init(context)
 EnemyOverlays.init(context)
 
--- Hoisted so the per-rig frame below reads locals, not a module table per enemy per frame.
 local WINDUP_PHASES = GothicRig.WINDUP_PHASES
 local resolveTargetPose = RigPose.resolveTargetPose
 local applyPose = RigPose.applyPose
@@ -209,6 +204,18 @@ local function detachEnemy(inst: Instance)
 	end
 	local rig = rigs[inst]
 	if rig then
+		if rig.hitFlashHighlight and rig.hitFlashHighlight.Parent then
+			rig.hitFlashHighlight:Destroy()
+		end
+		rig.hitFlashHighlight = nil
+		if rig.slamAoE then
+			rig.slamAoE:release()
+			rig.slamAoE = nil
+		end
+		if rig.contactAoE then
+			rig.contactAoE:release()
+			rig.contactAoE = nil
+		end
 		for _, field in ipairs(RIG_SINGLE_VFX_FIELDS) do
 			clearRigPart(rig, field)
 		end
@@ -227,6 +234,8 @@ local function newRig(inst: Model, body: BasePart): Rig
 	local weaponAttr = inst:GetAttribute(Attr.Enemy.Weapon)
 	local scaleAttr = inst:GetAttribute(Attr.Enemy.BoneScale)
 	local gothic = GothicRig.profile(inst:GetAttribute(Attr.Enemy.SkinnedRig))
+	local initLook = body.CFrame.LookVector
+	local initYaw = math.atan2(initLook.X, initLook.Z)
 	return {
 		model = inst,
 		body = body,
@@ -244,12 +253,20 @@ local function newRig(inst: Model, body: BasePart): Rig
 		lastWindupPhase = nil,
 		connections = {},
 		lastPos = body.Position,
+		lastYaw = initYaw,
+		turnRate = 0,
+		lastSpeed = 0,
+		accel = 0,
 		walkPhase = math.random() * math.pi * 2,
 		speedFactor = 0,
 		currentPose = EnemyAnim.neutral(),
 		strikeStartedAt = -math.huge,
+		strikeCount = 0,
+		lastStrikeKind = nil,
 		fireStartedAt = -math.huge,
 		lastHitCount = 0,
+		hitFlashUntil = 0,
+		hitFlashHighlight = nil,
 		hitstunStartedAt = -math.huge,
 		spinRing = nil,
 		spinTrails = nil,
@@ -258,29 +275,31 @@ local function newRig(inst: Model, body: BasePart): Rig
 		beamGuide = nil,
 		beamOrb = nil,
 		parryGlint = nil,
-		slamOuter = nil,
-		slamInner = nil,
+		slamAoE = nil,
 		bossConeArc = nil,
 		bossLeapOuter = nil,
 		bossLeapInner = nil,
 		bossNovaRing = nil,
 		alertGui = nil,
+		relicShieldBubble = nil,
 		stunOrbs = nil,
-		contactAura = nil,
+		contactAoE = nil,
 		contactArcs = nil,
 		contactBolts = nil,
 		contactSparks = nil,
-		contactRingSegs = nil,
 		contactLight = nil,
 		nextBoltReseedAt = 0,
 		boltSeeds = {},
 		bossSweepBeam = nil,
+		bossSweepOuter = nil,
 		bossDashLine = nil,
 		phantomBodyTrail = nil,
 		phantomBladeTrail = nil,
 		phantomTrailAttachments = nil,
 		lastAfterimageAt = 0,
 		afterimageIndex = 0,
+		lastStepVfxAt = 0,
+		lastPhase = nil,
 	}
 end
 
@@ -294,8 +313,6 @@ local function attachEnemy(inst: Instance)
 	if not inst:IsA("Model") or rigs[inst] then
 		return
 	end
-	-- Descendants (`Body` and its Motor6D joints) can finish replicating after `ChildAdded` fires
-	-- on the client (CLAUDE.md), so wait briefly for `Body` and subscribe to late-arriving joints.
 	task.spawn(function()
 		local body = inst:WaitForChild("Body", BODY_WAIT_SECONDS)
 		if not body or not body:IsA("BasePart") or not inst.Parent or rigs[inst] then
@@ -337,9 +354,151 @@ local function attachEnemy(inst: Instance)
 	end)
 end
 
+local function updateGothicHitFlash(rig: Rig, model: Model, clock: number)
+	if not rig.gothic then
+		return
+	end
+	if clock < rig.hitFlashUntil then
+		local hl = rig.hitFlashHighlight
+		if not hl or not hl.Parent then
+			local created = Instance.new("Highlight")
+			created.Name = "HitFlashHighlight"
+			created.DepthMode = Enum.HighlightDepthMode.Occluded
+			created.FillColor = Color3.new(1, 1, 1)
+			created.OutlineColor = Color3.fromRGB(255, 240, 200)
+			created.FillTransparency = 0.25
+			created.OutlineTransparency = 0.1
+			created.Parent = model
+			rig.hitFlashHighlight = created
+		end
+	elseif rig.hitFlashHighlight then
+		if rig.hitFlashHighlight.Parent then
+			rig.hitFlashHighlight:Destroy()
+		end
+		rig.hitFlashHighlight = nil
+	end
+end
+
+local function updatePhaseAccents(
+	rig: Rig,
+	model: Model,
+	pos: Vector3,
+	look: Vector3,
+	phaseStr: string,
+	phaseProgress: number,
+	bossPhase: number,
+	clock: number
+)
+	if phaseStr ~= rig.lastPhase then
+		if phaseStr == "evade" then
+			Vfx.ring({
+				position = Vector3.new(pos.X, 0.3, pos.Z),
+				from = 0.8,
+				to = 4.4,
+				color = Color3.fromRGB(165, 212, 245),
+				duration = 0.24,
+				width = 0.42,
+			})
+		elseif phaseStr == "rush" then
+			Vfx.burst({
+				position = Vector3.new(pos.X, 0.8, pos.Z),
+				color = Color3.fromRGB(255, 195, 110),
+				fadeTo = Color3.fromRGB(120, 110, 105),
+				count = 14,
+				texture = "smoke",
+				speed = NumberRange.new(10, 22),
+				lifetime = NumberRange.new(0.3, 0.55),
+				size = 1.6,
+				spread = 55,
+				drag = 4,
+				emission = 0,
+				direction = -look,
+			})
+		end
+		rig.lastPhase = phaseStr
+	end
+
+	if phaseStr == "myDash" and clock - rig.lastAfterimageAt >= 0.045 then
+		rig.lastAfterimageAt = clock
+		rig.afterimageIndex = (rig.afterimageIndex % 2) + 1
+		local dashTint = if rig.afterimageIndex == 1
+			then Color3.fromRGB(184, 78, 255)
+			else Color3.fromRGB(224, 218, 255)
+		EnemyVfx.spawnPhantomStepGhost(model, dashTint)
+	elseif phaseStr == "bossLeap" and clock - rig.lastStepVfxAt >= 0.065 then
+		rig.lastStepVfxAt = clock
+		Vfx.burst({
+			position = pos,
+			color = Color3.fromRGB(255, 210, 95),
+			fadeTo = Color3.fromRGB(255, 65, 32),
+			count = 6,
+			texture = "glow",
+			speed = NumberRange.new(4, 12),
+			lifetime = NumberRange.new(0.22, 0.4),
+			size = 1.1,
+			spread = 65,
+			drag = 3,
+		})
+	elseif (phaseStr == "rush" or phaseStr == "rushWindup") and clock - rig.lastStepVfxAt >= 0.095 then
+		rig.lastStepVfxAt = clock
+		Vfx.burst({
+			position = Vector3.new(pos.X, 0.45, pos.Z) - look * 1.4,
+			color = if phaseStr == "rush" then Color3.fromRGB(165, 155, 145) else Color3.fromRGB(255, 180, 65),
+			fadeTo = Color3.fromRGB(75, 72, 70),
+			count = 5,
+			texture = if phaseStr == "rush" then "smoke" else "spark",
+			speed = NumberRange.new(6, 16),
+			lifetime = NumberRange.new(0.24, 0.42),
+			size = if phaseStr == "rush" then 1.4 else 0.45,
+			spread = 45,
+			drag = 4,
+			emission = if phaseStr == "rush" then 0 else 1,
+			direction = -look,
+		})
+	elseif phaseStr == "fuse" and clock - rig.lastStepVfxAt >= (0.14 - phaseProgress * 0.08) then
+		rig.lastStepVfxAt = clock
+		Vfx.burst({
+			position = pos + Vector3.new(0, 1.0, 0),
+			color = Color3.fromRGB(255, 240, 140),
+			fadeTo = Color3.fromRGB(255, 72, 28),
+			count = 5,
+			speed = NumberRange.new(8, 20),
+			lifetime = NumberRange.new(0.16, 0.3),
+			size = 0.45 + phaseProgress * 0.3,
+			drag = 3,
+		})
+	elseif phaseStr == "spin" and clock - rig.lastStepVfxAt >= 0.12 then
+		rig.lastStepVfxAt = clock
+		local a = math.random() * math.pi * 2
+		Vfx.burst({
+			position = Vector3.new(pos.X + math.cos(a) * 6.5, 0.45, pos.Z + math.sin(a) * 6.5),
+			color = Color3.fromRGB(255, 232, 165),
+			fadeTo = Color3.fromRGB(255, 58, 108),
+			count = 4,
+			speed = NumberRange.new(10, 20),
+			lifetime = NumberRange.new(0.14, 0.26),
+			size = 0.34,
+			spread = 55,
+			drag = 4,
+		})
+	elseif rig.kind == "bossOhMyGon" and bossPhase >= 2 and clock - rig.lastStepVfxAt >= 0.32 then
+		rig.lastStepVfxAt = clock
+		local a = math.random() * math.pi * 2
+		Vfx.lightning({
+			from = pos + Vector3.new(math.cos(a) * 1.5, 2.5, math.sin(a) * 1.5),
+			to = Vector3.new(pos.X + math.cos(a + 0.8) * 7.5, 0.35, pos.Z + math.sin(a + 0.8) * 7.5),
+			color = if math.random() > 0.5 then Color3.fromRGB(255, 60, 88) else Color3.fromRGB(195, 75, 255),
+			coreColor = Color3.fromRGB(255, 242, 250),
+			duration = 0.22,
+			segments = 5,
+			jitter = 1.4,
+			thickness = 0.26,
+			branches = 1,
+		})
+	end
+end
+
 local function stepRig(model: Model, rig: Rig, dt: number, clock: number, serverNow: number, blendRate: number)
-	-- `Destroying` never fires on the client for a server-destroyed enemy (CLAUDE.md); a lost
-	-- parent is the end-of-life signal.
 	if not model.Parent or not rig.body.Parent then
 		detachEnemy(model)
 		return
@@ -354,6 +513,17 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	local instSpeed = if dt > 1e-4 then deltaXZ.Magnitude / dt else 0
 	local targetFactor = math.clamp(instSpeed / FULL_STRIDE_SPEED, 0, 1)
 	rig.speedFactor += (targetFactor - rig.speedFactor) * math.clamp(dt * SPEED_SMOOTHING, 0, 1)
+
+	local look = rig.body.CFrame.LookVector
+	local curYaw = math.atan2(look.X, look.Z)
+	local dYaw = ((curYaw - rig.lastYaw + math.pi) % (math.pi * 2)) - math.pi
+	rig.lastYaw = curYaw
+	local instTurn = if dt > 1e-4 then math.clamp(dYaw / dt, -6, 6) else 0
+	rig.turnRate += (instTurn - rig.turnRate) * math.clamp(dt * 12, 0, 1)
+	local instAccel = if dt > 1e-4 then math.clamp((instSpeed - rig.lastSpeed) / (dt * 24), -1, 1) else 0
+	rig.lastSpeed = instSpeed
+	rig.accel += (instAccel - rig.accel) * math.clamp(dt * 8, 0, 1)
+
 	rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, MIN_STRIDE)
 	rig.boneIdleTime += dt
 	rig.boneWalkCycles += dt * Config.ENEMY_WALK_CYCLE_HZ * math.max(rig.speedFactor, MIN_STRIDE)
@@ -368,12 +538,25 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 		then math.clamp((serverNow - startedAt) / duration, 0, 1)
 		else 1
 
+	local bossPhase = 1
+	local worldFolder = if model.Parent then model.Parent.Parent else nil
+	if worldFolder then
+		local bp = worldFolder:GetAttribute(Attr.World.BossPhase)
+		if type(bp) == "number" and bp >= 1 then
+			bossPhase = bp
+		end
+	end
+
 	local hitCountAttr = model:GetAttribute(Attr.Enemy.HitCount)
 	local hitCount = if type(hitCountAttr) == "number" then hitCountAttr else 0
 	if hitCount ~= rig.lastHitCount then
 		rig.lastHitCount = hitCount
 		rig.hitstunStartedAt = clock
+		if rig.gothic then
+			rig.hitFlashUntil = clock + GOTHIC_HIT_FLASH_SECONDS
+		end
 	end
+	updateGothicHitFlash(rig, model, clock)
 
 	local strikeElapsed = clock - rig.strikeStartedAt
 	local fireElapsed = clock - rig.fireStartedAt
@@ -382,11 +565,21 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	local parryTelegraph = model:GetAttribute(Attr.Enemy.ParryTelegraph) == true
 
 	updateBeamTelegraph(rig, model, pos, phase, phaseProgress, clock)
-	updateSlamTelegraph(rig, model, pos, phase, phaseProgress, clock)
+	updateSlamTelegraph(rig, model, pos, phase, phaseProgress, dt, clock)
 	updateSpinTrails(rig, pos, phase, clock)
 	updateBossTelegraphs(rig, model, pos, phase, phaseProgress, clock)
-	updateVoltaicArcs(rig, model, pos, phase, phaseProgress, clock)
-	updateStatusOverlays(rig, model, pos, isStunned, parryTelegraph, clock)
+	updateVoltaicArcs(rig, model, pos, phase, phaseProgress, dt, clock)
+	updateStatusOverlays(rig, model, pos, isStunned, parryTelegraph, serverNow, clock)
+	updatePhaseAccents(
+		rig,
+		model,
+		pos,
+		look,
+		if type(phase) == "string" then phase else "",
+		phaseProgress,
+		bossPhase,
+		clock
+	)
 
 	if type(phase) == "string" and WINDUP_PHASES[phase] then
 		rig.lastWindupPhase = phase
@@ -401,6 +594,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 			phase,
 			phaseProgress,
 			duration,
+			hitCount,
 			strikeElapsed,
 			fireElapsed,
 			isStunned,
@@ -418,10 +612,9 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 			strikeElapsed,
 			fireElapsed,
 			isStunned,
+			bossPhase,
 			clock
 		)
-		-- Instant snap during high-speed spin, Paso Fantasma dash, or initial ranged recoil punch
-		-- so fast kickback and dashes never blur out.
 		if phase == "spin" or phase == "phantomStep" or (fireElapsed >= 0 and fireElapsed < RECOIL_SNAP_SECONDS) then
 			rig.currentPose = targetPose
 		else
@@ -430,7 +623,6 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 		applyPose(rig.joints, rig.currentPose)
 	end
 
-	-- After posing, so an afterimage snapshots this frame's limbs or bones.
 	updatePhantomTrails(rig, model, phase, strikeElapsed, parryTelegraph, clock)
 end
 
@@ -442,7 +634,7 @@ local function onRenderStepped(dt: number)
 	for model, rig in pairs(rigs) do
 		stepRig(model, rig, dt, clock, serverNow, blendRate)
 	end
-	stepToxicPools(clock)
+	stepToxicPools(dt, clock, serverNow)
 	stepBallistics(dt, clock)
 	stepDeaths(clock)
 end
@@ -455,33 +647,84 @@ local function watchEnemiesFolder(enemiesFolder: Instance)
 	enemiesFolder.ChildRemoved:Connect(detachEnemy)
 end
 
--- Restarts the strike or fire animation clock on an enemy the server says just attacked.
-local function stampRig(target: any, field: "strikeStartedAt" | "fireStartedAt")
+local function getRigFromArg(target: any): Rig?
 	if typeof(target) == "Instance" and target:IsA("Model") then
-		local rig = rigs[target]
-		if rig then
-			(rig :: any)[field] = os.clock()
-		end
+		return rigs[target]
 	end
+	return nil
 end
 
 local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: any, arg4: any)
 	if eventKind == "strike" then
-		stampRig(arg1, "strikeStartedAt")
+		local rig = getRigFromArg(arg1)
+		if rig then
+			rig.strikeStartedAt = os.clock()
+			rig.strikeCount += 1
+			rig.lastStrikeKind = "melee"
+		end
 	elseif eventKind == "fire" then
-		stampRig(arg1, "fireStartedAt")
+		local rig = getRigFromArg(arg1)
+		if rig then
+			rig.fireStartedAt = os.clock()
+			EnemyVfx.spawnMuzzleFlash(rig)
+		end
 	elseif eventKind == "beamFire" then
-		stampRig(arg1, "fireStartedAt")
+		local rig = getRigFromArg(arg1)
+		if rig then
+			rig.fireStartedAt = os.clock()
+		end
 		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" and type(arg4) == "number" then
 			EnemyVfx.spawnBeamBlast(arg2, arg3, arg4)
 		end
 	elseif eventKind == "bossConeSmash" then
-		stampRig(arg1, "strikeStartedAt")
+		local rig = getRigFromArg(arg1)
+		if rig then
+			rig.strikeStartedAt = os.clock()
+			rig.strikeCount += 1
+			rig.lastStrikeKind = "bossCone"
+		end
 		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" and type(arg4) == "number" then
 			EnemyVfx.spawnConeSmash(arg2, arg3, arg4)
 		end
+	elseif eventKind == "bossNova" then
+		if typeof(arg1) == "Vector3" then
+			EnemyVfx.spawnBossNovaBurst(arg1)
+		end
+	elseif eventKind == "bossPhaseShift" then
+		if typeof(arg1) == "Vector3" then
+			EnemyVfx.spawnBossPhaseShift(arg1, if typeof(arg3) == "Color3" then arg3 else nil)
+		end
+	elseif eventKind == "myBlades" then
+		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
+			EnemyVfx.spawnMyBladesFlare(arg1, arg2)
+		end
+	elseif eventKind == "gonGravityBurst" then
+		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
+			EnemyVfx.spawnGonGravityBurst(arg1, arg2)
+		end
+	elseif eventKind == "contactSurge" then
+		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
+			EnemyVfx.spawnContactSurgeBurst(arg1, arg2)
+		end
+	elseif eventKind == "contactZap" then
+		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
+			EnemyVfx.spawnContactZap(arg1, arg2)
+		end
+	elseif eventKind == "areaLaunch" then
+		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
+			EnemyVfx.spawnAreaLaunch(arg1, arg2)
+		end
+	elseif eventKind == "phantomHop" then
+		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
+			EnemyVfx.spawnPhantomHop(arg1, arg2)
+		end
 	elseif eventKind == "slamImpact" then
-		stampRig(arg1, "strikeStartedAt")
+		local rig = getRigFromArg(arg1)
+		if rig then
+			rig.strikeStartedAt = os.clock()
+			rig.strikeCount += 1
+			rig.lastStrikeKind = "slam"
+		end
 		if typeof(arg2) == "Vector3" and type(arg3) == "number" then
 			EnemyVfx.spawnSlamShockwave(arg2, arg3)
 		end
@@ -503,6 +746,26 @@ local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: a
 			local color = if typeof(arg4) == "Color3" then arg4 else nil
 			EnemyVfx.spawnBossShockRing(arg1, arg2, arg3, color)
 		end
+	elseif eventKind == "preacherBuff" then
+		local rig = getRigFromArg(arg1)
+		if rig and rig.body.Parent then
+			EnemyVfx.spawnPreacherBuff(
+				rig.body.Position + Vector3.new(0, 3.2, 0),
+				if type(arg2) == "table" then arg2 else {}
+			)
+		end
+	elseif eventKind == "gargoyleDive" then
+		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
+			EnemyVfx.spawnGargoyleDive(arg1, arg2)
+		end
+	elseif eventKind == "jailerChain" then
+		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" then
+			EnemyVfx.spawnJailerChain(arg2, arg3)
+		end
+	elseif eventKind == "shadowVanish" then
+		if typeof(arg1) == "Vector3" then
+			EnemyVfx.spawnShadowVanish(arg1)
+		end
 	elseif eventKind == "death" then
 		if type(arg1) == "string" and typeof(arg3) == "CFrame" then
 			EnemyDeaths.spawn(arg1, arg3)
@@ -515,7 +778,6 @@ function EnemyAnimator.start()
 		local world = workspace:WaitForChild("World")
 		local enemiesFolder = world:WaitForChild("Enemies")
 		watchEnemiesFolder(enemiesFolder)
-		-- Re-hook if World is ever rebuilt.
 		workspace.ChildAdded:Connect(function(child)
 			if child.Name == "World" then
 				local nextEnemies = child:WaitForChild("Enemies", ENEMIES_WAIT_SECONDS)
@@ -527,7 +789,6 @@ function EnemyAnimator.start()
 	end)
 
 	Remotes.EnemyAnim.OnClientEvent:Connect(onEnemyAnimEvent)
-
 	RunService.RenderStepped:Connect(onRenderStepped)
 end
 

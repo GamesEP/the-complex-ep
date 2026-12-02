@@ -62,6 +62,12 @@ Cada tipo obliga al grupo a hacer algo distinto; una sala se diseña mezclándol
 | **Detonante** (explosivo) | Corredor rápido y achaparrado de armadura óxido-naranja, con visor-horno enrejado, una bomba enjaulada con la mecha encendida sobre la cabeza, núcleo incandescente enjaulado en el pecho, dinamita en un hombro y cargas de latón en el otro (`EnemyExploder`), con animación de carrera frenética, mecha (`0,8 s`: se encoge, tiembla y abre los brazos justo antes de estallar) y muerte. Su explosión ovalada (`24` de daño a jugadores, `30` a otros enemigos) daña tanto a jugadores cercanos como a otros enemigos dentro del radio (`Config.ENEMY_KINDS.exploder.enemyDamage`). | Matarlo de lejos, alejarse (o saltar cerca del borde), o atraerlo hacia un grupo de enemigos para usar su explosión a favor. |
 | **Coloso** (agarrador) | Gólem gótico gigante de hierro violeta envuelto en cadenas, con casco coronado de visor en T, chimeneas a la espalda, hombreras con ventanas de arco y enormes guanteletes con runas en cruz (`EnemyGrabber`, 6,2 studs), con animación de pisada pesada, carga de embestida, **embestida rápida para atrapar** (`lunge`), abrazo opresivo al sujetar y muerte. Avisa con un **icono triangular amarillo (`!`)** sobre la cabeza y embiste; si atrapa al jugador, lo inmoviliza quitándole `6` de vida por segundo (`Config.ENEMY_KINDS.grabber.grabDamagePerSecond`). Si el jugador se mantiene fuera de su alcance de agarre (entre `16` y `34` studs), hace una **embestida de toro**: se agacha bajando el hombro con brillo rojo y el icono `!` (`0,68 s`), y luego carga en línea recta (`0,6 s`, dirección fijada al arrancar); a quien atropella le quita `10` de vida, lo **lanza unos 17 studs** y lo **aturde `1,1 s`** (enfriamiento de `6,5 s`). Bloquear reduce el daño y deja el empuje y el aturdimiento a la mitad; el Parry no sirve contra un placaje. | Esquivar la embestida con Dash al ver el icono de alerta sobre su cabeza; si queda atrapado, pulsar el botón de ataque 10 veces (`Config.GRAB_ESCAPE_PRESSES`) o recibir ayuda de compañeros atacando al agarrador. Contra la embestida de toro (brillo rojo), **salir de la línea de carga** con un Dash lateral o bloquearla. |
 
+| **Predicador de Reliquias** (`preacher`, soporte / aura) | Clérigo gótico de mitra alta y túnica oscura que alza un relicario dorado (`EnemyPreacher`, `24` HP base). Mantiene distancia detrás de la línea frontal y canaliza una **Bendición de Reliquia** que otorga **escudo dorado (`RelicShield`) y prisa de movimiento (`RelicHasteUntil`)** a los aliados cercanos mediante un sello rúnico en el suelo y haces de luz. | Priorizarlo al verlo en la retaguardia o cortar su canalización antes de que blinde a los pesos pesados. |
+| **Centinela Gárgola** (`gargoyle`, aéreo / emboscada) | Gárgola de piedra gótica con alas desplegadas que **flota por encima de la cobertura baja** (`hoverHeight`, `EnemyGargoyle`, `26` HP base). Alterna ráfagas aéreas con un **Picado Carmesí** que se lanza sobre el jugador y detona un cráter de piedra en impacto. | Vigilar su elevación sobre las coberturas, esquivar el picado con Dash lateral y castigar su aterrizaje. |
+| **Carcelero de Cadenas** (`jailer`, tanque / gancho) | Verdugo acorazado de hierro forjado y cadenas incandescentes (`EnemyJailer`, `62` HP base). Lanza una **Cadena de Hierro** a media distancia que **engancha, arrastra y aturde** al jugador hacia su alcance de cuerpo a cuerpo. | Esquivar lateralmente o usar cobertura al ver su aviso de lanzamiento; bloquear/parry si entra en corto alcance. |
+| **Inquisidor Sombrío** (`inquisitor`, asesino / teletransporte) | Acechador con máscara de pico y dobles hojas en los antebrazos (`EnemyInquisitor`, `26` HP base). Se desvanece en **velo sombrío** para aparecer a la espalda del jugador con una **ráfaga doble**, y vuelve a desaparecer al bajar de `55%` de vida. | Responder al sello sombrío con Parry o Dash y rematarlo mientras su escape está en enfriamiento. |
+| **Sabueso Autómata** (`hound`, enjambre / presión rápida) | Bestia mecánica cuadrúpeda con columna de púas incandescentes (`EnemyHound`, `12` HP base). Ataca en **manadas rápidas** con mordiscos en salto para sacar al jugador de su cobertura. | Limpiar la manada con cortes amplios, Torbellino, Rugido o Descarga antes de quedar rodeado. |
+
 ### Vida
 
 Unos enemigos tienen que aguantar más que otros, para que cada tipo tenga su papel: los peligrosos
@@ -71,11 +77,14 @@ decisión del grupo, no un golpe suelto. Valores en `Normal` (escalados por `Con
 
 | Enemigo | Vida | Contra el combo básico (40 de daño) |
 |---|---|---|
-| Detonante | 14 | 1–2 golpes |
-| Cazador: rifle / escopeta / plasma / minigun | 18 / 22 / 22 / 28 | 2–3 golpes (la minigun, 1 combo) |
-| Artillero (en área) | 24 | 2–3 golpes |
+| Sabueso Autómata (manada) | 12 | 1 golpe / área |
+| Portador de Pólvora (explosivo) | 14 | 1–2 golpes |
+| Cazador: ballesta / trabuco / vitral / órgano | 18 / 22 / 22 / 28 | 2–3 golpes (órgano, 1 combo) |
+| Artillero / Predicador de Reliquias | 24 / 24 | 2–3 golpes |
+| Centinela Gárgola / Inquisidor Sombrío | 26 / 26 | ~1 combo |
 | Voltaico (por contacto) | 28 | 1 combo |
 | Centinela: espada / doble hoja / hacha / maza | 24 / 30 / 34 / 42 | 2–3 golpes la espada; ~1 combo el resto |
+| Carcelero de Cadenas | 62 | ~1,5–2 combos |
 | Coloso | 90 | 2+ combos |
 
 Cada variante de arma puede tener su propia vida (`health` en su entrada de

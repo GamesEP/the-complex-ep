@@ -33,6 +33,7 @@ local PARTS = {
 	"Screen",
 	"Tonemapping",
 	"Upgrades",
+	"Vfx",
 	"World",
 }
 

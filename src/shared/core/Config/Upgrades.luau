@@ -55,70 +55,70 @@ Config.UPGRADE_ABILITY_ORDER = {
 
 Config.UPGRADE_ABILITY_COPY = {
 	spin = "Giro 360° cortante en área",
-	taunt = "Grito que aturde y atrae",
-	bulwark = "-75% daño recibido temporal",
+	taunt = "Atrae enemigos y marca +25% daño",
+	bulwark = "-75% daño y contraataque explosivo",
 	stinger = "Embestida perforante veloz",
-	execute = "Dagas boomerang ida y vuelta",
+	execute = "Dagas giratorias ida y vuelta",
 	overdrive = "3 ondas cortantes a distancia",
-	healPulse = "Zona curativa de 10 s",
-	protectField = "-45% daño a todo el equipo",
-	shockwave = "Onda que empuja y aturde",
+	healPulse = "Santuario curativo de 10 s",
+	protectField = "Espadas rúnicas y -45% daño grupal",
+	shockwave = "Empuje y rayos de tormenta (×6)",
 } :: { [string]: string }
 
 -- Repeatable stat upgrades in the 1-of-3 pool.
 Config.STAT_UPGRADES = {
 	{
 		id = "stat_hp",
-		title = "Blindaje",
+		title = "Coraza Templada",
 		effect = "+25 Vida Máx. y cura",
 		stat = "maxHealth",
 		amount = 25,
 	},
 	{
 		id = "stat_dmg",
-		title = "Filo Sobrecargado",
+		title = "Filo Rúnico",
 		effect = "+20% Daño total",
 		stat = "damage",
 		amount = 0.20,
 	},
 	{
 		id = "stat_spd",
-		title = "Impulso Cinético",
+		title = "Paso Alado",
 		effect = "+12% Velocidad",
 		stat = "speed",
 		amount = 0.12,
 	},
 	{
 		id = "stat_cdr",
-		title = "Núcleo Acelerado",
+		title = "Ritmo Arcano",
 		effect = "-15% Recargas",
 		stat = "cooldown",
 		amount = 0.15,
 	},
 	{
 		id = "stat_crit",
-		title = "Golpe Crítico",
+		title = "Estocada Letal",
 		effect = "+15% Crítico (×1,6)",
 		stat = "crit",
 		amount = 0.15,
 	},
 	{
 		id = "stat_lifesteal",
-		title = "Sifón Vital",
+		title = "Cáliz de Sangre",
 		effect = "+8 HP al eliminar",
 		stat = "lifeOnKill",
 		amount = 8,
 	},
 	{
 		id = "stat_heavy_haste",
-		title = "Carga Rápida",
+		title = "Temple del Acero",
 		effect = "-20% carga Pesado",
 		stat = "heavyHaste",
 		amount = 0.20,
 	},
 	{
 		id = "stat_parry",
-		title = "Contragolpe",
+		title = "Represalia Sagrada",
 		effect = "Parry desata onda +40%",
 		stat = "parryBonus",
 		amount = 0.40,
@@ -130,7 +130,7 @@ Config.PASSIVE_UPGRADES = {
 	{
 		id = "passive_double_jump",
 		title = "Doble Salto",
-		effect = "Salto extra en el aire",
+		effect = "Salto giratorio en el aire",
 		attribute = "HasDoubleJump",
 	},
 	{
@@ -141,7 +141,7 @@ Config.PASSIVE_UPGRADES = {
 	},
 	{
 		id = "passive_dash_boost",
-		title = "Impulso Turbo",
+		title = "Zancada Sombría",
 		effect = "+25% distancia Dash",
 		attribute = "HasDashBoost",
 	},

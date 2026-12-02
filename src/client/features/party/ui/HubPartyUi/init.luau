@@ -16,6 +16,7 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -51,6 +52,25 @@ local function HubPartyUi(props): any
 	local launching = hooks.useAtom(PartyStore.launching)
 	local clockNow = HubState.useHubClock(serverMode)
 
+	React.useEffect(function(): (() -> ())?
+		if serverMode ~= "hub" then
+			PartyStore.setLaunching(false)
+			return nil
+		end
+		if not launching then
+			return nil
+		end
+		local active = true
+		task.delay(8, function()
+			if active and PartyStore.launching() and localPlayer:GetAttribute(Attr.Player.PartyLocked) ~= true then
+				PartyStore.setLaunching(false)
+			end
+		end)
+		return function()
+			active = false
+		end
+	end, { launching, serverMode })
+
 	if serverMode ~= "hub" then
 		return nil
 	end
@@ -64,7 +84,7 @@ local function HubPartyUi(props): any
 	local twoColumn = availableW >= 780
 	local leftW = if twoColumn then math.min(math.floor(availableW * 0.56), 540) else math.min(availableW, 560)
 	local rightW = if twoColumn then math.min(availableW - leftW - 14, 380) else leftW
-	local headerClear = if compact then 46 else 64
+	local headerClear = (if compact then 46 else 64) + (if #invites > 0 then 58 else 0)
 	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + headerClear + ui.MARGIN))
 
 	local bodyChildren = {
@@ -158,23 +178,33 @@ function screen.start()
 		end
 	end)
 
-	ContextActionService:BindActionAtPriority("HubStartRunConfirm", function(_, inputState: Enum.UserInputState)
-		if world:GetAttribute(Attr.World.ServerMode) ~= "hub" then
-			return Enum.ContextActionResult.Pass
-		end
-		if inputState == Enum.UserInputState.Begin and not PartyStore.launching() then
-			local role = localPlayer:GetAttribute(Attr.Player.PartyRole)
-			local pid = localPlayer:GetAttribute(Attr.Player.PartyId)
-			if
-				(pid == nil or pid == "" or role == "leader")
-				and localPlayer:GetAttribute(Attr.Player.PartyLocked) ~= true
-			then
-				PartyStore.setLaunching(true)
-				Remotes.StartRun:FireServer()
+	ContextActionService:BindActionAtPriority(
+		"HubStartRunConfirm",
+		function(_, inputState: Enum.UserInputState, inputObject: InputObject)
+			if world:GetAttribute(Attr.World.ServerMode) ~= "hub" then
+				return Enum.ContextActionResult.Pass
 			end
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 55, Enum.KeyCode.Return, Enum.KeyCode.ButtonA)
+			if inputObject.KeyCode == Enum.KeyCode.ButtonA and GuiService.SelectedObject ~= nil then
+				return Enum.ContextActionResult.Pass
+			end
+			if inputState == Enum.UserInputState.Begin and not PartyStore.launching() then
+				local role = localPlayer:GetAttribute(Attr.Player.PartyRole)
+				local pid = localPlayer:GetAttribute(Attr.Player.PartyId)
+				if
+					(pid == nil or pid == "" or role == "leader")
+					and localPlayer:GetAttribute(Attr.Player.PartyLocked) ~= true
+				then
+					PartyStore.setLaunching(true)
+					Remotes.StartRun:FireServer()
+				end
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		Enum.ContextActionPriority.High.Value + 55,
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonA
+	)
 
 	return UI.mount("HubPartyUi", function()
 		return React.createElement(HubPartyUi, { world = world })

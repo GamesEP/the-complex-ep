@@ -1,6 +1,7 @@
 --!strict
 --[[
-	Evasive movement: the dash's afterimages and wind ribbon, and the double jump's air ring.
+	Evasive movement: the dash's moonlit-silver afterimages and wind ribbon, and the acrobatic
+	double jump's dual vortex rings, silver flash, and billowing puffs.
 ]]
 
 local Debris = game:GetService("Debris")
@@ -18,51 +19,41 @@ local Common = require(script.Parent.Common)
 
 local MovementVfx = {}
 
--- Dash: two icy afterimages, the second partway through the dash, and a ribbon trail on the root.
-local DASH_ECHO_FIRST = Color3.fromRGB(120, 215, 255)
+-- Dash: two moonlit-silver afterimages and a ribbon trail on the root.
+local DASH_ECHO_FIRST = Color3.fromRGB(178, 214, 248)
 local DASH_ECHO_FIRST_TRANSPARENCY = 0.5
 local DASH_ECHO_FIRST_FADE = 0.22
-local DASH_ECHO_SECOND = Color3.fromRGB(75, 185, 255)
+local DASH_ECHO_SECOND = Color3.fromRGB(132, 168, 224)
 local DASH_ECHO_SECOND_TRANSPARENCY = 0.6
 local DASH_ECHO_SECOND_FADE = 0.2
--- The second echo lands this fraction of the way through the dash.
 local DASH_ECHO_SECOND_AT = 0.48
 local DASH_TRAIL_HALF_HEIGHT = 1.2
-local DASH_TRAIL_HEAD = Color3.fromRGB(215, 245, 255)
-local DASH_TRAIL_MID = Color3.fromRGB(115, 205, 255)
-local DASH_TRAIL_TAIL = Color3.fromRGB(65, 145, 255)
+local DASH_TRAIL_HEAD = Color3.fromRGB(244, 242, 236)
+local DASH_TRAIL_MID = Color3.fromRGB(168, 206, 244)
+local DASH_TRAIL_TAIL = Color3.fromRGB(108, 128, 188)
 local DASH_TRAIL_TRANSPARENCY = 0.35
 local DASH_TRAIL_WIDTH_HEAD = 0.9
 local DASH_TRAIL_WIDTH_TAIL = 0.05
 local DASH_TRAIL_LIFETIME = 0.2
--- The trail stops emitting just after the dash ends, then lingers long enough for its tail to fade.
 local DASH_TRAIL_STOP_GRACE = 0.02
 local DASH_TRAIL_DEBRIS_GRACE = 0.26
 
--- Double jump: a smooth air ring under the feet and six puffs blown outwards.
+-- Double jump: dual moonlit vortex rings, brief flash, upward sparks, and six billowing puffs.
 local JUMP_FEET_DROP = 2.2
-local JUMP_RING_START_RADIUS = 1.0
-local JUMP_RING_END_RADIUS = 3.8
-local JUMP_RING_COLOR = Color3.fromRGB(145, 232, 255)
-local JUMP_RING_SECONDS = 0.28
-local JUMP_RING_WIDTH = 0.36 * 1.25
-local JUMP_RING_DRIFT_Y = -0.75
 local JUMP_PUFFS = 6
 local JUMP_PUFF_YAW_JITTER = 0.35
 local JUMP_PUFF_SIZE = 0.65
 local JUMP_PUFF_SIZE_JITTER = 0.3
 local JUMP_PUFF_START = 0.9
-local JUMP_PUFF_LIGHT = Color3.fromRGB(230, 250, 255)
-local JUMP_PUFF_DARK = Color3.fromRGB(130, 225, 255)
+local JUMP_PUFF_LIGHT = Color3.fromRGB(244, 242, 234)
+local JUMP_PUFF_DARK = Color3.fromRGB(168, 206, 240)
 local JUMP_PUFF_TRANSPARENCY = 0.34
 local JUMP_PUFF_SECONDS = 0.26
-local JUMP_PUFF_REACH = 2.6
+local JUMP_PUFF_REACH = 2.8
 local JUMP_PUFF_REACH_JITTER = 0.8
-local JUMP_PUFF_SINK = 0.9
+local JUMP_PUFF_SINK = 0.85
 local JUMP_PUFF_END_SIZE = 1.45
 
--- Sleek evasive dash VFX: translucent icy-cyan silhouette echoes + tapered wind ribbon Trail
--- (zero rectangular blocks).
 function MovementVfx.dash(root: BasePart)
 	local character = root.Parent
 	local duration = Config.DASH_DURATION
@@ -124,17 +115,43 @@ function MovementVfx.dash(root: BasePart)
 	PlayerAnimator.playLocal("dash")
 end
 
--- Soft billowing air-ring + gentle wind-cloud puffs when triggering the Double Jump passive.
 function MovementVfx.doubleJump(root: BasePart)
 	local origin = root.Position - Vector3.new(0, JUMP_FEET_DROP, 0)
 	Vfx.ring({
 		position = origin,
-		from = JUMP_RING_START_RADIUS,
-		to = JUMP_RING_END_RADIUS,
-		color = JUMP_RING_COLOR,
-		duration = JUMP_RING_SECONDS,
-		width = JUMP_RING_WIDTH,
-		rise = JUMP_RING_DRIFT_Y,
+		from = 0.8,
+		to = 4.6,
+		color = Color3.fromRGB(168, 212, 246),
+		duration = 0.28,
+		width = 0.52,
+	})
+	Vfx.ring({
+		position = origin + Vector3.new(0, 0.35, 0),
+		from = 0.5,
+		to = 3.1,
+		color = Color3.fromRGB(246, 242, 232),
+		duration = 0.22,
+		width = 0.34,
+		halo = false,
+	})
+	Vfx.flash({
+		position = origin + Vector3.new(0, 0.8, 0),
+		color = Color3.fromRGB(178, 214, 248),
+		range = 12,
+		brightness = 2.4,
+		duration = 0.2,
+	})
+	Vfx.burst({
+		position = origin + Vector3.new(0, 0.4, 0),
+		color = Color3.fromRGB(246, 244, 236),
+		fadeTo = Color3.fromRGB(142, 188, 236),
+		count = 14,
+		speed = NumberRange.new(10, 20),
+		lifetime = NumberRange.new(0.18, 0.34),
+		size = 0.42,
+		spread = 70,
+		drag = 5,
+		gravity = -6,
 	})
 
 	for i = 1, JUMP_PUFFS do
@@ -158,6 +175,7 @@ function MovementVfx.doubleJump(root: BasePart)
 	end
 
 	SoundPlayer.play("doubleJump")
+	PlayerAnimator.playLocal("doubleJump")
 end
 
 return MovementVfx

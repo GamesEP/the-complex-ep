@@ -62,6 +62,7 @@ CombatAbilities.init(ctx)
 -- Per player, server-only: the combo clock is judged on the server's own `os.clock()`, which a
 -- client cannot move. Only this file reads it. Forgotten in `forget`, from PlayerRemoving.
 local swings: { [Player]: { step: number, lastAt: number } } = {}
+local equipTokens: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local heavyCharges = ctx.heavyCharges
 local overDriveTokens = ctx.overDriveTokens
 local dashStates = ctx.dashStates
@@ -101,15 +102,37 @@ end
 -- The grip attachment's -Z runs down the forearm, so the weapon is pitched forward by its own
 -- `GripPitch` attribute (written by scripts/generate-models.luau), or by SWORD_GRIP_PITCH, to be
 -- held out in front instead of hanging into the floor.
-local function equipWeapon(character: Model, modelName: string, handName: string, attachmentName: string)
+local function equipWeapon(character: Model, modelName: string, handName: string, attachmentName: string, token: number)
 	local models = ReplicatedStorage:FindFirstChild("Models")
 	local template = models and models:FindFirstChild(modelName)
 	if not template or not template:IsA("Model") then
 		warn(`no weapon model "{modelName}" under ReplicatedStorage.Models`)
 		return
 	end
+	-- Roblox fires `CharacterAdded` (and cached `CharacterAppearanceLoaded` on respawns/new runs)
+	-- before `character.Parent` is assigned to `workspace`. Wait briefly for it to mount instead
+	-- of aborting early and leaving the player unarmed.
+	local mountDeadline = os.clock() + 5
+	while not character.Parent and os.clock() < mountDeadline do
+		if equipTokens[character] ~= token then
+			return
+		end
+		task.wait()
+	end
+	if equipTokens[character] ~= token or not character.Parent then
+		return
+	end
+
 	local hand = character:WaitForChild(handName, 5)
+	if equipTokens[character] ~= token or not character.Parent then
+		return
+	end
 	if not hand or not hand:IsA("BasePart") or not hand:IsDescendantOf(character) then
+		return
+	end
+
+	local gripAttachment = hand:FindFirstChild(attachmentName) or hand:WaitForChild(attachmentName, 1)
+	if equipTokens[character] ~= token or not character.Parent or not hand:IsDescendantOf(character) then
 		return
 	end
 
@@ -123,6 +146,33 @@ local function equipWeapon(character: Model, modelName: string, handName: string
 	weapon.WorldPivot = grip.CFrame
 	weapon:SetAttribute(Attr.Weapon.EquippedWeapon, true)
 
+	-- Self-heal internal weapon welds and non-colliding flags in case Rojo live-sync dropped Refs.
+	for _, desc in ipairs(weapon:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			desc.Anchored = false
+			desc.CanCollide = false
+			desc.CanQuery = false
+			desc.CanTouch = false
+			desc.Massless = true
+		elseif desc:IsA("WeldConstraint") then
+			if not desc.Part0 then
+				desc.Part0 = grip
+			end
+			if not desc.Part1 and desc.Name:sub(1, 5) == "Weld_" then
+				local part = weapon:FindFirstChild(desc.Name:sub(6))
+				if part and part:IsA("BasePart") then
+					desc.Part1 = part
+				end
+			end
+		end
+	end
+
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Model") and child:GetAttribute(Attr.Weapon.EquippedWeapon) == true then
+			child:Destroy()
+		end
+	end
+
 	local function angle(attribute: string, default: number): number
 		local value = template:GetAttribute(attribute)
 		return math.rad(if type(value) == "number" then value else default)
@@ -132,31 +182,36 @@ local function equipWeapon(character: Model, modelName: string, handName: string
 		angle(Attr.Weapon.GripYaw, 0),
 		angle(Attr.Weapon.GripRoll, 0)
 	)
-	local gripAttachment = hand:FindFirstChild(attachmentName)
-	if gripAttachment and gripAttachment:IsA("Attachment") then
-		weapon:PivotTo(gripAttachment.WorldCFrame * turn)
-	else
-		weapon:PivotTo(hand.CFrame * CFrame.new(0, -1, 0))
-	end
+	-- Use an explicit local-space `Weld` (`C0` = attachment offset in hand space) rather than a
+	-- world-space `WeldConstraint`, so equipping on the same frame as an arena/hub teleport never
+	-- locks the sword at a stale pre-teleport WorldCFrame offset.
+	local localOffset = if gripAttachment and gripAttachment:IsA("Attachment")
+		then gripAttachment.CFrame * turn
+		else CFrame.new(0, -1, 0) * turn
+	weapon:PivotTo(hand.CFrame * localOffset)
 	weapon.Parent = character
 
-	local weld = Instance.new("WeldConstraint")
+	local weld = Instance.new("Weld")
 	weld.Name = "WeaponGripWeld"
 	weld.Part0 = hand
 	weld.Part1 = grip
+	weld.C0 = localOffset
+	weld.C1 = CFrame.identity
 	weld.Parent = grip
 end
 
 -- Arms the character with the test sword in the right hand: everyone starts with the same weapon
 -- (Pillar 1). Also called on `CharacterAppearanceLoaded`, because Roblox replaces R15 body parts
 -- after `CharacterAdded`.
-local function equipWeapons(player: Player, character: Model)
+local function equipWeapons(_player: Player, character: Model)
+	local token = (equipTokens[character] or 0) + 1
+	equipTokens[character] = token
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Model") and child:GetAttribute(Attr.Weapon.EquippedWeapon) == true then
 			child:Destroy()
 		end
 	end
-	equipWeapon(character, Config.TEST_SWORD_MODEL, "RightHand", "RightGripAttachment")
+	equipWeapon(character, Config.TEST_SWORD_MODEL, "RightHand", "RightGripAttachment", token)
 end
 
 local function onCharacter(player: Player, character: Model)
@@ -298,9 +353,10 @@ end
 function CombatService.onPlayerRevived(player: Player)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 then
+	if character and humanoid and humanoid.Health > 0 then
 		humanoid.JumpPower = Config.JUMP_POWER
 		refreshWalkSpeed(player, humanoid)
+		task.spawn(equipWeapons, player, character)
 	end
 end
 

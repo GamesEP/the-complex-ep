@@ -12,7 +12,7 @@ local EnemyAnim = require(Shared.features.enemies.EnemyAnim)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 
 local Client = script:FindFirstAncestor("Client")
-local Vfx = require(Client.core.Vfx)
+local GroundAoE = require(Client.core.GroundAoE)
 
 export type JointEntry = {
 	motor: Motor6D,
@@ -49,12 +49,20 @@ export type Rig = {
 	lastWindupPhase: string?,
 	connections: { RBXScriptConnection },
 	lastPos: Vector3,
+	lastYaw: number,
+	turnRate: number,
+	lastSpeed: number,
+	accel: number,
 	walkPhase: number,
 	speedFactor: number,
 	currentPose: EnemyAnim.LimbPose,
 	strikeStartedAt: number,
+	strikeCount: number,
+	lastStrikeKind: string?,
 	fireStartedAt: number,
 	lastHitCount: number,
+	hitFlashUntil: number,
+	hitFlashHighlight: Highlight?,
 	hitstunStartedAt: number,
 	spinRing: Part?,
 	spinTrails: { Part }?,
@@ -63,49 +71,36 @@ export type Rig = {
 	beamGuide: Part?,
 	beamOrb: Part?,
 	parryGlint: Part?,
-	slamOuter: Part?,
-	slamInner: Part?,
+	slamAoE: GroundAoE.Handle?,
 	bossConeArc: { Part }?,
 	bossLeapOuter: Part?,
 	bossLeapInner: Part?,
 	bossNovaRing: Part?,
 	alertGui: BillboardGui?,
+	relicShieldBubble: Part?,
 	stunOrbs: { Part }?,
-	contactAura: Part?,
+	contactAoE: GroundAoE.Handle?,
 	contactArcs: { Part }?,
 	contactBolts: { Part }?,
 	contactSparks: { Part }?,
-	contactRingSegs: { Part }?,
 	contactLight: PointLight?,
 	nextBoltReseedAt: number,
 	boltSeeds: { BoltSeed },
 	bossSweepBeam: Part?,
+	bossSweepOuter: Part?,
 	bossDashLine: Part?,
 	phantomBodyTrail: Trail?,
 	phantomBladeTrail: Trail?,
 	phantomTrailAttachments: { Attachment }?,
 	lastAfterimageAt: number,
 	afterimageIndex: number,
-}
-
-export type ToxicBubble = {
-	part: Part,
-	angle: number,
-	distFrac: number,
-	speed: number,
-	phase: number,
-	maxSize: number,
-	maxRise: number,
+	lastStepVfxAt: number,
+	lastPhase: string?,
 }
 
 export type ToxicPoolRig = {
 	source: BasePart,
-	radius: number,
-	anchor: Part,
-	swirls: { Part },
-	rim: Vfx.Circle,
-	bubbles: { ToxicBubble },
-	emitter: ParticleEmitter,
+	handle: GroundAoE.Handle,
 }
 
 export type BallisticChunk = {

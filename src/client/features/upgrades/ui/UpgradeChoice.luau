@@ -449,7 +449,7 @@ function screen.start()
 				return Enum.ContextActionResult.Pass
 			end
 			if state ~= Enum.UserInputState.Begin then
-				return Enum.ContextActionResult.Sink
+				return Enum.ContextActionResult.Pass
 			end
 			triggerCard(index)
 			return Enum.ContextActionResult.Sink

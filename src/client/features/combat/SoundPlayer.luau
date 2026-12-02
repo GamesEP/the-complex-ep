@@ -22,20 +22,60 @@ local CombatAudio = require(Shared.features.combat.CombatAudio)
 local SoundPlayer = {}
 
 local bgmSound: Sound? = nil
+local templateFolder: Folder? = nil
+local sfxTemplates: { [string]: Sound } = {}
+
+-- Private uploaded audio is rejected or stalled in unpublished local Studio sessions (`GameId == 0`);
+-- jump straight to the public Creator Store fallback locally while published staging/prod universes
+-- use the uploaded `Assets.id` (falling back automatically if an asset fails moderation/load).
+local function resolveAssetId(spec: CombatAudio.SfxSpec): number
+	if game.GameId == 0 and spec.fallbackId and spec.fallbackId > 0 then
+		return spec.fallbackId
+	end
+	return CombatAudio.resolveId(spec, Assets.id(spec.file))
+end
+
+local function ensureTemplateFolder(): Folder
+	local existing = templateFolder
+	if existing and existing.Parent then
+		return existing
+	end
+	local folder = SoundService:FindFirstChild("ComplexSfxTemplates")
+	if folder and folder:IsA("Folder") then
+		templateFolder = folder
+		return folder
+	end
+	local created = Instance.new("Folder")
+	created.Name = "ComplexSfxTemplates"
+	created.Parent = SoundService
+	templateFolder = created
+	return created
+end
+
+local function getOrCreateTemplate(cue: string, spec: CombatAudio.SfxSpec): Sound?
+	local existing = sfxTemplates[cue]
+	if existing and existing.Parent then
+		return existing
+	end
+	local assetId = resolveAssetId(spec)
+	if assetId == 0 then
+		return nil
+	end
+	local tmpl = Instance.new("Sound")
+	tmpl.Name = cue
+	tmpl.SoundId = `rbxassetid://{assetId}`
+	tmpl.Volume = spec.volume
+	tmpl.Parent = ensureTemplateFolder()
+	sfxTemplates[cue] = tmpl
+	return tmpl
+end
 
 local function startBgm()
 	local spec = Config.BGM
 	if not spec then
 		return
 	end
-	-- Private uploaded audio (>6 s) is rejected in unpublished local Studio sessions (`GameId == 0`)
-	-- before playback, spamming console warnings; jump straight to the public Creator Store fallback
-	-- locally while published staging/prod universes still load the uploaded `Assets.id`.
-	local assetId = if game.GameId == 0
-			and spec.fallbackId
-			and spec.fallbackId > 0
-		then spec.fallbackId
-		else CombatAudio.resolveId(spec, Assets.id(spec.file))
+	local assetId = resolveAssetId(spec)
 	if assetId == 0 then
 		return
 	end
@@ -54,9 +94,6 @@ local function startBgm()
 	if not sound.Parent then
 		return
 	end
-	-- Private user audio (>6 s) cannot load in an unpublished local place (`GameId == 0`) or while
-	-- awaiting Roblox moderation; fall back cleanly to the public Creator Store track instead of
-	-- leaving the session silent.
 	if
 		(not sound.IsLoaded or sound.TimeLength <= 0)
 		and spec.fallbackId
@@ -72,23 +109,36 @@ local function startBgm()
 end
 
 local function preloadAll()
-	local seen: { [number]: boolean } = {}
-	local probes: { Sound } = {}
-	for _, spec in pairs(Config.SFX) do
-		local id = CombatAudio.resolveId(spec, Assets.id(spec.file))
-		if id > 0 and not seen[id] then
-			seen[id] = true
-			local probe = Instance.new("Sound")
-			probe.SoundId = `rbxassetid://{id}`
-			table.insert(probes, probe)
+	local toPreload: { Sound } = {}
+	local cuesBySound: { [Sound]: string } = {}
+	for cue, spec in pairs(Config.SFX) do
+		local tmpl = getOrCreateTemplate(cue, spec)
+		if tmpl then
+			table.insert(toPreload, tmpl)
+			cuesBySound[tmpl] = cue
 		end
 	end
-	if #probes == 0 then
+	if #toPreload == 0 then
 		return
 	end
-	ContentProvider:PreloadAsync(probes)
-	for _, probe in ipairs(probes) do
-		probe:Destroy()
+	-- Keep templates alive inside `SoundService.ComplexSfxTemplates` so every future `:Clone()`
+	-- reuses the already-decoded audio buffer with zero cold-start delay.
+	ContentProvider:PreloadAsync(toPreload)
+
+	local fallbacks: { Sound } = {}
+	for _, tmpl in ipairs(toPreload) do
+		local cue = cuesBySound[tmpl]
+		local spec = cue and Config.SFX[cue]
+		if spec and (not tmpl.IsLoaded or tmpl.TimeLength <= 0) and spec.fallbackId and spec.fallbackId > 0 then
+			local fallbackUri = `rbxassetid://{spec.fallbackId}`
+			if tmpl.SoundId ~= fallbackUri then
+				tmpl.SoundId = fallbackUri
+				table.insert(fallbacks, tmpl)
+			end
+		end
+	end
+	if #fallbacks > 0 then
+		ContentProvider:PreloadAsync(fallbacks)
 	end
 end
 
@@ -100,14 +150,13 @@ function SoundPlayer.play(cue: string, position: Vector3?, step: number?): (() -
 	if not spec then
 		return nil
 	end
-	local assetId = CombatAudio.resolveId(spec, Assets.id(spec.file))
-	if assetId == 0 then
+	local tmpl = getOrCreateTemplate(cue, spec)
+	if not tmpl then
 		return nil
 	end
 
-	local sound = Instance.new("Sound")
+	local sound = tmpl:Clone()
 	sound.Name = cue
-	sound.SoundId = `rbxassetid://{assetId}`
 	sound.Volume = spec.volume
 	sound.PlaybackSpeed = CombatAudio.playbackSpeed(spec, step, math.random())
 
@@ -120,7 +169,7 @@ function SoundPlayer.play(cue: string, position: Vector3?, step: number?): (() -
 		anchor.Parent = terrain
 
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
-		sound.RollOffMinDistance = 12
+		sound.RollOffMinDistance = 14
 		sound.RollOffMaxDistance = spec.maxDistance or 80
 		sound.Parent = anchor
 		container = anchor

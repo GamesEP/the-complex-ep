@@ -1,6 +1,8 @@
 --[[
-	The shared Hazard Arc look, as values. Colours, fonts and the handful of sizes every screen is
-	built from, so two screens written a month apart cannot drift into two different games.
+	The shared Gothic Reliquary ("Reliquia Gótica") UI look, as values. Colours, fonts and the
+	handful of sizes every screen is built from, so every screen shares one cohesive dark-fantasy
+	medieval aesthetic: carved obsidian slate plates, antique brass hairline borders, burnished
+	gold highlights, blood crimson combat cues, and warm parchment ivory typography.
 
 	Values only. Anything that *builds* something is a component in `Widgets.luau` next door;
 	the two helpers at the bottom survive here for per-frame draw loops that build instances by
@@ -9,44 +11,44 @@
 
 local Theme = {}
 
-Theme.DISPLAY_FONT = Enum.Font.GothamBlack
-Theme.TITLE_FONT = Enum.Font.GothamBold
+Theme.DISPLAY_FONT = Enum.Font.Merriweather
+Theme.TITLE_FONT = Enum.Font.Merriweather
 Theme.BODY_FONT = Enum.Font.Gotham
-Theme.MONO_FONT = Enum.Font.RobotoMono
+Theme.MONO_FONT = Enum.Font.GothamBold
 
--- Architectural plate surfaces (Sector Hazard top & informational layer)
-Theme.INK = Color3.fromRGB(20, 22, 24)
-Theme.PANEL = Color3.fromRGB(24, 27, 31)
-Theme.STEEL = Color3.fromRGB(34, 38, 43)
-Theme.STEEL_TOP = Color3.fromRGB(46, 52, 60)
+-- Carved obsidian & forged-iron plate surfaces
+Theme.INK = Color3.fromRGB(14, 12, 18)
+Theme.PANEL = Color3.fromRGB(22, 19, 28)
+Theme.STEEL = Color3.fromRGB(34, 29, 43)
+Theme.STEEL_TOP = Color3.fromRGB(54, 46, 66)
 Theme.PANEL_LIGHT = Theme.STEEL
-Theme.BORDER = Color3.fromRGB(58, 64, 72)
+Theme.BORDER = Color3.fromRGB(122, 96, 58)
 
--- Semantic accents shared across plates and circular actuators
-Theme.HAZARD = Color3.fromRGB(245, 196, 0)
+-- Semantic Gothic accents shared across plates and circular rune medallions
+Theme.HAZARD = Color3.fromRGB(222, 174, 72)
 Theme.HIGHLIGHT = Theme.HAZARD
-Theme.STRIKE = Color3.fromRGB(255, 59, 48)
-Theme.KINETIC = Color3.fromRGB(56, 212, 255)
-Theme.VITAL = Color3.fromRGB(68, 227, 123)
+Theme.STRIKE = Color3.fromRGB(224, 42, 54)
+Theme.KINETIC = Color3.fromRGB(132, 198, 245)
+Theme.VITAL = Color3.fromRGB(72, 206, 126)
 
 Theme.ABILITY_1 = Theme.HAZARD
-Theme.ABILITY_2 = Color3.fromRGB(44, 229, 184)
-Theme.ABILITY_3 = Color3.fromRGB(185, 124, 255)
-Theme.GUARD = Color3.fromRGB(207, 216, 227)
-Theme.HEAVY = Color3.fromRGB(255, 159, 46)
-Theme.GRAB = Color3.fromRGB(255, 46, 147)
+Theme.ABILITY_2 = Color3.fromRGB(78, 208, 162)
+Theme.ABILITY_3 = Color3.fromRGB(178, 108, 245)
+Theme.GUARD = Color3.fromRGB(218, 208, 192)
+Theme.HEAVY = Color3.fromRGB(242, 134, 48)
+Theme.GRAB = Color3.fromRGB(214, 52, 114)
 
-Theme.BUFF_DAMAGE = Color3.fromRGB(255, 105, 60)
+Theme.BUFF_DAMAGE = Color3.fromRGB(232, 78, 48)
 Theme.BUFF_SPEED = Theme.KINETIC
-Theme.BUFF_DEFENSE = Color3.fromRGB(88, 160, 255)
+Theme.BUFF_DEFENSE = Color3.fromRGB(218, 178, 86)
 
-Theme.TEXT = Color3.fromRGB(244, 245, 240)
-Theme.MUTED = Color3.fromRGB(148, 158, 171)
+Theme.TEXT = Color3.fromRGB(244, 238, 226)
+Theme.MUTED = Color3.fromRGB(168, 156, 148)
 
 -- Design units against Config.UI_REFERENCE, like every other offset under a Scaled.Frame.
 Theme.BUTTON_HEIGHT = 44
 Theme.MARGIN = 20
-Theme.CORNER = 2
+Theme.CORNER = 3
 Theme.CORNER_ROUND = 999
 Theme.ACCENT_WIDTH = 3
 Theme.STROKE = 1.5
@@ -56,7 +58,7 @@ function Theme.outline(instance: GuiObject, thickness: number?, color: Color3?):
 	local edge = Instance.new("UIStroke")
 	edge.Color = color or Theme.BORDER
 	edge.Thickness = thickness or Theme.STROKE
-	edge.Transparency = 0.15
+	edge.Transparency = 0.12
 	edge.Parent = instance
 	return edge
 end

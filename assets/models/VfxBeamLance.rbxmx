@@ -1,0 +1,207 @@
+<roblox version="4">
+  <Item class="Model" referent="0">
+    <Properties>
+      <string name="Name">VfxBeamLance</string>
+      <Ref name="PrimaryPart">1</Ref>
+      <CoordinateFrame name="WorldPivot">
+        <X>0</X>
+        <Y>0</Y>
+        <Z>0</Z>
+        <R00>1</R00>
+        <R01>0</R01>
+        <R02>0</R02>
+        <R10>0</R10>
+        <R11>1</R11>
+        <R12>0</R12>
+        <R20>0</R20>
+        <R21>0</R21>
+        <R22>1</R22>
+      </CoordinateFrame>
+    </Properties>
+    <Item class="Part" referent="1">
+      <Properties>
+        <string name="Name">StartNode</string>
+        <bool name="Anchored">true</bool>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>0</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CastShadow">false</bool>
+        <token name="Material">272</token>
+        <token name="shape">1</token>
+        <Vector3 name="size">
+          <X>0.3999939</X>
+          <Y>0.3999939</Y>
+          <Z>0.3999939</Z>
+        </Vector3>
+        <float name="Transparency">1</float>
+      </Properties>
+      <Item class="Attachment" referent="2">
+        <Properties>
+          <string name="Name">A0</string>
+        </Properties>
+      </Item>
+      <Item class="PointLight" referent="3">
+        <Properties>
+          <string name="Name">MuzzleLight</string>
+          <float name="Brightness">0</float>
+          <Color3 name="Color">
+            <R>1</R>
+            <G>0.65882355</G>
+            <B>0.24313726</B>
+          </Color3>
+          <float name="Range">24</float>
+          <bool name="Shadows">false</bool>
+        </Properties>
+      </Item>
+      <Item class="ParticleEmitter" referent="4">
+        <Properties>
+          <string name="Name">MuzzleSparks</string>
+          <float name="Brightness">3</float>
+          <float name="Drag">4</float>
+          <token name="EmissionDirection">5</token>
+          <bool name="Enabled">false</bool>
+          <NumberRange name="Lifetime">0.2 0.4 </NumberRange>
+          <float name="LightEmission">1</float>
+          <float name="LightInfluence">0</float>
+          <NumberSequence name="Size">0 0.55 0 1 0.04 0 </NumberSequence>
+          <NumberRange name="Speed">16 32 </NumberRange>
+          <Vector2 name="SpreadAngle">
+            <X>32</X>
+            <Y>32</Y>
+          </Vector2>
+          <Content name="TextureContent">
+            <uri>rbxasset://textures/particles/sparkles_main.dds</uri>
+          </Content>
+          <NumberSequence name="Transparency">0 0.05 0 1 1 0 </NumberSequence>
+        </Properties>
+      </Item>
+      <Item class="Beam" referent="5">
+        <Properties>
+          <string name="Name">CoreBeam</string>
+          <Ref name="Attachment0">2</Ref>
+          <Ref name="Attachment1">6</Ref>
+          <float name="Brightness">3.6</float>
+          <bool name="Enabled">false</bool>
+          <bool name="FaceCamera">true</bool>
+          <float name="LightEmission">1</float>
+          <float name="LightInfluence">0</float>
+          <int name="Segments">16</int>
+          <float name="TextureLength">10</float>
+          <token name="TextureMode">1</token>
+          <float name="TextureSpeed">7.5</float>
+          <float name="Width0">1.5</float>
+          <float name="Width1">1.5</float>
+        </Properties>
+      </Item>
+      <Item class="Beam" referent="7">
+        <Properties>
+          <string name="Name">EnergyBeam</string>
+          <Ref name="Attachment0">2</Ref>
+          <Ref name="Attachment1">6</Ref>
+          <float name="Brightness">2.6</float>
+          <bool name="Enabled">false</bool>
+          <bool name="FaceCamera">true</bool>
+          <float name="LightEmission">0.95</float>
+          <float name="LightInfluence">0</float>
+          <int name="Segments">16</int>
+          <float name="TextureLength">8</float>
+          <token name="TextureMode">1</token>
+          <float name="TextureSpeed">5.4</float>
+          <float name="Width0">3.6</float>
+          <float name="Width1">3.6</float>
+        </Properties>
+      </Item>
+      <Item class="Beam" referent="8">
+        <Properties>
+          <string name="Name">AuraBeam</string>
+          <Ref name="Attachment0">2</Ref>
+          <Ref name="Attachment1">6</Ref>
+          <float name="Brightness">1.8</float>
+          <bool name="Enabled">false</bool>
+          <bool name="FaceCamera">true</bool>
+          <float name="LightEmission">0.75</float>
+          <float name="LightInfluence">0</float>
+          <int name="Segments">16</int>
+          <float name="TextureLength">12</float>
+          <token name="TextureMode">1</token>
+          <float name="TextureSpeed">-3.2</float>
+          <float name="Width0">6</float>
+          <float name="Width1">6</float>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Part" referent="9">
+      <Properties>
+        <string name="Name">EndNode</string>
+        <bool name="Anchored">true</bool>
+        <CoordinateFrame name="CFrame">
+          <X>0</X>
+          <Y>0</Y>
+          <Z>-10</Z>
+          <R00>1</R00>
+          <R01>0</R01>
+          <R02>0</R02>
+          <R10>0</R10>
+          <R11>1</R11>
+          <R12>0</R12>
+          <R20>0</R20>
+          <R21>0</R21>
+          <R22>1</R22>
+        </CoordinateFrame>
+        <bool name="CanCollide">false</bool>
+        <bool name="CanQuery">false</bool>
+        <bool name="CanTouch">false</bool>
+        <bool name="CastShadow">false</bool>
+        <token name="Material">272</token>
+        <token name="shape">1</token>
+        <Vector3 name="size">
+          <X>0.3999939</X>
+          <Y>0.3999939</Y>
+          <Z>0.3999939</Z>
+        </Vector3>
+        <float name="Transparency">1</float>
+      </Properties>
+      <Item class="Attachment" referent="6">
+        <Properties>
+          <string name="Name">A1</string>
+        </Properties>
+      </Item>
+      <Item class="ParticleEmitter" referent="10">
+        <Properties>
+          <string name="Name">ImpactSparks</string>
+          <float name="Brightness">3</float>
+          <float name="Drag">4</float>
+          <token name="EmissionDirection">2</token>
+          <bool name="Enabled">false</bool>
+          <NumberRange name="Lifetime">0.2 0.42 </NumberRange>
+          <float name="LightEmission">1</float>
+          <float name="LightInfluence">0</float>
+          <NumberSequence name="Size">0 0.6 0 1 0.04 0 </NumberSequence>
+          <NumberRange name="Speed">12 26 </NumberRange>
+          <Vector2 name="SpreadAngle">
+            <X>68</X>
+            <Y>68</Y>
+          </Vector2>
+          <Content name="TextureContent">
+            <uri>rbxasset://textures/particles/sparkles_main.dds</uri>
+          </Content>
+          <NumberSequence name="Transparency">0 0.05 0 1 1 0 </NumberSequence>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

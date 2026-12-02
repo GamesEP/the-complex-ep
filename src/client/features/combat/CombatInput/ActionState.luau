@@ -187,6 +187,11 @@ function ActionState.onCombatVfx(kind: string, arg1: any, arg2: any, arg3: any, 
 		local clock = os.clock()
 		ctx.parryCounterCancelAt = clock + Config.PARRY_COUNTER_CANCEL_AT
 		ctx.parryCounterEndsAt = clock + Config.ANIMATIONS.parry.duration
+		local char = player and player.Character
+		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			Effects.parryFlash(root.Position)
+		end
 		if shakeCamera then
 			shakeCamera(PARRY_SHAKE_INTENSITY, PARRY_SHAKE_DURATION)
 		end

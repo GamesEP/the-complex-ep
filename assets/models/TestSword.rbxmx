@@ -217,7 +217,7 @@
         <bool name="CanQuery">false</bool>
         <bool name="CanTouch">false</bool>
         <bool name="CastShadow">false</bool>
-        <Color3uint8 name="Color3uint8">7590655</Color3uint8>
+        <Color3uint8 name="Color3uint8">14987862</Color3uint8>
         <bool name="Massless">true</bool>
         <token name="Material">288</token>
         <Vector3 name="size">

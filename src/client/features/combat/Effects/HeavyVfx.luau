@@ -1,7 +1,7 @@
 --!strict
 --[[
-	The heavy attack: the orbiting charge aura while the button is held, and the golden crescent
-	cleave on release. Owns the one charge in flight, so starting a charge always ends the last.
+	The heavy attack: the orbiting charge aura while the button is held, and the pooled molten-gold
+	textured crescent cleave (`SlashVfx`) + ground shockwave + ember debris on release.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
+local SlashVfx = require(Client.core.SlashVfx)
 local Vfx = require(Client.core.Vfx)
 
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
@@ -37,7 +38,6 @@ local CHARGE_MOTE_SPEED = NumberRange.new(4, 8)
 local CHARGE_MOTE_SPREAD = Vector2.new(20, 20)
 local CHARGE_MOTE_RATE = 22
 local CHARGE_MOTE_LIGHT_EMISSION = 0.9
--- Per frame: the pulse quickens and the ring widens and brightens as progress goes 0 -> 1.
 local CHARGE_PULSE_AMPLITUDE = 0.28
 local CHARGE_PULSE_RATE = 7
 local CHARGE_PULSE_RATE_GAIN = 10
@@ -58,55 +58,26 @@ local CHARGE_ARC_LENGTH = 0.88
 local CHARGE_ARC_FADE = 0.5
 local CHARGE_ARC_FADE_GAIN = 0.34
 
--- Crescent cleave: a fan of tapered outer-glow and core segments sweeping outwards from the body.
-local CRESCENT_MAX_HALF_DEG = 76
-local CRESCENT_HALF_FRACTION = 0.46
-local CRESCENT_SEGMENTS = 9
-local CRESCENT_START_RADIUS = 3.0
-local CRESCENT_REACH = 0.96
-local CRESCENT_DROP = 0.25
-local CRESCENT_TAPER_RATE = 1.15
-local CRESCENT_MIN_TAPER = 0.16
-local CRESCENT_OUTER_TRANSPARENCY = 0.16
-local CRESCENT_CORE_TRANSPARENCY = 0.04
-local CRESCENT_CHORD_OVERLAP = 1.42
-local CRESCENT_OUTER_HEIGHT = 0.42
-local CRESCENT_OUTER_MIN_HEIGHT = 0.1
-local CRESCENT_OUTER_DEPTH = 2.35
-local CRESCENT_CORE_WIDTH = 0.94
-local CRESCENT_CORE_HEIGHT = 0.18
-local CRESCENT_CORE_MIN_HEIGHT = 0.06
-local CRESCENT_CORE_DEPTH = 1.05
-local CRESCENT_CORE_LIFT = 0.02
-local CRESCENT_CORE_LEAD = 0.35
--- The arc holds full opacity for the first part of its sweep, then fades over the rest.
-local CRESCENT_FADE_FROM = 0.35
-local CRESCENT_FADE_SPAN = 0.65
-local CRESCENT_OUTER_FADE_SPAN = 0.84
-local CRESCENT_CORE_FADE_SPAN = 0.96
-
--- Heavy cleave: the ground shock ring under the crescent.
-local CLEAVE_GROUND_DROP = 2.2
-local CLEAVE_RING_START_RADIUS = 2.2
-local CLEAVE_RING_MIN_SPAN = 0.5
-local CLEAVE_RING_REACH = 0.84
-local CLEAVE_RING_COLOR = Color3.fromRGB(255, 130, 52)
-local CLEAVE_RING_SECONDS = 0.28
-local CLEAVE_RING_WIDTH = 0.48 * 1.25
-local CLEAVE_OUTER = Color3.fromRGB(255, 130, 45)
-local CLEAVE_CORE = Color3.fromRGB(255, 240, 165)
-local CLEAVE_SECONDS = 0.26
+local CLEAVE_FLOOR_Y = 0.26
+local CLEAVE_ECHO_DELAY = 0.05
+local CLEAVE_ECHO_LIFT = Vector3.new(0, 0.45, 0)
+local CLEAVE_ECHO_ROLL = math.rad(-10)
+local CLEAVE_RING_COLOR = Color3.fromRGB(255, 130, 45)
 
 local chargeArcs: { Part }? = nil
 local chargeAura: Part? = nil
 local chargeConn: RBXScriptConnection? = nil
 local chargeSoundStop: (() -> ())? = nil
 
--- Smooth orbiting energy arcs + soft ForceField floor sheen while charging Heavy Attack.
-function HeavyVfx.startCharge(root: BasePart)
+function HeavyVfx.startCharge(root: BasePart, visibleSeconds: number?)
 	HeavyVfx.stopCharge()
 	local startedAt = os.clock()
-	local duration = math.max(Config.HEAVY_CHARGE_SECONDS - Config.HEAVY_CHARGE_DELAY, CHARGE_MIN_SECONDS)
+	local duration = math.max(
+		if type(visibleSeconds) == "number" and visibleSeconds > 0
+			then visibleSeconds
+			else (Config.HEAVY_CHARGE_SECONDS - Config.HEAVY_CHARGE_DELAY),
+		CHARGE_MIN_SECONDS
+	)
 	local startColor, endColor = CHARGE_START_COLOR, CHARGE_END_COLOR
 
 	local arcs: { Part } = {}
@@ -140,7 +111,7 @@ function HeavyVfx.startCharge(root: BasePart)
 	chargeSoundStop = SoundPlayer.play("playerHeavyCharge")
 
 	chargeConn = RunService.RenderStepped:Connect(function()
-		if not aura.Parent or not root.Parent then
+		if not aura.Parent or not root:IsDescendantOf(workspace) then
 			HeavyVfx.stopCharge()
 			return
 		end
@@ -197,113 +168,43 @@ function HeavyVfx.stopCharge()
 	end
 end
 
-type CrescentArcSpec = {
-	origin: Vector3,
-	dir: Vector3,
-	rollRad: number,
-	range: number,
-	arcDeg: number,
-	outerColor: Color3,
-	coreColor: Color3,
-	duration: number,
-}
-
--- Helper: curved razor crescent cleave built from smooth tapered ellipsoids (zero boxes).
-local function spawnCrescentArc(spec: CrescentArcSpec)
-	local arcModel = Instance.new("Model")
-	arcModel.Name = "HeavyCleaveArc"
-	arcModel.Parent = workspace
-
-	local halfSpan = math.rad(math.min(spec.arcDeg * CRESCENT_HALF_FRACTION, CRESCENT_MAX_HALF_DEG))
-	local segmentCount = CRESCENT_SEGMENTS
-	local startRadius = CRESCENT_START_RADIUS
-	local endRadius = spec.range * CRESCENT_REACH
-	local baseCf = CFrame.lookAt(
-		Vector3.new(spec.origin.X, spec.origin.Y - CRESCENT_DROP, spec.origin.Z),
-		Vector3.new(spec.origin.X + spec.dir.X, spec.origin.Y - CRESCENT_DROP, spec.origin.Z + spec.dir.Z)
-	) * CFrame.Angles(0, 0, spec.rollRad)
-	local stepRad = (halfSpan * 2) / math.max(segmentCount - 1, 1)
-
-	type ArcSeg = { outer: Part, core: Part, theta: number, taper: number }
-	local segs: { ArcSeg } = {}
-	for i = 1, segmentCount do
-		local frac = (i - 1) / math.max(segmentCount - 1, 1)
-		local theta = -halfSpan + frac * (halfSpan * 2)
-		local taper = math.max(math.cos(theta * CRESCENT_TAPER_RATE), CRESCENT_MIN_TAPER)
-
-		local outer =
-			Vfx.smoothPart(Vector3.new(1, 0.36, 1), CFrame.identity, spec.outerColor, CRESCENT_OUTER_TRANSPARENCY)
-		outer.Parent = arcModel
-		local core =
-			Vfx.smoothPart(Vector3.new(1, 0.16, 1), CFrame.identity, spec.coreColor, CRESCENT_CORE_TRANSPARENCY)
-		core.Parent = arcModel
-
-		table.insert(segs, { outer = outer, core = core, theta = theta, taper = taper })
-	end
-
-	local function placeArc(radius: number, fade: number)
-		local chord = radius * stepRad * CRESCENT_CHORD_OVERLAP
-		for _, seg in ipairs(segs) do
-			local lx = math.sin(seg.theta) * radius
-			local lz = -math.cos(seg.theta) * radius
-			local segCf = baseCf * CFrame.new(lx, 0, lz) * CFrame.Angles(0, -seg.theta, 0)
-			seg.outer.Size = Vector3.new(
-				chord,
-				CRESCENT_OUTER_HEIGHT * seg.taper + CRESCENT_OUTER_MIN_HEIGHT,
-				CRESCENT_OUTER_DEPTH * seg.taper
-			)
-			seg.outer.CFrame = segCf
-			seg.outer.Transparency = CRESCENT_OUTER_TRANSPARENCY + CRESCENT_OUTER_FADE_SPAN * fade
-
-			seg.core.Size = Vector3.new(
-				chord * CRESCENT_CORE_WIDTH,
-				CRESCENT_CORE_HEIGHT * seg.taper + CRESCENT_CORE_MIN_HEIGHT,
-				CRESCENT_CORE_DEPTH * seg.taper
-			)
-			seg.core.CFrame = segCf * CFrame.new(0, CRESCENT_CORE_LIFT, -CRESCENT_CORE_LEAD * seg.taper)
-			seg.core.Transparency = CRESCENT_CORE_TRANSPARENCY + CRESCENT_CORE_FADE_SPAN * fade
-		end
-	end
-
-	placeArc(startRadius, 0)
-
-	local startedAt = os.clock()
-	local conn: RBXScriptConnection
-	conn = RunService.RenderStepped:Connect(function()
-		local u = (os.clock() - startedAt) / spec.duration
-		if u >= 1 or not arcModel.Parent then
-			conn:Disconnect()
-			arcModel:Destroy()
-			return
-		end
-		local ease = 1 - (1 - u) * (1 - u)
-		local radius = startRadius + (endRadius - startRadius) * ease
-		local fade = if u > CRESCENT_FADE_FROM then (u - CRESCENT_FADE_FROM) / CRESCENT_FADE_SPAN else 0
-		placeArc(radius, fade)
-	end)
-end
-
--- Heavy attack: curved golden horizontal crescent cleave + smooth Beam ground shock ring.
+-- Heavy attack: directional forward molten-gold crescent cleave + staggered echo + forward cone sparks & debris.
 local function heavyCleaveVfx(origin: Vector3, dir: Vector3)
-	local groundPos = origin - Vector3.new(0, CLEAVE_GROUND_DROP, 0)
-	Vfx.ring({
-		position = groundPos,
-		from = CLEAVE_RING_START_RADIUS,
-		to = math.max(Config.HEAVY_ATTACK_RANGE * CLEAVE_RING_REACH, CLEAVE_RING_START_RADIUS + CLEAVE_RING_MIN_SPAN),
-		color = CLEAVE_RING_COLOR,
-		duration = CLEAVE_RING_SECONDS,
-		width = CLEAVE_RING_WIDTH,
+	local groundPos = Vector3.new(origin.X, CLEAVE_FLOOR_Y, origin.Z)
+	SlashVfx.play("defaultHeavy", origin, dir)
+	task.delay(CLEAVE_ECHO_DELAY, function()
+		SlashVfx.play("defaultHeavy", origin + CLEAVE_ECHO_LIFT, dir, 7.2, CLEAVE_ECHO_ROLL)
+	end)
+	Vfx.burst({
+		position = origin + dir * 3.8,
+		color = Color3.fromRGB(255, 248, 210),
+		fadeTo = CLEAVE_RING_COLOR,
+		count = 22,
+		speed = NumberRange.new(22, 42),
+		lifetime = NumberRange.new(0.18, 0.36),
+		size = 0.52,
+		spread = 46,
+		drag = 4.2,
+		direction = dir,
 	})
-
-	spawnCrescentArc({
-		origin = origin,
-		dir = dir,
-		rollRad = 0,
-		range = Config.HEAVY_ATTACK_RANGE,
-		arcDeg = Config.HEAVY_ATTACK_ARC,
-		outerColor = CLEAVE_OUTER,
-		coreColor = CLEAVE_CORE,
-		duration = CLEAVE_SECONDS,
+	Vfx.flash({
+		position = origin + dir * 4.5,
+		color = CLEAVE_RING_COLOR,
+		range = 20,
+		brightness = 4.4,
+		duration = 0.26,
+	})
+	Vfx.debris({
+		origin = groundPos + dir * 5.2,
+		count = 8,
+		radius = 2.2,
+		color = Color3.fromRGB(255, 175, 55),
+		accentColor = Color3.fromRGB(255, 245, 185),
+		speed = 24,
+		upSpeed = 16,
+		duration = 0.44,
+		size = 0.38,
+		stretch = true,
 	})
 end
 

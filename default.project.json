@@ -4,13 +4,55 @@
     "$className": "DataModel",
     "Lighting": {
       "$properties": {
-        "Ambient": [0.275, 0.306, 0.361],
-        "Brightness": 1.8,
-        "ClockTime": 14.5,
-        "EnvironmentDiffuseScale": 1.0,
+        "Ambient": [0.235, 0.212, 0.204],
+        "Brightness": 1.55,
+        "ClockTime": 16.8,
+        "ColorShift_Bottom": [0.125, 0.098, 0.094],
+        "ColorShift_Top": [0.894, 0.808, 0.714],
+        "EnvironmentDiffuseScale": 0.78,
+        "EnvironmentSpecularScale": 0.72,
+        "ExposureCompensation": -0.10,
         "GeographicLatitude": 20.0,
-        "OutdoorAmbient": [0.333, 0.373, 0.451],
+        "OutdoorAmbient": [0.306, 0.275, 0.259],
+        "ShadowSoftness": 0.36,
         "Technology": "ShadowMap"
+      },
+      "ComplexAtmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Color": [0.267, 0.235, 0.227],
+          "Decay": [0.110, 0.086, 0.086],
+          "Density": 0.25,
+          "Glare": 0.12,
+          "Haze": 1.45,
+          "Offset": 0.18
+        }
+      },
+      "ComplexTonemapGrading": {
+        "$className": "ColorGradingEffect",
+        "$properties": {
+          "Enabled": true,
+          "TonemapperPreset": "Retro"
+        }
+      },
+      "ComplexTonemapLut": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Brightness": -0.01,
+          "Contrast": 0.24,
+          "Enabled": true,
+          "Saturation": 0.04,
+          "TintColor": [1.0, 0.965, 0.925]
+        }
+      },
+      "ComplexTonemapBloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Enabled": true,
+          "Intensity": 0.42,
+          "Size": 22,
+          "Threshold": 1.05
+        }
       }
     },
     "ReplicatedStorage": {

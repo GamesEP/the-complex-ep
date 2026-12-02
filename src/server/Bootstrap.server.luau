@@ -28,6 +28,7 @@ local Waves = require(Shared.features.enemies.Waves)
 local Server = script.Parent
 
 local Dispatcher = require(Server.core.Net.Dispatcher)
+local VfxAssetResolver = require(Server.core.VfxAssetResolver)
 
 local CombatService = require(Server.features.combat.CombatService)
 local DebugService = require(Server.features.debug.DebugService)
@@ -49,6 +50,9 @@ local WorldBuilder = require(Server.features.world.WorldBuilder)
 -- environment and the build on the way up, which is the line every other line is read against.
 LogSink.start()
 
+-- Resolve uploaded greyscale VFX Decal IDs into full-res Image URIs on `ReplicatedStorage` once.
+VfxAssetResolver.start()
+
 -- Pure self tests, on the way up, in Studio only. They cost microseconds and they run at the
 -- moment somebody is about to find out they broke something. The same assertions run offline
 -- under `make test`, which is where they are cheap enough to run on every save. Discovered by
@@ -68,8 +72,8 @@ Lighting.OutdoorAmbient = Config.LIGHTING_OUTDOOR_AMBIENT
 Lighting.Brightness = Config.LIGHTING_BRIGHTNESS
 Lighting.ClockTime = Config.LIGHTING_CLOCK_TIME
 
-local world = WorldBuilder.build()
 local initialMode = RunTeleport.currentServerMode()
+local world = WorldBuilder.build(initialMode)
 HubService.start({
 	world = world,
 	worldBuilder = WorldBuilder,
@@ -131,6 +135,7 @@ EnemyService.start({
 WaveDirector.start({
 	world = world,
 	getDifficulty = RunDirector.getDifficulty,
+	isPaused = RunDirector.isPaused,
 })
 RunDirector.start({
 	world = world,

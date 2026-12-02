@@ -1,414 +1,397 @@
 --!strict
 --[[
-	Drafted abilities on the shared `UseAbility` remote (docs/abilities.md).
+	Drafted abilities on the shared `UseAbility` remote (docs/abilities.md):
+	- Rugido (`taunt`): inward-contracting magnetic vortex rings + roar pillar + pull tethers.
+	- Coraza (`bulwark`): 4 orbiting golden-steel armor plates + reactive counter-blast.
+	- Vórtice (`boomerang`): twin counter-spinning neon-magenta scythes + apex flash.
+	- Santuario (`healZone`): pooled layered `GroundAoE` (`supportSanctuary`) + light pillar.
+	- Barrera (`protectBuff`): silver-gold squad tethers + 3 orbiting runic blades + slice sparks.
+	- Descarga (`shockwave`): sky thunderbolt + pillar + multi-hop chain lightning.
 
 	Drawn from the server's CombatVfx broadcast, the caster included, so every player sees the same
-	thing and the caster never sees it twice. The caster's own pose is the one local part.
+	thing and the caster never sees it twice. The caster's own pose and audio are the local part.
 ]]
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Abilities = require(Shared.features.combat.Abilities)
 
 local Client = script:FindFirstAncestor("Client")
+local GroundAoE = require(Client.core.GroundAoE)
 local Vfx = require(Client.core.Vfx)
 
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
+local SoundPlayer = require(script.Parent.Parent.SoundPlayer)
 local Common = require(script.Parent.Common)
 
 local rootOfPlayer = Common.rootOfPlayer
 
 local AbilityVfx = {}
 
--- Floor ring: the smooth Beam ring and ForceField pulse every area ability draws at its radius.
-local RING_FLOOR_Y = 0.22
-local RING_MIN_START_RADIUS = 0.75
-local RING_MAX_START_RADIUS = 1.4
-local RING_START_FRACTION = 0.2
-local RING_MIN_SPAN = 0.5
-local RING_WIDTH = 0.46 * 1.25
-local RING_PULSE_SIZE = Vector3.new(2.2, 0.14, 2.2)
-local RING_PULSE_TRANSPARENCY = 0.62
-local RING_PULSE_END_THICKNESS = 0.1
-local RING_PULSE_LINGER = 0.05
-
--- Aura shell: fades out over the last this-many seconds of its life.
-local SHELL_FADE_SECONDS = 0.35
-
--- Rugido (taunt): three staggered roar rings, ember burst, flash, and a rising shock halo.
-local TAUNT_RING_FIRST = Color3.fromRGB(255, 175, 55)
-local TAUNT_RING_FIRST_SECONDS = 0.45
-local TAUNT_RING_SECOND_DELAY = 0.09
-local TAUNT_RING_SECOND = Color3.fromRGB(255, 85, 65)
-local TAUNT_RING_SECOND_REACH = 0.88
-local TAUNT_RING_SECOND_SECONDS = 0.42
-local TAUNT_RING_THIRD_DELAY = 0.18
-local TAUNT_RING_THIRD = Color3.fromRGB(255, 235, 130)
-local TAUNT_RING_THIRD_REACH = 0.65
-local TAUNT_RING_THIRD_SECONDS = 0.38
-local TAUNT_BURST_LIFT = 1
-local TAUNT_BURST_COLOR = Color3.fromRGB(255, 220, 120)
-local TAUNT_BURST_FADE = Color3.fromRGB(255, 70, 40)
-local TAUNT_BURST_COUNT = 26
-local TAUNT_BURST_SPEED = NumberRange.new(16, 32)
-local TAUNT_BURST_LIFETIME = NumberRange.new(0.35, 0.6)
-local TAUNT_BURST_SIZE = 0.6
-local TAUNT_BURST_SPREAD = 80
-local TAUNT_BURST_GRAVITY = 18
-local TAUNT_BURST_DRAG = 3
-local TAUNT_FLASH_COLOR = Color3.fromRGB(255, 140, 50)
-local TAUNT_FLASH_RANGE_SCALE = 1.8
-local TAUNT_FLASH_BRIGHTNESS = 4
-local TAUNT_FLASH_SECONDS = 0.4
-local TAUNT_HALO_SIZE = 3.5
-local TAUNT_HALO_COLOR = Color3.fromRGB(255, 200, 80)
-local TAUNT_HALO_TRANSPARENCY = 0.25
-local TAUNT_HALO_SECONDS = 0.38
-local TAUNT_HALO_SPREAD = 1.4
-
--- Coraza (bulwark): a blue floor ring, rising shards, flash, and an armoured shell for the buff's duration.
-local BULWARK_RING_RADIUS = 7.5
-local BULWARK_RING_COLOR = Color3.fromRGB(115, 190, 255)
-local BULWARK_RING_SECONDS = 0.36
-local BULWARK_BURST_DROP = 1.5
-local BULWARK_BURST_COLOR = Color3.fromRGB(215, 240, 255)
-local BULWARK_BURST_FADE = Color3.fromRGB(70, 150, 255)
-local BULWARK_BURST_COUNT = 16
-local BULWARK_BURST_SPEED = NumberRange.new(6, 12)
-local BULWARK_BURST_LIFETIME = NumberRange.new(0.4, 0.7)
-local BULWARK_BURST_SIZE = 0.55
-local BULWARK_BURST_SPREAD = 35
-local BULWARK_BURST_GRAVITY = -6
-local BULWARK_BURST_DRAG = 2
-local BULWARK_FLASH_COLOR = Color3.fromRGB(110, 185, 255)
-local BULWARK_FLASH_RANGE = 14
-local BULWARK_FLASH_SECONDS = 0.35
-local BULWARK_SHELL_COLOR = Color3.fromRGB(125, 200, 255)
-local BULWARK_SHELL_TRANSPARENCY = 0.18
-local BULWARK_SHELL_DIAMETER = 7.2
-
--- Boomerang: two crossed blades and two arc glints spinning around a glowing trail hub.
-local BOOMERANG_BLADE_A_SIZE = Vector3.new(0.38, 0.2, 4.4)
-local BOOMERANG_BLADE_A_COLOR = Color3.fromRGB(255, 65, 110)
-local BOOMERANG_BLADE_B_SIZE = Vector3.new(4.4, 0.2, 0.38)
-local BOOMERANG_BLADE_B_COLOR = Color3.fromRGB(255, 195, 225)
-local BOOMERANG_BLADE_TRANSPARENCY = 0.08
-local BOOMERANG_ARC_SIZE = Vector3.new(0.36, 0.16, 3.2)
-local BOOMERANG_ARC_A_COLOR = Color3.fromRGB(255, 75, 130)
-local BOOMERANG_ARC_B_COLOR = Color3.fromRGB(255, 175, 220)
-local BOOMERANG_ARC_TRANSPARENCY = 0.26
-local BOOMERANG_TRAIL_HALF_WIDTH = 1.8
-local BOOMERANG_TRAIL_HEAD = Color3.fromRGB(255, 220, 235)
-local BOOMERANG_TRAIL_MID = Color3.fromRGB(255, 55, 110)
-local BOOMERANG_TRAIL_TAIL = Color3.fromRGB(165, 30, 145)
-local BOOMERANG_TRAIL_TRANSPARENCY = 0.2
-local BOOMERANG_TRAIL_LIFETIME = 0.22
-local BOOMERANG_GLOW_COLOR = Color3.fromRGB(255, 70, 130)
-local BOOMERANG_GLOW_RANGE = 12
-local BOOMERANG_GLOW_BRIGHTNESS = 2.5
-local BOOMERANG_SHED_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
-local BOOMERANG_SHED_COLOR = ColorSequence.new(Color3.fromRGB(255, 215, 235), Color3.fromRGB(255, 50, 120))
-local BOOMERANG_SHED_SIZE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
-local BOOMERANG_SHED_TRANSPARENCY =
-	NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
-local BOOMERANG_SHED_LIFETIME = NumberRange.new(0.2, 0.35)
-local BOOMERANG_SHED_RATE = 70
-local BOOMERANG_SHED_SPEED = NumberRange.new(1, 4)
-local BOOMERANG_SHED_SPREAD = Vector2.new(180, 180)
-local BOOMERANG_LAUNCH_COLOR = Color3.fromRGB(255, 220, 240)
-local BOOMERANG_LAUNCH_FADE = Color3.fromRGB(255, 60, 130)
-local BOOMERANG_LAUNCH_COUNT = 12
-local BOOMERANG_LAUNCH_SPEED = NumberRange.new(10, 20)
-local BOOMERANG_LAUNCH_SIZE = 0.45
--- Guards the progress divisions against a zero-length leg.
 local BOOMERANG_MIN_LEG_SECONDS = 0.05
--- The return leg homes on the caster at this height rather than at their root.
 local BOOMERANG_CATCH_HEIGHT = 2.4
-local BOOMERANG_SPIN_RATE = 26
-local BOOMERANG_ARC_OFFSET = 2.35
+local BOOMERANG_SPIN_RATE = 30
+local BOOMERANG_ARC_OFFSET = 2.5
 local BOOMERANG_DEBRIS = 0.24
 
--- Santuario (heal zone): a floor veil, a smooth breathing Beam rim, and rising glowing motes.
-local HEAL_RING_COLOR = Color3.fromRGB(85, 245, 145)
-local HEAL_RING_SECONDS = 0.45
-local HEAL_VEIL_THICKNESS = 0.14
-local HEAL_VEIL_Y = 0.14
-local HEAL_VEIL_COLOR = Color3.fromRGB(70, 235, 135)
-local HEAL_VEIL_TRANSPARENCY = 0.76
-local HEAL_RIM_COLOR = Color3.fromRGB(115, 255, 175)
-local HEAL_RIM_Y = 0.22
-local HEAL_RIM_WIDTH = 0.48
-local HEAL_RIM_WIDTH_PULSE = 0.1
-local HEAL_RIM_BREATHE_RATE = 3.2
-local HEAL_RIM_RADIUS_PULSE = 0.02
-local HEAL_RIM_FADE = 0.24
-local HEAL_RIM_FADE_PULSE = 0.14
-local HEAL_FADE_SECONDS = 0.35
-local HEAL_DEBRIS = 0.4
-local HEAL_VEIL_PULSE_RATE = 5.2
-local HEAL_VEIL_FADE = 0.72
-local HEAL_VEIL_FADE_PULSE = 0.12
-local HEAL_MOTE_INTERVAL = 0.22
-local HEAL_MOTE_SPREAD = 0.85
-local HEAL_MOTE_Y = 0.5
-local HEAL_MOTE_COLOR = Color3.fromRGB(190, 255, 210)
-local HEAL_MOTE_FADE = Color3.fromRGB(60, 235, 130)
-local HEAL_MOTE_COUNT = 2
-local HEAL_MOTE_SPEED = NumberRange.new(3, 5)
-local HEAL_MOTE_LIFETIME = NumberRange.new(0.8, 1.1)
-local HEAL_MOTE_SIZE = 0.7
-local HEAL_MOTE_CONE = 12
-local HEAL_MOTE_GRAVITY = -1.5
-local HEAL_MOTE_DRAG = 0.5
+type OrbitRig = { model: Model, conn: RBXScriptConnection, circle: Vfx.Circle? }
+local activeBulwarkRigs: { [Instance]: OrbitRig } = {}
+local activeProtectRigs: { [Instance]: OrbitRig } = {}
 
--- Barrera (protect buff): a cyan ring, rising sparkles, and a shield bubble on every living player.
-local PROTECT_RING_RADIUS = 8
-local PROTECT_COLOR = Color3.fromRGB(90, 215, 255)
-local PROTECT_RING_SECONDS = 0.42
-local PROTECT_BURST_COLOR = Color3.fromRGB(220, 250, 255)
-local PROTECT_BURST_FADE = Color3.fromRGB(70, 200, 255)
-local PROTECT_BURST_COUNT = 12
-local PROTECT_BURST_SPEED = NumberRange.new(5, 10)
-local PROTECT_BURST_LIFETIME = NumberRange.new(0.4, 0.7)
-local PROTECT_BURST_SIZE = 0.45
-local PROTECT_BURST_GRAVITY = -4
-local PROTECT_SHELL_TRANSPARENCY = 0.38
-local PROTECT_SHELL_DIAMETER = 6.8
+type ActiveHealZone = {
+	handle: GroundAoE.Handle,
+	conn: RBXScriptConnection,
+}
+local activeHealZones: { ActiveHealZone } = {}
 
--- Repulsión (shockwave): two shock rings, outward mote burst, flash, and an expanding dome.
-local SHOCK_RING_COLOR = Color3.fromRGB(205, 170, 255)
-local SHOCK_RING_SECONDS = 0.34
-local SHOCK_RING_SECOND_DELAY = 0.08
-local SHOCK_RING_SECOND = Color3.fromRGB(240, 240, 255)
-local SHOCK_RING_SECOND_REACH = 0.85
-local SHOCK_RING_SECOND_SECONDS = 0.32
-local SHOCK_BURST_Y = 1
-local SHOCK_BURST_COLOR = Color3.fromRGB(245, 235, 255)
-local SHOCK_BURST_FADE = Color3.fromRGB(165, 110, 255)
-local SHOCK_BURST_COUNT = 30
-local SHOCK_BURST_SPEED_MIN_SCALE = 2.2
-local SHOCK_BURST_SPEED_MAX_SCALE = 3.4
-local SHOCK_BURST_LIFETIME = NumberRange.new(0.25, 0.4)
-local SHOCK_BURST_SIZE = 0.5
-local SHOCK_BURST_SPREAD = 90
-local SHOCK_BURST_DRAG = 6
-local SHOCK_FLASH_COLOR = Color3.fromRGB(190, 150, 255)
-local SHOCK_FLASH_RANGE_SCALE = 1.8
-local SHOCK_FLASH_BRIGHTNESS = 3.5
-local SHOCK_FLASH_SECONDS = 0.3
-local SHOCK_DOME_SIZE = 4
-local SHOCK_DOME_Y = 1.5
-local SHOCK_DOME_COLOR = Color3.fromRGB(190, 160, 255)
-local SHOCK_DOME_TRANSPARENCY = 0.2
-local SHOCK_DOME_SECONDS = 0.36
-
-function AbilityVfx.sharedAbilityLocal(abilityId: string)
-	if abilityId == "execute" then
-		PlayerAnimator.playLocal("attack", Config.COMBO_HITS)
-	elseif
-		abilityId == "taunt"
-		or abilityId == "bulwark"
-		or abilityId == "healPulse"
-		or abilityId == "protectField"
-		or abilityId == "shockwave"
-	then
-		PlayerAnimator.playLocal(abilityId)
+local function stopOrbitRig(map: { [Instance]: OrbitRig }, key: Instance)
+	local existing = map[key]
+	if existing then
+		existing.conn:Disconnect()
+		if existing.circle then
+			existing.circle:destroy()
+		end
+		if existing.model.Parent then
+			existing.model:Destroy()
+		end
+		map[key] = nil
 	end
 end
 
--- A smooth expanding Beam ring on the floor plus subtle ForceField pulse: reads area abilities
--- crisply without ever drawing a flat solid neon pancake.
-local function floorRing(position: Vector3, radius: number, color: Color3, seconds: number)
-	local ground = Vector3.new(position.X, RING_FLOOR_Y, position.Z)
-	local startR = math.max(math.min(RING_MAX_START_RADIUS, radius * RING_START_FRACTION), RING_MIN_START_RADIUS)
-	Vfx.ring({
-		position = ground,
-		from = startR,
-		to = math.max(radius, startR + RING_MIN_SPAN),
-		color = color,
-		duration = seconds,
-		width = RING_WIDTH,
-	})
-
-	Vfx.spawnTweenedPart({
-		size = RING_PULSE_SIZE,
-		cframe = CFrame.new(ground),
-		color = color,
-		smooth = true,
-		material = Enum.Material.ForceField,
-		transparency = RING_PULSE_TRANSPARENCY,
-		duration = seconds,
-		goal = { Size = Vector3.new(radius * 2, RING_PULSE_END_THICKNESS, radius * 2), Transparency = 1 },
-		lifetime = seconds + RING_PULSE_LINGER,
-	})
+function AbilityVfx.clearAllOrbits()
+	for key in pairs(activeBulwarkRigs) do
+		stopOrbitRig(activeBulwarkRigs, key)
+	end
+	for key in pairs(activeProtectRigs) do
+		stopOrbitRig(activeProtectRigs, key)
+	end
 end
 
-type AuraShellSpec = {
-	root: BasePart,
-	name: string,
-	color: Color3,
-	transparency: number,
-	diameter: number,
-	seconds: number,
-}
+Players.PlayerRemoving:Connect(function(leaving: Player)
+	local char = leaving.Character
+	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	if root then
+		stopOrbitRig(activeBulwarkRigs, root)
+		stopOrbitRig(activeProtectRigs, root)
+	end
+end)
 
--- Welds a translucent ForceField sphere around a player's root that fades out cleanly at expiry.
-local function spawnAuraShell(spec: AuraShellSpec)
-	local shell = Instance.new("Part")
-	shell.Name = spec.name
-	shell.Shape = Enum.PartType.Ball
-	shell.Anchored = false
-	shell.Massless = true
-	shell.CanCollide = false
-	shell.CanQuery = false
-	shell.CanTouch = false
-	shell.CastShadow = false
-	shell.Material = Enum.Material.ForceField
-	shell.Color = spec.color
-	shell.Transparency = spec.transparency
-	shell.Size = Vector3.one * spec.diameter
-	shell.CFrame = spec.root.CFrame
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = spec.root
-	weld.Part1 = shell
-	weld.Parent = shell
-	shell.Parent = spec.root.Parent
-	task.delay(math.max(spec.seconds - SHELL_FADE_SECONDS, 0), function()
-		if shell.Parent then
-			TweenService:Create(shell, TweenInfo.new(SHELL_FADE_SECONDS), { Transparency = 1 }):Play()
-		end
-	end)
-	Debris:AddItem(shell, spec.seconds)
+function AbilityVfx.sharedAbilityLocal(abilityId: string)
+	if abilityId == "execute" then
+		SoundPlayer.play("playerAttackHeavy")
+		PlayerAnimator.playLocal("attack", Config.COMBO_HITS)
+	elseif abilityId == "taunt" then
+		SoundPlayer.play("enemyGrabberWindup")
+		PlayerAnimator.playLocal("taunt")
+	elseif abilityId == "bulwark" then
+		SoundPlayer.play("playerBlock")
+		PlayerAnimator.playLocal("bulwark")
+	elseif abilityId == "healPulse" then
+		SoundPlayer.play("dropHeal")
+		PlayerAnimator.playLocal("healPulse")
+	elseif abilityId == "protectField" then
+		SoundPlayer.play("dropBuff")
+		PlayerAnimator.playLocal("protectField")
+	elseif abilityId == "shockwave" then
+		SoundPlayer.play("playerHeavyAttack")
+		PlayerAnimator.playLocal("shockwave")
+	end
 end
 
--- Rugido (taunt): triple expanding golden-amber & crimson sonic roar rings + rising shock halo.
-function AbilityVfx.taunt(target: any, radius: number)
+-- Rugido (`taunt`): inward-contracting magnetic vortex rings + roar pillar + pull tethers.
+function AbilityVfx.taunt(target: any, radius: number, pulledPositions: { any }?)
 	local root = rootOfPlayer(target)
 	if not root then
 		return
 	end
 	local origin = root.Position
-	floorRing(origin, radius, TAUNT_RING_FIRST, TAUNT_RING_FIRST_SECONDS)
-	task.delay(TAUNT_RING_SECOND_DELAY, function()
-		floorRing(origin, radius * TAUNT_RING_SECOND_REACH, TAUNT_RING_SECOND, TAUNT_RING_SECOND_SECONDS)
+	local ground = Vector3.new(origin.X, 0.28, origin.Z)
+
+	Vfx.ring({
+		position = ground,
+		from = radius,
+		to = 1.8,
+		color = Color3.fromRGB(255, 78, 38),
+		duration = 0.36,
+		width = 0.95,
+	})
+	task.delay(0.08, function()
+		Vfx.ring({
+			position = ground + Vector3.new(0, 0.12, 0),
+			from = radius * 0.78,
+			to = 1.4,
+			color = Color3.fromRGB(255, 190, 58),
+			duration = 0.3,
+			width = 0.65,
+		})
 	end)
-	task.delay(TAUNT_RING_THIRD_DELAY, function()
-		floorRing(origin, radius * TAUNT_RING_THIRD_REACH, TAUNT_RING_THIRD, TAUNT_RING_THIRD_SECONDS)
-	end)
-	-- The roar's breath: hot embers thrown up and out, and the floor lit orange for a beat.
+
+	Vfx.pillar({
+		position = ground,
+		radius = 2.6,
+		height = 16,
+		color = Color3.fromRGB(255, 85, 42),
+		coreColor = Color3.fromRGB(255, 232, 145),
+		duration = 0.38,
+		rings = 2,
+	})
+
+	if type(pulledPositions) == "table" then
+		for _, enemyPos in ipairs(pulledPositions) do
+			if typeof(enemyPos) == "Vector3" then
+				Vfx.tether({
+					from = enemyPos + Vector3.new(0, 1.2, 0),
+					to = root,
+					color = Color3.fromRGB(255, 72, 42),
+					coreColor = Color3.fromRGB(255, 228, 125),
+					duration = 0.34,
+					width = 0.85,
+					curve = 2.6,
+				})
+				Vfx.burst({
+					position = enemyPos + Vector3.new(0, 1.2, 0),
+					color = Color3.fromRGB(255, 215, 115),
+					fadeTo = Color3.fromRGB(255, 55, 35),
+					count = 8,
+					speed = NumberRange.new(8, 18),
+					lifetime = NumberRange.new(0.22, 0.4),
+					size = 0.48,
+					drag = 4,
+				})
+			end
+		end
+	end
+
 	Vfx.burst({
-		position = origin + Vector3.new(0, TAUNT_BURST_LIFT, 0),
-		color = TAUNT_BURST_COLOR,
-		fadeTo = TAUNT_BURST_FADE,
-		count = TAUNT_BURST_COUNT,
-		speed = TAUNT_BURST_SPEED,
-		lifetime = TAUNT_BURST_LIFETIME,
-		size = TAUNT_BURST_SIZE,
-		spread = TAUNT_BURST_SPREAD,
-		gravity = TAUNT_BURST_GRAVITY,
-		drag = TAUNT_BURST_DRAG,
+		position = origin + Vector3.new(0, 1.4, 0),
+		color = Color3.fromRGB(255, 225, 125),
+		fadeTo = Color3.fromRGB(255, 52, 32),
+		count = 28,
+		speed = NumberRange.new(14, 30),
+		lifetime = NumberRange.new(0.32, 0.58),
+		size = 0.62,
+		spread = 75,
+		gravity = 16,
+		drag = 3,
 	})
 	Vfx.flash({
 		position = origin,
-		color = TAUNT_FLASH_COLOR,
-		range = radius * TAUNT_FLASH_RANGE_SCALE,
-		brightness = TAUNT_FLASH_BRIGHTNESS,
-		duration = TAUNT_FLASH_SECONDS,
-	})
-	Vfx.spawnTweenedPart({
-		size = Vector3.one * TAUNT_HALO_SIZE,
-		cframe = CFrame.new(origin),
-		color = TAUNT_HALO_COLOR,
-		shape = Enum.PartType.Ball,
-		material = Enum.Material.ForceField,
-		transparency = TAUNT_HALO_TRANSPARENCY,
-		duration = TAUNT_HALO_SECONDS,
-		goal = { Size = Vector3.one * (radius * TAUNT_HALO_SPREAD), Transparency = 1 },
+		color = Color3.fromRGB(255, 105, 42),
+		range = radius * 1.9,
+		brightness = 4.8,
+		duration = 0.4,
 	})
 end
 
--- Coraza (-75% all incoming damage): sleek pulsing armored ForceField shell hugging the caster.
+-- Coraza (`bulwark`): 4 heavy rotating golden-steel armor plates + floor circle + forge burst.
 function AbilityVfx.bulwark(target: any, seconds: number)
 	local root = rootOfPlayer(target)
 	if not root then
 		return
 	end
-	floorRing(root.Position, BULWARK_RING_RADIUS, BULWARK_RING_COLOR, BULWARK_RING_SECONDS)
-	-- Plates locking on: steel-blue shards drawn up around the body.
+	stopOrbitRig(activeBulwarkRigs, root)
+
+	local ground = Vector3.new(root.Position.X, 0.28, root.Position.Z)
+	Vfx.ring({
+		position = ground,
+		from = 1.2,
+		to = 8.5,
+		color = Color3.fromRGB(255, 195, 65),
+		duration = 0.36,
+		width = 0.72,
+	})
+	Vfx.pillar({
+		position = ground,
+		radius = 2.2,
+		height = 12,
+		color = Color3.fromRGB(255, 180, 55),
+		coreColor = Color3.fromRGB(255, 248, 210),
+		duration = 0.3,
+		rings = 1,
+	})
 	Vfx.burst({
-		position = root.Position - Vector3.new(0, BULWARK_BURST_DROP, 0),
-		color = BULWARK_BURST_COLOR,
-		fadeTo = BULWARK_BURST_FADE,
-		count = BULWARK_BURST_COUNT,
-		speed = BULWARK_BURST_SPEED,
-		lifetime = BULWARK_BURST_LIFETIME,
-		size = BULWARK_BURST_SIZE,
-		spread = BULWARK_BURST_SPREAD,
-		gravity = BULWARK_BURST_GRAVITY,
-		drag = BULWARK_BURST_DRAG,
+		position = root.Position - Vector3.new(0, 1.2, 0),
+		color = Color3.fromRGB(255, 245, 185),
+		fadeTo = Color3.fromRGB(255, 145, 35),
+		count = 22,
+		speed = NumberRange.new(8, 16),
+		lifetime = NumberRange.new(0.38, 0.68),
+		size = 0.55,
+		spread = 45,
+		gravity = -8,
+		drag = 2,
 	})
 	Vfx.flash({
 		position = root.Position,
-		color = BULWARK_FLASH_COLOR,
-		range = BULWARK_FLASH_RANGE,
-		duration = BULWARK_FLASH_SECONDS,
+		color = Color3.fromRGB(255, 195, 65),
+		range = 16,
+		brightness = 4.0,
+		duration = 0.35,
 	})
-	spawnAuraShell({
-		root = root,
-		name = "BulwarkAura",
-		color = BULWARK_SHELL_COLOR,
-		transparency = BULWARK_SHELL_TRANSPARENCY,
-		diameter = BULWARK_SHELL_DIAMETER,
-		seconds = seconds,
+
+	local model = Instance.new("Model")
+	model.Name = "BulwarkReactivePlates"
+	model.Parent = workspace
+
+	type PlatePair = { armor: Part, rim: Part }
+	local plates: { PlatePair } = {}
+	for i = 1, 4 do
+		local armor = Vfx.makeVfxPart(
+			model,
+			`BulwarkPlate_{i}`,
+			Color3.fromRGB(255, 188, 52),
+			Enum.Material.ForceField,
+			nil,
+			0.14,
+			false
+		)
+		armor.Size = Vector3.new(2.15, 2.75, 0.24)
+		armor.CFrame = CFrame.new(root.Position)
+
+		local rim = Vfx.smoothPart(
+			Vector3.new(2.35, 0.22, 0.34),
+			CFrame.new(root.Position),
+			Color3.fromRGB(255, 245, 185),
+			0.08
+		)
+		rim.Parent = model
+		table.insert(plates, { armor = armor, rim = rim })
+	end
+
+	local floorRingLoop = Vfx.circle(Color3.fromRGB(255, 185, 55), true)
+	local startedAt = os.clock()
+	local entry: OrbitRig
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local elapsed = os.clock() - startedAt
+		if elapsed >= seconds or not root:IsDescendantOf(workspace) or not model.Parent then
+			conn:Disconnect()
+			floorRingLoop:destroy()
+			if activeBulwarkRigs[root] == entry then
+				activeBulwarkRigs[root] = nil
+			end
+			if model.Parent then
+				model:Destroy()
+			end
+			return
+		end
+		local pos = root.Position
+		local fade = if elapsed > seconds - 0.35 then (elapsed - (seconds - 0.35)) / 0.35 else 0
+		local orbitR = 3.6 + 0.14 * math.sin(elapsed * 6)
+		floorRingLoop:set(Vector3.new(pos.X, 0.22, pos.Z), orbitR, 0.42, 0.32 + 0.68 * fade)
+		for i, pair in ipairs(plates) do
+			local angle = elapsed * 2.1 + (i - 1) * (math.pi * 0.5)
+			local bob = math.sin(elapsed * 4.5 + i * 1.5) * 0.22
+			local pPos = Vector3.new(pos.X + math.cos(angle) * orbitR, pos.Y + bob, pos.Z + math.sin(angle) * orbitR)
+			local faceOut = CFrame.lookAt(pPos, Vector3.new(pos.X, pPos.Y, pos.Z)) * CFrame.Angles(0, math.pi, 0)
+			pair.armor.CFrame = faceOut
+			pair.armor.Transparency = math.clamp(0.16 + 0.84 * fade, 0, 1)
+			pair.rim.CFrame = faceOut * CFrame.new(0, 1.15, 0.06)
+			pair.rim.Transparency = math.clamp(0.08 + 0.92 * fade, 0, 1)
+		end
+	end)
+	entry = { model = model, conn = conn, circle = floorRingLoop }
+	activeBulwarkRigs[root] = entry
+end
+
+-- Coraza Reactive Counter-Blast: erupts when the armored player absorbs an enemy hit.
+function AbilityVfx.bulwarkCounter(position: Vector3, radius: number)
+	local ground = Vector3.new(position.X, 0.3, position.Z)
+	Vfx.ring({
+		position = ground,
+		from = 1.6,
+		to = radius,
+		color = Color3.fromRGB(255, 190, 52),
+		duration = 0.32,
+		width = 0.88,
+	})
+	Vfx.ring({
+		position = ground + Vector3.new(0, 0.15, 0),
+		from = 1.2,
+		to = radius * 0.7,
+		color = Color3.fromRGB(255, 105, 38),
+		duration = 0.24,
+		width = 0.52,
+		halo = false,
+	})
+	Vfx.flash({
+		position = position,
+		color = Color3.fromRGB(255, 195, 65),
+		range = radius * 2.0,
+		brightness = 5.0,
+		duration = 0.28,
+	})
+	Vfx.burst({
+		position = position + Vector3.new(0, 0.6, 0),
+		color = Color3.fromRGB(255, 250, 200),
+		fadeTo = Color3.fromRGB(255, 120, 32),
+		count = 28,
+		speed = NumberRange.new(20, 42),
+		lifetime = NumberRange.new(0.22, 0.45),
+		size = 0.55,
+		spread = 85,
+		gravity = 24,
+		drag = 4,
+	})
+	Vfx.debris({
+		origin = position + Vector3.new(0, 0.8, 0),
+		count = 12,
+		radius = 1.5,
+		color = Color3.fromRGB(255, 205, 70),
+		accentColor = Color3.fromRGB(255, 250, 215),
+		speed = 32,
+		upSpeed = 14,
+		duration = 0.38,
+		size = 0.42,
+		stretch = true,
 	})
 end
 
--- Attaches the boomerang's ribbon trail, point light, and dual tip spark emitters to `hub`.
 local function attachBoomerangTrailAndGlow(hub: Part): (Trail, PointLight, ParticleEmitter, ParticleEmitter)
 	local att0 = Instance.new("Attachment")
-	att0.Position = Vector3.new(-BOOMERANG_TRAIL_HALF_WIDTH, 0, 0)
+	att0.Position = Vector3.new(-2.1, 0, 0)
 	att0.Parent = hub
 	local att1 = Instance.new("Attachment")
-	att1.Position = Vector3.new(BOOMERANG_TRAIL_HALF_WIDTH, 0, 0)
+	att1.Position = Vector3.new(2.1, 0, 0)
 	att1.Parent = hub
 	local trail = Instance.new("Trail")
 	trail.Attachment0 = att0
 	trail.Attachment1 = att1
 	trail.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, BOOMERANG_TRAIL_HEAD),
-		ColorSequenceKeypoint.new(0.5, BOOMERANG_TRAIL_MID),
-		ColorSequenceKeypoint.new(1, BOOMERANG_TRAIL_TAIL),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 235, 245)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 55, 125)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 25, 165)),
 	})
 	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, BOOMERANG_TRAIL_TRANSPARENCY),
+		NumberSequenceKeypoint.new(0, 0.15),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	trail.Lifetime = BOOMERANG_TRAIL_LIFETIME
+	trail.Lifetime = 0.24
 	trail.LightEmission = 1
 	trail.Parent = hub
 
-	-- The blades light what they pass over, and shed sparks along the flight.
 	local glow = Instance.new("PointLight")
-	glow.Color = BOOMERANG_GLOW_COLOR
-	glow.Range = BOOMERANG_GLOW_RANGE
-	glow.Brightness = BOOMERANG_GLOW_BRIGHTNESS
+	glow.Color = Color3.fromRGB(255, 65, 140)
+	glow.Range = 14
+	glow.Brightness = 3.2
 	glow.Shadows = false
 	glow.Parent = hub
+
 	local shed = Instance.new("ParticleEmitter")
-	shed.Texture = BOOMERANG_SHED_TEXTURE
-	shed.Color = BOOMERANG_SHED_COLOR
-	shed.Size = BOOMERANG_SHED_SIZE
-	shed.Transparency = BOOMERANG_SHED_TRANSPARENCY
-	shed.Lifetime = BOOMERANG_SHED_LIFETIME
-	shed.Rate = BOOMERANG_SHED_RATE
-	shed.Speed = BOOMERANG_SHED_SPEED
-	shed.SpreadAngle = BOOMERANG_SHED_SPREAD
+	shed.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	shed.Color = ColorSequence.new(Color3.fromRGB(255, 225, 245), Color3.fromRGB(255, 45, 130))
+	shed.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 0) })
+	shed.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.08), NumberSequenceKeypoint.new(1, 1) })
+	shed.Lifetime = NumberRange.new(0.2, 0.36)
+	shed.Rate = 85
+	shed.Speed = NumberRange.new(2, 6)
+	shed.SpreadAngle = Vector2.new(180, 180)
 	shed.LightEmission = 1
 	shed.LightInfluence = 0
 	shed.Parent = att0
@@ -417,7 +400,7 @@ local function attachBoomerangTrailAndGlow(hub: Part): (Trail, PointLight, Parti
 	return trail, glow, shed, shed2
 end
 
--- Damage Boomerang Daggers: twin spinning glowing blades flying out and curving back to the caster.
+-- Vórtice (`execute`): twin counter-spinning neon-magenta scythe boomerangs with apex turn flash.
 function AbilityVfx.boomerang(caster: any, startPos: Vector3, apexPos: Vector3)
 	local model = Instance.new("Model")
 	model.Name = "BoomerangDaggers"
@@ -435,36 +418,63 @@ function AbilityVfx.boomerang(caster: any, startPos: Vector3, apexPos: Vector3)
 	hub.Parent = model
 
 	local startCf = CFrame.new(startPos)
-	local bladeA =
-		Vfx.smoothPart(BOOMERANG_BLADE_A_SIZE, startCf, BOOMERANG_BLADE_A_COLOR, BOOMERANG_BLADE_TRANSPARENCY)
+	local bladeA = Vfx.smoothPart(Vector3.new(0.42, 0.2, 4.9), startCf, Color3.fromRGB(255, 55, 125), 0.06)
 	bladeA.Parent = model
-	local bladeB =
-		Vfx.smoothPart(BOOMERANG_BLADE_B_SIZE, startCf, BOOMERANG_BLADE_B_COLOR, BOOMERANG_BLADE_TRANSPARENCY)
+	local bladeB = Vfx.smoothPart(Vector3.new(4.9, 0.2, 0.42), startCf, Color3.fromRGB(255, 210, 235), 0.06)
 	bladeB.Parent = model
-	local arcA = Vfx.smoothPart(BOOMERANG_ARC_SIZE, startCf, BOOMERANG_ARC_A_COLOR, BOOMERANG_ARC_TRANSPARENCY)
+	local arcA = Vfx.smoothPart(Vector3.new(0.42, 0.16, 3.6), startCf, Color3.fromRGB(255, 70, 145), 0.22)
 	arcA.Parent = model
-	local arcB = Vfx.smoothPart(BOOMERANG_ARC_SIZE, startCf, BOOMERANG_ARC_B_COLOR, BOOMERANG_ARC_TRANSPARENCY)
+	local arcB = Vfx.smoothPart(Vector3.new(0.42, 0.16, 3.6), startCf, Color3.fromRGB(255, 185, 230), 0.22)
 	arcB.Parent = model
 
 	local trail, glow, shed, shed2 = attachBoomerangTrailAndGlow(hub)
 	Vfx.burst({
 		position = startPos,
-		color = BOOMERANG_LAUNCH_COLOR,
-		fadeTo = BOOMERANG_LAUNCH_FADE,
-		count = BOOMERANG_LAUNCH_COUNT,
-		speed = BOOMERANG_LAUNCH_SPEED,
-		size = BOOMERANG_LAUNCH_SIZE,
+		color = Color3.fromRGB(255, 225, 245),
+		fadeTo = Color3.fromRGB(255, 55, 135),
+		count = 16,
+		speed = NumberRange.new(12, 24),
+		size = 0.48,
 	})
 
 	local startedAt = os.clock()
 	local outSec = Config.BOOMERANG_OUT_SECONDS
 	local retSec = Config.BOOMERANG_RETURN_SECONDS
+	local apexFlashed = false
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
 		local progress = if elapsed <= outSec
 			then elapsed / math.max(outSec, BOOMERANG_MIN_LEG_SECONDS)
 			else 1 + (elapsed - outSec) / math.max(retSec, BOOMERANG_MIN_LEG_SECONDS)
+		if progress >= 1 and not apexFlashed then
+			apexFlashed = true
+			Vfx.ring({
+				position = Vector3.new(apexPos.X, 0.32, apexPos.Z),
+				from = 1.2,
+				to = 6.5,
+				color = Color3.fromRGB(255, 65, 140),
+				duration = 0.28,
+				width = 0.65,
+			})
+			Vfx.flash({
+				position = apexPos,
+				color = Color3.fromRGB(255, 70, 145),
+				range = 16,
+				brightness = 3.8,
+				duration = 0.22,
+			})
+			Vfx.burst({
+				position = apexPos,
+				color = Color3.fromRGB(255, 235, 245),
+				fadeTo = Color3.fromRGB(220, 45, 165),
+				count = 20,
+				speed = NumberRange.new(14, 28),
+				lifetime = NumberRange.new(0.22, 0.4),
+				size = 0.5,
+				drag = 4,
+			})
+		end
 		if progress >= 2 or not model.Parent then
 			conn:Disconnect()
 			trail.Enabled = false
@@ -493,171 +503,323 @@ function AbilityVfx.boomerang(caster: any, startPos: Vector3, apexPos: Vector3)
 	end)
 end
 
-type ActiveHealZone = {
-	model: Model,
-	rim: Vfx.Circle,
-	conn: RBXScriptConnection,
-}
--- Every heal zone still drawing, so the server's `clearZones` (a run ending) can stop them early.
-local activeHealZones: { ActiveHealZone } = {}
-
 function AbilityVfx.clearHealZones()
 	for _, zone in ipairs(activeHealZones) do
 		zone.conn:Disconnect()
-		zone.rim:destroy()
-		if zone.model.Parent then
-			zone.model:Destroy()
-		end
+		zone.handle:release()
 	end
 	table.clear(activeHealZones)
 end
 
--- Soft glowing motes drifting up at a random point inside the zone.
-local function spawnHealMote(position: Vector3, radius: number)
-	local angle = math.random() * math.pi * 2
-	local dist = math.sqrt(math.random()) * (radius * HEAL_MOTE_SPREAD)
-	local startP = Vector3.new(position.X + math.cos(angle) * dist, HEAL_MOTE_Y, position.Z + math.sin(angle) * dist)
-	-- Soft glowing motes drifting up rather than solid neon balls sliding on a tween.
-	Vfx.burst({
-		position = startP,
-		color = HEAL_MOTE_COLOR,
-		fadeTo = HEAL_MOTE_FADE,
-		count = HEAL_MOTE_COUNT,
-		texture = "glow",
-		speed = HEAL_MOTE_SPEED,
-		lifetime = HEAL_MOTE_LIFETIME,
-		size = HEAL_MOTE_SIZE,
-		spread = HEAL_MOTE_CONE,
-		gravity = HEAL_MOTE_GRAVITY,
-		drag = HEAL_MOTE_DRAG,
-	})
-end
-
--- Santuario persistent 10 s Healing Zone: soft ForceField emerald floor veil + smooth breathing
--- Beam perimeter ring + gently rising healing motes (zero flat solid neon pancake).
+-- Santuario (`healPulse`): descending light pillar paired with a pooled layered `VfxGroundAoE`
+-- (`supportSanctuary`: soft emerald under-glow, scrolling caustics, rotating Gothic seal, pulses).
 function AbilityVfx.healZone(position: Vector3, radius: number, seconds: number)
-	floorRing(position, radius, HEAL_RING_COLOR, HEAL_RING_SECONDS)
+	local ground = Vector3.new(position.X, 0, position.Z)
+	Vfx.pillar({
+		position = Vector3.new(position.X, 0.24, position.Z),
+		radius = 2.8,
+		height = 20,
+		color = Color3.fromRGB(70, 245, 145),
+		coreColor = Color3.fromRGB(220, 255, 232),
+		duration = 0.5,
+		rings = 2,
+	})
 
-	local model = Instance.new("Model")
-	model.Name = "SupportHealZone"
-	model.Parent = workspace
-
-	local veil = Vfx.smoothPart(
-		Vector3.new(radius * 2, HEAL_VEIL_THICKNESS, radius * 2),
-		CFrame.new(position.X, HEAL_VEIL_Y, position.Z),
-		HEAL_VEIL_COLOR,
-		HEAL_VEIL_TRANSPARENCY
-	)
-	veil.Material = Enum.Material.ForceField
-	veil.Parent = model
-
-	local rimCenter = Vector3.new(position.X, HEAL_RIM_Y, position.Z)
-	local rim = Vfx.circle(HEAL_RIM_COLOR, true)
-	rim:set(rimCenter, radius, HEAL_RIM_WIDTH, HEAL_RIM_FADE)
-
+	local handle = GroundAoE.acquire("supportSanctuary", ground, radius)
+	if not handle then
+		return
+	end
 	local startedAt = os.clock()
-	local lastParticleAt = -1
+	handle:detonate(startedAt)
+	handle:step(0, startedAt, 1, true, 0)
+
+	local lastPulseAt = 0
 	local entry: ActiveHealZone
 	local conn: RBXScriptConnection
-	conn = RunService.RenderStepped:Connect(function()
-		local elapsed = os.clock() - startedAt
-		if elapsed >= seconds or not model.Parent then
+	conn = RunService.RenderStepped:Connect(function(dt: number)
+		local clock = os.clock()
+		local elapsed = clock - startedAt
+		if elapsed >= seconds then
 			conn:Disconnect()
-			rim:destroy()
+			handle:release()
 			local idx = table.find(activeHealZones, entry)
 			if idx then
 				table.remove(activeHealZones, idx)
 			end
-			for _, p in ipairs(model:GetChildren()) do
-				if p:IsA("BasePart") then
-					TweenService:Create(p, TweenInfo.new(HEAL_FADE_SECONDS), { Transparency = 1 }):Play()
-				end
-			end
-			Debris:AddItem(model, HEAL_DEBRIS)
 			return
 		end
-		local pulse = 0.5 + 0.5 * math.sin(elapsed * HEAL_VEIL_PULSE_RATE)
-		veil.Transparency = HEAL_VEIL_FADE + HEAL_VEIL_FADE_PULSE * pulse
-		local breathe = math.sin(elapsed * HEAL_RIM_BREATHE_RATE)
-		rim:set(
-			rimCenter,
-			radius * (1 + HEAL_RIM_RADIUS_PULSE * breathe),
-			HEAL_RIM_WIDTH + HEAL_RIM_WIDTH_PULSE * breathe,
-			HEAL_RIM_FADE + HEAL_RIM_FADE_PULSE * (0.5 - 0.5 * breathe)
-		)
-
-		if elapsed - lastParticleAt >= HEAL_MOTE_INTERVAL then
-			lastParticleAt = elapsed
-			spawnHealMote(position, radius)
+		local fade = if elapsed > seconds - 0.55 then (elapsed - (seconds - 0.55)) / 0.55 else 0
+		if elapsed - lastPulseAt >= 1.0 and fade < 0.2 then
+			lastPulseAt = elapsed
+			handle:pulseShock(clock)
 		end
+		handle:step(dt, clock, 1, true, fade)
 	end)
-	entry = { model = model, rim = rim, conn = conn }
+	entry = { handle = handle, conn = conn }
 	table.insert(activeHealZones, entry)
 end
 
--- Barrera squad shield: expanding cyan aura + protective ForceField bubble on EVERY living player.
-function AbilityVfx.protectBuff(seconds: number)
+-- Barrera (`protectField`): silver-gold squad tether beams + 3 spinning runic blades per player.
+function AbilityVfx.protectBuff(seconds: number, caster: any?)
+	local casterRoot = if caster then rootOfPlayer(caster) else nil
+	local orbitRadius = 5.8
 	for _, targetPlayer in ipairs(Players:GetPlayers()) do
-		local root = rootOfPlayer(targetPlayer)
-		if root then
-			floorRing(root.Position, PROTECT_RING_RADIUS, PROTECT_COLOR, PROTECT_RING_SECONDS)
+		local root = if targetPlayer:GetAttribute(Attr.Player.Downed) ~= true then rootOfPlayer(targetPlayer) else nil
+		if root and root:IsDescendantOf(workspace) then
+			stopOrbitRig(activeProtectRigs, root)
+
+			if casterRoot and casterRoot ~= root then
+				Vfx.tether({
+					from = casterRoot,
+					to = root,
+					color = Color3.fromRGB(142, 212, 252),
+					coreColor = Color3.fromRGB(255, 244, 214),
+					duration = 0.55,
+					width = 0.9,
+					curve = 3.5,
+				})
+			end
+			Vfx.ring({
+				position = Vector3.new(root.Position.X, 0.28, root.Position.Z),
+				from = 1.4,
+				to = orbitRadius + 2.5,
+				color = Color3.fromRGB(218, 178, 88),
+				duration = 0.38,
+				width = 0.62,
+			})
 			Vfx.burst({
 				position = root.Position,
-				color = PROTECT_BURST_COLOR,
-				fadeTo = PROTECT_BURST_FADE,
-				count = PROTECT_BURST_COUNT,
-				speed = PROTECT_BURST_SPEED,
-				lifetime = PROTECT_BURST_LIFETIME,
-				size = PROTECT_BURST_SIZE,
-				gravity = PROTECT_BURST_GRAVITY,
+				color = Color3.fromRGB(255, 244, 214),
+				fadeTo = Color3.fromRGB(142, 212, 252),
+				count = 16,
+				speed = NumberRange.new(8, 16),
+				lifetime = NumberRange.new(0.35, 0.6),
+				size = 0.45,
+				gravity = -4,
 			})
-			spawnAuraShell({
-				root = root,
-				name = "SquadProtectAura",
-				color = PROTECT_COLOR,
-				transparency = PROTECT_SHELL_TRANSPARENCY,
-				diameter = PROTECT_SHELL_DIAMETER,
-				seconds = seconds,
+			Vfx.flash({
+				position = root.Position,
+				color = Color3.fromRGB(142, 212, 252),
+				range = 16,
+				brightness = 3.4,
+				duration = 0.32,
 			})
+
+			local model = Instance.new("Model")
+			model.Name = "SquadOrbitalBlades"
+			model.Parent = workspace
+
+			type BladeOrbiter = { blade: Part, core: Part, trail: Trail }
+			local orbiters: { BladeOrbiter } = {}
+			for _ = 1, 3 do
+				local blade = Vfx.smoothPart(
+					Vector3.new(0.45, 0.24, 3.2),
+					CFrame.new(root.Position),
+					Color3.fromRGB(142, 212, 252),
+					0.12
+				)
+				blade.Parent = model
+				local core = Vfx.smoothPart(
+					Vector3.new(0.22, 0.14, 2.4),
+					CFrame.new(root.Position),
+					Color3.fromRGB(255, 244, 214),
+					0.04
+				)
+				core.Parent = model
+
+				local a0 = Instance.new("Attachment")
+				a0.Position = Vector3.new(0, 0, -1.2)
+				a0.Parent = blade
+				local a1 = Instance.new("Attachment")
+				a1.Position = Vector3.new(0, 0, 1.2)
+				a1.Parent = blade
+				local trail = Instance.new("Trail")
+				trail.Attachment0 = a0
+				trail.Attachment1 = a1
+				trail.Color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 244, 214)),
+					ColorSequenceKeypoint.new(0.45, Color3.fromRGB(142, 212, 252)),
+					ColorSequenceKeypoint.new(1, Color3.fromRGB(218, 178, 88)),
+				})
+				trail.Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.22),
+					NumberSequenceKeypoint.new(1, 1),
+				})
+				trail.Lifetime = 0.24
+				trail.LightEmission = 1
+				trail.Parent = blade
+
+				table.insert(orbiters, { blade = blade, core = core, trail = trail })
+			end
+
+			local startedAt = os.clock()
+			local entry: OrbitRig
+			local conn: RBXScriptConnection
+			conn = RunService.RenderStepped:Connect(function()
+				local elapsed = os.clock() - startedAt
+				if elapsed >= seconds or not root:IsDescendantOf(workspace) or not model.Parent then
+					conn:Disconnect()
+					if activeProtectRigs[root] == entry then
+						activeProtectRigs[root] = nil
+					end
+					if model.Parent then
+						model:Destroy()
+					end
+					return
+				end
+				local pos = root.Position
+				local fade = if elapsed > seconds - 0.35 then (elapsed - (seconds - 0.35)) / 0.35 else 0
+				for i, orb in ipairs(orbiters) do
+					local angle = elapsed * 5.2 + (i - 1) * (math.pi * 2 / 3)
+					local yBob = math.sin(elapsed * 6.5 + i * 2) * 0.42
+					local pt = Vector3.new(
+						pos.X + math.cos(angle) * orbitRadius,
+						pos.Y + yBob,
+						pos.Z + math.sin(angle) * orbitRadius
+					)
+					local tangent = Vector3.new(-math.sin(angle), 0, math.cos(angle))
+					local cf = CFrame.lookAt(pt, pt + tangent) * CFrame.Angles(0, 0, math.rad(18))
+					orb.blade.CFrame = cf
+					orb.core.CFrame = cf
+					orb.blade.Transparency = math.clamp(0.12 + 0.88 * fade, 0, 1)
+					orb.core.Transparency = math.clamp(0.04 + 0.96 * fade, 0, 1)
+					if fade > 0.5 then
+						orb.trail.Enabled = false
+					end
+				end
+			end)
+			entry = { model = model, conn = conn }
+			activeProtectRigs[root] = entry
 		end
 	end
 end
 
--- Repulsión (stun + push): twin violet-white shock rings + expanding translucent dome.
-function AbilityVfx.shockwave(position: Vector3, radius: number)
-	floorRing(position, radius, SHOCK_RING_COLOR, SHOCK_RING_SECONDS)
-	task.delay(SHOCK_RING_SECOND_DELAY, function()
-		floorRing(position, radius * SHOCK_RING_SECOND_REACH, SHOCK_RING_SECOND, SHOCK_RING_SECOND_SECONDS)
-	end)
-	-- The push itself: a flat ring of motes blown outward along the floor.
+function AbilityVfx.orbitSlice(position: Vector3)
 	Vfx.burst({
-		position = Vector3.new(position.X, SHOCK_BURST_Y, position.Z),
-		color = SHOCK_BURST_COLOR,
-		fadeTo = SHOCK_BURST_FADE,
-		count = SHOCK_BURST_COUNT,
-		speed = NumberRange.new(radius * SHOCK_BURST_SPEED_MIN_SCALE, radius * SHOCK_BURST_SPEED_MAX_SCALE),
-		lifetime = SHOCK_BURST_LIFETIME,
-		size = SHOCK_BURST_SIZE,
-		spread = SHOCK_BURST_SPREAD,
-		drag = SHOCK_BURST_DRAG,
+		position = position + Vector3.new(0, 0.8, 0),
+		color = Color3.fromRGB(255, 244, 214),
+		fadeTo = Color3.fromRGB(142, 212, 252),
+		count = 10,
+		speed = NumberRange.new(12, 24),
+		lifetime = NumberRange.new(0.16, 0.3),
+		size = 0.42,
+		drag = 5,
 	})
 	Vfx.flash({
 		position = position,
-		color = SHOCK_FLASH_COLOR,
-		range = radius * SHOCK_FLASH_RANGE_SCALE,
-		brightness = SHOCK_FLASH_BRIGHTNESS,
-		duration = SHOCK_FLASH_SECONDS,
+		color = Color3.fromRGB(218, 178, 88),
+		range = 10,
+		brightness = 2.6,
+		duration = 0.14,
 	})
-	Vfx.spawnTweenedPart({
-		size = Vector3.one * SHOCK_DOME_SIZE,
-		cframe = CFrame.new(position.X, SHOCK_DOME_Y, position.Z),
-		color = SHOCK_DOME_COLOR,
-		shape = Enum.PartType.Ball,
-		material = Enum.Material.ForceField,
-		transparency = SHOCK_DOME_TRANSPARENCY,
-		duration = SHOCK_DOME_SECONDS,
-		goal = { Size = Vector3.one * (radius * 2), Transparency = 1 },
+end
+
+-- Descarga (`shockwave`): sky thunderbolt + pillar + double shockwave + multi-hop chain lightning.
+function AbilityVfx.shockwave(position: Vector3, radius: number, chainPositions: { any }?)
+	local ground = Vector3.new(position.X, 0.28, position.Z)
+	local casterChest = position + Vector3.new(0, 1.2, 0)
+
+	Vfx.lightning({
+		from = position + Vector3.new(0, 32, 0),
+		to = casterChest,
+		color = Color3.fromRGB(165, 95, 255),
+		coreColor = Color3.fromRGB(235, 248, 255),
+		duration = 0.34,
+		segments = 9,
+		jitter = 2.2,
+		thickness = 0.55,
+		branches = 4,
 	})
+	Vfx.pillar({
+		position = ground,
+		radius = 2.4,
+		height = 24,
+		color = Color3.fromRGB(155, 90, 255),
+		coreColor = Color3.fromRGB(235, 248, 255),
+		duration = 0.32,
+		rings = 2,
+	})
+
+	Vfx.ring({
+		position = ground,
+		from = 1.6,
+		to = radius,
+		color = Color3.fromRGB(175, 110, 255),
+		duration = 0.34,
+		width = 0.85,
+	})
+	task.delay(0.07, function()
+		Vfx.ring({
+			position = ground + Vector3.new(0, 0.12, 0),
+			from = 1.2,
+			to = radius * 0.8,
+			color = Color3.fromRGB(95, 235, 255),
+			duration = 0.26,
+			width = 0.5,
+			halo = false,
+		})
+	end)
+	Vfx.burst({
+		position = casterChest,
+		color = Color3.fromRGB(240, 248, 255),
+		fadeTo = Color3.fromRGB(145, 75, 255),
+		count = 32,
+		speed = NumberRange.new(radius * 2.0, radius * 3.2),
+		lifetime = NumberRange.new(0.24, 0.42),
+		size = 0.55,
+		spread = 90,
+		drag = 5,
+	})
+	Vfx.flash({
+		position = casterChest,
+		color = Color3.fromRGB(165, 115, 255),
+		range = radius * 2.2,
+		brightness = 5.2,
+		duration = 0.36,
+	})
+
+	if type(chainPositions) == "table" and #chainPositions > 0 then
+		local prevPos = casterChest
+		for hopIdx, targetPos in ipairs(chainPositions) do
+			if typeof(targetPos) == "Vector3" then
+				local fromP = prevPos
+				local toP = targetPos + Vector3.new(0, 1.4, 0)
+				task.delay((hopIdx - 1) * 0.035, function()
+					Vfx.lightning({
+						from = fromP,
+						to = toP,
+						color = if hopIdx % 2 == 1 then Color3.fromRGB(175, 95, 255) else Color3.fromRGB(75, 235, 255),
+						coreColor = Color3.fromRGB(245, 252, 255),
+						duration = 0.34,
+						segments = 6,
+						jitter = 1.65,
+						thickness = 0.38,
+						branches = 2,
+					})
+					Vfx.burst({
+						position = toP,
+						color = Color3.fromRGB(240, 252, 255),
+						fadeTo = Color3.fromRGB(155, 85, 255),
+						count = 12,
+						speed = NumberRange.new(10, 22),
+						lifetime = NumberRange.new(0.18, 0.34),
+						size = 0.48,
+						drag = 4,
+					})
+					Vfx.ring({
+						position = Vector3.new(targetPos.X, 0.28, targetPos.Z),
+						from = 0.8,
+						to = 4.6,
+						color = Color3.fromRGB(110, 235, 255),
+						duration = 0.22,
+						width = 0.42,
+						halo = false,
+					})
+				end)
+				prevPos = toP
+			end
+		end
+	end
 end
 
 return AbilityVfx

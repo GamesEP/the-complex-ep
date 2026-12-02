@@ -271,7 +271,7 @@ function Waves.selfTest()
 	-- Every tracked arena layout produces valid safe spawns round the ring.
 	for layoutName, obstacles in pairs(Config.ARENA_LAYOUTS) do
 		for i = 1, 8 do
-			local pt = Waves.spawnPoint(i, 8, room, 13, 0)
+			local pt = Waves.spawnPoint(i, 8, Config.ROOM_SIZE, 13, 0)
 			local safe = Arena.avoidObstacles(pt, 3.5, obstacles)
 			assert(not Arena.hitsObstacle(safe, 3.0, obstacles), `{layoutName} spawn {i} clears obstacles`)
 		end

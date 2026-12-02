@@ -19,6 +19,7 @@ local UpgradePool = require(Shared.features.upgrades.UpgradePool)
 local UpgradeService = {}
 
 local builds: { [Player]: UpgradePool.PlayerBuild } = {}
+local receivedStarter: { [Player]: boolean } = {}
 local onUpgradesChanged: ((Player, number) -> ())? = nil
 
 local function serializeOffer(offer: UpgradePool.Offer?): { [string]: any }?
@@ -87,6 +88,7 @@ end
 function UpgradeService.resetPlayer(player: Player)
 	local build = UpgradePool.initial()
 	builds[player] = build
+	receivedStarter[player] = nil
 	syncAttributes(player, build)
 	pushOffer(player, build)
 	if onUpgradesChanged then
@@ -95,17 +97,26 @@ function UpgradeService.resetPlayer(player: Player)
 end
 
 function UpgradeService.resetAll()
+	table.clear(receivedStarter)
 	for _, player in ipairs(Players:GetPlayers()) do
 		UpgradeService.resetPlayer(player)
 	end
 end
 
+function UpgradeService.offerStarterFor(player: Player)
+	if receivedStarter[player] then
+		return
+	end
+	local build = ensureBuild(player)
+	receivedStarter[player] = true
+	local offer = UpgradePool.rollStarter(build)
+	UpgradePool.enqueue(build, offer)
+	pushOffer(player, build)
+end
+
 function UpgradeService.offerStarterAll()
 	for _, player in ipairs(Players:GetPlayers()) do
-		local build = ensureBuild(player)
-		local offer = UpgradePool.rollStarter(build)
-		UpgradePool.enqueue(build, offer)
-		pushOffer(player, build)
+		UpgradeService.offerStarterFor(player)
 	end
 end
 
@@ -167,6 +178,7 @@ end
 
 function UpgradeService.forget(player: Player)
 	builds[player] = nil
+	receivedStarter[player] = nil
 end
 
 --=============================================================================

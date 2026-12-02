@@ -347,6 +347,30 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 			if def then
 				stale = UpgradePool.hasPassive(build, def.attribute)
 			end
+		elseif card.kind == "newAbility" and card.abilityId then
+			local ownedSlot = UpgradePool.slotOf(build, card.abilityId)
+			if ownedSlot then
+				local curLevel = build.levels[card.abilityId] or 1
+				if curLevel < Config.ABILITY_MAX_LEVEL then
+					local upgraded = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1)
+					if not usedIds[upgraded.id] then
+						usedIds[upgraded.id] = true
+						head.cards[i] = upgraded
+					else
+						stale = true
+					end
+				else
+					stale = true
+				end
+			elseif #build.slots >= Config.ABILITY_SLOTS then
+				local replaced = makeAbilityCard(card.abilityId, "replaceAbility", 1)
+				if not usedIds[replaced.id] then
+					usedIds[replaced.id] = true
+					head.cards[i] = replaced
+				else
+					stale = true
+				end
+			end
 		elseif card.kind == "upgradeAbility" and card.abilityId then
 			local ownedSlot = UpgradePool.slotOf(build, card.abilityId)
 			local curLevel = build.levels[card.abilityId] or 0
@@ -601,6 +625,15 @@ function UpgradePool.applyStatDirect(build: PlayerBuild, statId: string, count: 
 			build.speedBonus += def.amount
 		elseif def.stat == "cooldown" then
 			build.cooldownMult = math.max(build.cooldownMult * (1 - def.amount), Config.MIN_COOLDOWN_MULTIPLIER)
+		elseif def.stat == "crit" then
+			build.critChance = math.min(build.critChance + def.amount, Config.MAX_CRIT_CHANCE or 0.75)
+		elseif def.stat == "lifeOnKill" then
+			build.lifeOnKill += def.amount
+		elseif def.stat == "heavyHaste" then
+			build.heavyChargeMult =
+				math.max(build.heavyChargeMult * (1 - def.amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
+		elseif def.stat == "parryBonus" then
+			build.parryBonus += def.amount
 		end
 	end
 	return true, healDelta
@@ -616,6 +649,12 @@ function UpgradePool.setPassiveDirect(build: PlayerBuild, passiveId: string, ena
 		return true
 	elseif def.attribute == Attr.Player.HasDoubleDash then
 		build.hasDoubleDash = enabled == true
+		return true
+	elseif def.attribute == Attr.Player.HasDashBoost then
+		build.hasDashBoost = enabled == true
+		return true
+	elseif def.attribute == Attr.Player.HasSwiftDash then
+		build.hasSwiftDash = enabled == true
 		return true
 	end
 	return false

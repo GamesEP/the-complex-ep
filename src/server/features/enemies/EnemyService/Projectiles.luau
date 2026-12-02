@@ -45,6 +45,12 @@ local MUZZLE_AIM_MIN_DIST = 2
 local MUZZLE_AIM_MIN_DOT = 0.8
 local POINT_BLANK_STEP_FACTOR = 0.5
 local FIRE_MAX_AIM_ERROR_RAD = math.rad(Config.ENEMY_FIRE_MAX_AIM_ERROR_DEG)
+local PROJECTILE_MODEL_BY_STYLE: { [string]: string } = {
+	bolt = "ProjectileCrossbowBolt",
+	shard = "ProjectileArcaneShard",
+	buckshot = "ProjectileBlunderbussDart",
+	emberSlug = "ProjectileOrganSlug",
+}
 
 local ctx: Types.Context = nil :: any
 local enemies: { Enemy } = nil :: any
@@ -57,6 +63,32 @@ function Projectiles.init(context: Types.Context)
 	projectiles = context.projectiles
 	grid = context.grid
 end
+
+local function cloneProjectileModel(modelName: string): (Model?, BasePart?)
+	local models = ReplicatedStorage:FindFirstChild("Models")
+	local template = models and models:FindFirstChild(modelName)
+	if not template or not template:IsA("Model") then
+		return nil, nil
+	end
+	local clone = template:Clone()
+	local pivot = clone.PrimaryPart or clone:FindFirstChild("Pivot")
+	if not pivot or not pivot:IsA("BasePart") then
+		clone:Destroy()
+		return nil, nil
+	end
+	clone.PrimaryPart = pivot
+	clone.WorldPivot = pivot.CFrame
+	for _, desc in ipairs(clone:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			desc.Anchored = true
+			desc.CanCollide = false
+			desc.CanQuery = false
+			desc.CanTouch = false
+		end
+	end
+	return clone, pivot
+end
+Projectiles.cloneProjectileModel = cloneProjectileModel
 
 -- Skinned Cazadores fire from the barrel, after the turn in `Projectiles.fire` so the muzzle faces
 -- the target; part-built rigs keep the old lane spawn. Returns `(spawnPos, aimDir, sink, muzzle)`.
@@ -109,7 +141,9 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 	local pelletCount = math.max(params.pelletCount or 1, 1)
 	local pelletSpreadDeg = params.pelletSpreadDeg or 0
 	local spreadDeg = params.burstSpreadDeg or 0
-	local isTracer = params.projectileStyle == "tracer"
+	local projectileStyle = params.projectileStyle
+	local modelName = if type(projectileStyle) == "string" then PROJECTILE_MODEL_BY_STYLE[projectileStyle] else nil
+	local isTracer = projectileStyle == "tracer" or modelName ~= nil
 	local isShotgun = enemy.weapon == "shotgun"
 	local speed = (atk and atk.projectileSpeed) or 45
 	local damage = (atk and atk.damage) or 8
@@ -135,34 +169,50 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 		-- Horizontal speed stays `speed`; the sink only adds the drop.
 		local velocity = (dir + sink) * speed
 
-		local part = Instance.new("Part")
-		part.Name = if isTracer then (if isShotgun then "ShotgunTracer" else "Tracer") else "Shot"
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Material = Enum.Material.Neon
-		if isTracer then
-			part.Shape = Enum.PartType.Block
-			part.Color = if isShotgun then Color3.fromRGB(115, 235, 255) else Color3.fromRGB(255, 205, 65)
-			part.Size = if isShotgun then Vector3.new(0.42, 0.42, 4.4) else Vector3.new(0.36, 0.36, 3.8)
-			part.CFrame = CFrame.lookAt(spawnPos, spawnPos + velocity)
-			Common.attachSphereMesh(part)
-		else
-			part.Shape = Enum.PartType.Ball
-			part.Color = enemy.spec.color
-			part.Size = Vector3.one * 1.5
-			part.Position = spawnPos
+		local projModel: Model? = nil
+		local part: BasePart
+		if modelName then
+			local cloned, pivot = cloneProjectileModel(modelName)
+			if cloned and pivot then
+				cloned:PivotTo(CFrame.lookAt(spawnPos, spawnPos + velocity))
+				cloned.Parent = folder
+				projModel = cloned
+				part = pivot
+			end
 		end
-		part.Parent = folder
+		if not projModel then
+			local fallback = Instance.new("Part")
+			fallback.Name = if isTracer then (if isShotgun then "ShotgunTracer" else "Tracer") else "Shot"
+			fallback.Anchored = true
+			fallback.CanCollide = false
+			fallback.CanQuery = false
+			fallback.CanTouch = false
+			fallback.Material = Enum.Material.Neon
+			if isTracer then
+				fallback.Shape = Enum.PartType.Block
+				fallback.Color = if isShotgun then Color3.fromRGB(115, 235, 255) else Color3.fromRGB(255, 205, 65)
+				fallback.Size = if isShotgun then Vector3.new(0.42, 0.42, 4.4) else Vector3.new(0.36, 0.36, 3.8)
+				fallback.CFrame = CFrame.lookAt(spawnPos, spawnPos + velocity)
+				Common.attachSphereMesh(fallback)
+			else
+				fallback.Shape = Enum.PartType.Ball
+				fallback.Color = enemy.spec.color
+				fallback.Size = Vector3.one * 1.5
+				fallback.Position = spawnPos
+			end
+			fallback.Parent = folder
+			part = fallback
+		end
 		local shot: Projectile = {
 			part = part,
+			model = projModel,
 			position = spawnPos,
 			velocity = velocity,
 			expiresAt = Common.now() + projectileLife,
 			damage = damage,
 			reflected = false,
 			isTracer = isTracer,
+			spinAngle = if projectileStyle == "shard" then 0 else nil,
 			canParry = canParry,
 			shooter = enemy,
 			laneY = laneY,
@@ -212,7 +262,14 @@ local function applyProjectileParry(shot: Projectile, position: Vector3, t: numb
 	shot.expiresAt = t + Config.PARRY_PROJECTILE_LIFE
 	if shot.model then
 		for _, desc in ipairs(shot.model:GetDescendants()) do
-			if desc:IsA("BasePart") and desc.Material == Enum.Material.Neon then
+			if
+				desc:IsA("BasePart")
+				and (desc.Material == Enum.Material.Neon or desc.Material == Enum.Material.ForceField)
+			then
+				desc.Color = PARRIED_SHOT_COLOR
+			elseif desc:IsA("Trail") then
+				desc.Color = ColorSequence.new(PARRIED_SHOT_COLOR)
+			elseif desc:IsA("PointLight") then
 				desc.Color = PARRIED_SHOT_COLOR
 			end
 		end
@@ -239,10 +296,13 @@ local function finishProjectile(shot: Projectile, prevPos: Vector3, axeMissed: b
 			local droppedPos = Vector3.new(landPos.X, 0, landPos.Z)
 			thrower.droppedAxePos = droppedPos
 			thrower.droppedAxePart = Axe.createDroppedAxe(droppedPos)
+			thrower.axeRetrieveStartedAt = t
 			thrower.model:SetAttribute(Attr.Enemy.AxeThrown, true)
-			thrower.state = Brain.enterAxeRetrieve(thrower.state)
-			Common.setTelegraph(thrower, false)
-			Common.syncPhase(thrower, t)
+			if t >= thrower.stunUntil then
+				thrower.state = Brain.enterAxeRetrieve(thrower.state)
+				Common.setTelegraph(thrower, false)
+				Common.syncPhase(thrower, t)
+			end
 			Remotes.CombatSfx:FireAllClients("playerBlock", landPos)
 		else
 			-- Axe struck a player (or finished a parry bounce): returns cleanly to hand.
@@ -272,6 +332,16 @@ local function updateProjectileVisual(shot: Projectile, position: Vector3, dt: n
 		else
 			shot.part.CFrame = spinCf
 		end
+	elseif shot.model then
+		local cf = if shot.velocity.Magnitude > 1e-3
+			then CFrame.lookAt(position, position + shot.velocity)
+			else CFrame.new(position)
+		if shot.spinAngle ~= nil then
+			local nextSpin = shot.spinAngle + dt * 10
+			shot.spinAngle = nextSpin
+			cf *= CFrame.Angles(0, 0, nextSpin)
+		end
+		shot.model:PivotTo(cf)
 	elseif shot.isTracer and shot.velocity.Magnitude > 1e-3 then
 		shot.part.CFrame = CFrame.lookAt(position, position + shot.velocity)
 	else
@@ -318,6 +388,42 @@ local function hitPlayerProjectile(
 			if outcome == "parry" then
 				return false, applyProjectileParry(shot, position, t)
 			elseif landed then
+				if shot.isChainHook then
+					local stunDur = (shot.chainStun or 0.65) * (if outcome == "block" then 0.45 else 1)
+					local stunPlayer = ctx.stunPlayer
+					if stunPlayer and stunDur > 0 then
+						stunPlayer(target.player, stunDur)
+					end
+					-- Drag the hooked player toward the Jailer (or arena center if the Jailer fell)
+					-- using the wall-safe Knockback velocity path so players never clip out of bounds.
+					local anchorPos = if shot.shooter
+							and not shot.shooter.dead
+							and shot.shooter.body.Parent
+						then shot.shooter.body.Position
+						else Vector3.zero
+					local toAnchor =
+						Vector3.new(anchorPos.X - target.root.Position.X, 0, anchorPos.Z - target.root.Position.Z)
+					local dist = toAnchor.Magnitude
+					if dist > 4.5 then
+						local pullShare = if outcome == "block" then 0.4 else (shot.chainPullFraction or 0.72)
+						local pullDist = math.min((dist - 4.0) * pullShare, 24)
+						local pullSeconds = 0.34
+						Remotes.Knockback:FireClient(
+							target.player,
+							toAnchor.Unit,
+							pullDist / pullSeconds,
+							0,
+							pullSeconds
+						)
+					end
+					Remotes.EnemyAnim:FireAllClients(
+						"jailerChain",
+						if shot.shooter and shot.shooter.model.Parent then shot.shooter.model else nil,
+						anchorPos,
+						target.root.Position
+					)
+					Remotes.CombatSfx:FireAllClients("enemyGrabberGrab", target.root.Position)
+				end
 				return true, position
 			end
 		end
@@ -372,11 +478,17 @@ function Projectiles.step(list: { TargetEntry }, dt: number, t: number)
 			done, position = sweepPointBlank(shot, pointBlank, position, list, t)
 		end
 
-		if not done and shot.isAxe and not shot.reflected and shot.originPos and shot.maxDistance then
+		if
+			not done
+			and (shot.isAxe or shot.isChainHook)
+			and not shot.reflected
+			and shot.originPos
+			and shot.maxDistance
+		then
 			local traveled = Vector3.new(position.X - shot.originPos.X, 0, position.Z - shot.originPos.Z).Magnitude
 			if traveled >= shot.maxDistance then
 				done = true
-				axeMissed = true
+				axeMissed = shot.isAxe == true
 			end
 		end
 		if not done then

@@ -91,9 +91,9 @@ local function VitalsPanel(props: any)
 					BackgroundTransparency = 1,
 					Font = ui.MONO_FONT,
 					TextSize = 11,
-					TextColor3 = ui.MUTED,
+					TextColor3 = ui.HAZARD,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = "UNIT 01",
+					Text = "CABALLERO",
 				}),
 				Value = React.createElement("TextLabel", {
 					AnchorPoint = Vector2.new(1, 0),
@@ -125,7 +125,10 @@ local function VitalsPanel(props: any)
 				BackgroundTransparency = 1,
 			}, squadStripChildren)
 			else nil,
-		PassivesRow = if props.hasDoubleJump or props.hasDoubleDash
+		PassivesRow = if props.hasDoubleJump
+				or props.hasDoubleDash
+				or props.hasDashBoost
+				or props.hasSwiftDash
 			then React.createElement("Frame", {
 				Name = "PassivesRow",
 				LayoutOrder = 3,
@@ -142,6 +145,12 @@ local function VitalsPanel(props: any)
 					else nil,
 				DoubleDashBadge = if props.hasDoubleDash
 					then React.createElement(PassiveBadge, { order = 2, color = ui.BUFF_SPEED, text = "2× DASH" })
+					else nil,
+				DashBoostBadge = if props.hasDashBoost
+					then React.createElement(PassiveBadge, { order = 3, color = ui.HAZARD, text = "IMPULSO" })
+					else nil,
+				SwiftDashBadge = if props.hasSwiftDash
+					then React.createElement(PassiveBadge, { order = 4, color = ui.VITAL, text = "VELOZ" })
 					else nil,
 			})
 			else nil,

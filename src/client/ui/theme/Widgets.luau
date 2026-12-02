@@ -375,11 +375,17 @@ end
 -- camera; renders as a Frame when read-only so desktop telemetry never steals mouse clicks.
 function ui.Actuator(props)
 	local releaseConnRef = React.useRef(nil :: RBXScriptConnection?)
+	local onReleaseRef = React.useRef(props.onRelease)
+	onReleaseRef.current = props.onRelease
 	React.useEffect(function()
 		return function()
 			if releaseConnRef.current then
 				releaseConnRef.current:Disconnect()
 				releaseConnRef.current = nil
+				local releaseFn = onReleaseRef.current
+				if releaseFn then
+					releaseFn()
+				end
 			end
 		end
 	end, {})

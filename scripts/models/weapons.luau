@@ -77,7 +77,7 @@ local function buildTestSword(): any
 			name = "BladeCore",
 			size = size(0.16, 0.18, 3.2),
 			cframe = at(-2.45),
-			color = Color3.fromRGB(115, 210, 255),
+			color = Color3.fromRGB(228, 178, 86),
 			material = Enum.Material.Neon,
 			anchored = false,
 		}),

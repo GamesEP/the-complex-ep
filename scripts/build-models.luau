@@ -25,6 +25,8 @@ local GENERATORS = {
 	"scripts/generate-models.luau",
 	"scripts/generate-arena.luau",
 	"scripts/generate-hub.luau",
+	"scripts/generate-projectiles.luau",
+	"scripts/generate-vfx-prefabs.luau",
 }
 
 -- Gothic skinned enemy rigs authored in Blender (`blender/animations/build_gothic_*.py`) and
@@ -43,6 +45,11 @@ local BLENDER_OWNED: { [string]: boolean } = {
 	["EnemyGrabber.rbxmx"] = true,
 	["EnemyArea.rbxmx"] = true,
 	["EnemyContact.rbxmx"] = true,
+	["EnemyPreacher.rbxmx"] = true,
+	["EnemyGargoyle.rbxmx"] = true,
+	["EnemyJailer.rbxmx"] = true,
+	["EnemyInquisitor.rbxmx"] = true,
+	["EnemyHound.rbxmx"] = true,
 }
 
 local function fail(message: string): never

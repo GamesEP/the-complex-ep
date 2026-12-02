@@ -1,7 +1,8 @@
 --!strict
 --[[
 	One-shot enemy effects: each is spawned by a server `EnemyAnim` event (or by a telegraph),
-	plays out on its own tweens and `Debris` lifetime, and is never touched again. Ballistic
+	using pooled textured prefabs (`GroundAoE`, `BeamVfx`, `ImpactVfx`) layered with `Vfx`
+	primitives (`pillar`, `lightning`, `tether`, `debris`, `ring`, `burst`, `flash`). Ballistic
 	sparks and droplets are advanced per frame by `stepBallistics`.
 
 	Every part goes in the corpse folder, outside `World.Enemies`, so target-locking never latches
@@ -9,12 +10,21 @@
 ]]
 
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GothicRig = require(Shared.features.enemies.GothicRig)
+
 local Client = script:FindFirstAncestor("Client")
+local BeamVfx = require(Client.core.BeamVfx)
+local GroundAoE = require(Client.core.GroundAoE)
+local ImpactVfx = require(Client.core.ImpactVfx)
 local Vfx = require(Client.core.Vfx)
 
 local Types = require(script.Parent.Types)
+
+type Rig = Types.Rig
 
 local EnemyVfx = {}
 
@@ -23,250 +33,35 @@ local QUART = Enum.EasingStyle.Quart
 local OUT = Enum.EasingDirection.Out
 local IN = Enum.EasingDirection.In
 
--- Roblox Cylinders extend along local +X; rotating +90 deg around Y aligns +X with forward (-Z).
-local BEAM_CYL_ROT = CFrame.Angles(0, math.rad(90), 0)
-
--- The one-shot spawners below run once per server event, not per frame, so their tunables are
--- grouped per effect rather than hoisted into individual locals.
-
--- Artillero / Gon toxic splash: an expanding rim plus acid droplets.
-local SPLASH = table.freeze({
-	Y = 0.35,
-	RIM_COLOR = Color3.fromRGB(165, 255, 65),
-	RIM_START_RADIUS = 1.5,
-	RIM_REACH = 1.02, -- of the splash radius
-	RIM_DURATION = 0.34,
-	RIM_WIDTH = 0.85,
-	DROPLET_COUNT = 10,
-	DROPLET_COLOR_PALE = Color3.fromRGB(195, 255, 85),
-	DROPLET_COLOR = Color3.fromRGB(110, 245, 48),
-	DROPLET_REACH = 1.45, -- horizontal speed, per stud of splash radius
-	DROPLET_UP_MIN = 13,
-	DROPLET_UP_SPREAD = 10,
-	DROPLET_SIZE_MIN = 0.55,
-	DROPLET_SIZE_SPREAD = 0.55,
-	DROPLET_GRAVITY = 42,
-	DROPLET_LIFE_MIN = 0.45,
-	DROPLET_LIFE_SPREAD = 0.25,
-})
-
--- Detonante (`exploder`) blast, one group per layer in spawn order.
-local EXPLOSION = table.freeze({
-	CENTER_MIN_Y = 1.4,
-	FLOOR_Y = 0.32,
-	HOT_COLOR = Color3.fromRGB(255, 118, 36),
-
-	CORE_COLOR = Color3.fromRGB(255, 250, 215),
-	CORE_SIZE = 2.2,
-	CORE_GROWTH = 1.15, -- final diameter, per stud of blast radius
-	CORE_TWEEN = TweenInfo.new(0.16, QUAD, OUT),
-	CORE_LIFETIME = 0.3,
-	LIGHT_COLOR = Color3.fromRGB(255, 168, 62),
-	LIGHT_RANGE_SCALE = 2.6,
-	LIGHT_MIN_RANGE = 36,
-	LIGHT_BRIGHTNESS = 5.5,
-	LIGHT_DURATION = 0.26,
-
-	FIREBALL_COUNT = 4,
-	FIREBALL_ALT_COLOR = Color3.fromRGB(255, 175, 45),
-	FIREBALL_END_COLOR = Color3.fromRGB(165, 42, 16),
-	FIREBALL_START_SIZE = 0.26, -- of the blast radius
-	FIREBALL_SIZE_MIN = 0.68,
-	FIREBALL_SIZE_SPREAD = 0.32,
-	FIREBALL_DUR_MIN = 0.32,
-	FIREBALL_DUR_SPREAD = 0.16,
-	FIREBALL_LINGER = 0.06,
-
-	SMOKE_COUNT = 7,
-	SMOKE_COLOR_EMBER = Color3.fromRGB(95, 52, 34),
-	SMOKE_COLOR = Color3.fromRGB(48, 44, 48),
-	SMOKE_END_COLOR = Color3.fromRGB(26, 26, 30),
-	SMOKE_START_SIZE = 0.22, -- of the blast radius
-	SMOKE_SIZE_MIN = 0.55,
-	SMOKE_SIZE_SPREAD = 0.35,
-	SMOKE_DUR_MIN = 0.52,
-	SMOKE_DUR_SPREAD = 0.32,
-	SMOKE_LINGER = 0.08,
-
-	RIM_START_RADIUS = 1.4,
-	RIM_COLOR = Color3.fromRGB(255, 130, 45),
-	RIM_DURATION = 0.38,
-	RIM_WIDTH = 1.1,
-	INNER_RIM_START_RADIUS = 1,
-	INNER_RIM_REACH = 0.7,
-	INNER_RIM_COLOR = Color3.fromRGB(255, 225, 150),
-	INNER_RIM_DURATION = 0.28,
-	INNER_RIM_WIDTH = 0.7,
-
-	SHRAPNEL_COUNT = 12,
-	SHRAPNEL_COLOR_HOT = Color3.fromRGB(255, 240, 140),
-	SHRAPNEL_COLOR = Color3.fromRGB(255, 115, 35),
-	SHRAPNEL_SIZE = Vector3.new(0.28, 0.28, 1.55),
-	SHRAPNEL_MIN_REACH = 10, -- blast radius floor for shrapnel speed
-	SHRAPNEL_UP_MIN = 16,
-	SHRAPNEL_UP_SPREAD = 20,
-	SHRAPNEL_GRAVITY = 56,
-	SHRAPNEL_LIFE_MIN = 0.42,
-	SHRAPNEL_LIFE_SPREAD = 0.3,
-
-	EMBER_COLOR = Color3.fromRGB(255, 240, 140),
-	EMBER_FADE = Color3.fromRGB(255, 110, 32),
-	EMBER_SIZE = 0.7,
-	EMBER_LIFETIME = NumberRange.new(0.45, 0.9),
-	EMBER_SPEED = NumberRange.new(10, 26),
-	EMBER_SPREAD = 85,
-	EMBER_GRAVITY = 18,
-	EMBER_LIGHT_EMISSION = 0.85,
-	EMBER_BURST = 22,
-})
-
--- Paso Fantasma finisher: a crescent of arc segments plus radiating sparks.
-local PHANTOM_SLASH = table.freeze({
-	CENTER_MIN_Y = 2.2,
-	SEGS = 8,
-	ARC = math.rad(152),
-	START_RADIUS = 4.6,
-	END_RADIUS = 6.4,
-	TILT = 1.35, -- vertical rise across the arc
-	END_TILT_SCALE = 1.25,
-	CORE_FROM = 0.35, -- the arc's middle band is drawn white-hot
-	CORE_TO = 0.72,
-	CORE_COLOR = Color3.fromRGB(230, 254, 255),
-	EDGE_COLOR = Color3.fromRGB(70, 238, 255),
-	END_COLOR = Color3.fromRGB(165, 72, 255),
-	START_WIDTH = 1.55,
-	START_HEIGHT = 0.24,
-	END_WIDTH = 0.35,
-	END_HEIGHT = 0.1,
-	CHORD_OVERLAP = 1.38,
-	MIN_LENGTH = 0.55,
-	ROLL = CFrame.Angles(0, 0, math.rad(-14)),
-	TWEEN = TweenInfo.new(0.28, QUART, OUT),
-	LIFETIME = 0.34,
-
-	SPARK_COUNT = 6,
-	SPARK_ARC_SHARE = 0.45,
-	SPARK_COLOR_HOT = Color3.fromRGB(255, 245, 160),
-	SPARK_COLOR = Color3.fromRGB(75, 245, 255),
-	SPARK_SIZE = Vector3.new(0.18, 0.18, 1.35),
-	SPARK_RADIUS = 3.8,
-	SPARK_SPEED_MIN = 22,
-	SPARK_SPEED_SPREAD = 14,
-	SPARK_UP_MIN = 7,
-	SPARK_UP_SPREAD = 7,
-	SPARK_GRAVITY = 38,
-	SPARK_LIFE_MIN = 0.28,
-	SPARK_LIFE_SPREAD = 0.14,
-})
-
--- Paso Fantasma afterimage silhouettes.
 local STEP_GHOST = table.freeze({
-	SKIP_TRANSPARENCY = 0.95, -- parts this see-through are already invisible; skip them
+	SKIP_TRANSPARENCY = 0.95,
 	ALPHA = 0.42,
 	DURATION = 0.32,
 	LIFETIME = 0.36,
 })
 
--- Mace seismic slam: two shock rings, a dome, and tumbling debris.
 local SLAM = table.freeze({
 	FLOOR_Y = 0.28,
-	OUTER_START_RADIUS = 1.8,
-	OUTER_DURATION = 0.36,
-	OUTER_COLOR = Color3.fromRGB(255, 145, 45),
-	OUTER_THICKNESS = 0.65,
-	INNER_LIFT = Vector3.new(0, 0.08, 0),
-	INNER_START_RADIUS = 1.2,
-	INNER_REACH = 0.62, -- of the slam radius
-	INNER_DURATION = 0.26,
-	INNER_COLOR = Color3.fromRGB(255, 235, 160),
-	INNER_THICKNESS = 0.46,
-
-	DOME_COLOR = Color3.fromRGB(255, 165, 60),
-	DOME_ALPHA = 0.22,
-	DOME_SIZE = 3.0,
-	DOME_LIFT = Vector3.new(0, 0.6, 0),
-	DOME_GROWTH = 1.45, -- final diameter, per stud of slam radius
-	DOME_TWEEN = TweenInfo.new(0.32, QUAD, OUT),
-	DOME_LIFETIME = 0.36,
-
 	CHUNK_COUNT = 10,
 	CHUNK_EMBER_COLOR = Color3.fromRGB(255, 165, 55),
 	CHUNK_STONE_COLOR = Color3.fromRGB(78, 82, 92),
 	CHUNK_START_MIN = 2.0,
 	CHUNK_START_SPREAD = 1.5,
-	CHUNK_REACH_MIN = 0.55, -- of the slam radius
+	CHUNK_REACH_MIN = 0.55,
 	CHUNK_REACH_SPREAD = 0.42,
 	CHUNK_PEAK_MIN = 2.4,
 	CHUNK_PEAK_SPREAD = 2.2,
-	CHUNK_PEAK_SHARE = 0.6, -- of the travel, where the arc tops out
+	CHUNK_PEAK_SHARE = 0.6,
 	CHUNK_SIZE_MIN = 0.65,
 	CHUNK_SIZE_SPREAD = 0.65,
 	CHUNK_START_Y = 0.4,
 	CHUNK_END_Y = 0.25,
-	-- The fall is scheduled for the moment the rise finishes; keep the delay and the rise equal.
 	CHUNK_RISE_SECONDS = 0.22,
 	CHUNK_RISE_TWEEN = TweenInfo.new(0.22, QUAD, OUT),
 	CHUNK_FALL_TWEEN = TweenInfo.new(0.28, QUAD, IN),
 	CHUNK_LIFETIME = 0.54,
 })
 
--- Rail-beam discharge: core, halo, twin muzzle rings and a muzzle flash.
-local BEAM_BLAST = table.freeze({
-	CORE_COLOR = Color3.fromRGB(235, 252, 255),
-	CORE_SIZE = 1.85,
-	CORE_END_SIZE = 0.12,
-	CORE_TWEEN = TweenInfo.new(0.42, QUAD, OUT),
-	CORE_LIFETIME = 0.46,
-
-	HALO_COLOR = Color3.fromRGB(55, 215, 255),
-	HALO_ALPHA = 0.16,
-	HALO_SIZE = 4.0,
-	HALO_END_SIZE = 6.2,
-	HALO_TWEEN = TweenInfo.new(0.44, QUAD, OUT),
-	HALO_LIFETIME = 0.48,
-
-	RING_COUNT = 2,
-	RING_SEGS = 10,
-	RING_OFFSET = 2.5, -- first ring's distance down the barrel, plus RING_SPACING per ring
-	RING_SPACING = 3.5,
-	RING_TRAVEL = 6,
-	RING_TRAVEL_STEP = 4,
-	RING_START_RADIUS = 1.1,
-	RING_END_RADIUS = 3.2,
-	RING_END_RADIUS_STEP = 0.9,
-	RING_COLOR_FIRST = Color3.fromRGB(200, 250, 255),
-	RING_COLOR = Color3.fromRGB(70, 225, 255),
-	RING_ALPHA = 0.18,
-	RING_THICKNESS = 0.28,
-	RING_END_THICKNESS = 0.14,
-	RING_OVERLAP = 1.4,
-	RING_TWEEN = TweenInfo.new(0.32, QUAD, OUT),
-	RING_LIFETIME = 0.36,
-
-	MUZZLE_COLOR = Color3.fromRGB(160, 240, 255),
-	MUZZLE_ALPHA = 0.12,
-	MUZZLE_SIZE = 3.2,
-	MUZZLE_END_SIZE = 7.0,
-	MUZZLE_OFFSET = 2,
-	MUZZLE_TWEEN = TweenInfo.new(0.28, QUAD, OUT),
-	MUZZLE_LIFETIME = 0.32,
-})
-
--- Boss frontal cone smash: a slam shockwave pushed forward into the cone.
-local CONE_SMASH = table.freeze({
-	Y = 0.25,
-	REACH = 0.45, -- impact point, as a share of the cone range
-	RADIUS = 0.62, -- shockwave radius, as a share of the cone range
-})
-
--- Boss nova / Gon shock ring.
-local BOSS_SHOCK_RING = table.freeze({
-	COLOR = Color3.fromRGB(85, 255, 145),
-	START_RADIUS = 2.0,
-	THICKNESS = 0.75,
-})
-
--- Per-frame: ballistic sparks and droplets.
 local BALLISTIC_MIN_DURATION = 0.05
 local BALLISTIC_FLOOR_Y = 0.22
 local BALLISTIC_BOUNCE_XZ = 0.45
@@ -287,282 +82,277 @@ function EnemyVfx.init(context: Types.Context)
 	ballistics = context.ballistics
 end
 
-type ShockRingSpec = {
-	origin: Vector3,
-	startRadius: number,
-	endRadius: number,
-	duration: number,
-	color: Color3,
-	thickness: number?,
-}
+-- Weapon-tailored Cazador muzzle flash at the barrel tip.
+function EnemyVfx.spawnMuzzleFlash(rig: Rig)
+	local look = rig.body.CFrame.LookVector
+	local flatDir = Vector3.new(look.X, 0, look.Z)
+	local dir = if flatDir.Magnitude > 1e-3 then flatDir.Unit else Vector3.new(0, 0, -1)
+	local origin = GothicRig.muzzleWorld(rig.gothic, rig.body.CFrame, false)
+		or (rig.body.Position + dir * 2.6 + Vector3.new(0, 0.6, 0))
+	local weapon = rig.weapon
 
--- A smooth expanding floor ring (`Vfx.ring`).
-local function spawnSmoothShockRing(spec: ShockRingSpec)
-	local startR = math.max(spec.startRadius, 1.0)
+	if weapon == "shotgun" then
+		Vfx.flash({
+			position = origin,
+			color = Color3.fromRGB(255, 165, 65),
+			range = 14,
+			brightness = 3.6,
+			duration = 0.14,
+		})
+		Vfx.burst({
+			position = origin,
+			color = Color3.fromRGB(255, 240, 175),
+			fadeTo = Color3.fromRGB(255, 95, 32),
+			count = 14,
+			speed = NumberRange.new(18, 34),
+			lifetime = NumberRange.new(0.12, 0.24),
+			size = 0.45,
+			spread = 42,
+			drag = 5,
+			direction = dir,
+		})
+		Vfx.burst({
+			position = origin + dir * 0.6,
+			color = Color3.fromRGB(160, 155, 150),
+			fadeTo = Color3.fromRGB(65, 65, 70),
+			count = 5,
+			texture = "smoke",
+			speed = NumberRange.new(6, 12),
+			lifetime = NumberRange.new(0.25, 0.45),
+			size = 1.1,
+			spread = 35,
+			drag = 4,
+			emission = 0,
+			direction = dir,
+		})
+	elseif weapon == "plasma" then
+		Vfx.flash({
+			position = origin,
+			color = Color3.fromRGB(120, 220, 255),
+			range = 16,
+			brightness = 4.0,
+			duration = 0.18,
+		})
+		Vfx.burst({
+			position = origin,
+			color = Color3.fromRGB(220, 250, 255),
+			fadeTo = Color3.fromRGB(140, 95, 255),
+			count = 12,
+			speed = NumberRange.new(14, 26),
+			lifetime = NumberRange.new(0.14, 0.28),
+			size = 0.5,
+			spread = 32,
+			drag = 4,
+			direction = dir,
+		})
+	elseif weapon == "minigun" then
+		Vfx.burst({
+			position = origin,
+			color = Color3.fromRGB(255, 238, 155),
+			fadeTo = Color3.fromRGB(255, 120, 38),
+			count = 6,
+			speed = NumberRange.new(16, 28),
+			lifetime = NumberRange.new(0.08, 0.16),
+			size = 0.34,
+			spread = 22,
+			drag = 5,
+			direction = dir,
+		})
+	else
+		Vfx.flash({
+			position = origin,
+			color = Color3.fromRGB(238, 178, 72),
+			range = 12,
+			brightness = 2.8,
+			duration = 0.12,
+		})
+		Vfx.burst({
+			position = origin,
+			color = Color3.fromRGB(255, 240, 195),
+			fadeTo = Color3.fromRGB(238, 148, 48),
+			count = 9,
+			speed = NumberRange.new(16, 28),
+			lifetime = NumberRange.new(0.12, 0.22),
+			size = 0.38,
+			spread = 24,
+			drag = 5,
+			direction = dir,
+		})
+	end
+end
+
+-- Artillero pressurized mortar launch flare: recoil shock-ring, caustic muzzle flash, steam plume.
+function EnemyVfx.spawnAreaLaunch(origin: Vector3, targetPos: Vector3)
+	local floorOrigin = Vector3.new(origin.X, 0.3, origin.Z)
+	local flat = Vector3.new(targetPos.X - origin.X, 0, targetPos.Z - origin.Z)
+	local launchDir = ((if flat.Magnitude > 1e-3 then flat.Unit * 0.45 else Vector3.zero) + Vector3.new(0, 0.9, 0)).Unit
+
 	Vfx.ring({
-		position = Vector3.new(spec.origin.X, math.max(spec.origin.Y, 0.28), spec.origin.Z),
-		from = startR,
-		to = math.max(spec.endRadius, startR + 1.0),
-		color = spec.color,
-		duration = spec.duration,
-		width = (spec.thickness or 0.58) * 1.3,
+		position = floorOrigin,
+		from = 1.2,
+		to = 5.4,
+		color = Color3.fromRGB(165, 255, 68),
+		duration = 0.28,
+		width = 0.55,
+	})
+	Vfx.flash({
+		position = origin + Vector3.new(0, 0.8, 0),
+		color = Color3.fromRGB(170, 255, 70),
+		range = 20,
+		brightness = 4.2,
+		duration = 0.24,
+	})
+	Vfx.burst({
+		position = origin + Vector3.new(0, 0.6, 0),
+		color = Color3.fromRGB(225, 255, 130),
+		fadeTo = Color3.fromRGB(95, 225, 45),
+		count = 16,
+		speed = NumberRange.new(12, 26),
+		lifetime = NumberRange.new(0.22, 0.42),
+		size = 0.52,
+		spread = 36,
+		drag = 3,
+		gravity = 18,
+		direction = launchDir,
+	})
+	Vfx.burst({
+		position = origin + Vector3.new(0, 0.9, 0),
+		color = Color3.fromRGB(115, 200, 75),
+		fadeTo = Color3.fromRGB(36, 78, 32),
+		count = 8,
+		texture = "smoke",
+		speed = NumberRange.new(6, 14),
+		lifetime = NumberRange.new(0.4, 0.72),
+		size = 1.6,
+		spread = 42,
+		drag = 4,
+		emission = 0.25,
+		direction = launchDir,
 	})
 end
 
 function EnemyVfx.spawnToxicSplash(origin: Vector3, radius: number)
-	local base = Vector3.new(origin.X, SPLASH.Y, origin.Z)
-	-- Expanding toxic splash rim, and a green flash on the floor where the shell landed.
-	Vfx.ring({
+	local base = Vector3.new(origin.X, 0.35, origin.Z)
+	-- Ground shockwave, flipbook burst, flat splatter rings, and light spike are fired by the
+	-- pooled `VfxGroundAoE` prefab on detonation; add the vertical caustic geyser column + droplets.
+	Vfx.pillar({
 		position = base,
-		from = SPLASH.RIM_START_RADIUS,
-		to = radius * SPLASH.RIM_REACH,
-		color = SPLASH.RIM_COLOR,
-		duration = SPLASH.RIM_DURATION,
-		width = SPLASH.RIM_WIDTH,
-	})
-	Vfx.flash({
-		position = base + Vector3.new(0, 1, 0),
-		color = Color3.fromRGB(150, 255, 70),
-		range = radius * 2,
-		brightness = 3,
-		duration = 0.35,
-	})
-	Vfx.burst({
-		position = base + Vector3.new(0, 0.5, 0),
-		color = Color3.fromRGB(210, 255, 120),
-		fadeTo = Color3.fromRGB(70, 160, 30),
-		count = 16,
-		texture = "glow",
-		speed = NumberRange.new(8, 16),
-		lifetime = NumberRange.new(0.3, 0.55),
-		size = 0.9,
-		spread = 70,
-		gravity = 30,
+		radius = math.min(radius * 0.24, 2.8),
+		height = math.min(radius * 1.35, 16),
+		color = Color3.fromRGB(115, 245, 48),
+		coreColor = Color3.fromRGB(235, 255, 155),
+		duration = 0.34,
+		rings = 2,
 	})
 
-	-- 10 flying neon-green acid droplets arcing upward and splashing back into the pool.
 	local t = os.clock()
-	for i = 1, SPLASH.DROPLET_COUNT do
-		local angle = (i / SPLASH.DROPLET_COUNT) * math.pi * 2 + (math.random() - 0.5) * 0.4
-		local spd = (0.65 + math.random() * 0.75) * radius * SPLASH.DROPLET_REACH
-		local up = SPLASH.DROPLET_UP_MIN + math.random() * SPLASH.DROPLET_UP_SPREAD
-		local drop = makeVfxPart(
-			"ToxicDroplet",
-			if i % 2 == 0 then SPLASH.DROPLET_COLOR_PALE else SPLASH.DROPLET_COLOR,
-			Enum.Material.Neon,
-			Enum.PartType.Ball,
-			0.1
-		)
-		local sz = SPLASH.DROPLET_SIZE_MIN + math.random() * SPLASH.DROPLET_SIZE_SPREAD
+	for i = 1, 10 do
+		local angle = (i / 10) * math.pi * 2 + (math.random() - 0.5) * 0.35
+		local spd = (0.65 + math.random() * 0.8) * radius * 1.45
+		local up = 14 + math.random() * 11
+		local dropColor = if i % 3 == 0
+			then Color3.fromRGB(230, 255, 135)
+			elseif i % 2 == 0 then Color3.fromRGB(175, 255, 68)
+			else Color3.fromRGB(95, 240, 42)
+		local drop = makeVfxPart("ToxicDroplet", dropColor, Enum.Material.Neon, Enum.PartType.Ball, 0.08)
+		local sz = 0.48 + math.random() * 0.56
 		drop.Size = Vector3.one * sz
-		drop.Position = base + Vector3.new(0, 0.5, 0)
+		drop.Position = base + Vector3.new(0, 0.6, 0)
 		table.insert(ballistics, {
 			part = drop,
 			velocity = Vector3.new(math.cos(angle) * spd, up, math.sin(angle) * spd),
-			gravity = SPLASH.DROPLET_GRAVITY,
+			gravity = 42,
 			startedAt = t,
-			duration = SPLASH.DROPLET_LIFE_MIN + math.random() * SPLASH.DROPLET_LIFE_SPREAD,
+			duration = 0.45 + math.random() * 0.25,
 			baseSize = Vector3.one * sz,
 			stretch = false,
 		})
 	end
 end
 
--- 1. Blinding white-gold detonation core + brief arena PointLight flash.
-local function spawnExplosionCore(center: Vector3, blastRadius: number)
-	local core = makeVfxPart("ExploderCoreFlash", EXPLOSION.CORE_COLOR, Enum.Material.Neon, Enum.PartType.Ball, 0.0)
-	core.Size = Vector3.one * EXPLOSION.CORE_SIZE
-	core.Position = center
-	TweenService:Create(core, EXPLOSION.CORE_TWEEN, {
-		Size = Vector3.one * (blastRadius * EXPLOSION.CORE_GROWTH),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(core, EXPLOSION.CORE_LIFETIME)
-	Vfx.flash({
-		position = center,
-		color = EXPLOSION.LIGHT_COLOR,
-		range = math.max(blastRadius * EXPLOSION.LIGHT_RANGE_SCALE, EXPLOSION.LIGHT_MIN_RANGE),
-		brightness = EXPLOSION.LIGHT_BRIGHTNESS,
-		duration = EXPLOSION.LIGHT_DURATION,
-	})
-end
+-- Portador de Pólvora (`exploder`): pooled charred ground cracks + shockwave + 4x4 flipbook +
+-- pooled core flash + ballistic shrapnel.
+function EnemyVfx.spawnExplosion(origin: Vector3, blastRadius: number, accentColor: Color3?)
+	local center = Vector3.new(origin.X, math.max(origin.Y, 1.4), origin.Z)
+	local hotColor = accentColor or Color3.fromRGB(255, 118, 36)
+	local t = os.clock()
 
--- 2. Staggered inner fiery fireball puffs expanding rapidly outward.
-local function spawnExplosionFireballs(center: Vector3, blastRadius: number, hotColor: Color3)
-	for i = 1, EXPLOSION.FIREBALL_COUNT do
-		local a = (i / EXPLOSION.FIREBALL_COUNT) * math.pi * 2 + math.random() * 0.8
-		local rOff = blastRadius * (0.18 + math.random() * 0.2)
-		local startPos = center + Vector3.new(math.cos(a) * 1.2, (math.random() - 0.3) * 1.4, math.sin(a) * 1.2)
-		local endPos = center + Vector3.new(math.cos(a) * rOff, 2.2 + math.random() * 2.8, math.sin(a) * rOff)
-		local puff = makeVfxPart(
-			"ExploderFireball",
-			if i % 2 == 0 then EXPLOSION.FIREBALL_ALT_COLOR else hotColor,
-			Enum.Material.Neon,
-			Enum.PartType.Ball,
-			0.12
-		)
-		puff.Size = Vector3.one * (blastRadius * EXPLOSION.FIREBALL_START_SIZE)
-		puff.Position = startPos
-		local targetDiam = blastRadius * (EXPLOSION.FIREBALL_SIZE_MIN + math.random() * EXPLOSION.FIREBALL_SIZE_SPREAD)
-		local dur = EXPLOSION.FIREBALL_DUR_MIN + math.random() * EXPLOSION.FIREBALL_DUR_SPREAD
-		TweenService:Create(puff, TweenInfo.new(dur, QUART, OUT), {
-			Size = Vector3.one * targetDiam,
-			Position = endPos,
-			Color = EXPLOSION.FIREBALL_END_COLOR,
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(puff, dur + EXPLOSION.FIREBALL_LINGER)
-	end
-end
+	GroundAoE.playOneShot("exploderBlast", Vector3.new(origin.X, 0, origin.Z), blastRadius, 0.72, 0.65)
+	ImpactVfx.play("exploderCore", center)
 
--- 3. Billowing dark smoke clouds rolling outward and rising from the blast.
-local function spawnExplosionSmoke(floorBase: Vector3, blastRadius: number)
-	for i = 1, EXPLOSION.SMOKE_COUNT do
-		local a = (i / EXPLOSION.SMOKE_COUNT) * math.pi * 2 + (math.random() - 0.5) * 0.45
-		local rEnd = blastRadius * (0.42 + math.random() * 0.36)
-		local startPos = floorBase + Vector3.new(math.cos(a) * 1.5, 0.8, math.sin(a) * 1.5)
-		local endPos = floorBase + Vector3.new(math.cos(a) * rEnd, 3.8 + math.random() * 4.5, math.sin(a) * rEnd)
-		local smoke = makeVfxPart(
-			"ExploderSmoke",
-			if i % 3 == 0 then EXPLOSION.SMOKE_COLOR_EMBER else EXPLOSION.SMOKE_COLOR,
-			Enum.Material.SmoothPlastic,
-			Enum.PartType.Ball,
-			0.22
-		)
-		smoke.Size = Vector3.one * (blastRadius * EXPLOSION.SMOKE_START_SIZE)
-		smoke.Position = startPos
-		local targetDiam = blastRadius * (EXPLOSION.SMOKE_SIZE_MIN + math.random() * EXPLOSION.SMOKE_SIZE_SPREAD)
-		local dur = EXPLOSION.SMOKE_DUR_MIN + math.random() * EXPLOSION.SMOKE_DUR_SPREAD
-		TweenService:Create(smoke, TweenInfo.new(dur, QUAD, OUT), {
-			Size = Vector3.one * targetDiam,
-			Position = endPos,
-			Color = EXPLOSION.SMOKE_END_COLOR,
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(smoke, dur + EXPLOSION.SMOKE_LINGER)
-	end
-end
-
--- 4. Ground shockwave racing across the floor to blastRadius: a hot outer ring and a
--- white-gold inner one just behind it.
-local function spawnExplosionShockRim(floorBase: Vector3, blastRadius: number)
-	Vfx.ring({
-		position = floorBase,
-		from = EXPLOSION.RIM_START_RADIUS,
-		to = blastRadius,
-		color = EXPLOSION.RIM_COLOR,
-		duration = EXPLOSION.RIM_DURATION,
-		width = EXPLOSION.RIM_WIDTH,
-	})
-	Vfx.ring({
-		position = floorBase + Vector3.new(0, 0.05, 0),
-		from = EXPLOSION.INNER_RIM_START_RADIUS,
-		to = blastRadius * EXPLOSION.INNER_RIM_REACH,
-		color = EXPLOSION.INNER_RIM_COLOR,
-		duration = EXPLOSION.INNER_RIM_DURATION,
-		width = EXPLOSION.INNER_RIM_WIDTH,
-		halo = false,
-	})
-end
-
--- 5. 12 incandescent flying shrapnel / spark streaks launched in 3D ballistic arcs.
-local function spawnExplosionShrapnel(center: Vector3, blastRadius: number, t: number)
-	for i = 1, EXPLOSION.SHRAPNEL_COUNT do
-		local angle = (i / EXPLOSION.SHRAPNEL_COUNT) * math.pi * 2 + (math.random() - 0.5) * 0.45
-		local horizSpeed = (1.6 + math.random() * 1.8) * math.max(blastRadius, EXPLOSION.SHRAPNEL_MIN_REACH)
-		local upSpeed = EXPLOSION.SHRAPNEL_UP_MIN + math.random() * EXPLOSION.SHRAPNEL_UP_SPREAD
+	for i = 1, 10 do
+		local angle = (i / 10) * math.pi * 2 + (math.random() - 0.5) * 0.45
+		local horizSpeed = (1.6 + math.random() * 1.8) * math.max(blastRadius, 10)
+		local upSpeed = 16 + math.random() * 20
 		local spark = makeVfxPart(
 			"ExploderShrapnel",
-			if i % 2 == 0 then EXPLOSION.SHRAPNEL_COLOR_HOT else EXPLOSION.SHRAPNEL_COLOR,
+			if i % 2 == 0 then Color3.fromRGB(255, 240, 140) else hotColor,
 			Enum.Material.Neon,
 			nil,
 			0.05
 		)
-		local baseSz = EXPLOSION.SHRAPNEL_SIZE
+		local baseSz = Vector3.new(0.28, 0.28, 1.55)
 		spark.Size = baseSz
 		spark.Position = center
 		table.insert(ballistics, {
 			part = spark,
 			velocity = Vector3.new(math.cos(angle) * horizSpeed, upSpeed, math.sin(angle) * horizSpeed),
-			gravity = EXPLOSION.SHRAPNEL_GRAVITY,
+			gravity = 56,
 			startedAt = t,
-			duration = EXPLOSION.SHRAPNEL_LIFE_MIN + math.random() * EXPLOSION.SHRAPNEL_LIFE_SPREAD,
+			duration = 0.42 + math.random() * 0.3,
 			baseSize = baseSz,
 			stretch = true,
 		})
 	end
 end
 
--- 6. One-shot rising glowing ember & ash burst.
-local function spawnExplosionEmbers(center: Vector3)
-	Vfx.burst({
-		position = center,
-		color = EXPLOSION.EMBER_COLOR,
-		fadeTo = EXPLOSION.EMBER_FADE,
-		count = EXPLOSION.EMBER_BURST,
-		speed = EXPLOSION.EMBER_SPEED,
-		lifetime = EXPLOSION.EMBER_LIFETIME,
-		size = EXPLOSION.EMBER_SIZE,
-		spread = EXPLOSION.EMBER_SPREAD,
-		gravity = EXPLOSION.EMBER_GRAVITY,
-		emission = EXPLOSION.EMBER_LIGHT_EMISSION,
+-- Crimson warp-rift flash & velocity streak emitted on every Paso Fantasma hop.
+function EnemyVfx.spawnPhantomHop(fromPos: Vector3, toPos: Vector3)
+	local groundFrom = Vector3.new(fromPos.X, 0.28, fromPos.Z)
+	Vfx.ring({
+		position = groundFrom,
+		from = 0.8,
+		to = 4.6,
+		color = Color3.fromRGB(255, 34, 48),
+		duration = 0.22,
+		width = 0.55,
 	})
-end
-
--- Multi-layered cinematic explosion for Detonante (`exploder`): blinding core flash + dynamic
--- light + fireball puffs + billowing dark smoke clouds + hollow ground shockwave rim + flying
--- incandescent shrapnel arcs + rising ember ash burst.
-function EnemyVfx.spawnExplosion(origin: Vector3, blastRadius: number, accentColor: Color3?)
-	local center = Vector3.new(origin.X, math.max(origin.Y, EXPLOSION.CENTER_MIN_Y), origin.Z)
-	local floorBase = Vector3.new(origin.X, EXPLOSION.FLOOR_Y, origin.Z)
-	local hotColor = accentColor or EXPLOSION.HOT_COLOR
-	local t = os.clock()
-
-	spawnExplosionCore(center, blastRadius)
-	spawnExplosionFireballs(center, blastRadius, hotColor)
-	spawnExplosionSmoke(floorBase, blastRadius)
-	spawnExplosionShockRim(floorBase, blastRadius)
-	spawnExplosionShrapnel(center, blastRadius, t)
-	spawnExplosionEmbers(center)
-end
-
--- Bright cyan-white spark streaks radiating from the cut.
-local function spawnPhantomSlashSparks(center: Vector3, baseAngle: number)
-	local P = PHANTOM_SLASH
-	local t = os.clock()
-	for i = 1, P.SPARK_COUNT do
-		local a = baseAngle + ((i - 3.5) / 3.5) * (P.ARC * P.SPARK_ARC_SHARE)
-		local spd = P.SPARK_SPEED_MIN + math.random() * P.SPARK_SPEED_SPREAD
-		local spark = makeVfxPart(
-			"PhantomSlashSpark",
-			if i % 2 == 0 then P.SPARK_COLOR_HOT else P.SPARK_COLOR,
-			Enum.Material.Neon,
-			nil,
-			0.08
-		)
-		local baseSz = P.SPARK_SIZE
-		spark.Size = baseSz
-		spark.Position = center + Vector3.new(math.cos(a) * P.SPARK_RADIUS, 0.2, math.sin(a) * P.SPARK_RADIUS)
-		table.insert(ballistics, {
-			part = spark,
-			velocity = Vector3.new(
-				math.cos(a) * spd,
-				P.SPARK_UP_MIN + math.random() * P.SPARK_UP_SPREAD,
-				math.sin(a) * spd
-			),
-			gravity = P.SPARK_GRAVITY,
-			startedAt = t,
-			duration = P.SPARK_LIFE_MIN + math.random() * P.SPARK_LIFE_SPREAD,
-			baseSize = baseSz,
-			stretch = true,
-		})
+	Vfx.flash({
+		position = fromPos + Vector3.new(0, 1.2, 0),
+		color = Color3.fromRGB(255, 32, 46),
+		range = 16,
+		brightness = 3.6,
+		duration = 0.18,
+	})
+	Vfx.burst({
+		position = fromPos + Vector3.new(0, 1.0, 0),
+		color = Color3.fromRGB(255, 225, 215),
+		fadeTo = Color3.fromRGB(220, 18, 34),
+		count = 12,
+		speed = NumberRange.new(12, 24),
+		lifetime = NumberRange.new(0.16, 0.3),
+		size = 0.42,
+		spread = 65,
+		drag = 5,
+	})
+	local delta = Vector3.new(toPos.X - fromPos.X, 0, toPos.Z - fromPos.Z)
+	local len = delta.Magnitude
+	if len > 1.0 then
+		local mid = Vector3.new((fromPos.X + toPos.X) * 0.5, math.max(fromPos.Y, 2.0), (fromPos.Z + toPos.Z) * 0.5)
+		local streak = makeVfxPart("PhantomHopStreak", Color3.fromRGB(255, 38, 52), Enum.Material.Neon, nil, 0.12)
+		streak.Size = Vector3.new(0.45, 0.45, len)
+		streak.CFrame = CFrame.lookAt(mid, Vector3.new(toPos.X, mid.Y, toPos.Z))
+		TweenService:Create(streak, TweenInfo.new(0.2, QUAD, OUT), {
+			Size = Vector3.new(0.06, 0.06, len * 1.05),
+			Color = Color3.fromRGB(130, 8, 20),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(streak, 0.24)
 	end
 end
 
--- Dramatic curved cyan-white crescent slash arc spawned when Paso Fantasma executes its
--- hyper-speed ambush finisher cut.
+-- Crimson-scarlet crescent slash arc + shockwave + spark streaks for Paso Fantasma finisher.
 function EnemyVfx.spawnPhantomSlash(origin: Vector3, facing: Vector3)
-	local P = PHANTOM_SLASH
 	local dir = Vector3.new(facing.X, 0, facing.Z)
 	if dir.Magnitude < 1e-3 then
 		dir = Vector3.new(0, 0, -1)
@@ -570,11 +360,28 @@ function EnemyVfx.spawnPhantomSlash(origin: Vector3, facing: Vector3)
 		dir = dir.Unit
 	end
 	local baseAngle = math.atan2(dir.Z, dir.X)
-	local center = Vector3.new(origin.X, math.max(origin.Y, P.CENTER_MIN_Y), origin.Z)
-	local segCount = P.SEGS
-	local totalArc = P.ARC
-	local startRadius = P.START_RADIUS
-	local endRadius = P.END_RADIUS
+	local center = Vector3.new(origin.X, math.max(origin.Y, 2.2), origin.Z)
+	local ground = Vector3.new(origin.X, 0.3, origin.Z)
+	local segCount = 10
+	local totalArc = math.rad(160)
+	local startRadius = 4.5
+	local endRadius = 6.9
+
+	Vfx.flash({
+		position = center + dir * 2.5,
+		color = Color3.fromRGB(255, 36, 48),
+		range = 24,
+		brightness = 5.0,
+		duration = 0.24,
+	})
+	Vfx.ring({
+		position = ground + dir * 1.5,
+		from = 1.4,
+		to = 7.4,
+		color = Color3.fromRGB(255, 32, 46),
+		duration = 0.28,
+		width = 0.72,
+	})
 
 	for i = 1, segCount do
 		local frac0 = (i - 1) / segCount
@@ -584,44 +391,58 @@ function EnemyVfx.spawnPhantomSlash(origin: Vector3, facing: Vector3)
 		local a1 = baseAngle - totalArc * 0.5 + frac1 * totalArc
 
 		local taper = math.sin(midFrac * math.pi)
-		local yTilt = (midFrac - 0.5) * P.TILT
+		local yTilt = (midFrac - 0.5) * 1.55
 		local p0 = center + Vector3.new(math.cos(a0) * startRadius, yTilt, math.sin(a0) * startRadius)
 		local p1 = center + Vector3.new(math.cos(a1) * startRadius, yTilt, math.sin(a1) * startRadius)
 		local midStart = (p0 + p1) * 0.5
 		local chordStart = (p1 - p0).Magnitude
 
-		local endTilt = yTilt * P.END_TILT_SCALE
-		local e0 = center + Vector3.new(math.cos(a0) * endRadius, endTilt, math.sin(a0) * endRadius)
-		local e1 = center + Vector3.new(math.cos(a1) * endRadius, endTilt, math.sin(a1) * endRadius)
+		local e0 = center + Vector3.new(math.cos(a0) * endRadius, yTilt * 1.3, math.sin(a0) * endRadius)
+		local e1 = center + Vector3.new(math.cos(a1) * endRadius, yTilt * 1.3, math.sin(a1) * endRadius)
 		local midEnd = (e0 + e1) * 0.5
 		local chordEnd = (e1 - e0).Magnitude
 
-		local color = if midFrac > P.CORE_FROM and midFrac < P.CORE_TO then P.CORE_COLOR else P.EDGE_COLOR
-		local seg = makeVfxPart("PhantomSlashArc", color, Enum.Material.Neon, nil, 0.05)
-		seg.Size = Vector3.new(
-			P.START_WIDTH * math.max(taper, 0.25),
-			P.START_HEIGHT,
-			math.max(chordStart * P.CHORD_OVERLAP, P.MIN_LENGTH)
-		)
-		seg.CFrame = CFrame.lookAt(midStart, p1) * P.ROLL
-		TweenService:Create(seg, P.TWEEN, {
-			Size = Vector3.new(
-				P.END_WIDTH * math.max(taper, 0.2),
-				P.END_HEIGHT,
-				math.max(chordEnd * P.CHORD_OVERLAP, P.MIN_LENGTH)
-			),
-			CFrame = CFrame.lookAt(midEnd, e1) * P.ROLL,
-			Color = P.END_COLOR,
+		local color = if midFrac > 0.36 and midFrac < 0.68
+			then Color3.fromRGB(255, 224, 214)
+			else Color3.fromRGB(255, 30, 44)
+		local seg = makeVfxPart("PhantomSlashArc", color, Enum.Material.Neon, nil, 0.04)
+		seg.Size = Vector3.new(1.75 * math.max(taper, 0.25), 0.26, math.max(chordStart * 1.42, 0.55))
+		seg.CFrame = CFrame.lookAt(midStart, p1) * CFrame.Angles(0, 0, math.rad(-16))
+		TweenService:Create(seg, TweenInfo.new(0.3, QUART, OUT), {
+			Size = Vector3.new(0.32 * math.max(taper, 0.2), 0.1, math.max(chordEnd * 1.42, 0.55)),
+			CFrame = CFrame.lookAt(midEnd, e1) * CFrame.Angles(0, 0, math.rad(-16)),
+			Color = Color3.fromRGB(145, 8, 22),
 			Transparency = 1,
 		}):Play()
-		Debris:AddItem(seg, P.LIFETIME)
+		Debris:AddItem(seg, 0.36)
 	end
 
-	spawnPhantomSlashSparks(center, baseAngle)
+	local t = os.clock()
+	for i = 1, 10 do
+		local a = baseAngle + ((i - 5.5) / 5.5) * (totalArc * 0.48)
+		local spd = 22 + math.random() * 16
+		local spark = makeVfxPart(
+			"PhantomSlashSpark",
+			if i % 3 == 0 then Color3.fromRGB(255, 232, 185) else Color3.fromRGB(255, 38, 52),
+			Enum.Material.Neon,
+			nil,
+			0.06
+		)
+		local baseSz = Vector3.new(0.2, 0.2, 1.55)
+		spark.Size = baseSz
+		spark.Position = center + Vector3.new(math.cos(a) * 3.8, 0.2, math.sin(a) * 3.8)
+		table.insert(ballistics, {
+			part = spark,
+			velocity = Vector3.new(math.cos(a) * spd, 8 + math.random() * 8, math.sin(a) * spd),
+			gravity = 38,
+			startedAt = t,
+			duration = 0.28 + math.random() * 0.16,
+			baseSize = baseSz,
+			stretch = true,
+		})
+	end
 end
 
--- Spawns a Paso Fantasma (Phantom Step) neon afterimage silhouette of the enemy's current pose in
--- `_EnemyCorpses` so target-locking never selects afterimages.
 function EnemyVfx.spawnPhantomStepGhost(model: Model, tint: Color3)
 	Vfx.silhouette({
 		model = model,
@@ -635,8 +456,6 @@ function EnemyVfx.spawnPhantomStepGhost(model: Model, tint: Color3)
 	})
 end
 
--- Tumbling rounded stone/ember floor debris thrown out by a slam: each chunk rises to a peak,
--- then a second tween drops it to the floor as it fades.
 local function spawnSlamDebris(origin: Vector3, radius: number)
 	local S = SLAM
 	local chunkCount = S.CHUNK_COUNT
@@ -680,163 +499,466 @@ local function spawnSlamDebris(origin: Vector3, radius: number)
 	end
 end
 
--- Renders the heavy Mace seismic ground-slam shockwave: hollow smooth 3D shock rings +
--- translucent ForceField impact dome + tumbling rounded stone/ember floor debris.
+-- Pooled layered seismic crater cracks + high-bloom amber shockwave + 4x4 dust flipbook + pillar + debris.
 function EnemyVfx.spawnSlamShockwave(origin: Vector3, radius: number)
-	local S = SLAM
-	local floorPos = Vector3.new(origin.X, S.FLOOR_Y, origin.Z)
-
-	spawnSmoothShockRing({
-		origin = floorPos,
-		startRadius = S.OUTER_START_RADIUS,
-		endRadius = radius,
-		duration = S.OUTER_DURATION,
-		color = S.OUTER_COLOR,
-		thickness = S.OUTER_THICKNESS,
+	local floorPos = Vector3.new(origin.X, SLAM.FLOOR_Y, origin.Z)
+	GroundAoE.playOneShot("maceSeismic", Vector3.new(origin.X, 0, origin.Z), radius, 0.72, 0.55)
+	Vfx.pillar({
+		position = floorPos,
+		radius = math.min(radius * 0.26, 3.2),
+		height = math.min(radius * 0.85, 15),
+		color = Color3.fromRGB(255, 130, 42),
+		coreColor = Color3.fromRGB(255, 242, 185),
+		duration = 0.30,
+		rings = 1,
 	})
-	spawnSmoothShockRing({
-		origin = floorPos + S.INNER_LIFT,
-		startRadius = S.INNER_START_RADIUS,
-		endRadius = radius * S.INNER_REACH,
-		duration = S.INNER_DURATION,
-		color = S.INNER_COLOR,
-		thickness = S.INNER_THICKNESS,
-	})
-
-	-- The floor lit by the impact, and grit kicked up off it.
-	Vfx.flash({
-		position = floorPos + Vector3.new(0, 1.5, 0),
-		color = Color3.fromRGB(255, 150, 60),
-		range = radius * 2,
-		brightness = 4,
-		duration = 0.35,
-	})
-	Vfx.burst({
-		position = floorPos + Vector3.new(0, 0.4, 0),
-		color = Color3.fromRGB(170, 160, 150),
-		fadeTo = Color3.fromRGB(70, 66, 64),
-		count = 14,
-		texture = "smoke",
-		speed = NumberRange.new(radius * 1.2, radius * 2),
-		lifetime = NumberRange.new(0.45, 0.8),
-		size = 2.2,
-		spread = 85,
-		drag = 5,
-		emission = 0,
-	})
-
-	local dome = makeVfxPart("MaceSlamDome", S.DOME_COLOR, Enum.Material.ForceField, Enum.PartType.Ball, S.DOME_ALPHA)
-	dome.Size = Vector3.one * S.DOME_SIZE
-	dome.Position = floorPos + S.DOME_LIFT
-	TweenService:Create(dome, S.DOME_TWEEN, { Size = Vector3.one * (radius * S.DOME_GROWTH), Transparency = 1 }):Play()
-	Debris:AddItem(dome, S.DOME_LIFETIME)
-
 	spawnSlamDebris(origin, radius)
 end
 
--- Twin hollow smooth plasma shock-rings expanding perpendicular to the rail-beam muzzle.
-local function spawnBeamMuzzleRings(origin: Vector3, unit: Vector3)
-	local B = BEAM_BLAST
-	local basis = CFrame.lookAt(origin, origin + unit)
-	for i = 1, B.RING_COUNT do
-		local ringStart = origin + unit * (B.RING_OFFSET + i * B.RING_SPACING)
-		local ringEnd = ringStart + unit * (B.RING_TRAVEL + i * B.RING_TRAVEL_STEP)
-		local segCount = B.RING_SEGS
-		local r0 = B.RING_START_RADIUS
-		local r1 = B.RING_END_RADIUS + i * B.RING_END_RADIUS_STEP
-		local col = if i == 1 then B.RING_COLOR_FIRST else B.RING_COLOR
-		for k = 1, segCount do
-			local a = (k / segCount) * math.pi * 2
-			local radVec = basis.RightVector * math.cos(a) + basis.UpVector * math.sin(a)
-			local tanVec = -basis.RightVector * math.sin(a) + basis.UpVector * math.cos(a)
-			local p0 = ringStart + radVec * r0
-			local p1 = ringEnd + radVec * r1
-			local seg = makeVfxPart("RailBeamRing", col, Enum.Material.Neon, nil, B.RING_ALPHA)
-			seg.Size = Vector3.new(B.RING_THICKNESS, B.RING_THICKNESS, (2 * math.pi * r0) / segCount * B.RING_OVERLAP)
-			seg.CFrame = CFrame.lookAt(p0, p0 + tanVec)
-			TweenService:Create(seg, B.RING_TWEEN, {
-				Size = Vector3.new(
-					B.RING_END_THICKNESS,
-					B.RING_END_THICKNESS,
-					(2 * math.pi * r1) / segCount * B.RING_OVERLAP
-				),
-				CFrame = CFrame.lookAt(p1, p1 + tanVec),
-				Transparency = 1,
-			}):Play()
-			Debris:AddItem(seg, B.RING_LIFETIME)
-		end
-	end
-end
-
--- Renders the devastating rail-beam discharge using smooth cylindrical plasma beams + hollow
--- smooth barrel shock rings + soft ForceField outer halo.
+-- Mago de Vitral's charged arcane lance: pooled 3-layer scrolling `VfxBeamLance` + cross-flares + lightning.
 function EnemyVfx.spawnBeamBlast(origin: Vector3, direction: Vector3, length: number)
-	local B = BEAM_BLAST
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if flat.Magnitude < 1e-3 or length <= 0 then
 		return
 	end
 	local unit = flat.Unit
-	local mid = origin + unit * (length * 0.5)
-	-- Muzzle discharge: the barrel throws sparks forward and lights the Cazador and the floor.
-	Vfx.flash({ position = origin, color = Color3.fromRGB(110, 230, 255), range = 22, brightness = 5, duration = 0.4 })
-	Vfx.burst({
-		position = origin,
-		color = Color3.fromRGB(235, 252, 255),
-		fadeTo = Color3.fromRGB(55, 200, 255),
-		count = 20,
-		speed = NumberRange.new(14, 28),
-		lifetime = NumberRange.new(0.2, 0.4),
-		size = 0.5,
-		spread = 30,
-		drag = 4,
-		direction = unit,
+	local endPos = origin + unit * length
+
+	BeamVfx.play("arcaneLance", origin, endPos)
+	ImpactVfx.play("beamMuzzle", origin + unit * 1.4)
+	ImpactVfx.play("hitHeavy", endPos)
+	Vfx.lightning({
+		from = origin + unit * 2,
+		to = endPos,
+		color = Color3.fromRGB(245, 148, 52),
+		coreColor = Color3.fromRGB(255, 246, 214),
+		duration = 0.32,
+		segments = 8,
+		jitter = 1.15,
+		thickness = 0.28,
+		branches = 3,
 	})
-	local cylOrient = CFrame.lookAt(mid, mid + unit) * BEAM_CYL_ROT
-
-	local core = makeVfxPart("RailBeamCore", B.CORE_COLOR, Enum.Material.Neon, Enum.PartType.Cylinder, 0)
-	core.Size = Vector3.new(length, B.CORE_SIZE, B.CORE_SIZE)
-	core.CFrame = cylOrient
-	TweenService
-		:Create(core, B.CORE_TWEEN, { Size = Vector3.new(length, B.CORE_END_SIZE, B.CORE_END_SIZE), Transparency = 1 })
-		:Play()
-	Debris:AddItem(core, B.CORE_LIFETIME)
-
-	local outer =
-		makeVfxPart("RailBeamHalo", B.HALO_COLOR, Enum.Material.ForceField, Enum.PartType.Cylinder, B.HALO_ALPHA)
-	outer.Size = Vector3.new(length, B.HALO_SIZE, B.HALO_SIZE)
-	outer.CFrame = cylOrient
-	TweenService
-		:Create(outer, B.HALO_TWEEN, { Size = Vector3.new(length, B.HALO_END_SIZE, B.HALO_END_SIZE), Transparency = 1 })
-		:Play()
-	Debris:AddItem(outer, B.HALO_LIFETIME)
-
-	spawnBeamMuzzleRings(origin, unit)
-
-	local flash = makeVfxPart("RailBeamMuzzle", B.MUZZLE_COLOR, Enum.Material.Neon, Enum.PartType.Ball, B.MUZZLE_ALPHA)
-	flash.Size = Vector3.one * B.MUZZLE_SIZE
-	flash.Position = origin + unit * B.MUZZLE_OFFSET
-	TweenService:Create(flash, B.MUZZLE_TWEEN, { Size = Vector3.one * B.MUZZLE_END_SIZE, Transparency = 1 }):Play()
-	Debris:AddItem(flash, B.MUZZLE_LIFETIME)
 end
 
--- A boss's frontal cone smash lands as a slam shockwave pushed forward into the cone.
-function EnemyVfx.spawnConeSmash(origin: Vector3, facing: Vector3, range: number)
-	local flat = Vector3.new(facing.X, 0, facing.Z)
+-- Boss Oh / OhMyGon directional Titanic Maul cone eruption: 5 molten fissure rays + magma geysers + debris.
+function EnemyVfx.spawnConeSmash(origin: Vector3, direction: Vector3, range: number)
+	local flat = Vector3.new(direction.X, 0, direction.Z)
 	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
-	local impact = Vector3.new(origin.X, CONE_SMASH.Y, origin.Z) + dir * (range * CONE_SMASH.REACH)
-	EnemyVfx.spawnSlamShockwave(impact, range * CONE_SMASH.RADIUS)
+	local base = Vector3.new(origin.X, 0.28, origin.Z)
+	local halfArc = math.rad(56)
+
+	Vfx.flash({
+		position = base + dir * (range * 0.45) + Vector3.new(0, 2, 0),
+		color = Color3.fromRGB(255, 110, 35),
+		range = range * 2.0,
+		brightness = 5.5,
+		duration = 0.42,
+	})
+	Vfx.ring({
+		position = base + dir * (range * 0.38),
+		from = 2.0,
+		to = range * 0.72,
+		color = Color3.fromRGB(255, 95, 32),
+		duration = 0.38,
+		width = 0.95,
+	})
+
+	for i = 1, 5 do
+		local frac = (i - 1) / 4
+		local theta = -halfArc + frac * (halfArc * 2)
+		local c, s = math.cos(theta), math.sin(theta)
+		local rayDir = Vector3.new(dir.X * c - dir.Z * s, 0, dir.X * s + dir.Z * c)
+		local mid = base + rayDir * (range * 0.5)
+		local fissure = makeVfxPart(
+			"BossConeFissure",
+			if i == 3 then Color3.fromRGB(255, 235, 145) else Color3.fromRGB(255, 95, 32),
+			Enum.Material.Neon,
+			nil,
+			0.06
+		)
+		fissure.Size = Vector3.new(if i == 3 then 1.8 else 1.25, 0.32, range * 0.95)
+		fissure.CFrame = CFrame.lookAt(mid, mid + rayDir)
+		TweenService:Create(fissure, TweenInfo.new(0.42, QUART, OUT), {
+			Size = Vector3.new(0.18, 0.08, range * 1.05),
+			Color = Color3.fromRGB(165, 32, 16),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(fissure, 0.46)
+
+		if i == 1 or i == 3 or i == 5 then
+			local geyserPos = base + rayDir * (range * 0.68)
+			task.delay(0.06 * math.abs(i - 3), function()
+				Vfx.pillar({
+					position = geyserPos,
+					radius = 2.2,
+					height = 12,
+					color = Color3.fromRGB(255, 88, 30),
+					coreColor = Color3.fromRGB(255, 235, 155),
+					duration = 0.34,
+					rings = 1,
+				})
+			end)
+		end
+	end
+
+	Vfx.debris({
+		origin = base + dir * (range * 0.45),
+		count = 14,
+		radius = range * 0.25,
+		color = Color3.fromRGB(78, 74, 82),
+		accentColor = Color3.fromRGB(255, 145, 42),
+		speed = 26,
+		upSpeed = 24,
+		duration = 0.6,
+		size = 0.85,
+		material = Enum.Material.Concrete,
+	})
+end
+
+function EnemyVfx.spawnBossNovaBurst(origin: Vector3)
+	local ground = Vector3.new(origin.X, 0.3, origin.Z)
+	Vfx.ring({
+		position = ground,
+		from = 2.0,
+		to = 18,
+		color = Color3.fromRGB(255, 105, 45),
+		duration = 0.36,
+		width = 0.9,
+	})
+	Vfx.ring({
+		position = ground + Vector3.new(0, 0.2, 0),
+		from = 1.5,
+		to = 12,
+		color = Color3.fromRGB(220, 75, 255),
+		duration = 0.28,
+		width = 0.6,
+		halo = false,
+	})
+	Vfx.flash({
+		position = origin,
+		color = Color3.fromRGB(255, 115, 55),
+		range = 34,
+		brightness = 5.5,
+		duration = 0.36,
+	})
+	Vfx.burst({
+		position = origin + Vector3.new(0, 1.2, 0),
+		color = Color3.fromRGB(255, 235, 165),
+		fadeTo = Color3.fromRGB(220, 65, 255),
+		count = 26,
+		speed = NumberRange.new(18, 36),
+		lifetime = NumberRange.new(0.28, 0.5),
+		size = 0.65,
+		spread = 85,
+		drag = 4,
+	})
+end
+
+function EnemyVfx.spawnBossPhaseShift(origin: Vector3, accent: Color3?)
+	local col = accent or Color3.fromRGB(255, 55, 85)
+	local ground = Vector3.new(origin.X, 0.32, origin.Z)
+	Vfx.pillar({
+		position = ground,
+		radius = 5.5,
+		height = 42,
+		color = col,
+		coreColor = Color3.fromRGB(255, 235, 245),
+		duration = 0.95,
+		rings = 3,
+	})
+	Vfx.flash({ position = origin + Vector3.new(0, 4, 0), color = col, range = 56, brightness = 7.0, duration = 0.85 })
+	for i = 0, 2 do
+		task.delay(i * 0.14, function()
+			Vfx.ring({
+				position = ground + Vector3.new(0, i * 0.4, 0),
+				from = 2.5,
+				to = 32 + i * 10,
+				color = if i % 2 == 0 then col else Color3.fromRGB(195, 75, 255),
+				duration = 0.55,
+				width = 1.15,
+			})
+		end)
+	end
+	for k = 1, 4 do
+		local a = (k / 4) * math.pi * 2 + math.random() * 0.4
+		Vfx.lightning({
+			from = origin + Vector3.new(0, 3.0, 0),
+			to = origin + Vector3.new(math.cos(a) * 14, 24 + math.random() * 10, math.sin(a) * 14),
+			color = if k % 2 == 0 then Color3.fromRGB(220, 75, 255) else col,
+			coreColor = Color3.fromRGB(255, 245, 255),
+			duration = 0.65,
+			segments = 8,
+			jitter = 2.6,
+			thickness = 0.48,
+			branches = 3,
+		})
+	end
+	Vfx.debris({
+		origin = ground,
+		count = 18,
+		radius = 4.0,
+		color = col,
+		accentColor = Color3.fromRGB(255, 225, 145),
+		speed = 32,
+		upSpeed = 28,
+		duration = 0.72,
+		size = 0.68,
+		stretch = true,
+	})
+end
+
+function EnemyVfx.spawnMyBladesFlare(origin: Vector3, direction: Vector3)
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
+	Vfx.flash({
+		position = origin + dir * 2,
+		color = Color3.fromRGB(184, 78, 255),
+		range = 20,
+		brightness = 4.2,
+		duration = 0.22,
+	})
+	Vfx.burst({
+		position = origin + dir * 2.2,
+		color = Color3.fromRGB(224, 218, 255),
+		fadeTo = Color3.fromRGB(184, 78, 255),
+		count = 20,
+		speed = NumberRange.new(20, 40),
+		lifetime = NumberRange.new(0.2, 0.38),
+		size = 0.55,
+		spread = 48,
+		drag = 4,
+		direction = dir,
+	})
+end
+
+function EnemyVfx.spawnGonGravityBurst(origin: Vector3, radius: number)
+	local ground = Vector3.new(origin.X, 0.3, origin.Z)
+	Vfx.pillar({
+		position = ground,
+		radius = radius * 0.35,
+		height = 22,
+		color = Color3.fromRGB(68, 255, 145),
+		coreColor = Color3.fromRGB(230, 255, 135),
+		duration = 0.42,
+		rings = 2,
+	})
+	Vfx.ring({
+		position = ground,
+		from = 1.8,
+		to = radius * 1.15,
+		color = Color3.fromRGB(85, 255, 145),
+		duration = 0.38,
+		width = 0.95,
+	})
+	Vfx.flash({
+		position = ground + Vector3.new(0, 2, 0),
+		color = Color3.fromRGB(85, 255, 145),
+		range = radius * 2.2,
+		brightness = 5.0,
+		duration = 0.4,
+	})
+	Vfx.debris({
+		origin = ground,
+		count = 12,
+		radius = radius * 0.3,
+		color = Color3.fromRGB(115, 255, 95),
+		accentColor = Color3.fromRGB(230, 255, 135),
+		speed = 22,
+		upSpeed = 20,
+		duration = 0.52,
+		size = 0.58,
+	})
+end
+
+function EnemyVfx.spawnContactSurgeBurst(origin: Vector3, radius: number)
+	local ground = Vector3.new(origin.X, 0.3, origin.Z)
+	Vfx.pillar({
+		position = ground,
+		radius = math.min(radius * 0.32, 2.2),
+		height = 18,
+		color = Color3.fromRGB(68, 238, 255),
+		coreColor = Color3.fromRGB(240, 252, 255),
+		duration = 0.32,
+		rings = 2,
+	})
+	Vfx.ring({
+		position = ground,
+		from = 1.0,
+		to = radius * 1.35,
+		color = Color3.fromRGB(75, 245, 255),
+		duration = 0.32,
+		width = 0.8,
+	})
+	task.delay(0.06, function()
+		Vfx.ring({
+			position = ground + Vector3.new(0, 0.14, 0),
+			from = 0.8,
+			to = radius * 0.92,
+			color = Color3.fromRGB(255, 240, 125),
+			duration = 0.24,
+			width = 0.45,
+			halo = false,
+		})
+	end)
+	Vfx.flash({
+		position = origin + Vector3.new(0, 1.8, 0),
+		color = Color3.fromRGB(85, 245, 255),
+		range = radius * 3.0,
+		brightness = 5.4,
+		duration = 0.3,
+	})
+	Vfx.burst({
+		position = origin + Vector3.new(0, 1.2, 0),
+		color = Color3.fromRGB(235, 252, 255),
+		fadeTo = Color3.fromRGB(58, 218, 255),
+		count = 24,
+		speed = NumberRange.new(12, 26),
+		lifetime = NumberRange.new(0.2, 0.38),
+		size = 0.48,
+		spread = 85,
+		drag = 4,
+	})
+	for k = 1, 6 do
+		local a = (k / 6) * math.pi * 2 + math.random() * 0.35
+		Vfx.lightning({
+			from = origin + Vector3.new(0, 1.8, 0),
+			to = ground + Vector3.new(math.cos(a) * radius * 1.28, 0.35, math.sin(a) * radius * 1.28),
+			color = if k % 3 == 0 then Color3.fromRGB(255, 238, 118) else Color3.fromRGB(70, 242, 255),
+			coreColor = Color3.fromRGB(245, 255, 255),
+			duration = 0.28,
+			segments = 6,
+			jitter = 1.35,
+			thickness = 0.32,
+			branches = 2,
+		})
+	end
+end
+
+function EnemyVfx.spawnContactZap(fromPos: Vector3, toPos: Vector3)
+	local startP = fromPos + Vector3.new(0, 1.4, 0)
+	local endP = toPos + Vector3.new(0, 1.1, 0)
+	Vfx.lightning({
+		from = startP,
+		to = endP,
+		color = Color3.fromRGB(72, 242, 255),
+		coreColor = Color3.fromRGB(245, 255, 255),
+		duration = 0.24,
+		segments = 6,
+		jitter = 1.25,
+		thickness = 0.34,
+		branches = 2,
+	})
+	Vfx.flash({ position = endP, color = Color3.fromRGB(90, 245, 255), range = 14, brightness = 3.8, duration = 0.18 })
+	Vfx.burst({
+		position = endP,
+		color = Color3.fromRGB(240, 252, 255),
+		fadeTo = Color3.fromRGB(65, 228, 255),
+		count = 14,
+		speed = NumberRange.new(10, 22),
+		lifetime = NumberRange.new(0.16, 0.3),
+		size = 0.42,
+		drag = 5,
+	})
 end
 
 function EnemyVfx.spawnBossShockRing(origin: Vector3, radius: number, duration: number, color: Color3?)
-	spawnSmoothShockRing({
-		origin = origin,
-		startRadius = BOSS_SHOCK_RING.START_RADIUS,
-		endRadius = radius,
+	local col = color or Color3.fromRGB(85, 255, 145)
+	Vfx.ring({
+		position = Vector3.new(origin.X, math.max(origin.Y, 0.28), origin.Z),
+		from = 2.0,
+		to = math.max(radius, 3.0),
+		color = col,
 		duration = duration,
-		color = color or BOSS_SHOCK_RING.COLOR,
-		thickness = BOSS_SHOCK_RING.THICKNESS,
+		width = 0.9 * 1.3,
 	})
+	Vfx.ring({
+		position = Vector3.new(origin.X, 0.36, origin.Z),
+		from = 1.6,
+		to = radius * 0.72,
+		color = Color3.fromRGB(245, 255, 240),
+		duration = duration * 0.8,
+		width = 0.45,
+		halo = false,
+	})
+	Vfx.flash({ position = origin + Vector3.new(0, 1.5, 0), color = col, range = 28, brightness = 4.2, duration = 0.35 })
+end
+
+-- Predicador de Reliquias sacred sanctum seal + scrolling radiant blessing tethers to allies.
+function EnemyVfx.spawnPreacherBuff(originPos: Vector3, allyPositions: { any })
+	GroundAoE.playOneShot("preacherSanctum", Vector3.new(originPos.X, 0, originPos.Z), 11.5, 0.65, 0.55)
+	for _, allyPos in ipairs(allyPositions) do
+		if typeof(allyPos) == "Vector3" then
+			Vfx.tether({
+				from = originPos,
+				to = allyPos + Vector3.new(0, 1.8, 0),
+				color = Color3.fromRGB(255, 212, 92),
+				coreColor = Color3.fromRGB(255, 250, 225),
+				duration = 0.65,
+				width = 0.85,
+				curve = 2.6,
+				textureKey = "beamEnergy",
+				textureSpeed = 4.5,
+				textureLength = 6.0,
+			})
+			Vfx.ring({
+				position = Vector3.new(allyPos.X, 0.3, allyPos.Z),
+				from = 1.0,
+				to = 5.6,
+				color = Color3.fromRGB(255, 222, 112),
+				duration = 0.36,
+				width = 0.42,
+			})
+			Vfx.burst({
+				position = allyPos + Vector3.new(0, 1.5, 0),
+				color = Color3.fromRGB(255, 232, 145),
+				fadeTo = Color3.fromRGB(220, 162, 48),
+				count = 10,
+				speed = NumberRange.new(5, 13),
+				lifetime = NumberRange.new(0.28, 0.55),
+				size = 0.55,
+				drag = 4,
+			})
+		end
+	end
+end
+
+-- Gárgola de Campanario crimson stone dive-bomb crater + obsidian shards.
+function EnemyVfx.spawnGargoyleDive(origin: Vector3, radius: number)
+	GroundAoE.playOneShot("gargoyleDive", Vector3.new(origin.X, 0, origin.Z), radius, 0.55, 0.45)
+	Vfx.debris({
+		origin = Vector3.new(origin.X, 0.5, origin.Z),
+		count = 8,
+		radius = radius * 0.4,
+		color = Color3.fromRGB(84, 78, 82),
+		accentColor = Color3.fromRGB(235, 58, 64),
+		speed = 20,
+		upSpeed = 16,
+		duration = 0.52,
+		size = 0.62,
+	})
+end
+
+-- Carcelero de Cadenas scrolling forged-iron chain tether + fiery snap flare.
+function EnemyVfx.spawnJailerChain(fromPos: Vector3, toPos: Vector3)
+	Vfx.tether({
+		from = fromPos + Vector3.new(0, 1.4, 0),
+		to = toPos + Vector3.new(0, 1.4, 0),
+		color = Color3.fromRGB(255, 108, 32),
+		coreColor = Color3.fromRGB(255, 228, 148),
+		duration = 0.45,
+		width = 1.05,
+		curve = 1.4,
+		textureKey = "chainLinks",
+		textureSpeed = 3.8,
+		textureLength = 3.2,
+	})
+	ImpactVfx.play("chainSnap", toPos + Vector3.new(0, 1.4, 0))
+end
+
+-- Inquisidor de Sombra dark veil shadow-step seal + crimson poof.
+function EnemyVfx.spawnShadowVanish(origin: Vector3)
+	GroundAoE.playOneShot("inquisitorShadow", Vector3.new(origin.X, 0, origin.Z), 5.8, 0.35, 0.45)
+	ImpactVfx.play("shadowPoof", origin + Vector3.new(0, 1.2, 0))
 end
 
 -- Advance ballistic explosion shrapnel & toxic acid droplets with real gravity.

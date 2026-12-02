@@ -161,6 +161,10 @@ local function attachCharacter(player: Player, character: Model)
 				and (newState == Enum.HumanoidStateType.Landed or newState == Enum.HumanoidStateType.Running)
 			then
 				rig.airborne = false
+				if rig.action == "doubleJump" then
+					rig.action = nil
+					rig.step = nil
+				end
 				trigger(rig, "land")
 			elseif not isAirState(oldState) and not isAirState(newState) then
 				rig.airborne = false

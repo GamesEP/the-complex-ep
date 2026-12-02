@@ -22,12 +22,12 @@ type Rig = Types.Rig
 
 local EnemyOverlays = {}
 
--- Paso Fantasma afterimages cycle through these tints.
+-- Paso Fantasma afterimages cycle through crimson-scarlet Gothic tints.
 local PHANTOM_STEP_COLORS = {
-	Color3.fromRGB(55, 235, 255),
-	Color3.fromRGB(85, 255, 145),
-	Color3.fromRGB(255, 210, 60),
-	Color3.fromRGB(255, 65, 190),
+	Color3.fromRGB(255, 36, 48),
+	Color3.fromRGB(220, 18, 34),
+	Color3.fromRGB(255, 86, 58),
+	Color3.fromRGB(165, 14, 28),
 }
 local PHANTOM_AFTERIMAGE_INTERVAL = 0.042
 -- A sword strike shows the blade ribbon for this long after it starts.
@@ -37,47 +37,47 @@ local PHANTOM_BLADE_STRIKE_SECONDS = 0.28
 local PHANTOM_BODY_TOP = Vector3.new(0, 1.45, 0)
 local PHANTOM_BODY_BOTTOM = Vector3.new(0, -0.85, 0)
 local PHANTOM_BODY_COLOR = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 252, 255)),
-	ColorSequenceKeypoint.new(0.28, Color3.fromRGB(65, 240, 255)),
-	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(185, 78, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 25, 145)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 220, 215)),
+	ColorSequenceKeypoint.new(0.28, Color3.fromRGB(255, 36, 48)),
+	ColorSequenceKeypoint.new(0.7, Color3.fromRGB(185, 14, 28)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(78, 6, 14)),
 })
 local PHANTOM_BODY_TRANSPARENCY = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.08),
-	NumberSequenceKeypoint.new(0.45, 0.34),
+	NumberSequenceKeypoint.new(0, 0.06),
+	NumberSequenceKeypoint.new(0.45, 0.3),
 	NumberSequenceKeypoint.new(1, 1),
 })
 local PHANTOM_BODY_WIDTH = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
-	NumberSequenceKeypoint.new(0.5, 0.65),
+	NumberSequenceKeypoint.new(0.5, 0.68),
 	NumberSequenceKeypoint.new(1, 0.05),
 })
-local PHANTOM_BODY_LIFETIME = 0.36
+local PHANTOM_BODY_LIFETIME = 0.38
 local PHANTOM_BODY_MIN_LENGTH = 0.08
-local PHANTOM_BODY_LIGHT_EMISSION = 0.92
+local PHANTOM_BODY_LIGHT_EMISSION = 0.95
 
 -- Blade ribbon, from `BladeBody` to `BladeTip` (or along the `Sword` Bone on the Gothic Sentinel).
 local PHANTOM_BLADE_HILT = Vector3.new(0, 0, 0.65)
 local PHANTOM_BLADE_TIP = Vector3.new(0, 0, -0.35)
 local PHANTOM_BLADE_TIP_FALLBACK = Vector3.new(0, 0, -1.6) -- on `BladeBody`, when there is no tip
 local PHANTOM_BLADE_COLOR = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(75, 245, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 65, 255)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 232)),
+	ColorSequenceKeypoint.new(0.32, Color3.fromRGB(255, 34, 44)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(145, 8, 22)),
 })
 local GOTHIC_BLADE_HILT = Vector3.new(0, 0.2, -0.2)
 local GOTHIC_BLADE_TIP = Vector3.new(0, 1.85, -2.55)
 local GOTHIC_BLADE_COLOR = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 235, 210)),
-	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 72, 48)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 35, 190)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 230)),
+	ColorSequenceKeypoint.new(0.32, Color3.fromRGB(255, 34, 44)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(145, 8, 22)),
 })
 local PHANTOM_BLADE_TRANSPARENCY = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 0.02),
-	NumberSequenceKeypoint.new(0.55, 0.38),
+	NumberSequenceKeypoint.new(0.55, 0.35),
 	NumberSequenceKeypoint.new(1, 1),
 })
-local PHANTOM_BLADE_LIFETIME = 0.28
+local PHANTOM_BLADE_LIFETIME = 0.3
 local PHANTOM_BLADE_MIN_LENGTH = 0.05
 local PHANTOM_BLADE_LIGHT_EMISSION = 1
 
@@ -110,15 +110,22 @@ local STUN_BOB = 0.14
 local AXE_PART_PREFIX = "Axe"
 
 -- Parry glint.
-local PARRY_GLINT_COLOR = Color3.fromRGB(70, 245, 255)
-local PARRY_GLINT_FLASH_COLOR = Color3.fromRGB(255, 230, 85)
-local PARRY_GLINT_ALPHA = 0.2
-local PARRY_GLINT_SIZE = 1.2
-local PARRY_GLINT_PULSE = 0.75
-local PARRY_GLINT_PULSE_FREQ = 32
-local PARRY_GLINT_FLICKER_FREQ = 36
+local PARRY_GLINT_COLOR = Color3.fromRGB(255, 34, 48)
+local PARRY_GLINT_FLASH_COLOR = Color3.fromRGB(255, 224, 175)
+local PARRY_GLINT_ALPHA = 0.14
+local PARRY_GLINT_SIZE = 1.35
+local PARRY_GLINT_PULSE = 0.85
+local PARRY_GLINT_PULSE_FREQ = 34
+local PARRY_GLINT_FLICKER_FREQ = 38
 local PARRY_GLINT_LIFT = Vector3.new(0, 2.2, 0)
 local PARRY_GLINT_FORWARD = 1.4
+
+-- Golden relic sanctuary shield bubble while buffed by a Predicador de Reliquias.
+local RELIC_SHIELD_COLOR = Color3.fromRGB(255, 220, 105)
+local RELIC_HASTE_COLOR = Color3.fromRGB(255, 175, 75)
+local RELIC_BUBBLE_PADDING = 4.4
+local RELIC_BUBBLE_PULSE_AMP = 0.05
+local RELIC_BUBBLE_PULSE_FREQ = 8
 
 local makeVfxPart: Types.MakeVfxPart = nil :: any
 local ensureRigPart: Types.EnsureRigPart = nil :: any
@@ -383,15 +390,44 @@ local function updateParryGlint(rig: Rig, pos: Vector3, parryTelegraph: boolean,
 	glint.Position = pos + PARRY_GLINT_LIFT + rig.body.CFrame.LookVector * PARRY_GLINT_FORWARD
 end
 
+-- Golden relic sanctuary shield bubble while buffed by a Predicador de Reliquias.
+local function updateRelicShield(rig: Rig, model: Model, pos: Vector3, serverNow: number, clock: number)
+	local relicShield = model:GetAttribute(Attr.Enemy.RelicShield)
+	local relicHasteUntil = model:GetAttribute(Attr.Enemy.RelicHasteUntil)
+	local hasRelicShield = type(relicShield) == "number" and relicShield > 0
+	local hasRelicHaste = type(relicHasteUntil) == "number" and serverNow < relicHasteUntil
+	if hasRelicShield or hasRelicHaste then
+		local bubble = ensureRigPart(
+			rig,
+			"relicShieldBubble",
+			"EnemyRelicShield",
+			RELIC_SHIELD_COLOR,
+			Enum.Material.ForceField,
+			Enum.PartType.Ball,
+			0.35
+		)
+		local pulse = 1 + RELIC_BUBBLE_PULSE_AMP * math.sin(clock * RELIC_BUBBLE_PULSE_FREQ)
+		local diam = (math.max(rig.body.Size.X, rig.body.Size.Z) + RELIC_BUBBLE_PADDING) * pulse
+		bubble.Size = Vector3.new(diam, (rig.body.Size.Y + RELIC_BUBBLE_PADDING) * pulse, diam)
+		bubble.Position = pos + Vector3.new(0, 0.5, 0)
+		bubble.Color = if hasRelicShield then RELIC_SHIELD_COLOR else RELIC_HASTE_COLOR
+		bubble.Transparency = if hasRelicShield then 0.34 else 0.58
+	else
+		clearRigPart(rig, "relicShieldBubble")
+	end
+end
+
 function EnemyOverlays.updateStatusOverlays(
 	rig: Rig,
 	model: Model,
 	pos: Vector3,
 	isStunned: boolean,
 	parryTelegraph: boolean,
+	serverNow: number,
 	clock: number
 )
 	updateAlertIcon(rig, model, clock)
+	updateRelicShield(rig, model, pos, serverNow, clock)
 	updateStunHalo(rig, pos, isStunned, clock)
 	updateAxeVisibility(rig, model)
 	updateParryGlint(rig, pos, parryTelegraph, clock)

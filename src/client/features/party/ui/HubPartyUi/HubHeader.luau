@@ -162,17 +162,17 @@ local function HubHeader(props: HubHeaderProps)
 			size = UDim2.fromOffset(0, 0),
 			automaticSize = Enum.AutomaticSize.XY,
 			padding = 8,
-			accentColor = ui.KINETIC,
+			accentColor = ui.HAZARD,
 			accent = "left",
 		}, {
 			Text = React.createElement("TextLabel", {
 				Size = UDim2.fromOffset(0, 18),
 				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = if props.compact then 12 else 14,
+				Font = ui.TITLE_FONT,
+				TextSize = if props.compact then 13 else 15,
 				TextColor3 = ui.TEXT,
-				Text = "EL COMPLEJO  //  VESTÍBULO AISLADO DE DESPLIEGUE",
+				Text = "EL COMPLEJO  ✦  VESTÍBULO DEL SANTUARIO",
 			}),
 		}),
 		InviteToast = if #props.invites > 0

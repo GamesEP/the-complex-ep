@@ -28,6 +28,7 @@ local Effects = {}
 
 -- The basic combo.
 Effects.hitSpark = ComboVfx.hitSpark
+Effects.parryFlash = ComboVfx.parryFlash
 Effects.attackWindup = ComboVfx.attackWindup
 Effects.slash = ComboVfx.slash
 
@@ -87,11 +88,15 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		end
 	elseif kind == "taunt" then
 		if type(arg2) == "number" then
-			AbilityVfx.taunt(arg1, arg2)
+			AbilityVfx.taunt(arg1, arg2, if type(arg3) == "table" then arg3 else nil)
 		end
 	elseif kind == "bulwark" then
 		if type(arg2) == "number" then
 			AbilityVfx.bulwark(arg1, arg2)
+		end
+	elseif kind == "bulwarkCounter" then
+		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
+			AbilityVfx.bulwarkCounter(arg1, arg2)
 		end
 	elseif kind == "boomerang" then
 		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" then
@@ -103,14 +108,20 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		end
 	elseif kind == "protectBuff" then
 		if type(arg1) == "number" then
-			AbilityVfx.protectBuff(arg1)
+			AbilityVfx.protectBuff(arg1, arg2)
+		end
+	elseif kind == "orbitSlice" then
+		if typeof(arg1) == "Vector3" then
+			AbilityVfx.orbitSlice(arg1)
 		end
 	elseif kind == "shockwave" then
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
-			AbilityVfx.shockwave(arg1, arg2)
+			AbilityVfx.shockwave(arg1, arg2, if type(arg3) == "table" then arg3 else nil)
 		end
 	elseif kind == "clearZones" then
 		AbilityVfx.clearHealZones()
+	elseif kind == "clearOrbits" then
+		AbilityVfx.clearAllOrbits()
 	end
 end)
 

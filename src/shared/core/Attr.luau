@@ -166,6 +166,8 @@ Attr.Enemy = group("Enemy", {
 	Phase = "Phase",
 	PhaseDuration = "PhaseDuration",
 	PhaseStartedAt = "PhaseStartedAt",
+	RelicHasteUntil = "RelicHasteUntil",
+	RelicShield = "RelicShield",
 	SkinnedRig = "SkinnedRig",
 	SlamRadius = "SlamRadius",
 	StunnedUntil = "StunnedUntil",
@@ -184,8 +186,29 @@ Attr.Joint = group("Joint", {
 Attr.Hazard = group("Hazard", {
 	HazardActive = "HazardActive",
 	HazardFade = "HazardFade",
+	HazardLaunchedAt = "HazardLaunchedAt",
+	HazardPreset = "HazardPreset",
 	HazardRadius = "HazardRadius",
+	HazardTelegraph = "HazardTelegraph",
 	HazardZone = "HazardZone",
+})
+
+-- `ReplicatedStorage`: server-resolved full-res image URIs for greyscale VFX textures
+-- (`VfxAssetResolver`), read by pooled client VFX players (`GroundAoE`, `SlashVfx`, `ImpactVfx`, `BeamVfx`).
+Attr.Vfx = group("Vfx", {
+	beamEnergy = "VfxImage_beamEnergy",
+	causticNoise = "VfxImage_causticNoise",
+	chainLinks = "VfxImage_chainLinks",
+	groundCracks = "VfxImage_groundCracks",
+	impactStar = "VfxImage_impactStar",
+	runeCircle = "VfxImage_runeCircle",
+	shockRing = "VfxImage_shockRing",
+	slashArc = "VfxImage_slashArc",
+	slashCore = "VfxImage_slashCore",
+	smokeFlipbook = "VfxImage_smokeFlipbook",
+	softGlow = "VfxImage_softGlow",
+	splatMask = "VfxImage_splatMask",
+	whirlwindSwirl = "VfxImage_whirlwindSwirl",
 })
 
 -- A pickup model under `World.Drops`.
@@ -224,6 +247,12 @@ end
 
 function Attr.abilityLevel(slot: number): string
 	return ABILITY_LEVEL[slot] or error(`no ability slot {slot}`, 2)
+end
+
+-- Per-texture resolved-URI attribute on `ReplicatedStorage` (`VfxAssetResolver`).
+function Attr.vfxImage(key: string): string
+	local attrName = rawget(Attr.Vfx :: any, key)
+	return attrName or error(`no VFX texture key '{key}' registered in Attr.Vfx`, 2)
 end
 
 -- Every registered name, as a set per group. The `attributes` suite asks this rather than

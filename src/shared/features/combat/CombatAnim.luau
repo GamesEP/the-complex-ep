@@ -407,39 +407,89 @@ local function evaluateOverDriveWave(step: number, u: number): { [string]: CFram
 	}
 end
 
--- Rugido: war-cry roar leaning back and flinging both arms wide.
+-- Rugido: predator war-cry + magnetic inward yank — flings arms wide in a chest-out roar,
+-- then violently clenches both arms inward across the chest as enemies are pulled into melee.
 local function evaluateTaunt(u: number): { [string]: CFrame }
-	local burst = easeOutCubic(math.min(u / 0.32, 1))
-	local settle = if u > 0.62 then easeInOutQuad((u - 0.62) / 0.38) else 0
-	local p = burst * (1 - 0.45 * settle)
+	local split = 0.34
+	if u < split then
+		local p = easeOutCubic(u / split)
+		return {
+			Root = CFrame.new(0, -0.22 * p, 0) * CFrame.Angles(0.22 * p, 0, 0),
+			Waist = CFrame.Angles(0.38 * p, 0, 0),
+			Neck = CFrame.Angles(0.42 * p, 0, 0),
+			RightShoulder = CFrame.Angles(0.65 * p, -0.55 * p, 1.65 * p),
+			RightElbow = CFrame.Angles(0.55 * p, 0, 0),
+			LeftShoulder = CFrame.Angles(0.65 * p, 0.55 * p, -1.65 * p),
+			LeftElbow = CFrame.Angles(0.55 * p, 0, 0),
+			RightHip = CFrame.Angles(0.32 * p, 0, 0.14 * p),
+			RightKnee = CFrame.Angles(-0.55 * p, 0, 0),
+			LeftHip = CFrame.Angles(0.32 * p, 0, -0.14 * p),
+			LeftKnee = CFrame.Angles(-0.55 * p, 0, 0),
+		}
+	end
+	local p = easeOutCubic(math.min((u - split) / 0.34, 1))
+	local settle = if u > 0.72 then easeInOutQuad((u - 0.72) / 0.28) else 0
+	local hold = p * (1 - 0.35 * settle)
 	return {
-		Root = CFrame.new(0, -0.18 * p, 0) * CFrame.Angles(0.18 * p, 0, 0),
-		Waist = CFrame.Angles(0.32 * p, 0, 0),
-		Neck = CFrame.Angles(0.36 * p, 0, 0),
-		RightShoulder = CFrame.Angles(0.55 * p, -0.45 * p, 1.45 * p),
-		RightElbow = CFrame.Angles(0.65 * p, 0, 0),
-		LeftShoulder = CFrame.Angles(0.55 * p, 0.45 * p, -1.45 * p),
-		LeftElbow = CFrame.Angles(0.65 * p, 0, 0),
+		Root = CFrame.new(0, lerpNumber(-0.22, -0.34, hold), 0) * CFrame.Angles(lerpNumber(0.22, -0.24, hold), 0, 0),
+		Waist = CFrame.Angles(lerpNumber(0.38, -0.30, hold), 0, 0),
+		Neck = CFrame.Angles(lerpNumber(0.42, 0.22, hold), 0, 0),
+		RightShoulder = CFrame.Angles(
+			lerpNumber(0.65, 1.25, hold),
+			lerpNumber(-0.55, 0.65, hold),
+			lerpNumber(1.65, -0.35, hold)
+		),
+		RightElbow = CFrame.Angles(lerpNumber(0.55, 1.35, hold), 0, 0),
+		LeftShoulder = CFrame.Angles(
+			lerpNumber(0.65, 1.25, hold),
+			lerpNumber(0.55, -0.65, hold),
+			lerpNumber(-1.65, 0.35, hold)
+		),
+		LeftElbow = CFrame.Angles(lerpNumber(0.55, 1.35, hold), 0, 0),
+		RightHip = CFrame.Angles(0.42, 0, 0.14),
+		RightKnee = CFrame.Angles(-0.72, 0, 0),
+		LeftHip = CFrame.Angles(0.42, 0, -0.14),
+		LeftKnee = CFrame.Angles(-0.72, 0, 0),
 	}
 end
 
--- Coraza: locks both arms crossed in front of the chest while planting into a deep armor brace.
+-- Coraza: locks both arms crossed in front of the chest while planting into a deep reactive armor
+-- stomp, then snaps elbows outward as the 4 hexagonal plates lock into orbit.
 local function evaluateBulwark(u: number): { [string]: CFrame }
-	local burst = easeOutCubic(math.min(u / 0.28, 1))
-	local settle = if u > 0.64 then easeInOutQuad((u - 0.64) / 0.36) else 0
-	local p = burst * (1 - 0.4 * settle)
+	local split = 0.42
+	if u < split then
+		local p = easeOutCubic(u / split)
+		return {
+			Root = CFrame.new(0, -0.44 * p, 0) * CFrame.Angles(-0.18 * p, 0, 0),
+			Waist = CFrame.Angles(-0.22 * p, 0, 0),
+			Neck = CFrame.Angles(0.20 * p, 0, 0),
+			RightShoulder = CFrame.Angles(1.45 * p, 0.68 * p, -0.62 * p),
+			RightElbow = CFrame.Angles(1.38 * p, 0, 0),
+			LeftShoulder = CFrame.Angles(1.45 * p, -0.68 * p, 0.62 * p),
+			LeftElbow = CFrame.Angles(1.38 * p, 0, 0),
+			RightHip = CFrame.Angles(0.58 * p, 0, 0.18 * p),
+			RightKnee = CFrame.Angles(-0.95 * p, 0, 0),
+			LeftHip = CFrame.Angles(0.58 * p, 0, -0.18 * p),
+			LeftKnee = CFrame.Angles(-0.95 * p, 0, 0),
+		}
+	end
+	local p = easeOutCubic(math.min((u - split) / 0.36, 1))
 	return {
-		Root = CFrame.new(0, -0.32 * p, 0) * CFrame.Angles(-0.14 * p, 0, 0),
-		Waist = CFrame.Angles(-0.18 * p, 0, 0),
-		Neck = CFrame.Angles(0.16 * p, 0, 0),
-		RightShoulder = CFrame.Angles(1.35 * p, 0.55 * p, -0.55 * p),
-		RightElbow = CFrame.Angles(1.25 * p, 0, 0),
-		LeftShoulder = CFrame.Angles(1.35 * p, -0.55 * p, 0.55 * p),
-		LeftElbow = CFrame.Angles(1.25 * p, 0, 0),
-		RightHip = CFrame.Angles(0.45 * p, 0, 0.14 * p),
-		RightKnee = CFrame.Angles(-0.75 * p, 0, 0),
-		LeftHip = CFrame.Angles(0.45 * p, 0, -0.14 * p),
-		LeftKnee = CFrame.Angles(-0.75 * p, 0, 0),
+		Root = CFrame.new(0, lerpNumber(-0.44, -0.14, p), 0) * CFrame.Angles(lerpNumber(-0.18, 0.14, p), 0, 0),
+		Waist = CFrame.Angles(lerpNumber(-0.22, 0.18, p), 0, 0),
+		Neck = CFrame.Angles(lerpNumber(0.20, -0.12, p), 0, 0),
+		RightShoulder = CFrame.Angles(
+			lerpNumber(1.45, 0.82, p),
+			lerpNumber(0.68, -0.35, p),
+			lerpNumber(-0.62, 1.35, p)
+		),
+		RightElbow = CFrame.Angles(lerpNumber(1.38, 0.55, p), 0, 0),
+		LeftShoulder = CFrame.Angles(lerpNumber(1.45, 0.82, p), lerpNumber(-0.68, 0.35, p), lerpNumber(0.62, -1.35, p)),
+		LeftElbow = CFrame.Angles(lerpNumber(1.38, 0.55, p), 0, 0),
+		RightHip = CFrame.Angles(lerpNumber(0.58, 0.25, p), 0, 0.14),
+		RightKnee = CFrame.Angles(lerpNumber(-0.95, -0.42, p), 0, 0),
+		LeftHip = CFrame.Angles(lerpNumber(0.58, 0.25, p), 0, -0.14),
+		LeftKnee = CFrame.Angles(lerpNumber(-0.95, -0.42, p), 0, 0),
 	}
 end
 
@@ -519,9 +569,32 @@ local function evaluateShockwave(u: number): { [string]: CFrame }
 	}
 end
 
--- Evaluates an active one-shot action (`attack`, `heavyAttack`, `dash`, `spin`, `stinger`,
--- `overdriveWave`, `parry`, `taunt`, `bulwark`, `healPulse`, `protectField`, `shockwave`, `land`)
--- at `elapsed` seconds.
+-- Aerial double-jump acrobatic 360-degree tucked front-flip spin with a subtle corkscrew twist
+-- so the rotation reads cleanly from the 45-degree isometric camera.
+local function evaluateDoubleJump(u: number): { [string]: CFrame }
+	local progress = easeOutCubic(clamp01(u))
+	local spinPitch = -math.pi * 2 * progress
+	local twist = math.sin(clamp01(u) * math.pi)
+	local yawFlair = twist * 0.65
+	local rollFlair = twist * 0.28
+	return {
+		Root = CFrame.new(0, 0.22 * twist, 0) * CFrame.Angles(spinPitch, yawFlair, rollFlair),
+		Waist = CFrame.Angles(-0.55 * twist, 0.22 * twist, 0),
+		Neck = CFrame.Angles(-0.35 * twist, 0, 0),
+		RightShoulder = CFrame.Angles(1.35 * twist, -0.35 * twist, 0.95 * twist),
+		RightElbow = CFrame.Angles(1.1 * twist, 0, 0),
+		LeftShoulder = CFrame.Angles(1.35 * twist, 0.35 * twist, -0.95 * twist),
+		LeftElbow = CFrame.Angles(1.1 * twist, 0, 0),
+		RightHip = CFrame.Angles(1.45 * twist, 0, 0.14 * twist),
+		RightKnee = CFrame.Angles(-2.15 * twist, 0, 0),
+		LeftHip = CFrame.Angles(1.25 * twist, 0, -0.14 * twist),
+		LeftKnee = CFrame.Angles(-1.95 * twist, 0, 0),
+	}
+end
+
+-- Evaluates an active one-shot action (`attack`, `heavyAttack`, `dash`, `doubleJump`, `spin`,
+-- `stinger`, `overdriveWave`, `parry`, `taunt`, `bulwark`, `healPulse`, `protectField`,
+-- `shockwave`, `land`) at `elapsed` seconds.
 function CombatAnim.evaluate(action: string, step: number?, elapsed: number): Pose
 	local key = CombatAnim.specKey(action, step)
 	local spec = Config.ANIMATIONS[key]
@@ -538,6 +611,8 @@ function CombatAnim.evaluate(action: string, step: number?, elapsed: number): Po
 		joints = evaluateHeavyAttack(u)
 	elseif action == "dash" then
 		joints = evaluateDash(u)
+	elseif action == "doubleJump" then
+		joints = evaluateDoubleJump(u)
 	elseif action == "spin" then
 		joints = evaluateSpin(u)
 	elseif action == "stinger" then
@@ -803,11 +878,21 @@ local function testCoreActionPoses()
 	local spinEnd = CombatAnim.evaluate("spin", nil, Config.ANIMATIONS.spin.duration + 0.01)
 	assert(not spinEnd.active, "spin ends cleanly after duration")
 
-	-- Jump rises with tucked leg, falls with extended legs, and landing squashes root downward.
+	-- Jump rises with tucked leg, falls with extended legs, double jump executes a tucked 360-deg spin,
+	-- and landing squashes root downward.
 	local rise = CombatAnim.jumpPose(25)
 	local fall = CombatAnim.jumpPose(-25)
 	assert(rise.active and fall.active, "jump poses are active")
 	assert(rise.joints.RightHip ~= fall.joints.RightHip, "rising and falling jump poses differ")
+	local djMid = CombatAnim.evaluate("doubleJump", nil, Config.ANIMATIONS.doubleJump.duration * 0.45)
+	assert(
+		djMid.active and hasJoint(djMid, "Root") and hasJoint(djMid, "RightKnee"),
+		"doubleJump drives 360-deg tucked spin"
+	)
+	assert(
+		not CombatAnim.evaluate("doubleJump", nil, Config.ANIMATIONS.doubleJump.duration + 0.01).active,
+		"doubleJump ends cleanly"
+	)
 	local land = CombatAnim.evaluate("land", nil, Config.ANIMATIONS.land.duration * 0.5)
 	assert(land.active and land.joints.Root.Position.Y < -0.1, "landing squashes root downward")
 end

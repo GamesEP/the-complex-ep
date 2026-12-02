@@ -92,6 +92,8 @@ local function CombatHud(props: any): any
 	local activeSlot = hooks.useAtom(AbilityStore.slot)
 	local hasDoubleJump = hooks.useAttribute(player, Attr.Player.HasDoubleJump) == true
 	local hasDoubleDash = hooks.useAttribute(player, Attr.Player.HasDoubleDash) == true
+	local hasDashBoost = hooks.useAttribute(player, Attr.Player.HasDashBoost) == true
+	local hasSwiftDash = hooks.useAttribute(player, Attr.Player.HasSwiftDash) == true
 
 	-- Active ability slots and levels come from drafted run upgrades (`AbilitySlot1..3`).
 	local rawSlot1 = hooks.useAttribute(player, Attr.Player.AbilitySlot1)
@@ -175,6 +177,8 @@ local function CombatHud(props: any): any
 			squadMates = squadMates,
 			hasDoubleJump = hasDoubleJump,
 			hasDoubleDash = hasDoubleDash,
+			hasDashBoost = hasDashBoost,
+			hasSwiftDash = hasSwiftDash,
 			buffTimers = buffTimers,
 		}),
 		Sector = React.createElement(SectorHeader.SectorHeader, {

@@ -1,8 +1,8 @@
 --!strict
 --[[
 	The three original abilities, which keep their own remotes (docs/abilities.md): Torbellino
-	(spin), Estocada (stinger) and Corte Final (overdrive: the channelled aura and the crescent
-	waves it fires).
+	(pooled spiral cyclone via `SlashVfx.playFollow`), Estocada (stinger thrust with Mach rings
+	and echoes) and Corte Final (overdrive channelled aura and crescent waves).
 ]]
 
 local Debris = game:GetService("Debris")
@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
+local SlashVfx = require(Client.core.SlashVfx)
 local Vfx = require(Client.core.Vfx)
 
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
@@ -22,57 +23,7 @@ local Common = require(script.Parent.Common)
 
 local OriginalAbilityVfx = {}
 
--- Spin: a floor shock ring, ember burst, flash, wind dome, and two opposing six-segment blade ribbons.
-local SPIN_FLOOR_DROP = 1.8
-local SPIN_RING_START_RADIUS = 2.2
-local SPIN_RING_MIN_SPAN = 0.5
-local SPIN_RING_COLOR = Color3.fromRGB(255, 200, 90)
-local SPIN_RING_SECONDS = 0.36
-local SPIN_RING_WIDTH = 0.55 * 1.25
-local SPIN_EMBER_COLOR = Color3.fromRGB(255, 235, 150)
-local SPIN_EMBER_FADE = Color3.fromRGB(255, 120, 40)
-local SPIN_EMBER_COUNT = 18
-local SPIN_EMBER_SPEED = NumberRange.new(18, 30)
-local SPIN_EMBER_LIFETIME = NumberRange.new(0.25, 0.45)
-local SPIN_EMBER_SIZE = 0.5
-local SPIN_EMBER_SPREAD = 70
-local SPIN_EMBER_DRAG = 4
-local SPIN_FLASH_COLOR = Color3.fromRGB(255, 190, 90)
-local SPIN_FLASH_RANGE_SCALE = 1.6
-local SPIN_FLASH_SECONDS = 0.3
-local SPIN_DOME_SIZE = 3.2
-local SPIN_DOME_COLOR = Color3.fromRGB(255, 215, 120)
-local SPIN_DOME_TRANSPARENCY = 0.32
-local SPIN_DOME_SECONDS = 0.34
-local SPIN_DOME_SPREAD = 1.65
-local SPIN_BLADE_SEGMENTS = 6
-local SPIN_TIP = Color3.fromRGB(255, 250, 225)
-local SPIN_BODY = Color3.fromRGB(255, 205, 90)
-local SPIN_TAIL = Color3.fromRGB(255, 130, 48)
-local SPIN_SEGMENT_SIZE = Vector3.new(1.2, 0.22, 1.4)
-local SPIN_SEGMENT_TRANSPARENCY = 0.14
-local SPIN_SECONDS = 0.36
-local SPIN_SEGMENT_STEP = math.rad(22)
--- Per frame: the ribbons turn at this rate and grow from 45% of the radius with an ease-out.
-local SPIN_TURN_RATE = 20
-local SPIN_START_REACH = 0.45
-local SPIN_GROW_REACH = 0.55
-local SPIN_FADE_FROM = 0.55
-local SPIN_FADE_SPAN = 0.45
-local SPIN_TAIL_SHRINK = 0.14
-local SPIN_WOBBLE = 0.35
-local SPIN_CHORD_OVERLAP = 1.38
-local SPIN_MIN_CHORD = 0.45
-local SPIN_RIBBON_WIDTH = 1.35
-local SPIN_RIBBON_WIDTH_TAPER = 0.65
-local SPIN_RIBBON_HEIGHT = 0.22
-local SPIN_RIBBON_HEIGHT_TAPER = 0.5
-local SPIN_RIBBON_TILT_DEG = 14
-local SPIN_RIBBON_TRANSPARENCY = 0.1
-local SPIN_RIBBON_TAIL_FADE = 0.65
-local SPIN_RIBBON_END_FADE = 0.85
-
--- Stinger: a ribbon trail on the root, a needle glint ahead of the blade, echoes and skid marks.
+-- Stinger: a ribbon trail on the root, a needle glint ahead of the blade, echoes and Mach rings.
 local STINGER_TRAIL_HALF_HEIGHT = 1.35
 local STINGER_TRAIL_HEAD = Color3.fromRGB(255, 235, 190)
 local STINGER_TRAIL_MID = Color3.fromRGB(255, 110, 60)
@@ -81,40 +32,39 @@ local STINGER_TRAIL_TRANSPARENCY = 0.25
 local STINGER_TRAIL_MID_TRANSPARENCY = 0.68
 local STINGER_TRAIL_WIDTH_TAIL = 0.05
 local STINGER_TRAIL_LIFETIME = 0.28
--- The trail stops emitting just after the thrust ends, then lingers long enough for its tail to fade.
 local STINGER_TRAIL_STOP_GRACE = 0.02
 local STINGER_TRAIL_DEBRIS_GRACE = 0.36
-local STINGER_NEEDLE_SIZE = Vector3.new(0.48, 0.48, 5.2)
-local STINGER_NEEDLE_COLOR = Color3.fromRGB(255, 225, 155)
-local STINGER_NEEDLE_TRANSPARENCY = 0.14
-local STINGER_HALO_SIZE = Vector3.new(1.15, 0.85, 6.2)
-local STINGER_HALO_COLOR = Color3.fromRGB(255, 90, 55)
-local STINGER_HALO_TRANSPARENCY = 0.48
-local STINGER_NEEDLE_SPAWN_LEAD = 3.0
-local STINGER_HALO_SPAWN_LEAD = 2.6
-local STINGER_SPAWN_AIM = 10
-local STINGER_NEEDLE_LEAD = 3.2
-local STINGER_HALO_LEAD = 2.8
+local STINGER_NEEDLE_SIZE = Vector3.new(0.54, 0.54, 6.2)
+local STINGER_NEEDLE_COLOR = Color3.fromRGB(255, 240, 185)
+local STINGER_NEEDLE_TRANSPARENCY = 0.08
+local STINGER_HALO_SIZE = Vector3.new(1.45, 1.05, 7.2)
+local STINGER_HALO_COLOR = Color3.fromRGB(255, 85, 48)
+local STINGER_HALO_TRANSPARENCY = 0.42
+local STINGER_NEEDLE_SPAWN_LEAD = 3.2
+local STINGER_HALO_SPAWN_LEAD = 2.8
+local STINGER_SPAWN_AIM = 12
+local STINGER_NEEDLE_LEAD = 3.4
+local STINGER_HALO_LEAD = 2.9
 local STINGER_AIM = 12
 local STINGER_NEEDLE_FADE_SECONDS = 0.14
-local STINGER_NEEDLE_END_SIZE = Vector3.new(0.08, 0.08, 7.5)
+local STINGER_NEEDLE_END_SIZE = Vector3.new(0.08, 0.08, 8.5)
 local STINGER_NEEDLE_DEBRIS = 0.18
 local STINGER_HALO_FADE_SECONDS = 0.16
-local STINGER_HALO_END_SIZE = Vector3.new(0.2, 0.2, 8.5)
+local STINGER_HALO_END_SIZE = Vector3.new(0.25, 0.25, 9.5)
 local STINGER_HALO_DEBRIS = 0.2
 local STINGER_ECHO_COLORS = {
 	Color3.fromRGB(255, 145, 70),
-	Color3.fromRGB(255, 90, 65),
-	Color3.fromRGB(255, 60, 105),
+	Color3.fromRGB(255, 85, 58),
+	Color3.fromRGB(255, 50, 95),
 }
 local STINGER_ECHO_INTERVAL = 0.048
-local STINGER_ECHO_TRANSPARENCY = 0.52
+local STINGER_ECHO_TRANSPARENCY = 0.48
 local STINGER_ECHO_FADE = 0.28
 local STINGER_SKID_DROP = 2.45
-local STINGER_SKID_SIZE = Vector3.new(0.85, 0.06, 2.8)
-local STINGER_SKID_TRANSPARENCY = 0.55
-local STINGER_SKID_SECONDS = 0.32
-local STINGER_SKID_END_SIZE = Vector3.new(0.3, 0.04, 3.6)
+local STINGER_SKID_SIZE = Vector3.new(1.05, 0.07, 3.2)
+local STINGER_SKID_TRANSPARENCY = 0.45
+local STINGER_SKID_SECONDS = 0.34
+local STINGER_SKID_END_SIZE = Vector3.new(0.32, 0.04, 4.0)
 
 -- Over Drive charge: four outer arcs closing in and four inner ones opening out, counter-rotating.
 local OD_CHARGE_MIN_SECONDS = 0.1
@@ -190,119 +140,39 @@ local OD_WAVE_FADE_FROM = 0.62
 local OD_WAVE_FADE_SPAN = 0.38
 local OD_WAVE_DEBRIS = 0.2
 
--- Positions the twin opposing 6-segment whirlwind blade ribbons for one frame.
-local function updateSpinRibbons(segs: { Part }, pos: Vector3, radius: number, elapsed: number, u: number)
-	local baseAngle = elapsed * SPIN_TURN_RATE
-	local curR = radius * (SPIN_START_REACH + SPIN_GROW_REACH * (1 - (1 - u) * (1 - u)))
-	local fade = if u > SPIN_FADE_FROM then (u - SPIN_FADE_FROM) / SPIN_FADE_SPAN else 0
-	for bladeIdx = 0, 1 do
-		local bladeBase = baseAngle + bladeIdx * math.pi
-		local tilt = if bladeIdx == 0 then 1 else -1
-		for seg = 1, SPIN_BLADE_SEGMENTS do
-			local p = segs[bladeIdx * SPIN_BLADE_SEGMENTS + seg]
-			local a0 = bladeBase - (seg - 1) * SPIN_SEGMENT_STEP
-			local a1 = bladeBase - seg * SPIN_SEGMENT_STEP
-			local frac = (seg - 1) / (SPIN_BLADE_SEGMENTS - 1)
-			local rSeg = curR * (1 - frac * SPIN_TAIL_SHRINK)
-			local pt0 = Vector3.new(
-				pos.X + math.cos(a0) * rSeg,
-				pos.Y + math.sin(a0) * SPIN_WOBBLE * tilt,
-				pos.Z + math.sin(a0) * rSeg
-			)
-			local pt1 = Vector3.new(
-				pos.X + math.cos(a1) * rSeg,
-				pos.Y + math.sin(a1) * SPIN_WOBBLE * tilt,
-				pos.Z + math.sin(a1) * rSeg
-			)
-			local mid = (pt0 + pt1) * 0.5
-			local chord = math.max((pt1 - pt0).Magnitude * SPIN_CHORD_OVERLAP, SPIN_MIN_CHORD)
-			p.Size = Vector3.new(
-				SPIN_RIBBON_WIDTH * (1 - frac * SPIN_RIBBON_WIDTH_TAPER),
-				SPIN_RIBBON_HEIGHT * (1 - frac * SPIN_RIBBON_HEIGHT_TAPER),
-				chord
-			)
-			p.CFrame = CFrame.lookAt(mid, pt0) * CFrame.Angles(0, 0, math.rad(SPIN_RIBBON_TILT_DEG * tilt))
-			p.Transparency =
-				math.clamp(SPIN_RIBBON_TRANSPARENCY + frac * SPIN_RIBBON_TAIL_FADE + fade * SPIN_RIBBON_END_FADE, 0, 1)
-		end
-	end
-end
-
--- Silky 360° whirlwind spin: twin opposing curved golden-amber blade ribbons + smooth Beam
--- floor shock ring + flying embers, flash, and soft ForceField wind dome.
+-- Dynamic 360° whirlwind cyclone (`Torbellino`): pooled 3-layer spiral cyclone prefab
+-- (`VfxSlashArc` with `whirlwindSwirl`) following the player + floor shock ring + ember debris.
 function OriginalAbilityVfx.spin(root: BasePart)
 	local radius = Config.SPIN_RADIUS
-	local origin = root.Position - Vector3.new(0, SPIN_FLOOR_DROP, 0)
+	local origin = Vector3.new(root.Position.X, 0.26, root.Position.Z)
+
+	SlashVfx.playFollow(root, "spinWhirlwind", radius)
 	Vfx.ring({
 		position = origin,
-		from = SPIN_RING_START_RADIUS,
-		to = math.max(radius, SPIN_RING_START_RADIUS + SPIN_RING_MIN_SPAN),
-		color = SPIN_RING_COLOR,
-		duration = SPIN_RING_SECONDS,
-		width = SPIN_RING_WIDTH,
+		from = 2.0,
+		to = radius * 1.05,
+		color = Color3.fromRGB(255, 195, 65),
+		duration = 0.38,
+		width = 0.78,
+		rise = 0.85,
 	})
-	-- Embers flung off the blades, flat and outward, so the whirl leaves something in the air.
-	Vfx.burst({
-		position = root.Position,
-		color = SPIN_EMBER_COLOR,
-		fadeTo = SPIN_EMBER_FADE,
-		count = SPIN_EMBER_COUNT,
-		speed = SPIN_EMBER_SPEED,
-		lifetime = SPIN_EMBER_LIFETIME,
-		size = SPIN_EMBER_SIZE,
-		spread = SPIN_EMBER_SPREAD,
-		drag = SPIN_EMBER_DRAG,
+	Vfx.debris({
+		origin = root.Position,
+		count = 10,
+		radius = radius * 0.4,
+		color = Color3.fromRGB(255, 185, 65),
+		accentColor = Color3.fromRGB(255, 248, 200),
+		speed = 24,
+		upSpeed = 12,
+		duration = 0.38,
+		size = 0.34,
+		stretch = true,
 	})
-	Vfx.flash({
-		position = root.Position,
-		color = SPIN_FLASH_COLOR,
-		range = radius * SPIN_FLASH_RANGE_SCALE,
-		duration = SPIN_FLASH_SECONDS,
-	})
-
-	Vfx.spawnTweenedPart({
-		size = Vector3.one * SPIN_DOME_SIZE,
-		cframe = CFrame.new(root.Position),
-		color = SPIN_DOME_COLOR,
-		shape = Enum.PartType.Ball,
-		material = Enum.Material.ForceField,
-		transparency = SPIN_DOME_TRANSPARENCY,
-		duration = SPIN_DOME_SECONDS,
-		goal = { Size = Vector3.one * (radius * SPIN_DOME_SPREAD), Transparency = 1 },
-	})
-
-	local model = Instance.new("Model")
-	model.Name = "PlayerSpinRibbons"
-	model.Parent = workspace
-
-	local segs: { Part } = {}
-	for i = 1, SPIN_BLADE_SEGMENTS * 2 do
-		local segIdx = ((i - 1) % SPIN_BLADE_SEGMENTS) + 1
-		local color = if segIdx == 1 then SPIN_TIP elseif segIdx <= 3 then SPIN_BODY else SPIN_TAIL
-		local p = Vfx.smoothPart(SPIN_SEGMENT_SIZE, CFrame.new(root.Position), color, SPIN_SEGMENT_TRANSPARENCY)
-		p.Parent = model
-		table.insert(segs, p)
-	end
-
-	local startedAt = os.clock()
-	local duration = SPIN_SECONDS
-	local conn: RBXScriptConnection
-	conn = RunService.RenderStepped:Connect(function()
-		local elapsed = os.clock() - startedAt
-		local u = elapsed / duration
-		if u >= 1 or not model.Parent or not root.Parent then
-			conn:Disconnect()
-			model:Destroy()
-			return
-		end
-		updateSpinRibbons(segs, root.Position, radius, elapsed, u)
-	end)
 
 	SoundPlayer.play("playerSpin")
 	PlayerAnimator.playLocal("spin")
 end
 
--- Attach a clean, tapered ribbon Trail to the lunging character for the duration of the thrust.
 local function attachStingerTrail(root: BasePart, duration: number)
 	local topAtt = Instance.new("Attachment")
 	topAtt.Position = Vector3.new(0, STINGER_TRAIL_HALF_HEIGHT, 0)
@@ -344,8 +214,7 @@ local function attachStingerTrail(root: BasePart, duration: number)
 	Debris:AddItem(botAtt, duration + STINGER_TRAIL_DEBRIS_GRACE)
 end
 
--- DMC-style Stinger piercing thrust: leaves crisp character afterimage echoes, a silky tapered
--- ribbon trail, a slim needle-tip glint ahead of the blade, and faint floor skid marks (no boxes).
+-- DMC-style Stinger piercing thrust: ignition flash, supersonic Mach collar rings, echoes, trail.
 function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal: boolean?)
 	local dir = Vfx.flatUnit(direction)
 	local duration = Config.STINGER_DURATION
@@ -355,7 +224,26 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 		attachStingerTrail(root, duration)
 	end
 
-	-- Slim tapered energy needle gliding right at the blade tip during the thrust.
+	Vfx.flash({
+		position = root.Position,
+		color = Color3.fromRGB(255, 115, 55),
+		range = 18,
+		brightness = 4.2,
+		duration = 0.28,
+	})
+	Vfx.burst({
+		position = root.Position,
+		color = Color3.fromRGB(255, 240, 185),
+		fadeTo = Color3.fromRGB(255, 60, 40),
+		count = 20,
+		speed = NumberRange.new(16, 32),
+		lifetime = NumberRange.new(0.2, 0.4),
+		size = 0.5,
+		spread = 45,
+		drag = 4,
+		direction = -dir,
+	})
+
 	local needle = Vfx.smoothPart(
 		STINGER_NEEDLE_SIZE,
 		CFrame.lookAt(root.Position + dir * STINGER_NEEDLE_SPAWN_LEAD, root.Position + dir * STINGER_SPAWN_AIM),
@@ -368,8 +256,8 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 		STINGER_HALO_COLOR,
 		STINGER_HALO_TRANSPARENCY
 	)
+	halo.Material = Enum.Material.ForceField
 
-	-- Sample clean translucent silhouette echoes + faint floor skid marks along the thrust path.
 	local startedAt = os.clock()
 	local lastEchoAt = -1
 	local echoIndex = 0
@@ -380,6 +268,29 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 		local elapsed = os.clock() - startedAt
 		if elapsed >= duration or not root.Parent then
 			conn:Disconnect()
+			if root.Parent then
+				local endPos = root.Position + dir * 3.5
+				Vfx.ring({
+					position = Vector3.new(endPos.X, 0.28, endPos.Z),
+					from = 1.2,
+					to = 6.2,
+					color = Color3.fromRGB(255, 115, 55),
+					duration = 0.24,
+					width = 0.55,
+				})
+				Vfx.burst({
+					position = endPos,
+					color = Color3.fromRGB(255, 240, 175),
+					fadeTo = Color3.fromRGB(255, 65, 45),
+					count = 16,
+					speed = NumberRange.new(14, 28),
+					lifetime = NumberRange.new(0.18, 0.35),
+					size = 0.45,
+					spread = 55,
+					drag = 4,
+					direction = dir,
+				})
+			end
 			TweenService:Create(
 				needle,
 				TweenInfo.new(STINGER_NEEDLE_FADE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -407,7 +318,18 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 			if character and character:IsA("Model") then
 				Common.spawnCharacterEcho(character, tint, STINGER_ECHO_TRANSPARENCY, STINGER_ECHO_FADE)
 			end
-			-- Faint ground footprint / skid streak left behind the lunge.
+			if echoIndex % 2 == 1 then
+				Vfx.spawnTweenedPart({
+					size = Vector3.new(2.2, 2.2, 0.28),
+					cframe = CFrame.lookAt(curPos + aimDir * 1.4, curPos + aimDir * 8),
+					color = Color3.fromRGB(255, 210, 125),
+					smooth = true,
+					material = Enum.Material.ForceField,
+					transparency = 0.2,
+					duration = 0.2,
+					goal = { Size = Vector3.new(5.2, 5.2, 0.12), Transparency = 1 },
+				})
+			end
 			local skidPos = curPos - Vector3.new(0, STINGER_SKID_DROP, 0)
 			Vfx.spawnTweenedPart({
 				size = STINGER_SKID_SIZE,
@@ -428,9 +350,7 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 	end
 end
 
--- DMC-style Over Drive channeling aura: sleek converging counter-rotating curved energy arcs
--- around the swordsman (zero solid neon discs).
-function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number)
+function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number): () -> ()
 	local startedAt = os.clock()
 	local dur = math.max(duration, OD_CHARGE_MIN_SECONDS)
 	local model = Instance.new("Model")
@@ -458,12 +378,21 @@ function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number
 		table.insert(innerArcs, n)
 	end
 
-	local conn: RBXScriptConnection
+	local conn: RBXScriptConnection? = nil
+	local function cleanup()
+		if conn then
+			conn:Disconnect()
+			conn = nil
+		end
+		if model.Parent then
+			model:Destroy()
+		end
+	end
+
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
-		if elapsed >= dur or not root.Parent or not model.Parent then
-			conn:Disconnect()
-			model:Destroy()
+		if elapsed >= dur or not root:IsDescendantOf(workspace) or not model.Parent then
+			cleanup()
 			return
 		end
 		local p = math.clamp(elapsed / dur, 0, 1)
@@ -474,7 +403,6 @@ function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number
 		local innerR = OD_CHARGE_INNER_RADIUS
 			+ p * OD_CHARGE_INNER_OPEN
 			+ math.cos(elapsed * OD_CHARGE_INNER_JITTER_RATE) * OD_CHARGE_INNER_JITTER
-		-- The outer arcs warm from violet to rose as the channel fills.
 		local outerCol = Color3.fromRGB(255, math.round(65 + p * 85), math.round(245 - p * 165))
 		for i = 1, OD_CHARGE_ARCS do
 			local oa = elapsed * (OD_CHARGE_OUTER_SPEED + p * OD_CHARGE_OUTER_SPEED_GAIN) + (i - 1) * (math.pi * 0.5)
@@ -502,6 +430,7 @@ function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number
 			innerArcs[i].Transparency = OD_CHARGE_INNER_FADE - p * OD_CHARGE_INNER_FADE_GAIN
 		end
 	end)
+	return cleanup
 end
 
 type WaveSegment = {
@@ -510,7 +439,6 @@ type WaveSegment = {
 	localCf: CFrame,
 }
 
--- Invisible anchor carrier for the crescent's silky ribbon Trail from upper tip to lower tip.
 local function buildWaveCarrier(
 	waveModel: Model,
 	halfSpan: number,
@@ -558,8 +486,6 @@ local function buildWaveCarrier(
 	return carrier, trail
 end
 
--- Build the smooth curved crescent moon slash: 7 overlapping tapered razor ellipsoids (outer
--- glow + incandescent leading cutting edge), widest at the bow and needle-sharp at both tips.
 local function buildWaveSegments(
 	waveModel: Model,
 	halfSpan: number,
@@ -574,13 +500,11 @@ local function buildWaveSegments(
 	local segChord = arcRadius * stepRad * OD_WAVE_CHORD_OVERLAP
 
 	for i = 1, segmentCount do
-		local frac = (i - 1) / math.max(segmentCount - 1, 1) -- 0..1
+		local frac = (i - 1) / math.max(segmentCount - 1, 1)
 		local theta = -halfSpan + frac * (halfSpan * 2)
-		-- Smooth bell taper: full depth in the center of the crescent, razor-thin at both tips.
 		local taper = math.max(math.cos(theta * OD_WAVE_TAPER_RATE), OD_WAVE_MIN_TAPER)
 		local localY = math.sin(theta) * arcRadius
 		local localZ = (1 - math.cos(theta)) * arcRadius
-		-- Tilt each segment tangent to the curve in the Y-Z plane (leading bow faces -Z).
 		local localCf = CFrame.new(0, localY, localZ) * CFrame.Angles(-theta, 0, 0)
 
 		local outer = Vfx.smoothPart(
@@ -609,8 +533,6 @@ local function buildWaveSegments(
 	return segments
 end
 
--- Curved razor-sharp DMC Over Drive crescent energy slash rocketing downrange (composed of
--- smooth tapered ellipsoid arc segments + silky Trail ribbon — zero rectangular blocks).
 function OriginalAbilityVfx.overDriveWave(origin: Vector3, direction: Vector3, waveIndex: number)
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if flat.Magnitude < 1e-3 then
@@ -620,7 +542,6 @@ function OriginalAbilityVfx.overDriveWave(origin: Vector3, direction: Vector3, w
 	local range = Config.OVERDRIVE_WAVE_RANGE
 	local isFinal = waveIndex >= Config.OVERDRIVE_WAVES
 	local scale = if isFinal then OD_WAVE_FINAL_SCALE else (OD_WAVE_SCALE + waveIndex * OD_WAVE_SCALE_STEP)
-	-- Wave 1: diagonal right slash, Wave 2: diagonal left slash, Wave 3: towering vertical cleave.
 	local roll = if waveIndex == 1
 		then OD_WAVE_ROLL_FIRST
 		elseif waveIndex == 2 then OD_WAVE_ROLL_SECOND
@@ -639,7 +560,6 @@ function OriginalAbilityVfx.overDriveWave(origin: Vector3, direction: Vector3, w
 	local carrier, trail = buildWaveCarrier(waveModel, halfSpan, arcRadius, primaryColor, coreColor)
 	local segments = buildWaveSegments(waveModel, halfSpan, arcRadius, scale, primaryColor, coreColor)
 
-	-- Position immediately on frame 0 so the Trail never stretches from world origin.
 	local function placeAt(distance: number, fade: number)
 		local pos = origin + dir * distance + Vector3.new(0, OD_WAVE_LIFT, 0)
 		local baseCf = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, 0, roll)
@@ -655,15 +575,68 @@ function OriginalAbilityVfx.overDriveWave(origin: Vector3, direction: Vector3, w
 		end
 	end
 
+	local waveLight = Instance.new("PointLight")
+	waveLight.Color = primaryColor
+	waveLight.Range = 18 * scale
+	waveLight.Brightness = 3.5
+	waveLight.Shadows = false
+	waveLight.Parent = carrier
+
+	Vfx.flash({
+		position = origin + dir * 3,
+		color = primaryColor,
+		range = 20 * scale,
+		brightness = 4.5,
+		duration = 0.24,
+	})
+	Vfx.burst({
+		position = origin + dir * 2.5,
+		color = coreColor,
+		fadeTo = primaryColor,
+		count = if isFinal then 24 else 14,
+		speed = NumberRange.new(18, 36),
+		lifetime = NumberRange.new(0.2, 0.4),
+		size = 0.55 * scale,
+		spread = 45,
+		drag = 4,
+		direction = dir,
+	})
+
 	placeAt(OD_WAVE_START_DISTANCE, 0)
 
 	local startedAt = os.clock()
+	local lastScorchAt = -1
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
-		local u = (os.clock() - startedAt) / travelTime
+		local elapsed = os.clock() - startedAt
+		local u = elapsed / travelTime
 		if u >= 1 or not waveModel.Parent then
 			conn:Disconnect()
 			trail.Enabled = false
+			waveLight.Enabled = false
+			if isFinal then
+				local endPos = origin + dir * range
+				Vfx.ring({
+					position = Vector3.new(endPos.X, 0.28, endPos.Z),
+					from = 2.0,
+					to = 11.5,
+					color = primaryColor,
+					duration = 0.36,
+					width = 0.85,
+				})
+				Vfx.debris({
+					origin = endPos,
+					count = 10,
+					radius = 1.6,
+					color = primaryColor,
+					accentColor = coreColor,
+					speed = 24,
+					upSpeed = 16,
+					duration = 0.42,
+					size = 0.42,
+					stretch = true,
+				})
+			end
 			for _, seg in ipairs(segments) do
 				seg.outer.Transparency = 1
 				seg.core.Transparency = 1
@@ -671,11 +644,26 @@ function OriginalAbilityVfx.overDriveWave(origin: Vector3, direction: Vector3, w
 			Debris:AddItem(waveModel, OD_WAVE_DEBRIS)
 			return
 		end
-		-- Explosive initial slash velocity easing smoothly across the arena.
 		local ease = 1 - (1 - u) * (1 - u)
 		local dist = OD_WAVE_START_DISTANCE + (range - OD_WAVE_START_DISTANCE) * ease
 		local fade = if u > OD_WAVE_FADE_FROM then (u - OD_WAVE_FADE_FROM) / OD_WAVE_FADE_SPAN else 0
 		placeAt(dist, fade)
+		if elapsed - lastScorchAt >= 0.065 then
+			lastScorchAt = elapsed
+			local gp = Vector3.new(origin.X + dir.X * dist, 0.24, origin.Z + dir.Z * dist)
+			Vfx.burst({
+				position = gp,
+				color = coreColor,
+				fadeTo = primaryColor,
+				count = 4,
+				speed = NumberRange.new(8, 18),
+				lifetime = NumberRange.new(0.18, 0.32),
+				size = 0.42 * scale,
+				spread = 50,
+				gravity = 26,
+				drag = 3,
+			})
+		end
 	end)
 end
 

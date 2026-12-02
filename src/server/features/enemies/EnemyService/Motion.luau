@@ -10,6 +10,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Arena = require(Shared.core.Arena)
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
@@ -98,11 +99,32 @@ local NO_TARGET_CANCEL_PHASES: { [string]: boolean } = {
 	areaWindup = true,
 	contactWindup = true,
 	contactActive = true,
+	bossConeWindup = true,
+	bossLeapWindup = true,
+	bossLeap = true,
+	bossNovaWindup = true,
+	myDashWindup = true,
+	myDash = true,
+	myBladesWindup = true,
+	mySweepWindup = true,
+	mySweep = true,
+	gonRainWindup = true,
+	gonGravityWindup = true,
+	gonGravity = true,
+	gonRingsWindup = true,
+	preacherChannel = true,
+	gargoyleDiveWindup = true,
+	gargoyleDive = true,
+	jailerChainWindup = true,
+	inquisitorVanish = true,
+	inquisitorBlink = true,
 }
 
-local CLEAR_NO_TARGET_OPTS: Types.ClearActionOpts = { clearRush = true, clearPhantom = true, clearTelegraph = true }
+local CLEAR_NO_TARGET_OPTS: Types.ClearActionOpts =
+	{ clearRush = true, clearPhantom = true, clearBoss = true, clearTelegraph = true }
 
 local clampEnemyPos = Common.clampEnemyPos
+local enemyBaseY = Common.enemyBaseY
 local placeAndTrack = Common.placeAndTrack
 local moveEnemy = Common.moveEnemy
 local flatDirTo = Common.flatDirTo
@@ -126,13 +148,19 @@ end
 -- Strong anti-clumping repulsion via the spatial grid in O(local) rather than O(N^2).
 -- Ranged units push farther apart from each other (`AI_RANGED_SPACING`) to form crossfire angles.
 local function separationPush(enemy: Enemy, position: Vector3): Vector3
-	local isArtilleryOrRanged = enemy.kind == "ranged" or enemy.kind == "area"
+	local isArtilleryOrRanged = enemy.kind == "ranged"
+		or enemy.kind == "area"
+		or enemy.kind == "preacher"
+		or enemy.kind == "gargoyle"
 	local spacing = if isArtilleryOrRanged then Config.AI_RANGED_SPACING else Config.ENEMY_SPACING
 	local neighbors = grid:queryRadius(position.X, position.Z, spacing, separationScratch)
 	table.clear(neighborPosScratch)
 	for _, other in ipairs(neighbors) do
 		if other ~= enemy and not other.dead then
-			local otherFar = other.kind == "ranged" or other.kind == "area"
+			local otherFar = other.kind == "ranged"
+				or other.kind == "area"
+				or other.kind == "preacher"
+				or other.kind == "gargoyle"
 			if
 				not isArtilleryOrRanged
 				or otherFar
@@ -175,7 +203,7 @@ function Motion.stepNoTarget(enemy: Enemy, grabbedPositions: { Vector3 }, dt: nu
 	end
 
 	local position = enemy.body.Position
-	local baseY = enemy.spec.size.Y / 2
+	local baseY = enemyBaseY(enemy)
 	if math.abs(position.Y - baseY) > 0.05 then
 		position = Vector3.new(position.X, baseY, position.Z)
 	end
@@ -212,7 +240,7 @@ local function stepHitstun(ctx: StepContext)
 	-- Hitstun: enemy is reeling from player hits, cannot attack or chase, only slides briefly on
 	-- damped micro-knockback with heavily reduced separation so combos stay rock-solid.
 	local enemy = ctx.enemy
-	local baseY = enemy.spec.size.Y / 2
+	local baseY = enemyBaseY(enemy)
 	local standPos = Vector3.new(ctx.position.X, baseY, ctx.position.Z)
 	local recoil = Vector3.zero
 	if enemy.knockbackDir and ctx.t < enemy.knockbackEndsAt then
@@ -480,20 +508,28 @@ end
 
 local function stepAxeRetrieve(ctx: StepContext)
 	-- Unarmed axe enemy sprints straight to its dropped battle-axe on the floor and picks it up.
+	-- If an arena pillar blocks the straight line, steer tangentially around it; if still unable
+	-- to reach after 6 s, recall the axe cleanly so the enemy never soft-locks.
 	local enemy = ctx.enemy
 	local axeAtk = ctx.phaseSpec.attacksById.axeThrow
 	local axeCooldown = (axeAtk and axeAtk.cooldown) or 6.5
 	local axePos = enemy.droppedAxePos
 	if not axePos then
+		enemy.axeRetrieveStartedAt = nil
 		enemy.model:SetAttribute(Attr.Enemy.AxeThrown, false)
 		enemy.state = Brain.finishAxeRetrieve(enemy.state, AXE_RETRIEVE_EMPTY_RECOVER, axeCooldown, ctx.t)
 		Common.syncPhase(enemy, ctx.t)
 		return
 	end
+	if not enemy.axeRetrieveStartedAt then
+		enemy.axeRetrieveStartedAt = ctx.t
+	end
 	local toAxe = Vector3.new(axePos.X - ctx.position.X, 0, axePos.Z - ctx.position.Z)
 	local pickupRadius = (axeAtk and axeAtk.params.pickupRadius) or 4.2
-	if toAxe.Magnitude <= pickupRadius then
+	local timedOut = (ctx.t - (enemy.axeRetrieveStartedAt or ctx.t)) >= 6.0
+	if toAxe.Magnitude <= pickupRadius or timedOut then
 		Axe.clearDroppedAxe(enemy)
+		enemy.axeRetrieveStartedAt = nil
 		enemy.model:SetAttribute(Attr.Enemy.AxeThrown, false)
 		enemy.state = Brain.finishAxeRetrieve(enemy.state, AXE_RETRIEVE_PICKUP_RECOVER, axeCooldown, ctx.t)
 		Common.syncPhase(enemy, ctx.t)
@@ -501,7 +537,19 @@ local function stepAxeRetrieve(ctx: StepContext)
 		return
 	end
 	local retrieveSpeed = ctx.phaseSpec.speed * ((axeAtk and axeAtk.params.retrieveSpeedFactor) or 1.28)
-	local moved = clampEnemyPos(ctx.position + toAxe.Unit * retrieveSpeed * ctx.dt, enemy.radius)
+	local stepDist = retrieveSpeed * ctx.dt
+	local dir = toAxe.Unit
+	local moved = clampEnemyPos(ctx.position + dir * stepDist, enemy.radius)
+	local progress = Vector3.new(moved.X - ctx.position.X, 0, moved.Z - ctx.position.Z):Dot(dir)
+	if progress < stepDist * 0.35 then
+		local side = Vector3.new(-dir.Z * enemy.orbitSign, 0, dir.X * enemy.orbitSign)
+		local altMove = clampEnemyPos(ctx.position + (side * 0.85 + dir * 0.35).Unit * stepDist, enemy.radius)
+		if Vector3.new(altMove.X - ctx.position.X, 0, altMove.Z - ctx.position.Z).Magnitude > 0.05 then
+			moved = altMove
+		else
+			enemy.orbitSign = -enemy.orbitSign
+		end
+	end
 	placeAndTrack(enemy, moved, Vector3.new(axePos.X, moved.Y, axePos.Z))
 end
 
@@ -532,7 +580,7 @@ local function approachDirection(ctx: StepContext, toward: Vector3): (Vector3?, 
 		local pincer = Tactics.pincerApproach(position, targetPos, ctx.sectorAngle, GRABBER_PINCER_WEIGHT)
 		local blend = Vector3.new(ambush.X + pincer.X, 0, ambush.Z + pincer.Z)
 		return if blend.Magnitude > 1e-3 then blend.Unit else ambush, 1
-	elseif enemy.kind == "ranged" or enemy.kind == "area" then
+	elseif enemy.kind == "ranged" or enemy.kind == "area" or enemy.kind == "preacher" or enemy.kind == "gargoyle" then
 		return Tactics.steerToSector(
 			position,
 			targetPos,
@@ -543,7 +591,7 @@ local function approachDirection(ctx: StepContext, toward: Vector3): (Vector3?, 
 			RANGED_APPROACH_WEIGHT
 		),
 			1
-	elseif enemy.kind == "contact" then
+	elseif enemy.kind == "contact" or enemy.kind == "hound" or enemy.kind == "inquisitor" then
 		return Tactics.pincerApproach(position, targetPos, ctx.sectorAngle, CONTACT_PINCER_WEIGHT), 1
 	elseif toward.Magnitude > 1e-3 then
 		return toward.Unit, 1
@@ -598,7 +646,13 @@ local function resolveSteeringDirection(ctx: StepContext): (Vector3, number)
 		then
 			-- Diagonal tactical backstep after striking to open room for a flanker rotating in.
 			return diagonalBackstep(toward.Unit, enemy.orbitSign), Config.AI_RECOVER_BACKSTEP_FACTOR
-		elseif enemy.kind == "ranged" or (enemy.kind == "area" and enemy.state.phase == "chase") then
+		elseif
+			enemy.kind == "ranged"
+			or (
+				(enemy.kind == "area" or enemy.kind == "preacher" or enemy.kind == "gargoyle")
+				and enemy.state.phase == "chase"
+			)
+		then
 			-- Ranged and artillery units spread across opposite firing sectors around the player.
 			return Tactics.steerToSector(
 				position,
@@ -670,6 +724,18 @@ local function stepSpecialMove(ctx: StepContext): boolean
 		stepLunge(ctx)
 	elseif intent.move == "axeRetrieve" then
 		stepAxeRetrieve(ctx)
+	elseif intent.move == "gargoyleDive" and enemy.diveOrigin and enemy.diveTarget then
+		local dur = math.max(enemy.diveDuration, 0.1)
+		local u = math.clamp((ctx.t - enemy.diveStartedAt) / dur, 0, 1)
+		local ease = u * u * (3 - 2 * u)
+		local orig = enemy.diveOrigin
+		local dest = enemy.diveTarget
+		local divePos = Vector3.new(
+			orig.X + (dest.X - orig.X) * ease,
+			orig.Y + (dest.Y - orig.Y) * ease,
+			orig.Z + (dest.Z - orig.Z) * ease
+		)
+		placeAndTrack(enemy, divePos, Vector3.new(dest.X, divePos.Y, dest.Z))
 	else
 		return false
 	end
@@ -716,10 +782,27 @@ function Motion.stepMovement(ctx: StepContext)
 	local push = separationPush(enemy, ctx.position)
 	local baseSpeed = ctx.phaseSpec.speed
 	local candidate = ctx.position + (direction * (baseSpeed * speedScale) + push * baseSpeed) * ctx.dt
-	local moved = clampEnemyPos(candidate, enemy.radius)
+	-- Hovering enemies (Centinela Gárgola) glide cleanly over low cover while staying inside the room walls.
+	local hoverY = enemyBaseY(enemy)
+	local moved: Vector3
+	if enemy.spec.hoverHeight and enemy.spec.hoverHeight > 0 then
+		local wallClamped = Arena.clamp(candidate, Config.ROOM_SIZE, Common.WALL_MARGIN)
+		local curY = ctx.position.Y
+		local nextY = curY + (hoverY - curY) * math.min(ctx.dt * 6, 1)
+		moved = Vector3.new(wallClamped.X, nextY, wallClamped.Z)
+	else
+		moved = clampEnemyPos(candidate, enemy.radius)
+	end
 	if
 		(moved.X ~= candidate.X or moved.Z ~= candidate.Z)
-		and (intent.move == "flank" or enemy.kind == "ranged" or enemy.kind == "area" or enemy.kind == "contact")
+		and (
+			intent.move == "flank"
+			or enemy.kind == "ranged"
+			or enemy.kind == "area"
+			or enemy.kind == "contact"
+			or enemy.kind == "preacher"
+			or enemy.kind == "gargoyle"
+		)
 	then
 		enemy.orbitSign = -enemy.orbitSign
 		enemy.orbitFlipAt = t + WALL_FLIP_MIN_SECONDS + math.random() * WALL_FLIP_SPREAD_SECONDS

@@ -474,28 +474,23 @@ ranged parabolic backstep evade leaps (`evadeJumpPose`, 8 s cooldown), exploder 
 muscular grabber windup/lunge/hold (overhead yellow `!` triangle), and client death collapses at 60
 FPS without Humanoids.
 
-- **Arena (`ComplexArena.rbxmx`):** industrial sci-fi sector room (140×140 studs, floor top at
-  `y = 0`) cloned by `WorldBuilder.build()`, with `SpawnLocation` placed from the arena's pivot
-  (`pivot * Config.SPAWN_OFFSET`). North (`-Z`) and West (`-X`) are full-height hero walls (blast
-  door with holo-status boards, observation bay, columns, conduits, overhead gantry cranes, server
-  racks, cryo tank clusters, cyan/amber lights); South (`+Z`) and East (`+X`) use low cutaway curbs
-  + low cargo pallets + invisible full-height containment bounds so `IsoCamera` (at `+X/+Z`) is
-  never obstructed while keeping players inside. Inside the room sit **4 solid quadrant reactor
-  pillars** at `(±38, ±38)` (SE kept shorter at `8.5` studs for camera sightline) plus **5 solid
-  chest-high tactical cover bunkers** (`Config.ARENA_PILLARS`), recessed glowing floor turbine
-  vents, overhead pillar conduit bridges, and perimeter industrial props. `Arena.avoidObstacles`
-  and `Arena.hitsObstacle` keep enemy movement, spawns, drops, and projectiles (`EnemyService` +
-  `DropService`) respecting every pillar and bunker as real tactical
-  cover. Every standing structure and perimeter prop except the 5 cover bunkers (pillars, crates,
-  barrels, cryo tanks, consoles, server racks, pallets, bollards) carries a full-height (`36` stud)
-  invisible anti-climb collision hull (`CanCollide = true`, `CanQuery = true`) paired with a 4-wall
-  + ceiling invisible containment shell so players cannot pass through props, climb onto
-  tall/perimeter structures, or exit the room. The 5 low tactical cover bunkers (`CoverBunkers`)
-  use matching-height solid colliders (`3.55–3.95` studs) so they are the only structures players
-  can jump onto and stand on top of. All decorative floor plates and vents are `CanCollide = false` so dashes and
-  lunges never snag. Client horizontal impulses (Dash, Estocada, Attack Lunge, and `Knockback`)
-  use bounded finite `MaxForce` + per-frame `RespectCanCollide` spherecast wall-stops and an
-  out-of-bounds clamp in `CombatInput/CombatMotion` so dashing into walls or pillars stops flush without flinging.
+- **Arena (`ComplexArena*.rbxmx`):** Gothic cathedral fortress rooms (`180×180` studs, floor top at
+  `y = 0`, 5 tactical layouts) cloned by `WorldBuilder.build()` and swapped per room, with
+  `SpawnLocation` placed from the arena's pivot (`pivot * Config.SPAWN_OFFSET`). North (`-Z`) and
+  West (`-X`) are full-height Gothic cathedral hero walls (crenellated battlements, stained-glass
+  lancets, crimson banners, flaming iron sconces, animated Grand Gothic North Gate `BlastDoor`
+  with rising `PortcullisTooth_*` bars, 98° hinged `DoorLeft`/`DoorRight`, and `DoorGuide` client
+  floor chevrons + portal beam); South (`+Z`) and East (`+X`) use low cutaway stone parapets +
+  invisible containment bounds so `IsoCamera` (at `+X/+Z`) is never obstructed. Inside each layout
+  sit **buttressed cathedral reliquary pillars** (SE kept short for camera sightline) plus
+  **climbable chest-high stone altar cover bunkers** (`Config.ARENA_LAYOUTS`). `Arena.avoidObstacles`
+  and `Arena.hitsObstacle` keep enemy movement, spawns, drops, and custom `.rbxmx` ranged
+  projectiles (`ProjectileBolt`, `ProjectileBuckshot`, `ProjectileShard`, `ProjectileEmberSlug`)
+  respecting every pillar and bunker as real tactical cover. Every standing structure and perimeter
+  prop except the cover bunkers carries a full-height invisible anti-climb collision hull paired
+  with a 4-wall + ceiling containment shell. Client horizontal impulses (Dash, Estocada, Attack
+  Lunge, and `Knockback`) use bounded finite `MaxForce` + per-frame `RespectCanCollide` spherecast
+  wall-stops and an out-of-bounds clamp in `CombatInput/CombatMotion`.
 
 - **Test sword:** `CombatService` clones `ReplicatedStorage.Models.TestSword` on `CharacterAdded`
   and `CharacterAppearanceLoaded`, welding its `PrimaryPart` (`Grip`) to `RightHand`
@@ -549,9 +544,37 @@ light, and inert parts with:
   floor and whoever stands in it. Every hit flashes, so at most `Config.VFX_MAX_LIVE_FLASHES` (8) are
   alive at once; past that a new flash re-arms the nearest live one (measured: 30 requested at once,
   8 lights, 0 left 1.2 s later).
+- **`Vfx.pillar` / `Vfx.lightning` / `Vfx.tether` / `Vfx.debris`** — vertical energy columns,
+  re-seeded branching electric arcs, curved `Beam` tethers (with optional scrolling `VfxTextures`
+  keys such as `"beamEnergy"` or `"chainLinks"`), and gravity-stepped tumbling debris chunks, all
+  stepped by the same single shared `Heartbeat` loop.
 - **Part and line helpers** (`smoothPart`, `spawnTweenedPart`, `makeVfxPart`, `flatUnit`,
-  `positionSegment`, `destroyPartList`) — anchored, collision-free, query-free neon/smooth parts
-  and segment stretch helpers shared by both features.
+  `positionSegment`, `silhouette`, `destroyPartList`) — anchored, collision-free, query-free
+  neon/smooth parts, bone-preserving skinned silhouettes, and segment stretch helpers.
+
+### Layered greyscale textured VFX pipeline
+
+High-impact telegraphs, blade slashes, hit/parry flares, and arcane beams run through four pooled
+client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and Lune-generated
+`.rbxmx` prefabs (`scripts/generate-vfx-prefabs.luau` -> `ReplicatedStorage.Models.Vfx*`):
+
+- **`shared/core/VfxTextures` + `server/core/VfxAssetResolver` + `shared/core/Config/Vfx`**:
+  every greyscale texture is registered in `VfxTextures`, resolved on the server into full-res
+  `rbxassetid://` URIs stamped onto `ReplicatedStorage` via `Attr.vfxImage(key)`, and tinted /
+  timed strictly from presets in `Config/Vfx.luau`.
+- **`client/core/GroundAoE`** (`VfxGroundAoE.rbxmx`): 5-layer pooled ground AoE (soft under-glow,
+  scrolling `Texture` fill clipped by circular mask, rotating rune ring, radial-fill telegraph,
+  shockwave + 4×4 smoke/dust flipbook + flat `VelocityPerpendicular` splatter) driving Artillero
+  acid pools, Mace seismic slams, Voltaico's storm floor, Exploder craters, Preacher sanctums,
+  Gargoyle dives, Inquisitor shadow seals, and Santuario heal zones.
+- **`client/core/SlashVfx`** (`VfxSlashArc.rbxmx`): 3-layer pooled crescent / spiral cyclone arcs
+  driving light combos (`light1`/`light2`/`finisher`), heavy cleaves (`defaultHeavy`), and
+  `Torbellino` (`playFollow` with `spinWhirlwind`).
+- **`client/core/ImpactVfx`** (`VfxImpactFlash.rbxmx`): pooled camera-facing cross-flare + shock
+  ring + sparks + 4×4 smoke driving hit sparks (`hitLight`/`hitMedium`/`hitHeavy`/`hitArmored`),
+  parry deflects (`parryDeflect`), exploder cores, beam muzzles, chain snaps, and shadow poofs.
+- **`client/core/BeamVfx`** (`VfxBeamLance.rbxmx`): pooled 3-layer scrolling `Beam` lance driving
+  Mago de Vitral's `arcaneLance`.
 
 Particle textures are Roblox's built-in `rbxasset://textures/particles/*` (sparkles, fire, smoke):
 they ship with every client, so nothing is uploaded and nothing is universe-scoped. Everything is

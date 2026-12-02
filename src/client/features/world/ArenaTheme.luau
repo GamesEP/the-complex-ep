@@ -36,6 +36,15 @@ local function cancelTweens()
 	table.clear(activeTweens)
 end
 
+local function isDoorStatusAccent(inst: Instance): boolean
+	if inst.Name == "DoorStatusBar" or inst.Name == "DoorPortalGlow" or inst.Name == "DoorPortalFloor" then
+		return true
+	end
+	local parent = inst.Parent
+	return parent ~= nil
+		and (parent.Name == "DoorStatusBar" or parent.Name == "DoorPortalGlow" or parent.Name == "DoorPortalFloor")
+end
+
 local function collectAccents(arena: Instance): Accents
 	local out: Accents = {
 		primaryParts = {},
@@ -44,9 +53,12 @@ local function collectAccents(arena: Instance): Accents
 		secondaryLights = {},
 	}
 	for _, desc in ipairs(arena:GetDescendants()) do
+		if isDoorStatusAccent(desc) then
+			continue
+		end
 		if desc:IsA("BasePart") and desc.Material == Enum.Material.Neon and desc.Transparency < 1 then
-			-- Preserve two-tone contrast: originally cool/cyan accents track `primary`; originally
-			-- warm/amber accents track `secondary`.
+			-- Preserve medieval two-tone split: stained-glass & gate seal parts (`B >= R`) track
+			-- `primary`; fire cores, torches, candles & rose hearth (`R > B`) track `secondary`.
 			if desc.Color.B >= desc.Color.R then
 				table.insert(out.primaryParts, desc)
 			else
@@ -64,11 +76,13 @@ local function collectAccents(arena: Instance): Accents
 end
 
 local HUB_THEME: Config.WaveTheme = {
-	primary = Color3.fromRGB(72, 220, 255),
-	secondary = Color3.fromRGB(255, 168, 58),
-	ambient = Color3.fromRGB(62, 72, 86),
-	outdoorAmbient = Color3.fromRGB(78, 88, 102),
-	shiftTop = Color3.fromRGB(140, 190, 230),
+	primary = Color3.fromRGB(178, 192, 212),
+	secondary = Color3.fromRGB(246, 152, 56),
+	ambient = Color3.fromRGB(60, 54, 52),
+	outdoorAmbient = Color3.fromRGB(78, 70, 66),
+	shiftTop = Color3.fromRGB(228, 206, 182),
+	hazeColor = Color3.fromRGB(68, 60, 58),
+	hazeDecay = Color3.fromRGB(28, 22, 22),
 }
 
 local function resolveTheme(world: Instance): (string, Config.WaveTheme)
@@ -148,6 +162,15 @@ local function applyTheme(world: Instance, accents: Accents, instant: boolean)
 		Lighting.Ambient = theme.ambient
 		Lighting.OutdoorAmbient = theme.outdoorAmbient
 		Lighting.ColorShift_Top = theme.shiftTop
+		local atmo = Lighting:FindFirstChild("ComplexAtmosphere")
+		if atmo and atmo:IsA("Atmosphere") then
+			if theme.hazeColor then
+				atmo.Color = theme.hazeColor
+			end
+			if theme.hazeDecay then
+				atmo.Decay = theme.hazeDecay
+			end
+		end
 		return
 	end
 
@@ -183,6 +206,17 @@ local function applyTheme(world: Instance, accents: Accents, instant: boolean)
 		OutdoorAmbient = theme.outdoorAmbient,
 		ColorShift_Top = theme.shiftTop,
 	})
+	local atmo = Lighting:FindFirstChild("ComplexAtmosphere")
+	if atmo and atmo:IsA("Atmosphere") and (theme.hazeColor or theme.hazeDecay) then
+		local atmoProps: { [string]: any } = {}
+		if theme.hazeColor then
+			atmoProps.Color = theme.hazeColor
+		end
+		if theme.hazeDecay then
+			atmoProps.Decay = theme.hazeDecay
+		end
+		play(atmo, atmoProps)
+	end
 end
 
 local function findArenaModel(world: Instance): Model?
@@ -205,23 +239,49 @@ end
 local function watchWorld(world: Instance)
 	local accents: Accents = { primaryParts = {}, secondaryParts = {}, primaryLights = {}, secondaryLights = {} }
 	local currentArena: Model? = nil
+	local arenaDescConn: RBXScriptConnection? = nil
 
 	local function bindArena(arena: Model, instant: boolean)
 		if currentArena == arena then
 			return
 		end
+		if arenaDescConn then
+			arenaDescConn:Disconnect()
+			arenaDescConn = nil
+		end
 		currentArena = arena
-		task.spawn(function()
-			-- Wait briefly for descendants of a newly swapped arena model to replicate.
-			task.wait(0.15)
+		accents = collectAccents(arena)
+		activeWorld = world
+		activeAccents = accents
+		currentKey = nil
+		applyTheme(world, accents, instant)
+
+		-- Catch any late-replicating neon parts or PointLights immediately without waiting 150ms.
+		arenaDescConn = arena.DescendantAdded:Connect(function(desc)
 			if currentArena ~= arena or not arena.Parent or not world.Parent then
 				return
 			end
-			accents = collectAccents(arena)
-			activeWorld = world
-			activeAccents = accents
-			currentKey = nil
-			applyTheme(world, accents, instant)
+			if isDoorStatusAccent(desc) then
+				return
+			end
+			local _, theme = resolveTheme(world)
+			if desc:IsA("BasePart") and desc.Material == Enum.Material.Neon and desc.Transparency < 1 then
+				if desc.Color.B >= desc.Color.R then
+					table.insert(accents.primaryParts, desc)
+					desc.Color = theme.primary
+				else
+					table.insert(accents.secondaryParts, desc)
+					desc.Color = theme.secondary
+				end
+			elseif desc:IsA("PointLight") then
+				if desc.Color.B >= desc.Color.R then
+					table.insert(accents.primaryLights, desc)
+					desc.Color = theme.primary
+				else
+					table.insert(accents.secondaryLights, desc)
+					desc.Color = theme.secondary
+				end
+			end
 		end)
 	end
 

@@ -184,7 +184,7 @@ function WorldBuilder.swapHub(world: Instance, hubName: string?): CFrame
 	return pivot
 end
 
-function WorldBuilder.build(): Folder
+function WorldBuilder.build(initialMode: ("hub" | "run")?): Folder
 	local existing = workspace:FindFirstChild("World")
 	if existing then
 		existing:Destroy()
@@ -193,14 +193,25 @@ function WorldBuilder.build(): Folder
 	local world = Instance.new("Folder")
 	world.Name = "World"
 
-	local _, pivot = mountArena(world, Config.ARENA_MODEL)
+	-- Mount ComplexHub directly when booting in Hub mode so the server never wastes boot time
+	-- cloning and immediately destroying the 180x180 combat arena.
+	local pivot: CFrame
+	local spawnOffset: CFrame
+	if initialMode == "hub" then
+		pivot = WorldBuilder.swapHub(world, Config.HUB_MODEL)
+		spawnOffset = Config.HUB_SPAWN_OFFSET
+	else
+		local _, arenaPivot = mountArena(world, Config.ARENA_MODEL)
+		pivot = arenaPivot
+		spawnOffset = Config.SPAWN_OFFSET
+	end
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 1, 12)
-	-- Resolved from the arena's pivot so moving or rotating the room takes its spawn with it.
-	spawn.CFrame = pivot * Config.SPAWN_OFFSET
+	-- Resolved from the arena/hub pivot so moving or rotating the room takes its spawn with it.
+	spawn.CFrame = pivot * spawnOffset
 	spawn.Transparency = 1
 	spawn.CanCollide = false
 	spawn.Enabled = true

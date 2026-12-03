@@ -11,10 +11,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
+local SoundPlayer = require(Client.core.SoundPlayer)
 local Vfx = require(Client.core.Vfx)
 
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
-local SoundPlayer = require(script.Parent.Parent.SoundPlayer)
 local Common = require(script.Parent.Common)
 
 local MovementVfx = {}

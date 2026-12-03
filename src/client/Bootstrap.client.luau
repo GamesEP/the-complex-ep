@@ -13,6 +13,7 @@ local Environment = require(ReplicatedStorage:WaitForChild("Shared").core.Enviro
 local Client = script.Parent
 
 local Layout = require(Client.ui.ScreenMetrics)
+local SoundPlayer = require(Client.core.SoundPlayer)
 
 local BuildStamp = require(Client.features.environment.ui.BuildStamp)
 local ArenaTheme = require(Client.features.world.ArenaTheme)
@@ -32,7 +33,6 @@ local ReviveVisuals = require(Client.features.revive.ReviveVisuals)
 local WipeReviveModal = require(Client.features.revive.ui.WipeReviveModal)
 local RunResult = require(Client.features.run.ui.RunResult)
 local StartScreen = require(Client.features.run.ui.StartScreen)
-local SoundPlayer = require(Client.features.combat.SoundPlayer)
 local TonemapperController = require(Client.features.tonemapping.TonemapperController)
 local UpgradeChoice = require(Client.features.upgrades.ui.UpgradeChoice)
 

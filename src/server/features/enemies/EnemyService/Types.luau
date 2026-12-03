@@ -249,6 +249,8 @@ export type Context = {
 	-- Combat's swing cone (`Melee.inArc`), injected rather than required by path (CLAUDE.md), so a
 	-- boss's heavy arc covers exactly what a player's swing of the same shape would.
 	inArc: (Vector3, Vector3, Vector3, number, number) -> boolean,
+	-- Pure ranged-weapon fire cue selector (`CombatAudio.rangedFireCue`), injected at start.
+	rangedFireCue: ((string?, string?) -> string)?,
 	-- RunDirector's pause (hub, the pre-run and end-of-run screens, a wipe-revive offer): the whole
 	-- board waits while it is true.
 	isPaused: (() -> boolean)?,

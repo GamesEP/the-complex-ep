@@ -7,7 +7,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | | |
 |---|---|
 | `shared/features/combat/CombatAnim` | Pure: procedural player poses (combo, block/parry, jump/land, dash, spin) and interrupt priorities. |
-| `shared/features/combat/CombatAudio` | Pure: combo cue selection, uploaded-vs-fallback id resolution, pitch variation. |
+| `shared/features/combat/CombatAudio` | Pure: combo, ability (`abilityCastCue`), boss-entry (`bossEntryCue`) and ranged-weapon (`rangedFireCue`) cue selection, uploaded-vs-fallback id resolution, pitch variation. |
 | `shared/features/combat/CombatModifiers` | Pure: what a run-upgrade attribute means once read — a missing or nonsense value is no bonus (a multiplier is 1, never 0), how far a cooldown multiplier may shrink, and how the dash and ability cooldowns combine their factors. The reads are `CombatService/CombatModifiers`. |
 | `shared/features/combat/CombatState` | Pure: player combat state machine & movement policy (`WalkSpeed=0`/`AutoRotate=false` during Startup/Active/Lunge/Hitstop/Ability, opposite-direction lunge abort, Startup ±35° micro-pivot, hitstop/whiff cancel timing, Recovery move-cancel, heavy-only HeavyCharge interruption). |
 | `shared/features/combat/Defense` | Pure: hit resolution priority (`invulnerable > parry > block > hit`), 50% defense buff stacking, and WalkSpeed calculation (including `attackLocked`). |
@@ -32,12 +32,12 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `server/features/drops/DropService` | Spawns `.rbxmx` combat drops on enemy kills, handles pickup radius, expiration and room reset. |
 | `server/features/enemies/EnemyService/` | Spawns, moves and damages enemies; carries out what `Brain` decides. `init` is the public API, the Heartbeat step and the board; `Spawn`, `Motion`, `Actions` + `BossActions`, `Projectiles`, `Axe`, `Hazards`, `Grab`, `Boss`, `Debug` and `Common` are the parts ([layout](#enemyservice)). |
 | `server/features/enemies/WaveDirector` | Runs the waves of the room `RunDirector` hands it (`runRoom`), scaled (`Waves.scaleHorde`, `DifficultyScaling.scaleWave`), capped (`Waves.capWave`), and placed around the far perimeter (`Waves.spawnRingFar`), and reports the clear. |
+| `client/core/SoundPlayer` | Shared 3D spatial & 2D UI audio player, preloading, and `CombatSfx` listener (used by combat, UI screens, and revive visuals). |
 | `client/core/Vfx` | Shared effect primitives `Effects` and `EnemyAnimator` both build on: smooth Beam rings (`ring`, `circle`), particle bursts (`burst`), pooled light flashes (`flash`), plus inert/smooth VFX parts and segment/list helpers. See [Effect primitives](#effect-primitives). |
 | `client/features/camera/IsoCamera` | The isometric camera. |
 | `client/features/combat/CombatInput/` | Attack, dash, block and the ability slots on every input device, predicted before the server confirms. `init` is the public API and the shared `Context`; `Status`, `TargetLock`, `CombatMotion`, `ActionState`, `MeleeInput`, `DefensiveInput`, `AbilityInput`, `CombatFrame` and `InputBindings` are the parts ([layout](#combatinput)). |
 | `client/features/combat/Effects/` | The local player's predicted combat visuals (combo, dash and double jump, heavy charge and cleave, lock ring, the three original abilities), the drafted abilities' broadcast visuals, local SFX and local animation triggers. `init` is the public surface and the `CombatVfx` listener; `ComboVfx`, `MovementVfx`, `HeavyVfx`, `LockIndicator`, `OriginalAbilityVfx`, `AbilityVfx` and `Common` are the parts ([layout](#effects)). |
 | `client/features/combat/PlayerAnimator` | Procedural `Stepped` joint animator for every player's character (`AnimationConstraint` and `Motor6D`). |
-| `client/features/combat/SoundPlayer` | 3D spatial combat audio player, preloading, and `CombatSfx` listener. |
 | `client/features/combat/ui/AbilityEmblems` | Geometric vector icon builders for each ability emblem rendered inside `CombatHud`'s actuators. |
 | `client/features/combat/ui/CombatHud/` | Health, squad vitals, cooldowns, active buff timers, wave, boss bar, urgent plates. `init` is the root component and the only caller of hooks; `VitalsPanel`, `SectorHeader`, `BossHealthBar`, `UrgentOverlays` and `HazardArc` are the zones. How it is put together and how to add a zone or a buff: [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud). |
 | `client/features/drops/DropVisuals` | Client-only bobbing and rotation for drops in `workspace.World.Drops`. |
@@ -387,30 +387,35 @@ which is the dash.
 
 ## Audio
 
-Combat sound effects live in `Config/Audio.luau` (`Config.SFX`) and are played by
-`client/features/combat/SoundPlayer`:
+Sound effects live in `Config/Audio.luau` (`Config.SFX`) and are played by
+`client/core/SoundPlayer` (promoted to `client/core/` so combat, UI screens, and revive visuals all
+share one player without cross-feature requires):
 
-- **Local player attack, dash and spin** play immediately in `Effects.slash` / `Effects.dash` /
-  `Effects.spin` as non-spatial 2D cues with zero round-trip delay, while `CombatService`
-  broadcasts them in 3D only to *other* players so co-op teammates hear them without
-  double-playing for the attacker. Hit confirmation (`playerHit`) broadcasts once per swing that
-  connected with at least one enemy.
+- **Local prediction vs observer broadcast:** local player attacks, dash, double jump, spin,
+  stinger, heavy attack, and all six `UseAbility` skills play immediately on input via
+  `CombatAudio.abilityCastCue(abilityId)` / `Effects.*` as non-spatial 2D cues with zero round-trip
+  delay, while `CombatService` broadcasts the exact same semantic cue in 3D via `broadcastOthers`
+  so teammates hear it without double-playing for the caster. Hit confirmation (`playerHit`),
+  unblocked player damage (`playerHurt`, throttled by `Config.PLAYER_HURT_SFX_COOLDOWN`), player
+  stuns (`playerStunned`), and Barrera hits/shatters (`abilityBarrierHit`, `abilityBarrierBreak`)
+  broadcast from the server.
 - **Isometric audio listener:** because `IsoCamera` sits `Config.CAMERA_DISTANCE` (70) studs
   away, `SoundPlayer.start` attaches `SoundService:SetListener(Enum.ListenerType.ObjectPosition,
   root)` to the local character's `HumanoidRootPart`. Stereo panning still matches the camera,
   while 3D distance rolloff is measured from the player so nearby combat is never muffled by
   camera height.
-- **Enemy cues** (`enemyMeleeWindup`, `enemyMeleeStrike`, `enemyRangedFire`, `enemyExploderFuse`,
-  `enemyExploderBlast`) are broadcast from `EnemyService` over the server→client `CombatSfx`
-  remote (no `Contract.luau` entry: the contract governs client→server remotes only).
+- **Semantic cue separation:** every ability, ranged weapon variant (`CombatAudio.rangedFireCue`),
+  Gothic enemy archetype, boss entrance (`CombatAudio.bossEntryCue`), boss attack/phase shift, run
+  outcome (`bossOhVictory`, `runDefeat`), revive transition (`playerDowned`, `reviveChannel`,
+  `playerRevived`), and UI interaction (`uiClick`, `uiOfferOpen`, `uiReplaceMode`, `uiInvite`) has
+  its own key in `Config.SFX`. Cues awaiting a bespoke Vorbis file currently reference one of the
+  19 uploaded `.ogg` assets with distinct pitch/volume/duration tuning and a `-- Target: <file>.ogg`
+  comment so swapping in new audio is a config-only edit.
 - **3D spatial anchors live on `workspace.Terrain`**, not inside enemy models: an exploder
   destroys its `Model` on the frame it detonates, which would cut off the blast tail if the
   `Sound` were parented to its `Body`. Each temporary `Attachment` cleans up on `Sound.Ended`,
   after `maxDuration` (with a short fade), or at `Config.SFX_MAX_CLEANUP_SECONDS`.
-- **Custom `.ogg` files vs Studio fallbacks:** every cue ships a custom Vorbis file under
-  `assets/` (`player-attack.ogg`, `player-attack-heavy.ogg`, `player-dash.ogg`, `player-spin.ogg`,
-  `player-hit.ogg`, `enemy-melee-windup.ogg`, `enemy-melee-strike.ogg`, `enemy-ranged-fire.ogg`,
-  `enemy-exploder-fuse.ogg`, `enemy-exploder-blast.ogg`). `CombatAudio.resolveId` prefers
+- **Custom `.ogg` files vs Studio fallbacks:** `CombatAudio.resolveId` prefers
   `Assets.id(spec.file)` once uploaded via `make sync-assets`, and falls back to a verified
   public Creator Store `fallbackId` so unpublished local Studio sessions are audible immediately.
 - **Looped playtest soundtrack (`Config.BGM`):** `SoundPlayer.start` loops a non-spatial 2D

@@ -145,7 +145,7 @@ export type ResolvedEnemySpec = {
 
 local DEFAULT_SHIFT_COLOR = Color3.fromRGB(255, 42, 62)
 local DEFAULT_BURST_COLOR = Color3.fromRGB(255, 48, 68)
-local DEFAULT_SHIFT_SFX = "bossOhEntry"
+local DEFAULT_SHIFT_SFX = "bossPhaseShift"
 
 local function shallowMergeParams(base: { [string]: any }?, patch: { [string]: any }?): { [string]: any }
 	local out: { [string]: any } = if base then table.clone(base) else {}

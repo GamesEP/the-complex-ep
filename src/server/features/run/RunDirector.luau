@@ -39,6 +39,7 @@ local isWipeOfferActiveFn: (() -> boolean)? = nil
 local onPlayerDiedFn: ((Player) -> ())? = nil
 local resetReviveAll: (() -> ())? = nil
 local reviveDownedAll: (() -> ())? = nil
+local bossEntryCueFn: ((string?) -> string)? = nil
 
 local flow: RunFlow.State = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
 local runPlan: FloorGenerator.RunPlan = FloorGenerator.generateRun()
@@ -353,7 +354,8 @@ local function beginCurrentRoom(myGen: number)
 	setBlastDoorOpen(false, true)
 
 	if roomDef.isBossRoom then
-		Remotes.CombatSfx:FireAllClients("bossOhEntry", Vector3.new(0, 4, -40))
+		local entryCue = if bossEntryCueFn then bossEntryCueFn(roomDef.bossKind) else "bossOhEntry"
+		Remotes.CombatSfx:FireAllClients(entryCue, Vector3.new(0, 4, -40))
 	end
 
 	waveDirector.runRoom(roomDef.waves, function()
@@ -578,6 +580,7 @@ function RunDirector.triggerWipe()
 	end
 	setBlastDoorOpen(false, false)
 	flow = RunFlow.onWipe(flow, now())
+	Remotes.CombatSfx:FireAllClients("runDefeat", Vector3.new(0, 4, 0))
 	syncWorldAttributes()
 end
 
@@ -721,6 +724,8 @@ function RunDirector.debugForceState(status: "preparing" | "victory" | "defeat")
 	if status == "victory" and upgradeService then
 		upgradeService.autoResolveAll()
 		Remotes.CombatSfx:FireAllClients("bossOhVictory", Vector3.new(0, 4, 0))
+	elseif status == "defeat" then
+		Remotes.CombatSfx:FireAllClients("runDefeat", Vector3.new(0, 4, 0))
 	elseif status == "preparing" then
 		repositionPlayersToSpawn(true)
 	end
@@ -853,6 +858,7 @@ function RunDirector.start(dependencies: {
 	onPlayerDied: ((Player) -> ())?,
 	resetReviveAll: (() -> ())?,
 	reviveDownedAll: (() -> ())?,
+	bossEntryCue: ((string?) -> string)?,
 })
 	world = dependencies.world
 	worldBuilder = dependencies.worldBuilder
@@ -871,6 +877,7 @@ function RunDirector.start(dependencies: {
 	onPlayerDiedFn = dependencies.onPlayerDied
 	resetReviveAll = dependencies.resetReviveAll
 	reviveDownedAll = dependencies.reviveDownedAll
+	bossEntryCueFn = dependencies.bossEntryCue
 
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)

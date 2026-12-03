@@ -564,9 +564,11 @@ function EnemyService.start(dependencies: {
 	stun: ((Player, number) -> ())?,
 	isPaused: (() -> boolean)?,
 	inArc: (Vector3, Vector3, Vector3, number, number) -> boolean,
+	rangedFireCue: ((string?, string?) -> string)?,
 })
 	ctx.hurt = dependencies.hurt
 	ctx.inArc = dependencies.inArc
+	ctx.rangedFireCue = dependencies.rangedFireCue
 	ctx.onKill = dependencies.onKill
 	ctx.canGrab = dependencies.canGrab
 	ctx.setGrabbed = dependencies.setGrabbed
@@ -766,7 +768,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		amount -= absorbed
 		enemy.model:SetAttribute(Attr.Enemy.RelicShield, enemy.shieldHp)
 		if enemy.shieldHp <= 0 then
-			Remotes.CombatSfx:FireAllClients("playerBlock", enemy.body.Position)
+			Remotes.CombatSfx:FireAllClients("enemyRelicShieldBreak", enemy.body.Position)
 			Common.burst(enemy.body.Position, enemy.radius + 1.6, Color3.fromRGB(255, 225, 115))
 		end
 	end
@@ -810,7 +812,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		Common.resetBrainPreservingPhase(enemy, t)
 		syncPhase(enemy, t)
 		Remotes.EnemyAnim:FireAllClients("shadowVanish", escapePos)
-		Remotes.CombatSfx:FireAllClients("playerDash", escapePos)
+		Remotes.CombatSfx:FireAllClients("enemyInquisitorVanish", escapePos)
 		return
 	end
 	-- Multi-phase boss transition (invulnerable shift beat when HP crosses the next phase threshold).

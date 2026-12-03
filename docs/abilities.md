@@ -50,8 +50,9 @@ healing zones. It is the whole server side of player combat, not only the abilit
 swing lands.
 
 Visuals for the six shared abilities come from a `CombatVfx` broadcast to every client, the caster
-included, so nobody draws them twice; the caster's own pose (`Effects.sharedAbilityLocal`) is the
-only local prediction.
+included, so nobody draws them twice; the caster's own pose and cast audio
+(`Effects.sharedAbilityLocal`, resolved from `CombatAudio.abilityCastCue`) play locally while the
+server broadcasts the same semantic cue to observers via `broadcastOthers`.
 
 ## Not verified
 

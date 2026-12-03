@@ -16,10 +16,10 @@ local Config = require(Shared.core.Config)
 local Client = script:FindFirstAncestor("Client")
 local ImpactVfx = require(Client.core.ImpactVfx)
 local SlashVfx = require(Client.core.SlashVfx)
+local SoundPlayer = require(Client.core.SoundPlayer)
 local Vfx = require(Client.core.Vfx)
 
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
-local SoundPlayer = require(script.Parent.Parent.SoundPlayer)
 local Common = require(script.Parent.Common)
 
 local OriginalAbilityVfx = {}
@@ -315,8 +315,7 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 	end)
 
 	if isLocal ~= false then
-		SoundPlayer.play("playerDash")
-		SoundPlayer.play("playerAttackHeavy")
+		SoundPlayer.play("abilityStinger")
 		PlayerAnimator.playLocal("stinger")
 	end
 end

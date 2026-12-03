@@ -19,6 +19,7 @@ local Difficulty = require(Shared.core.Difficulty)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
@@ -271,6 +272,7 @@ local function RunResult(props)
 			return
 		end
 		setPendingAction("retry")
+		SoundPlayer.play("uiClick")
 		Remotes.RetryRun:FireServer()
 	end
 
@@ -279,6 +281,7 @@ local function RunResult(props)
 			return
 		end
 		setPendingAction("hub")
+		SoundPlayer.play("uiClick")
 		Remotes.ReturnToHub:FireServer()
 	end
 
@@ -321,6 +324,7 @@ function screen.start()
 				return Enum.ContextActionResult.Pass
 			end
 			if inputState == Enum.UserInputState.Begin then
+				SoundPlayer.play("uiClick")
 				Remotes.RetryRun:FireServer()
 			end
 			return Enum.ContextActionResult.Sink

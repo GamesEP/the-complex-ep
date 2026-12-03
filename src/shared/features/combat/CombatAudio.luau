@@ -1,8 +1,7 @@
 --!strict
 --[[
-	Pure rules for combat sound effects: which cue a combo hit plays, which Roblox asset id wins
-	between an uploaded custom file and its Studio fallback, and how pitch varies across combo
-	steps and rapid horde combat.
+	Pure rules for sound effects: combo/ability/boss/ranged cue selection, uploaded-vs-fallback
+	asset id resolution, and pitch variation across combo steps and rapid horde combat.
 
 	Kept pure so `make test` validates every cue in Config.SFX without needing Studio.
 ]]
@@ -25,12 +24,62 @@ export type SfxSpec = {
 local MIN_PITCH = 0.25
 local MAX_PITCH = 4
 
+-- Single source of truth for the cast cue of every drafted ability so local client prediction
+-- (`Effects/AbilityVfx`) and server `broadcastOthers` (`CombatService/CombatAbilities`) can never
+-- disagree or double-trigger.
+local ABILITY_CAST_CUES: { [string]: string } = {
+	spin = "playerSpin",
+	stinger = "abilityStinger",
+	overdrive = "abilityOverdriveCharge",
+	taunt = "abilityTaunt",
+	bulwark = "abilityBulwark",
+	execute = "abilityVortex",
+	healPulse = "abilitySanctuary",
+	protectField = "abilityBarrier",
+	shockwave = "abilityShockwave",
+}
+
+local BOSS_ENTRY_CUES: { [string]: string } = {
+	bossOh = "bossOhEntry",
+	bossMy = "bossMyEntry",
+	bossGon = "bossGonEntry",
+	bossOhMyGon = "bossOhMyGonEntry",
+}
+
 -- Heavy finisher cue on the final hit of the combo; light slash on every earlier step.
 function CombatAudio.attackCue(step: number, comboHits: number): string
 	if comboHits >= 1 and step >= comboHits then
 		return "playerAttackHeavy"
 	end
 	return "playerAttack"
+end
+
+-- Semantic cast cue for any ability in `Config.ABILITIES`.
+function CombatAudio.abilityCastCue(abilityId: string): string?
+	return ABILITY_CAST_CUES[abilityId]
+end
+
+-- Entrance stinger cue for a boss room's `bossKind`.
+function CombatAudio.bossEntryCue(bossKind: string?): string
+	if bossKind and BOSS_ENTRY_CUES[bossKind] then
+		return BOSS_ENTRY_CUES[bossKind]
+	end
+	return "bossOhEntry"
+end
+
+-- Distinct ranged weapon fire cue by enemy kind and weapon variant.
+function CombatAudio.rangedFireCue(kind: string?, weapon: string?): string
+	if kind == "gargoyle" then
+		return "enemyGargoyleFire"
+	end
+	if weapon == "shotgun" then
+		return "enemyShotgunFire"
+	elseif weapon == "plasma" then
+		return "enemyArcaneFire"
+	elseif weapon == "minigun" then
+		return "enemyMinigunFire"
+	end
+	return "enemyRangedFire"
 end
 
 -- Uploaded `assets/` media always wins once synced; the public fallback keeps local Studio runs
@@ -60,13 +109,11 @@ end
 -- Self test
 --=============================================================================
 
-function CombatAudio.selfTest()
-	-- Combo cue selection.
+local function testComboAndPitch()
 	assert(CombatAudio.attackCue(1, 3) == "playerAttack", "hit 1 uses light attack cue")
 	assert(CombatAudio.attackCue(2, 3) == "playerAttack", "hit 2 uses light attack cue")
 	assert(CombatAudio.attackCue(3, 3) == "playerAttackHeavy", "final hit uses heavy attack cue")
 
-	-- Asset id resolution: uploaded asset overrides fallback.
 	local sample: SfxSpec = {
 		file = "sample.ogg",
 		fallbackId = 12345,
@@ -80,47 +127,54 @@ function CombatAudio.selfTest()
 	assert(CombatAudio.resolveId(sample, nil) == 12345, "fallback id used when uploaded id is nil")
 	assert(CombatAudio.resolveId(nil, 99999) == 0, "missing spec resolves to 0")
 
-	-- Pitch progression and spread.
 	assert(math.abs(CombatAudio.playbackSpeed(sample, 1, 0.5) - 1.0) < 1e-6, "center random keeps base pitch")
 	assert(math.abs(CombatAudio.playbackSpeed(sample, 2, 0.5) - 1.1) < 1e-6, "step 2 applies stepPitch")
 	assert(math.abs(CombatAudio.playbackSpeed(sample, 1, 0) - 0.9) < 1e-6, "low random subtracts pitchSpread")
 	assert(math.abs(CombatAudio.playbackSpeed(sample, 1, 1) - 1.1) < 1e-6, "high random adds pitchSpread")
+end
 
-	-- Every required combat cue exists in Config.SFX and names a Roblox-accepted audio format.
-	local requiredCues = {
-		"playerAttack",
-		"playerAttackHeavy",
-		"playerHeavyCharge",
-		"playerHeavyAttack",
-		"playerDash",
-		"playerSpin",
-		"playerHit",
-		"playerBlock",
-		"playerParry",
-		"enemyMeleeWindup",
-		"enemyMeleeStrike",
-		"enemyRangedFire",
-		"enemyExploderFuse",
-		"enemyExploderBlast",
-		"enemyGrabberWindup",
-		"enemyGrabberGrab",
-		"enemyGrabberEscape",
-		"dropHeal",
-		"dropBuff",
-	}
-	for _, cue in ipairs(requiredCues) do
-		local spec = Config.SFX[cue]
-		assert(spec ~= nil, `missing Config.SFX.{cue}`)
+local function testSemanticSelectors()
+	for abilityId in pairs(Config.ABILITIES) do
+		local cue = CombatAudio.abilityCastCue(abilityId)
+		assert(cue ~= nil and Config.SFX[cue] ~= nil, `ability "{abilityId}" missing semantic cast cue`)
+	end
+	assert(CombatAudio.abilityCastCue("unknownAbility") == nil, "unknown ability returns nil cue")
+
+	for _, bossKind in ipairs({ "bossOh", "bossMy", "bossGon", "bossOhMyGon" }) do
+		local cue = CombatAudio.bossEntryCue(bossKind)
+		assert(Config.SFX[cue] ~= nil, `boss "{bossKind}" entry cue missing from Config.SFX`)
+	end
+	assert(CombatAudio.bossEntryCue(nil) == "bossOhEntry", "nil bossKind defaults to bossOhEntry")
+
+	assert(CombatAudio.rangedFireCue("ranged", "rifle") == "enemyRangedFire", "rifle uses enemyRangedFire")
+	assert(CombatAudio.rangedFireCue("ranged", "shotgun") == "enemyShotgunFire", "shotgun uses enemyShotgunFire")
+	assert(CombatAudio.rangedFireCue("ranged", "plasma") == "enemyArcaneFire", "plasma uses enemyArcaneFire")
+	assert(CombatAudio.rangedFireCue("ranged", "minigun") == "enemyMinigunFire", "minigun uses enemyMinigunFire")
+	assert(CombatAudio.rangedFireCue("gargoyle", nil) == "enemyGargoyleFire", "gargoyle uses enemyGargoyleFire")
+end
+
+local function testAudioCatalog()
+	local count = 0
+	for cue, spec in pairs(Config.SFX) do
 		assert(spec.file:match("%.ogg$") ~= nil or spec.file:match("%.mp3$") ~= nil, `{cue} file must be .ogg or .mp3`)
+		assert(spec.fallbackId > 0, `{cue} fallbackId must be positive`)
 		assert(spec.volume > 0 and spec.volume <= 10, `{cue} volume must be positive`)
 		assert(spec.pitch > 0, `{cue} pitch must be positive`)
+		count += 1
 	end
+	assert(count >= 60, `expected full semantic Config.SFX catalog, got {count}`)
 
 	local bgm = Config.BGM
 	assert(bgm ~= nil, "missing Config.BGM")
 	assert(bgm.file:match("%.ogg$") ~= nil or bgm.file:match("%.mp3$") ~= nil, "BGM file must be .ogg or .mp3")
 	assert(bgm.volume > 0 and bgm.volume <= 10, "BGM volume must be positive")
 	assert(bgm.pitch > 0, "BGM pitch must be positive")
+end
+
+function CombatAudio.selfTest()
+	testComboAndPitch()
+	testSemanticSelectors()
+	testAudioCatalog()
 end
 
 return CombatAudio

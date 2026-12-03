@@ -225,7 +225,8 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 	if enemy.hasJoints then
 		Remotes.EnemyAnim:FireAllClients("fire", enemy.model, enemy.weapon)
 	end
-	Remotes.CombatSfx:FireAllClients("enemyRangedFire", origin)
+	local fireCue = if ctx.rangedFireCue then ctx.rangedFireCue(enemy.kind, enemy.weapon) else "enemyRangedFire"
+	Remotes.CombatSfx:FireAllClients(fireCue, origin)
 end
 
 local function reflectDirection(origin: Vector3, currentVelocity: Vector3, shooter: Enemy?): Vector3
@@ -304,7 +305,7 @@ local function finishProjectile(shot: Projectile, prevPos: Vector3, axeMissed: b
 				Common.setTelegraph(thrower, false)
 				Common.syncPhase(thrower, t)
 			end
-			Remotes.CombatSfx:FireAllClients("playerBlock", landPos)
+			Remotes.CombatSfx:FireAllClients("enemyAxeEmbed", landPos)
 		else
 			-- Axe struck a player (or finished a parry bounce): returns cleanly to hand.
 			thrower.model:SetAttribute(Attr.Enemy.AxeThrown, false)
@@ -427,7 +428,7 @@ local function hitPlayerProjectile(
 						anchorPos,
 						target.root.Position
 					)
-					Remotes.CombatSfx:FireAllClients("enemyGrabberGrab", target.root.Position)
+					Remotes.CombatSfx:FireAllClients("enemyJailerHook", target.root.Position)
 				end
 				return true, position
 			end

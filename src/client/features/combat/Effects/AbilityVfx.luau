@@ -24,13 +24,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Abilities = require(Shared.features.combat.Abilities)
+local CombatAudio = require(Shared.features.combat.CombatAudio)
 
 local Client = script:FindFirstAncestor("Client")
 local GroundAoE = require(Client.core.GroundAoE)
+local SoundPlayer = require(Client.core.SoundPlayer)
 local Vfx = require(Client.core.Vfx)
 
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
-local SoundPlayer = require(script.Parent.Parent.SoundPlayer)
 local Common = require(script.Parent.Common)
 
 local rootOfPlayer = Common.rootOfPlayer
@@ -91,24 +92,20 @@ Players.PlayerRemoving:Connect(function(leaving: Player)
 end)
 
 function AbilityVfx.sharedAbilityLocal(abilityId: string)
+	local cue = CombatAudio.abilityCastCue(abilityId)
+	if cue then
+		SoundPlayer.play(cue)
+	end
 	if abilityId == "execute" then
-		SoundPlayer.play("playerAttackHeavy")
 		PlayerAnimator.playLocal("attack", Config.COMBO_HITS)
-	elseif abilityId == "taunt" then
-		SoundPlayer.play("enemyGrabberWindup")
-		PlayerAnimator.playLocal("taunt")
-	elseif abilityId == "bulwark" then
-		SoundPlayer.play("playerBlock")
-		PlayerAnimator.playLocal("bulwark")
-	elseif abilityId == "healPulse" then
-		SoundPlayer.play("dropHeal")
-		PlayerAnimator.playLocal("healPulse")
-	elseif abilityId == "protectField" then
-		SoundPlayer.play("dropBuff")
-		PlayerAnimator.playLocal("protectField")
-	elseif abilityId == "shockwave" then
-		SoundPlayer.play("playerHeavyAttack")
-		PlayerAnimator.playLocal("shockwave")
+	elseif
+		abilityId == "taunt"
+		or abilityId == "bulwark"
+		or abilityId == "healPulse"
+		or abilityId == "protectField"
+		or abilityId == "shockwave"
+	then
+		PlayerAnimator.playLocal(abilityId)
 	end
 end
 

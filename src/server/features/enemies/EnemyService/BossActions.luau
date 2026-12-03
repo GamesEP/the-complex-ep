@@ -132,7 +132,7 @@ local function emitNovaRing(
 		return
 	end
 	local ringOrigin = enemy.body.Position
-	Remotes.CombatSfx:FireAllClients("enemyRangedFire", ringOrigin)
+	Remotes.CombatSfx:FireAllClients("bossOhNovaFire", ringOrigin)
 	for k = 0, orbCount - 1 do
 		local angle = angleOffset + (k / orbCount) * math.pi * 2
 		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -222,7 +222,7 @@ BossActions.HANDLERS = {
 		local coneDamage = (atk and atk.damage) or 26
 		local coneStun = (atk and atk.stunDuration) or 0.9
 		enemy.bossConeDir = nil
-		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", position)
+		Remotes.CombatSfx:FireAllClients("bossOhConeSmash", position)
 		Remotes.EnemyAnim:FireAllClients("bossConeSmash", enemy.model, position, dir, coneRange)
 		Hazards.applyHeavyArcHit(ctx.list, position, dir, coneRange, coneArc, coneDamage, coneStun, position)
 		return nil
@@ -242,7 +242,7 @@ BossActions.HANDLERS = {
 				Common.activeObstacles()
 			)
 		end
-		Remotes.CombatSfx:FireAllClients("playerDash", ctx.position)
+		Remotes.CombatSfx:FireAllClients("bossOhLeapLaunch", ctx.position)
 		return nil
 	end,
 
@@ -262,7 +262,7 @@ BossActions.HANDLERS = {
 		local leapHeight = (atk and atk.height) or 5.0
 		local leapDamage = (atk and atk.damage) or 32
 		local leapStun = (atk and atk.stunDuration) or 1.2
-		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", landPos)
+		Remotes.CombatSfx:FireAllClients("bossOhLeapLand", landPos)
 		Remotes.EnemyAnim:FireAllClients("slamImpact", enemy.model, landPos, leapRadius)
 		Hazards.applyHeavyEllipsoidHit(ctx.list, landPos, leapRadius, leapHeight, leapDamage, leapStun, landPos)
 		return nil
@@ -295,7 +295,7 @@ BossActions.HANDLERS = {
 		enemy.myDashDir = dir
 		enemy.myDashHit = {}
 		enemy.model:SetAttribute(Attr.Enemy.MyDashDir, dir)
-		Remotes.CombatSfx:FireAllClients("playerDash", ctx.position)
+		Remotes.CombatSfx:FireAllClients("bossMyDash", ctx.position)
 		return nil
 	end,
 
@@ -306,7 +306,7 @@ BossActions.HANDLERS = {
 		enemy.mySweepDuration = (atk and atk.activeDuration) or 1.15
 		table.clear(enemy.mySweepHitAt)
 		enemy.model:SetAttribute(Attr.Enemy.SweepActive, true)
-		Remotes.CombatSfx:FireAllClients("playerHeavyAttack", ctx.position)
+		Remotes.CombatSfx:FireAllClients("bossMySweep", ctx.position)
 		return nil
 	end,
 
@@ -352,7 +352,7 @@ BossActions.HANDLERS = {
 			}
 			table.insert(projectiles, shot)
 		end
-		Remotes.CombatSfx:FireAllClients("enemyRangedFire", position)
+		Remotes.CombatSfx:FireAllClients("bossMyBlades", position)
 		return nil
 	end,
 
@@ -385,6 +385,7 @@ BossActions.HANDLERS = {
 		enemy.gonGravityRing = ring
 		core.Parent = board.folder
 		enemy.gonGravityCore = core
+		Remotes.CombatSfx:FireAllClients("bossGonGravityStart", gPos)
 		return nil
 	end,
 
@@ -397,7 +398,7 @@ BossActions.HANDLERS = {
 			local coreR = (atk and (atk.params.coreRadius or atk.radius)) or 12
 			local dmg = (atk and atk.damage) or 28
 			Common.burst(gPos + Vector3.new(0, 1, 0), coreR, GRAVITY_BURST_COLOR, GRAVITY_BURST_HEIGHT)
-			Remotes.CombatSfx:FireAllClients("enemyExploderBlast", gPos)
+			Remotes.CombatSfx:FireAllClients("bossGonGravityBlast", gPos)
 			Hazards.applyHeavyEllipsoidHit(
 				ctx.list,
 				gPos,

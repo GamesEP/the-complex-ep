@@ -479,7 +479,7 @@ local function stepRush(ctx: StepContext)
 				if stunPlayer then
 					stunPlayer(candidate.player, stunDur * (if outcome == "block" then BLOCKED_STUN_FACTOR else 1))
 				end
-				Remotes.CombatSfx:FireAllClients("enemyExploderBlast", candidate.root.Position)
+				Remotes.CombatSfx:FireAllClients("enemyRushImpact", candidate.root.Position)
 			end
 		end
 	end
@@ -533,7 +533,7 @@ local function stepAxeRetrieve(ctx: StepContext)
 		enemy.model:SetAttribute(Attr.Enemy.AxeThrown, false)
 		enemy.state = Brain.finishAxeRetrieve(enemy.state, AXE_RETRIEVE_PICKUP_RECOVER, axeCooldown, ctx.t)
 		Common.syncPhase(enemy, ctx.t)
-		Remotes.CombatSfx:FireAllClients("playerBlock", ctx.position)
+		Remotes.CombatSfx:FireAllClients("enemyAxePickup", ctx.position)
 		return
 	end
 	local retrieveSpeed = ctx.phaseSpec.speed * ((axeAtk and axeAtk.params.retrieveSpeedFactor) or 1.28)

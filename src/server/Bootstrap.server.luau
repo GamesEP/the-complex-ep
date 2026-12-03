@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Environment = require(Shared.core.Environment)
 local SelfTests = require(Shared.core.SelfTests)
+local CombatAudio = require(Shared.features.combat.CombatAudio)
 local Melee = require(Shared.features.combat.Melee)
 local Waves = require(Shared.features.enemies.Waves)
 
@@ -131,6 +132,7 @@ EnemyService.start({
 	stun = CombatService.stun,
 	isPaused = RunDirector.isPaused,
 	inArc = Melee.inArc,
+	rangedFireCue = CombatAudio.rangedFireCue,
 })
 WaveDirector.start({
 	world = world,
@@ -161,6 +163,7 @@ RunDirector.start({
 	onPlayerDied = ReviveService.onCharacterDied,
 	resetReviveAll = ReviveService.resetAll,
 	reviveDownedAll = ReviveService.reviveDownedAll,
+	bossEntryCue = CombatAudio.bossEntryCue,
 })
 
 -- Staff, in one place, so the flags and the admin-only remotes cannot disagree about who counts.

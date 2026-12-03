@@ -482,7 +482,7 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 				shiftDuration = 1.5,
 				telegraphColor = Color3.fromRGB(255, 42, 62),
 				burstColor = Color3.fromRGB(255, 48, 68),
-				sfx = "bossOhEntry",
+				sfx = "bossPhaseShift",
 				cadenceScale = 0.75,
 				modifyAttacks = {
 					myDash = { steps = 4 },

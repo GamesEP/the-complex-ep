@@ -13,10 +13,10 @@ local CombatAudio = require(Shared.features.combat.CombatAudio)
 local Client = script:FindFirstAncestor("Client")
 local ImpactVfx = require(Client.core.ImpactVfx)
 local SlashVfx = require(Client.core.SlashVfx)
+local SoundPlayer = require(Client.core.SoundPlayer)
 local Vfx = require(Client.core.Vfx)
 
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
-local SoundPlayer = require(script.Parent.Parent.SoundPlayer)
 
 local ComboVfx = {}
 

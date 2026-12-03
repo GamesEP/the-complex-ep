@@ -20,6 +20,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 
+local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
@@ -54,6 +55,7 @@ local function DifficultyBar(props)
 				TextColor3 = if selected then ui.INK else ui.TEXT,
 				Text = def.shortName,
 				[React.Event.Activated] = function()
+					SoundPlayer.play("uiClick")
 					Remotes.ChooseDifficulty:FireServer(diffId)
 				end,
 			}, {
@@ -212,6 +214,7 @@ local function StartRunScreen(props)
 			return
 		end
 		setPending(true)
+		SoundPlayer.play("uiClick")
 		Remotes.StartRun:FireServer()
 	end
 
@@ -292,6 +295,7 @@ function screen.start()
 			return Enum.ContextActionResult.Pass
 		end
 		if inputState == Enum.UserInputState.Begin then
+			SoundPlayer.play("uiClick")
 			Remotes.StartRun:FireServer()
 		end
 		return Enum.ContextActionResult.Sink
@@ -305,6 +309,7 @@ function screen.start()
 		local current = world:GetAttribute(Attr.World.Difficulty)
 		local idx = table.find(order, current) or table.find(order, Config.DEFAULT_DIFFICULTY) or 1
 		local nextIdx = ((idx - 1 + delta) % #order) + 1
+		SoundPlayer.play("uiClick")
 		Remotes.ChooseDifficulty:FireServer(order[nextIdx])
 	end
 

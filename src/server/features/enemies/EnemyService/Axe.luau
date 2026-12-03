@@ -171,7 +171,7 @@ function Axe.throwAxe(enemy: Enemy, target: BasePart, attack: EnemySpecs.Resolve
 	if enemy.hasJoints then
 		Remotes.EnemyAnim:FireAllClients("strike", enemy.model, "axe")
 	end
-	Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", origin)
+	Remotes.CombatSfx:FireAllClients("enemyAxeThrow", origin)
 end
 
 return Axe

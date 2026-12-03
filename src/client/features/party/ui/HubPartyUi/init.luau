@@ -28,6 +28,7 @@ local Remotes = require(Shared.core.Net.Remotes)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
@@ -153,6 +154,7 @@ function screen.start()
 	Remotes.PartyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		local t = workspace:GetServerTimeNow()
 		if kind == "invite" and type(payload) == "table" and type(payload.partyId) == "string" then
+			SoundPlayer.play("uiInvite")
 			PartyStore.addInvite({
 				partyId = payload.partyId,
 				fromUserId = payload.fromUserId or 0,
@@ -195,6 +197,7 @@ function screen.start()
 					and localPlayer:GetAttribute(Attr.Player.PartyLocked) ~= true
 				then
 					PartyStore.setLaunching(true)
+					SoundPlayer.play("uiClick")
 					Remotes.StartRun:FireServer()
 				end
 			end

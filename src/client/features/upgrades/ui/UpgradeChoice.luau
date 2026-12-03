@@ -22,6 +22,7 @@ local Remotes = require(Shared.core.Net.Remotes)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
@@ -78,6 +79,7 @@ local function triggerCard(cardIndex: number)
 		return
 	end
 	if needsSlotReplacement(player, card) then
+		SoundPlayer.play("uiReplaceMode")
 		UpgradeStore.beginReplace(cardIndex)
 		return
 	end
@@ -432,6 +434,7 @@ function screen.start()
 			lastOfferId = nextId
 			if nextId ~= nil then
 				offerOpenedAt = os.clock()
+				SoundPlayer.play("uiOfferOpen")
 			end
 		end
 		UpgradeStore.setServerState(nextOffer, if type(payload.pending) == "number" then payload.pending else 0)
@@ -465,6 +468,7 @@ function screen.start()
 			return Enum.ContextActionResult.Pass
 		end
 		if state == Enum.UserInputState.Begin then
+			SoundPlayer.play("uiClick")
 			UpgradeStore.cancelReplace()
 		end
 		return Enum.ContextActionResult.Sink

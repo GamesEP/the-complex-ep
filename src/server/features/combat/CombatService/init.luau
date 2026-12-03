@@ -479,6 +479,7 @@ function CombatService.forget(player: Player)
 	heavyCharges[player] = nil
 	overDriveTokens[player] = nil
 	dashStates[player] = nil
+	CombatDefense.forget(player)
 end
 
 -- Applies Sifón Vital (`UpgradeLifeOnKill`) healing whenever an enemy falls in the room.

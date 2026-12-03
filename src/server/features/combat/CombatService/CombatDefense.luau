@@ -42,11 +42,16 @@ local CombatDefense = {}
 local ctx: Types.Context = nil :: any
 local heavyCharges: { [Player]: number } = nil :: any
 local overDriveTokens: { [Player]: number } = nil :: any
+local lastHurtSfxAt: { [Player]: number } = {}
 
 function CombatDefense.init(context: Types.Context)
 	ctx = context
 	heavyCharges = context.heavyCharges
 	overDriveTokens = context.overDriveTokens
+end
+
+function CombatDefense.forget(player: Player)
+	lastHurtSfxAt[player] = nil
 end
 
 -- Contragolpe (`UpgradeParryBonus`): unleashes a radial counter-shockwave on Parry!
@@ -110,11 +115,11 @@ function CombatDefense.hurt(
 		local pos = if root and root:IsA("BasePart") then root.Position else Vector3.zero
 		if broke then
 			player:SetAttribute(Attr.Player.ProtectBuffUntil, 0)
-			Remotes.CombatSfx:FireAllClients("enemyExploderBlast", pos)
+			Remotes.CombatSfx:FireAllClients("abilityBarrierBreak", pos)
 			Remotes.CombatVfx:FireAllClients("protectBreak", player, pos)
 			emitDebugLog("SHIELD", `Barrier shattered absorbing {math.floor(amount + 0.5)} dmg`, "info", player)
 		else
-			Remotes.CombatSfx:FireAllClients("playerBlock", pos)
+			Remotes.CombatSfx:FireAllClients("abilityBarrierHit", pos)
 			Remotes.CombatVfx:FireAllClients(
 				"protectHit",
 				player,
@@ -204,6 +209,10 @@ function CombatDefense.hurt(
 			end
 		end
 		humanoid:TakeDamage(finalDamage)
+		if resolvedOutcome == "hit" and pos and t - (lastHurtSfxAt[player] or 0) >= Config.PLAYER_HURT_SFX_COOLDOWN then
+			lastHurtSfxAt[player] = t
+			Remotes.CombatSfx:FireAllClients("playerHurt", pos)
+		end
 		emitDebugLog("HURT", `Took {math.floor(finalDamage + 0.5)} dmg ({resolvedOutcome})`, "hurt", player)
 	end
 	return true, resolvedOutcome
@@ -286,6 +295,10 @@ function CombatDefense.stun(player: Player, duration: number)
 	cancelActiveHitboxes(player)
 	cancelCharge(player)
 	cancelOverDrive(player)
+	local stunRoot = character:FindFirstChild("HumanoidRootPart")
+	if stunRoot and stunRoot:IsA("BasePart") then
+		Remotes.CombatSfx:FireAllClients("playerStunned", stunRoot.Position)
+	end
 	if player:GetAttribute(Attr.Player.Blocking) == true then
 		player:SetAttribute(Attr.Player.Blocking, false)
 		player:SetAttribute(Attr.Player.ParryUntil, 0)

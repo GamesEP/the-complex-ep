@@ -15,6 +15,7 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Arena = require(Shared.core.Arena)
 local Abilities = require(Shared.features.combat.Abilities)
+local CombatAudio = require(Shared.features.combat.CombatAudio)
 local CombatState = require(Shared.features.combat.CombatState)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
@@ -149,8 +150,7 @@ function CombatAbilities.stinger(player: Player, aim: Vector3)
 	if not cast then
 		return
 	end
-	broadcastOthers(player, "playerDash", cast.root.Position)
-	broadcastOthers(player, "playerAttackHeavy", cast.root.Position)
+	broadcastOthers(player, "abilityStinger", cast.root.Position)
 	broadcastAnimOthers(player, "stinger")
 	Remotes.CombatVfx:FireAllClients("stinger", player, cast.root.Position, cast.facing)
 
@@ -246,7 +246,7 @@ local function releaseOverDrive(
 		end
 
 		Remotes.CombatAnim:FireAllClients(player, "overdriveWave", wave)
-		Remotes.CombatSfx:FireAllClients("playerHeavyAttack", slashPos, wave)
+		Remotes.CombatSfx:FireAllClients("abilityOverdriveSlash", slashPos, wave)
 		Remotes.CombatVfx:FireAllClients("overdriveWave", waveRoot.Position, slashPos, wave)
 
 		if wave < waveCount then
@@ -284,7 +284,7 @@ function CombatAbilities.overDrive(player: Player, aim: Vector3)
 	player:SetAttribute(Attr.Player.OverDriveCharging, true)
 	player:SetAttribute(Attr.Player.OverDriveChargeStart, cast.t)
 	refreshWalkSpeed(player)
-	Remotes.CombatSfx:FireAllClients("playerHeavyCharge", cast.root.Position)
+	Remotes.CombatSfx:FireAllClients("abilityOverdriveCharge", cast.root.Position)
 	Remotes.CombatVfx:FireAllClients("overdriveCharge", player, Config.OVERDRIVE_CHARGE_SECONDS, markedPositions)
 
 	task.spawn(function()
@@ -340,6 +340,15 @@ local function levelledDuration(base: number, level: number): number
 	return base * (1 + (level - 1) * Config.ABILITY_DURATION_LEVEL_STEP)
 end
 
+-- Plays a shared ability's cast cue for observing clients only: the caster already predicted the
+-- exact same `CombatAudio.abilityCastCue(abilityId)` immediately on input (`Effects/AbilityVfx`).
+local function broadcastAbilityCastSfx(player: Player, abilityId: string, position: Vector3)
+	local cue = CombatAudio.abilityCastCue(abilityId)
+	if cue then
+		broadcastOthers(player, cue, position)
+	end
+end
+
 -- Each handler runs once the shared checks (ability owned, not grabbed/stunned/blocking, off
 -- cooldown) have passed and the cooldown has started. `level` (1..3) scales damage/heal/duration.
 local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) -> () } = {
@@ -367,19 +376,18 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			end,
 			afterSweep = function()
 				broadcastAnimOthers(player, "taunt")
-				Remotes.CombatSfx:FireAllClients("enemyGrabberWindup", root.Position)
-				Remotes.CombatSfx:FireAllClients("enemyExploderBlast", root.Position)
+				broadcastAbilityCastSfx(player, "taunt", root.Position)
 				Remotes.CombatVfx:FireAllClients("taunt", player, Config.TAUNT_RADIUS)
 			end,
 		})
 	end,
 
-	-- Coraza: personal armored self-buff cutting ALL incoming damage by 75% (see `buffReduction`).
+	-- Coraza: personal armored self-buff cutting ALL incoming damage by 50% (see `buffReduction`).
 	bulwark = function(player, root, _facing, t, level)
 		local duration = levelledDuration(Config.BULWARK_DURATION, level)
 		player:SetAttribute(Attr.Player.BulwarkUntil, t + duration)
 		broadcastAnimOthers(player, "bulwark")
-		Remotes.CombatSfx:FireAllClients("dropBuff", root.Position)
+		broadcastAbilityCastSfx(player, "bulwark", root.Position)
 		Remotes.CombatVfx:FireAllClients("bulwark", player, duration)
 	end,
 
@@ -401,7 +409,7 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			hitOut = {},
 			hitBack = {},
 		})
-		broadcastOthers(player, "playerAttackHeavy", root.Position)
+		broadcastAbilityCastSfx(player, "execute", root.Position)
 		broadcastAnimOthers(player, "attack", Config.COMBO_HITS)
 		Remotes.CombatVfx:FireAllClients("boomerang", player, startPos, apexPos)
 	end,
@@ -421,7 +429,7 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			healScale = scale,
 		})
 		broadcastAnimOthers(player, "healPulse")
-		Remotes.CombatSfx:FireAllClients("dropHeal", root.Position)
+		broadcastAbilityCastSfx(player, "healPulse", root.Position)
 		Remotes.CombatVfx:FireAllClients("healZone", floorPoint, Config.HEAL_ZONE_RADIUS, Config.HEAL_ZONE_DURATION)
 	end,
 
@@ -442,7 +450,7 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			end
 		end
 		broadcastAnimOthers(player, "protectField")
-		Remotes.CombatSfx:FireAllClients("dropBuff", root.Position)
+		broadcastAbilityCastSfx(player, "protectField", root.Position)
 		Remotes.CombatVfx:FireAllClients("protectBuff", duration, player)
 	end,
 
@@ -474,7 +482,7 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			end,
 			afterSweep = function()
 				broadcastAnimOthers(player, "shockwave")
-				Remotes.CombatSfx:FireAllClients("enemyExploderBlast", root.Position)
+				broadcastAbilityCastSfx(player, "shockwave", root.Position)
 				Remotes.CombatVfx:FireAllClients("shockwave", root.Position, Config.SHOCKWAVE_RADIUS)
 			end,
 		})

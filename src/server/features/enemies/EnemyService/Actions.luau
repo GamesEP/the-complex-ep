@@ -267,7 +267,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local slamHeight = (atk and atk.height) or 4.2
 		local slamDamage = (atk and atk.damage) or 14
 		local slamStun = (atk and atk.stunDuration) or 1.6
-		Remotes.CombatSfx:FireAllClients("enemyExploderBlast", position)
+		Remotes.CombatSfx:FireAllClients("enemySlamImpact", position)
 		Remotes.EnemyAnim:FireAllClients("slamImpact", enemy.model, position, slamRadius)
 		Hazards.applyHeavyEllipsoidHit(ctx.list, position, slamRadius, slamHeight, slamDamage, slamStun, nil)
 		return nil
@@ -376,7 +376,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local visualOrigin = muzzle or beamOrigin
 		local visualRange = math.max(beamRange - (visualOrigin - beamOrigin):Dot(dir), 0)
 		Remotes.EnemyAnim:FireAllClients("beamFire", enemy.model, visualOrigin, dir, visualRange)
-		Remotes.CombatSfx:FireAllClients("playerHeavyAttack", position)
+		Remotes.CombatSfx:FireAllClients("enemyBeamFire", position)
 		for _, candidate in ipairs(ctx.list) do
 			if Hitbox.inBeam(beamOrigin, dir, beamRange, candidate.root.Position, beamRadius, beamHeight) then
 				board.hurt(
@@ -424,7 +424,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.evadeTarget = Vector3.new(bestLanding.X, baseY, bestLanding.Z)
 		enemy.evadeStartedAt = ctx.t
 		enemy.evadeDuration = (atk and atk.activeDuration) or 0.34
-		Remotes.CombatSfx:FireAllClients("playerDash", position)
+		Remotes.CombatSfx:FireAllClients("enemyEvade", position)
 		return nil
 	end,
 
@@ -456,7 +456,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.phantomStartedAt = ctx.t
 		enemy.phantomDuration = (atk and atk.activeDuration) or 0.15
 		Remotes.EnemyAnim:FireAllClients("phantomHop", enemy.phantomOrigin, enemy.phantomTarget)
-		Remotes.CombatSfx:FireAllClients("playerDash", position)
+		Remotes.CombatSfx:FireAllClients("enemyPhantomHop", position)
 		return nil
 	end,
 
@@ -523,7 +523,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
 		end
 		Remotes.EnemyAnim:FireAllClients("preacherBuff", enemy.model, allyPositions)
-		Remotes.CombatSfx:FireAllClients("dropBuff", position)
+		Remotes.CombatSfx:FireAllClients("enemyPreacherBuff", position)
 		return nil
 	end,
 
@@ -553,7 +553,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		enemy.diveOrigin = nil
 		enemy.diveTarget = nil
 		Remotes.EnemyAnim:FireAllClients("gargoyleDive", Vector3.new(position.X, 0.3, position.Z), radius)
-		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", position)
+		Remotes.CombatSfx:FireAllClients("enemyGargoyleImpact", position)
 		for _, candidate in ipairs(ctx.list) do
 			if Hitbox.inEllipsoid(position, candidate.root.Position, radius, height) then
 				local _, outcome = board.hurt(
@@ -635,7 +635,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			spawnPos,
 			spawnPos + dir * math.min(maxDist, ctx.distance + 4)
 		)
-		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", position)
+		Remotes.CombatSfx:FireAllClients("enemyJailerThrow", position)
 		return nil
 	end,
 
@@ -662,7 +662,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		Common.placeAndTrack(enemy, ambushPos, Vector3.new(targetRoot.Position.X, baseY, targetRoot.Position.Z))
 		ctx.position = ambushPos
 		Remotes.EnemyAnim:FireAllClients("shadowVanish", ambushPos)
-		Remotes.CombatSfx:FireAllClients("playerDash", ambushPos)
+		Remotes.CombatSfx:FireAllClients("enemyInquisitorVanish", ambushPos)
 		return nil
 	end,
 
@@ -682,7 +682,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 				return
 			end
 			local pos = enemy.body.Position
-			Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", pos)
+			Remotes.CombatSfx:FireAllClients("enemyInquisitorSlash", pos)
 			if enemy.hasJoints then
 				Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
 			end
@@ -724,7 +724,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		Common.placeAndTrack(enemy, nextPos, Vector3.new(target.root.Position.X, baseY, target.root.Position.Z))
 		ctx.position = nextPos
 
-		Remotes.CombatSfx:FireAllClients("enemyMeleeStrike", nextPos)
+		Remotes.CombatSfx:FireAllClients("enemyHoundBite", nextPos)
 		if enemy.hasJoints then
 			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
 		end

@@ -1,6 +1,11 @@
+--!strict
 --[[
-	Client-side combat sound playback: preloads every cue on join, plays 3D spatial sounds on
-	short-lived Terrain Attachments, and listens to the server's `CombatSfx` broadcast.
+	Client-side sound playback: preloads every cue on join, plays 3D spatial sounds on
+	short-lived Terrain Attachments (and 2D UI/global cues on SoundService), and listens to the
+	server's `CombatSfx` broadcast.
+
+	Lives in `client/core/` because combat, UI screens, revive visuals, and run/hub flows all play
+	cues through it without cross-feature requires.
 
 	Playing 3D sounds on Terrain Attachments instead of on an enemy's Body is deliberate: an
 	exploder destroys its Model on the same frame it detonates, which would cut off the blast
@@ -128,7 +133,7 @@ local function preloadAll()
 	local fallbacks: { Sound } = {}
 	for _, tmpl in ipairs(toPreload) do
 		local cue = cuesBySound[tmpl]
-		local spec = cue and Config.SFX[cue]
+		local spec = if cue then Config.SFX[cue] else nil
 		if spec and (not tmpl.IsLoaded or tmpl.TimeLength <= 0) and spec.fallbackId and spec.fallbackId > 0 then
 			local fallbackUri = `rbxassetid://{spec.fallbackId}`
 			if tmpl.SoundId ~= fallbackUri then

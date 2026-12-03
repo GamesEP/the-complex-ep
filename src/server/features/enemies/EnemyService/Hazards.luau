@@ -161,7 +161,7 @@ function Hazards.spawnShockRing(spec: Types.ShockRingSpec)
 		part = part,
 	})
 	Remotes.EnemyAnim:FireAllClients("bossShockRing", spec.origin, spec.maxRadius, dur, spec.color)
-	Remotes.CombatSfx:FireAllClients("enemyAreaDetonate", spec.origin)
+	Remotes.CombatSfx:FireAllClients("bossGonShockRing", spec.origin)
 end
 
 function Hazards.stepShockRings(list: { TargetEntry }, t: number)

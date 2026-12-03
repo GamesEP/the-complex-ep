@@ -17,6 +17,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
+local Client = script:FindFirstAncestor("Client")
+local SoundPlayer = require(Client.core.SoundPlayer)
+
 local ReviveVisuals = {}
 
 type DownedRig = {
@@ -25,6 +28,7 @@ type DownedRig = {
 	billboard: BillboardGui,
 	statusLabel: TextLabel,
 	barFill: Frame,
+	wasChanneling: boolean,
 }
 
 local rigs: { [Player]: DownedRig } = {}
@@ -137,6 +141,7 @@ local function createRig(player: Player): DownedRig
 		billboard = billboard,
 		statusLabel = label,
 		barFill = barFill,
+		wasChanneling = false,
 	}
 	rigs[player] = rig
 	return rig
@@ -160,6 +165,10 @@ local function step()
 				local channeling = progress > 0.005
 
 				local pos = root.Position
+				if channeling and not rig.wasChanneling then
+					SoundPlayer.play("reviveChannel", pos)
+				end
+				rig.wasChanneling = channeling
 				local pulse = 0.5 + 0.5 * math.sin(clock * 4.5)
 				rig.veil.CFrame = CFrame.new(pos.X, 0.14, pos.Z)
 				rig.veil.Color = if channeling then COLOR_CHANNELING else COLOR_DOWNED

@@ -36,6 +36,7 @@ local CombatDebug = require(script.CombatDebug)
 local CombatHits = require(script.CombatHits)
 local CombatDefense = require(script.CombatDefense)
 local CombatAbilities = require(script.CombatAbilities)
+local CombatCoup = require(script.CombatCoup)
 
 local CombatService = {}
 
@@ -47,6 +48,10 @@ local ctx: Types.Context = {
 	enemies = nil :: any,
 	isPaused = nil,
 	onLethalDamage = nil,
+	onStyle = nil,
+	onStyleHurt = nil,
+	currentAttacker = nil,
+	lastHitBy = setmetatable({}, { __mode = "k" }) :: any,
 	heavyCharges = {},
 	overDriveTokens = {},
 	dashStates = {},
@@ -59,6 +64,7 @@ CombatDebug.init(ctx)
 CombatHits.init(ctx)
 CombatDefense.init(ctx)
 CombatAbilities.init(ctx)
+CombatCoup.init(ctx)
 
 -- Per player, server-only: the combo clock is judged on the server's own `os.clock()`, which a
 -- client cannot move. Only this file reads it. Forgotten in `forget`, from PlayerRemoving.
@@ -334,10 +340,14 @@ function CombatService.start(dependencies: {
 	enemies: any,
 	isPaused: (() -> boolean)?,
 	onLethalDamage: ((Player) -> boolean)?,
+	onStyle: ((Player, string, string?) -> ())?,
+	onStyleHurt: ((Player) -> ())?,
 })
 	ctx.enemies = dependencies.enemies :: Enemies
 	ctx.isPaused = dependencies.isPaused
 	ctx.onLethalDamage = dependencies.onLethalDamage
+	ctx.onStyle = dependencies.onStyle
+	ctx.onStyleHurt = dependencies.onStyleHurt
 	-- Disable Roblox auto-respawn so dead players never respawn mid-run or behind the defeat screen;
 	-- RunDirector and HubService call `player:LoadCharacter()` explicitly on retry / hub / join.
 	Players.CharacterAutoLoads = false
@@ -497,6 +507,12 @@ function CombatService.forget(player: Player)
 end
 
 -- Applies Sifón Vital (`UpgradeLifeOnKill`) healing whenever an enemy falls in the room.
+-- The player whose hit is landing right now, if any: `EnemyService` reports a kill from inside
+-- the damage call, so this names the killer for the Style drop bonus.
+function CombatService.currentAttacker(): Player?
+	return ctx.currentAttacker
+end
+
 function CombatService.onEnemyKilled()
 	for _, player in ipairs(Players:GetPlayers()) do
 		if player:GetAttribute(Attr.Player.Downed) == true then
@@ -639,6 +655,10 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 	broadcastOthers(player, "playerHeavyAttack", root.Position)
 	broadcastAnimOthers(player, "heavyAttack")
 
+	-- A finishable enemy in the arc takes the Golpe de Gracia (CD-07); the cleave still runs for
+	-- the rest, and its style award is the cleave's own.
+	CombatCoup.tryFinish(player, root, facing, t)
+
 	-- A lingering wide horizontal crescent cleave with the test sword.
 	local damage = Config.HEAVY_ATTACK_DAMAGE * dmgMult
 	Remotes.CombatVfx:FireAllClients("heavyAttack", player, root.Position, facing)
@@ -652,6 +672,8 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 		tier = "heavy",
 		startedAt = t,
 		duration = CombatState.activeHitboxDuration("heavyAttack"),
+		styleEvent = "heavy",
+		move = "heavy",
 	})
 end
 
@@ -717,6 +739,8 @@ function CombatService.attack(player: Player, aim: Vector3)
 		tier = hitTier,
 		startedAt = t,
 		duration = CombatState.activeHitboxDuration("attack", step),
+		styleEvent = if step >= Config.COMBO_HITS then "finisher" else "hit",
+		move = `combo{step}`,
 	})
 end
 

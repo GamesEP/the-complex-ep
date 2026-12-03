@@ -715,14 +715,30 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
 
 - [ ] **CD-03 · Co-op readability pass** — reserved colours (red dodge / gold parry / blue ally),
   ally VFX at `Config.ALLY_VFX_OPACITY`, targeting outline, `parry-cue.ogg` on every parryable
-  windup.
-- [ ] **CD-04 · Style Rank** — `shared/features/style/StyleRank.luau` + `server/features/style/`,
-  HUD letter and squad letter, drop bonus, `RunResult` grade.
+  windup. *Blocked (2026-12-03): amber/gold is today the generic windup colour of 11 enemy attacks,
+  most of them not parryable, so reserving gold means redesigning the whole bestiary's telegraph
+  palette first (open question in `plans/gdd/systems.md`).*
+- [~] **CD-04 · Style Rank** — `shared/features/style/StyleRank.luau` + `server/features/style/`,
+  HUD letter and squad letter, drop bonus, `RunResult` grade. *(`make check` green; rules asserted
+  by `StyleRank.selfTest`; wiring in [`docs/style.md`](../docs/style.md). Studio Play 2026-12-03 via
+  the real remotes: combo hits +10 / +10 / +20, a repeated hit 1 +2.5, Torbellino +30 then +7.5
+  repeated, a coup +70 (rank D → C); a landed hit emptied the meter; the HUD plate rendered "D"
+  top-right. Pending: the squad letter and the drop bonus with two clients, the `RunResult` row,
+  and the look of the plate.)*
 - [ ] **CD-05 · Perfect dodge** — server-measured window with latency tolerance, local enemy slow,
   Dash refund; verify with the network simulator.
-- [ ] **CD-06 · Upgrade rarities** — `UpgradePool` weights per floor, value multiplier, coloured
-  frames in `UpgradeChoice`.
-- [ ] **CD-07 · Coup de grâce** — glow on max-daze / low-HP enemies, heavy-attack finisher, heal.
+- [~] **CD-06 · Upgrade rarities** — `UpgradePool` weights per floor, value multiplier, coloured
+  frames in `UpgradeChoice`. *(`make check` green; `Rarity.selfTest` and `UpgradePool.selfTest`
+  assert the shown number is the applied one, Épica abilities at Lv.2, starters always Común.
+  Studio Play 2026-12-03, Floor 1: starter cards all Común; 33 room cards came 27 Común / 4 Rara /
+  2 Épica; a Rara Filo Rúnico showed "+26%" and set `UpgradeDamageMult` 1 → 1.26, a Rara Coraza
+  showed "+33" and set the HP bonus to 33, an Épica Santuario showed "Nv.2". Pending: the frame
+  colours by eye, higher-floor weights in a real run.)*
+- [~] **CD-07 · Coup de grâce** — glow on max-daze / low-HP enemies, heavy-attack finisher, heal.
+  *(`make check` green; `CoupDeGrace.selfTest`. No dedicated finisher animation yet. Studio Play
+  2026-12-03: four hits on a Coloso (90 → 19 HP) took daze to 4 and set `Finishable`; the charged
+  heavy finished it and awarded the coup's style. Pending: the glow by eye, the heal (the player
+  was at full health) and the ally heal with two clients, the 0.6 s invulnerability.)*
 - [ ] **CD-08 · Overcharge** — blocked on its open questions in `systems.md` (slot vs passive, keys).
 - [ ] **CD-09 · Infusions & personal Duos** — blocked on the infusion and Duo list (`systems.md`).
 

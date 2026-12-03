@@ -25,6 +25,8 @@ export type CardData = {
 	abilityId: string?,
 	nextLevel: number?,
 	color: any,
+	-- `Config.UPGRADE_RARITIES` key (CD-06); absent reads as Común.
+	rarity: string?,
 }
 
 export type OfferData = {
@@ -97,7 +99,17 @@ function UpgradeStore.needsSlotReplacement(card: CardData, ownedSlots: { string 
 	return true
 end
 
-function UpgradeStore.categoryLabel(card: CardData, willReplace: boolean?): string
+-- The frame colour for a card above Común, or nil to keep the card's own accent. Común stays plain
+-- so the colour means something when it does appear.
+function UpgradeStore.rarityColor(card: CardData): Color3?
+	local def = card.rarity and Config.UPGRADE_RARITIES[card.rarity]
+	if not def or card.rarity == "common" then
+		return nil
+	end
+	return def.color
+end
+
+local function kindLabel(card: CardData, willReplace: boolean?): string
 	if card.kind == "replaceAbility" or willReplace == true then
 		return "REEMPLAZAR"
 	elseif card.kind == "upgradeAbility" then
@@ -110,6 +122,16 @@ function UpgradeStore.categoryLabel(card: CardData, willReplace: boolean?): stri
 		return "PASIVA"
 	end
 	return string.upper(card.category)
+end
+
+-- The small label on a card: its kind, prefixed by its rarity above Común ("ÉPICA · HABILIDAD").
+function UpgradeStore.categoryLabel(card: CardData, willReplace: boolean?): string
+	local label = kindLabel(card, willReplace)
+	local def = card.rarity and Config.UPGRADE_RARITIES[card.rarity]
+	if def and card.rarity ~= "common" then
+		return `{def.displayName} · {label}`
+	end
+	return label
 end
 
 local function makeSampleCards(): (CardData, CardData, CardData, CardData, CardData)
@@ -202,6 +224,18 @@ local function testSlotRulesAndLabels(
 	assert(UpgradeStore.categoryLabel(cardUpgrade) == "SUBIR NIVEL", "upgradeAbility label")
 	assert(UpgradeStore.categoryLabel(cardStat) == "ESTADÍSTICA", "stat label")
 	assert(UpgradeStore.categoryLabel(cardPassive) == "PASIVA", "passive label")
+
+	local epicStat = table.clone(cardStat)
+	epicStat.rarity = "epic"
+	assert(UpgradeStore.categoryLabel(epicStat) == "ÉPICA · ESTADÍSTICA", "rarity prefixes the label")
+	assert(UpgradeStore.rarityColor(epicStat) == Config.UPGRADE_RARITIES.epic.color, "Épica frames in violet")
+	local commonStat = table.clone(cardStat)
+	commonStat.rarity = "common"
+	assert(UpgradeStore.categoryLabel(commonStat) == "ESTADÍSTICA", "Común adds no prefix")
+	assert(
+		UpgradeStore.rarityColor(commonStat) == nil and UpgradeStore.rarityColor(cardStat) == nil,
+		"Común keeps the accent"
+	)
 end
 
 local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardData, cardReplace: CardData)

@@ -32,6 +32,7 @@ local PARTS = {
 	"Revive",
 	"Run",
 	"Screen",
+	"Style",
 	"Tonemapping",
 	"Upgrades",
 	"Vfx",
@@ -64,6 +65,7 @@ export type RoomPoolEntry = Floors.RoomPoolEntry
 export type FloorDef = Floors.FloorDef
 export type StatUpgradeDef = Upgrades.StatUpgradeDef
 export type PassiveUpgradeDef = Upgrades.PassiveUpgradeDef
+export type RarityDef = Upgrades.RarityDef
 export type WaveTheme = World.WaveTheme
 
 return Config

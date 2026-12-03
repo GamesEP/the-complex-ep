@@ -102,6 +102,14 @@ Config.HEAVY_CHARGE_SECONDS = 0.8
 Config.HEAVY_CHARGE_SLACK = 0.15
 Config.HEAVY_CHARGE_MOVE_MULTIPLIER = 0.60
 Config.HEAVY_ATTACK_DAMAGE = 55
+
+-- Golpe de Gracia (plans/gdd/systems.md "Combate", roadmap CD-07): a charged heavy on an enemy that
+-- is fully dazed or nearly dead finishes it, makes the player briefly untouchable, and heals them
+-- and their nearest ally. Bosses and armoured elites cannot be finished.
+Config.COUP_HEALTH_FRACTION = 0.15
+Config.COUP_DAZE_STACKS = 4
+Config.COUP_HEAL = 5
+Config.COUP_INVULN_SECONDS = 0.6
 Config.HEAVY_ATTACK_RANGE = 13
 Config.HEAVY_ATTACK_ARC = 160
 Config.HEAVY_ATTACK_LUNGE_MAX_DISTANCE = 13

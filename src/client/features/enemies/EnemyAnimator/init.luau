@@ -287,6 +287,7 @@ local function newRig(inst: Model, body: BasePart): Rig
 		bossLeapInner = nil,
 		bossNovaRing = nil,
 		alertGui = nil,
+		finishGlow = nil,
 		relicShieldBubble = nil,
 		stunOrbs = nil,
 		contactAoE = nil,

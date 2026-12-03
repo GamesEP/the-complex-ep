@@ -151,12 +151,17 @@ mejoras de estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
   **brilla**. El **ataque pesado** sobre él lo remata con una animación corta durante la que el
   jugador es invulnerable, y cura `Config.COUP_HEAL` al jugador y al aliado más cercano
   (`coup-de-grace.ogg`). Sostiene el ritmo sin depender de los drops y premia leer el estado del
-  enemigo. Los jefes no se pueden rematar. *(Tomado de Ninja Gaiden y Sifu.)*
-- **Legibilidad en cooperativo:** rojo solo para ataques enemigos que hay que esquivar, **dorado**
+  enemigo. Los jefes no se pueden rematar, ni una élite mientras conserve el blindaje. El aliado
+  curado es el más cercano que esté en pie, a cualquier distancia. *(Tomado de Ninja Gaiden y Sifu.)*
+  **Open:** la animación propia del remate; hoy se ve el corte del ataque pesado.
+- **Legibilidad en cooperativo** *(en pausa, ver la pregunta abierta abajo)*: rojo solo para ataques enemigos que hay que esquivar, **dorado**
   solo para ataques que se pueden parrear (con su aviso sonoro único, `parry-cue.ogg`), azul solo
   para aliados. Los efectos visuales de los aliados se ven al `Config.ALLY_VFX_OPACITY` y los
   propios enteros. El enemigo que te tiene como objetivo lleva un contorno. Con 4 jugadores y 25
   enemigos, lo que no se puede leer no existe.
+  **Open:** hoy el ámbar/dorado es el color de aviso genérico de 11 ataques enemigos, muchos no
+  parreables (agarre del Coloso, haz del Mago de Vitral, destello del Predicador, etc.). Reservar el
+  dorado obliga a redefinir la paleta de avisos de todo el bestiario. Bloquea `CD-03`.
 - En el corte de prueba, el personaje lleva equipada una espada (`Config.TEST_SWORD_MODEL`).
 - Al morir por daño del jugador, cada enemigo tiene un 30% de probabilidad (`Config.DROP_CHANCE`)
   de soltar un objeto recogible en el suelo:
@@ -201,7 +206,7 @@ Valores de prueba del corte de combate, para ajustar jugando:
 | Habilidades ofrecidas al empezar la run | 3 (`Config.START_ABILITY_CHOICES`) |
 | Esquiva perfecta | ventana de 0,15 s antes del impacto; ralentiza al 30% durante 1,5 s a los enemigos a ≤ 8 studs del esquivado (`Config.PERFECT_DODGE_WINDOW`, `Config.PERFECT_DODGE_SLOW`, `Config.PERFECT_DODGE_SLOW_SECONDS`, `Config.PERFECT_DODGE_RADIUS`) *(propuesto, por ajustar)* |
 | Opacidad de VFX de aliados | 55% (`Config.ALLY_VFX_OPACITY`) *(propuesto)* |
-| Golpe de Gracia | disponible bajo 15% de vida o con 4 acumulaciones de aturdimiento; cura 5 HP (`Config.COUP_HEALTH_FRACTION`, `Config.COUP_HEAL`) *(propuesto)* |
+| Golpe de Gracia | disponible bajo 15% de vida o con 4 acumulaciones de aturdimiento vivas; cura 5 HP; 0,6 s de invulnerabilidad (`Config.COUP_HEALTH_FRACTION`, `Config.COUP_DAZE_STACKS`, `Config.COUP_HEAL`, `Config.COUP_INVULN_SECONDS`) *(propuesto)* |
 
 **Habla con el cliente mediante:** los remotos `Attack`, `Dash` y `Spin` (eventos del jugador) y
 atributos en el jugador para la vida y las recargas. Ver [docs/combat.md](../../docs/combat.md).
@@ -264,14 +269,22 @@ un tutorial sin texto (pilar 3): enseña que variar, esquivar y no recibir golpe
 - **Recibir daño baja 2 letras** (`Config.STYLE_HIT_PENALTY_RANKS`). Duele sin borrar todo.
 - No hay ranking entre jugadores: cada uno ve su letra, y el HUD muestra también la **letra del
   escuadrón** (la media), para que en cooperativo sea un objetivo común y no una competencia.
-- Subir de letra suena con `style-rank-up.ogg`; llegar a SSS, con `style-rank-sss.ogg`.
+- Subir de letra suena con `style-rank-up.ogg`; llegar a SSS, con `style-rank-sss.ogg`. Lo oye solo
+  quien subió.
+- Bloquear o parrear un golpe **no** cuesta estilo: solo un golpe que entra.
+
+**Open:** la sacudida de la letra al subir no está hecha; hoy cambia de letra y de color sin
+animación. No bloquea nada.
 
 **Qué da:**
 
 - **Llena la Sobrecarga** más rápido cuanto más alta la letra (ver Sobrecarga).
-- **Más drops:** desde la letra S, la probabilidad de drop al matar sube
-  (`Config.STYLE_DROP_BONUS`).
-- **Nota al final de la run:** `RunResult` muestra la letra media y la mejor letra de cada jugador.
+- **Más drops:** si quien mata está en la letra S o más, la probabilidad de drop de esa muerte
+  sube (`Config.STYLE_DROP_BONUS`).
+- **Nota al final de la run:** `RunResult` muestra a cada jugador su letra media (ponderada por
+  tiempo) y su mejor letra.
+- Solo cuenta mientras se pelea una run: en el Hub, en pausa y en la pantalla de resultado ni sube
+  ni baja. Empieza en D en cada run nueva o reintento.
 - **No** multiplica la moneda permanente (decidido).
 
 **Números** (propuestos, para ajustar en Studio):
@@ -453,16 +466,18 @@ enemigo y se replican solas; los golpes sobre blindaje llegan al atacante como g
   arrastra elecciones de una planta a otra, y quien no tuvo tiempo de elegir no se queda atrás.
 - **Rarezas:** cada tarjeta sale con una rareza, **Común** (gris), **Rara** (azul), **Épica**
   (violeta) o **Legendaria** (dorada), con el marco de su color. La rareza multiplica el valor de
-  la mejora, y una habilidad activa nueva Épica o Legendaria entra directamente en nivel 2. Las
-  rarezas altas son más probables en las plantas altas. Da emoción a cada elección sin contenido
-  nuevo. *(Tomado de Hades.)*
+  la mejora, y una habilidad activa nueva Épica o Legendaria entra directamente en nivel 2 (y
+  una subida de nivel Épica o Legendaria sube 2 niveles, sin pasar del máximo). Las rarezas
+  altas son más probables en las plantas altas. Da emoción a cada elección sin contenido nuevo.
+  **La elección inicial y las pasivas son siempre Comunes**: la inicial para que todas las runs
+  empiecen iguales (pilar 1), las pasivas porque se tienen o no. *(Tomado de Hades.)*
 
 **Números:**
 
 | | |
 |---|---|
 | Mejoras ofrecidas por elección | 3 (`Config.UPGRADE_CHOICES`) |
-| Multiplicador por rareza | Común ×1 · Rara ×1,3 · Épica ×1,6 · Legendaria ×2 (`Config.UPGRADE_RARITY_MULT`) *(propuesto)* |
+| Multiplicador por rareza | Común ×1 · Rara ×1,3 · Épica ×1,6 · Legendaria ×2; niveles: +1 · +1 · +2 · +2 (`Config.UPGRADE_RARITIES`) *(propuesto)* |
 | Probabilidad de rareza | Planta 1: 70 / 22 / 7 / 1 % → Planta 5: 40 / 32 / 20 / 8 % (`Config.UPGRADE_RARITY_WEIGHTS`) *(propuesto)* |
 
 **Habla con el cliente mediante:** las ofertas activas y el contador de cola se replican por

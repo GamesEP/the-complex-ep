@@ -77,6 +77,8 @@ export type Rig = {
 	bossLeapInner: Part?,
 	bossNovaRing: Part?,
 	alertGui: BillboardGui?,
+	-- Golpe de Gracia glow (CD-07), parented to the enemy model, so it dies with it.
+	finishGlow: Highlight?,
 	relicShieldBubble: Part?,
 	boneShieldOrbs: { Part }?,
 	petrifyShell: Part?,

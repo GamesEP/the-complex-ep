@@ -44,6 +44,7 @@ local cancelOverDrive = CombatCommon.cancelOverDrive
 local hitEnemy = CombatHits.hitEnemy
 local spawnActiveHitbox = CombatHits.spawnActiveHitbox
 local applyAreaHit = CombatHits.applyAreaHit
+local awardAction = CombatHits.awardAction
 local abilityDamageScale = CombatModifiers.abilityDamageScale
 
 local CombatAbilities = {}
@@ -141,6 +142,8 @@ function CombatAbilities.spin(player: Player)
 		tier = "medium",
 		startedAt = cast.t,
 		duration = CombatState.activeHitboxDuration("spin"),
+		styleEvent = "ability",
+		move = "spin",
 	})
 end
 
@@ -173,6 +176,8 @@ function CombatAbilities.stinger(player: Player, aim: Vector3)
 		tier = "heavy",
 		startedAt = cast.t,
 		duration = CombatState.activeHitboxDuration("stinger"),
+		styleEvent = "ability",
+		move = "stinger",
 	})
 end
 
@@ -228,6 +233,9 @@ local function releaseOverDrive(
 		if target and not target.dead and target.body.Parent then
 			slashPos = target.body.Position
 			local hitSet: { [Enemy]: boolean } = { [target] = true }
+			if wave == 1 then
+				awardAction(player, "ability", "overdrive")
+			end
 			hitEnemy(player, target, waveDmg, waveRoot.Position, "heavy")
 			for _, other in ipairs(ctx.enemies.list()) do
 				if
@@ -371,6 +379,8 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			},
 			damage = shockDamage,
 			tier = "medium",
+			styleEvent = "ability",
+			move = "taunt",
 			beforeHit = function(enemy)
 				ctx.enemies.stun(enemy, Config.TAUNT_STUN_DURATION)
 			end,
@@ -467,6 +477,8 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			},
 			damage = damage,
 			tier = "heavy",
+			styleEvent = "ability",
+			move = "shockwave",
 			afterHit = function(enemy)
 				local away = Melee.flat(enemy.body.Position - root.Position) or Melee.flat(root.CFrame.LookVector)
 				if away then
@@ -540,6 +552,9 @@ function CombatAbilities.stepBoomerangs(t: number, enemyList: { Enemy })
 				and not hitSet[enemy]
 				and Melee.inRadius(pos, enemy.body.Position, Config.BOOMERANG_HIT_RADIUS + enemy.radius)
 			then
+				if next(b.hitOut) == nil and next(b.hitBack) == nil then
+					awardAction(b.owner, "ability", "execute")
+				end
 				hitSet[enemy] = true
 				local spec = enemy.spec or {}
 				hitEnemy(b.owner, enemy, Abilities.executeDamage(baseDmg, enemy.health, spec.health or 1), pos)

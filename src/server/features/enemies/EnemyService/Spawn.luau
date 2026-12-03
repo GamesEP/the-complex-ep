@@ -316,6 +316,7 @@ local function newEnemy(
 		armorMax = 0,
 		armorLastHitAt = 0,
 		armorFill = nil,
+		finishable = false,
 	}
 end
 

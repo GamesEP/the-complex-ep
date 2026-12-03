@@ -43,6 +43,7 @@ local Actions = require(script.Actions)
 local Motion = require(script.Motion)
 local Spawn = require(script.Spawn)
 local Elite = require(script.Elite)
+local Finisher = require(script.Finisher)
 local Debug = require(script.Debug)
 
 local EnemyService = {}
@@ -491,6 +492,7 @@ local function step(dt: number)
 				continue
 			end
 			Elite.step(enemy, t)
+			Finisher.step(enemy, t)
 			if enemy.passive == true then
 				stepPassive(enemy, t)
 				enforceBarrierExclusion(enemy, activeBarriers, t)
@@ -733,6 +735,10 @@ end
 
 function EnemyService.isArmored(enemy: Enemy): boolean
 	return Elite.isArmored(enemy)
+end
+
+function EnemyService.isFinishable(enemy: Enemy): boolean
+	return Finisher.isFinishable(enemy, now())
 end
 
 function EnemyService.list(): { Enemy }

@@ -6,7 +6,10 @@ local Config = {}
 export type StatUpgradeDef = {
 	id: string,
 	title: string,
+	-- `{v}` is replaced by the amount the card's rarity gives (`Rarity.statAmount`).
 	effect: string,
+	-- The amount is a fraction shown as a whole percent (0.2 -> "20").
+	percent: boolean,
 	stat: "maxHealth" | "damage" | "speed" | "cooldown" | "crit" | "lifeOnKill" | "heavyHaste" | "parryBonus",
 	amount: number,
 }
@@ -19,6 +22,27 @@ export type PassiveUpgradeDef = {
 }
 
 Config.UPGRADE_CHOICES = 3
+
+-- Card rarities (plans/gdd/systems.md "Mejoras de run", roadmap CD-06). `mult` scales a stat card's
+-- amount; `levelGain` is how many levels an ability card adds (a new Épica/Legendaria ability enters
+-- at level 2). Passive cards are binary and always Común. Starter offers are always Común too, so
+-- every run still starts equal (pillar 1).
+export type RarityDef = { displayName: string, color: Color3, mult: number, levelGain: number }
+Config.UPGRADE_RARITY_ORDER = { "common", "rare", "epic", "legendary" }
+Config.UPGRADE_RARITIES = {
+	common = { displayName = "COMÚN", color = Color3.fromRGB(150, 154, 166), mult = 1, levelGain = 1 },
+	rare = { displayName = "RARA", color = Color3.fromRGB(70, 146, 255), mult = 1.3, levelGain = 1 },
+	epic = { displayName = "ÉPICA", color = Color3.fromRGB(176, 96, 255), mult = 1.6, levelGain = 2 },
+	legendary = { displayName = "LEGENDARIA", color = Color3.fromRGB(255, 196, 60), mult = 2, levelGain = 2 },
+} :: { [string]: RarityDef }
+-- Percent weights per floor, in `UPGRADE_RARITY_ORDER`. Higher floors lean rarer.
+Config.UPGRADE_RARITY_WEIGHTS = {
+	[1] = { 70, 22, 7, 1 },
+	[2] = { 62, 26, 10, 2 },
+	[3] = { 55, 28, 13, 4 },
+	[4] = { 48, 30, 16, 6 },
+	[5] = { 40, 32, 20, 8 },
+} :: { [number]: { number } }
 Config.START_ABILITY_CHOICES = 3
 Config.ABILITY_MAX_LEVEL = 4
 
@@ -70,56 +94,64 @@ Config.STAT_UPGRADES = {
 	{
 		id = "stat_hp",
 		title = "Coraza Templada",
-		effect = "+25 Vida Máx. y cura",
+		effect = "+{v} Vida Máx. y cura",
+		percent = false,
 		stat = "maxHealth",
 		amount = 25,
 	},
 	{
 		id = "stat_dmg",
 		title = "Filo Rúnico",
-		effect = "+20% Daño total",
+		effect = "+{v}% Daño total",
+		percent = true,
 		stat = "damage",
 		amount = 0.20,
 	},
 	{
 		id = "stat_spd",
 		title = "Paso Alado",
-		effect = "+12% Velocidad",
+		effect = "+{v}% Velocidad",
+		percent = true,
 		stat = "speed",
 		amount = 0.12,
 	},
 	{
 		id = "stat_cdr",
 		title = "Ritmo Arcano",
-		effect = "-15% Recargas",
+		effect = "-{v}% Recargas",
+		percent = true,
 		stat = "cooldown",
 		amount = 0.15,
 	},
 	{
 		id = "stat_crit",
 		title = "Estocada Letal",
-		effect = "+15% Crítico (×1,6)",
+		effect = "+{v}% Crítico (×1,6)",
+		percent = true,
 		stat = "crit",
 		amount = 0.15,
 	},
 	{
 		id = "stat_lifesteal",
 		title = "Cáliz de Sangre",
-		effect = "+8 HP al eliminar",
+		effect = "+{v} HP al eliminar",
+		percent = false,
 		stat = "lifeOnKill",
 		amount = 8,
 	},
 	{
 		id = "stat_heavy_haste",
 		title = "Temple del Acero",
-		effect = "-20% carga Pesado",
+		effect = "-{v}% carga Pesado",
+		percent = true,
 		stat = "heavyHaste",
 		amount = 0.20,
 	},
 	{
 		id = "stat_parry",
 		title = "Represalia Sagrada",
-		effect = "Parry desata onda +40%",
+		effect = "Parry desata onda +{v}%",
+		percent = true,
 		stat = "parryBonus",
 		amount = 0.40,
 	},

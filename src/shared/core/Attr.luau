@@ -133,6 +133,12 @@ Attr.Player = group("Player", {
 	SpinReadyAt = "SpinReadyAt",
 	StingerReadyAt = "StingerReadyAt",
 	StunnedUntil = "StunnedUntil",
+	-- Style Rank (CD-04): letter index 1..7, progress to the next letter, and the run's best and
+	-- time-weighted average letter for RunResult.
+	StyleAverage = "StyleAverage",
+	StyleBest = "StyleBest",
+	StyleMeter = "StyleMeter",
+	StyleRank = "StyleRank",
 	TauntReadyAt = "TauntReadyAt",
 	UpgradeCooldownMult = "UpgradeCooldownMult",
 	UpgradeCritChance = "UpgradeCritChance",
@@ -168,6 +174,8 @@ Attr.Enemy = group("Enemy", {
 	ContactRadius = "ContactRadius",
 	DazeStacks = "DazeStacks",
 	DebugDummy = "DebugDummy",
+	-- Golpe de Gracia (CD-07): the server says this enemy can be finished; the client glows it.
+	Finishable = "Finishable",
 	Health = "Health",
 	HitCount = "HitCount",
 	Kind = "Kind",

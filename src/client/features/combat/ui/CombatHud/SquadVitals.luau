@@ -40,6 +40,7 @@ function SquadVitals.useSquadVitals(localPlayer: Player)
 				local downed = p:GetAttribute(Attr.Player.Downed) == true
 				local prog = p:GetAttribute(Attr.Player.ReviveProgress)
 				local grabbed = p:GetAttribute(Attr.Player.Grabbed) == true
+				local styleRank = p:GetAttribute(Attr.Player.StyleRank)
 				table.insert(mates, {
 					userId = p.UserId,
 					name = p.DisplayName,
@@ -48,6 +49,7 @@ function SquadVitals.useSquadVitals(localPlayer: Player)
 					downed = downed,
 					reviveProgress = if type(prog) == "number" then math.clamp(prog, 0, 1) else 0,
 					grabbed = grabbed,
+					styleRank = if type(styleRank) == "number" then styleRank else 1,
 				})
 			end
 		end
@@ -79,6 +81,7 @@ function SquadVitals.useSquadVitals(localPlayer: Player)
 				Attr.Player.Downed,
 				Attr.Player.ReviveProgress,
 				Attr.Player.Grabbed,
+				Attr.Player.StyleRank,
 			}) do
 				table.insert(list, p:GetAttributeChangedSignal(attr):Connect(refresh))
 			end

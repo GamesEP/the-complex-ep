@@ -168,8 +168,10 @@ function DropService.spawn(kind: Drops.DropKind, position: Vector3): Model?
 	return model
 end
 
-function DropService.maybeSpawn(position: Vector3)
-	local kind = Drops.roll(math.random(), math.random(), Config.DROP_CHANCE, Config.DROP_WEIGHTS)
+-- `chanceBonus` raises the drop chance for this kill (the killer's Style Rank, CD-04).
+function DropService.maybeSpawn(position: Vector3, chanceBonus: number?)
+	local chance = math.min(Config.DROP_CHANCE + (chanceBonus or 0), 1)
+	local kind = Drops.roll(math.random(), math.random(), chance, Config.DROP_WEIGHTS)
 	if kind then
 		DropService.spawn(kind, position)
 	end

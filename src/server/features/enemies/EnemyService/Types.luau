@@ -132,6 +132,8 @@ export type Enemy = {
 	armorMax: number,
 	armorLastHitAt: number,
 	armorFill: Frame?,
+	-- Last published Golpe de Gracia eligibility (`Finisher.luau`).
+	finishable: boolean,
 }
 
 export type ShockRing = {

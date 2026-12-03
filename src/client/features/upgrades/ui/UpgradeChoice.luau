@@ -33,6 +33,8 @@ local UpgradeStore = require(script.Parent.Parent.stores.UpgradeStore)
 
 local HOTKEY_PRIORITY = Enum.ContextActionPriority.High.Value + 50
 local CARD_KEYS = { "Q", "E", "F" }
+-- A rarer card's outline is thicker than the plain one, so the colour reads on a phone.
+local RARITY_STROKE = 2.6
 -- Brief grace delay when a brand-new offer opens so a mid-combat reflex press of E (Ability) or
 -- F (Block) never picks card 2 or 3 accidentally. Clicking or tapping a ticket works immediately.
 local OFFER_INPUT_GRACE_SECONDS = 0.35
@@ -88,6 +90,9 @@ end
 
 local function UpgradeTicket(props)
 	local accent: Color3 = props.accent or ui.HAZARD
+	-- The outline carries the rarity (CD-06); the left bar keeps the card's own accent.
+	local frame: Color3 = props.frame or accent
+	local frameThickness = if props.frame then RARITY_STROKE else 1.6
 	local compact: boolean = props.compact == true
 	local touch: boolean = props.touch == true
 
@@ -104,7 +109,7 @@ local function UpgradeTicket(props)
 		[React.Event.Activated] = props.onActivate,
 	}, {
 		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Stroke = React.createElement(ui.Outline, { color = accent, thickness = 1.6 }),
+		Stroke = React.createElement(ui.Outline, { color = frame, thickness = frameThickness }),
 		Accent = React.createElement("Frame", {
 			Size = UDim2.new(0, 4, 1, 0),
 			BackgroundColor3 = accent,
@@ -229,6 +234,7 @@ local function buildOfferCards(
 			compact = compact,
 			touch = touch,
 			accent = accent,
+			frame = UpgradeStore.rarityColor(card),
 			category = UpgradeStore.categoryLabel(card, willReplace),
 			keycap = CARD_KEYS[idx] or tostring(idx),
 			title = card.title,

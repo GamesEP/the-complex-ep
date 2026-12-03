@@ -21,6 +21,12 @@ local UpgradeService = {}
 local builds: { [Player]: UpgradePool.PlayerBuild } = {}
 local receivedStarter: { [Player]: boolean } = {}
 local onUpgradesChanged: ((Player, number) -> ())? = nil
+-- Card rarity weights lean rarer on higher floors (CD-06).
+local getFloor: (() -> number)? = nil
+
+local function currentFloor(): number?
+	return if getFloor then getFloor() else nil
+end
 
 local function serializeOffer(offer: UpgradePool.Offer?): { [string]: any }?
 	if not offer then
@@ -37,6 +43,7 @@ local function serializeOffer(offer: UpgradePool.Offer?): { [string]: any }?
 			abilityId = card.abilityId,
 			nextLevel = card.nextLevel,
 			color = card.color,
+			rarity = card.rarity,
 		})
 	end
 	return {
@@ -123,7 +130,7 @@ end
 function UpgradeService.offerRoomClearAll()
 	for _, player in ipairs(Players:GetPlayers()) do
 		local build = ensureBuild(player)
-		local offer = UpgradePool.rollRoomOffer(build)
+		local offer = UpgradePool.rollRoomOffer(build, nil, currentFloor())
 		UpgradePool.enqueue(build, offer)
 		pushOffer(player, build)
 	end
@@ -218,7 +225,9 @@ function UpgradeService.debugPushOffer(player: Player, count: number?, isStarter
 	local build = ensureBuild(player)
 	local n = math.clamp(math.floor(count or 1), 1, 10)
 	for _ = 1, n do
-		local offer = if isStarter then UpgradePool.rollStarter(build) else UpgradePool.rollRoomOffer(build)
+		local offer = if isStarter
+			then UpgradePool.rollStarter(build)
+			else UpgradePool.rollRoomOffer(build, nil, currentFloor())
 		UpgradePool.enqueue(build, offer)
 	end
 	pushOffer(player, build)
@@ -255,8 +264,9 @@ function UpgradeService.debugResetBuild(player: Player): (boolean, string?)
 	return true, "Build reset to Pillar 1 baseline"
 end
 
-function UpgradeService.start(dependencies: { onUpgradesChanged: ((Player, number) -> ())? })
+function UpgradeService.start(dependencies: { onUpgradesChanged: ((Player, number) -> ())?, getFloor: (() -> number)? })
 	onUpgradesChanged = dependencies.onUpgradesChanged
+	getFloor = dependencies.getFloor
 	Players.PlayerAdded:Connect(function(player)
 		ensureBuild(player)
 	end)

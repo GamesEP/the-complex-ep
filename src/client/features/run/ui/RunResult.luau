@@ -8,6 +8,7 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -15,6 +16,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Difficulty = require(Shared.core.Difficulty)
+local StyleRank = require(Shared.features.style.StyleRank)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -36,6 +38,11 @@ local RESULT_ATTRIBUTES = {
 	Attr.World.RunElapsed,
 	Attr.World.RunKills,
 	Attr.World.Difficulty,
+}
+-- The local player's style grade for the run (CD-04), from StyleService.
+local STYLE_ATTRIBUTES = {
+	Attr.Player.StyleAverage,
+	Attr.Player.StyleBest,
 }
 
 local function formatDuration(seconds: number): string
@@ -74,7 +81,7 @@ local function StatRow(props)
 	})
 end
 
-local function readResultMetrics(state)
+local function readResultMetrics(state, style)
 	local floor = if type(state.Floor) == "number" then math.floor(state.Floor) else 1
 	local floorCount = if type(state.FloorCount) == "number"
 		then math.floor(state.FloorCount)
@@ -91,6 +98,8 @@ local function readResultMetrics(state)
 		totalRoomCount = totalRoomCount,
 		elapsed = if type(state.RunElapsed) == "number" then state.RunElapsed else 0,
 		kills = if type(state.RunKills) == "number" then math.floor(state.RunKills) else 0,
+		styleAverage = if type(style.StyleAverage) == "number" then style.StyleAverage else 1,
+		styleBest = if type(style.StyleBest) == "number" then style.StyleBest else 1,
 	}
 end
 
@@ -121,6 +130,11 @@ local function ResultStats(props)
 			order = 3,
 			label = "ENEMIGOS ABATIDOS",
 			value = tostring(stats.kills),
+		}),
+		Style = React.createElement(StatRow, {
+			order = 5,
+			label = "ESTILO (MEDIA · MEJOR)",
+			value = `{StyleRank.letter(stats.styleAverage)} · {StyleRank.letter(stats.styleBest)}`,
 		}),
 		Diff = React.createElement(StatRow, {
 			order = 4,
@@ -232,6 +246,7 @@ end
 local function RunResult(props)
 	local metrics = Scaled.useLayout()
 	local state = hooks.useAttributes(props.world, RESULT_ATTRIBUTES)
+	local style = hooks.useAttributes(Players.LocalPlayer, STYLE_ATTRIBUTES)
 	local runState = state.RunState
 	local pendingAction, setPendingAction = React.useState(nil :: ("retry" | "hub")?)
 
@@ -262,7 +277,7 @@ local function RunResult(props)
 
 	local isVictory = runState == "victory"
 	local accent = if isVictory then ui.VITAL else ui.STRIKE
-	local stats = readResultMetrics(state)
+	local stats = readResultMetrics(state, style)
 	local panelWidth = math.min(if metrics.compact then 360 else 420, metrics.room.X - 2 * ui.MARGIN)
 
 	local function onRetry()

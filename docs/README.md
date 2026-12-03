@@ -9,7 +9,8 @@ thirty-line comment block at the top of a module.
 | [abilities.md](abilities.md) | The 9 active abilities drafted through the 1-of-3 run upgrade pool: catalogue, ownership, the shared `UseAbility` remote, and their maths |
 | [combat.md](combat.md) | The player's kit, all 6 enemy archetypes, 4 bosses, and the waves — and who decides what |
 | [run.md](run.md) | 5-floor 25-room randomized run loop, 5 arena layouts, North Blast Door transitions, victory/defeat, and Retry |
-| [upgrades.md](upgrades.md) | Zero-pause 1-of-3 run upgrades, queue, 3-slot replacement, Lv. 1–4 ranks, synergies, and movement passives |
+| [upgrades.md](upgrades.md) | Zero-pause 1-of-3 run upgrades, queue, 3-slot replacement, Lv. 1–4 ranks, rarities, synergies, and movement passives |
+| [style.md](style.md) | The Style Rank: where its points come from, live/reset/decay, attributes, and the drop bonus |
 | [hub-and-party.md](hub-and-party.md) | Isolated Hub staging bay, open/private 1–4 player parties, `HubPartyUi`, and private Run server teleportation |
 | [revive.md](revive.md) | Co-op Downed state, 5 s proximity ally revive, Squad Vitals HUD, and 1–4 player wave/boss scaling |
 | [debug-tools.md](debug-tools.md) | In-game admin Dev Panel, contracted debug commands, playtest presets, and live visual overlays |

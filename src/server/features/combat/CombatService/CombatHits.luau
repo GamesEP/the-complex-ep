@@ -57,6 +57,26 @@ function CombatHits.cancelActiveHitboxes(player: Player)
 	end
 end
 
+-- A team combo (CD-04): hitting an enemy that another player put in hitstun moments ago.
+local function isTeamCombo(player: Player, enemy: Enemy): boolean
+	local last = ctx.lastHitBy[enemy]
+	local model = enemy.model
+	return last ~= nil
+		and last.player ~= player
+		and now() - last.at <= Config.STYLE_TEAM_COMBO_WINDOW
+		and model ~= nil
+		and model:GetAttribute(Attr.Enemy.Phase) == "hitstun"
+end
+
+-- Reports the style an action earns, once, on its first connect.
+local function awardAction(player: Player, styleEvent: string?, move: string?)
+	local onStyle = ctx.onStyle
+	if onStyle and styleEvent then
+		onStyle(player, styleEvent, move)
+	end
+end
+CombatHits.awardAction = awardAction
+
 -- Every hit a player lands goes through here: the upgrade damage multiplier and crit roll.
 -- `tier` picks the enemy's hitstun and knockback (see docs/combat.md); a caller that bypasses this
 -- skips the upgrades. Returns `(killed, armored)` so the attacker gets hitstop / auto-retarget
@@ -64,14 +84,28 @@ end
 local function hitEnemy(player: Player, enemy: Enemy, damage: number, from: Vector3, tier: HitTier?): (boolean, boolean)
 	local wasAlive = not enemy.dead and enemy.health > 0
 	-- Read before the damage: the hit that breaks an elite's armour still lands on armour.
-	local armored = (enemy.spec ~= nil and enemy.spec.isBoss == true) or ctx.enemies.isArmored(enemy)
+	local eliteArmored = ctx.enemies.isArmored(enemy)
+	local armored = (enemy.spec ~= nil and enemy.spec.isBoss == true) or eliteArmored
+	local teamCombo = isTeamCombo(player, enemy)
 	local critMult = Abilities.critMultiplier(CombatModifiers.upgradeCritChance(player), math.random())
 	local finalDamage = damage
 		* CombatModifiers.upgradeDamageMult(player)
 		* critMult
 		* CombatModifiers.debugDamageMult(player)
+	ctx.currentAttacker = player
 	ctx.enemies.damage(enemy, finalDamage, { tier = tier or "light", sourcePos = from })
+	ctx.currentAttacker = nil
 	local killed = wasAlive and (enemy.dead == true or enemy.health <= 0)
+	ctx.lastHitBy[enemy] = { player = player, at = now() }
+	local onStyle = ctx.onStyle
+	if onStyle then
+		if eliteArmored and not killed and not ctx.enemies.isArmored(enemy) then
+			onStyle(player, "armorBreak")
+		end
+		if teamCombo then
+			onStyle(player, "teamCombo")
+		end
+	end
 	local targetLabel = (enemy.weapon or enemy.kind)
 	emitDebugLog(
 		"HIT",
@@ -142,6 +176,7 @@ local function evaluateActiveHitbox(hb: ActiveHitbox, t: number, enemyList: { En
 		if not hb.notifiedHit then
 			hb.notifiedHit = true
 			Remotes.CombatSfx:FireAllClients("playerHit", frameHitAt)
+			awardAction(player, hb.styleEvent, hb.move)
 		end
 		notifyHitConfirm(player, hb.tier, frameHitAt, frameAnyKilled, frameAllArmored)
 	end
@@ -180,6 +215,8 @@ function CombatHits.spawnActiveHitbox(spec: Types.HitboxSpec)
 		notifiedHit = false,
 		pushDistance = spec.pushDistance,
 		stunDuration = spec.stunDuration,
+		styleEvent = spec.styleEvent,
+		move = spec.move,
 	}
 	CombatHits.cancelActiveHitboxes(hb.owner)
 	local root = rootOf(hb.owner)
@@ -210,6 +247,8 @@ export type AreaHitSpec = {
 	beforeHit: ((Enemy) -> ())?,
 	afterHit: ((Enemy) -> ())?,
 	afterSweep: (() -> ())?,
+	styleEvent: string?,
+	move: string?,
 }
 
 -- Sweeps every enemy inside `spec.volume`, applies damage and optional per-enemy hooks, runs
@@ -237,6 +276,7 @@ function CombatHits.applyAreaHit(spec: AreaHitSpec)
 	end
 	if hitAt then
 		Remotes.CombatSfx:FireAllClients("playerHit", hitAt)
+		awardAction(spec.player, spec.styleEvent, spec.move)
 		notifyHitConfirm(spec.player, spec.tier, hitAt, anyKilled, allArmored)
 	end
 end

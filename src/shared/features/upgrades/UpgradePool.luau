@@ -11,6 +11,7 @@
 
 local Attr = require(script.Parent.Parent.Parent.core.Attr)
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Rarity = require(script.Parent.Rarity)
 
 local UpgradePool = {}
 
@@ -27,6 +28,11 @@ export type UpgradeCard = {
 	statId: string?,
 	passiveId: string?,
 	color: Color3,
+	-- `Config.UPGRADE_RARITIES` key. Stamped when the card is made; the pick applies the same
+	-- numbers the card shows (CD-06).
+	rarity: string,
+	-- Levels an ability card adds (1, or 2 at Épica/Legendaria).
+	levelGain: number,
 }
 
 export type Offer = {
@@ -113,11 +119,16 @@ local function upgradeEffectCopy(abilityId: string): string
 	return "+25% daño · -10% recarga"
 end
 
+-- `level` is the level a Común card would give (1 for a new ability, current + 1 for a level-up);
+-- a rarer card adds its extra `levelGain` on top, capped at the max level.
 local function makeAbilityCard(
 	abilityId: string,
 	kind: "newAbility" | "upgradeAbility" | "replaceAbility",
-	level: number
+	baseLevel: number,
+	rarity: string?
 ): UpgradeCard
+	local gain = Rarity.levelGain(rarity)
+	local level = math.min(baseLevel + gain - 1, Config.ABILITY_MAX_LEVEL)
 	local def = Config.ABILITIES[abilityId]
 	local name = if def then def.name else abilityId
 	local color = if def and def.color then def.color else STAT_COLOR
@@ -125,6 +136,7 @@ local function makeAbilityCard(
 	local title = if kind == "upgradeAbility"
 		then `{name} Nv.{level}`
 		elseif kind == "replaceAbility" then `Cambiar: {name}`
+		elseif level > 1 then `{name} Nv.{level}`
 		else name
 	local effect = if kind == "upgradeAbility"
 		then upgradeEffectCopy(abilityId)
@@ -139,18 +151,23 @@ local function makeAbilityCard(
 		abilityId = abilityId,
 		nextLevel = level,
 		color = color,
+		rarity = rarity or "common",
+		levelGain = gain,
 	}
 end
 
-local function makeStatCard(def: Config.StatUpgradeDef): UpgradeCard
+local function makeStatCard(def: Config.StatUpgradeDef, rarity: string?): UpgradeCard
+	local amount = Rarity.statAmount(def.amount, def.percent, rarity)
 	return {
 		id = def.id,
 		kind = "stat",
 		title = def.title,
-		effect = def.effect,
+		effect = Rarity.statEffect(def.effect, amount, def.percent),
 		category = "stat",
 		statId = def.id,
 		color = STAT_COLOR,
+		rarity = rarity or "common",
+		levelGain = 1,
 	}
 end
 
@@ -163,6 +180,8 @@ local function makePassiveCard(def: Config.PassiveUpgradeDef): UpgradeCard
 		category = "passive",
 		passiveId = def.id,
 		color = PASSIVE_COLOR,
+		rarity = "common",
+		levelGain = 1,
 	}
 end
 
@@ -188,6 +207,21 @@ local function findPassiveDef(passiveId: string?): Config.PassiveUpgradeDef?
 		end
 	end
 	return nil
+end
+
+-- Remakes a Común card at `rarity`. Passives stay Común: they are on or off.
+local function withRarity(card: UpgradeCard, rarity: string): UpgradeCard
+	if card.kind == "stat" then
+		local def = findStatDef(card.statId)
+		return if def then makeStatCard(def, rarity) else card
+	elseif card.abilityId and card.kind == "newAbility" then
+		return makeAbilityCard(card.abilityId, "newAbility", card.nextLevel or 1, rarity)
+	elseif card.abilityId and card.kind == "upgradeAbility" then
+		return makeAbilityCard(card.abilityId, "upgradeAbility", card.nextLevel or 1, rarity)
+	elseif card.abilityId and card.kind == "replaceAbility" then
+		return makeAbilityCard(card.abilityId, "replaceAbility", card.nextLevel or 1, rarity)
+	end
+	return card
 end
 
 local function shuffleCopy<T>(items: { T }, rng: () -> number): { T }
@@ -220,7 +254,7 @@ end
 -- Rolls 3 distinct upgrade cards for a room clear. When all 3 active slots are full, any rolled
 -- unowned active ability converts randomly into (a) upgrading an owned active, (b) a replacement
 -- offer, or (c) a stat upgrade.
-function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?): Offer
+function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?, floor: number?): Offer
 	local rand: () -> number = rng or math.random
 	local slotsFull = #build.slots >= Config.ABILITY_SLOTS
 
@@ -287,7 +321,7 @@ function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?): Of
 	for _, card in ipairs(shuffled) do
 		if not seenIds[card.id] then
 			seenIds[card.id] = true
-			table.insert(cards, card)
+			table.insert(cards, withRarity(card, Rarity.roll(floor, rand)))
 			if #cards >= Config.UPGRADE_CHOICES then
 				break
 			end
@@ -329,15 +363,16 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 		usedIds[card.id] = true
 	end
 
-	local function pickFreshStat(): UpgradeCard
+	-- A replacement keeps the rarity of the card it replaces: the player saw that frame colour.
+	local function pickFreshStat(rarity: string): UpgradeCard
 		local stats = shuffleCopy(Config.STAT_UPGRADES, rand)
 		for _, statDef in ipairs(stats) do
 			if not usedIds[statDef.id] then
 				usedIds[statDef.id] = true
-				return makeStatCard(statDef)
+				return makeStatCard(statDef, rarity)
 			end
 		end
-		return makeStatCard(Config.STAT_UPGRADES[1])
+		return makeStatCard(Config.STAT_UPGRADES[1], rarity)
 	end
 
 	for i, card in ipairs(head.cards) do
@@ -352,7 +387,7 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 			if ownedSlot then
 				local curLevel = build.levels[card.abilityId] or 1
 				if curLevel < Config.ABILITY_MAX_LEVEL then
-					local upgraded = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1)
+					local upgraded = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1, card.rarity)
 					if not usedIds[upgraded.id] then
 						usedIds[upgraded.id] = true
 						head.cards[i] = upgraded
@@ -363,7 +398,7 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 					stale = true
 				end
 			elseif #build.slots >= Config.ABILITY_SLOTS then
-				local replaced = makeAbilityCard(card.abilityId, "replaceAbility", 1)
+				local replaced = makeAbilityCard(card.abilityId, "replaceAbility", 1, card.rarity)
 				if not usedIds[replaced.id] then
 					usedIds[replaced.id] = true
 					head.cards[i] = replaced
@@ -376,14 +411,17 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 			local curLevel = build.levels[card.abilityId] or 0
 			if not ownedSlot or curLevel >= Config.ABILITY_MAX_LEVEL then
 				stale = true
-			elseif card.nextLevel ~= curLevel + 1 then
-				head.cards[i] = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1)
+			else
+				local fresh = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1, card.rarity)
+				if card.nextLevel ~= fresh.nextLevel then
+					head.cards[i] = fresh
+				end
 			end
 		elseif card.kind == "replaceAbility" and card.abilityId then
 			if UpgradePool.slotOf(build, card.abilityId) ~= nil then
 				local curLevel = build.levels[card.abilityId] or 1
 				if curLevel < Config.ABILITY_MAX_LEVEL then
-					local upgraded = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1)
+					local upgraded = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1, card.rarity)
 					if not usedIds[upgraded.id] then
 						usedIds[upgraded.id] = true
 						head.cards[i] = upgraded
@@ -396,12 +434,12 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 			end
 		end
 		if stale then
-			head.cards[i] = pickFreshStat()
+			head.cards[i] = pickFreshStat(card.rarity)
 		end
 	end
 end
 
-local function replaceAbilitySlot(build: PlayerBuild, abilityId: string, replaceSlot: number?): boolean
+local function replaceAbilitySlot(build: PlayerBuild, abilityId: string, replaceSlot: number?, level: number): boolean
 	if
 		not replaceSlot
 		or replaceSlot < 1
@@ -415,7 +453,7 @@ local function replaceAbilitySlot(build: PlayerBuild, abilityId: string, replace
 		build.levels[oldId] = nil
 	end
 	build.slots[replaceSlot] = abilityId
-	build.levels[abilityId] = 1
+	build.levels[abilityId] = level
 	return true
 end
 
@@ -424,64 +462,66 @@ local function applyAbilityCard(build: PlayerBuild, card: UpgradeCard, replaceSl
 	if not abilityId then
 		return false
 	end
+	-- An ability entering a slot starts at the card's gain (Lv.2 at Épica/Legendaria); one already
+	-- owned climbs by it. Either way the cap holds.
+	local gain = math.max(card.levelGain or 1, 1)
+	local entryLevel = math.min(gain, Config.ABILITY_MAX_LEVEL)
+	local function levelUp()
+		local cur = build.levels[abilityId] or 1
+		build.levels[abilityId] = math.min(cur + gain, Config.ABILITY_MAX_LEVEL)
+	end
 	local existingSlot = UpgradePool.slotOf(build, abilityId)
-	if card.kind == "newAbility" then
-		if existingSlot then
-			local cur = build.levels[abilityId] or 1
-			build.levels[abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
-			return true
-		elseif #build.slots < Config.ABILITY_SLOTS then
-			table.insert(build.slots, abilityId)
-			build.levels[abilityId] = 1
-			return true
-		end
-		-- Slots filled while this offer sat in queue: require a valid replaceSlot (1..3).
-		return replaceAbilitySlot(build, abilityId, replaceSlot)
-	elseif card.kind == "upgradeAbility" then
-		if existingSlot then
-			local cur = build.levels[abilityId] or 1
-			build.levels[abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
-		elseif #build.slots < Config.ABILITY_SLOTS then
-			table.insert(build.slots, abilityId)
-			build.levels[abilityId] = 1
-		end
+	if existingSlot then
+		levelUp()
 		return true
-	elseif card.kind == "replaceAbility" then
-		if existingSlot then
-			local cur = build.levels[abilityId] or 1
-			build.levels[abilityId] = math.min(cur + 1, Config.ABILITY_MAX_LEVEL)
+	end
+	if card.kind == "newAbility" or card.kind == "upgradeAbility" then
+		if #build.slots < Config.ABILITY_SLOTS then
+			table.insert(build.slots, abilityId)
+			build.levels[abilityId] = entryLevel
 			return true
 		end
-		return replaceAbilitySlot(build, abilityId, replaceSlot)
+		-- Slots filled while this offer sat in queue: a new ability needs a valid replaceSlot
+		-- (1..3); a level-up for an ability that was replaced out is spent with nothing to do.
+		if card.kind == "upgradeAbility" then
+			return true
+		end
+		return replaceAbilitySlot(build, abilityId, replaceSlot, entryLevel)
+	elseif card.kind == "replaceAbility" then
+		return replaceAbilitySlot(build, abilityId, replaceSlot, entryLevel)
 	end
 	return false
 end
 
-local function applyStatCard(build: PlayerBuild, statId: string?): (boolean, number)
+-- Adds `amount` of `def`'s stat to the build. Returns the heal a max-health card grants.
+local function applyStatAmount(build: PlayerBuild, def: Config.StatUpgradeDef, amount: number): number
+	if def.stat == "maxHealth" then
+		build.maxHealthBonus += amount
+		return amount
+	elseif def.stat == "damage" then
+		build.damageBonus += amount
+	elseif def.stat == "speed" then
+		build.speedBonus += amount
+	elseif def.stat == "cooldown" then
+		build.cooldownMult = math.max(build.cooldownMult * (1 - amount), Config.MIN_COOLDOWN_MULTIPLIER)
+	elseif def.stat == "crit" then
+		build.critChance = math.min(build.critChance + amount, Config.MAX_CRIT_CHANCE or 0.75)
+	elseif def.stat == "lifeOnKill" then
+		build.lifeOnKill += amount
+	elseif def.stat == "heavyHaste" then
+		build.heavyChargeMult = math.max(build.heavyChargeMult * (1 - amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
+	elseif def.stat == "parryBonus" then
+		build.parryBonus += amount
+	end
+	return 0
+end
+
+local function applyStatCard(build: PlayerBuild, statId: string?, rarity: string?): (boolean, number)
 	local def = findStatDef(statId)
 	if not def then
 		return false, 0
 	end
-	local healDelta = 0
-	if def.stat == "maxHealth" then
-		build.maxHealthBonus += def.amount
-		healDelta = def.amount
-	elseif def.stat == "damage" then
-		build.damageBonus += def.amount
-	elseif def.stat == "speed" then
-		build.speedBonus += def.amount
-	elseif def.stat == "cooldown" then
-		build.cooldownMult = math.max(build.cooldownMult * (1 - def.amount), Config.MIN_COOLDOWN_MULTIPLIER)
-	elseif def.stat == "crit" then
-		build.critChance = math.min(build.critChance + def.amount, Config.MAX_CRIT_CHANCE or 0.75)
-	elseif def.stat == "lifeOnKill" then
-		build.lifeOnKill += def.amount
-	elseif def.stat == "heavyHaste" then
-		build.heavyChargeMult = math.max(build.heavyChargeMult * (1 - def.amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
-	elseif def.stat == "parryBonus" then
-		build.parryBonus += def.amount
-	end
-	return true, healDelta
+	return true, applyStatAmount(build, def, Rarity.statAmount(def.amount, def.percent, rarity))
 end
 
 local function applyPassiveCard(build: PlayerBuild, passiveId: string?): boolean
@@ -522,7 +562,7 @@ function UpgradePool.applyPick(
 	if card.kind == "newAbility" or card.kind == "upgradeAbility" or card.kind == "replaceAbility" then
 		ok = applyAbilityCard(build, card, replaceSlot)
 	elseif card.kind == "stat" then
-		ok, healDelta = applyStatCard(build, card.statId)
+		ok, healDelta = applyStatCard(build, card.statId, card.rarity)
 	elseif card.kind == "passive" then
 		ok = applyPassiveCard(build, card.passiveId)
 	end
@@ -616,25 +656,7 @@ function UpgradePool.applyStatDirect(build: PlayerBuild, statId: string, count: 
 	local n = math.clamp(math.floor(count or 1), 1, 10)
 	local healDelta = 0
 	for _ = 1, n do
-		if def.stat == "maxHealth" then
-			build.maxHealthBonus += def.amount
-			healDelta += def.amount
-		elseif def.stat == "damage" then
-			build.damageBonus += def.amount
-		elseif def.stat == "speed" then
-			build.speedBonus += def.amount
-		elseif def.stat == "cooldown" then
-			build.cooldownMult = math.max(build.cooldownMult * (1 - def.amount), Config.MIN_COOLDOWN_MULTIPLIER)
-		elseif def.stat == "crit" then
-			build.critChance = math.min(build.critChance + def.amount, Config.MAX_CRIT_CHANCE or 0.75)
-		elseif def.stat == "lifeOnKill" then
-			build.lifeOnKill += def.amount
-		elseif def.stat == "heavyHaste" then
-			build.heavyChargeMult =
-				math.max(build.heavyChargeMult * (1 - def.amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
-		elseif def.stat == "parryBonus" then
-			build.parryBonus += def.amount
-		end
+		healDelta += applyStatAmount(build, def, def.amount)
 	end
 	return true, healDelta
 end
@@ -817,10 +839,66 @@ local function testDirectBuildHelpers()
 	)
 end
 
+-- CD-06: the card shows what the pick applies, and rarity survives queue sanitisation.
+local function testRarity()
+	local starter = UpgradePool.rollStarter(UpgradePool.initial(), function()
+		return 0.999
+	end)
+	for _, card in ipairs(starter.cards) do
+		assert(card.rarity == "common" and card.nextLevel == 1, "starter cards are always Común Lv.1 (pillar 1)")
+	end
+	local epic = makeAbilityCard("spin", "newAbility", 1, "epic")
+	assert(
+		epic.nextLevel == 2 and epic.levelGain == 2 and string.find(epic.title, "Nv.2") ~= nil,
+		"Épica enters at Lv.2"
+	)
+	local capped = makeAbilityCard("spin", "upgradeAbility", Config.ABILITY_MAX_LEVEL, "legendary")
+	assert(capped.nextLevel == Config.ABILITY_MAX_LEVEL, "a rare level-up never passes the cap")
+
+	local build = UpgradePool.initial()
+	local dmgDef = findStatDef("stat_dmg") :: Config.StatUpgradeDef
+	local rareDmg = makeStatCard(dmgDef, "rare")
+	assert(rareDmg.effect == "+26% Daño total", `Rara Filo Rúnico shows +26% (got "{rareDmg.effect}")`)
+	UpgradePool.enqueue(build, { offerId = 301, isStarter = false, cards = { epic, rareDmg } })
+	assert(UpgradePool.applyPick(build, 301, 1) and build.levels.spin == 2, "the Épica pick equips spin at Lv.2")
+	UpgradePool.enqueue(build, { offerId = 302, isStarter = false, cards = { rareDmg } })
+	assert(UpgradePool.applyPick(build, 302, 1) and math.abs(build.damageBonus - 0.26) < 1e-9, "applies the shown +26%")
+
+	local hpDef = findStatDef("stat_hp") :: Config.StatUpgradeDef
+	local legendaryHp = makeStatCard(hpDef, "legendary")
+	UpgradePool.enqueue(build, { offerId = 303, isStarter = false, cards = { legendaryHp } })
+	local ok, heal = UpgradePool.applyPick(build, 303, 1)
+	assert(ok and heal == 50 and build.maxHealthBonus == 50, "Legendaria Coraza gives and heals +50")
+
+	-- A queued upgrade for an ability that just levelled keeps its rarity when it is remade.
+	local q = UpgradePool.initial()
+	q.slots = { "spin" }
+	q.levels = { spin = 1 }
+	UpgradePool.enqueue(
+		q,
+		{ offerId = 401, isStarter = false, cards = { makeAbilityCard("spin", "upgradeAbility", 2) } }
+	)
+	UpgradePool.enqueue(
+		q,
+		{ offerId = 402, isStarter = false, cards = { makeAbilityCard("spin", "upgradeAbility", 2, "epic") } }
+	)
+	assert(UpgradePool.applyPick(q, 401, 1) and q.levels.spin == 2, "the Común level-up applies +1")
+	local head = UpgradePool.currentOffer(q) :: Offer
+	assert(head.cards[1].rarity == "epic" and head.cards[1].nextLevel == 4, "the remade Épica card goes 2 -> 4")
+
+	local rolled = UpgradePool.rollRoomOffer(UpgradePool.initial(), function()
+		return 0.999
+	end, 5)
+	for _, card in ipairs(rolled.cards) do
+		assert(card.kind == "passive" or card.rarity == "legendary", "room cards carry the rolled rarity")
+	end
+end
+
 function UpgradePool.selfTest()
 	testOfferRollAndQueue()
 	testCopySanitizationAndSynergies()
 	testDirectBuildHelpers()
+	testRarity()
 end
 
 return UpgradePool

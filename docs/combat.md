@@ -306,6 +306,23 @@ spawn into the next room or a retried run. A full-squad wipe is the run's, not t
 The HUD reads the room from attributes on `workspace.World`: `Wave`, `WaveCount`, `EnemiesLeft`,
 `RoomState` (`waiting` | `fighting` | `cleared`).
 
+### Golpe de Gracia
+
+Design: `plans/gdd/systems.md` "Combate" (`CD-07`). `EnemyService/Finisher.step` applies
+`shared/features/combat/CoupDeGrace.isFinishable` each step — live daze stacks (stacks past
+`dazeUntil` count as zero, because the record keeps them) at `COUP_DAZE_STACKS`, or health at or
+under `COUP_HEALTH_FRACTION`; never a boss or an elite with armour up — and writes
+`Attr.Enemy.Finishable` only when it changes. The client's `EnemyOverlays.updateFinishGlow` reads
+just that attribute; the replicated `DazeStacks` is not cleared when a daze lapses, so it cannot
+answer the question by itself.
+
+`CombatService.heavyAttack` calls `CombatCoup.tryFinish` before spawning the cleave: the closest
+finishable enemy in the heavy arc takes its remaining health plus one through `hitEnemy` (so the
+kill, drop, kill count and style all see a normal kill), the player gets `COUP_INVULN_SECONDS` of
+`InvulnerableUntil`, and they and their nearest standing ally heal `COUP_HEAL`. The cleave still
+runs for everything else in the arc. There is no dedicated finisher animation yet: the heavy
+cleave plays.
+
 ### Elites
 
 Design and numbers: `plans/gdd/systems.md` "Élites" (`CD-02`). `spawnWave` asks

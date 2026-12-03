@@ -58,6 +58,7 @@ planta y volviendo más fuertes después de cada run.
 ### Combate profundo (referencias DMC, Bayonetta y Hades; `CD-01`–`CD-09`)
 - **Resuelto (2026-12-03):** se adoptan Dodge offset, Élites con blindaje (afijos Blindado y Veloz), Esquiva perfecta, legibilidad cooperativa, Rango de Estilo, Rarezas, Golpe de Gracia, Sobrecarga (como tarjeta) e Infusiones con Dúos personales. Se implementan primero Dodge offset y Élites.
 - **Resuelto:** pueden ser élite todos los tipos salvo Detonante, Esqueleto y Sabueso.
+- **Open:** la paleta de avisos enemigos. Hoy el ámbar/dorado avisa 11 ataques, muchos no parreables; reservar el dorado para los parreables obliga a recolorear el bestiario. Bloquea `CD-03`.
 - **Open:** si la tarjeta de Sobrecarga ocupa un hueco de habilidad activa o es pasiva, y sus teclas. Bloquea `CD-08`.
 - **Open:** la lista de las 12 infusiones y los 6 Dúos. Bloquea `CD-09`.
 

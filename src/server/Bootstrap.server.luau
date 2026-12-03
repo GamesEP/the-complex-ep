@@ -42,6 +42,7 @@ local PartyService = require(Server.features.party.PartyService)
 local ReviveService = require(Server.features.revive.ReviveService)
 local RunDirector = require(Server.features.run.RunDirector)
 local RunTeleport = require(Server.features.hub.RunTeleport)
+local StyleService = require(Server.features.style.StyleService)
 local UpgradeService = require(Server.features.upgrades.UpgradeService)
 local WaveDirector = require(Server.features.enemies.WaveDirector)
 local WorldBuilder = require(Server.features.world.WorldBuilder)
@@ -98,8 +99,10 @@ PartyService.start({
 
 -- Pillar 1 (VS-01): everyone starts equal with the base sword and builds their kit from 1-of-3
 -- run upgrades. `RunDirector` owns the 5-room floor loop, Difficulty, StartRun/RetryRun, and pause.
+StyleService.start({ isInRun = RunDirector.isInRun, isPaused = RunDirector.isPaused })
 UpgradeService.start({
 	onUpgradesChanged = CombatService.applyUpgrades,
+	getFloor = RunDirector.getFloor,
 })
 -- Each takes the other through its `start` rather than by path (CLAUDE.md): enemies hurt players
 -- only through CombatService.hurt, so the dash's invulnerability and Co-op Downed cover every source.
@@ -107,6 +110,8 @@ CombatService.start({
 	enemies = EnemyService,
 	isPaused = RunDirector.isPaused,
 	onLethalDamage = ReviveService.onLethalDamage,
+	onStyle = StyleService.award,
+	onStyleHurt = StyleService.onHurt,
 })
 CombatService.startCombatTick()
 ReviveService.start({
@@ -121,7 +126,7 @@ EnemyService.start({
 	hurt = CombatService.hurt,
 	world = world,
 	onKill = function(pos: Vector3)
-		DropService.maybeSpawn(pos)
+		DropService.maybeSpawn(pos, StyleService.dropBonus(CombatService.currentAttacker()))
 		RunDirector.onEnemyKilled()
 		CombatService.onEnemyKilled()
 	end,
@@ -167,6 +172,7 @@ RunDirector.start({
 	isWipeOfferActive = ReviveService.isWipeOfferActive,
 	onPlayerDied = ReviveService.onCharacterDied,
 	resetReviveAll = ReviveService.resetAll,
+	resetStyleAll = StyleService.resetAll,
 	reviveDownedAll = ReviveService.reviveDownedAll,
 	bossEntryCue = CombatAudio.bossEntryCue,
 })

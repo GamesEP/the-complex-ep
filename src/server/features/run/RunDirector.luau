@@ -38,6 +38,7 @@ local isAnyoneStandingFn: (() -> boolean)? = nil
 local isWipeOfferActiveFn: (() -> boolean)? = nil
 local onPlayerDiedFn: ((Player) -> ())? = nil
 local resetReviveAll: (() -> ())? = nil
+local resetStyleAll: (() -> ())? = nil
 local reviveDownedAll: (() -> ())? = nil
 local bossEntryCueFn: ((string?) -> string)? = nil
 
@@ -451,6 +452,11 @@ function RunDirector.isInRun(): boolean
 	return flow.status == "fighting" or flow.status == "transition"
 end
 
+-- The floor the run is on (1 in the Hub and before a run starts).
+function RunDirector.getFloor(): number
+	return flow.floor
+end
+
 function RunDirector.getDifficulty(): string
 	return currentDifficulty
 end
@@ -505,6 +511,9 @@ local function launchFreshRun()
 	if resetReviveAll then
 		resetReviveAll()
 	end
+	if resetStyleAll then
+		resetStyleAll()
+	end
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.start(RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN), now())
 	local firstDef = currentRoomPlan()
@@ -550,6 +559,9 @@ function RunDirector.resetToPreparing()
 	if resetReviveAll then
 		resetReviveAll()
 	end
+	if resetStyleAll then
+		resetStyleAll()
+	end
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
 	setBlastDoorOpen(false, true)
 	syncWorldAttributes()
@@ -577,6 +589,9 @@ function RunDirector.triggerWipe()
 	end
 	if resetReviveAll then
 		resetReviveAll()
+	end
+	if resetStyleAll then
+		resetStyleAll()
 	end
 	setBlastDoorOpen(false, false)
 	flow = RunFlow.onWipe(flow, now())
@@ -857,6 +872,7 @@ function RunDirector.start(dependencies: {
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
 	resetReviveAll: (() -> ())?,
+	resetStyleAll: (() -> ())?,
 	reviveDownedAll: (() -> ())?,
 	bossEntryCue: ((string?) -> string)?,
 })
@@ -876,6 +892,7 @@ function RunDirector.start(dependencies: {
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied
 	resetReviveAll = dependencies.resetReviveAll
+	resetStyleAll = dependencies.resetStyleAll
 	reviveDownedAll = dependencies.reviveDownedAll
 	bossEntryCueFn = dependencies.bossEntryCue
 

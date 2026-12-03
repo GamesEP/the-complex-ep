@@ -37,6 +37,8 @@ export type Enemies = {
 	stun: (Enemy, number) -> (),
 	-- An elite whose armour is still up (plans/gdd/systems.md "Élites").
 	isArmored: (Enemy) -> boolean,
+	-- Can take a Golpe de Gracia right now (CD-07).
+	isFinishable: (Enemy) -> boolean,
 }
 
 -- Active Santuario healing zones and Vórtice boomerang daggers.
@@ -70,6 +72,10 @@ export type ActiveHitbox = {
 	notifiedHit: boolean,
 	stunDuration: number?,
 	pushDistance: number?,
+	-- Style Rank (CD-04): the event this action earns on its first connect, and its name for the
+	-- repeat penalty ("combo2", "spin", ...).
+	styleEvent: string?,
+	move: string?,
 }
 export type HitboxSpec = {
 	owner: Player,
@@ -85,6 +91,8 @@ export type HitboxSpec = {
 	startedAt: number?,
 	pushDistance: number?,
 	stunDuration: number?,
+	styleEvent: string?,
+	move: string?,
 }
 
 export type DebugLogKind = "info" | "hit" | "hurt" | "parry" | "warn"
@@ -98,6 +106,14 @@ export type Context = {
 	enemies: Enemies,
 	isPaused: (() -> boolean)?,
 	onLethalDamage: ((Player) -> boolean)?,
+	-- Style Rank (CD-04): an earned event, and a hit that landed on the player.
+	onStyle: ((Player, string, string?) -> ())?,
+	onStyleHurt: ((Player) -> ())?,
+	-- The player whose hit is being applied right now, so a kill it causes can be credited
+	-- (`EnemyService` reports kills synchronously from inside `damage`).
+	currentAttacker: Player?,
+	-- The last player to hit each enemy and when, for team combos.
+	lastHitBy: { [Enemy]: { player: Player, at: number } },
 
 	-- Per player, server-only. Forgotten in `forget`, from PlayerRemoving. The heavy-charge clock
 	-- is the server's own `os.clock()`, which a client cannot move.

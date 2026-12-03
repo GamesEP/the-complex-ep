@@ -94,6 +94,12 @@ local ALERT_FILL_COLOR = Color3.fromRGB(255, 212, 38)
 local ALERT_MARK_SIZE = 24
 local ALERT_MARK_COLOR = Color3.fromRGB(20, 22, 28)
 
+-- Golpe de Gracia glow: a pulsing white-gold outline on an enemy the server marks `Finishable`.
+local FINISH_GLOW_COLOR = Color3.fromRGB(255, 240, 200)
+local FINISH_GLOW_FILL_TRANSPARENCY = 0.7
+local FINISH_GLOW_PULSE_FREQ = 6
+local FINISH_GLOW_PULSE = 0.25
+
 -- Stun halo.
 local STUN_STAR_COUNT = 3
 local STUN_STAR_COLOR_BRIGHT = Color3.fromRGB(255, 240, 120)
@@ -321,6 +327,34 @@ local function updateAlertIcon(rig: Rig, model: Model, clock: number)
 end
 
 -- Spinning golden stun halo (3 orbiting stars above head) while stunned.
+local function updateFinishGlow(rig: Rig, model: Model, clock: number)
+	local finishable = model:GetAttribute(Attr.Enemy.Finishable) == true
+	local glow = rig.finishGlow
+	if not finishable then
+		if glow then
+			glow.Enabled = false
+		end
+		return
+	end
+	local active: Highlight
+	if glow then
+		active = glow
+	else
+		active = Instance.new("Highlight")
+		active.Name = "FinishGlow"
+		active.FillColor = FINISH_GLOW_COLOR
+		active.OutlineColor = FINISH_GLOW_COLOR
+		active.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		active.Adornee = model
+		active.Parent = model
+		rig.finishGlow = active
+	end
+	active.Enabled = true
+	local pulse = 0.5 + 0.5 * math.sin(clock * FINISH_GLOW_PULSE_FREQ)
+	active.FillTransparency = FINISH_GLOW_FILL_TRANSPARENCY + FINISH_GLOW_PULSE * pulse
+	active.OutlineTransparency = FINISH_GLOW_PULSE * pulse
+end
+
 local function updateStunHalo(rig: Rig, pos: Vector3, isStunned: boolean, clock: number)
 	if not isStunned then
 		clearRigPartList(rig, "stunOrbs")
@@ -536,6 +570,7 @@ function EnemyOverlays.updateStatusOverlays(
 	updateRelicShield(rig, model, pos, serverNow, clock)
 	updateExpandedStatusOverlays(rig, model, pos, clock)
 	updateStunHalo(rig, pos, isStunned, clock)
+	updateFinishGlow(rig, model, clock)
 	updateAxeVisibility(rig, model)
 	updateParryGlint(rig, pos, parryTelegraph, clock)
 end

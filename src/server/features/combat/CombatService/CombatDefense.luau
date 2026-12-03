@@ -171,6 +171,10 @@ function CombatDefense.hurt(
 			Remotes.CombatVfx:FireClient(player, "parryConfirm", pos)
 		end
 		Remotes.CombatAnim:FireAllClients(player, "parry")
+		local onStyle = ctx.onStyle
+		if onStyle then
+			onStyle(player, "parry")
+		end
 		emitDebugLog("PARRY", `Parried {math.floor(amount + 0.5)} incoming dmg`, "parry", player)
 		return false, "parry"
 	end
@@ -213,6 +217,11 @@ function CombatDefense.hurt(
 			end
 		end
 		humanoid:TakeDamage(finalDamage)
+		-- Only a hit that landed costs style: a blocked one was the right answer.
+		local onStyleHurt = ctx.onStyleHurt
+		if resolvedOutcome == "hit" and onStyleHurt then
+			onStyleHurt(player)
+		end
 		if resolvedOutcome == "hit" and pos and t - (lastHurtSfxAt[player] or 0) >= Config.PLAYER_HURT_SFX_COOLDOWN then
 			lastHurtSfxAt[player] = t
 			Remotes.CombatSfx:FireAllClients("playerHurt", pos)

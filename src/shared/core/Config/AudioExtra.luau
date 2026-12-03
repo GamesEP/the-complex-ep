@@ -147,6 +147,30 @@ return {
 		pitchSpread = 0.04,
 		maxDistance = 90,
 	},
+	-- Golpe de Gracia (CD-07): the finishing blow and its healing chime.
+	coupDeGrace = {
+		file = "coup-de-grace.ogg",
+		fallbackId = 109675024264804,
+		volume = 0.85,
+		pitch = 1.0,
+		pitchSpread = 0.04,
+		maxDistance = 110,
+	},
+	-- Style Rank (CD-04): heard only by the player whose letter climbed.
+	styleRankUp = {
+		file = "style-rank-up.ogg",
+		fallbackId = 100288208393628,
+		volume = 0.62,
+		pitch = 1.0,
+		pitchSpread = 0.02,
+	},
+	styleRankTop = {
+		file = "style-rank-sss.ogg",
+		fallbackId = 100288208393628,
+		volume = 0.72,
+		pitch = 1.0,
+		pitchSpread = 0.0,
+	},
 	-- Elites (plans/gdd/systems.md "Élites"): the arrival warning and the armour shattering.
 	eliteSpawn = {
 		file = "elite-spawn.ogg",

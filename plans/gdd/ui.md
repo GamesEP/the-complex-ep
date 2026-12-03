@@ -47,10 +47,12 @@ Toda la interfaz sigue un mismo sistema visual híbrido (**Hazard Arc**, especif
   móvil), además de indicadores discretos para pasivas de movimiento activas (doble salto, doble
   dash).
 - **Combate profundo** (`CD-02`–`CD-08`, ver [systems.md](systems.md); sin construir):
-  - La **letra de Rango de Estilo** propia, grande y con sacudida al subir, en la esquina superior
-    derecha, con la letra del escuadrón pequeña debajo.
+  - La **letra de Rango de Estilo** propia, grande y con su color, en la esquina superior
+    derecha, con una barra de progreso a la siguiente letra y la letra del escuadrón debajo
+    (solo con compañeros). Solo se ve durante la run (`CD-04`).
   - Sobre cada élite, una **barra de blindaje** encima de la de vida y un aura del color de su
-    afijo. Los enemigos que se pueden rematar con Golpe de Gracia **brillan**.
+    afijo (`CD-02`). Los enemigos que se pueden rematar con Golpe de Gracia **brillan** con un
+    contorno blanco dorado que late (`CD-07`).
   - Si el jugador tiene la tarjeta de Sobrecarga, su **medidor** junto a la placa de vida, y el
     botón táctil de Sobrecarga, que solo aparece cuando el medidor está lleno.
 
@@ -85,8 +87,9 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
   Habilidad ni Bloqueo (`Shift` y ratón siguen activos para pelear sin cortes).
 - Un indicador de cola (`+N`) junto al banner cuando hay más elecciones pendientes detrás de la
   actual.
-- El **marco de cada tarjeta lleva el color de su rareza** (gris Común, azul Rara, violeta Épica,
-  dorado Legendaria; `CD-06`, sin construir).
+- El **marco de cada tarjeta lleva el color de su rareza** (azul Rara, violeta Épica, dorado
+  Legendaria; la Común conserva el marco normal) y la etiqueta lleva la rareza delante
+  (`ÉPICA · HABILIDAD`; `CD-06`).
 - Si el jugador elige reemplazar una habilidad activa con los 3 huecos llenos, el banner pasa
   momentáneamente a mostrar los 3 huecos actuales para elegir cuál sustituir (con los mismos
   atajos `Q` / `E` / `F`, clic o toque).
@@ -115,8 +118,7 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
 **Muestra:**
 - Estado claro (**Planta completada** o **Derrota**).
 - Resumen breve de la run: salas superadas, tiempo y enemigos derrotados.
-- La **nota de estilo** de cada jugador: letra media y mejor letra alcanzada (`CD-04`, sin
-  construir).
+- La **nota de estilo** del jugador: letra media y mejor letra alcanzada (`CD-04`).
 - Botón principal **Reintentar** (y, a partir del hito de Hub, botón **Volver al hub**).
 
 **El jugador puede:**

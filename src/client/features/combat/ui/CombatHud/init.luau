@@ -29,6 +29,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local StyleRankRule = require(Shared.features.style.StyleRank)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -49,6 +50,7 @@ local Common = require(script.Common)
 local HazardArc = require(script.HazardArc)
 local SectorHeader = require(script.SectorHeader)
 local SquadVitals = require(script.SquadVitals)
+local StyleBadge = require(script.StyleBadge)
 local UrgentOverlays = require(script.UrgentOverlays)
 local VitalsPanel = require(script.VitalsPanel)
 
@@ -96,6 +98,8 @@ local function CombatHud(props: any): any
 	local grabGoal = hooks.useAttribute(player, Attr.Player.GrabGoal) or Config.GRAB_ESCAPE_PRESSES
 	local downed = hooks.useAttribute(player, Attr.Player.Downed) == true
 	local reviveProgress = hooks.useAttribute(player, Attr.Player.ReviveProgress) or 0
+	local styleRank = hooks.useAttribute(player, Attr.Player.StyleRank) or 1
+	local styleMeter = hooks.useAttribute(player, Attr.Player.StyleMeter) or 0
 	local room = hooks.useAttributes(props.world, ROOM_ATTRIBUTES)
 	local squadMates = SquadVitals.useSquadVitals(player)
 	local activeSlot = hooks.useAtom(AbilityStore.slot)
@@ -175,6 +179,16 @@ local function CombatHud(props: any): any
 	local jumpClear = if metrics.touch then Layout.jumpClearance() else 0
 
 	local smokeBlindTimer = if SMOKE_BLIND_INDEX then buffTimers[SMOKE_BLIND_INDEX] else nil
+	-- The style plate only means something while a run is being fought.
+	local inRun = room.RunState == "fighting" or room.RunState == "transition"
+	local squadRank: number? = nil
+	if #squadMates > 0 then
+		local ranks = { styleRank }
+		for _, mate in ipairs(squadMates) do
+			table.insert(ranks, mate.styleRank)
+		end
+		squadRank = StyleRankRule.squad(ranks)
+	end
 
 	return React.createElement(Scaled.Frame, nil, {
 		SmokeVeil = if smokeBlindTimer
@@ -207,6 +221,15 @@ local function CombatHud(props: any): any
 			hasSwiftDash = hasSwiftDash,
 			buffTimers = buffTimers,
 		}),
+		Style = if inRun
+			then React.createElement(StyleBadge, {
+				rank = styleRank,
+				meter = styleMeter,
+				squadRank = squadRank,
+				topOffset = topOffset,
+				compact = metrics.compact,
+			})
+			else nil,
 		Sector = React.createElement(SectorHeader.SectorHeader, {
 			topOffset = topOffset,
 			compact = metrics.compact,

@@ -8,6 +8,7 @@ How Pillar 1 builds work during a run: everyone starts identical with `TestSword
 |---|---|---|
 | [`Config/Upgrades.luau`](../src/shared/core/Config/Upgrades.luau) | Shared | Catalog of all 9 active abilities (`UPGRADE_ABILITY_ORDER`), evolution ranks up to **Lv. 4** (`+25%` dmg / `-10%` cd per rank), 8 repeatable `STAT_UPGRADES` (Max HP, Damage, Speed, Cooldown Haste, Crit, Life-on-Kill, Heavy Charge Haste, Parry Counter), and 4 unique `PASSIVE_UPGRADES` (**Doble Salto**, **Doble Dash**, **Impulso Turbo**, **Reflejos Ágiles**). |
 | [`UpgradePool.luau`](../src/shared/features/upgrades/UpgradePool.luau) | Shared (pure) | 1-of-3 starter & room-clear rolling, 3/3 slot-full conversion (level-up, replacement offer, or stat card), unbounded per-player offer queue, pick/replace validation, and floor-exit random auto-resolve. Tested offline by `make test`. What a level or the crit stat does in a fight is combat's (`Abilities.levelMultipliers`, `Abilities.critMultiplier`). |
+| [`Rarity.luau`](../src/shared/features/upgrades/Rarity.luau) | Shared (pure) | Card rarities (`CD-06`): the per-floor roll from `Config.UPGRADE_RARITY_WEIGHTS`, a stat card's amount at a rarity (rounded to what the card shows), its text from the `{v}` template in `STAT_UPGRADES[].effect`, and an ability card's `levelGain`. |
 | [`UpgradeService.luau`](../src/server/features/upgrades/UpgradeService.luau) | Server | Owns per-player `PlayerBuild`, replicates build attributes, pushes `{ offer, pending }` via `Remotes.UpgradeOffer`, and validates `PickUpgrade` / `ReplaceAbility`. |
 | [`UpgradeStore.luau`](../src/client/features/upgrades/stores/UpgradeStore.luau) | Client store | Pure Charm atoms (`offer`, `pending`, `replacingCardIndex`) tested offline by `make test ONLY=ui`. |
 | [`UpgradeChoice.luau`](../src/client/features/upgrades/ui/UpgradeChoice.luau) | Client UI | Zero-pause top-center 3-ticket Hazard Arc banner below `SectorBar`, `+N` queue chip, 3-slot replace view, and `Q` / `E` / `F` PC hotkeys bound above `CombatInput` only while an offer is open. |
@@ -41,6 +42,22 @@ While `UpgradeChoice` has an active offer during `"fighting"` or `"transition"`:
 - `Escape` / `ButtonB` / `DPadDown` cancels 3-slot replacement mode back to the 3 cards.
 - Clicking or tapping any ticket works on desktop and touch; when no offer is open or the run is not active (`preparing` / `victory` / `defeat`), `UpgradeChoice` hides and returns `Pass` so combat controls work normally.
 - When advancing through a multi-offer queue, `UpgradePool` refreshes any newly redundant card in the next offer (e.g. an already-acquired passive or maxed/replaced ability) into a fresh stat card so no queued pick is wasted.
+
+## Rarities (`CD-06`)
+
+`UpgradePool.rollRoomOffer(build, rng, floor)` picks the three cards as before, then remakes each
+at a rolled rarity (`withRarity`); `UpgradeService` passes the floor from `RunDirector.getFloor`.
+The card is the contract: `makeStatCard` formats the effect with `Rarity.statAmount`, and
+`applyStatCard` applies `Rarity.statAmount` again with the same rarity, so the number shown is the
+number applied — a Rara Filo Rúnico says `+26%` and adds `0.26`. An ability card carries
+`levelGain` (2 at Épica/Legendaria): a new ability enters at that level, an owned one climbs by it,
+always capped at `ABILITY_MAX_LEVEL`.
+
+Two cards never get a rarity: **starter offers** (pillar 1: every run starts equal) and **passives**
+(they are on or off). Queue sanitisation remakes a stale card with the rarity of the card it
+replaces, because the player has already seen that frame colour. The offer replicates the
+`rarity` key; `UpgradeStore.rarityColor` / `categoryLabel` turn it into the outline colour and the
+"ÉPICA · …" prefix, and Común keeps the plain look so colour means something when it appears.
 
 ## Remotes
 

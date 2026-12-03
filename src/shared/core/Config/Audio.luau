@@ -6,9 +6,9 @@
 -- are audible before Open Cloud upload is configured. Once `Assets.id(file)` is non-zero, the
 -- custom file wins automatically.
 --
--- Cues marked `-- Target: <name>.ogg` currently share one of the 19 uploaded base `.ogg` files
--- with differentiated pitch/volume/duration so every event is already semantically decoupled in
--- code; dropping a dedicated `.ogg` later is a one-line `file` swap here. See docs/combat.md.
+-- Combat, ability, enemy, and boss cues all own dedicated mono 44.1 kHz `.ogg` files (generated
+-- via `python scripts/generate-sfx.py`). Remaining Run/Revive/UI cues marked `-- Target:` await
+-- Part 3's UI/BGM audio pass. See docs/combat.md.
 local Config = {}
 
 export type SfxSpec = {
@@ -19,7 +19,7 @@ export type SfxSpec = {
 	pitchSpread: number?,
 	stepPitch: number?,
 	maxDistance: number?,
-	-- Cuts long fallback samples cleanly (e.g. a melee windup telegraph) before the strike lands.
+	-- Cuts long samples cleanly (e.g. a melee windup telegraph) before the strike lands.
 	maxDuration: number?,
 }
 
@@ -75,12 +75,11 @@ Config.SFX = {
 		maxDistance = 65,
 	},
 	-- Mid-air Double Jump burst.
-	-- Target: player-double-jump.ogg
 	doubleJump = {
-		file = "player-dash.ogg",
+		file = "player-double-jump.ogg",
 		fallbackId = 130555831799989,
-		volume = 0.55,
-		pitch = 1.55,
+		volume = 0.62,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 55,
 	},
@@ -112,26 +111,22 @@ Config.SFX = {
 		maxDistance = 95,
 	},
 	-- Unblocked damage taken by the player.
-	-- Target: player-hurt.ogg
 	playerHurt = {
-		file = "player-hit.ogg",
+		file = "player-hurt.ogg",
 		fallbackId = 9119072660,
-		volume = 0.62,
-		pitch = 0.72,
+		volume = 0.68,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 65,
-		maxDuration = 0.3,
 	},
 	-- Hard stagger / stun landed on the player (slam, rush, chain).
-	-- Target: player-stunned.ogg
 	playerStunned = {
-		file = "enemy-grabber-grab.ogg",
+		file = "player-stunned.ogg",
 		fallbackId = 9116701240,
-		volume = 0.65,
-		pitch = 1.35,
+		volume = 0.7,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 70,
-		maxDuration = 0.4,
 	},
 
 	-- =========================================================================
@@ -147,117 +142,102 @@ Config.SFX = {
 		maxDistance = 85,
 	},
 	-- Estocada (`stinger`): piercing forward thrust.
-	-- Target: ability-stinger.ogg
 	abilityStinger = {
-		file = "player-attack-heavy.ogg",
+		file = "ability-stinger.ogg",
 		fallbackId = 140277245983305,
-		volume = 0.82,
-		pitch = 1.28,
+		volume = 0.84,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 90,
 	},
 	-- Corte Final (`overdrive`): brief lock-on channel before the 3 dimensional cuts.
-	-- Target: ability-overdrive-charge.ogg
 	abilityOverdriveCharge = {
-		file = "player-heavy-charge.ogg",
+		file = "ability-overdrive-charge.ogg",
 		fallbackId = 9117060347,
-		volume = 0.68,
-		pitch = 1.24,
+		volume = 0.74,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 100,
-		maxDuration = 0.65,
 	},
 	-- Corte Final (`overdrive`): each of the 3 escalating dimensional cuts (`step = 1..3`).
-	-- Target: ability-overdrive-slash.ogg
 	abilityOverdriveSlash = {
-		file = "player-heavy-attack.ogg",
+		file = "ability-overdrive-slash.ogg",
 		fallbackId = 140277245983305,
 		volume = 0.9,
-		pitch = 1.05,
+		pitch = 0.96,
 		pitchSpread = 0.03,
-		stepPitch = 0.14,
+		stepPitch = 0.1,
 		maxDistance = 115,
 	},
 	-- Rugido (`taunt`): primal acoustic war-cry stunning nearby enemies & granting +50% damage.
-	-- Target: ability-taunt.ogg
 	abilityTaunt = {
-		file = "enemy-grabber-windup.ogg",
+		file = "ability-taunt.ogg",
 		fallbackId = 9117060368,
-		volume = 0.82,
-		pitch = 0.78,
+		volume = 0.88,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 105,
-		maxDuration = 0.6,
 	},
 	-- Coraza (`bulwark`): tempered-bronze second skin activation.
-	-- Target: ability-bulwark.ogg
 	abilityBulwark = {
-		file = "player-block.ogg",
+		file = "ability-bulwark.ogg",
 		fallbackId = 9119072674,
 		volume = 0.82,
-		pitch = 0.78,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 85,
 	},
 	-- Vórtice (`execute`): twin boomerang blades cast.
-	-- Target: ability-vortex.ogg
 	abilityVortex = {
-		file = "player-spin.ogg",
+		file = "ability-vortex.ogg",
 		fallbackId = 74127269441035,
-		volume = 0.72,
-		pitch = 1.42,
+		volume = 0.78,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 90,
-		maxDuration = 0.45,
 	},
 	-- Santuario (`healPulse`): persistent healing sanctuary cast.
-	-- Target: ability-sanctuary.ogg
 	abilitySanctuary = {
-		file = "drop-heal.ogg",
+		file = "ability-sanctuary.ogg",
 		fallbackId = 7381723941,
-		volume = 0.78,
-		pitch = 0.94,
-		pitchSpread = 0.03,
+		volume = 0.8,
+		pitch = 1.0,
+		pitchSpread = 0.02,
 		maxDistance = 95,
 	},
 	-- Barrera (`protectField`): cathedral stained-glass dome cast.
-	-- Target: ability-barrier.ogg
 	abilityBarrier = {
-		file = "drop-buff.ogg",
+		file = "ability-barrier.ogg",
 		fallbackId = 100288208393628,
-		volume = 0.78,
-		pitch = 1.32,
-		pitchSpread = 0.03,
+		volume = 0.82,
+		pitch = 1.0,
+		pitchSpread = 0.02,
 		maxDistance = 100,
 	},
 	-- Barrera absorbing an incoming blow or projectile on its stained-glass facets.
-	-- Target: ability-barrier-hit.ogg
 	abilityBarrierHit = {
-		file = "player-parry.ogg",
+		file = "ability-barrier-hit.ogg",
 		fallbackId = 109675024264804,
-		volume = 0.62,
-		pitch = 1.48,
+		volume = 0.68,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 85,
-		maxDuration = 0.32,
 	},
 	-- Barrera shattering when its shield HP pool breaks.
-	-- Target: ability-barrier-break.ogg
 	abilityBarrierBreak = {
-		file = "enemy-grabber-escape.ogg",
+		file = "ability-barrier-break.ogg",
 		fallbackId = 9125415441,
-		volume = 0.88,
-		pitch = 0.76,
+		volume = 0.9,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 105,
 	},
 	-- Repulsión / Descarga (`shockwave`): thunderbolt & radial shove shockwave.
-	-- Target: ability-shockwave.ogg
 	abilityShockwave = {
-		file = "enemy-exploder-blast.ogg",
+		file = "ability-shockwave.ogg",
 		fallbackId = 138533090376585,
-		volume = 0.85,
-		pitch = 1.32,
+		volume = 0.88,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 110,
 	},
@@ -303,83 +283,72 @@ Config.SFX = {
 		maxDistance = 80,
 	},
 	-- Centinela Dual: active whirlwind spin.
-	-- Target: enemy-spin.ogg
 	enemySpinActive = {
-		file = "player-spin.ogg",
+		file = "enemy-spin.ogg",
 		fallbackId = 74127269441035,
-		volume = 0.62,
-		pitch = 0.86,
+		volume = 0.66,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 85,
 	},
 	-- Centinela Espada: Paso Fantasma charge & dash-hops.
-	-- Target: enemy-phantom-charge.ogg
 	enemyPhantomCharge = {
-		file = "enemy-melee-windup.ogg",
+		file = "enemy-phantom-charge.ogg",
 		fallbackId = 9118270242,
-		volume = 0.52,
-		pitch = 1.95,
+		volume = 0.58,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 85,
-		maxDuration = 0.45,
 	},
-	-- Target: enemy-phantom-hop.ogg
 	enemyPhantomHop = {
-		file = "player-dash.ogg",
+		file = "enemy-phantom-hop.ogg",
 		fallbackId = 130555831799989,
-		volume = 0.58,
-		pitch = 1.55,
+		volume = 0.6,
+		pitch = 1.0,
 		pitchSpread = 0.07,
 		maxDistance = 80,
 	},
 	-- Centinela Maza: heavy overhead windup & seismic ground slam.
-	-- Target: enemy-slam-windup.ogg
 	enemySlamWindup = {
-		file = "enemy-melee-windup.ogg",
+		file = "enemy-slam-windup.ogg",
 		fallbackId = 9118270242,
-		volume = 0.52,
-		pitch = 1.05,
+		volume = 0.58,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 85,
-		maxDuration = 0.55,
 	},
-	-- Target: enemy-slam-impact.ogg
 	enemySlamImpact = {
-		file = "enemy-exploder-blast.ogg",
+		file = "enemy-slam-impact.ogg",
 		fallbackId = 138533090376585,
-		volume = 0.82,
-		pitch = 0.78,
+		volume = 0.84,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 115,
 	},
 	-- Centinela Hacha: battle-axe throw, ground embed, and pickup.
-	-- Target: enemy-axe-throw.ogg
 	enemyAxeThrow = {
-		file = "enemy-melee-strike.ogg",
+		file = "enemy-axe-throw.ogg",
 		fallbackId = 126976659766267,
-		volume = 0.7,
-		pitch = 0.78,
+		volume = 0.72,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 90,
 	},
-	-- Target: enemy-axe-embed.ogg
 	enemyAxeEmbed = {
-		file = "player-block.ogg",
+		file = "enemy-axe-embed.ogg",
 		fallbackId = 9119072674,
-		volume = 0.55,
-		pitch = 0.68,
+		volume = 0.62,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 80,
 	},
-	-- Target: enemy-axe-pickup.ogg
 	enemyAxePickup = {
-		file = "player-block.ogg",
+		file = "enemy-axe-pickup.ogg",
 		fallbackId = 9119072674,
-		volume = 0.48,
-		pitch = 1.25,
+		volume = 0.54,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 70,
-		maxDuration = 0.25,
 	},
 	-- Cazador (Ranged): crossbow bolt, blunderbuss shotgun, arcane shard, organ minigun, beam & evade.
 	enemyRangedFire = {
@@ -390,59 +359,51 @@ Config.SFX = {
 		pitchSpread = 0.08,
 		maxDistance = 95,
 	},
-	-- Target: enemy-shotgun-fire.ogg
 	enemyShotgunFire = {
-		file = "enemy-ranged-fire.ogg",
+		file = "enemy-shotgun-fire.ogg",
 		fallbackId = 71286443122760,
-		volume = 0.72,
-		pitch = 0.68,
+		volume = 0.74,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 105,
 	},
-	-- Target: enemy-arcane-fire.ogg
 	enemyArcaneFire = {
-		file = "enemy-ranged-fire.ogg",
+		file = "enemy-arcane-fire.ogg",
 		fallbackId = 71286443122760,
-		volume = 0.54,
-		pitch = 1.38,
+		volume = 0.58,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 95,
 	},
-	-- Target: enemy-minigun-fire.ogg
 	enemyMinigunFire = {
-		file = "enemy-ranged-fire.ogg",
+		file = "enemy-minigun-fire.ogg",
 		fallbackId = 71286443122760,
-		volume = 0.42,
-		pitch = 1.62,
+		volume = 0.46,
+		pitch = 1.0,
 		pitchSpread = 0.08,
 		maxDistance = 95,
-		maxDuration = 0.22,
 	},
-	-- Target: enemy-beam-charge.ogg
 	enemyBeamCharge = {
-		file = "player-heavy-charge.ogg",
+		file = "enemy-beam-charge.ogg",
 		fallbackId = 9117060347,
-		volume = 0.55,
-		pitch = 1.12,
+		volume = 0.62,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 100,
-		maxDuration = 1.2,
 	},
-	-- Target: enemy-beam-fire.ogg
 	enemyBeamFire = {
-		file = "player-heavy-attack.ogg",
+		file = "enemy-beam-fire.ogg",
 		fallbackId = 140277245983305,
-		volume = 0.85,
-		pitch = 1.35,
+		volume = 0.86,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 120,
 	},
-	-- Target: enemy-evade.ogg
 	enemyEvade = {
-		file = "player-dash.ogg",
+		file = "enemy-evade.ogg",
 		fallbackId = 130555831799989,
-		volume = 0.48,
-		pitch = 0.92,
+		volume = 0.54,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 75,
 	},
@@ -495,221 +456,190 @@ Config.SFX = {
 		maxDistance = 80,
 		maxDuration = 0.45,
 	},
-	-- Target: enemy-rush-impact.ogg
 	enemyRushImpact = {
-		file = "enemy-exploder-blast.ogg",
+		file = "enemy-rush-impact.ogg",
 		fallbackId = 138533090376585,
-		volume = 0.8,
-		pitch = 0.72,
+		volume = 0.82,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 105,
-		maxDuration = 0.55,
 	},
 	-- Artillero (`area`)
-	-- Target: enemy-area-launch.ogg
 	enemyAreaLaunch = {
-		file = "enemy-ranged-fire.ogg",
+		file = "enemy-area-launch.ogg",
 		fallbackId = 71286443122760,
-		volume = 0.6,
-		pitch = 0.72,
+		volume = 0.66,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 105,
 	},
-	-- Target: enemy-area-detonate.ogg
 	enemyAreaDetonate = {
-		file = "enemy-exploder-blast.ogg",
+		file = "enemy-area-detonate.ogg",
 		fallbackId = 138533090376585,
-		volume = 0.7,
-		pitch = 1.18,
+		volume = 0.74,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 110,
 	},
 	-- Flagelante de Tormenta / Voltaico (`contact`)
-	-- Target: enemy-contact-surge.ogg
 	enemyContactSurge = {
-		file = "player-heavy-charge.ogg",
+		file = "enemy-contact-surge.ogg",
 		fallbackId = 9117060347,
-		volume = 0.55,
-		pitch = 1.42,
+		volume = 0.62,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 85,
-		maxDuration = 0.55,
 	},
-	-- Target: enemy-contact-zap.ogg
 	enemyContactZap = {
-		file = "player-parry.ogg",
+		file = "enemy-contact-zap.ogg",
 		fallbackId = 109675024264804,
-		volume = 0.6,
-		pitch = 1.55,
+		volume = 0.64,
+		pitch = 1.0,
 		pitchSpread = 0.08,
 		maxDistance = 75,
-		maxDuration = 0.28,
 	},
 	-- Predicador de Reliquias (`preacher`)
-	-- Target: enemy-preacher-charge.ogg
 	enemyPreacherCharge = {
-		file = "player-heavy-charge.ogg",
+		file = "enemy-preacher-charge.ogg",
 		fallbackId = 9117060347,
-		volume = 0.5,
-		pitch = 1.62,
+		volume = 0.58,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 95,
-		maxDuration = 0.8,
 	},
-	-- Target: enemy-preacher-buff.ogg
 	enemyPreacherBuff = {
-		file = "drop-heal.ogg",
+		file = "enemy-preacher-buff.ogg",
 		fallbackId = 7381723941,
-		volume = 0.68,
-		pitch = 0.74,
-		pitchSpread = 0.04,
+		volume = 0.72,
+		pitch = 1.0,
+		pitchSpread = 0.03,
 		maxDistance = 100,
 	},
-	-- Target: enemy-relic-shield-break.ogg
 	enemyRelicShieldBreak = {
-		file = "player-parry.ogg",
+		file = "enemy-relic-shield-break.ogg",
 		fallbackId = 109675024264804,
-		volume = 0.65,
-		pitch = 1.35,
+		volume = 0.7,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 85,
-		maxDuration = 0.35,
 	},
 	-- Centinela Gárgola (`gargoyle`)
-	-- Target: enemy-gargoyle-dive.ogg
 	enemyGargoyleDive = {
-		file = "player-dash.ogg",
+		file = "enemy-gargoyle-dive.ogg",
 		fallbackId = 130555831799989,
-		volume = 0.65,
-		pitch = 0.76,
+		volume = 0.7,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 95,
 	},
-	-- Target: enemy-gargoyle-impact.ogg
 	enemyGargoyleImpact = {
-		file = "enemy-melee-strike.ogg",
+		file = "enemy-gargoyle-impact.ogg",
 		fallbackId = 126976659766267,
-		volume = 0.75,
-		pitch = 0.82,
+		volume = 0.76,
+		pitch = 1.0,
 		pitchSpread = 0.06,
 		maxDistance = 95,
 	},
-	-- Target: enemy-gargoyle-fire.ogg
 	enemyGargoyleFire = {
-		file = "enemy-ranged-fire.ogg",
+		file = "enemy-gargoyle-fire.ogg",
 		fallbackId = 71286443122760,
-		volume = 0.48,
-		pitch = 1.48,
+		volume = 0.54,
+		pitch = 1.0,
 		pitchSpread = 0.07,
 		maxDistance = 95,
-		maxDuration = 0.28,
 	},
 	-- Carcelero de Cadenas (`jailer`)
-	-- Target: enemy-jailer-windup.ogg
 	enemyJailerWindup = {
-		file = "enemy-grabber-windup.ogg",
+		file = "enemy-jailer-windup.ogg",
 		fallbackId = 9117060368,
-		volume = 0.62,
-		pitch = 1.42,
+		volume = 0.68,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 95,
-		maxDuration = 0.55,
 	},
-	-- Target: enemy-jailer-throw.ogg
 	enemyJailerThrow = {
-		file = "enemy-melee-strike.ogg",
+		file = "enemy-jailer-throw.ogg",
 		fallbackId = 126976659766267,
-		volume = 0.68,
-		pitch = 1.32,
+		volume = 0.72,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 95,
 	},
-	-- Target: enemy-jailer-hook.ogg
 	enemyJailerHook = {
-		file = "enemy-grabber-grab.ogg",
+		file = "enemy-jailer-hook.ogg",
 		fallbackId = 9116701240,
-		volume = 0.78,
-		pitch = 1.28,
+		volume = 0.8,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 95,
 	},
 	-- Inquisidor Sombrío (`inquisitor`)
-	-- Target: enemy-inquisitor-vanish.ogg
 	enemyInquisitorVanish = {
-		file = "player-dash.ogg",
+		file = "enemy-inquisitor-vanish.ogg",
 		fallbackId = 130555831799989,
-		volume = 0.6,
-		pitch = 0.66,
+		volume = 0.66,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 90,
 	},
-	-- Target: enemy-inquisitor-slash.ogg
 	enemyInquisitorSlash = {
-		file = "enemy-melee-strike.ogg",
+		file = "enemy-inquisitor-slash.ogg",
 		fallbackId = 126976659766267,
-		volume = 0.64,
-		pitch = 1.42,
+		volume = 0.68,
+		pitch = 1.0,
 		pitchSpread = 0.07,
 		maxDistance = 85,
 	},
 	-- Sabueso Autómata (`hound`)
-	-- Target: enemy-hound-bite.ogg
 	enemyHoundBite = {
-		file = "enemy-melee-strike.ogg",
+		file = "enemy-hound-bite.ogg",
 		fallbackId = 126976659766267,
-		volume = 0.58,
-		pitch = 1.55,
+		volume = 0.64,
+		pitch = 1.0,
 		pitchSpread = 0.08,
 		maxDistance = 75,
-		maxDuration = 0.28,
 	},
 
 	-- =========================================================================
 	-- Bosses (Oh, My, Gon, OhMyGon)
 	-- =========================================================================
-	-- Target: boss-oh-entry.ogg
 	bossOhEntry = {
-		file = "enemy-grabber-grab.ogg",
+		file = "boss-oh-entry.ogg",
 		fallbackId = 9116701240,
-		volume = 0.9,
-		pitch = 0.62,
+		volume = 0.92,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 140,
 	},
-	-- Target: boss-my-entry.ogg
 	bossMyEntry = {
-		file = "player-parry.ogg",
+		file = "boss-my-entry.ogg",
 		fallbackId = 109675024264804,
-		volume = 0.85,
-		pitch = 0.64,
-		pitchSpread = 0.02,
-		maxDistance = 140,
-	},
-	-- Target: boss-gon-entry.ogg
-	bossGonEntry = {
-		file = "enemy-exploder-fuse.ogg",
-		fallbackId = 9117060347,
 		volume = 0.88,
-		pitch = 0.56,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 140,
-		maxDuration = 0.95,
 	},
-	-- Target: boss-ohmygon-entry.ogg
+	bossGonEntry = {
+		file = "boss-gon-entry.ogg",
+		fallbackId = 9117060347,
+		volume = 0.9,
+		pitch = 1.0,
+		pitchSpread = 0.02,
+		maxDistance = 140,
+	},
 	bossOhMyGonEntry = {
-		file = "enemy-exploder-blast.ogg",
+		file = "boss-ohmygon-entry.ogg",
 		fallbackId = 138533090376585,
 		volume = 0.95,
-		pitch = 0.52,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 150,
 	},
-	-- Target: boss-phase-shift.ogg
 	bossPhaseShift = {
-		file = "enemy-exploder-blast.ogg",
+		file = "boss-phase-shift.ogg",
 		fallbackId = 138533090376585,
 		volume = 0.95,
-		pitch = 0.6,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 150,
 	},
@@ -723,152 +653,131 @@ Config.SFX = {
 		maxDistance = 140,
 	},
 	-- Boss Oh attacks
-	-- Target: boss-oh-cone-windup.ogg
 	bossOhConeWindup = {
-		file = "enemy-grabber-windup.ogg",
+		file = "boss-oh-cone-windup.ogg",
 		fallbackId = 9117060368,
-		volume = 0.78,
-		pitch = 0.72,
+		volume = 0.8,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 125,
-		maxDuration = 0.75,
 	},
-	-- Target: boss-oh-cone-smash.ogg
 	bossOhConeSmash = {
-		file = "enemy-exploder-blast.ogg",
+		file = "boss-oh-cone-smash.ogg",
 		fallbackId = 138533090376585,
 		volume = 0.92,
-		pitch = 0.66,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 135,
 	},
-	-- Target: boss-oh-leap-launch.ogg
 	bossOhLeapLaunch = {
-		file = "player-dash.ogg",
+		file = "boss-oh-leap-launch.ogg",
 		fallbackId = 130555831799989,
-		volume = 0.82,
-		pitch = 0.62,
+		volume = 0.84,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 125,
 	},
-	-- Target: boss-oh-leap-land.ogg
 	bossOhLeapLand = {
-		file = "enemy-exploder-blast.ogg",
+		file = "boss-oh-leap-land.ogg",
 		fallbackId = 138533090376585,
 		volume = 0.95,
-		pitch = 0.58,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 140,
 	},
-	-- Target: boss-oh-nova-charge.ogg
 	bossOhNovaCharge = {
-		file = "player-heavy-charge.ogg",
+		file = "boss-oh-nova-charge.ogg",
 		fallbackId = 9117060347,
-		volume = 0.72,
-		pitch = 0.64,
+		volume = 0.76,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 130,
-		maxDuration = 0.95,
 	},
-	-- Target: boss-oh-nova-fire.ogg
 	bossOhNovaFire = {
-		file = "enemy-ranged-fire.ogg",
+		file = "boss-oh-nova-fire.ogg",
 		fallbackId = 71286443122760,
-		volume = 0.78,
-		pitch = 0.64,
+		volume = 0.82,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 135,
 	},
 	-- Boss My attacks
-	-- Target: boss-my-dash-windup.ogg
 	bossMyDashWindup = {
-		file = "enemy-grabber-windup.ogg",
+		file = "boss-my-dash-windup.ogg",
 		fallbackId = 9117060368,
-		volume = 0.72,
-		pitch = 1.55,
+		volume = 0.76,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 125,
-		maxDuration = 0.55,
 	},
-	-- Target: boss-my-dash.ogg
 	bossMyDash = {
-		file = "player-dash.ogg",
+		file = "boss-my-dash.ogg",
 		fallbackId = 130555831799989,
-		volume = 0.8,
-		pitch = 1.65,
+		volume = 0.82,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 125,
 	},
-	-- Target: boss-my-sweep-charge.ogg
 	bossMySweepCharge = {
-		file = "player-heavy-charge.ogg",
+		file = "boss-my-sweep-charge.ogg",
 		fallbackId = 9117060347,
-		volume = 0.68,
-		pitch = 1.48,
+		volume = 0.74,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 130,
-		maxDuration = 0.8,
 	},
-	-- Target: boss-my-sweep.ogg
 	bossMySweep = {
-		file = "player-heavy-attack.ogg",
+		file = "boss-my-sweep.ogg",
 		fallbackId = 140277245983305,
 		volume = 0.88,
-		pitch = 1.42,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 135,
 	},
-	-- Target: boss-my-blades.ogg
 	bossMyBlades = {
-		file = "enemy-ranged-fire.ogg",
+		file = "boss-my-blades.ogg",
 		fallbackId = 71286443122760,
-		volume = 0.72,
-		pitch = 1.52,
+		volume = 0.76,
+		pitch = 1.0,
 		pitchSpread = 0.05,
 		maxDistance = 125,
 	},
 	-- Boss Gon attacks
-	-- Target: boss-gon-gravity-charge.ogg
 	bossGonGravityCharge = {
-		file = "player-heavy-charge.ogg",
+		file = "boss-gon-gravity-charge.ogg",
 		fallbackId = 9117060347,
-		volume = 0.72,
-		pitch = 0.56,
+		volume = 0.76,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 130,
-		maxDuration = 0.85,
 	},
-	-- Target: boss-gon-gravity-start.ogg
 	bossGonGravityStart = {
-		file = "enemy-exploder-fuse.ogg",
+		file = "boss-gon-gravity-start.ogg",
 		fallbackId = 9117060347,
-		volume = 0.7,
-		pitch = 0.62,
+		volume = 0.74,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 130,
-		maxDuration = 1.1,
 	},
-	-- Target: boss-gon-gravity-blast.ogg
 	bossGonGravityBlast = {
-		file = "enemy-exploder-blast.ogg",
+		file = "boss-gon-gravity-blast.ogg",
 		fallbackId = 138533090376585,
 		volume = 0.92,
-		pitch = 0.62,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 140,
 	},
-	-- Target: boss-gon-shock-ring.ogg
 	bossGonShockRing = {
-		file = "enemy-exploder-blast.ogg",
+		file = "boss-gon-shock-ring.ogg",
 		fallbackId = 138533090376585,
-		volume = 0.82,
-		pitch = 0.86,
+		volume = 0.84,
+		pitch = 1.0,
 		pitchSpread = 0.04,
 		maxDistance = 140,
 	},
 
 	-- =========================================================================
-	-- Run flow, Revive & UI
+	-- Run flow, Revive & UI (dedicated .ogg files authored in Part 3)
 	-- =========================================================================
 	-- North Blast Door / Cathedral Gate unlock when a room is cleared.
 	-- Target: door-open.ogg

@@ -15,6 +15,8 @@ uploaded yet — callers either stay silent or use a documented Studio fallback 
 
 The publish workflow runs the same upload on `staging` and commits the ids back, so adding media
 takes no manual step: drop the file here, commit, push, and the id arrives back on the branch.
+Procedural mono 44.1 kHz combat/enemy/boss SFX can be regenerated deterministically with
+`python scripts/generate-sfx.py` (using `scripts/lib/audio_dsp.py` + FFmpeg `libvorbis`).
 
 ## 3D models (`.rbxmx`)
 

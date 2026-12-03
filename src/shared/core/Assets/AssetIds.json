@@ -1,7 +1,187 @@
 {
+  "ability-barrier-break.ogg": {
+    "assetId": "85047638394264",
+    "sha256": "79fca73b7deabf97f3efb8d11ab5847426d7292e70af440b806515a41732e7c9",
+    "type": "Audio"
+  },
+  "ability-barrier-hit.ogg": {
+    "assetId": "131446163423211",
+    "sha256": "a8f128ae71826949e2872f361063c2f92336f95319a0f64e3c732c590aafb5e3",
+    "type": "Audio"
+  },
+  "ability-barrier.ogg": {
+    "assetId": "93700331685329",
+    "sha256": "4fb1f22b53c712f9b55598927498fd19d32607496028f218d3d91d303e8a3bc3",
+    "type": "Audio"
+  },
+  "ability-bulwark.ogg": {
+    "assetId": "112437503759350",
+    "sha256": "cb4e9e841e770ccb474071f221ee08e9a39b5642e869b1925182a604e24b8f7a",
+    "type": "Audio"
+  },
+  "ability-overdrive-charge.ogg": {
+    "assetId": "105273501690438",
+    "sha256": "33796757127a7efe3f061edfaa0dac8e13f6590918aa987ce08077f975aca58a",
+    "type": "Audio"
+  },
+  "ability-overdrive-slash.ogg": {
+    "assetId": "70543780843146",
+    "sha256": "5dde170a547ef7e34a9daeff35f4efb268548bf8d76841d666c9fc510a553ee6",
+    "type": "Audio"
+  },
+  "ability-sanctuary.ogg": {
+    "assetId": "76083642180322",
+    "sha256": "97658eb729d4f722b4eff068f72fa45c4f0d8ae3fbed95b3574ff70cdfc1ade5",
+    "type": "Audio"
+  },
+  "ability-shockwave.ogg": {
+    "assetId": "101285281262620",
+    "sha256": "2754d471f2746f685233ac6ef84b9f45360281ae519ef0333a4d91254da81635",
+    "type": "Audio"
+  },
+  "ability-stinger.ogg": {
+    "assetId": "122338756178624",
+    "sha256": "6359bcb960dec78d739cfffd43e6f09c09e1b6f09d6e175cacc2d004027daf87",
+    "type": "Audio"
+  },
+  "ability-taunt.ogg": {
+    "assetId": "99586782344423",
+    "sha256": "925f42360158935f5aa39f42a8c6a39782ceacb93106bc4e71370d68c64875de",
+    "type": "Audio"
+  },
+  "ability-vortex.ogg": {
+    "assetId": "106059532954354",
+    "sha256": "c181c63a21ba0d6182842d9cebf49700bc6f8bcfe8e21da28c2e11bc19067d38",
+    "type": "Audio"
+  },
+  "amb-cathedral-loop.ogg": {
+    "assetId": "130713348318750",
+    "sha256": "f3285a01a6862c06101185395cea40e9c0430219fc9e01e38b6754028a85df29",
+    "type": "Audio"
+  },
+  "amb-crypt-loop.ogg": {
+    "assetId": "121908595031257",
+    "sha256": "e8686b5db94508b7673ca04985e6759bd2e81526416f09745169287df6060cbf",
+    "type": "Audio"
+  },
+  "armor-break.ogg": {
+    "assetId": "88983609660852",
+    "sha256": "4fb39d078431b3b59f0bff2c06f150ae2653efc1fa97e7d3a1801f2ec8146c4a",
+    "type": "Audio"
+  },
   "bgm-complex.ogg": {
     "assetId": "102241260626227",
     "sha256": "a2aa3f6b21ac3e37aeeeed37daf687d05a9b45bc6d0b39dc3e2a260608cd64c6",
+    "type": "Audio"
+  },
+  "boss-gon-entry.ogg": {
+    "assetId": "126011608748387",
+    "sha256": "84de65f2060346ebed040ade90d2b1fe76ee700fccfc675c3105142ab431279a",
+    "type": "Audio"
+  },
+  "boss-gon-gravity-blast.ogg": {
+    "assetId": "109697172332119",
+    "sha256": "d791b6df3a7e617c557085b1e4ef3d9b35f88971e40de70d32cd5fac7e2fb52e",
+    "type": "Audio"
+  },
+  "boss-gon-gravity-charge.ogg": {
+    "assetId": "132670393419412",
+    "sha256": "7c8deccdc64a588404c7c3134a6cf78f21cbf39a4cd67e498769e9ef94524eba",
+    "type": "Audio"
+  },
+  "boss-gon-gravity-start.ogg": {
+    "assetId": "134947967074108",
+    "sha256": "bca0ebf665ade27b4fbfd0b912a137f3c5be36ddb8e0c8f6279e5f6b73f0f564",
+    "type": "Audio"
+  },
+  "boss-gon-shock-ring.ogg": {
+    "assetId": "80074064951605",
+    "sha256": "b92e861e5e038dc5c7057be0dc469268b0f3815b88f8219a7845e5e0d237149d",
+    "type": "Audio"
+  },
+  "boss-my-blades.ogg": {
+    "assetId": "132920835879787",
+    "sha256": "4a6119c3559175d3270fa453d5efd7dd2bd71f933e9104fef689c3eb5a05e161",
+    "type": "Audio"
+  },
+  "boss-my-dash-windup.ogg": {
+    "assetId": "73995810112286",
+    "sha256": "97e1062c5896a0b38b47f7dc7e5711dda01040ababb1e56b3a024fc11717b497",
+    "type": "Audio"
+  },
+  "boss-my-dash.ogg": {
+    "assetId": "110951486218852",
+    "sha256": "82c987acec601620420fe3929ab073c1af3aa28396b1139e29fb772177616095",
+    "type": "Audio"
+  },
+  "boss-my-entry.ogg": {
+    "assetId": "88693481357756",
+    "sha256": "329623c7d2519b5e01da1f2fdfce56f11cff7ee3e34caa48f2716203da194a7e",
+    "type": "Audio"
+  },
+  "boss-my-sweep-charge.ogg": {
+    "assetId": "72132837281840",
+    "sha256": "7c834bfef77853d6e58b9b7f34c01dde724b378cd640968ba7a7089797056f8d",
+    "type": "Audio"
+  },
+  "boss-my-sweep.ogg": {
+    "assetId": "113183499232243",
+    "sha256": "9ce65aa5cf0615d1d0cedd9bc8161a583c5c51dabdbb34d4ed00cae5a06692d7",
+    "type": "Audio"
+  },
+  "boss-oh-cone-smash.ogg": {
+    "assetId": "71994445801824",
+    "sha256": "99dcbe9e5adb67a6aa9a2ab8cb9d5045d3b41c2a44d520894a9f3579bd8f7920",
+    "type": "Audio"
+  },
+  "boss-oh-cone-windup.ogg": {
+    "assetId": "102717525817104",
+    "sha256": "409009ad7ed2e70ec9fc605138b852a9e29e82d1ba45cf8ab36e354c767acf74",
+    "type": "Audio"
+  },
+  "boss-oh-entry.ogg": {
+    "assetId": "113403293269822",
+    "sha256": "5da88342af6aad452cca4edee12f1beeb28fc514984e53a60f0bebe7e66d970f",
+    "type": "Audio"
+  },
+  "boss-oh-leap-land.ogg": {
+    "assetId": "134944455069231",
+    "sha256": "061a5e865e12025d908c50d66e90e31cf33ebe2a93a1338096395f77eb06ee4d",
+    "type": "Audio"
+  },
+  "boss-oh-leap-launch.ogg": {
+    "assetId": "87614336895712",
+    "sha256": "0c5839d9b7d0462b8299a5ff52d114f7c1789f37087c65d539ef387fae1bcb44",
+    "type": "Audio"
+  },
+  "boss-oh-nova-charge.ogg": {
+    "assetId": "131284143097491",
+    "sha256": "aaf2ac143adcdf4e6002596f65ce5cbbf49284e9f6f61b7ba7cb4d5174442461",
+    "type": "Audio"
+  },
+  "boss-oh-nova-fire.ogg": {
+    "assetId": "121034208427964",
+    "sha256": "ffe60043506a8266932fc5a2f5e9dc6b385764477c1a16272478b8e3c6e90da7",
+    "type": "Audio"
+  },
+  "boss-ohmygon-entry.ogg": {
+    "assetId": "121208124385272",
+    "sha256": "d51adb39d1e053ac7ae452ee16f76d200269aecd4bcf06bc956f6adc017bc634",
+    "type": "Audio"
+  },
+  "boss-phase-shift.ogg": {
+    "assetId": "92688360253273",
+    "sha256": "2f2e5778fd4cdf54cb5aaadca34654824ebefcaf5192730a52621303760df5fd",
+    "type": "Audio"
+  },
+  "coup-de-grace.ogg": {
+    "assetId": "132894781961703",
+    "sha256": "4afc5715de4560277ddc860b54d19bd9e7d80736b3893b972a59080999e0907a",
+    "type": "Audio"
+  },
+  "door-open.ogg": {
+    "assetId": "133040030779489",
+    "sha256": "bc99c867baa8dddb87682db493336434ee634b6b6be5550ee16ebe9244534f51",
     "type": "Audio"
   },
   "drop-buff.ogg": {
@@ -14,6 +194,91 @@
     "sha256": "e0f8f7431281ec6d1cb64b5b0ccb696f10194c05a2d885ef70e1aeaf0b572d5d",
     "type": "Audio"
   },
+  "elite-spawn.ogg": {
+    "assetId": "91239230668532",
+    "sha256": "ad7397f938b2cc828db98fc136722a3a7c22b5c2836c7d12fc87bdd12dbd429e",
+    "type": "Audio"
+  },
+  "enemy-alchemist-chain.ogg": {
+    "assetId": "118156725473983",
+    "sha256": "6b9efc7d8c0173794c80b06daaac5dbea12cb1d9f91014aeafd22611828a9951",
+    "type": "Audio"
+  },
+  "enemy-arcane-fire.ogg": {
+    "assetId": "95453457365179",
+    "sha256": "2d729bfde73faaa9b15496b66a68080dd5d8976af644c09a31c599488511329d",
+    "type": "Audio"
+  },
+  "enemy-area-detonate.ogg": {
+    "assetId": "125465741507878",
+    "sha256": "9fe8d6bdd669249cec780781a2e4520025fcbae17ed2999fec1dc93da999d2f3",
+    "type": "Audio"
+  },
+  "enemy-area-launch.ogg": {
+    "assetId": "91074769023007",
+    "sha256": "1569a6e91b7dc30fa387eeccf5fb4f73b876110f524c0c7e7cc39f945ffa40eb",
+    "type": "Audio"
+  },
+  "enemy-axe-embed.ogg": {
+    "assetId": "128498105361950",
+    "sha256": "44509938095cf19a79ac9531000e0ad22e11bccbcd46a9782cd441912458eb7f",
+    "type": "Audio"
+  },
+  "enemy-axe-pickup.ogg": {
+    "assetId": "122350481434295",
+    "sha256": "a0455872305c15576036af3a3905d2009ab4419b53aebf563f7bcb5cf0e6dbf9",
+    "type": "Audio"
+  },
+  "enemy-axe-throw.ogg": {
+    "assetId": "120093976515443",
+    "sha256": "0b7dd0b138127f2cde52d2829c1a0603270187b392a9ef12270846ffcc5ddd16",
+    "type": "Audio"
+  },
+  "enemy-beam-charge.ogg": {
+    "assetId": "126321629387376",
+    "sha256": "1bd93cc8f575dbed76a6e09a39d2567eaa292db9712a36ca22211a6e70ba6016",
+    "type": "Audio"
+  },
+  "enemy-beam-fire.ogg": {
+    "assetId": "123233359367445",
+    "sha256": "8b4c3fb8dd87e69baad3335aee9ffdbbd14d0be15a5b60255b96df389bd3d201",
+    "type": "Audio"
+  },
+  "enemy-bone-link.ogg": {
+    "assetId": "96125356605970",
+    "sha256": "98035732b3525f887e420de4b22a266c08bcbda59e5b70a8e79f8cf298054e88",
+    "type": "Audio"
+  },
+  "enemy-colossus-stomp.ogg": {
+    "assetId": "134219210203245",
+    "sha256": "96c34265088be2adc58268e246a5a80e0f0c64696a0d4ded2cc2998a8c0fc95c",
+    "type": "Audio"
+  },
+  "enemy-contact-death-arc.ogg": {
+    "assetId": "114443354974676",
+    "sha256": "76628dce14d479d417d95211292af8b9be267117f8ea9efc918be8e3807e700e",
+    "type": "Audio"
+  },
+  "enemy-contact-surge.ogg": {
+    "assetId": "74088053161301",
+    "sha256": "ee63a3da6f5bb55de77982eb642b62d51188d84cf3935e43c51fe5b602d1e078",
+    "type": "Audio"
+  },
+  "enemy-contact-zap.ogg": {
+    "assetId": "81039374494140",
+    "sha256": "1577020bad7dbceae36601a3c1c1ee46e1c1bc6479607a2b9fe86570d8e320c4",
+    "type": "Audio"
+  },
+  "enemy-dual-cross-slash.ogg": {
+    "assetId": "94443465307460",
+    "sha256": "e738b828af8f040dccb9eccecbef8c36b151f40c8d975e15060d43ea30e2183c",
+    "type": "Audio"
+  },
+  "enemy-evade.ogg": {
+    "assetId": "120998392296213",
+    "sha256": "3db2cb7320c99235c7ed9a9e6823ad1e381dfd5055f5cf5702864104c1a67b50",
+    "type": "Audio"
+  },
   "enemy-exploder-blast.ogg": {
     "assetId": "110643330313424",
     "sha256": "7346926f8d0e492bb3d41b363eca1e89a087342df2c360a229a021ff25084975",
@@ -22,6 +287,36 @@
   "enemy-exploder-fuse.ogg": {
     "assetId": "122924900413866",
     "sha256": "ab33b4ea3a3ba62eb9c8fcbb2c2b64c2282827292eacd5703b35705eecc8dc7b",
+    "type": "Audio"
+  },
+  "enemy-frost-breath.ogg": {
+    "assetId": "107466191944026",
+    "sha256": "411134426891bd2766c6fc34288b0b1a9daf80adf64d0a8511e461f0177e1e10",
+    "type": "Audio"
+  },
+  "enemy-frost-nova.ogg": {
+    "assetId": "85175821332727",
+    "sha256": "4026cca9e005fb74b1c4044894cf21952371bee17bba0a765f72f00c7a18b394",
+    "type": "Audio"
+  },
+  "enemy-gargoyle-dive.ogg": {
+    "assetId": "95838414057298",
+    "sha256": "beccfe7dbff75a3fd043ec53dcaa8d3d5f5bafd155005e5794bc0125d37af0c9",
+    "type": "Audio"
+  },
+  "enemy-gargoyle-fire.ogg": {
+    "assetId": "129408150766247",
+    "sha256": "0aa441bd24d89815aac73221bc8de30da3487c5777e7685c798e3eea60070942",
+    "type": "Audio"
+  },
+  "enemy-gargoyle-impact.ogg": {
+    "assetId": "97179199815742",
+    "sha256": "8cc13a2f556947ebb847c62586fe3adcbfe3fc60f3093503d5047a89d3fd6966",
+    "type": "Audio"
+  },
+  "enemy-gargoyle-petrify.ogg": {
+    "assetId": "138241496822519",
+    "sha256": "da925a0c669f5e80a23e919300d2a7a5a293ba15c6848f2e125afadbec9b544a",
     "type": "Audio"
   },
   "enemy-grabber-escape.ogg": {
@@ -39,6 +334,41 @@
     "sha256": "06615ba9e52c8096e8312687a8fbe8152df583eaf77153a0f881173686f93182",
     "type": "Audio"
   },
+  "enemy-hound-bite.ogg": {
+    "assetId": "84173800565871",
+    "sha256": "76c10ad213e62a2c4535b23a2e38245fee0406420d2860d7c66dbab72f06ebe5",
+    "type": "Audio"
+  },
+  "enemy-ice-wall.ogg": {
+    "assetId": "94079951363193",
+    "sha256": "2b38c758365e5a971f0bd4e60dd06b9f738805d6f848ad5ff7c4e6eae429ca09",
+    "type": "Audio"
+  },
+  "enemy-inquisitor-slash.ogg": {
+    "assetId": "102193690883291",
+    "sha256": "8747546c52f3557ea307afe04e34aedb8c88428a297869f4c7fd22a96fbe510e",
+    "type": "Audio"
+  },
+  "enemy-inquisitor-vanish.ogg": {
+    "assetId": "138015215152461",
+    "sha256": "31d8f4bc7a8ef37e965cabd2a97847b41c86eaf7bd4d3264cea1582b62a4014f",
+    "type": "Audio"
+  },
+  "enemy-jailer-hook.ogg": {
+    "assetId": "96305340568867",
+    "sha256": "8e51fb5cc9c5eef9526d64ed25f43ac6413cf77428a8f1c6bc1a27c73140a764",
+    "type": "Audio"
+  },
+  "enemy-jailer-throw.ogg": {
+    "assetId": "93130800956006",
+    "sha256": "6db13c2e9df7229bfe6e70f1773c40371ee5b93d4d6f03d66775ba9bb84a1d16",
+    "type": "Audio"
+  },
+  "enemy-jailer-windup.ogg": {
+    "assetId": "75473132061646",
+    "sha256": "d55a82d86612f2d5044557094d921a3b3b72658c677430b3a55b23f31c1c4d7a",
+    "type": "Audio"
+  },
   "enemy-melee-strike.ogg": {
     "assetId": "119498924693185",
     "sha256": "e5ad42327a9d1743c5027dfaa5628138d343cc8175e39904278a1ea6acf96267",
@@ -49,15 +379,130 @@
     "sha256": "0e651fad3573e072e921b0d2f1a93e20d4d887ffd21a6548f93fcc50af7b1b0f",
     "type": "Audio"
   },
+  "enemy-miasma-spray.ogg": {
+    "assetId": "73850120293969",
+    "sha256": "c9109dfdfcce0e191e488f87228fcd8daa6eec23d031e4075d6de0d774174faa",
+    "type": "Audio"
+  },
+  "enemy-minigun-fire.ogg": {
+    "assetId": "119884336335887",
+    "sha256": "01d637b972579970bb74c47890a666e595345dd702f88a761cbb29587d4b49ca",
+    "type": "Audio"
+  },
+  "enemy-minigun-steam.ogg": {
+    "assetId": "136783070495126",
+    "sha256": "6f06f2d51ff963721b22a3d300cde24bcb0122fcbcec792a34506c440b62bcc6",
+    "type": "Audio"
+  },
+  "enemy-necro-bolt.ogg": {
+    "assetId": "105352870792479",
+    "sha256": "465b475d514d0d70cf1bbe830f919423ea6c82f011f9718a46570416defa861b",
+    "type": "Audio"
+  },
+  "enemy-necro-summon.ogg": {
+    "assetId": "121053497877473",
+    "sha256": "b9b540ffeffe933f9f5fd3722936bce6dd98b5ac1cdb7782cc9c2263810ab2a2",
+    "type": "Audio"
+  },
+  "enemy-phantom-charge.ogg": {
+    "assetId": "74058413589104",
+    "sha256": "9773bedb977648d603cb00d3d47cfa7f9b321468011a287ec01cd15a5f3c9e8c",
+    "type": "Audio"
+  },
+  "enemy-phantom-hop.ogg": {
+    "assetId": "105495134737241",
+    "sha256": "ad8505aac31e27a706dde383171ff94a01fb5acc6fd7db358ab2e7fe5243d3b9",
+    "type": "Audio"
+  },
+  "enemy-preacher-buff.ogg": {
+    "assetId": "136363615291696",
+    "sha256": "75a15b5b87f8f6bf22e9fc2e46effa2213d43d4aa3faf0ee8b318964a43c3c91",
+    "type": "Audio"
+  },
+  "enemy-preacher-charge.ogg": {
+    "assetId": "81777433540790",
+    "sha256": "7ab4094d971e0dcbcebe6cbd1fd02ecb3475271cef25a3e41417dd4f3a0a5ade",
+    "type": "Audio"
+  },
+  "enemy-preacher-flash.ogg": {
+    "assetId": "138407179993212",
+    "sha256": "870ba27b42eae105491365301842885fed3d178129203c76e18f53d878954690",
+    "type": "Audio"
+  },
   "enemy-ranged-fire.ogg": {
     "assetId": "97830556526271",
     "sha256": "7ee9c0607ebb8e0c4ea304d9dd7a1d83bf55592331ff45fa70dec5e2a66e252e",
+    "type": "Audio"
+  },
+  "enemy-relic-shield-break.ogg": {
+    "assetId": "102614673588371",
+    "sha256": "f095f014a43a1efccd5d6874e170657816c28d4e61b029e763b17ca3c588efa6",
+    "type": "Audio"
+  },
+  "enemy-reliquary-shatter.ogg": {
+    "assetId": "118843202926989",
+    "sha256": "ff1d560fbe0beffe002f42821106214bafab518d75ce847e7d906e9ba6518049",
+    "type": "Audio"
+  },
+  "enemy-rush-impact.ogg": {
+    "assetId": "113542291597794",
+    "sha256": "82267005a6d74552ae46d9924bee19a8adbff35ca30654a10795dcfe2491cd5a",
+    "type": "Audio"
+  },
+  "enemy-shotgun-butt.ogg": {
+    "assetId": "96311248049124",
+    "sha256": "a99a1b7feb64c7387e1d0e8715cc3783cc685432993f8887ff4ef755d357ab36",
+    "type": "Audio"
+  },
+  "enemy-shotgun-fire.ogg": {
+    "assetId": "131456536721757",
+    "sha256": "250b843ae2ce54b3b2831fa152e54456399a4f6c15d5f80f08a5184974314316",
+    "type": "Audio"
+  },
+  "enemy-slam-impact.ogg": {
+    "assetId": "115053950759669",
+    "sha256": "fcd23f86e8f0e193cf482fd5b9e62495487fd51946a514838a3676ee1164684f",
+    "type": "Audio"
+  },
+  "enemy-slam-windup.ogg": {
+    "assetId": "139380432017747",
+    "sha256": "cac0cb440cfefa59881f1165e229b638a5e6e3278d0539967f4d05952a72040d",
+    "type": "Audio"
+  },
+  "enemy-spectral-step.ogg": {
+    "assetId": "98237654345807",
+    "sha256": "c5d3634ed0ce84c948a2e8bb8094779b204774656c509897f2b466046614dffd",
+    "type": "Audio"
+  },
+  "enemy-spin.ogg": {
+    "assetId": "95229174612416",
+    "sha256": "a52923dee2618538d71a0cbc84f449faecc22e21cb244fa30dda1ddb87dc79d1",
+    "type": "Audio"
+  },
+  "enemy-spore-cloud.ogg": {
+    "assetId": "79890424376870",
+    "sha256": "0d38f0e211e56c865633a91dfd4c9b0ed897e34b1510e0094d72af1ac7441472",
+    "type": "Audio"
+  },
+  "enemy-synergy-link.ogg": {
+    "assetId": "112086183486312",
+    "sha256": "0ea88ebc662d21bec4979314312fce2befa8c8e0a02f95c41ff3287c7b44ed3b",
     "type": "Audio"
   },
   "lobby-emblem.png": {
     "assetId": "86682639666793",
     "sha256": "8676a1ebeb845442b9eb67df1fda280229d17f48a24543e06f4e90d510aaf295",
     "type": "Decal"
+  },
+  "parry-cue.ogg": {
+    "assetId": "75217826589480",
+    "sha256": "f0a6d7711cd962d496e12320f25c4988576fefe659d29a7f47af09b09f880e41",
+    "type": "Audio"
+  },
+  "perfect-dodge.ogg": {
+    "assetId": "92863272706077",
+    "sha256": "fdd852a93eff86ff2c28371eac4d8261cdf4482242e3fabee5e3c99326b1cbad",
+    "type": "Audio"
   },
   "player-attack-heavy.ogg": {
     "assetId": "122509696422225",
@@ -79,6 +524,16 @@
     "sha256": "dc07de27ac269124c2382ceab5073c429e1fc0c52a2fc30254270df3f9601bec",
     "type": "Audio"
   },
+  "player-double-jump.ogg": {
+    "assetId": "131121555233808",
+    "sha256": "97b9d0872a60cebc56e56afa441b90e6fad8e9418c7112b26d2a45ad4d3202d4",
+    "type": "Audio"
+  },
+  "player-downed.ogg": {
+    "assetId": "136558613285903",
+    "sha256": "165cecf61211ac47f615651e2814f3709868ca811be45e7f3e4580a2d0fe0714",
+    "type": "Audio"
+  },
   "player-heavy-attack.ogg": {
     "assetId": "139768032448015",
     "sha256": "6afe68e67571360bb405a71a2e56357c4f73fc0f004a57f3dc08df08edb8fb12",
@@ -94,14 +549,144 @@
     "sha256": "0322c40703229a8ae7a3ef4fbaa220c4ee31ce9ff92354651da1ce73c6aa6d7d",
     "type": "Audio"
   },
+  "player-hurt.ogg": {
+    "assetId": "91184971926450",
+    "sha256": "83ad54f4404d5328775652143847b3731a00d66fffc85453b43082f40936abc2",
+    "type": "Audio"
+  },
   "player-parry.ogg": {
     "assetId": "109465764112074",
     "sha256": "2c0856a62264406057220a9f9520a3acc0d41e246fa9aa57155e0e47920812c6",
+    "type": "Audio"
+  },
+  "player-revived.ogg": {
+    "assetId": "74484504671401",
+    "sha256": "8a01f39c0fe5857861dcad6883c86d636bb1529af99453fa7ace4456b0d75486",
     "type": "Audio"
   },
   "player-spin.ogg": {
     "assetId": "84562901835126",
     "sha256": "7b14eeab695e854e35a1f8a934f5c387478a29a9e849e4f7bee5d6752bd57cac",
     "type": "Audio"
+  },
+  "player-stunned.ogg": {
+    "assetId": "94302589287427",
+    "sha256": "797b1a1eee90aa42314a1f79475e7e18aa718e1866f69f0413ebb13e27c55e99",
+    "type": "Audio"
+  },
+  "revive-channel.ogg": {
+    "assetId": "124287199520075",
+    "sha256": "bd3c0e1aae95efe78540d39a14b8759d67943e5f2deedbaca3039dfef0524363",
+    "type": "Audio"
+  },
+  "run-defeat.ogg": {
+    "assetId": "75517743220835",
+    "sha256": "f20cd258b2002b6f610ae7e1302d4eedbcdaa50ccc0809da5af4c62c8a117a6e",
+    "type": "Audio"
+  },
+  "run-victory.ogg": {
+    "assetId": "71156279935819",
+    "sha256": "e606e0384ed5bbdd1c5c9a21f5ea3374a2ac0fb31ea73d056a884686a40da561",
+    "type": "Audio"
+  },
+  "style-rank-sss.ogg": {
+    "assetId": "130150248301926",
+    "sha256": "c80991febe2e4c61d482a2e19380e0e87bb2b6d7c083a02edf69b7b49bc8287d",
+    "type": "Audio"
+  },
+  "style-rank-up.ogg": {
+    "assetId": "103583554727036",
+    "sha256": "10a615f8b74263d0aaeafeeae5feb4d52de81c27c4f35495c2a4fc80293f814a",
+    "type": "Audio"
+  },
+  "ui-click.ogg": {
+    "assetId": "136392788447540",
+    "sha256": "ed6366743ad8ac7f744487dbc77c8c3d821229173163c620a67a2c82f71c5751",
+    "type": "Audio"
+  },
+  "ui-invite.ogg": {
+    "assetId": "82276850744159",
+    "sha256": "32e117b992a364ac815f581bd0992eb48c3802eb99e22f010ccf37068e96e3a4",
+    "type": "Audio"
+  },
+  "ui-offer-open.ogg": {
+    "assetId": "122383302726943",
+    "sha256": "c2d7db1481049a56b88c5a8cac49b51885400e2ab416898de17fa1afb4f832c5",
+    "type": "Audio"
+  },
+  "ui-replace-mode.ogg": {
+    "assetId": "119835860258293",
+    "sha256": "f0fb4651550b1e7342ccbaa151bc9ba45ffa946bf430e0cd4775a11d470a055a",
+    "type": "Audio"
+  },
+  "ui-upgrade-pick.ogg": {
+    "assetId": "77138419533027",
+    "sha256": "472c0f83fb1cd6a503d73d8ef68c61eaf3d8354acbf0c12b740a260967b853df",
+    "type": "Audio"
+  },
+  "vfx-beam-energy.png": {
+    "assetId": "119382669837851",
+    "sha256": "3683fbf106a828348e98e71005b518b1c82e3aa1c7d38d0625bf88c5f45b0082",
+    "type": "Decal"
+  },
+  "vfx-caustic-noise.png": {
+    "assetId": "122037019771352",
+    "sha256": "593de40a93ea1e7e37ea9f779257cda1cb55e3d9db65f4a38524fb193318875d",
+    "type": "Decal"
+  },
+  "vfx-chain-links.png": {
+    "assetId": "140620623998381",
+    "sha256": "16a9e302af36dde05cca7d6a4631924cdc3ca2a1c793ed6a7996408ec8e94218",
+    "type": "Decal"
+  },
+  "vfx-ground-cracks.png": {
+    "assetId": "110976513520008",
+    "sha256": "0310e608bf9eb6e46518fbdcbf1b20222278af48a2a8faa0f6b6fd9805510281",
+    "type": "Decal"
+  },
+  "vfx-impact-star.png": {
+    "assetId": "98940573265434",
+    "sha256": "ea0b3a4820807fbd0a6132cea7f7fafb42e9edfbb741498e74d658a9957a0a01",
+    "type": "Decal"
+  },
+  "vfx-rune-circle.png": {
+    "assetId": "77762433447758",
+    "sha256": "4f26dd9175889c320e23a02d2b85ec1752ad3a3a8a02aab9d0621b438ee20609",
+    "type": "Decal"
+  },
+  "vfx-shock-ring.png": {
+    "assetId": "91481501770755",
+    "sha256": "65be769f6b69e53fb9193833732b321093937ec999e127cddd89539074d4dca2",
+    "type": "Decal"
+  },
+  "vfx-slash-arc.png": {
+    "assetId": "138806147131758",
+    "sha256": "9af1c4239b0abf038c30dae1015f8ad356ff4678e6ef61c7e43565363f194eb8",
+    "type": "Decal"
+  },
+  "vfx-slash-core.png": {
+    "assetId": "118207999613609",
+    "sha256": "55d500ce68b14caccf6274bb06cf6fcab873cbdf1eee7c7304746bb94c301af5",
+    "type": "Decal"
+  },
+  "vfx-smoke-flipbook.png": {
+    "assetId": "85945261360308",
+    "sha256": "f83b9ac34300366a0b251e67e73a6af1ac6657dae1bde5c4bafc7cb4219e951d",
+    "type": "Decal"
+  },
+  "vfx-soft-glow.png": {
+    "assetId": "98805065120564",
+    "sha256": "ac8d90f9c938b3d0e8a9d5c46c762e16d329a0a56648eb4a6c7cda69ddbfda8d",
+    "type": "Decal"
+  },
+  "vfx-splat-mask.png": {
+    "assetId": "132334666030904",
+    "sha256": "cdc91a635aa4c931e5b390b6905d50fa6fe096d4cd05238e29b1bc90e4c4eb4d",
+    "type": "Decal"
+  },
+  "vfx-whirlwind-swirl.png": {
+    "assetId": "97476614077646",
+    "sha256": "32eb3aa9a14663abaa2f0e5e51def1086615e8efcb17db276212c96f1951b100",
+    "type": "Decal"
   }
 }

@@ -40,7 +40,7 @@ Config.FLOORS = {
 			{
 				id = "f1_coolant",
 				name = "CLAUSTRO HELADO",
-				arena = "ComplexArenaCross",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, exploder = 1 },
 					{ melee = 3, ranged = 2, area = 1, gargoyle = 1 },
@@ -49,7 +49,7 @@ Config.FLOORS = {
 			{
 				id = "f1_conduit",
 				name = "GALERÍA DE CADENAS",
-				arena = "ComplexArenaCorridor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, hound = 3 },
 					{ melee = 3, ranged = 2, contact = 1, jailer = 1 },
@@ -58,7 +58,7 @@ Config.FLOORS = {
 			{
 				id = "f1_turbine",
 				name = "CÁMARA DE CAMPANAS",
-				arena = "ComplexArenaReactor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, exploder = 2, preacher = 1 },
 					{ melee = 3, ranged = 2, area = 1, inquisitor = 1 },
@@ -76,7 +76,7 @@ Config.FLOORS = {
 			{
 				id = "f1_relay",
 				name = "CRUCE DE RELIQUIAS",
-				arena = "ComplexArenaCross",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, preacher = 1, contact = 1 },
 					{ melee = 3, ranged = 2, exploder = 2, inquisitor = 1 },
@@ -92,7 +92,7 @@ Config.FLOORS = {
 			{
 				id = "f2_smelter",
 				name = "HORNOS DE SANGRE",
-				arena = "ComplexArenaReactor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, area = 1, exploder = 1, jailer = 1 },
 					{ melee = 3, ranged = 2, frostKnight = 1, preacher = 1 },
@@ -101,7 +101,7 @@ Config.FLOORS = {
 			{
 				id = "f2_press",
 				name = "YUNQUE DE HIERRO",
-				arena = "ComplexArenaCorridor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, hound = 4, contact = 1 },
 					{ melee = 3, ranged = 2, area = 1, grabber = 1, gargoyle = 1 },
@@ -119,7 +119,7 @@ Config.FLOORS = {
 			{
 				id = "f2_slag",
 				name = "FOSO DE BRASAS",
-				arena = "ComplexArenaCross",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, area = 1, contact = 1, gargoyle = 2 },
 					{ melee = 3, ranged = 2, exploder = 1, preacher = 1, grabber = 1 },
@@ -138,7 +138,7 @@ Config.FLOORS = {
 		bossRoom = {
 			id = "f2_boss_oh",
 			name = "TRONO DE OH",
-			arena = "ComplexArenaVault",
+			arena = "ComplexArena",
 			isBossRoom = true,
 			bossKind = "bossOh",
 			waves = {
@@ -154,7 +154,7 @@ Config.FLOORS = {
 			{
 				id = "f3_coil",
 				name = "RELICARIO DEL RAYO",
-				arena = "ComplexArenaCross",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, contact = 2, gargoyle = 2 },
 					{ melee = 3, ranged = 2, contact = 2, preacher = 1, inquisitor = 1 },
@@ -163,7 +163,7 @@ Config.FLOORS = {
 			{
 				id = "f3_cryo",
 				name = "CRIPTA LUNAR",
-				arena = "ComplexArenaCorridor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, frostKnight = 1, inquisitor = 1 },
 					{ melee = 3, ranged = 2, contact = 2, necromancer = 1, grabber = 1 },
@@ -172,7 +172,7 @@ Config.FLOORS = {
 			{
 				id = "f3_capacitor",
 				name = "NAVE DE LA TORMENTA",
-				arena = "ComplexArenaReactor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, area = 1, contact = 2, gargoyle = 2 },
 					{ melee = 3, ranged = 2, frostKnight = 1, necromancer = 1, contact = 2 },
@@ -190,7 +190,7 @@ Config.FLOORS = {
 			{
 				id = "f3_prism",
 				name = "PUENTE DE SOMBRAS",
-				arena = "ComplexArenaCross",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 3, gargoyle = 2, preacher = 1 },
 					{ melee = 3, ranged = 2, hound = 4, contact = 1, inquisitor = 1, grabber = 1 },
@@ -200,7 +200,7 @@ Config.FLOORS = {
 		bossRoom = {
 			id = "f3_boss_my",
 			name = "CAPILLA DE MY",
-			arena = "ComplexArenaCross",
+			arena = "ComplexArena",
 			isBossRoom = true,
 			bossKind = "bossMy",
 			waves = {
@@ -216,7 +216,7 @@ Config.FLOORS = {
 			{
 				id = "f4_vat",
 				name = "OSARIO SÉPTICO",
-				arena = "ComplexArenaReactor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, area = 2, necromancer = 1, jailer = 1 },
 					{ melee = 3, ranged = 2, area = 2, frostKnight = 1, gargoyle = 2, grabber = 1 },
@@ -234,7 +234,7 @@ Config.FLOORS = {
 			{
 				id = "f4_quarantine",
 				name = "CRIPTA DE CUARENTENA",
-				arena = "ComplexArenaCorridor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, area = 2, preacher = 2 },
 					{ melee = 3, ranged = 2, exploder = 2, inquisitor = 2, grabber = 1 },
@@ -243,7 +243,7 @@ Config.FLOORS = {
 			{
 				id = "f4_purge",
 				name = "CÁMARA DE PURGA",
-				arena = "ComplexArenaCross",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, exploder = 2, gargoyle = 2, contact = 2 },
 					{ melee = 3, ranged = 2, area = 2, jailer = 2, grabber = 1 },
@@ -252,7 +252,7 @@ Config.FLOORS = {
 			{
 				id = "f4_lock",
 				name = "UMBRAL DE GON",
-				arena = "ComplexArenaVault",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, area = 2, preacher = 1, hound = 4, grabber = 1 },
 					{ melee = 3, ranged = 2, exploder = 2, area = 2, gargoyle = 2, jailer = 1, grabber = 1 },
@@ -262,7 +262,7 @@ Config.FLOORS = {
 		bossRoom = {
 			id = "f4_boss_gon",
 			name = "ALTAR DE GON",
-			arena = "ComplexArenaReactor",
+			arena = "ComplexArena",
 			isBossRoom = true,
 			bossKind = "bossGon",
 			waves = {
@@ -287,7 +287,7 @@ Config.FLOORS = {
 			{
 				id = "f5_nexus",
 				name = "NEXO DEL ECLIPSE",
-				arena = "ComplexArenaCross",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 3, hound = 4, frostKnight = 1, necromancer = 1 },
 					{ melee = 3, ranged = 2, exploder = 2, area = 2, inquisitor = 2, grabber = 1 },
@@ -296,7 +296,7 @@ Config.FLOORS = {
 			{
 				id = "f5_gauntlet",
 				name = "NAVE DE LOS CAÍDOS",
-				arena = "ComplexArenaCorridor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 4, ranged = 2, exploder = 2, jailer = 2, contact = 2 },
 					{ melee = 3, ranged = 2, area = 2, preacher = 2, inquisitor = 2, grabber = 1 },
@@ -305,7 +305,7 @@ Config.FLOORS = {
 			{
 				id = "f5_overdrive",
 				name = "ALTAR DE CENIZA",
-				arena = "ComplexArenaReactor",
+				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, exploder = 2, hound = 4, contact = 1, jailer = 1, grabber = 1 },
 					{ melee = 3, ranged = 3, area = 2, gargoyle = 2, preacher = 1, contact = 2, grabber = 1 },
@@ -314,7 +314,7 @@ Config.FLOORS = {
 			{
 				id = "f5_sanctum",
 				name = "UMBRAL DE OHMYGON",
-				arena = "ComplexArenaVault",
+				arena = "ComplexArena",
 				waves = {
 					{
 						melee = 3,
@@ -333,7 +333,7 @@ Config.FLOORS = {
 		bossRoom = {
 			id = "f5_boss_ohmygon",
 			name = "SANCTUM DE OHMYGON",
-			arena = "ComplexArenaVault",
+			arena = "ComplexArena",
 			isBossRoom = true,
 			bossKind = "bossOhMyGon",
 			waves = {

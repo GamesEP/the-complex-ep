@@ -251,6 +251,10 @@ function CombatHits.spawnActiveHitbox(spec: Types.HitboxSpec)
 		duration,
 		hb.fixedOrigin ~= nil
 	)
+	local onBreakProps = ctx.onBreakProps
+	if onBreakProps then
+		onBreakProps(hb.owner, visualOrigin, hb)
+	end
 	if evaluateActiveHitbox(hb, hb.startedAt, ctx.enemies.list()) then
 		table.insert(activeHitboxes, hb)
 	end
@@ -288,6 +292,10 @@ function CombatHits.applyAreaHit(spec: AreaHitSpec)
 				spec.afterHit(enemy)
 			end
 		end
+	end
+	local onBreakProps = ctx.onBreakProps
+	if onBreakProps then
+		onBreakProps(spec.player, spec.origin, spec.volume)
 	end
 	if spec.afterSweep then
 		spec.afterSweep()

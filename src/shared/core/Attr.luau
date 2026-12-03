@@ -260,8 +260,12 @@ Attr.Weapon = group("Weapon", {
 	GripYaw = "GripYaw",
 })
 
--- The arena and hub models under `workspace.World`, telling them apart from everything else there.
+-- The arena and hub models under `workspace.World`, telling them apart from everything else there,
+-- plus interactive Gothic prop tags mounted by `ArenaDressing`.
 Attr.Map = group("Map", {
+	ChestOpened = "ChestOpened",
+	Destructible = "Destructible",
+	DestructibleKind = "DestructibleKind",
 	IsArenaModel = "IsArenaModel",
 	IsHubModel = "IsHubModel",
 })

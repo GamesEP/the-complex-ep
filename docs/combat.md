@@ -612,6 +612,16 @@ FPS without Humanoids.
   with a 4-wall + ceiling containment shell. Client horizontal impulses (Dash, Estocada, Attack
   Lunge, and `Knockback`) use bounded finite `MaxForce` + per-frame `RespectCanCollide` spherecast
   wall-stops and an out-of-bounds clamp in `CombatInput/CombatMotion`.
+- **Modular Gothic Prop Dressing & Destructibles (`ArenaDressing.luau`):** Every mounted combat
+  arena (`ComplexArena*`) and the Lobby (`ComplexHub`) is dressed on mount from the 42
+  Blender-authored `.rbxmx` models in `assets/models/GothicProps/` (`ReplicatedStorage.Models.GothicProps`):
+  elevated stepped crypts with sarcophagi and wrought-iron fences, pointed arches, ruined broken
+  columns, statues on Gothic pedestals, wall ossuary niches, arched bar gates, banners, hanging
+  chains, ritual cross rugs, floor grates, cracked slabs, rubble mounds, candelabras/candles,
+  flaming stone braziers, hinged `Loot_Chest_Complete` chests, and destructible wooden barrels,
+  crates, and clay amphorae. `CombatService` invokes `ArenaDressing.tryBreakInVolume` via a
+  `Bootstrap`-injected callback on melee swings and ability sweeps to shatter destructibles into
+  their `*_Broken` + `*_Fragments` variants (`CanCollide = false`) or swing open hinged chests.
 
 - **Test sword:** `CombatService` clones `ReplicatedStorage.Models.TestSword` on `CharacterAdded`
   and `CharacterAppearanceLoaded`, welding its `PrimaryPart` (`Grip`) to `RightHand`

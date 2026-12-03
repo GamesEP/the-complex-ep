@@ -45,6 +45,7 @@ local RunTeleport = require(Server.features.hub.RunTeleport)
 local StyleService = require(Server.features.style.StyleService)
 local UpgradeService = require(Server.features.upgrades.UpgradeService)
 local WaveDirector = require(Server.features.enemies.WaveDirector)
+local ArenaDressing = require(Server.features.world.ArenaDressing)
 local WorldBuilder = require(Server.features.world.WorldBuilder)
 
 -- First, so everything below is inside the recording: a warning raised while the world is
@@ -113,6 +114,9 @@ CombatService.start({
 	onStyle = StyleService.award,
 	onStyleHurt = StyleService.onHurt,
 	consumeOvercharge = StyleService.consumeOvercharge,
+	onBreakProps = function(player, origin, volume)
+		return ArenaDressing.tryBreakInVolume(world, player, origin, volume)
+	end,
 })
 CombatService.startCombatTick()
 ReviveService.start({

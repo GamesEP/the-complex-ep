@@ -12,6 +12,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 
+local ArenaDressing = require(script.Parent.ArenaDressing)
+
 local WorldBuilder = {}
 
 local FLOOR_THICKNESS = 4
@@ -81,6 +83,7 @@ local function mountArena(world: Folder, arenaName: string): (Model?, CFrame)
 		end
 		arena:SetAttribute(Attr.Map.IsArenaModel, true)
 		arena:PivotTo(CFrame.new(0, 0, 0))
+		ArenaDressing.dressArena(arena, arena.Name)
 		arena.Parent = world
 		world:SetAttribute(Attr.World.ArenaModel, arena.Name)
 		return arena, arena:GetPivot()
@@ -108,7 +111,9 @@ function WorldBuilder.swapArena(world: Instance, arenaName: string): CFrame
 			)
 		then
 			if child.Name == arenaName and child:GetAttribute(Attr.Map.IsArenaModel) == true then
-				-- Already mounted: keep it in place cleanly.
+				-- Already mounted: keep the arena geometry & pillars locked in place and refresh
+				-- Gothic dressing so destructible barrels/crates/amphorae & chests reset per room.
+				ArenaDressing.dressArena(child, arenaName)
 				world:SetAttribute(Attr.World.ArenaModel, arenaName)
 				return child:GetPivot()
 			end
@@ -165,6 +170,7 @@ function WorldBuilder.swapHub(world: Instance, hubName: string?): CFrame
 		end
 		hub:SetAttribute(Attr.Map.IsHubModel, true)
 		hub:PivotTo(CFrame.new(0, 0, 0))
+		ArenaDressing.dressHub(hub)
 		hub.Parent = world
 		world:SetAttribute(Attr.World.ArenaModel, hub.Name)
 		pivot = hub:GetPivot()

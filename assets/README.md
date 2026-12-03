@@ -45,6 +45,7 @@ generator or a Blender rig script under `blender/`:
 | `scripts/generate-arena.luau` | `ComplexArena` and its layout variants |
 | `scripts/generate-hub.luau` | `ComplexHub` |
 | `blender/animations/build_gothic_*.py` | The 20 Blender-owned Gothic skinned enemy rigs (`EnemyMelee*`, `EnemyRanged*`, `EnemyExploder`, `EnemyGrabber`, `EnemyArea`, `EnemyContact`, `EnemyPreacher`, `EnemyGargoyle`, `EnemyJailer`, `EnemyInquisitor`, `EnemyHound`, `EnemyFrostKnight`, `EnemyNecromancer`, `EnemySkeleton`) — exported as `.glb` and assembled in Studio (`docs/combat.md`, "Gothic skinned rigs") |
+| `blender/arena_pack/build_set*.py` | The 42 Blender-owned modular Medieval Gothic arena & hub environment props under `assets/models/GothicProps/*.rbxmx` (mounted at `ReplicatedStorage.Models.GothicProps`) — Set 1 structures/cover, Set 2 perimeter/verticality, Set 3 ground details, Set 4 dynamic braziers, hinged chests, and destructible barrels/crates/amphorae (`src/server/features/world/ArenaDressing.luau`) |
 
 - **Change a Lune-generated model by changing its generator, then run `make models`.** An edit made
   in Studio, or to the XML, is overwritten by the next `make models` — the same rule `CLAUDE.md`

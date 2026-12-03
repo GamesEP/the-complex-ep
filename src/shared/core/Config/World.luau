@@ -32,14 +32,16 @@ local PERIMETER_OBSTACLES = {
 	{ x = -84.8, z = -64, halfX = 2.8, halfZ = 3.2 },
 	{ x = -84.8, z = 64, halfX = 2.8, halfZ = 3.2 },
 	-- 8 flaming wrought-iron braziers flanking the Gate, Rose Apse, and cloister walls
+	-- (`BrazierNaveNW`/`NE` at ±48, -84.8 are replaced by the NW Crypt & NE Reliquary Alcoves)
 	{ x = -17.5, z = -84.2, radius = 2.2 },
 	{ x = 17.5, z = -84.2, radius = 2.2 },
 	{ x = -84.2, z = -22.5, radius = 2.2 },
 	{ x = -84.2, z = 22.5, radius = 2.2 },
-	{ x = -48, z = -84.8, radius = 2.2 },
-	{ x = 48, z = -84.8, radius = 2.2 },
 	{ x = -84.8, z = -48, radius = 2.2 },
 	{ x = -84.8, z = 48, radius = 2.2 },
+	-- NW Fenced Sarcophagus Crypt & NE Reliquary Chests (`ArenaDressing.luau`)
+	{ x = -46.0, z = -82.2, halfX = 14.0, halfZ = 8.0 },
+	{ x = 44.8, z = -83.0, halfX = 5.8, halfZ = 2.2 },
 	-- Illuminated Gothic rune altars lining North & West alcoves
 	{ x = -33, z = -86.2, halfX = 3.0, halfZ = 1.6 },
 	{ x = 33, z = -86.2, halfX = 3.0, halfZ = 1.6 },

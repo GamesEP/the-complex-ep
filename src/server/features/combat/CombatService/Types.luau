@@ -116,6 +116,8 @@ export type Context = {
 	onStyleHurt: ((Player) -> ())?,
 	-- Sobrecarga (CD-08): spends a full meter, owned by the style feature.
 	consumeOvercharge: ((Player) -> boolean)?,
+	-- Destructible Gothic props (`ArenaDressing.tryBreakInVolume`), injected by Bootstrap.
+	onBreakProps: ((Player, Vector3, Melee.HitboxVolume) -> number)?,
 	-- Infusions (CD-09): a combo swing hit an enemy, and a combo swing first connected. Set by
 	-- `CombatInfusions` at load, read by `CombatHits` (which cannot require it: it requires CombatHits).
 	onComboHit: ((Player, Enemy) -> ())?,

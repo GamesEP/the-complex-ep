@@ -54,6 +54,7 @@ local ctx: Types.Context = {
 	onStyle = nil,
 	onStyleHurt = nil,
 	consumeOvercharge = nil,
+	onBreakProps = nil,
 	onComboHit = nil,
 	onComboConnect = nil,
 	currentAttacker = nil,
@@ -356,6 +357,7 @@ function CombatService.start(dependencies: {
 	onStyle: ((Player, string, string?) -> ())?,
 	onStyleHurt: ((Player) -> ())?,
 	consumeOvercharge: ((Player) -> boolean)?,
+	onBreakProps: ((Player, Vector3, Melee.HitboxVolume) -> number)?,
 })
 	ctx.enemies = dependencies.enemies :: Enemies
 	ctx.isPaused = dependencies.isPaused
@@ -363,6 +365,7 @@ function CombatService.start(dependencies: {
 	ctx.onStyle = dependencies.onStyle
 	ctx.onStyleHurt = dependencies.onStyleHurt
 	ctx.consumeOvercharge = dependencies.consumeOvercharge
+	ctx.onBreakProps = dependencies.onBreakProps
 	-- Disable Roblox auto-respawn so dead players never respawn mid-run or behind the defeat screen;
 	-- RunDirector and HubService call `player:LoadCharacter()` explicitly on retry / hub / join.
 	Players.CharacterAutoLoads = false

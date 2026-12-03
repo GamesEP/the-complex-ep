@@ -421,6 +421,13 @@ share one player without cross-feature requires):
   its own key and dedicated mono 44.1 kHz Ogg Vorbis file under `assets/` (1-to-1 uniqueness
   enforced by `CombatAudio.selfTest`; procedural cues generated deterministically by
   `python scripts/generate-sfx.py`, ready for `make sync-assets`).
+- **Staged files with no cue yet:** the `depth` group of `generate-sfx.py`
+  (`scripts/lib/sfx_depth.py`) writes nine files for proposals that are not built: `style-rank-up`,
+  `style-rank-sss`, `perfect-dodge`, `elite-spawn`, `armor-break`, `parry-cue`, `coup-de-grace`,
+  and the 24 s seamless ambience loops `amb-cathedral-loop` / `amb-crypt-loop` (see
+  `plans/research/referencias-hack-and-slash.md`). They get uploaded and an id like any other
+  file, but no `Config.SFX` key names them until the feature that plays one lands, in that same
+  change.
 - **3D spatial anchors live on `workspace.Terrain`**, not inside enemy models: an exploder
   destroys its `Model` on the frame it detonates, which would cut off the blast tail if the
   `Sound` were parented to its `Body`. Each temporary `Attachment` cleans up on `Sound.Ended`,

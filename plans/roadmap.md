@@ -713,11 +713,14 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
     aura and bar, and the two cues once `make sync-assets` uploads their files (until then they
     play the fallback id).)*
 
-- [ ] **CD-03 · Co-op readability pass** — reserved colours (red dodge / gold parry / blue ally),
-  ally VFX at `Config.ALLY_VFX_OPACITY`, targeting outline, `parry-cue.ogg` on every parryable
-  windup. *Blocked (2026-12-03): amber/gold is today the generic windup colour of 11 enemy attacks,
-  most of them not parryable, so reserving gold means redesigning the whole bestiary's telegraph
-  palette first (open question in `plans/gdd/systems.md`).*
+- [~] **CD-03 · Co-op readability pass** — reserved colours (red dodge / gold parry / blue ally),
+  ally VFX at `Config.ALLY_VFX_OPACITY`, targeting mark, `parry-cue.ogg` on every parryable windup.
+  *(Decided 2026-12-03: gold = parryable, red = dodge, elemental colours stay but never gold.
+  13 parryable attacks marked `parryable` and gold at their parry moment; 7 unparryable gold/amber
+  telegraphs recoloured; `EnemySpecs.selfTest` enforces the reservation; `enemyParryCue` rings at
+  every parry moment; enemies publish `TargetUserId` and the targeted client shows a red ▼. Not done:
+  ally VFX at `ALLY_VFX_OPACITY` (needs the owner threaded through every VFX function). Studio check
+  below.)*
 - [~] **CD-04 · Style Rank** — `shared/features/style/StyleRank.luau` + `server/features/style/`,
   HUD letter and squad letter, drop bonus, `RunResult` grade. *(`make check` green; rules asserted
   by `StyleRank.selfTest`; wiring in [`docs/style.md`](../docs/style.md). Studio Play 2026-12-03 via
@@ -725,8 +728,10 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
   repeated, a coup +70 (rank D → C); a landed hit emptied the meter; the HUD plate rendered "D"
   top-right. Pending: the squad letter and the drop bonus with two clients, the `RunResult` row,
   and the look of the plate.)*
-- [ ] **CD-05 · Perfect dodge** — server-measured window with latency tolerance, local enemy slow,
-  Dash refund; verify with the network simulator.
+- [~] **CD-05 · Perfect dodge** — server-measured window with latency tolerance, local enemy slow,
+  Dash refund. *(`make check` green; `Defense.isPerfectDodge` selfTest. Server-measured from the Dash's arrival,
+  first dodged hit per Dash; slows movement only (`CombatDodge`, `EnemyService/Conditions`), refunds
+  the Dash on both realms, +60 style, blue ring. Studio check below.)*
 - [~] **CD-06 · Upgrade rarities** — `UpgradePool` weights per floor, value multiplier, coloured
   frames in `UpgradeChoice`. *(`make check` green; `Rarity.selfTest` and `UpgradePool.selfTest`
   assert the shown number is the applied one, Épica abilities at Lv.2, starters always Común.
@@ -739,8 +744,15 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
   2026-12-03: four hits on a Coloso (90 → 19 HP) took daze to 4 and set `Finishable`; the charged
   heavy finished it and awarded the coup's style. Pending: the glow by eye, the heal (the player
   was at full health) and the ally heal with two clients, the 0.6 s invulnerability.)*
-- [ ] **CD-08 · Overcharge** — blocked on its open questions in `systems.md` (slot vs passive, keys).
-- [ ] **CD-09 · Infusions & personal Duos** — blocked on the infusion and Duo list (`systems.md`).
+- [~] **CD-08 · Overcharge** — Devil-Trigger meter filled by style, passive card, R / L3 / touch.
+  *(Decided: a passive card, R / L3, touch button only when full. Meter fills from style points
+  (`StyleService`), burst in `CombatOvercharge` (damage, speed, regen, stun immunity, sync bonus),
+  `Overcharge` remote contracted. `make check` green; Studio check below.)*
+- [~] **CD-09 · Infusions & personal Duos** — Escarcha / Peste / Tormenta / Reliquia on Attack, Dash, Parry.
+  *(The 12 infusions and 6 personal Dúos are Claude's proposal, accepted without detailed review —
+  table in `plans/gdd/systems.md`. `Infusions` + `Cards` (split out of `UpgradePool`) with selfTests;
+  effects in `CombatInfusions`; enemy poison in `EnemyService/Conditions`. `make check` green;
+  Studio check below.)*
 
 ---
 

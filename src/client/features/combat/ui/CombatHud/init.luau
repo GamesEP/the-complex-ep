@@ -76,6 +76,8 @@ local ROOM_ATTRIBUTES = {
 
 -- How far the urgent plates lift to sit above the boss bar when one is showing.
 local BOSS_BAR_CLEARANCE = 62
+-- How long the style letter's climb kick lasts.
+local STYLE_KICK_SECONDS = 0.35
 local SMOKE_BLIND_COLOR = Color3.fromRGB(28, 12, 42)
 local SMOKE_BLIND_INDEX: number? = nil
 for idx, spec in ipairs(Buffs.SPECS) do
@@ -100,6 +102,9 @@ local function CombatHud(props: any): any
 	local reviveProgress = hooks.useAttribute(player, Attr.Player.ReviveProgress) or 0
 	local styleRank = hooks.useAttribute(player, Attr.Player.StyleRank) or 1
 	local styleMeter = hooks.useAttribute(player, Attr.Player.StyleMeter) or 0
+	local hasOvercharge = hooks.useAttribute(player, Attr.Player.HasOvercharge) == true
+	local overchargeMeter = hooks.useAttribute(player, Attr.Player.OverchargeMeter) or 0
+	local overchargeUntil = hooks.useAttribute(player, Attr.Player.OverchargeUntil) or 0
 	local room = hooks.useAttributes(props.world, ROOM_ATTRIBUTES)
 	local squadMates = SquadVitals.useSquadVitals(player)
 	local activeSlot = hooks.useAtom(AbilityStore.slot)
@@ -154,8 +159,20 @@ local function CombatHud(props: any): any
 		setHeavyCharge = setHeavyCharge,
 		setStunRemaining = setStunRemaining,
 	}
+	-- The style letter kicks when it climbs: a binding, so the kick never re-renders the screen.
+	local styleKick, setStyleKick = React.useBinding(0)
+	local styleKickAt = React.useRef(-math.huge)
+	local lastStyleRank = React.useRef(1)
+	React.useEffect(function()
+		if type(styleRank) == "number" and styleRank > (lastStyleRank.current or 1) then
+			styleKickAt.current = os.clock()
+		end
+		lastStyleRank.current = styleRank
+	end, { styleRank })
 	hooks.useSignal(RunService.Heartbeat, function()
 		Clock.tick(player, sinks)
+		local since = os.clock() - (styleKickAt.current or -math.huge)
+		setStyleKick(if since < STYLE_KICK_SECONDS then 1 - since / STYLE_KICK_SECONDS else 0)
 	end)
 
 	if room.ServerMode == "hub" then
@@ -226,6 +243,10 @@ local function CombatHud(props: any): any
 				rank = styleRank,
 				meter = styleMeter,
 				squadRank = squadRank,
+				overcharge = if hasOvercharge then overchargeMeter else nil,
+				-- The server clears `OverchargeUntil` when the burst ends, so this re-renders then.
+				overchargeActive = hasOvercharge and overchargeUntil > 0,
+				kick = styleKick,
 				topOffset = topOffset,
 				compact = metrics.compact,
 			})
@@ -276,6 +297,7 @@ local function CombatHud(props: any): any
 			slotAbility = slotAbility,
 			slotLevel = slotLevel,
 			slotTimers = slotTimers,
+			overchargeReady = hasOvercharge and overchargeMeter >= 1 and overchargeUntil <= 0,
 		}),
 	})
 end

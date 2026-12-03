@@ -141,11 +141,15 @@ mejoras de estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
   [plans/research/referencias-hack-and-slash.md](../research/referencias-hack-and-slash.md).)*
 - **Esquiva perfecta:** si el Dash empieza dentro de `Config.PERFECT_DODGE_WINDOW` antes de que un
   ataque enemigo conecte, el enemigo esquivado y los que estén a `Config.PERFECT_DODGE_RADIUS` de
-  él quedan ralentizados al `Config.PERFECT_DODGE_SLOW` (movimiento, ataque y animación) durante
+  él (o del jugador, si el ataque no dice de dónde viene) quedan con el **movimiento** ralentizado
+  al `Config.PERFECT_DODGE_SLOW` durante
   `Config.PERFECT_DODGE_SLOW_SECONDS`, y el jugador **recupera la carga del Dash**. Destello azul y
   `perfect-dodge.ogg`. En cooperativo **nunca se ralentiza el tiempo para todos**: solo a los
-  enemigos afectados. La ventana la mide el servidor, con tolerancia para la latencia de móvil.
-  *(Tomado del Witch Time de Bayonetta.)*
+  enemigos afectados. Cuenta el primer golpe esquivado de cada Dash. La ventana la mide el
+  servidor desde que le llega el Dash, que ya va retrasado por la red: la latencia la hace más
+  generosa, nunca más estricta. *(Tomado del Witch Time de Bayonetta; `CD-05`.)*
+  **Open:** la ralentización afecta al movimiento, no al ritmo de sus ataques (los temporizadores
+  del cerebro enemigo corren en tiempo real). No bloquea nada.
 - **Golpe de Gracia:** un enemigo con el aturdimiento acumulado al máximo
   (`Config.ENEMY_DAZE_*`, 4 acumulaciones) o por debajo de `Config.COUP_HEALTH_FRACTION` de vida
   **brilla**. El **ataque pesado** sobre él lo remata con una animación corta durante la que el
@@ -154,14 +158,17 @@ mejoras de estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
   enemigo. Los jefes no se pueden rematar, ni una élite mientras conserve el blindaje. El aliado
   curado es el más cercano que esté en pie, a cualquier distancia. *(Tomado de Ninja Gaiden y Sifu.)*
   **Open:** la animación propia del remate; hoy se ve el corte del ataque pesado.
-- **Legibilidad en cooperativo** *(en pausa, ver la pregunta abierta abajo)*: rojo solo para ataques enemigos que hay que esquivar, **dorado**
-  solo para ataques que se pueden parrear (con su aviso sonoro único, `parry-cue.ogg`), azul solo
-  para aliados. Los efectos visuales de los aliados se ven al `Config.ALLY_VFX_OPACITY` y los
-  propios enteros. El enemigo que te tiene como objetivo lleva un contorno. Con 4 jugadores y 25
-  enemigos, lo que no se puede leer no existe.
-  **Open:** hoy el ámbar/dorado es el color de aviso genérico de 11 ataques enemigos, muchos no
-  parreables (agarre del Coloso, haz del Mago de Vitral, destello del Predicador, etc.). Reservar el
-  dorado obliga a redefinir la paleta de avisos de todo el bestiario. Bloquea `CD-03`.
+- **Legibilidad en cooperativo** (`CD-03`): el **dorado** (`Config.TELEGRAPH_PARRY_COLOR`) es
+  exclusivo de los ataques que se pueden parrear, y su momento de parry suena siempre con el mismo
+  destello (`parry-cue.ogg`). Los golpes que hay que esquivar avisan en **rojo**
+  (`Config.TELEGRAPH_DODGE_COLOR`); los ataques de elemento (escarcha, peste, arcano, los de cada
+  jefe) conservan su color, pero ninguno es dorado. *(Decidido 2026-12-03.)* Son parreables: golpe
+  de Centinela, giro, remate de Paso Fantasma, hacha, picado de Gárgola, ráfaga del Inquisidor,
+  mordisco del Sabueso, culatazo, Corte en X, y de jefes el Corte Relámpago y las Cuchillas de My
+  y el Pulso de Núcleo de Oh. El enemigo que te tiene como objetivo lleva una **marca roja ▼**
+  sobre la cabeza, visible solo para ti.
+  **Open:** los efectos de los aliados al `Config.ALLY_VFX_OPACITY` no están hechos: obliga a pasar
+  el dueño por cada función de efectos. No bloquea nada.
 - En el corte de prueba, el personaje lleva equipada una espada (`Config.TEST_SWORD_MODEL`).
 - Al morir por daño del jugador, cada enemigo tiene un 30% de probabilidad (`Config.DROP_CHANCE`)
   de soltar un objeto recogible en el suelo:
@@ -291,10 +298,10 @@ animación. No bloquea nada.
 
 | | |
 |---|---|
-| Umbrales por letra | D 0 · C 100 · B 250 · A 450 · S 700 · SS 1000 · SSS 1400 puntos (`Config.STYLE_THRESHOLDS`) |
+| Umbrales por letra | D 0 · C 50 · B 130 · A 240 · S 380 · SS 560 · SSS 780 puntos (`Config.STYLE_THRESHOLDS`). Bajados tras el playtest del 2026-12-03 (subía muy lento): un combo limpio más un pesado ya llega a C |
 | Puntos por evento | golpe 10 · remate 20 · pesado 35 · habilidad 30 · parry 60 · esquiva perfecta 60 · rotura de blindaje 80 · Golpe de Gracia 70 · combo de equipo +15 (`Config.STYLE_POINTS`) |
-| Repetición | se recuerdan las últimas 4 acciones; repetida rinde 25% (`Config.STYLE_REPEAT_MEMORY`, `Config.STYLE_REPEAT_FACTOR`) |
-| Decaimiento | 40 puntos/s tras 2 s sin pegar (`Config.STYLE_DECAY_PER_SECOND`, `Config.STYLE_DECAY_DELAY`) |
+| Repetición | se recuerdan las últimas 3 acciones; repetida rinde 50% (`Config.STYLE_REPEAT_MEMORY`, `Config.STYLE_REPEAT_FACTOR`) |
+| Decaimiento | 12 puntos/s tras 4 s sin pegar (`Config.STYLE_DECAY_PER_SECOND`, `Config.STYLE_DECAY_DELAY`). Antes 40/s tras 2 s: bajaba demasiado rápido |
 | Golpe recibido | −2 letras (`Config.STYLE_HIT_PENALTY_RANKS`) |
 | Bonus de drop | +10% desde S (`Config.STYLE_DROP_BONUS`) |
 
@@ -305,9 +312,9 @@ animación. No bloquea nada.
 
 ## Sobrecarga
 
-`server/features/combat/` (la regla del medidor en `shared/features/style/`)
+`server/features/combat/` y `server/features/style/` (las reglas en `shared/features/style/Overcharge`)
 
-Status: drafted
+Status: agreed (reglas) · números por ajustar jugando
 
 **Qué hace:** un medidor que se llena peleando, más rápido cuanto más alta la letra de estilo.
 Lleno, se activa y transforma al jugador durante unos segundos. *(Tomado del Devil Trigger de
@@ -315,26 +322,23 @@ DMC.)*
 
 **Reglas:**
 
-- **Se consigue como tarjeta del 1-de-3**: no forma parte del kit básico. Quien no la elige no
-  tiene medidor.
-- Se activa con un **botón propio**: tecla en PC, botón en mando y un botón táctil que **solo
-  aparece cuando el medidor está lleno**, para no ocupar pantalla en móvil el resto del tiempo.
-- Activa: más daño, más velocidad, regeneración de vida y no recibe hitstun durante
+- **Se consigue como tarjeta pasiva del 1-de-3** (como el Doble Dash): no ocupa hueco de habilidad
+  ni forma parte del kit básico. Quien no la elige no tiene medidor. *(Decidido 2026-12-03.)*
+- El medidor se llena con los mismos puntos que da el Rango de Estilo, más rápido cuanto más alta
+  la letra; no se llena mientras la Sobrecarga está activa.
+- Se activa con **R** en PC, **L3** en mando y un botón táctil que **solo aparece cuando el medidor
+  está lleno**, para no ocupar pantalla en móvil el resto del tiempo. *(Decidido 2026-12-03.)*
+- Activa: más daño, más velocidad, regeneración de vida y **no se le puede aturdir** durante
   `Config.OVERCHARGE_SECONDS`.
 - Si dos o más jugadores la activan con menos de `Config.OVERCHARGE_SYNC_WINDOW` de diferencia,
   es **Sobrecarga Sincronizada**: un bonus extra para todos los que la activaron.
 - Corte Final (`overdrive`) sigue en el pool como habilidad activa: son cosas distintas.
 
-**Números** (propuestos): +30% daño, +20% velocidad, 3 HP/s durante 8 s; sincronizada +15% daño
-dentro de 2 s (`Config.OVERCHARGE_DAMAGE_MULT`, `Config.OVERCHARGE_SPEED_MULT`,
-`Config.OVERCHARGE_REGEN`, `Config.OVERCHARGE_SECONDS`, `Config.OVERCHARGE_SYNC_WINDOW`,
-`Config.OVERCHARGE_SYNC_BONUS`).
-
-**Open:** la tarjeta de Sobrecarga, ¿ocupa uno de los 3 huecos de habilidad activa o es una pasiva
-(como el Doble Dash)? Bloquea la implementación de Sobrecarga; no bloquea el Rango de Estilo.
-
-**Open:** la tecla de PC y el botón de mando concretos. Bloquea la implementación; se decide junto
-a `RP-11` (glifos de entrada).
+**Números** (propuestos): medidor lleno con 400 puntos de estilo en D, +15% por letra; +30% daño,
++20% velocidad, 3 HP/s durante 8 s; sincronizada +15% daño dentro de 2 s
+(`Config.OVERCHARGE_METER_POINTS`, `Config.OVERCHARGE_RANK_STEP`, `Config.OVERCHARGE_DAMAGE_MULT`,
+`Config.OVERCHARGE_SPEED_MULT`, `Config.OVERCHARGE_REGEN`, `Config.OVERCHARGE_SECONDS`,
+`Config.OVERCHARGE_SYNC_WINDOW`, `Config.OVERCHARGE_SYNC_BONUS`).
 
 **Habla con el cliente mediante:** atributos en el jugador (medidor y estado activo) y un remoto
 `Overcharge` declarado en el contrato (fase `fighting`).
@@ -343,9 +347,9 @@ a `RP-11` (glifos de entrada).
 
 ## Infusiones
 
-`server/features/upgrades/` (las reglas puras de infusiones y Dúos en `shared/features/upgrades/`)
+`server/features/upgrades/` y `server/features/combat/` (las reglas puras en `shared/features/upgrades/Infusions`)
 
-Status: drafted
+Status: agreed (propuesta de Claude aceptada 2026-12-03 sin revisar en detalle) · números por ajustar jugando
 
 **Qué hace:** cambia el **comportamiento** de las acciones básicas, no solo sus números, para que
 el combo mismo sea distinto de una run a otra. *(Tomado de las bendiciones y Dúos de Hades.)*
@@ -365,14 +369,29 @@ el combo mismo sea distinto de una run a otra. *(Tomado de las bendiciones y Dú
 - **Primera versión: Dúos personales** (dos familias en el mismo jugador). Los **Dúos de
   escuadrón** (familias de dos jugadores distintos que se activan al pegar al mismo enemigo)
   quedan para una segunda versión.
+- Cada oferta de sala suma `Config.INFUSION_CARDS_PER_ROLL` (2) infusiones al bote de candidatas,
+  más cada Dúo al que el jugador ya tenga derecho. Un Dúo solo funciona mientras sus dos familias
+  estén equipadas: si reemplazas una infusión y se va la familia, el Dúo se apaga hasta que vuelva.
+- Las infusiones y los Dúos **no tienen rareza** en esta versión.
+- Solo el **combo básico** activa la infusión de Ataque (no las habilidades ni el pesado).
 
-**Open:** la lista concreta de infusiones (4 familias × 3 ranuras = 12) y de Dúos (6 parejas), con
-sus números. Bloquea la implementación de Infusiones; no bloquea nada más. Las ideas iniciales
-están en [plans/research/referencias-hack-and-slash.md](../research/referencias-hack-and-slash.md),
-sección 4.6.
+| | Ataque | Dash (alrededor del jugador) | Parry (alrededor del jugador) |
+|---|---|---|---|
+| **Escarcha** | *Filo Helado*: cada golpe ralentiza al 55% 1,6 s | *Estela Gélida*: ralentiza al 55% | *Parry Congelante*: ralentiza al 15% 1,2 s |
+| **Peste** | *Hoja Infecta*: cada golpe envenena 4/s 3 s | *Rastro Corrosivo*: envenena | *Nube Tóxica*: envenena |
+| **Tormenta** | *Filo de Tormenta*: el remate encadena rayos a 2 enemigos (9) | *Paso Relámpago*: electrocuta (9) | *Parry Voltaico*: 3 rayos (15) |
+| **Reliquia** | *Golpe Consagrado*: el remate da 1,5 s de defensa | *Paso Bendito*: 1,5 s de defensa al aliado más cercano | *Parry Sagrado*: cura 6 al grupo cercano |
 
-**Open:** ¿una infusión puede salir con rareza como el resto de tarjetas? Propuesta: sí, la rareza
-escala su efecto. Bloquea el balance, no el diseño.
+| Dúo | Familias | Qué hace |
+|---|---|---|
+| *Ventisca Eléctrica* | Escarcha + Tormenta | Rayos ×2 contra enemigos ralentizados |
+| *Gangrena Helada* | Escarcha + Peste | Veneno ×2 contra enemigos ralentizados |
+| *Santuario Glacial* | Escarcha + Reliquia | Los efectos de Reliquia también ralentizan alrededor |
+| *Descarga Pútrida* | Peste + Tormenta | Tus rayos también envenenan |
+| *Diezmo* | Peste + Reliquia | Envenenar te cura 1 (como mucho cada 0,5 s) |
+| *Égida Voltaica* | Tormenta + Reliquia | Los efectos de Reliquia también fulminan al enemigo más cercano (15) |
+
+Radios: Dash 7 studs, parry 9, cadena de rayos 12, grupo de Reliquia 24 (`Config.INFUSION_*`).
 
 **Habla con el cliente mediante:** el mismo flujo de `PickUpgrade` que el resto de tarjetas, y
 atributos en el jugador con la infusión de cada ranura.

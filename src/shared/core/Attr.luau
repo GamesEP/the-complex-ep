@@ -98,12 +98,18 @@ Attr.Player = group("Player", {
 	HasDashBoost = "HasDashBoost",
 	HasDoubleDash = "HasDoubleDash",
 	HasDoubleJump = "HasDoubleJump",
+	HasOvercharge = "HasOvercharge",
 	HasSwiftDash = "HasSwiftDash",
 	HealPulseReadyAt = "HealPulseReadyAt",
 	Health = "Health",
 	HeavyChargeStart = "HeavyChargeStart",
 	HeavyReadyAt = "HeavyReadyAt",
 	IceSlipUntil = "IceSlipUntil",
+	-- Infusiones y Dúos (CD-09): the infusion id in each action slot, and the owned Dúo ids (csv).
+	InfusionAttack = "InfusionAttack",
+	InfusionDash = "InfusionDash",
+	InfusionDuos = "InfusionDuos",
+	InfusionParry = "InfusionParry",
 	IsAdmin = "IsAdmin",
 	-- Client-local: set from the Studio command bar to emulate a phone (ScreenMetrics).
 	LayoutTouch = "LayoutTouch",
@@ -112,6 +118,10 @@ Attr.Player = group("Player", {
 	OverDriveChargeStart = "OverDriveChargeStart",
 	OverDriveCharging = "OverDriveCharging",
 	OverDriveReadyAt = "OverDriveReadyAt",
+	-- Sobrecarga (CD-08): the meter (0..1), when the active burst ends, and its sync bonus.
+	OverchargeBonus = "OverchargeBonus",
+	OverchargeMeter = "OverchargeMeter",
+	OverchargeUntil = "OverchargeUntil",
 	ParryUntil = "ParryUntil",
 	ParryWarningUntil = "ParryWarningUntil",
 	PartyDifficulty = "PartyDifficulty",
@@ -197,6 +207,8 @@ Attr.Enemy = group("Enemy", {
 	SweepActive = "SweepActive",
 	SweepDir = "SweepDir",
 	SweepRange = "SweepRange",
+	-- CD-03: the UserId of the player this enemy is after (0: nobody); that client marks it.
+	TargetUserId = "TargetUserId",
 	Weapon = "Weapon",
 })
 

@@ -49,6 +49,9 @@ Contract.remotes = {
 	HeavyAttack = { rate = Config.ACTION_RATE, phase = "standing", args = { Validate.vector3 } },
 	Dash = { rate = Config.ACTION_RATE, phase = { "fighting", "standing" } },
 	Spin = { rate = Config.ACTION_RATE, phase = { "fighting", "standing" } },
+	-- Sobrecarga (CD-08): spend a full meter. Whether the player owns it and the meter is full is the
+	-- handler's to decide.
+	Overcharge = { rate = 2, phase = { "fighting", "standing" } },
 	Stinger = { rate = Config.ACTION_RATE, phase = { "fighting", "standing" }, args = { Validate.vector3 } },
 	OverDrive = { rate = Config.ACTION_RATE, phase = { "fighting", "standing" }, args = { Validate.vector3 } },
 	-- Boolean press/release for guard & parry (`true` raises guard, `false` lowers it).

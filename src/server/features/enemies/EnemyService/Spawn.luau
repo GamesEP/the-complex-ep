@@ -317,6 +317,10 @@ local function newEnemy(
 		armorLastHitAt = 0,
 		armorFill = nil,
 		finishable = false,
+		targetUserId = 0,
+		poisonDps = 0,
+		poisonUntil = 0,
+		poisonNextTickAt = 0,
 	}
 end
 

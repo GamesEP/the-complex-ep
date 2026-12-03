@@ -15,10 +15,12 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local CombatAnim = require(Shared.features.combat.CombatAnim)
 local CombatState = require(Shared.features.combat.CombatState)
+local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
 
 local Context = require(script.Parent.Context)
 local CombatMotion = require(script.Parent.CombatMotion)
+local Status = require(script.Parent.Status)
 
 local Effects = require(script.Parent.Parent.Effects)
 local PlayerAnimator = require(script.Parent.Parent.PlayerAnimator)
@@ -32,6 +34,9 @@ local BUFFER_GRACE = ActionState.BUFFER_GRACE
 -- Camera shake on a confirmed parry, and how much longer than the hitstop a hit's shake lasts.
 local PARRY_SHAKE_INTENSITY = 0.6
 local PARRY_SHAKE_DURATION = 0.1
+-- Golpe de Gracia (CD-07): a heavier shake than a parry and a short freeze on the blow.
+local COUP_SHAKE_SCALE = 1.8
+local COUP_HITSTOP_SECONDS = 0.09
 local HIT_SHAKE_TAIL = 0.06
 
 local player = Players.LocalPlayer
@@ -195,6 +200,22 @@ function ActionState.onCombatVfx(kind: string, arg1: any, arg2: any, arg3: any, 
 		if shakeCamera then
 			shakeCamera(PARRY_SHAKE_INTENSITY, PARRY_SHAKE_DURATION)
 		end
+	elseif kind == "perfectDodge" then
+		-- The server refunded the Dash; the prediction follows so the next press is not refused here.
+		ctx.dashCharges = DropBuffs.maxDashCharges(
+			player:GetAttribute(Attr.Player.SpeedBuffUntil),
+			Status.now(),
+			Status.hasDoubleDash()
+		)
+		ctx.dashRechargeAt = 0
+		if typeof(arg1) == "Vector3" then
+			Effects.perfectDodgeFlash(arg1)
+		end
+	elseif kind == "coupConfirm" then
+		if shakeCamera then
+			shakeCamera(PARRY_SHAKE_INTENSITY * COUP_SHAKE_SCALE, PARRY_SHAKE_DURATION * COUP_SHAKE_SCALE)
+		end
+		PlayerAnimator.hitstop(COUP_HITSTOP_SECONDS)
 	elseif kind == "parryOnlyHit" then
 		interruptCombatState({ clearBlocking = false, clearParry = false, clearLock = false })
 	end

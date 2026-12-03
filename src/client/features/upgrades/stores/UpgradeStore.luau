@@ -14,7 +14,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 
 local UpgradeStore = {}
 
-export type CardKind = "newAbility" | "upgradeAbility" | "replaceAbility" | "stat" | "passive"
+export type CardKind = "newAbility" | "upgradeAbility" | "replaceAbility" | "stat" | "passive" | "infusion" | "duo"
 
 export type CardData = {
 	id: string,
@@ -120,6 +120,10 @@ local function kindLabel(card: CardData, willReplace: boolean?): string
 		return "ESTADÍSTICA"
 	elseif card.kind == "passive" then
 		return "PASIVA"
+	elseif card.kind == "infusion" then
+		return "INFUSIÓN"
+	elseif card.kind == "duo" then
+		return "DÚO"
 	end
 	return string.upper(card.category)
 end

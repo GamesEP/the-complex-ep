@@ -56,6 +56,12 @@ local ACTIONS = {
 		title = "Habilidad",
 		inputs = { Enum.KeyCode.E, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 },
 	},
+	-- CD-08: R on keyboard, L3 on a gamepad; touch gets a button that appears when the meter is full.
+	Overcharge = {
+		run = AbilityInput.overcharge,
+		title = "Sobrecarga",
+		inputs = { Enum.KeyCode.R, Enum.KeyCode.ButtonL3 },
+	},
 }
 
 local ABILITY_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, run: () -> () } } = {

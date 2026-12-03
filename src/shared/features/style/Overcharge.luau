@@ -1,0 +1,63 @@
+--!strict
+--[[
+	Pure rules for the Sobrecarga (plans/gdd/systems.md "Sobrecarga", roadmap CD-08): how much
+	meter a style award fills, whether a burst is live, the damage and speed it gives, and the
+	Sobrecarga Sincronizada bonus. The server owns the meter (StyleService) and the burst
+	(CombatService/CombatOvercharge); both ask these.
+]]
+
+local Config = require(script.Parent.Parent.Parent.core.Config)
+
+local Overcharge = {}
+
+-- Meter (0..1) gained from `points` of style earned at letter `rank`.
+function Overcharge.gain(points: number, rank: number): number
+	if points <= 0 then
+		return 0
+	end
+	local scale = 1 + Config.OVERCHARGE_RANK_STEP * (math.max(rank, 1) - 1)
+	return points * scale / Config.OVERCHARGE_METER_POINTS
+end
+
+function Overcharge.isActive(untilAt: any, now: number): boolean
+	return type(untilAt) == "number" and now < untilAt
+end
+
+function Overcharge.damageMult(untilAt: any, bonus: any, now: number): number
+	if not Overcharge.isActive(untilAt, now) then
+		return 1
+	end
+	return Config.OVERCHARGE_DAMAGE_MULT + (if type(bonus) == "number" then bonus else 0)
+end
+
+function Overcharge.speedMult(untilAt: any, now: number): number
+	return if Overcharge.isActive(untilAt, now) then Config.OVERCHARGE_SPEED_MULT else 1
+end
+
+-- True when another activation landed within the sync window of `at`.
+function Overcharge.isSynced(at: number, others: { number }): boolean
+	for _, other in ipairs(others) do
+		if math.abs(at - other) <= Config.OVERCHARGE_SYNC_WINDOW then
+			return true
+		end
+	end
+	return false
+end
+
+function Overcharge.selfTest()
+	assert(Overcharge.gain(0, 7) == 0, "no points, no meter")
+	assert(
+		math.abs(Overcharge.gain(Config.OVERCHARGE_METER_POINTS, 1) - 1) < 1e-9,
+		"a full meter of points at D fills it"
+	)
+	assert(Overcharge.gain(100, 5) > Overcharge.gain(100, 1), "higher letters fill faster")
+	assert(Overcharge.isActive(10, 9.9) and not Overcharge.isActive(10, 10), "live until the end time")
+	assert(not Overcharge.isActive(nil, 0), "never activated is not live")
+	assert(Overcharge.damageMult(10, 0, 5) == Config.OVERCHARGE_DAMAGE_MULT, "live burst multiplies damage")
+	assert(Overcharge.damageMult(10, Config.OVERCHARGE_SYNC_BONUS, 5) > Config.OVERCHARGE_DAMAGE_MULT, "sync adds")
+	assert(Overcharge.damageMult(10, 0.15, 11) == 1 and Overcharge.speedMult(10, 11) == 1, "expired burst does nothing")
+	assert(Overcharge.isSynced(10, { 11.5 }) and not Overcharge.isSynced(10, { 13 }), "the sync window")
+	assert(not Overcharge.isSynced(10, {}), "alone is not synced")
+end
+
+return Overcharge

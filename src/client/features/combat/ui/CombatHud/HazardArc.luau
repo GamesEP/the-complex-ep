@@ -33,6 +33,9 @@ type AbilitySlotSpec = {
 -- Touch keeps its own tighter margin so the arc can hug the jump button; the floor on `clear`
 -- stops the arc collapsing into the corner when the jump button reports a tiny footprint.
 local TOUCH_ARC_MARGIN = 12
+-- CD-08: the Sobrecarga touch button sits above slot 3 and exists only while the meter is full.
+local OVERCHARGE_COLOR = Color3.fromRGB(90, 190, 255)
+local OVERCHARGE_TOUCH_LIFT = 160
 local MIN_TOUCH_CLEAR = 90
 
 local ABILITY_SLOT_SPECS: { AbilitySlotSpec } = {
@@ -197,6 +200,21 @@ local function HazardArc(props: any)
 			onRelease = CombatInput.endBlock,
 		}),
 	}
+
+	if touch and props.overchargeReady then
+		children.Overcharge = React.createElement(ui.Actuator, {
+			name = "Overcharge",
+			size = skillSize,
+			position = UDim2.new(1, -10, 1, -(clear + OVERCHARGE_TOUCH_LIFT)),
+			ringColor = OVERCHARGE_COLOR,
+			fill = 1,
+			fillColor = OVERCHARGE_COLOR,
+			label = "SOB",
+			hideKeycap = true,
+			interactive = true,
+			onPress = CombatInput.overcharge,
+		})
+	end
 
 	-- 3 switchable active ability actuators driven by the player's drafted run slots.
 	for _, spec in ipairs(ABILITY_SLOT_SPECS) do

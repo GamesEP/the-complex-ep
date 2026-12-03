@@ -143,57 +143,61 @@ end
 --=============================================================================
 
 local function testLettersAndMeter()
-	assert(#Config.STYLE_THRESHOLDS == #Config.STYLE_LETTERS, "a threshold per letter")
+	local th = Config.STYLE_THRESHOLDS
+	assert(#th == #Config.STYLE_LETTERS, "a threshold per letter")
 	assert(StyleRank.rankOf(0) == 1 and StyleRank.letter(1) == "D", "start at D")
-	assert(StyleRank.rankOf(99) == 1 and StyleRank.rankOf(100) == 2, "C at its threshold")
-	assert(StyleRank.letter(StyleRank.rankOf(1400)) == "SSS", "SSS at the top threshold")
-	assert(math.abs(StyleRank.meter(175) - 0.5) < 1e-9, "halfway from C (100) to B (250)")
-	assert(StyleRank.meter(5000) == 1, "the meter is full at SSS")
+	assert(StyleRank.rankOf(th[2] - 1) == 1 and StyleRank.rankOf(th[2]) == 2, "C at its threshold")
+	assert(StyleRank.letter(StyleRank.rankOf(th[#th])) == "SSS", "SSS at the top threshold")
+	assert(math.abs(StyleRank.meter((th[2] + th[3]) / 2) - 0.5) < 1e-9, "halfway from C to B")
+	assert(StyleRank.meter(th[#th] * 10) == 1, "the meter is full at SSS")
+	-- The balance the thresholds were tuned for: a clean combo plus a heavy reaches C.
+	local P = Config.STYLE_POINTS
+	assert(P.hit * 2 + P.finisher + P.heavy >= th[2], "combo + heavy reaches C")
 end
 
 local function testAwardRepeatAndDecay()
+	local P = Config.STYLE_POINTS
 	local s = StyleRank.initial(0)
-	assert(StyleRank.award(s, "hit", 0, "combo1") == 10, "a fresh action earns full points")
-	assert(StyleRank.award(s, "hit", 0.3, "combo2") == 10, "the next combo hit is a different action")
-	assert(StyleRank.award(s, "hit", 0.6, "combo1") == 2.5, "repeating a recent action earns a quarter")
+	assert(StyleRank.award(s, "hit", 0, "combo1") == P.hit, "a fresh action earns full points")
+	assert(StyleRank.award(s, "hit", 0.3, "combo2") == P.hit, "the next combo hit is a different action")
+	assert(StyleRank.award(s, "hit", 0.6, "combo1") == P.hit * Config.STYLE_REPEAT_FACTOR, "a recent repeat earns less")
 	assert(StyleRank.award(s, "unknown", 0.7) == 0, "unknown events earn nothing")
-	for i = 1, 4 do
+	for i = 1, Config.STYLE_REPEAT_MEMORY do
 		StyleRank.award(s, "ability", 1 + i * 0.1, `distinct{i}`)
 	end
-	assert(StyleRank.award(s, "hit", 1.6, "combo1") == 10, "an action older than the memory is fresh again")
+	assert(StyleRank.award(s, "hit", 1.6, "combo1") == P.hit, "an action older than the memory is fresh again")
 
 	local d = StyleRank.initial(0)
 	StyleRank.award(d, "armorBreak", 0)
 	StyleRank.tick(d, Config.STYLE_DECAY_DELAY)
-	assert(d.points == 80, "no decay inside the delay")
+	assert(d.points == P.armorBreak, "no decay inside the delay")
 	StyleRank.tick(d, Config.STYLE_DECAY_DELAY + 1)
-	assert(d.points == 80 - Config.STYLE_DECAY_PER_SECOND, "decays per second after the delay")
-	StyleRank.tick(d, 100)
+	assert(d.points == P.armorBreak - Config.STYLE_DECAY_PER_SECOND, "decays per second after the delay")
+	StyleRank.tick(d, 1000)
 	assert(d.points == 0, "decay stops at zero")
 
 	local cap = StyleRank.initial(0)
 	for i = 1, 60 do
 		StyleRank.award(cap, "armorBreak", i * 0.01, `k{i}`)
 	end
-	assert(
-		cap.points == Config.STYLE_THRESHOLDS[#Config.STYLE_THRESHOLDS] + Config.STYLE_POINTS_CAP_ABOVE_TOP,
-		"capped"
-	)
+	local th = Config.STYLE_THRESHOLDS
+	assert(cap.points == th[#th] + Config.STYLE_POINTS_CAP_ABOVE_TOP, "capped")
 	assert(cap.best == #Config.STYLE_LETTERS, "best remembers SSS")
 end
 
 local function testHurtAverageSquadDrops()
+	local th = Config.STYLE_THRESHOLDS
 	local s = StyleRank.initial(0)
-	s.points = 720 -- S
+	s.points = th[5] + 10 -- S
 	StyleRank.hurt(s, 0)
-	assert(StyleRank.letter(StyleRank.rankOf(s.points)) == "B" and s.points == 250, "S -> B at B's floor")
-	s.points = 120 -- C
+	assert(StyleRank.letter(StyleRank.rankOf(s.points)) == "B" and s.points == th[3], "S -> B at B's floor")
+	s.points = th[2] + 10 -- C
 	StyleRank.hurt(s, 0)
 	assert(s.points == 0, "below B, a hit drops to D")
 
 	local a = StyleRank.initial(0)
 	StyleRank.tick(a, 10) -- 10 s at D
-	a.points = 700
+	a.points = th[5]
 	a.lastGainAt = 10
 	StyleRank.tick(a, 11) -- 1 s at S, inside the decay delay
 	assert(math.abs(StyleRank.average(a) - (10 * 1 + 1 * 5) / 11) < 1e-9, "average is weighted by time")

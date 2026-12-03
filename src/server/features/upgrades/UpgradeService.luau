@@ -72,6 +72,16 @@ local function syncAttributes(player: Player, build: UpgradePool.PlayerBuild)
 	player:SetAttribute(Attr.Player.HasDoubleDash, build.hasDoubleDash)
 	player:SetAttribute(Attr.Player.HasDashBoost, build.hasDashBoost)
 	player:SetAttribute(Attr.Player.HasSwiftDash, build.hasSwiftDash)
+	player:SetAttribute(Attr.Player.HasOvercharge, build.hasOvercharge)
+	player:SetAttribute(Attr.Player.InfusionAttack, build.infusions.attack or "")
+	player:SetAttribute(Attr.Player.InfusionDash, build.infusions.dash or "")
+	player:SetAttribute(Attr.Player.InfusionParry, build.infusions.parry or "")
+	local duoIds = {}
+	for id in pairs(build.duos) do
+		table.insert(duoIds, id)
+	end
+	table.sort(duoIds)
+	player:SetAttribute(Attr.Player.InfusionDuos, table.concat(duoIds, ","))
 end
 
 local function pushOffer(player: Player, build: UpgradePool.PlayerBuild)

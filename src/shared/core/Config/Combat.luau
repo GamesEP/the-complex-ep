@@ -122,6 +122,14 @@ Config.DASH_DISTANCE = 18
 Config.DASH_DURATION = 0.20
 Config.DASH_COOLDOWN = 0.42
 Config.DASH_IFRAMES = 0.26
+-- Esquiva perfecta (plans/gdd/systems.md "Combate", roadmap CD-05): a hit the Dash's i-frames
+-- swallow within this long of the Dash starting is perfect. Measured on the server from when the
+-- Dash arrived, which is already late by the network delay, so latency makes it more generous,
+-- never stricter. The dodged attacker and enemies near it run slowed; the player gets the Dash back.
+Config.PERFECT_DODGE_WINDOW = 0.15
+Config.PERFECT_DODGE_RADIUS = 8
+Config.PERFECT_DODGE_SLOW = 0.3
+Config.PERFECT_DODGE_SLOW_SECONDS = 1.5
 -- No upgrade stack (cooldown multiplier × Swift Dash) brings the dash cooldown under this.
 Config.DASH_MIN_COOLDOWN = 0.28
 

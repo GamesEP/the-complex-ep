@@ -112,6 +112,7 @@ CombatService.start({
 	onLethalDamage = ReviveService.onLethalDamage,
 	onStyle = StyleService.award,
 	onStyleHurt = StyleService.onHurt,
+	consumeOvercharge = StyleService.consumeOvercharge,
 })
 CombatService.startCombatTick()
 ReviveService.start({
@@ -252,6 +253,7 @@ Dispatcher.connect("KickMember", PartyService.kickMember)
 Dispatcher.connect("PickUpgrade", UpgradeService.onPickUpgrade)
 Dispatcher.connect("ReplaceAbility", UpgradeService.onReplaceAbility)
 Dispatcher.connect("UseAbility", CombatService.useAbility)
+Dispatcher.connect("Overcharge", CombatService.overcharge)
 Dispatcher.connect("Diagnostic", LogSink.onClientReport)
 Dispatcher.connect("AdminCommand", DebugService.onCommand)
 

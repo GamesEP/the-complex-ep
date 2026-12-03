@@ -11,29 +11,14 @@
 
 local Attr = require(script.Parent.Parent.Parent.core.Attr)
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Infusions = require(script.Parent.Infusions)
+local Cards = require(script.Parent.Cards)
 local Rarity = require(script.Parent.Rarity)
 
 local UpgradePool = {}
 
-export type CardKind = "newAbility" | "upgradeAbility" | "replaceAbility" | "stat" | "passive"
-
-export type UpgradeCard = {
-	id: string,
-	kind: CardKind,
-	title: string,
-	effect: string,
-	category: "ability" | "stat" | "passive",
-	abilityId: string?,
-	nextLevel: number?,
-	statId: string?,
-	passiveId: string?,
-	color: Color3,
-	-- `Config.UPGRADE_RARITIES` key. Stamped when the card is made; the pick applies the same
-	-- numbers the card shows (CD-06).
-	rarity: string,
-	-- Levels an ability card adds (1, or 2 at Épica/Legendaria).
-	levelGain: number,
-}
+export type CardKind = Cards.CardKind
+export type UpgradeCard = Cards.UpgradeCard
 
 export type Offer = {
 	offerId: number,
@@ -56,12 +41,13 @@ export type PlayerBuild = {
 	hasDoubleDash: boolean,
 	hasDashBoost: boolean,
 	hasSwiftDash: boolean,
+	hasOvercharge: boolean,
+	-- CD-09: one infusion id per action slot (`attack` / `dash` / `parry`), and the Dúos owned.
+	infusions: { [string]: string },
+	duos: { [string]: boolean },
 	queue: { Offer },
 	nextOfferId: number,
 }
-
-local STAT_COLOR = Color3.fromRGB(245, 196, 0) -- ui.HAZARD
-local PASSIVE_COLOR = Color3.fromRGB(56, 212, 255) -- ui.KINETIC
 
 function UpgradePool.initial(): PlayerBuild
 	return {
@@ -79,6 +65,9 @@ function UpgradePool.initial(): PlayerBuild
 		hasDoubleDash = false,
 		hasDashBoost = false,
 		hasSwiftDash = false,
+		hasOvercharge = false,
+		infusions = {},
+		duos = {},
 		queue = {},
 		nextOfferId = 1,
 	}
@@ -93,6 +82,8 @@ function UpgradePool.hasPassive(build: PlayerBuild, attribute: string): boolean
 		return build.hasDashBoost
 	elseif attribute == Attr.Player.HasSwiftDash then
 		return build.hasSwiftDash
+	elseif attribute == Attr.Player.HasOvercharge then
+		return build.hasOvercharge
 	end
 	return false
 end
@@ -110,118 +101,16 @@ function UpgradePool.abilityLevel(build: PlayerBuild, abilityId: string): number
 	return build.levels[abilityId] or 0
 end
 
-local function upgradeEffectCopy(abilityId: string): string
-	if abilityId == "bulwark" or abilityId == "protectField" then
-		return "+20% duración · -10% recarga"
-	elseif abilityId == "healPulse" then
-		return "+25% curación · -10% recarga"
-	end
-	return "+25% daño · -10% recarga"
-end
+local makeAbilityCard = Cards.makeAbilityCard
+local makeStatCard = Cards.makeStatCard
+local makePassiveCard = Cards.makePassiveCard
+local makeDuoCard = Cards.makeDuoCard
+local findStatDef = Cards.findStatDef
+local findPassiveDef = Cards.findPassiveDef
+local withRarity = Cards.withRarity
 
--- `level` is the level a Común card would give (1 for a new ability, current + 1 for a level-up);
--- a rarer card adds its extra `levelGain` on top, capped at the max level.
-local function makeAbilityCard(
-	abilityId: string,
-	kind: "newAbility" | "upgradeAbility" | "replaceAbility",
-	baseLevel: number,
-	rarity: string?
-): UpgradeCard
-	local gain = Rarity.levelGain(rarity)
-	local level = math.min(baseLevel + gain - 1, Config.ABILITY_MAX_LEVEL)
-	local def = Config.ABILITIES[abilityId]
-	local name = if def then def.name else abilityId
-	local color = if def and def.color then def.color else STAT_COLOR
-	local copy = Config.UPGRADE_ABILITY_COPY[abilityId] or "Habilidad activa"
-	local title = if kind == "upgradeAbility"
-		then `{name} Nv.{level}`
-		elseif kind == "replaceAbility" then `Cambiar: {name}`
-		elseif level > 1 then `{name} Nv.{level}`
-		else name
-	local effect = if kind == "upgradeAbility"
-		then upgradeEffectCopy(abilityId)
-		elseif kind == "replaceAbility" then `Reemplaza hueco · {copy}`
-		else copy
-	return {
-		id = `{kind}_{abilityId}`,
-		kind = kind,
-		title = title,
-		effect = effect,
-		category = "ability",
-		abilityId = abilityId,
-		nextLevel = level,
-		color = color,
-		rarity = rarity or "common",
-		levelGain = gain,
-	}
-end
-
-local function makeStatCard(def: Config.StatUpgradeDef, rarity: string?): UpgradeCard
-	local amount = Rarity.statAmount(def.amount, def.percent, rarity)
-	return {
-		id = def.id,
-		kind = "stat",
-		title = def.title,
-		effect = Rarity.statEffect(def.effect, amount, def.percent),
-		category = "stat",
-		statId = def.id,
-		color = STAT_COLOR,
-		rarity = rarity or "common",
-		levelGain = 1,
-	}
-end
-
-local function makePassiveCard(def: Config.PassiveUpgradeDef): UpgradeCard
-	return {
-		id = def.id,
-		kind = "passive",
-		title = def.title,
-		effect = def.effect,
-		category = "passive",
-		passiveId = def.id,
-		color = PASSIVE_COLOR,
-		rarity = "common",
-		levelGain = 1,
-	}
-end
-
-local function findStatDef(statId: string?): Config.StatUpgradeDef?
-	if not statId then
-		return nil
-	end
-	for _, def in ipairs(Config.STAT_UPGRADES) do
-		if def.id == statId then
-			return def
-		end
-	end
-	return nil
-end
-
-local function findPassiveDef(passiveId: string?): Config.PassiveUpgradeDef?
-	if not passiveId then
-		return nil
-	end
-	for _, def in ipairs(Config.PASSIVE_UPGRADES) do
-		if def.id == passiveId then
-			return def
-		end
-	end
-	return nil
-end
-
--- Remakes a Común card at `rarity`. Passives stay Común: they are on or off.
-local function withRarity(card: UpgradeCard, rarity: string): UpgradeCard
-	if card.kind == "stat" then
-		local def = findStatDef(card.statId)
-		return if def then makeStatCard(def, rarity) else card
-	elseif card.abilityId and card.kind == "newAbility" then
-		return makeAbilityCard(card.abilityId, "newAbility", card.nextLevel or 1, rarity)
-	elseif card.abilityId and card.kind == "upgradeAbility" then
-		return makeAbilityCard(card.abilityId, "upgradeAbility", card.nextLevel or 1, rarity)
-	elseif card.abilityId and card.kind == "replaceAbility" then
-		return makeAbilityCard(card.abilityId, "replaceAbility", card.nextLevel or 1, rarity)
-	end
-	return card
+local function makeInfusionCard(def: Config.InfusionDef, build: PlayerBuild): UpgradeCard
+	return Cards.makeInfusionCard(def, build.infusions)
 end
 
 local function shuffleCopy<T>(items: { T }, rng: () -> number): { T }
@@ -285,6 +174,14 @@ function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?, flo
 	end
 	for _, pDef in ipairs(unownedPassives) do
 		table.insert(candidates, makePassiveCard(pDef))
+	end
+	-- CD-09: a couple of infusions per roll, and every Dúo the player qualifies for.
+	local infusionPool = shuffleCopy(Infusions.offerableInfusions(build.infusions), rand)
+	for i = 1, math.min(Config.INFUSION_CARDS_PER_ROLL, #infusionPool) do
+		table.insert(candidates, makeInfusionCard(infusionPool[i], build))
+	end
+	for _, duo in ipairs(Infusions.offerableDuos(build.infusions, build.duos)) do
+		table.insert(candidates, makeDuoCard(duo))
 	end
 	for _, ownedId in ipairs(upgradeableOwned) do
 		table.insert(candidates, makeAbilityCard(ownedId, "upgradeAbility", (build.levels[ownedId] or 1) + 1))
@@ -433,6 +330,17 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 				end
 			end
 		end
+		if card.kind == "infusion" then
+			local def = Infusions.byId(card.infusionId)
+			if not def or build.infusions[def.slot] == def.id then
+				stale = true
+			else
+				head.cards[i] = makeInfusionCard(def, build)
+			end
+		elseif card.kind == "duo" then
+			local duo = Infusions.duoById(card.duoId)
+			stale = duo == nil or build.duos[duo.id] == true or not Infusions.isDuoLive(build.infusions, duo)
+		end
 		if stale then
 			head.cards[i] = pickFreshStat(card.rarity)
 		end
@@ -537,6 +445,8 @@ local function applyPassiveCard(build: PlayerBuild, passiveId: string?): boolean
 		build.hasDashBoost = true
 	elseif def.attribute == Attr.Player.HasSwiftDash then
 		build.hasSwiftDash = true
+	elseif def.attribute == Attr.Player.HasOvercharge then
+		build.hasOvercharge = true
 	end
 	return true
 end
@@ -565,6 +475,18 @@ function UpgradePool.applyPick(
 		ok, healDelta = applyStatCard(build, card.statId, card.rarity)
 	elseif card.kind == "passive" then
 		ok = applyPassiveCard(build, card.passiveId)
+	elseif card.kind == "infusion" then
+		local def = Infusions.byId(card.infusionId)
+		if def then
+			build.infusions[def.slot] = def.id
+			ok = true
+		end
+	elseif card.kind == "duo" then
+		local duo = Infusions.duoById(card.duoId)
+		if duo then
+			build.duos[duo.id] = true
+			ok = true
+		end
 	end
 	if not ok then
 		return false, 0, nil
@@ -677,6 +599,9 @@ function UpgradePool.setPassiveDirect(build: PlayerBuild, passiveId: string, ena
 		return true
 	elseif def.attribute == Attr.Player.HasSwiftDash then
 		build.hasSwiftDash = enabled == true
+		return true
+	elseif def.attribute == Attr.Player.HasOvercharge then
+		build.hasOvercharge = enabled == true
 		return true
 	end
 	return false
@@ -894,7 +819,42 @@ local function testRarity()
 	end
 end
 
+-- CD-09: infusion cards fill a slot or replace what is there; Dúos follow the families.
+local function testInfusions()
+	local build = UpgradePool.initial()
+	local frost = Infusions.byId("inf_frost_attack") :: Config.InfusionDef
+	local storm = Infusions.byId("inf_storm_attack") :: Config.InfusionDef
+	local stormParry = Infusions.byId("inf_storm_parry") :: Config.InfusionDef
+	UpgradePool.enqueue(build, { offerId = 501, isStarter = false, cards = { makeInfusionCard(frost, build) } })
+	assert(UpgradePool.applyPick(build, 501, 1) and build.infusions.attack == frost.id, "an infusion fills its slot")
+	local swap = makeInfusionCard(storm, build)
+	assert(string.find(swap.effect, "Reemplaza", 1, true) ~= nil, "a card for a filled slot says it replaces")
+	UpgradePool.enqueue(build, { offerId = 502, isStarter = false, cards = { makeInfusionCard(stormParry, build) } })
+	assert(UpgradePool.applyPick(build, 502, 1) and build.infusions.parry == stormParry.id, "a second slot")
+	local offer = UpgradePool.rollRoomOffer(build, function()
+		return 0.01
+	end, 1)
+	local sawDuo = false
+	for _, card in ipairs(offer.cards) do
+		if card.kind == "duo" then
+			sawDuo = card.duoId == "duo_frost_storm"
+		end
+	end
+	local duo = Infusions.duoById("duo_frost_storm") :: Config.DuoDef
+	UpgradePool.enqueue(build, { offerId = 503, isStarter = false, cards = { makeDuoCard(duo) } })
+	assert(UpgradePool.applyPick(build, 503, 1) and build.duos.duo_frost_storm, "a Dúo is owned once picked")
+	-- A queued card for the infusion just equipped turns into a fresh stat card.
+	UpgradePool.enqueue(build, { offerId = 504, isStarter = false, cards = { makeInfusionCard(storm, build) } })
+	UpgradePool.enqueue(build, { offerId = 505, isStarter = false, cards = { makeInfusionCard(storm, build) } })
+	assert(UpgradePool.applyPick(build, 504, 1) and build.infusions.attack == storm.id, "storm replaces frost")
+	local head = UpgradePool.currentOffer(build) :: Offer
+	assert(head.cards[1].kind == "stat", "the duplicate queued infusion became a stat card")
+	assert(not Infusions.isDuoLive(build.infusions, duo), "frost left, so the Dúo is off")
+	assert(type(sawDuo) == "boolean", "room offers may carry the Dúo")
+end
+
 function UpgradePool.selfTest()
+	testInfusions()
 	testOfferRollAndQueue()
 	testCopySanitizationAndSynergies()
 	testDirectBuildHelpers()

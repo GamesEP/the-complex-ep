@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Overcharge = require(Shared.features.style.Overcharge)
 local StyleRank = require(Shared.features.style.StyleRank)
 
 local StyleService = {}
@@ -74,8 +75,35 @@ function StyleService.award(player: Player, event: string, key: string?)
 		return
 	end
 	local state = stateOf(player)
-	StyleRank.award(state, event, now(), key)
+	local t = now()
+	local gained = StyleRank.award(state, event, t, key)
+	-- Sobrecarga (CD-08): the passive's meter fills from the same points, faster at higher letters,
+	-- and not while a burst is already running.
+	if
+		gained > 0
+		and player:GetAttribute(Attr.Player.HasOvercharge) == true
+		and not Overcharge.isActive(player:GetAttribute(Attr.Player.OverchargeUntil), t)
+	then
+		local meter = player:GetAttribute(Attr.Player.OverchargeMeter)
+		local current = if type(meter) == "number" then meter else 0
+		local nextMeter = math.min(current + Overcharge.gain(gained, StyleRank.rankOf(state.points)), 1)
+		player:SetAttribute(Attr.Player.OverchargeMeter, math.round(nextMeter * 100) / 100)
+	end
 	publish(player, state)
+end
+
+-- Spends a full Sobrecarga meter. True when the player owns the passive and the meter was full;
+-- CombatService starts the burst only then.
+function StyleService.consumeOvercharge(player: Player): boolean
+	if player:GetAttribute(Attr.Player.HasOvercharge) ~= true then
+		return false
+	end
+	local meter = player:GetAttribute(Attr.Player.OverchargeMeter)
+	if type(meter) ~= "number" or meter < 1 then
+		return false
+	end
+	player:SetAttribute(Attr.Player.OverchargeMeter, 0)
+	return true
 end
 
 -- The player took damage that landed (not blocked, parried or dodged).
@@ -104,6 +132,9 @@ function StyleService.resetAll()
 		local state = StyleRank.initial(t)
 		states[player] = state
 		player:SetAttribute(Attr.Player.StyleRank, 1)
+		player:SetAttribute(Attr.Player.OverchargeMeter, 0)
+		player:SetAttribute(Attr.Player.OverchargeUntil, 0)
+		player:SetAttribute(Attr.Player.OverchargeBonus, 0)
 		publish(player, state)
 	end
 end

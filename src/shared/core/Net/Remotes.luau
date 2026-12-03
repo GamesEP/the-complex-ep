@@ -44,6 +44,7 @@ return {
 	ReturnToHub = remote("ReturnToHub"),
 	SurrenderWipe = remote("SurrenderWipe"),
 	UseAbility = remote("UseAbility"),
+	Overcharge = remote("Overcharge"),
 
 	-- Hub & Co-op Party lifecycle (docs/hub-and-party.md, plans/roadmap.md HS-25).
 	CreateParty = remote("CreateParty"),

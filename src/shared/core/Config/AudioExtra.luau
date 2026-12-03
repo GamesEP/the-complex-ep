@@ -147,6 +147,24 @@ return {
 		pitchSpread = 0.04,
 		maxDistance = 90,
 	},
+	-- CD-03: one glint for every parryable attack's parry moment.
+	enemyParryCue = {
+		file = "parry-cue.ogg",
+		fallbackId = 109675024264804,
+		volume = 0.75,
+		pitch = 1.0,
+		pitchSpread = 0.02,
+		maxDistance = 70,
+	},
+	-- Esquiva perfecta (CD-05): the time-bend whoosh.
+	perfectDodge = {
+		file = "perfect-dodge.ogg",
+		fallbackId = 100288208393628,
+		volume = 0.8,
+		pitch = 1.0,
+		pitchSpread = 0.03,
+		maxDistance = 90,
+	},
 	-- Golpe de Gracia (CD-07): the finishing blow and its healing chime.
 	coupDeGrace = {
 		file = "coup-de-grace.ogg",

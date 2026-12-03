@@ -18,7 +18,7 @@ export type PassiveUpgradeDef = {
 	id: string,
 	title: string,
 	effect: string,
-	attribute: "HasDoubleJump" | "HasDoubleDash" | "HasDashBoost" | "HasSwiftDash",
+	attribute: "HasDoubleJump" | "HasDoubleDash" | "HasDashBoost" | "HasSwiftDash" | "HasOvercharge",
 }
 
 Config.UPGRADE_CHOICES = 3
@@ -182,6 +182,13 @@ Config.PASSIVE_UPGRADES = {
 		title = "Reflejos Ágiles",
 		effect = "-25% recarga Dash",
 		attribute = "HasSwiftDash",
+	},
+	-- CD-08: a passive, so it never competes with the 3 ability slots (plans/gdd/systems.md).
+	{
+		id = "passive_overcharge",
+		title = "Sobrecarga",
+		effect = "Medidor de estilo · R / L3",
+		attribute = "HasOvercharge",
 	},
 } :: { PassiveUpgradeDef }
 

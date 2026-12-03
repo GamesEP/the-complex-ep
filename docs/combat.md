@@ -306,6 +306,61 @@ spawn into the next room or a retried run. A full-squad wipe is the run's, not t
 The HUD reads the room from attributes on `workspace.World`: `Wave`, `WaveCount`, `EnemiesLeft`,
 `RoomState` (`waiting` | `fighting` | `cleared`).
 
+### Telegraph palette (`CD-03`)
+
+`Config/Telegraphs` holds the reserved pair: `TELEGRAPH_PARRY_COLOR` (gold) and
+`TELEGRAPH_DODGE_COLOR` (red); both attack catalogues require it directly. An attack a parry
+answers carries `parryable = true` and telegraphs its **parry moment** in parry gold — the
+finisher windup when it has a `finisherAction` (Paso Fantasma, the Inquisidor's flurry), otherwise
+the windup. `Actions.onPhaseChanged` plays `enemyParryCue` at that moment. Everything else may keep
+an elemental colour, but `EnemySpecs.selfTest` fails on any gold-ish (`R > 190, G > 140, B < 130`)
+telegraph on an attack that is not `parryable`, so the colour cannot drift back to meaning "attack
+coming". A new parryable attack needs the flag *and* the gold, or the test says which is missing.
+
+Each enemy publishes `TargetUserId` (only when its assigned target changes); the targeted player's
+`EnemyOverlays.updateTargetMark` draws a red ▼ billboard. A billboard rather than a `Highlight`:
+up to 25 enemies can target one player and Roblox draws 31 Highlights in total.
+
+### Perfect dodge (`CD-05`)
+
+`CombatService.dash` stamps `ctx.dashStartedAt` through `CombatDodge.onDash`; when
+`CombatDefense.hurt` returns `"invulnerable"` for a dodge-able hit, `CombatDodge.onDodged` asks
+`Defense.isPerfectDodge(dashStartedAt, now, alreadyAwarded)`. The window is measured from the
+Dash's *arrival* at the server, which is already late by the network delay, so lag widens it and
+never narrows it. A perfect dodge slows the movement of enemies within `PERFECT_DODGE_RADIUS` of
+the attack's `origin` (or the player) through `EnemyService.slow`, refunds the Dash
+(`dashStates` and the `DashCharges` / `DashReadyAt` attributes; `CombatVfx "perfectDodge"` makes
+the dodging client refund its own predicted charges), and awards `perfectDodge` style. The slow is
+movement only: Brain timers run on real time.
+
+### Sobrecarga (`CD-08`)
+
+The meter is style's: `StyleService.award` adds `Overcharge.gain(points, letter)` to
+`OverchargeMeter` while the player has `HasOvercharge` and no burst is live. The `Overcharge`
+remote (`CombatService.overcharge` → `CombatOvercharge.activate`) spends a full meter through the
+injected `consumeOvercharge` and sets `OverchargeUntil`. The burst is read where each effect already
+lives: `CombatHits.hitEnemy` (damage, plus `OverchargeBonus` for the Sincronizada), 
+`CombatCommon.refreshWalkSpeed` (speed), `CombatDefense.stun` (immune) and `CombatOvercharge.step`
+(regen, per combat tick). The end clears `OverchargeUntil` to 0 rather than leaving it in the
+past, so the HUD re-renders when the burst ends. Client: `R` / `ButtonL3` in `InputBindings`, and a
+`SOB` touch actuator in `HazardArc` only while the meter is full.
+
+### Infusions (`CD-09`)
+
+`UpgradeService` replicates the loadout (`InfusionAttack` / `InfusionDash` / `InfusionParry`) and
+the owned Dúos (`InfusionDuos`, csv). `CombatInfusions` reads them per event:
+
+- `CombatHits.evaluateActiveHitbox` calls `ctx.onComboHit` per enemy a **combo** hitbox
+  (`move = "comboN"`) hits, and `ctx.onComboConnect` once on its first connect. They are context
+  callbacks because `CombatInfusions` requires `CombatHits` for `hitEnemy`.
+- `CombatService.dash` calls `onDash`; the parry branch of `CombatDefense.hurt` calls `onParry`.
+
+Storm zaps go through `hitEnemy` (so kills, drops and style see them), which never calls back into
+infusions. Poison is `EnemyService.poison`, ticked by `EnemyService/Conditions.stepPoison` every
+`INFUSION_POISON_TICK` as `damage(..., { noStagger = true })`: damage over time takes health but
+never staggers and never wears elite armour. A Dúo applies only while
+`Infusions.hasLiveDuo` says both its families are still equipped.
+
 ### Golpe de Gracia
 
 Design: `plans/gdd/systems.md` "Combate" (`CD-07`). `EnemyService/Finisher.step` applies
@@ -320,8 +375,9 @@ answer the question by itself.
 finishable enemy in the heavy arc takes its remaining health plus one through `hitEnemy` (so the
 kill, drop, kill count and style all see a normal kill), the player gets `COUP_INVULN_SECONDS` of
 `InvulnerableUntil`, and they and their nearest standing ally heal `COUP_HEAL`. The cleave still
-runs for everything else in the arc. There is no dedicated finisher animation yet: the heavy
-cleave plays.
+runs for everything else in the arc. The finisher has its own look rather than a body animation:
+`CombatVfx "coupDeGrace"` (a white-gold burst and wide ring, for everyone) and `"coupConfirm"` (a
+heavier shake and a short hitstop, for the finisher's client).
 
 ### Elites
 
@@ -700,6 +756,8 @@ in `Config`, because no gameplay rule depends on them.
 | `Grab` | Catching, holding and releasing a player. |
 | `Boss` | The boss bar on `workspace.World` and `tryTriggerPhaseShift`. |
 | `Elite` | An elite's armour state, bar and aura, applying `shared/features/enemies/Elites` on hit, stun and step. |
+| `Finisher` | Golpe de Gracia eligibility, published as `Finishable`. |
+| `Conditions` | Timed movement slows and poison, with the poison tick. |
 | `Debug` | The admin hooks `DebugService` calls. |
 | `Common` | Moving an enemy, keeping it in the room, phase replication, the telegraph highlight, clearing the fields an interrupt leaves behind. A leaf: it requires no other part. |
 

@@ -53,8 +53,13 @@ Toda la interfaz sigue un mismo sistema visual híbrido (**Hazard Arc**, especif
   - Sobre cada élite, una **barra de blindaje** encima de la de vida y un aura del color de su
     afijo (`CD-02`). Los enemigos que se pueden rematar con Golpe de Gracia **brillan** con un
     contorno blanco dorado que late (`CD-07`).
-  - Si el jugador tiene la tarjeta de Sobrecarga, su **medidor** junto a la placa de vida, y el
-    botón táctil de Sobrecarga, que solo aparece cuando el medidor está lleno.
+  - Si el jugador tiene la pasiva de Sobrecarga, su **medidor azul** bajo la letra de estilo
+    (`SOBRECARGA · R` cuando está lleno, `SOBRECARGA ACTIVA` mientras dura), y en táctil un botón
+    `SOB` sobre el arco de acciones que solo aparece con el medidor lleno (`CD-08`).
+  - La letra de estilo **se hincha y vuelve** cuando sube (`CD-04`).
+  - Sobre cada enemigo que te tiene como objetivo, una **marca roja ▼** que solo ves tú (`CD-03`).
+  - El Golpe de Gracia tiene su propio estallido blanco dorado y una sacudida de cámara más fuerte
+    que la del parry (`CD-07`); la esquiva perfecta, un anillo azul (`CD-05`).
 
 **El jugador puede:**
 - Leer su vida, sus recargas y el avance de la sala de un vistazo sin quitar la vista del centro.
@@ -89,7 +94,8 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
   actual.
 - El **marco de cada tarjeta lleva el color de su rareza** (azul Rara, violeta Épica, dorado
   Legendaria; la Común conserva el marco normal) y la etiqueta lleva la rareza delante
-  (`ÉPICA · HABILIDAD`; `CD-06`).
+  (`ÉPICA · HABILIDAD`; `CD-06`). Las infusiones llevan el color de su familia y la etiqueta
+  `INFUSIÓN` o `DÚO`; si la ranura ya tiene una, el texto dice qué reemplaza (`CD-09`).
 - Si el jugador elige reemplazar una habilidad activa con los 3 huecos llenos, el banner pasa
   momentáneamente a mostrar los 3 huecos actuales para elegir cuál sustituir (con los mismos
   atajos `Q` / `E` / `F`, clic o toque).

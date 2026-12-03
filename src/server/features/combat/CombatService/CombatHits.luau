@@ -13,6 +13,7 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Abilities = require(Shared.features.combat.Abilities)
 local Melee = require(Shared.features.combat.Melee)
+local Overcharge = require(Shared.features.style.Overcharge)
 
 local CombatCommon = require(script.Parent.CombatCommon)
 local CombatDebug = require(script.Parent.CombatDebug)
@@ -92,6 +93,11 @@ local function hitEnemy(player: Player, enemy: Enemy, damage: number, from: Vect
 		* CombatModifiers.upgradeDamageMult(player)
 		* critMult
 		* CombatModifiers.debugDamageMult(player)
+		* Overcharge.damageMult(
+			player:GetAttribute(Attr.Player.OverchargeUntil),
+			player:GetAttribute(Attr.Player.OverchargeBonus),
+			now()
+		)
 	ctx.currentAttacker = player
 	ctx.enemies.damage(enemy, finalDamage, { tier = tier or "light", sourcePos = from })
 	ctx.currentAttacker = nil
@@ -147,6 +153,9 @@ local function evaluateActiveHitbox(hb: ActiveHitbox, t: number, enemyList: { En
 	local frameHitAt: Vector3? = nil
 	local frameAnyKilled = false
 	local frameAllArmored = true
+	local frameFirst: Enemy? = nil
+	-- Infusions (CD-09) ride on the basic combo only, never on abilities or the heavy.
+	local comboStep = if hb.move then tonumber(string.match(hb.move, "^combo(%d)$")) else nil
 	for _, enemy in ipairs(enemyList) do
 		if
 			not enemy.dead
@@ -156,6 +165,11 @@ local function evaluateActiveHitbox(hb: ActiveHitbox, t: number, enemyList: { En
 			hb.hitSet[enemy] = true
 			frameHitAt = frameHitAt or enemy.body.Position
 			local killed, armored = hitEnemy(player, enemy, hb.damage, origin, hb.tier)
+			frameFirst = frameFirst or enemy
+			local onComboHit = ctx.onComboHit
+			if comboStep and onComboHit then
+				onComboHit(player, enemy)
+			end
 			frameAnyKilled = frameAnyKilled or killed
 			frameAllArmored = frameAllArmored and armored
 			if hb.pushDistance and hb.pushDistance > 0 then
@@ -177,6 +191,10 @@ local function evaluateActiveHitbox(hb: ActiveHitbox, t: number, enemyList: { En
 			hb.notifiedHit = true
 			Remotes.CombatSfx:FireAllClients("playerHit", frameHitAt)
 			awardAction(player, hb.styleEvent, hb.move)
+			local onComboConnect = ctx.onComboConnect
+			if comboStep and onComboConnect and frameFirst then
+				onComboConnect(player, comboStep, frameFirst)
+			end
 		end
 		notifyHitConfirm(player, hb.tier, frameHitAt, frameAnyKilled, frameAllArmored)
 	end

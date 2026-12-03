@@ -31,7 +31,7 @@ requires the style feature by path.
 - **`parry`** from `CombatDefense.hurt`'s parry branch; **`coupDeGrace`** from `CombatCoup`.
 - **A landed hit** (`resolvedOutcome == "hit"` with damage) calls `onStyleHurt`. Blocked,
   parried, dodged and barrier-absorbed hits do not: they were the right answer.
-- `perfectDodge` has points in `Config.STYLE_POINTS` and nothing awards it until `CD-05`.
+- **`perfectDodge`** from `CombatDodge.onDodged` (`CD-05`).
 
 ## Live, reset and decay
 
@@ -54,6 +54,19 @@ On the player, written only when they change:
 
 A climb plays `styleRankUp` (or `styleRankTop` at SSS) for that player only, through
 `CombatSfx:FireClient`: four players' rank-ups in one cue would be noise.
+
+## Balance
+
+Retuned after the first playtest (letters climbed too slowly and fell too fast): thresholds
+`0 / 50 / 130 / 240 / 380 / 560 / 780`, repeats remembered for 3 actions at 50%, and idle decay
+12 points/s after 4 s (was 40/s after 2 s). `StyleRank.selfTest` asserts the intent rather than the
+numbers: a clean combo plus a heavy reaches C.
+
+## Sobrecarga meter
+
+The same award that moves the letter fills `OverchargeMeter` for a player with the passive
+(`Overcharge.gain`, faster at higher letters, not during a burst). `consumeOvercharge` is what
+`CombatService` calls to spend it; the burst itself is combat's (see `docs/combat.md`).
 
 ## The drop bonus
 

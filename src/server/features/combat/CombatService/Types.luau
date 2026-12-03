@@ -39,6 +39,11 @@ export type Enemies = {
 	isArmored: (Enemy) -> boolean,
 	-- Can take a Golpe de Gracia right now (CD-07).
 	isFinishable: (Enemy) -> boolean,
+	-- Runs an enemy's movement at `factor` of real time until `untilAt` (perfect dodge, CD-05).
+	slow: (Enemy, number, number) -> (),
+	-- CD-09: damage over time, and whether an enemy is running slowed right now.
+	poison: (Enemy, number, number) -> (),
+	isSlowed: (Enemy) -> boolean,
 }
 
 -- Active Santuario healing zones and Vórtice boomerang daggers.
@@ -109,11 +114,20 @@ export type Context = {
 	-- Style Rank (CD-04): an earned event, and a hit that landed on the player.
 	onStyle: ((Player, string, string?) -> ())?,
 	onStyleHurt: ((Player) -> ())?,
+	-- Sobrecarga (CD-08): spends a full meter, owned by the style feature.
+	consumeOvercharge: ((Player) -> boolean)?,
+	-- Infusions (CD-09): a combo swing hit an enemy, and a combo swing first connected. Set by
+	-- `CombatInfusions` at load, read by `CombatHits` (which cannot require it: it requires CombatHits).
+	onComboHit: ((Player, Enemy) -> ())?,
+	onComboConnect: ((Player, number, Enemy) -> ())?,
 	-- The player whose hit is being applied right now, so a kill it causes can be credited
 	-- (`EnemyService` reports kills synchronously from inside `damage`).
 	currentAttacker: Player?,
 	-- The last player to hit each enemy and when, for team combos.
 	lastHitBy: { [Enemy]: { player: Player, at: number } },
+	-- Perfect dodge (CD-05): when each player's current Dash started, and whether it already counted.
+	dashStartedAt: { [Player]: number },
+	perfectDodged: { [Player]: boolean },
 
 	-- Per player, server-only. Forgotten in `forget`, from PlayerRemoving. The heavy-charge clock
 	-- is the server's own `os.clock()`, which a client cannot move.

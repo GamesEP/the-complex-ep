@@ -187,6 +187,12 @@ function Actions.onPhaseChanged(ctx: StepContext)
 		if sfx then
 			Remotes.CombatSfx:FireAllClients(sfx, position)
 		end
+		-- CD-03: every parryable attack rings the same glint at its parry moment, so the ear learns
+		-- "parry now" once for the whole bestiary.
+		local parryMoment = if activeAtk.finisherAction then "finisherWindup" else "windup"
+		if activeAtk.parryable and stage == parryMoment then
+			Remotes.CombatSfx:FireAllClients("enemyParryCue", position)
+		end
 		if activeAtk.warnHud == "grab" and stage == "windup" and board.warnGrab then
 			board.warnGrab(target.player, state.endsAt + activeAtk.activeDuration)
 		elseif activeAtk.warnHud == "parry" and stage == "finisherWindup" and board.warnParry then

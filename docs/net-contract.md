@@ -66,7 +66,7 @@ are about *what this player may do there*.
 
 | Remotes | Phase | Why |
 |---|---|---|
-| `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility` | `fighting`, `standing` | |
+| `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility`, `Overcharge` | `fighting`, `standing` | `Overcharge` (rate 2): whether the player owns the passive and the meter is full is the handler's |
 | `Block`, `HeavyCharge`, `HeavyAttack` | `standing` | Each carries a release; see below |
 | `RetryRun`, `ReturnToHub` | `run` | |
 | `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | `hub` | |

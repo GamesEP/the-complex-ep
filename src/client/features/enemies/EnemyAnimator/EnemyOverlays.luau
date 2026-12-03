@@ -100,6 +100,14 @@ local FINISH_GLOW_FILL_TRANSPARENCY = 0.7
 local FINISH_GLOW_PULSE_FREQ = 6
 local FINISH_GLOW_PULSE = 0.25
 
+-- "This one is after you" mark (CD-03): a small red chevron under the health bar, only on the
+-- enemies the server says are targeting the local player. A billboard, not a Highlight: up to 25
+-- enemies can target one player and Roblox draws only 31 Highlights in total.
+local TARGET_MARK_COLOR = Color3.fromRGB(255, 64, 52)
+local TARGET_MARK_SIZE = 22
+local TARGET_MARK_HEIGHT = 0.9 -- above the top of the body
+local localUserId = game:GetService("Players").LocalPlayer.UserId
+
 -- Stun halo.
 local STUN_STAR_COUNT = 3
 local STUN_STAR_COLOR_BRIGHT = Color3.fromRGB(255, 240, 120)
@@ -355,6 +363,39 @@ local function updateFinishGlow(rig: Rig, model: Model, clock: number)
 	active.OutlineTransparency = FINISH_GLOW_PULSE * pulse
 end
 
+local function updateTargetMark(rig: Rig, model: Model)
+	local targeted = model:GetAttribute(Attr.Enemy.TargetUserId) == localUserId
+	local mark = rig.targetMark
+	if not targeted then
+		if mark then
+			mark.Enabled = false
+		end
+		return
+	end
+	if mark then
+		mark.Enabled = true
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "TargetMark"
+	gui.Size = UDim2.fromOffset(TARGET_MARK_SIZE, TARGET_MARK_SIZE)
+	gui.StudsOffset = Vector3.new(0, rig.body.Size.Y / 2 + TARGET_MARK_HEIGHT, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.Adornee = rig.body
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = TARGET_MARK_COLOR
+	label.TextStrokeTransparency = 0.4
+	label.Text = "▼"
+	label.Parent = gui
+	gui.Parent = rig.body
+	rig.targetMark = gui
+end
+
 local function updateStunHalo(rig: Rig, pos: Vector3, isStunned: boolean, clock: number)
 	if not isStunned then
 		clearRigPartList(rig, "stunOrbs")
@@ -571,6 +612,7 @@ function EnemyOverlays.updateStatusOverlays(
 	updateExpandedStatusOverlays(rig, model, pos, clock)
 	updateStunHalo(rig, pos, isStunned, clock)
 	updateFinishGlow(rig, model, clock)
+	updateTargetMark(rig, model)
 	updateAxeVisibility(rig, model)
 	updateParryGlint(rig, pos, parryTelegraph, clock)
 end

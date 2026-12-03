@@ -8,6 +8,8 @@ How Pillar 1 builds work during a run: everyone starts identical with `TestSword
 |---|---|---|
 | [`Config/Upgrades.luau`](../src/shared/core/Config/Upgrades.luau) | Shared | Catalog of all 9 active abilities (`UPGRADE_ABILITY_ORDER`), evolution ranks up to **Lv. 4** (`+25%` dmg / `-10%` cd per rank), 8 repeatable `STAT_UPGRADES` (Max HP, Damage, Speed, Cooldown Haste, Crit, Life-on-Kill, Heavy Charge Haste, Parry Counter), and 4 unique `PASSIVE_UPGRADES` (**Doble Salto**, **Doble Dash**, **Impulso Turbo**, **Reflejos Ágiles**). |
 | [`UpgradePool.luau`](../src/shared/features/upgrades/UpgradePool.luau) | Shared (pure) | 1-of-3 starter & room-clear rolling, 3/3 slot-full conversion (level-up, replacement offer, or stat card), unbounded per-player offer queue, pick/replace validation, and floor-exit random auto-resolve. Tested offline by `make test`. What a level or the crit stat does in a fight is combat's (`Abilities.levelMultipliers`, `Abilities.critMultiplier`). |
+| [`Cards.luau`](../src/shared/features/upgrades/Cards.luau) | Shared (pure) | The card makers, split out of `UpgradePool`: abilities, stats at a rarity, passives, infusions and Dúos, and `withRarity`. |
+| [`Infusions.luau`](../src/shared/features/upgrades/Infusions.luau) | Shared (pure) | Infusiones y Dúos (`CD-09`): lookups, families in a loadout, which infusions and Dúos can be offered, whether an owned Dúo is live. |
 | [`Rarity.luau`](../src/shared/features/upgrades/Rarity.luau) | Shared (pure) | Card rarities (`CD-06`): the per-floor roll from `Config.UPGRADE_RARITY_WEIGHTS`, a stat card's amount at a rarity (rounded to what the card shows), its text from the `{v}` template in `STAT_UPGRADES[].effect`, and an ability card's `levelGain`. |
 | [`UpgradeService.luau`](../src/server/features/upgrades/UpgradeService.luau) | Server | Owns per-player `PlayerBuild`, replicates build attributes, pushes `{ offer, pending }` via `Remotes.UpgradeOffer`, and validates `PickUpgrade` / `ReplaceAbility`. |
 | [`UpgradeStore.luau`](../src/client/features/upgrades/stores/UpgradeStore.luau) | Client store | Pure Charm atoms (`offer`, `pending`, `replacingCardIndex`) tested offline by `make test ONLY=ui`. |
@@ -58,6 +60,15 @@ Two cards never get a rarity: **starter offers** (pillar 1: every run starts equ
 replaces, because the player has already seen that frame colour. The offer replicates the
 `rarity` key; `UpgradeStore.rarityColor` / `categoryLabel` turn it into the outline colour and the
 "ÉPICA · …" prefix, and Común keeps the plain look so colour means something when it appears.
+
+## Infusions and Dúos (`CD-09`)
+
+`PlayerBuild.infusions` holds one infusion id per slot and `PlayerBuild.duos` the owned Dúos.
+`rollRoomOffer` adds `INFUSION_CARDS_PER_ROLL` offerable infusions and every offerable Dúo to the
+candidate pool; picking an infusion fills or replaces its slot (the card says what it replaces), a
+Dúo is owned once picked. Queue sanitisation turns a queued infusion that is now equipped, or a Dúo
+that is owned or no longer backed by both families, into a fresh stat card. Neither has a rarity yet.
+The Sobrecarga (`CD-08`) is the fifth movement-style passive, `HasOvercharge`.
 
 ## Remotes
 

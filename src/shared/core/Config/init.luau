@@ -28,11 +28,13 @@ local PARTS = {
 	"Flags",
 	"Floors",
 	"Hub",
+	"Infusions",
 	"Net",
 	"Revive",
 	"Run",
 	"Screen",
 	"Style",
+	"Telegraphs",
 	"Tonemapping",
 	"Upgrades",
 	"Vfx",
@@ -56,6 +58,7 @@ end
 local Difficulty = require(script.Difficulty)
 local Drops = require(script.Drops)
 local Floors = require(script.Floors)
+local Infusions = require(script.Infusions)
 local Upgrades = require(script.Upgrades)
 local World = require(script.World)
 
@@ -66,6 +69,8 @@ export type FloorDef = Floors.FloorDef
 export type StatUpgradeDef = Upgrades.StatUpgradeDef
 export type PassiveUpgradeDef = Upgrades.PassiveUpgradeDef
 export type RarityDef = Upgrades.RarityDef
+export type InfusionDef = Infusions.InfusionDef
+export type DuoDef = Infusions.DuoDef
 export type WaveTheme = World.WaveTheme
 
 return Config

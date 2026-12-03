@@ -30,6 +30,18 @@ local PARRY_RING_TO = 8.5
 local PARRY_RING_COLOR = Color3.fromRGB(255, 215, 85)
 local PARRY_RING_SECONDS = 0.26
 local PARRY_RING_WIDTH = 0.65
+-- Perfect dodge flash (CD-05): the same ring grammar as the parry, in the blue that means "time".
+local DODGE_RING_COLOR = Color3.fromRGB(90, 190, 255)
+local DODGE_RING_TO = 11
+local DODGE_RING_SECONDS = 0.38
+-- Golpe de Gracia (CD-07): a white-gold burst and a wide ring, brighter than any combo hit.
+local COUP_COLOR = Color3.fromRGB(255, 236, 180)
+local COUP_FADE = Color3.fromRGB(255, 170, 60)
+local COUP_RING_TO = 13
+local COUP_RING_SECONDS = 0.45
+local COUP_BURST_COUNT = 36
+local COUP_BURST_SPEED = NumberRange.new(18, 34)
+local COUP_BURST_LIFETIME = NumberRange.new(0.25, 0.55)
 
 -- Pooled Gothic cross-flare impact burst on confirmed hitstop (`VfxImpactFlash.rbxmx`):
 -- camera-facing star-glint + expanding shock ring + pooled sparks + 4x4 smoke + light flash.
@@ -53,6 +65,38 @@ function ComboVfx.parryFlash(position: Vector3)
 		to = PARRY_RING_TO,
 		color = PARRY_RING_COLOR,
 		duration = PARRY_RING_SECONDS,
+		width = PARRY_RING_WIDTH,
+	})
+end
+
+function ComboVfx.perfectDodgeFlash(position: Vector3)
+	Vfx.ring({
+		position = Vector3.new(position.X, PARRY_RING_Y, position.Z),
+		from = PARRY_RING_FROM,
+		to = DODGE_RING_TO,
+		color = DODGE_RING_COLOR,
+		duration = DODGE_RING_SECONDS,
+		width = PARRY_RING_WIDTH,
+	})
+end
+
+function ComboVfx.coupDeGraceFlash(position: Vector3)
+	Vfx.burst({
+		position = position + Vector3.new(0, 1.2, 0),
+		color = COUP_COLOR,
+		fadeTo = COUP_FADE,
+		count = COUP_BURST_COUNT,
+		speed = COUP_BURST_SPEED,
+		lifetime = COUP_BURST_LIFETIME,
+		spread = 180,
+		texture = "spark",
+	})
+	Vfx.ring({
+		position = Vector3.new(position.X, PARRY_RING_Y, position.Z),
+		from = PARRY_RING_FROM,
+		to = COUP_RING_TO,
+		color = COUP_COLOR,
+		duration = COUP_RING_SECONDS,
 		width = PARRY_RING_WIDTH,
 	})
 end

@@ -9,6 +9,9 @@
 	in `server/features/combat/CombatService/CombatModifiers`. See docs/combat.md.
 ]]
 
+local Config = require(script.Parent.Parent.Parent.core.Config)
+local Overcharge = require(script.Parent.Parent.style.Overcharge)
+
 local CombatModifiers = {}
 
 -- Any number counts, negative included: a flat bonus (`UpgradeMaxHealthBonus`) that a reset
@@ -65,7 +68,21 @@ function CombatModifiers.abilityCooldown(
 	return math.max(baseCooldown * levelMult * cooldownMult, minCooldown)
 end
 
+-- The walk speed before buffs, blocking and charges: the base speed, the speed upgrade and a live
+-- Sobrecarga. One rule for both realms — the client writes its own WalkSpeed every frame, so a
+-- factor only the server applied would never be felt (it was, briefly, for CD-08).
+function CombatModifiers.baseMoveSpeed(upgradeSpeedMult: any, overchargeUntil: any, now: number): number
+	return Config.MOVE_SPEED * CombatModifiers.multiplier(upgradeSpeedMult) * Overcharge.speedMult(overchargeUntil, now)
+end
+
 function CombatModifiers.selfTest()
+	assert(CombatModifiers.baseMoveSpeed(nil, nil, 0) == Config.MOVE_SPEED, "no upgrades, base speed")
+	assert(
+		math.abs(CombatModifiers.baseMoveSpeed(1.12, 10, 5) - Config.MOVE_SPEED * 1.12 * Config.OVERCHARGE_SPEED_MULT)
+			< 1e-9,
+		"upgrade and a live Sobrecarga multiply"
+	)
+	assert(CombatModifiers.baseMoveSpeed(nil, 10, 11) == Config.MOVE_SPEED, "an ended Sobrecarga adds nothing")
 	-- Flat bonuses keep any number, negatives included, and ignore everything else.
 	assert(CombatModifiers.additive(20) == 20, "additive keeps a positive bonus")
 	assert(CombatModifiers.additive(-5) == -5, "additive keeps a negative bonus")

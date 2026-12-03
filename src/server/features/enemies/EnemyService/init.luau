@@ -44,6 +44,7 @@ local Motion = require(script.Motion)
 local Spawn = require(script.Spawn)
 local Elite = require(script.Elite)
 local Finisher = require(script.Finisher)
+local Conditions = require(script.Conditions)
 local Debug = require(script.Debug)
 
 local EnemyService = {}
@@ -122,6 +123,7 @@ Actions.init(ctx)
 Motion.init(ctx)
 Spawn.init(ctx)
 Debug.init(ctx)
+Conditions.init(ctx)
 
 local enemies = ctx.enemies
 local grid = ctx.grid
@@ -493,12 +495,22 @@ local function step(dt: number)
 			end
 			Elite.step(enemy, t)
 			Finisher.step(enemy, t)
+			Conditions.stepPoison(enemy, t)
+			if enemy.dead then
+				continue
+			end
 			if enemy.passive == true then
 				stepPassive(enemy, t)
 				enforceBarrierExclusion(enemy, activeBarriers, t)
 				continue
 			end
 			local target = assignedTarget[enemy]
+			-- Published only when it changes: the targeted player's client marks this enemy (CD-03).
+			local targetUserId = if target then target.player.UserId else 0
+			if targetUserId ~= enemy.targetUserId then
+				enemy.targetUserId = targetUserId
+				enemy.model:SetAttribute(Attr.Enemy.TargetUserId, targetUserId)
+			end
 			local rawDist = assignedDistance[enemy] or math.huge
 			local targetBarrierRadius = if target then barrierRadiusByPlayer[target.player] else nil
 			-- Measure reach to the outer stained-glass wall when the target has an intact Barrera
@@ -683,6 +695,11 @@ function EnemyService.shove(enemy: Enemy, spec: ShoveSpec)
 	enemy.slowUntil = spec.slowUntil or 0
 end
 
+-- Timed slows and poison live in `Conditions` (CD-05, CD-09).
+EnemyService.slow = Conditions.slow
+EnemyService.poison = Conditions.poison
+EnemyService.isSlowed = Conditions.isSlowed
+
 -- Hard-stuns an enemy for `duration` seconds: interrupts windups, abilities, beams, fuses, and
 -- even active grabs (freeing a held teammate), and flags `StunnedUntil` for visuals and DPS passive.
 local function hardStun(enemy: Enemy, duration: number)
@@ -853,9 +870,11 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 	end
 	local t = tNow
 	ExpandedActions.onDamagePost(enemy, amount, hitInfo, t)
-	-- Elite armour takes the hit alongside health; while it holds, the hit does not flinch.
-	local armorHeld =
-		Elite.absorbHit(enemy, amount, if hitInfo and hitInfo.tier then hitInfo.tier else "light", t, hardStun)
+	-- Elite armour takes the hit alongside health; while it holds, the hit does not flinch. Damage
+	-- over time skips both: it neither staggers nor wears armour down.
+	local overTime = hitInfo ~= nil and hitInfo.noStagger == true
+	local armorHeld = overTime
+		or Elite.absorbHit(enemy, amount, if hitInfo and hitInfo.tier then hitInfo.tier else "light", t, hardStun)
 	-- Inquisidor Sombrío reactive escape: vanishes into dark smoke to a safe flank when punished
 	-- below 55% HP (with a 10 s cooldown so players can finish it after forcing the escape).
 	if

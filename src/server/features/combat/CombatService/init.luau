@@ -37,6 +37,9 @@ local CombatHits = require(script.CombatHits)
 local CombatDefense = require(script.CombatDefense)
 local CombatAbilities = require(script.CombatAbilities)
 local CombatCoup = require(script.CombatCoup)
+local CombatDodge = require(script.CombatDodge)
+local CombatOvercharge = require(script.CombatOvercharge)
+local CombatInfusions = require(script.CombatInfusions)
 
 local CombatService = {}
 
@@ -50,8 +53,13 @@ local ctx: Types.Context = {
 	onLethalDamage = nil,
 	onStyle = nil,
 	onStyleHurt = nil,
+	consumeOvercharge = nil,
+	onComboHit = nil,
+	onComboConnect = nil,
 	currentAttacker = nil,
 	lastHitBy = setmetatable({}, { __mode = "k" }) :: any,
+	dashStartedAt = {},
+	perfectDodged = {},
 	heavyCharges = {},
 	overDriveTokens = {},
 	dashStates = {},
@@ -65,6 +73,11 @@ CombatHits.init(ctx)
 CombatDefense.init(ctx)
 CombatAbilities.init(ctx)
 CombatCoup.init(ctx)
+CombatDodge.init(ctx)
+CombatOvercharge.init(ctx)
+CombatInfusions.init(ctx)
+ctx.onComboHit = CombatInfusions.onAttackHit
+ctx.onComboConnect = CombatInfusions.onAttackConnect
 
 -- Per player, server-only: the combo clock is judged on the server's own `os.clock()`, which a
 -- client cannot move. Only this file reads it. Forgotten in `forget`, from PlayerRemoving.
@@ -342,12 +355,14 @@ function CombatService.start(dependencies: {
 	onLethalDamage: ((Player) -> boolean)?,
 	onStyle: ((Player, string, string?) -> ())?,
 	onStyleHurt: ((Player) -> ())?,
+	consumeOvercharge: ((Player) -> boolean)?,
 })
 	ctx.enemies = dependencies.enemies :: Enemies
 	ctx.isPaused = dependencies.isPaused
 	ctx.onLethalDamage = dependencies.onLethalDamage
 	ctx.onStyle = dependencies.onStyle
 	ctx.onStyleHurt = dependencies.onStyleHurt
+	ctx.consumeOvercharge = dependencies.consumeOvercharge
 	-- Disable Roblox auto-respawn so dead players never respawn mid-run or behind the defeat screen;
 	-- RunDirector and HubService call `player:LoadCharacter()` explicitly on retry / hub / join.
 	Players.CharacterAutoLoads = false
@@ -504,6 +519,9 @@ function CombatService.forget(player: Player)
 	overDriveTokens[player] = nil
 	dashStates[player] = nil
 	CombatDefense.forget(player)
+	CombatDodge.forget(player)
+	CombatOvercharge.forget(player)
+	CombatInfusions.forget(player)
 end
 
 -- Applies Sifón Vital (`UpgradeLifeOnKill`) healing whenever an enemy falls in the room.
@@ -781,6 +799,8 @@ function CombatService.dash(player: Player)
 	player:SetAttribute(Attr.Player.DashCharges, nextCharges)
 	player:SetAttribute(Attr.Player.DashReadyAt, nextRechargeAt)
 	character:SetAttribute(Attr.Character.InvulnerableUntil, t + Config.DASH_IFRAMES)
+	CombatDodge.onDash(player, t)
+	CombatInfusions.onDash(player, root.Position)
 	broadcastOthers(player, "playerDash", root.Position)
 	broadcastAnimOthers(player, "dash")
 end
@@ -791,7 +811,7 @@ local stepActiveHitboxes = CombatHits.stepActiveHitboxes
 local stepBoomerangs = CombatAbilities.stepBoomerangs
 local stepHealZones = CombatAbilities.stepHealZones
 
-local function stepCombat(_dt: number)
+local function stepCombat(dt: number)
 	if paused() then
 		return
 	end
@@ -800,7 +820,11 @@ local function stepCombat(_dt: number)
 	stepActiveHitboxes(t, enemyList)
 	stepBoomerangs(t, enemyList)
 	stepHealZones(t)
+	CombatOvercharge.step(t, dt)
 end
+
+-- Remote "Overcharge" (CD-08).
+CombatService.overcharge = CombatOvercharge.activate
 
 -- The whole server-side player combat tick: lingering hitboxes, boomerangs and healing zones all
 -- advance here. Started from the server bootstrap after `start`; without it no swing lands.

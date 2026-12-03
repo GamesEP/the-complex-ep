@@ -11,6 +11,10 @@
 
 local Config = {}
 
+local Telegraphs = require(script.Parent.Telegraphs)
+local TELEGRAPH_PARRY = Telegraphs.TELEGRAPH_PARRY_COLOR
+local TELEGRAPH_DODGE = Telegraphs.TELEGRAPH_DODGE_COLOR
+
 export type CooldownTrigger = "start" | "fire" | "end"
 export type HitstunPolicy = "interrupt" | "delayFuse"
 export type HudWarning = "grab" | "parry"
@@ -71,6 +75,9 @@ export type AttackDef = {
 	alertInWindup: boolean?,
 	alertInActive: boolean?,
 	alertInFinisher: boolean?,
+	-- A parry answers this attack (CD-03): its telegraph is gold and its parry moment plays the
+	-- parry cue — the finisher windup when the attack has a finisher, otherwise the windup.
+	parryable: boolean?,
 	parryTelegraphInFinisher: boolean?,
 	warnHud: HudWarning?,
 	windupPose: string?,
@@ -108,12 +115,13 @@ Config.ENEMY_ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "windup",
 		onFire = "strike",
-		windupColor = Color3.fromRGB(255, 190, 85),
+		windupColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyMeleeWindup",
 		windupPose = "windup",
 		damage = 8,
 		radius = 6,
 		height = 4.5,
+		parryable = true,
 	},
 	spin = {
 		id = "spin",
@@ -131,7 +139,7 @@ Config.ENEMY_ATTACKS = {
 		activeMove = "spin",
 		onFire = "spinTick",
 		onTick = "spinTick",
-		windupColor = Color3.fromRGB(255, 190, 85),
+		windupColor = TELEGRAPH_PARRY,
 		activeColor = Color3.fromRGB(255, 85, 120),
 		windupSfx = "enemyMeleeWindup",
 		activeSfx = "enemySpinActive",
@@ -143,6 +151,7 @@ Config.ENEMY_ATTACKS = {
 		params = {
 			moveFactor = 0.6,
 		},
+		parryable = true,
 	},
 	phantomStep = {
 		id = "phantomStep",
@@ -166,7 +175,7 @@ Config.ENEMY_ATTACKS = {
 		immuneInFinisher = true,
 		windupColor = Color3.fromRGB(255, 42, 54),
 		activeColor = Color3.fromRGB(255, 24, 42),
-		finisherColor = Color3.fromRGB(255, 34, 48),
+		finisherColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyPhantomCharge",
 		finisherSfx = "enemyMeleeWindup",
 		alertInWindup = true,
@@ -178,6 +187,7 @@ Config.ENEMY_ATTACKS = {
 		activePose = "phantomStep",
 		finisherPose = "windup",
 		damage = 12,
+		parryable = true,
 	},
 	slam = {
 		id = "slam",
@@ -190,7 +200,7 @@ Config.ENEMY_ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "slamWindup",
 		onFire = "slam",
-		windupColor = Color3.fromRGB(255, 165, 55),
+		windupColor = TELEGRAPH_DODGE,
 		windupSfx = "enemySlamWindup",
 		windupPose = "slamWindup",
 		damage = 11,
@@ -210,7 +220,7 @@ Config.ENEMY_ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "axeThrowWindup",
 		onFire = "axeThrow",
-		windupColor = Color3.fromRGB(255, 165, 55),
+		windupColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyMeleeWindup",
 		alertInWindup = true,
 		windupPose = "axeThrowWindup",
@@ -221,6 +231,7 @@ Config.ENEMY_ATTACKS = {
 			pickupRadius = 4.2,
 			retrieveSpeedFactor = 1.25,
 		},
+		parryable = true,
 	},
 
 	-- =========================================================================
@@ -260,7 +271,7 @@ Config.ENEMY_ATTACKS = {
 		windupPhase = "beamCharge",
 		onWindupStart = "beamStart",
 		onFire = "beamFire",
-		windupColor = Color3.fromRGB(238, 174, 72),
+		windupColor = TELEGRAPH_DODGE,
 		windupSfx = "enemyBeamCharge",
 		windupPose = "beamCharge",
 		damage = 22,
@@ -329,8 +340,8 @@ Config.ENEMY_ATTACKS = {
 		onFire = "grabLunge",
 		onTick = "grabCheck",
 		fallbackInstantAction = "grab",
-		windupColor = Color3.fromRGB(255, 190, 85),
-		activeColor = Color3.fromRGB(255, 190, 85),
+		windupColor = TELEGRAPH_DODGE,
+		activeColor = TELEGRAPH_DODGE,
 		windupSfx = "enemyGrabberWindup",
 		alertInWindup = true,
 		alertInActive = true,
@@ -418,7 +429,7 @@ Config.ENEMY_ATTACKS = {
 		activePhase = "contactActive",
 		activeMove = "contactSurge",
 		onFire = "contactSurgeStart",
-		windupColor = Color3.fromRGB(255, 232, 75),
+		windupColor = Color3.fromRGB(110, 200, 255),
 		activeColor = Color3.fromRGB(55, 240, 255),
 		windupSfx = "enemyContactSurge",
 		windupPose = "contactWindup",
@@ -497,7 +508,7 @@ Config.ENEMY_ATTACKS = {
 		cooldownOn = "start",
 		windupPhase = "bossNovaWindup",
 		onFire = "bossNovaFire",
-		windupColor = Color3.fromRGB(215, 85, 255),
+		windupColor = TELEGRAPH_PARRY,
 		windupSfx = "bossOhNovaCharge",
 		alertInWindup = true,
 		windupPose = "bossNovaWindup",
@@ -507,6 +518,7 @@ Config.ENEMY_ATTACKS = {
 			waves = 2,
 			orbCount = 10,
 		},
+		parryable = true,
 	},
 
 	-- =========================================================================
@@ -529,7 +541,7 @@ Config.ENEMY_ATTACKS = {
 		onStep = "myDashLaunch",
 		onTick = "myDashCheck",
 		immuneInActive = true,
-		windupColor = Color3.fromRGB(220, 75, 255),
+		windupColor = TELEGRAPH_PARRY,
 		activeColor = Color3.fromRGB(220, 75, 255),
 		windupSfx = "bossMyDashWindup",
 		alertInWindup = true,
@@ -538,6 +550,7 @@ Config.ENEMY_ATTACKS = {
 		damage = 16,
 		speed = 78,
 		radius = 5.4,
+		parryable = true,
 	},
 	mySweep = {
 		id = "mySweep",
@@ -576,7 +589,7 @@ Config.ENEMY_ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "myBladesWindup",
 		onFire = "myBladesFire",
-		windupColor = Color3.fromRGB(220, 75, 255),
+		windupColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyMeleeWindup",
 		windupPose = "bossMyDashWindup",
 		damage = 12,
@@ -585,6 +598,7 @@ Config.ENEMY_ATTACKS = {
 			count = 4,
 			spreadDeg = 54,
 		},
+		parryable = true,
 	},
 
 	-- =========================================================================
@@ -604,7 +618,7 @@ Config.ENEMY_ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "preacherChannel",
 		onFire = "preacherBuff",
-		windupColor = Color3.fromRGB(255, 220, 110),
+		windupColor = Color3.fromRGB(240, 232, 214),
 		windupSfx = "enemyPreacherCharge",
 		radius = 34,
 		params = {
@@ -633,7 +647,7 @@ Config.ENEMY_ATTACKS = {
 		onFire = "gargoyleDiveLaunch",
 		onEnd = "gargoyleDiveImpact",
 		immuneInActive = true,
-		windupColor = Color3.fromRGB(255, 65, 65),
+		windupColor = TELEGRAPH_PARRY,
 		activeColor = Color3.fromRGB(255, 42, 42),
 		windupSfx = "enemyMeleeWindup",
 		activeSfx = "enemyGargoyleDive",
@@ -641,6 +655,7 @@ Config.ENEMY_ATTACKS = {
 		damage = 13,
 		radius = 7.5,
 		height = 4.6,
+		parryable = true,
 	},
 	-- Centinela Gárgola: rapid 3-round aerial harassment burst fired while circling aloft.
 	gargoyleBurst = {
@@ -712,7 +727,7 @@ Config.ENEMY_ATTACKS = {
 		onFire = "inquisitorBlink",
 		immuneInActive = true,
 		windupColor = Color3.fromRGB(198, 56, 255),
-		finisherColor = Color3.fromRGB(235, 86, 255),
+		finisherColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyInquisitorVanish",
 		finisherSfx = "enemyMeleeWindup",
 		alertInFinisher = true,
@@ -724,6 +739,7 @@ Config.ENEMY_ATTACKS = {
 			flurryHits = 2,
 			flurryDelay = 0.16,
 		},
+		parryable = true,
 	},
 	-- Sabueso Autómata: rapid pack pounce-bite that lunges forward to pressure players out of cover.
 	houndBite = {
@@ -737,7 +753,7 @@ Config.ENEMY_ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "windup",
 		onFire = "houndBite",
-		windupColor = Color3.fromRGB(255, 128, 36),
+		windupColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyMeleeWindup",
 		damage = 6,
 		radius = 6.5,
@@ -745,6 +761,7 @@ Config.ENEMY_ATTACKS = {
 		params = {
 			lungeDistance = 5.5,
 		},
+		parryable = true,
 	},
 
 	-- =========================================================================

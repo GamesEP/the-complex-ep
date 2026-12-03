@@ -23,10 +23,6 @@ function CombatModifiers.upgradeDamageMult(player: Player): number
 	return Rules.multiplier(player:GetAttribute(Attr.Player.UpgradeDamageMult))
 end
 
-function CombatModifiers.upgradeSpeedMult(player: Player): number
-	return Rules.multiplier(player:GetAttribute(Attr.Player.UpgradeSpeedMult))
-end
-
 local function upgradeCooldownMult(player: Player): number
 	return Rules.flooredMultiplier(player:GetAttribute(Attr.Player.UpgradeCooldownMult), Config.MIN_COOLDOWN_MULTIPLIER)
 end

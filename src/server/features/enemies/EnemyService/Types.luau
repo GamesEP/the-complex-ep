@@ -134,6 +134,12 @@ export type Enemy = {
 	armorFill: Frame?,
 	-- Last published Golpe de Gracia eligibility (`Finisher.luau`).
 	finishable: boolean,
+	-- Last published `TargetUserId` (CD-03).
+	targetUserId: number,
+	-- Poison (CD-09): damage per second, until when, and the next tick.
+	poisonDps: number,
+	poisonUntil: number,
+	poisonNextTickAt: number,
 }
 
 export type ShockRing = {
@@ -150,6 +156,8 @@ export type ShockRing = {
 export type HitInfo = {
 	tier: ("light" | "medium" | "heavy")?,
 	sourcePos: Vector3?,
+	-- Damage over time (CD-09 poison): takes health, never staggers and never touches armour.
+	noStagger: boolean?,
 }
 
 export type HazardZone = {

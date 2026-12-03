@@ -103,6 +103,9 @@ function CombatCoup.tryFinish(player: Player, root: BasePart, facing: Vector3, t
 	-- so kills, drops and the run's kill count all see it.
 	hitEnemy(player, target, target.health + 1, root.Position, "heavy")
 	Remotes.CombatSfx:FireAllClients("coupDeGrace", at)
+	-- Its own look: everyone sees the finisher burst; the finisher's client also gets the shake.
+	Remotes.CombatVfx:FireAllClients("coupDeGrace", at)
+	Remotes.CombatVfx:FireClient(player, "coupConfirm", at)
 	awardAction(player, "coupDeGrace", "coupDeGrace")
 	heal(player)
 	local ally = nearestAlly(player, root.Position)

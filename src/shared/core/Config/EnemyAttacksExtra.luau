@@ -8,6 +8,10 @@
 	    `dualCrossSlash`, `shotgunButt`)
 ]]
 
+local Telegraphs = require(script.Parent.Telegraphs)
+local TELEGRAPH_PARRY = Telegraphs.TELEGRAPH_PARRY_COLOR
+local TELEGRAPH_DODGE = Telegraphs.TELEGRAPH_DODGE_COLOR
+
 local ATTACKS = {
 	-- =========================================================================
 	-- Caballero de la Ventisca (`frostKnight`)
@@ -238,7 +242,7 @@ local ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "preacherFlashWindup",
 		onFire = "preacherFlash",
-		windupColor = Color3.fromRGB(255, 236, 130),
+		windupColor = Color3.fromRGB(255, 250, 235),
 		windupSfx = "enemyPreacherCharge",
 		alertInWindup = true,
 		damage = 4,
@@ -257,7 +261,7 @@ local ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "colossusStompWindup",
 		onFire = "colossusStomp",
-		windupColor = Color3.fromRGB(255, 168, 65),
+		windupColor = TELEGRAPH_DODGE,
 		windupSfx = "enemyColossusStomp",
 		alertInWindup = true,
 		damage = 4,
@@ -282,7 +286,7 @@ local ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "dualCrossWindup",
 		onFire = "dualCrossSlash",
-		windupColor = Color3.fromRGB(255, 86, 128),
+		windupColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyDualCrossSlash",
 		damage = 8,
 		projectileSpeed = 46,
@@ -291,6 +295,7 @@ local ATTACKS = {
 			projectileStyle = "crossSlash",
 			canParry = true,
 		},
+		parryable = true,
 	},
 	shotgunButt = {
 		id = "shotgunButt",
@@ -303,7 +308,7 @@ local ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "windup",
 		onFire = "shotgunButt",
-		windupColor = Color3.fromRGB(255, 185, 78),
+		windupColor = TELEGRAPH_PARRY,
 		windupSfx = "enemyShotgunButt",
 		damage = 6,
 		radius = 7.2,
@@ -313,6 +318,7 @@ local ATTACKS = {
 			knockbackSeconds = 0.25,
 			knockbackUp = 12,
 		},
+		parryable = true,
 	},
 }
 

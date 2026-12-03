@@ -13,8 +13,8 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Defense = require(Shared.features.combat.Defense)
+local Rules = require(Shared.features.combat.CombatModifiers)
 
-local CombatModifiers = require(script.Parent.CombatModifiers)
 local Types = require(script.Parent.Types)
 
 local CombatCommon = {}
@@ -98,7 +98,11 @@ function CombatCommon.refreshWalkSpeed(player: Player, humanoid: Humanoid?)
 	local chargeMultiplier = if chargingOverDrive
 		then Config.OVERDRIVE_CHARGE_MOVE_MULTIPLIER
 		else Config.HEAVY_CHARGE_MOVE_MULTIPLIER
-	local baseSpeed = Config.MOVE_SPEED * CombatModifiers.upgradeSpeedMult(player)
+	local baseSpeed = Rules.baseMoveSpeed(
+		player:GetAttribute(Attr.Player.UpgradeSpeedMult),
+		player:GetAttribute(Attr.Player.OverchargeUntil),
+		t
+	)
 	targetHumanoid.WalkSpeed = Defense.walkSpeed({
 		baseSpeed = baseSpeed,
 		now = t,

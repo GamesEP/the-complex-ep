@@ -79,6 +79,8 @@ export type Rig = {
 	alertGui: BillboardGui?,
 	-- Golpe de Gracia glow (CD-07), parented to the enemy model, so it dies with it.
 	finishGlow: Highlight?,
+	-- "This one is after you" mark (CD-03), parented to the body.
+	targetMark: BillboardGui?,
 	relicShieldBubble: Part?,
 	boneShieldOrbs: { Part }?,
 	petrifyShell: Part?,

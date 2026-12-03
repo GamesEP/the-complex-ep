@@ -339,4 +339,17 @@ function AbilityInput.castAbilitySlot(slot: number)
 	AbilityInput.useActiveAbility()
 end
 
+-- Sobrecarga (CD-08): asks the server to spend a full meter. The meter and the passive are the
+-- server's; this only skips a request that would certainly be refused.
+function AbilityInput.overcharge()
+	local player = game:GetService("Players").LocalPlayer
+	if isInputGated() or player:GetAttribute(Attr.Player.HasOvercharge) ~= true then
+		return
+	end
+	local meter = player:GetAttribute(Attr.Player.OverchargeMeter)
+	if type(meter) == "number" and meter >= 1 then
+		Remotes.Overcharge:FireServer()
+	end
+end
+
 return AbilityInput

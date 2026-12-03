@@ -88,6 +88,7 @@ export type ResolvedAttack = {
 	alertInWindup: boolean,
 	alertInActive: boolean,
 	alertInFinisher: boolean,
+	parryable: boolean,
 	parryTelegraphInFinisher: boolean,
 	warnHud: ("grab" | "parry")?,
 	windupPose: string?,
@@ -256,6 +257,7 @@ function EnemySpecs.resolveAttack(entry: AttackEntry, keepAway: number?, catalog
 		alertInWindup = merged.alertInWindup == true,
 		alertInActive = merged.alertInActive == true,
 		alertInFinisher = merged.alertInFinisher == true,
+		parryable = merged.parryable == true,
 		parryTelegraphInFinisher = merged.parryTelegraphInFinisher == true,
 		warnHud = merged.warnHud,
 		windupPose = merged.windupPose,
@@ -712,8 +714,37 @@ local function testEnemyKindsCatalog()
 	assert(omgP2.attacksById.gonRings.params.count == 3, "OhMyGon Phase 2 escalates gonRings to 3 rings")
 end
 
+-- CD-03: gold is reserved. A parryable attack telegraphs its parry moment in the parry gold;
+-- nothing else telegraphs anything gold-ish, or the colour stops meaning "parry this".
+local function isGoldish(c: Color3?): boolean
+	if c == nil then
+		return false
+	end
+	local r, g, b = c.R * 255, c.G * 255, c.B * 255
+	return r > 190 and g > 140 and b < 130
+end
+
+local function testTelegraphPalette()
+	local parryGold = Config.TELEGRAPH_PARRY_COLOR
+	assert(isGoldish(parryGold) and not isGoldish(Config.TELEGRAPH_DODGE_COLOR), "the reserved pair reads apart")
+	local parryable = 0
+	for id, atk in pairs(Config.ENEMY_ATTACKS) do
+		if atk.parryable == true then
+			parryable += 1
+			local moment = if atk.finisherAction then atk.finisherColor else atk.windupColor
+			assert(moment == parryGold, `{id} is parryable: its parry moment must telegraph in parry gold`)
+		else
+			for _, key in ipairs({ "windupColor", "activeColor", "finisherColor" }) do
+				assert(not isGoldish(atk[key]), `{id}.{key} is gold-ish but {id} cannot be parried`)
+			end
+		end
+	end
+	assert(parryable >= 10, "the parryable set is marked")
+end
+
 function EnemySpecs.selfTest()
 	testAttackCatalog()
+	testTelegraphPalette()
 	testSyntheticBossPhases()
 	testEnemyKindsCatalog()
 end

@@ -29,6 +29,7 @@ local Effects = {}
 -- The basic combo.
 Effects.hitSpark = ComboVfx.hitSpark
 Effects.parryFlash = ComboVfx.parryFlash
+Effects.perfectDodgeFlash = ComboVfx.perfectDodgeFlash
 Effects.attackWindup = ComboVfx.attackWindup
 Effects.slash = ComboVfx.slash
 
@@ -123,6 +124,10 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 	elseif kind == "shockwave" then
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
 			AbilityVfx.shockwave(arg1, arg2, if type(arg3) == "table" then arg3 else nil)
+		end
+	elseif kind == "coupDeGrace" then
+		if typeof(arg1) == "Vector3" then
+			ComboVfx.coupDeGraceFlash(arg1)
 		end
 	elseif kind == "clearZones" then
 		AbilityVfx.clearHealZones()

@@ -238,9 +238,11 @@ function Status.syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecov
 	end
 
 	local t = now()
-	local speedMultAttr = player:GetAttribute(Attr.Player.UpgradeSpeedMult)
-	local upgradeSpeed = if type(speedMultAttr) == "number" and speedMultAttr > 0 then speedMultAttr else 1
-	local baseSpeed = Config.MOVE_SPEED * upgradeSpeed
+	local baseSpeed = CombatModifiers.baseMoveSpeed(
+		player:GetAttribute(Attr.Player.UpgradeSpeedMult),
+		player:GetAttribute(Attr.Player.OverchargeUntil),
+		t
+	)
 	local chargingOverDrive = player:GetAttribute(Attr.Player.OverDriveCharging) == true
 	local chargingHeavyAttr = ctx.chargingHeavy or player:GetAttribute(Attr.Player.ChargingHeavy) == true
 	local chargeMult = if chargingOverDrive

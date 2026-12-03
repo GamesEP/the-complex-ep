@@ -14,11 +14,14 @@ local Remotes = require(Shared.core.Net.Remotes)
 local Abilities = require(Shared.features.combat.Abilities)
 local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
+local Overcharge = require(Shared.features.style.Overcharge)
 local Melee = require(Shared.features.combat.Melee)
 
 local CombatCommon = require(script.Parent.CombatCommon)
 local CombatDebug = require(script.Parent.CombatDebug)
 local CombatHits = require(script.Parent.CombatHits)
+local CombatDodge = require(script.Parent.CombatDodge)
+local CombatInfusions = require(script.Parent.CombatInfusions)
 local CombatModifiers = require(script.Parent.CombatModifiers)
 local Types = require(script.Parent.Types)
 
@@ -94,6 +97,7 @@ function CombatDefense.hurt(
 	local canDodge = if options then options.canDodge ~= false else true
 	local invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil)
 	if canDodge and type(invulnerableUntil) == "number" and t < invulnerableUntil then
+		CombatDodge.onDodged(player, t, if options then options.origin else nil)
 		return false, "invulnerable"
 	end
 
@@ -168,6 +172,7 @@ function CombatDefense.hurt(
 		if pos then
 			Remotes.CombatSfx:FireAllClients("playerParry", pos)
 			parryCounter(player, pos)
+			CombatInfusions.onParry(player, pos)
 			Remotes.CombatVfx:FireClient(player, "parryConfirm", pos)
 		end
 		Remotes.CombatAnim:FireAllClients(player, "parry")
@@ -283,6 +288,10 @@ end
 -- channels/guard, locks movement and jumping for `duration` seconds, then restores cleanly.
 function CombatDefense.stun(player: Player, duration: number)
 	if duration <= 0 or player:GetAttribute(Attr.Player.Downed) == true then
+		return
+	end
+	-- A live Sobrecarga cannot be stunned (CD-08).
+	if Overcharge.isActive(player:GetAttribute(Attr.Player.OverchargeUntil), now()) then
 		return
 	end
 	local character = player.Character

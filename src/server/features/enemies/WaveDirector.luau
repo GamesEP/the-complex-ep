@@ -14,6 +14,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local DifficultyScaling = require(Shared.features.enemies.DifficultyScaling)
 local Arena = require(Shared.core.Arena)
+local Synergies = require(Shared.features.enemies.Synergies)
 local Waves = require(Shared.features.enemies.Waves)
 
 local EnemyService = require(script.Parent.EnemyService)
@@ -84,6 +85,8 @@ local function spawnWave(waveSpec: { [string]: number }, index: number)
 		turn
 	)
 
+	local preferredWeapons = Synergies.preferredWeaponsForWave(scaled)
+	local preferredCursor: { [string]: number } = {}
 	local slotIdx = 0
 	for _, kind in ipairs(kinds) do
 		local spec = Config.ENEMY_KINDS[kind]
@@ -96,7 +99,20 @@ local function spawnWave(waveSpec: { [string]: number }, index: number)
 			rawPos = farSlots[slotIdx]
 		end
 		local safePos = Arena.avoidObstacles(rawPos, 3.5, obstacles)
-		EnemyService.spawn(kind, safePos, diffId, partySize)
+		local prefList = preferredWeapons[kind]
+		local forcedWeapon: string? = nil
+		if prefList then
+			local nextIdx = (preferredCursor[kind] or 0) + 1
+			if nextIdx <= #prefList then
+				preferredCursor[kind] = nextIdx
+				forcedWeapon = prefList[nextIdx]
+			end
+		end
+		if forcedWeapon then
+			EnemyService.spawn(kind, safePos, diffId, { weapon = forcedWeapon, partySize = partySize })
+		else
+			EnemyService.spawn(kind, safePos, diffId, partySize)
+		end
 	end
 end
 

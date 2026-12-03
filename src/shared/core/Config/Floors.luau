@@ -193,7 +193,7 @@ Config.FLOORS = {
 				arena = "ComplexArenaCross",
 				waves = {
 					{ melee = 3, ranged = 3, gargoyle = 2, preacher = 1 },
-					{ melee = 3, ranged = 2, hound = 4, inquisitor = 1, grabber = 1 },
+					{ melee = 3, ranged = 2, hound = 4, contact = 1, inquisitor = 1, grabber = 1 },
 				},
 			},
 		},
@@ -307,7 +307,7 @@ Config.FLOORS = {
 				name = "ALTAR DE CENIZA",
 				arena = "ComplexArenaReactor",
 				waves = {
-					{ melee = 3, ranged = 2, exploder = 2, hound = 5, jailer = 1, grabber = 1 },
+					{ melee = 3, ranged = 2, exploder = 2, hound = 4, contact = 1, jailer = 1, grabber = 1 },
 					{ melee = 3, ranged = 3, area = 2, gargoyle = 2, preacher = 1, contact = 2, grabber = 1 },
 				},
 			},

@@ -193,6 +193,16 @@ killed by the blast still go through `EnemyService.damage` -> `kill` and roll dr
 self-destructing exploder itself does not. Crowd separation (`ENEMY_SPACING`) uses the same spatial
 grid to push nearby enemies apart in `O(local)` rather than `O(N^2)`.
 
+**Enemy Combo Synergies (`shared/features/enemies/Synergies` + `EnemyService/SynergyDirector`).**
+Nine paired combos across Displacement (*El Gancho Suicida*, *La Pinza*, *Congelar y Romper*),
+Containment (*Suelo Lava y Láser*, *Asfixia Eléctrica*, *Fuego Cruzado Vertical*), and Parry
+Overload (*Doble Espalda*, *El Trompo Blindado*, *Muralla de Carne*) coordinate partner windups,
+biased hook pulls, behind-player Ice Walls, skeleton screening lines, and Preacher target priority
+under global + per-pair cooldowns (`Config.SYNERGY_*`). `WaveDirector` queries
+`Synergies.preferredWeaponsForWave` so waves carrying a synergy lead guarantee its matching weapon
+variant partner. Every triggered combo broadcasts `synergyLink` (curved glowing tether + foot rings
+in `EnemyExpandedVfx`) and `enemySynergyLink` audio so players can read and counter-play each link.
+
 **Grabbers telegraph, immobilise, and drain 6 HP/s.** Modeled as `assets/models/EnemyGrabber.rbxmx`
 (the Gothic Coloso skinned rig, mounted at `ReplicatedStorage.Models.EnemyGrabber`), a grabber enters
 `windup` (`0.55 s`) showing its `TelegraphHighlight`, playing `enemyGrabberWindup`, and displaying

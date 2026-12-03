@@ -522,6 +522,19 @@ def enemy_minigun_steam() -> np.ndarray:
     return finalize(0.88 * hiss + pipe)
 
 
+def enemy_synergy_link() -> np.ndarray:
+    """Coordinated enemy combo link: dark-brass fifth + crisp arcane resonance ping."""
+    t = time_grid(0.46)
+    rng = rng_for("enemy-synergy-link.ogg")
+    horn = (
+        saw_sweep(t, 293.66, 311.13, harmonics=7) * 0.45
+        + saw_sweep(t, 440.0, 466.16, harmonics=6) * 0.35
+    ) * env_ad(t, 0.015, 1.8)
+    ping = modal_ring(t, [1174.66, 1760.0, 2349.3], [0.22, 0.14, 0.09], [0.55, 0.35, 0.22], attack=0.004)
+    spark = bandpass(rng.standard_normal(len(t)), 2400.0, 6200.0) * env_exp(t, 0.002, 0.07) * 0.35
+    return finalize(cathedral_reverb(soft_clip(0.72 * horn + 0.68 * ping + spark, 1.6), 0.38, 0.24))
+
+
 ENEMY_RECIPES = {
     "enemy-spin.ogg": enemy_spin,
     "enemy-phantom-charge.ogg": enemy_phantom_charge,
@@ -572,4 +585,5 @@ ENEMY_RECIPES = {
     "enemy-dual-cross-slash.ogg": enemy_dual_cross_slash,
     "enemy-shotgun-butt.ogg": enemy_shotgun_butt,
     "enemy-minigun-steam.ogg": enemy_minigun_steam,
+    "enemy-synergy-link.ogg": enemy_synergy_link,
 }

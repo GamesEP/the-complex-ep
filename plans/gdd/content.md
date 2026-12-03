@@ -137,3 +137,10 @@ salvarte. En los tres controles (PC, mando y móvil) se escapa pulsando el mismo
   daña a cualquier jugador dentro del óvalo y también a los demás enemigos cercanos
   (`Config.ENEMY_KINDS.exploder.enemyDamage`), permitiendo al jugador usar su explosión como ventaja
   táctica. Los enemigos eliminados por la explosión pueden soltar drops normalmente.
+- **Sinergias tácticas de escuadrón (`shared/features/enemies/Synergies` + `EnemyService/SynergyDirector`):**
+  9 combinaciones coordinadas entre parejas de enemigos (anunciadas con un vínculo energético
+  diegetico `synergyLink` y un pulso sonoro `enemySynergyLink`, reguladas por enfriamiento global y
+  por pareja en `Config.SYNERGY_*`) con contra-jugada clara:
+  1. **Desplazamiento y castigo:** *El Gancho Suicida* (`jailer` + `exploder`: arrastra al jugador hacia la mecha del Portador), *La Pinza* (`jailer` + `grabber`: arrastra al Coloso o dispara `rush` si el gancho falla) y *Congelar y Romper* (`frostKnight` + `melee:mace`: levanta el Muro de Carámbanos detrás del jugador mientras la Maza prepara `slam`).
+  2. **Encierro y negación de zona:** *Suelo Lava y Láser* (`area` + `ranged:plasma`: los viales sacan de cobertura al jugador justo cuando el Mago carga `beam`), *Asfixia Eléctrica* (`hound` + `contact`: el salto del Sabueso dispara `contactSurge` del Flagelante) y *Fuego Cruzado Vertical* (`ranged:minigun` + `gargoyle`: la ráfaga suprime el suelo mientras la Gárgola lanza `gargoyleDive`).
+  3. **Presión mental y sobrecarga de parry:** *Doble Espalda* (`melee:sword` + `inquisitor`: desfasa 0.55 s `phantomStep` e `inquisitorVanish`), *El Trompo Blindado* (`preacher` + `melee:dual`: prioriza escudo + prisa al Doble Hoja y activa su `spin`) y *Muralla de Carne* (`necromancer` + `ranged:rifle`: invoca los esqueletos en línea entre el jugador y el Cazador de Brujas y prepara su disparo pesado).

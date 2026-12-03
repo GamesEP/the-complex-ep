@@ -147,4 +147,12 @@ return {
 		pitchSpread = 0.04,
 		maxDistance = 90,
 	},
+	enemySynergyLink = {
+		file = "enemy-synergy-link.ogg",
+		fallbackId = 109675024264804,
+		volume = 0.78,
+		pitch = 1.0,
+		pitchSpread = 0.04,
+		maxDistance = 120,
+	},
 }

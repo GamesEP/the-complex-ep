@@ -17,6 +17,7 @@ local Abilities = require(Shared.features.combat.Abilities)
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 local Hitbox = require(Shared.features.enemies.Hitbox)
+local Synergies = require(Shared.features.enemies.Synergies)
 local Tactics = require(Shared.features.enemies.Tactics)
 local Axe = require(script.Parent.Axe)
 local BossActions = require(script.Parent.BossActions)
@@ -25,6 +26,7 @@ local ExpandedActions = require(script.Parent.ExpandedActions)
 local Grab = require(script.Parent.Grab)
 local Hazards = require(script.Parent.Hazards)
 local Projectiles = require(script.Parent.Projectiles)
+local SynergyDirector = require(script.Parent.SynergyDirector)
 local Types = require(script.Parent.Types)
 
 type Enemy = Types.Enemy
@@ -160,6 +162,8 @@ function Actions.onPhaseChanged(ctx: StepContext)
 		enemy.phantomStepIndex = 0
 		enemy.phantomOrigin = nil
 		enemy.phantomTarget = nil
+	elseif phase == "phantomStep" and before ~= "phantomStep" then
+		SynergyDirector.onBackstabStart(enemy, "phantomStep", target, ctx.t)
 	end
 
 	syncAlerts(enemy, ctx, activeAtk)
@@ -484,6 +488,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			enemy.burstLeft = burstCount - 1
 			enemy.nextBurstAt = ctx.t + (params.burstInterval or 0.18)
 		end
+		if enemy.weapon == "minigun" then
+			SynergyDirector.onMinigunBurstStart(enemy, ctx.target, ctx.t)
+		end
 		Projectiles.fire(enemy, ctx.target.root, atk)
 		return nil
 	end,
@@ -508,7 +515,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 				local d =
 					Vector3.new(other.body.Position.X - position.X, 0, other.body.Position.Z - position.Z).Magnitude
 				if d <= radius then
-					local score = d + (if other.shieldHp > 0 then 100 else 0)
+					local score = d
+						+ (if other.shieldHp > 0 then 100 else 0)
+						- Synergies.preacherPriorityBonus(other.kind, other.weapon)
 					table.insert(candidates, { ally = other, score = score })
 				end
 			end
@@ -518,6 +527,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		end)
 
 		local allyPositions: { Vector3 } = {}
+		local buffedAllies: { Enemy } = {}
 		local count = math.min(#candidates, maxTargets)
 		for i = 1, count do
 			local ally = candidates[i].ally
@@ -527,7 +537,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			ally.model:SetAttribute(Attr.Enemy.RelicShield, ally.shieldHp)
 			ally.model:SetAttribute(Attr.Enemy.RelicHasteUntil, ally.buffedUntil)
 			table.insert(allyPositions, ally.body.Position)
+			table.insert(buffedAllies, ally)
 		end
+		SynergyDirector.onPreacherBuffApplied(enemy, buffedAllies, ctx.target, ctx.t)
 		if enemy.hasJoints then
 			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
 		end
@@ -673,6 +685,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		ctx.position = ambushPos
 		Remotes.EnemyAnim:FireAllClients("shadowVanish", ambushPos)
 		Remotes.CombatSfx:FireAllClients("enemyInquisitorVanish", ambushPos)
+		SynergyDirector.onBackstabStart(enemy, "inquisitorVanish", ctx.target, ctx.t)
 		return nil
 	end,
 
@@ -735,6 +748,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		ctx.position = nextPos
 
 		Remotes.CombatSfx:FireAllClients("enemyHoundBite", nextPos)
+		SynergyDirector.onHoundBite(enemy, target, ctx.t)
 		if enemy.hasJoints then
 			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
 		end
@@ -758,6 +772,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 	areaLaunch = function(ctx)
 		lastAreaLaunchAt[ctx.target.player] = ctx.t
 		Hazards.launchAreaHazard(ctx.enemy, ctx.target.root.Position, ctx.grabbedPositions, ctx.t, ctx.attack)
+		SynergyDirector.onAreaMortarLaunch(ctx.enemy, ctx.target, ctx.t)
 		return nil
 	end,
 

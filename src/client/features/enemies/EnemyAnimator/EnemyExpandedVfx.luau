@@ -398,6 +398,50 @@ function EnemyExpandedVfx.handle(eventKind: string, arg1: any, arg2: any, arg3: 
 			drag = 3,
 		})
 		return true
+	elseif eventKind == "synergyLink" then
+		local fromPos = bodyPosOf(arg1)
+		local toPos = bodyPosOf(arg2)
+		local tint = if typeof(arg3) == "Color3" then arg3 else GOLD_FLASH
+		if fromPos and toPos then
+			Vfx.tether({
+				from = fromPos + Vector3.new(0, 2.6, 0),
+				to = toPos + Vector3.new(0, 2.6, 0),
+				color = tint,
+				coreColor = Color3.new(1, 1, 1),
+				duration = 0.65,
+				width = 1.05,
+				curve = 3.0,
+				textureKey = "beamEnergy",
+				textureSpeed = 5.5,
+				textureLength = 5.0,
+			})
+			Vfx.ring({
+				position = Vector3.new(fromPos.X, 0.3, fromPos.Z),
+				from = 1.2,
+				to = 6.2,
+				color = tint,
+				duration = 0.42,
+				width = 0.6,
+				halo = true,
+			})
+			Vfx.ring({
+				position = Vector3.new(toPos.X, 0.3, toPos.Z),
+				from = 1.2,
+				to = 6.8,
+				color = tint,
+				duration = 0.46,
+				width = 0.65,
+				halo = true,
+			})
+			Vfx.flash({
+				position = toPos + Vector3.new(0, 2.8, 0),
+				color = tint,
+				range = 18,
+				brightness = 3.0,
+				duration = 0.28,
+			})
+		end
+		return true
 	end
 	local _ = arg4
 	return false

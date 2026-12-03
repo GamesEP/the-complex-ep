@@ -27,6 +27,7 @@ local Tactics = require(Shared.features.enemies.Tactics)
 local Common = require(script.Parent.Common)
 local Hazards = require(script.Parent.Hazards)
 local Projectiles = require(script.Parent.Projectiles)
+local SynergyDirector = require(script.Parent.SynergyDirector)
 local Types = require(script.Parent.Types)
 
 type Enemy = Types.Enemy
@@ -544,12 +545,13 @@ ExpandedActions.HANDLERS = {
 		local pos = ctx.position
 		local atk = ctx.attack or ctx.phaseSpec.attacksById.iceWall
 		local dir = flatDirTo(pos, ctx.target.root.Position)
-		local right = Vector3.new(-dir.Z, 0, dir.X)
 		local dist = (atk and atk.params.distance) or 10
 		local segments = (atk and atk.params.segments) or Config.FROST_ICE_WALL_SEGMENTS
 		local dur = (atk and atk.params.duration) or Config.FROST_ICE_WALL_DURATION
 		local dmg = (atk and atk.damage) or 8
-		local center = pos + dir * math.min(dist, math.max(ctx.distance - 2.5, 6))
+		local defaultCenter = pos + dir * math.min(dist, math.max(ctx.distance - 2.5, 6))
+		local center, wallDir = SynergyDirector.resolveIceWallCombo(ctx.enemy, ctx.target, defaultCenter, dir, ctx.t)
+		local right = Vector3.new(-wallDir.Z, 0, wallDir.X)
 		local models = ReplicatedStorage:FindFirstChild("Models")
 		local template = models and models:FindFirstChild("IceWallSegment")
 		local half = (segments - 1) * 0.5
@@ -559,7 +561,7 @@ ExpandedActions.HANDLERS = {
 			local floorPos = Vector3.new(segPos.X, 0, segPos.Z)
 			if template and template:IsA("Model") then
 				local clone = template:Clone()
-				clone:PivotTo(CFrame.lookAt(floorPos, floorPos + dir))
+				clone:PivotTo(CFrame.lookAt(floorPos, floorPos + wallDir))
 				clone.Parent = board.folder
 				table.insert(iceWalls, {
 					model = clone,
@@ -574,7 +576,7 @@ ExpandedActions.HANDLERS = {
 				end
 			end
 		end
-		Remotes.EnemyAnim:FireAllClients("iceWall", center, dir, segments)
+		Remotes.EnemyAnim:FireAllClients("iceWall", center, wallDir, segments)
 		Remotes.CombatSfx:FireAllClients("enemyIceWall", center)
 		return nil
 	end,
@@ -630,9 +632,15 @@ ExpandedActions.HANDLERS = {
 		local spawnRad = (atk and atk.params.spawnRadius) or 9
 		local worldRef = board.worldRef
 		local diff = if worldRef then worldRef:GetAttribute(Attr.World.Difficulty) :: string? else nil
+		local wallPositions = SynergyDirector.resolveNecroSummonCombo(enemy, ctx.target, toSpawn, ctx.t)
 		for i = 1, toSpawn do
-			local angle = (i / math.max(toSpawn, 1)) * math.pi * 2 + math.random() * 0.6
-			local raw = pos + Vector3.new(math.cos(angle) * spawnRad, 0, math.sin(angle) * spawnRad)
+			local raw: Vector3
+			if wallPositions and wallPositions[i] then
+				raw = wallPositions[i]
+			else
+				local angle = (i / math.max(toSpawn, 1)) * math.pi * 2 + math.random() * 0.6
+				raw = pos + Vector3.new(math.cos(angle) * spawnRad, 0, math.sin(angle) * spawnRad)
+			end
 			local safe = Common.clampEnemyPos(raw, 2.0)
 			local skel = board.api.spawn("skeleton", Vector3.new(safe.X, 0, safe.Z), diff)
 			if skel then

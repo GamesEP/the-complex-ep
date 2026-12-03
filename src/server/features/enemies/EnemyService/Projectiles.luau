@@ -21,6 +21,7 @@ local GothicRig = require(Shared.features.enemies.GothicRig)
 local Hitbox = require(Shared.features.enemies.Hitbox)
 local Axe = require(script.Parent.Axe)
 local Common = require(script.Parent.Common)
+local SynergyDirector = require(script.Parent.SynergyDirector)
 local Types = require(script.Parent.Types)
 
 type Enemy = Types.Enemy
@@ -498,13 +499,15 @@ local function hitPlayerProjectile(
 					if stunPlayer and stunDur > 0 then
 						stunPlayer(target.player, stunDur)
 					end
-					-- Drag the hooked player toward the Jailer (or arena center if the Jailer fell)
-					-- using the wall-safe Knockback velocity path so players never clip out of bounds.
-					local anchorPos = if shot.shooter
-							and not shot.shooter.dead
-							and shot.shooter.body.Parent
-						then shot.shooter.body.Position
-						else Vector3.zero
+					-- Drag the hooked player toward the Jailer (or toward a coordinated Exploder/Colossus
+					-- under "El Gancho Suicida" / "La Pinza") using the wall-safe Knockback path.
+					local synergyAnchor = SynergyDirector.onJailerHookHit(shot.shooter, target, t)
+					local anchorPos = synergyAnchor
+						or if shot.shooter
+								and not shot.shooter.dead
+								and shot.shooter.body.Parent
+							then shot.shooter.body.Position
+							else Vector3.zero
 					local toAnchor =
 						Vector3.new(anchorPos.X - target.root.Position.X, 0, anchorPos.Z - target.root.Position.Z)
 					local dist = toAnchor.Magnitude
@@ -661,15 +664,20 @@ function Projectiles.step(
 				axeMissed = shot.isAxe == true and not shot.reflected
 			end
 		end
+		local hitTarget = false
 		if not done then
 			if shot.reflected then
 				done = hitReflectedProjectile(shot, position)
 			else
 				done, position = hitPlayerProjectile(shot, position, list, t)
+				hitTarget = done
 			end
 		end
 
 		if done then
+			if shot.isChainHook and not shot.reflected and not hitTarget then
+				SynergyDirector.onJailerHookMiss(shot.shooter, list, t)
+			end
 			finishProjectile(shot, prevPos, axeMissed, t)
 			table.remove(projectiles, i)
 		else

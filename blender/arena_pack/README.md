@@ -1,6 +1,6 @@
 # Gothic Medieval Arena Modular 3D Pack (`blender/arena_pack/`)
 
-Paquete modular de **42 archivos `.FBX` triangulados** (más sus 4 archivos `.blend` y renders de revisión en Cycles) modelados en Blender 5.3 para **Roblox Studio** (*The Complex / El Complejo*, vista isométrica/cenital, escala R15/R6).
+Paquete modular de **46 archivos `.FBX` triangulados** (más sus 5 archivos `.blend` y renders de revisión en Cycles) modelados en Blender 5.3 para **Roblox Studio** (*The Complex / El Complejo*, vista isométrica/cenital, escala R15/R6).
 
 ## Convenciones técnicas
 - **Escala:** `1` unidad de Blender = `1` Stud de Roblox (`global_scale = 1.0`, eje `+Y` arriba, `-Z` al frente).
@@ -69,10 +69,22 @@ Paquete modular de **42 archivos `.FBX` triangulados** (más sus 4 archivos `.bl
 | `Loot_Chest_Lid.fbx` | 880 | Tapa arqueada separada con pivote en la bisagra trasera |
 | `Loot_Chest_Complete.fbx` | 1,768 | Cofre completo con `Loot_Chest_Base` y `Loot_Chest_Lid` como mallas separadas articulables |
 
+### Set 5 — Hitos de la Arena (`build_set5_landmarks.py`)
+| Archivo `.fbx` | Triángulos | Descripción |
+|---|---:|---|
+| `Obelisk_Runic.fbx` | 1,200 | Obelisco Rúnico: fuste ahusado sobre zócalo escalonado. Las runas son una segunda malla, `Obelisk_Runic_Glow`, con el mismo pivote: en Studio ponerle `Material = Neon` y color carmesí |
+| `Mourner_Statue.fbx` | 2,560 | La Plañidera: estatua encapuchada con alas plegadas que sostiene un incensario encendido |
+| `Confessional_Ruined.fbx` | 1,248 | Confesionario en Ruinas: tres cabinas de madera, puerta colgando de una bisagra, celosías y techo partido |
+| `Wave_Elevator.fbx` | 5,864 | Elevador de Oleadas: pórtico de madera con poleas, engranaje de manivela y jaula de hierro encadenada |
+
+Posiciones en la arena: `ARENA_SHARED_PROPS` (Set 5) en `src/server/features/world/ArenaDressing.luau`; sus cascos de
+colisión, en `LANDMARK_OBSTACLES` de `src/shared/core/Config/World.luau`. El obelisco va siempre en el centro.
+
 ## Regeneración
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/arena_pack/build_set1_structures.py
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/arena_pack/build_set2_perimeter.py
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/arena_pack/build_set3_ground.py
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/arena_pack/build_set4_dynamic.py
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python blender/arena_pack/build_set5_landmarks.py
 ```

@@ -146,11 +146,13 @@ function Arena.selfTest()
 	)
 	assert(not Arena.hitsObstacle(Vector3.new(-20, 2, -38), 1.0, boxes), "hitsObstacle ignores clear lane outside box")
 
-	-- Every tracked arena layout keeps the center spawn pad clear.
+	-- Every tracked arena layout keeps the spawn pad clear. Checked at `SPAWN_OFFSET`, not the
+	-- centre: the Runic Obelisk stands on the centre seal, and players arrive South of it.
+	local spawn = Config.SPAWN_OFFSET.Position
 	for layoutName, obstacles in pairs(Config.ARENA_LAYOUTS) do
 		assert(
-			not Arena.hitsObstacle(Vector3.new(0, 2, 0), 3.0, obstacles),
-			`{layoutName} center spawn must stay clear`
+			not Arena.hitsObstacle(Vector3.new(spawn.X, 2, spawn.Z), 3.0, obstacles),
+			`{layoutName} spawn pad must stay clear`
 		)
 	end
 end

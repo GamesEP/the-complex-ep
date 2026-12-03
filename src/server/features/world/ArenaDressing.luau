@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Remotes = require(Shared.core.Net.Remotes)
+local Assets = require(Shared.core.Assets)
 local Melee = require(Shared.features.combat.Melee)
 
 local ArenaDressing = {}
@@ -158,8 +159,6 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	-- Set 1: Monumental Gothic Pointed Arches along North & West Cathedral Walls
 	{ model = "Gothic_Pointed_Arch", x = -46.0, y = 0, z = -88.0, yaw = 0, collide = false },
 	{ model = "Gothic_Pointed_Arch", x = -26.0, y = 0, z = -88.0, yaw = 0, collide = false },
-	{ model = "Gothic_Pointed_Arch", x = 26.0, y = 0, z = -88.0, yaw = 0, collide = false },
-	{ model = "Gothic_Pointed_Arch", x = 46.0, y = 0, z = -88.0, yaw = 0, collide = false },
 	{ model = "Gothic_Pointed_Arch", x = -88.0, y = 0, z = -46.0, yaw = 90, collide = false },
 	{ model = "Gothic_Pointed_Arch", x = -88.0, y = 0, z = 46.0, yaw = 90, collide = false },
 
@@ -214,6 +213,12 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	{ model = "Chain_Hanging_Vertical", x = -86.6, y = 13.0, z = -20.0, yaw = 90, collide = false },
 	{ model = "Chain_Hanging_Vertical", x = -86.6, y = 13.0, z = 20.0, yaw = 90, collide = false },
 
+	-- Set 1: Processional arches over the North carpet aisle to the Gate. They stood against the
+	-- North wall east of the Gate, where they read as doorways that led nowhere; over the carpet they
+	-- frame the walk to the real exit. Non-colliding, so the aisle stays a clear fighting lane.
+	{ model = "Gothic_Pointed_Arch", x = 0, y = 0, z = -33.0, yaw = 0, collide = false },
+	{ model = "Gothic_Pointed_Arch", x = 0, y = 0, z = -53.0, yaw = 0, collide = false },
+
 	-- Set 3: Ground Details (Cross-Shaped Crimson Ritual Rugs, Floor Grates, Cracked Slabs, Rubble, Candles)
 	{ model = "Rug_Ritual_Long", x = 0, y = 0.04, z = -21.0, yaw = 0, collide = false },
 	{ model = "Rug_Ritual_Long", x = 0, y = 0.04, z = 21.0, yaw = 180, collide = false },
@@ -221,6 +226,9 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	{ model = "Rug_Ritual_Long", x = 21.0, y = 0.04, z = 0, yaw = -90, collide = false },
 	{ model = "Rug_Ritual_Wide", x = 0, y = 0.04, z = -43.0, yaw = 0, collide = false },
 	{ model = "Rug_Ritual_Wide", x = -43.0, y = 0.04, z = 0, yaw = 90, collide = false },
+	-- The cross completed South and East (only North and West had their wide ends).
+	{ model = "Rug_Ritual_Wide", x = 0, y = 0.04, z = 43.0, yaw = 180, collide = false },
+	{ model = "Rug_Ritual_Wide", x = 43.0, y = 0.04, z = 0, yaw = -90, collide = false },
 
 	{ model = "Floor_Grate_Square", x = -24.0, y = 0.02, z = -24.0, yaw = 0, collide = false },
 	{ model = "Floor_Grate_Square", x = 24.0, y = 0.02, z = -24.0, yaw = 0, collide = false },
@@ -237,6 +245,24 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	{ model = "Rubble_Brick_Mound", x = -70.0, y = 0, z = 34.0, yaw = -35, collide = false },
 	{ model = "Rubble_Brick_Mound", x = 52.0, y = 0, z = 72.0, yaw = 20, collide = false },
 
+	-- The East and South bands were bare. The camera looks from the South-East, so only low pieces go
+	-- here (sarcophagi, slabs, grates, rubble, candles): nothing that hides a fight behind it.
+	{ model = "Sarcophagus_Cross_Intact", x = 74.0, y = 0, z = -42.0, yaw = 90, collide = true },
+	{ model = "Sarcophagus_Cross_Broken", x = 74.0, y = 0, z = 42.0, yaw = 90, collide = true },
+	{ model = "Sarcophagus_Cross_Intact", x = -16.0, y = 0, z = 72.0, yaw = 0, collide = true },
+	{ model = "Sarcophagus_Cross_Broken", x = 16.0, y = 0, z = 72.0, yaw = 0, collide = true },
+	{ model = "Floor_Cracked_Slab", x = 68.0, y = 0.02, z = -24.0, yaw = 35, collide = false },
+	{ model = "Floor_Cracked_Slab", x = 66.0, y = 0.02, z = 26.0, yaw = -50, collide = false },
+	{ model = "Floor_Cracked_Slab", x = -30.0, y = 0.02, z = 66.0, yaw = 10, collide = false },
+	{ model = "Floor_Grate_Square", x = 70.0, y = 0.02, z = 0.0, yaw = 0, collide = false },
+	{ model = "Floor_Grate_Square", x = 0, y = 0.02, z = 70.0, yaw = 0, collide = false },
+	{ model = "Rubble_Brick_Mound", x = 78.0, y = 0, z = 56.0, yaw = -15, collide = false },
+	{ model = "Rubble_Brick_Mound", x = 30.0, y = 0, z = 78.0, yaw = 40, collide = false },
+	{ model = "Candles_Cluster_Small", x = 62.0, y = 0, z = -5.5, yaw = 30, collide = false },
+	{ model = "Candles_Cluster_Small", x = 62.0, y = 0, z = 5.5, yaw = -30, collide = false },
+	{ model = "Candles_Cluster_Large", x = -6.0, y = 0, z = 60.5, yaw = 10, collide = false },
+	{ model = "Candles_Cluster_Large", x = 6.0, y = 0, z = 60.5, yaw = -10, collide = false },
+
 	{ model = "Candelabra_Standing_3Arm", x = -31.0, y = 0, z = -72.0, yaw = 10, collide = false },
 	{ model = "Candelabra_Standing_3Arm", x = -61.0, y = 0, z = -72.0, yaw = -10, collide = false },
 	{ model = "Candelabra_Standing_3Arm", x = -82.0, y = 0, z = -19.0, yaw = 90, collide = false },
@@ -246,6 +272,15 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	{ model = "Candles_Cluster_Small", x = -40.5, y = 0, z = -72.2, yaw = 0, collide = false },
 	{ model = "Candles_Cluster_Small", x = -51.5, y = 0, z = -72.2, yaw = 180, collide = false },
 	{ model = "Candles_Cluster_Large", x = 44.5, y = 0, z = -79.5, yaw = 12, collide = false },
+
+	-- Set 5: Landmarks (`blender/arena_pack/build_set5_landmarks.py`). The Runic Obelisk is the
+	-- arena's centrepiece on every layout, which is why `Config.SPAWN_OFFSET` lands players south
+	-- of it rather than on the dais seal. The tall ones keep to the North and West like Set 2.
+	-- Each one also has a hull in `Config/World.luau` (`LANDMARK_OBSTACLES`): move both together.
+	{ model = "Obelisk_Runic", x = 0, y = 0.08, z = 0, yaw = 0, collide = true },
+	{ model = "Confessional_Ruined", x = 20.0, y = 0, z = -73.0, yaw = 0, collide = true },
+	{ model = "Wave_Elevator", x = -70.0, y = 0, z = -16.0, yaw = 90, collide = true },
+	{ model = "Mourner_Statue", x = -68.0, y = 0, z = 16.0, yaw = 90, collide = true },
 
 	-- Set 4: Flaming Stone Braziers (placed cleanly outside crypt fences, chests, & altars),
 	-- Articulated Reliquary Chests, & Destructible Supply Clusters
@@ -555,9 +590,24 @@ end
 -- Public API
 --=============================================================================
 
+-- The Lobby emblem (assets/lobby-emblem.png, made in VectorCraft) on the generator-owned
+-- `LobbyEmblem` plate. Until `make sync-assets` (or the staging publish) uploads the PNG its id is 0
+-- and the decal stays blank, leaving the dais's carved sigils showing.
+local LOBBY_EMBLEM_FILE = "lobby-emblem.png"
+
+local function applyLobbyEmblem(hub: Model)
+	local id = Assets.id(LOBBY_EMBLEM_FILE)
+	local plate = hub:FindFirstChild("LobbyEmblem", true)
+	local decal = plate and plate:FindFirstChild("Emblem")
+	if id > 0 and decal and decal:IsA("Decal") then
+		decal.Texture = `rbxassetid://{id}`
+	end
+end
+
 function ArenaDressing.dressHub(hub: Model)
 	local dressing, destructibles = ensureFolders(hub)
 	mountPropList(hub, HUB_PROPS, dressing, destructibles)
+	applyLobbyEmblem(hub)
 end
 
 -- Legacy `ComplexArena` perimeter braziers whose footprints are replaced by the NW Fenced Crypt

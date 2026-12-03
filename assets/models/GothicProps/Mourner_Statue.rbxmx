@@ -1,0 +1,387 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Meta name="ExplicitAutoJoints">true</Meta>
+	<External>null</External>
+	<External>nil</External>
+	<Item class="Model" referent="RBX321E32A7C2BC497592B7FF7C8FAA07B6">
+		<Properties>
+			<Content name="ExplorerIconContent">
+				<null></null>
+			</Content>
+			<token name="LevelOfDetail">0</token>
+			<CoordinateFrame name="ModelMeshCFrame">
+				<X>0</X>
+				<Y>0</Y>
+				<Z>0</Z>
+				<R00>1</R00>
+				<R01>1.4997599e-32</R01>
+				<R02>0</R02>
+				<R10>1.4997599e-32</R10>
+				<R11>1</R11>
+				<R12>0</R12>
+				<R20>0</R20>
+				<R21>0</R21>
+				<R22>1</R22>
+			</CoordinateFrame>
+			<SharedString name="ModelMeshData">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<Vector3 name="ModelMeshSize">
+				<X>0</X>
+				<Y>0</Y>
+				<Z>0</Z>
+			</Vector3>
+			<token name="ModelStreamingMode">0</token>
+			<bool name="NeedsPivotMigration">false</bool>
+			<Ref name="PrimaryPart">RBX420429EDB41B4665BDE967C660E417D1</Ref>
+			<float name="ScaleFactor">0.00999999978</float>
+			<SharedString name="SlimHash">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<SharedString name="SlimNormalizationData">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<OptionalCoordinateFrame name="WorldPivotData">
+				<CFrame>
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CFrame>
+			</OptionalCoordinateFrame>
+			<BinaryString name="AttributesSerialize"><![CDATA[AQAAAA4AAABSQlhfUmVpbXBvcnRJZAIkAAAAMjYzMTY0MmMtMTdkNy00Mzk3LWE2NDctOTNk
+N2YwZTY5NDBm]]></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<string name="Name">Mourner_Statue</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">133757021133814</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+		</Properties>
+		<Item class="MeshPart" referent="RBX420429EDB41B4665BDE967C660E417D1">
+			<Properties>
+				<bool name="DoubleSided">false</bool>
+				<bool name="HasJointOffset">false</bool>
+				<bool name="HasSkinnedMesh">false</bool>
+				<Vector3 name="InitialSize">
+					<X>313.637207</X>
+					<Y>646.126587</Y>
+					<Z>280</Z>
+				</Vector3>
+				<Vector3 name="JointOffset">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+				</Vector3>
+				<Content name="MeshContent">
+					<uri>rbxassetid://129862787206166</uri>
+				</Content>
+				<BinaryString name="PhysicsData"></BinaryString>
+				<token name="RenderFidelity">0</token>
+				<Content name="TextureContent">
+					<null></null>
+				</Content>
+				<int name="VertexCount">0</int>
+				<SharedString name="AeroMeshData">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<token name="FluidFidelityInternal">0</token>
+				<bool name="InertiaMigrated">false</bool>
+				<SharedString name="PhysicalConfigData">bTiLLoNh9OznoTf5BfKRag==</SharedString>
+				<Vector3 name="UnscaledCofm">
+					<X>8.56042425e-06</X>
+					<Y>-120.913383</Y>
+					<Z>0.208511963</Z>
+				</Vector3>
+				<Vector3 name="UnscaledVolInertiaDiags">
+					<X>5.14797142e+11</X>
+					<Y>1.09258465e+11</Y>
+					<Z>5.14335015e+11</Z>
+				</Vector3>
+				<Vector3 name="UnscaledVolInertiaOffDiags">
+					<X>9455.36816</X>
+					<Y>226.624344</Y>
+					<Z>-5.35008666e+09</Z>
+				</Vector3>
+				<float name="UnscaledVolume">16259497</float>
+				<bool name="Anchored">true</bool>
+				<bool name="AudioCanCollide">true</bool>
+				<float name="BackParamA">-0.5</float>
+				<float name="BackParamB">0.5</float>
+				<token name="BackSurface">0</token>
+				<token name="BackSurfaceInput">0</token>
+				<float name="BottomParamA">-0.5</float>
+				<float name="BottomParamB">0.5</float>
+				<token name="BottomSurface">0</token>
+				<token name="BottomSurfaceInput">0</token>
+				<CoordinateFrame name="CFrame">
+					<X>0</X>
+					<Y>3.23059082</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+				<bool name="CanCollide">true</bool>
+				<bool name="CanQuery">true</bool>
+				<bool name="CanTouch">true</bool>
+				<bool name="CastShadow">true</bool>
+				<string name="CollisionGroup">Default</string>
+				<int name="CollisionGroupId">0</int>
+				<Color3uint8 name="Color3uint8">4284241748</Color3uint8>
+				<PhysicalProperties name="CustomPhysicalProperties">
+					<CustomPhysics>false</CustomPhysics>
+				</PhysicalProperties>
+				<bool name="EnableFluidForces">true</bool>
+				<float name="FrontParamA">-0.5</float>
+				<float name="FrontParamB">0.5</float>
+				<token name="FrontSurface">0</token>
+				<token name="FrontSurfaceInput">0</token>
+				<float name="LeftParamA">-0.5</float>
+				<float name="LeftParamB">0.5</float>
+				<token name="LeftSurface">0</token>
+				<token name="LeftSurfaceInput">0</token>
+				<bool name="Locked">false</bool>
+				<bool name="Massless">false</bool>
+				<token name="Material">800</token>
+				<string name="MaterialVariantSerialized"></string>
+				<CoordinateFrame name="PivotOffset">
+					<X>0</X>
+					<Y>-3.23063278</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>1.22464685e-16</R01>
+					<R02>-1.22464685e-16</R02>
+					<R10>-1.22464685e-16</R10>
+					<R11>1</R11>
+					<R12>-1.22464685e-16</R12>
+					<R20>1.22464685e-16</R20>
+					<R21>1.22464685e-16</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+				<float name="Reflectance">0</float>
+				<float name="RightParamA">-0.5</float>
+				<float name="RightParamB">0.5</float>
+				<token name="RightSurface">0</token>
+				<token name="RightSurfaceInput">0</token>
+				<int name="RootPriority">0</int>
+				<Vector3 name="RotVelocity">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+				</Vector3>
+				<float name="TopParamA">-0.5</float>
+				<float name="TopParamB">0.5</float>
+				<token name="TopSurface">0</token>
+				<token name="TopSurfaceInput">0</token>
+				<float name="Transparency">0</float>
+				<Vector3 name="Velocity">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+				</Vector3>
+				<Vector3 name="size">
+					<X>3.13637209</X>
+					<Y>6.46126556</Y>
+					<Z>2.79999995</Z>
+				</Vector3>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<string name="Name">Mourner_Statue</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			</Properties>
+		</Item>
+	</Item>
+	<SharedStrings>
+		<SharedString md5="bTiLLoNh9OznoTf5BfKRag==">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
+</SharedString>
+		<SharedString md5="yuZpQdnvvUBOTYh1jqZ2cA=="></SharedString>
+	</SharedStrings>
+</roblox>

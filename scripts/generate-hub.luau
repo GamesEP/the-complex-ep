@@ -557,6 +557,24 @@ local function buildComplexHub(): any
 		canCollide = false,
 		parent = floorDetail,
 	})
+	-- The Lobby emblem (assets/lobby-emblem.png, drawn in VectorCraft by
+	-- scripts/vectorcraft/build_lobby_emblem.py) lies on the dais above the sigils. The plate is
+	-- invisible and its decal starts blank: ArenaDressing.dressHub sets the texture from the
+	-- uploaded asset id, so until the PNG is uploaded the dais shows its carved sigils as before.
+	local emblem = part({
+		name = "LobbyEmblem",
+		size = Vector3.new(22, 0.02, 22),
+		cframe = CFrame.new(0, 0.09, 4),
+		color = C_STONE_CARVED,
+		transparency = 1,
+		canCollide = false,
+		castShadow = false,
+		parent = floorDetail,
+	})
+	local emblemDecal = Instance.new("Decal")
+	emblemDecal.Name = "Emblem"
+	emblemDecal.Face = Enum.NormalId.Top
+	emblemDecal.Parent = emblem
 	-- Carved stone curbing & tarnished brass corner medallions framing the dais (no neon strips).
 	for _, spec in ipairs({
 		{ "DaisCurbN", Vector3.new(23, 0.10, 0.9), CFrame.new(0, 0.032, -9.8) },

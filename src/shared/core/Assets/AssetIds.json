@@ -54,6 +54,11 @@
     "sha256": "7ee9c0607ebb8e0c4ea304d9dd7a1d83bf55592331ff45fa70dec5e2a66e252e",
     "type": "Audio"
   },
+  "lobby-emblem.png": {
+    "assetId": "86682639666793",
+    "sha256": "8676a1ebeb845442b9eb67df1fda280229d17f48a24543e06f4e90d510aaf295",
+    "type": "Decal"
+  },
   "player-attack-heavy.ogg": {
     "assetId": "122509696422225",
     "sha256": "cb4d017d1a5dc879149dcedfc76fb7e0d891e2278308b79ec07aa5b2430ecd1b",

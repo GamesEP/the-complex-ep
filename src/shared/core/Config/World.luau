@@ -15,8 +15,9 @@ Config.ROOM_FLOOR_COLOR = Color3.fromRGB(46, 43, 44)
 Config.ROOM_WALL_COLOR = Color3.fromRGB(56, 52, 54)
 Config.ROOM_FLOOR_MATERIAL = Enum.Material.Slate
 
--- Offset from the arena's pivot where players arrive (centre Gothic entry dais).
-Config.SPAWN_OFFSET = CFrame.new(0, 4, 0)
+-- Offset from the arena's pivot where players arrive: on the centre dais, just South of the Runic
+-- Obelisk that stands on its seal (`ArenaDressing`, Set 5). At z = 0 a player spawned inside it.
+Config.SPAWN_OFFSET = CFrame.new(0, 4, 12)
 
 -- Shared perimeter prop obstacles present on every 180x180 Gothic arena model (`scripts/generate-arena.luau`).
 local PERIMETER_OBSTACLES = {
@@ -63,10 +64,20 @@ local PERIMETER_OBSTACLES = {
 	{ x = 88.0, z = 62, radius = 1.1 },
 }
 
+-- Set 5 landmarks, placed on every layout by `ArenaDressing` (ARENA_SHARED_PROPS): move both together.
+local LANDMARK_OBSTACLES = {
+	{ x = 0, z = 0, halfX = 2.3, halfZ = 2.3 }, -- Runic Obelisk plinth
+	{ x = 20, z = -73, halfX = 3.0, halfZ = 1.8 }, -- Ruined Confessional
+	{ x = -70, z = -16, halfX = 3.2, halfZ = 3.2 }, -- Wave Elevator base
+	{ x = -68, z = 16, halfX = 1.4, halfZ = 1.4 }, -- Mourner statue plinth
+}
+
 local function mergeObstacles(interior: { any }): { any }
 	local out = table.clone(interior)
-	for _, obs in ipairs(PERIMETER_OBSTACLES) do
-		table.insert(out, obs)
+	for _, list in ipairs({ PERIMETER_OBSTACLES, LANDMARK_OBSTACLES }) do
+		for _, obs in ipairs(list) do
+			table.insert(out, obs)
+		end
 	end
 	return out
 end

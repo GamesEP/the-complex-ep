@@ -155,14 +155,20 @@ end
 
 local function testAudioCatalog()
 	local count = 0
+	local seenFiles: { [string]: string } = {}
 	for cue, spec in pairs(Config.SFX) do
 		assert(spec.file:match("%.ogg$") ~= nil or spec.file:match("%.mp3$") ~= nil, `{cue} file must be .ogg or .mp3`)
+		assert(
+			seenFiles[spec.file] == nil,
+			`duplicate SFX file "{spec.file}" shared by "{seenFiles[spec.file]}" and "{cue}"`
+		)
+		seenFiles[spec.file] = cue
 		assert(spec.fallbackId > 0, `{cue} fallbackId must be positive`)
 		assert(spec.volume > 0 and spec.volume <= 10, `{cue} volume must be positive`)
 		assert(spec.pitch > 0, `{cue} pitch must be positive`)
 		count += 1
 	end
-	assert(count >= 60, `expected full semantic Config.SFX catalog, got {count}`)
+	assert(count >= 95, `expected full 1-to-1 Config.SFX catalog, got {count}`)
 
 	local bgm = Config.BGM
 	assert(bgm ~= nil, "missing Config.BGM")

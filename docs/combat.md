@@ -408,10 +408,9 @@ share one player without cross-feature requires):
   Gothic enemy archetype, boss entrance (`CombatAudio.bossEntryCue`), boss attack/phase shift, run
   outcome (`bossOhVictory`, `runDefeat`), revive transition (`playerDowned`, `reviveChannel`,
   `playerRevived`), and UI interaction (`uiClick`, `uiOfferOpen`, `uiReplaceMode`, `uiInvite`) has
-  its own key in `Config.SFX`. All combat, ability, enemy, and boss cues point to dedicated mono
-  44.1 kHz Ogg Vorbis files under `assets/` (synthesized deterministically by
-  `python scripts/generate-sfx.py`, ready for `make sync-assets`); remaining Run/Revive/UI cues
-  keep temporary pitch-tuned aliases until the Part 3 UI/BGM audio pass.
+  its own key and dedicated mono 44.1 kHz Ogg Vorbis file under `assets/` (1-to-1 uniqueness
+  enforced by `CombatAudio.selfTest`; procedural cues generated deterministically by
+  `python scripts/generate-sfx.py`, ready for `make sync-assets`).
 - **3D spatial anchors live on `workspace.Terrain`**, not inside enemy models: an exploder
   destroys its `Model` on the frame it detonates, which would cut off the blast tail if the
   `Sound` were parented to its `Body`. Each temporary `Attachment` cleans up on `Sound.Ended`,

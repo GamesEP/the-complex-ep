@@ -7,7 +7,7 @@ spatialization in Roblox).
 
 Run:
     python scripts/generate-sfx.py                  # generate all groups
-    python scripts/generate-sfx.py --group player   # player / enemies / bosses
+    python scripts/generate-sfx.py --group flow     # player / enemies / bosses / flow
     python scripts/generate-sfx.py --only ability-taunt.ogg
 
 Then upload via `make sync-assets` (or `.\make.ps1 sync-assets`) to record their
@@ -26,6 +26,7 @@ sys.path.insert(0, str(LIB_DIR))
 from audio_dsp import SR, write_ogg  # noqa: E402
 from sfx_bosses import BOSS_RECIPES  # noqa: E402
 from sfx_enemies import ENEMY_RECIPES  # noqa: E402
+from sfx_flow import FLOW_RECIPES  # noqa: E402
 from sfx_player import PLAYER_RECIPES  # noqa: E402
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "assets"
@@ -34,6 +35,7 @@ GROUPS = {
     "player": PLAYER_RECIPES,
     "enemies": ENEMY_RECIPES,
     "bosses": BOSS_RECIPES,
+    "flow": FLOW_RECIPES,
 }
 
 

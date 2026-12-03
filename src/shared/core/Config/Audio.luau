@@ -6,9 +6,9 @@
 -- are audible before Open Cloud upload is configured. Once `Assets.id(file)` is non-zero, the
 -- custom file wins automatically.
 --
--- Combat, ability, enemy, and boss cues all own dedicated mono 44.1 kHz `.ogg` files (generated
--- via `python scripts/generate-sfx.py`). Remaining Run/Revive/UI cues marked `-- Target:` await
--- Part 3's UI/BGM audio pass. See docs/combat.md.
+-- Every SFX cue owns a dedicated mono 44.1 kHz `.ogg` file under `assets/` (no shared/recycled
+-- audio files across distinct cues; enforced by `CombatAudio.selfTest`). Procedural cues can be
+-- regenerated deterministically via `python scripts/generate-sfx.py`. See docs/combat.md.
 local Config = {}
 
 export type SfxSpec = {
@@ -643,13 +643,12 @@ Config.SFX = {
 		pitchSpread = 0.02,
 		maxDistance = 150,
 	},
-	-- Target: run-victory.ogg
 	bossOhVictory = {
-		file = "drop-buff.ogg",
+		file = "run-victory.ogg",
 		fallbackId = 100288208393628,
-		volume = 0.85,
+		volume = 0.88,
 		pitch = 1.0,
-		pitchSpread = 0.02,
+		pitchSpread = 0.01,
 		maxDistance = 140,
 	},
 	-- Boss Oh attacks
@@ -777,104 +776,88 @@ Config.SFX = {
 	},
 
 	-- =========================================================================
-	-- Run flow, Revive & UI (dedicated .ogg files authored in Part 3)
+	-- Run flow, Revive & UI
 	-- =========================================================================
 	-- North Blast Door / Cathedral Gate unlock when a room is cleared.
-	-- Target: door-open.ogg
 	doorOpen = {
-		file = "drop-heal.ogg",
+		file = "door-open.ogg",
 		fallbackId = 7381723941,
-		volume = 0.75,
-		pitch = 0.92,
+		volume = 0.82,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 120,
 	},
 	-- Squad wipe / defeat stinger.
-	-- Target: run-defeat.ogg
 	runDefeat = {
-		file = "enemy-grabber-grab.ogg",
+		file = "run-defeat.ogg",
 		fallbackId = 9116701240,
-		volume = 0.82,
-		pitch = 0.52,
+		volume = 0.86,
+		pitch = 1.0,
 		pitchSpread = 0.01,
 		maxDistance = 140,
 	},
 	-- Co-op Downed, channeling start, and 5 s Ally Revive cues.
-	-- Target: player-downed.ogg
 	playerDowned = {
-		file = "enemy-exploder-blast.ogg",
+		file = "player-downed.ogg",
 		fallbackId = 138533090376585,
-		volume = 0.72,
-		pitch = 0.65,
-		pitchSpread = 0.03,
+		volume = 0.78,
+		pitch = 1.0,
+		pitchSpread = 0.02,
 		maxDistance = 120,
-		maxDuration = 0.6,
 	},
-	-- Target: revive-channel.ogg
 	reviveChannel = {
-		file = "drop-heal.ogg",
+		file = "revive-channel.ogg",
 		fallbackId = 7381723941,
-		volume = 0.52,
-		pitch = 1.38,
+		volume = 0.6,
+		pitch = 1.0,
 		pitchSpread = 0.02,
 		maxDistance = 80,
-		maxDuration = 0.45,
 	},
-	-- Target: player-revived.ogg
 	playerRevived = {
-		file = "drop-buff.ogg",
+		file = "player-revived.ogg",
 		fallbackId = 100288208393628,
 		volume = 0.85,
-		pitch = 1.18,
-		pitchSpread = 0.03,
+		pitch = 1.0,
+		pitchSpread = 0.02,
 		maxDistance = 120,
 	},
 	-- Upgrade card pick confirmation chime.
-	-- Target: ui-upgrade-pick.ogg
 	upgradePick = {
-		file = "drop-buff.ogg",
+		file = "ui-upgrade-pick.ogg",
 		fallbackId = 100288208393628,
-		volume = 0.65,
-		pitch = 1.28,
+		volume = 0.68,
+		pitch = 1.0,
 		pitchSpread = 0.03,
 		maxDistance = 60,
 	},
 	-- Subtle 2D UI interactions.
-	-- Target: ui-click.ogg
 	uiClick = {
-		file = "player-block.ogg",
+		file = "ui-click.ogg",
 		fallbackId = 9119072674,
-		volume = 0.28,
-		pitch = 1.65,
+		volume = 0.42,
+		pitch = 1.0,
 		pitchSpread = 0.04,
-		maxDuration = 0.14,
 	},
-	-- Target: ui-offer-open.ogg
 	uiOfferOpen = {
-		file = "drop-heal.ogg",
+		file = "ui-offer-open.ogg",
 		fallbackId = 7381723941,
-		volume = 0.36,
-		pitch = 1.48,
+		volume = 0.5,
+		pitch = 1.0,
 		pitchSpread = 0.02,
-		maxDuration = 0.28,
 	},
-	-- Target: ui-replace-mode.ogg
 	uiReplaceMode = {
-		file = "player-parry.ogg",
+		file = "ui-replace-mode.ogg",
 		fallbackId = 109675024264804,
-		volume = 0.35,
-		pitch = 1.6,
+		volume = 0.52,
+		pitch = 1.0,
 		pitchSpread = 0.02,
-		maxDuration = 0.2,
 	},
-	-- Target: ui-invite.ogg
 	uiInvite = {
-		file = "drop-buff.ogg",
+		file = "ui-invite.ogg",
 		fallbackId = 100288208393628,
-		volume = 0.45,
-		pitch = 1.45,
+		volume = 0.58,
+		pitch = 1.0,
 		pitchSpread = 0.02,
-		maxDuration = 0.35,
 	},
 } :: { [string]: SfxSpec }
 

@@ -19,6 +19,9 @@ export type HitContext = {
 	blocking: boolean,
 	parryUntil: any,
 	defenseBuffUntil: any,
+	armorShredUntil: any?,
+	armorShredFactor: number?,
+	guardBreakMultiplier: number?,
 	canDodge: boolean?,
 	canBlock: boolean?,
 	canParry: boolean?,
@@ -38,9 +41,14 @@ export type WalkSpeedContext = {
 	chargeMultiplier: number?,
 	stunned: boolean?,
 	attackLocked: boolean?,
+	frostStacks: any?,
+	frostUntil: any?,
+	slowUntil: any?,
+	slowFactor: number?,
 }
 
--- Resolves incoming damage against Dash i-frames, Parry window, Block guard, and Defense buff.
+-- Resolves incoming damage against Dash i-frames, Parry window, Block guard (with optional
+-- guard-break multiplier for Mace `Rompeguardias`), Defense buff, and Armor-Shred debuff.
 function Defense.resolveHit(rawDamage: number, ctx: HitContext): (number, HitOutcome)
 	if rawDamage <= 0 then
 		return 0, "hit"
@@ -59,18 +67,36 @@ function Defense.resolveHit(rawDamage: number, ctx: HitContext): (number, HitOut
 	if type(ctx.defenseBuffUntil) == "number" and ctx.now < ctx.defenseBuffUntil then
 		defenseFactor = math.clamp(1 - ctx.defenseReduction, 0, 1)
 	end
+	if type(ctx.armorShredUntil) == "number" and ctx.now < ctx.armorShredUntil then
+		local shred = math.clamp(ctx.armorShredFactor or 0, 0, 0.75)
+		defenseFactor *= (1 + shred)
+	end
 
 	local canBlock = if ctx.canBlock ~= nil then ctx.canBlock else true
 	if canBlock and ctx.blocking then
-		local blockFactor = math.clamp(1 - ctx.blockReduction, 0, 1)
+		local blockFactor = math.clamp((1 - ctx.blockReduction) * (ctx.guardBreakMultiplier or 1), 0, 1)
 		return rawDamage * blockFactor * defenseFactor, "block"
 	end
 
 	return rawDamage * defenseFactor, "hit"
 end
 
--- Computes WalkSpeed combining base speed, speed buff, blocking slowdown, heavy-attack charge
--- slowdown, grab lock, seismic stun lock, and active attack/ability lock.
+-- Attack-speed multiplier from active Escarcha (Frost) stacks. Shared by CombatService and client input.
+function Defense.attackSpeedMultiplier(frostStacks: any, frostUntil: any, now: number): number
+	if type(frostUntil) ~= "number" or now >= frostUntil then
+		return 1
+	end
+	local stacks = if type(frostStacks) == "number"
+		then math.clamp(math.floor(frostStacks), 0, Config.FROST_MAX_STACKS)
+		else 0
+	if stacks <= 0 then
+		return 1
+	end
+	return math.clamp(1 - stacks * Config.FROST_ATTACK_SLOW_PER_STACK, 0.45, 1)
+end
+
+-- Computes WalkSpeed combining base speed, speed buff, blocking/charge slowdowns, Frost stacks,
+-- Jailer Shackle slow, grab lock, seismic stun lock, and active attack/ability lock.
 function Defense.walkSpeed(ctx: WalkSpeedContext): number
 	if ctx.grabbed or ctx.stunned or ctx.attackLocked then
 		return 0
@@ -83,6 +109,17 @@ function Defense.walkSpeed(ctx: WalkSpeedContext): number
 		speed *= ctx.blockMultiplier
 	elseif ctx.charging then
 		speed *= (ctx.chargeMultiplier or 1)
+	end
+	local debuffSlow = 0
+	if type(ctx.frostUntil) == "number" and ctx.now < ctx.frostUntil and type(ctx.frostStacks) == "number" then
+		local stacks = math.clamp(math.floor(ctx.frostStacks), 0, Config.FROST_MAX_STACKS)
+		debuffSlow += stacks * Config.FROST_MOVE_SLOW_PER_STACK
+	end
+	if type(ctx.slowUntil) == "number" and ctx.now < ctx.slowUntil then
+		debuffSlow += math.clamp(ctx.slowFactor or 0, 0, 0.65)
+	end
+	if debuffSlow > 0 then
+		speed *= math.clamp(1 - debuffSlow, 0.35, 1)
 	end
 	return speed
 end
@@ -215,6 +252,40 @@ local function testWalkSpeed()
 	attackLockedWalk.stunned = false
 	attackLockedWalk.attackLocked = true
 	assert(Defense.walkSpeed(attackLockedWalk) == 0, "attack-locked player has 0 WalkSpeed regardless of speed buff")
+
+	-- Frost stacks & Jailer shackle slow stack cleanly and clamp at 35% floor.
+	local frostWalk = table.clone(baseWalk)
+	frostWalk.frostStacks = 3
+	frostWalk.frostUntil = 15
+	assert(
+		math.abs(Defense.walkSpeed(frostWalk) - 26 * (1 - 3 * Config.FROST_MOVE_SLOW_PER_STACK)) < 1e-6,
+		"3 frost stacks slow WalkSpeed"
+	)
+	local shackleWalk = table.clone(baseWalk)
+	shackleWalk.slowUntil = 15
+	shackleWalk.slowFactor = 0.25
+	assert(math.abs(Defense.walkSpeed(shackleWalk) - 26 * 0.75) < 1e-6, "Jailer shackle slows WalkSpeed by 25%")
+	assert(
+		math.abs(Defense.attackSpeedMultiplier(4, 15, 10) - (1 - 4 * Config.FROST_ATTACK_SLOW_PER_STACK)) < 1e-6,
+		"frost stacks reduce attack speed"
+	)
+	assert(Defense.attackSpeedMultiplier(4, 9, 10) == 1, "expired frost returns 1.0 attack speed")
+end
+
+local function testDebuffAndGuardBreak(base: HitContext)
+	local shredCtx = table.clone(base)
+	shredCtx.armorShredUntil = 15
+	shredCtx.armorShredFactor = 0.15
+	local shredDmg, shredOut = Defense.resolveHit(20, shredCtx)
+	assert(math.abs(shredDmg - 23) < 1e-6 and shredOut == "hit", "15% armor shred increases incoming damage")
+
+	local gbCtx = table.clone(base)
+	gbCtx.blocking = true
+	gbCtx.parryUntil = 9
+	gbCtx.guardBreakMultiplier = 2.0
+	local gbDmg, gbOut = Defense.resolveHit(20, gbCtx)
+	local expected = 20 * math.clamp((1 - Config.BLOCK_DAMAGE_REDUCTION) * 2.0, 0, 1)
+	assert(math.abs(gbDmg - expected) < 1e-6 and gbOut == "block", "Mace Rompeguardias doubles blocked chip damage")
 end
 
 function Defense.selfTest()
@@ -231,6 +302,7 @@ function Defense.selfTest()
 	}
 	testGuardAndBuffHits(base)
 	testSpecialHits(base)
+	testDebuffAndGuardBreak(base)
 	testWalkSpeed()
 end
 

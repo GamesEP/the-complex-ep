@@ -60,6 +60,7 @@ Brain.endRush = BrainHooks.endRush
 Brain.enterAxeRetrieve = BrainHooks.enterAxeRetrieve
 Brain.finishAxeRetrieve = BrainHooks.finishAxeRetrieve
 Brain.delayCooldowns = BrainHooks.delayCooldowns
+Brain.forceAttackWindup = BrainHooks.forceAttackWindup
 Brain.applyHitstun = BrainHitstun.applyHitstun
 
 -- Numeric rules EnemyService applies around the machine.

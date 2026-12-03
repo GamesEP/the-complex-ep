@@ -110,6 +110,10 @@ function CombatCommon.refreshWalkSpeed(player: Player, humanoid: Humanoid?)
 		charging = chargingOverDrive or chargingHeavy,
 		chargeMultiplier = chargeMultiplier,
 		stunned = stunned,
+		frostStacks = player:GetAttribute(Attr.Player.FrostStacks),
+		frostUntil = player:GetAttribute(Attr.Player.FrostUntil),
+		slowUntil = player:GetAttribute(Attr.Player.SlowUntil),
+		slowFactor = player:GetAttribute(Attr.Player.SlowFactor) :: number?,
 	})
 end
 

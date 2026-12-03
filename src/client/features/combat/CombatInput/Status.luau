@@ -257,6 +257,10 @@ function Status.syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecov
 	walkSpeedCtx.chargeMultiplier = chargeMult
 	walkSpeedCtx.stunned = isStunned()
 	walkSpeedCtx.attackLocked = not policy.allowMoveInput
+	walkSpeedCtx.frostStacks = player:GetAttribute(Attr.Player.FrostStacks)
+	walkSpeedCtx.frostUntil = player:GetAttribute(Attr.Player.FrostUntil)
+	walkSpeedCtx.slowUntil = player:GetAttribute(Attr.Player.SlowUntil)
+	walkSpeedCtx.slowFactor = player:GetAttribute(Attr.Player.SlowFactor) :: number?
 	local targetSpeed = Defense.walkSpeed(walkSpeedCtx)
 	if math.abs(humanoid.WalkSpeed - targetSpeed) > HUMANOID_WRITE_EPSILON then
 		humanoid.WalkSpeed = targetSpeed
@@ -264,6 +268,29 @@ function Status.syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecov
 	local targetJump = if phase == "downed" or phase == "dead" then 0 else Config.JUMP_POWER
 	if math.abs(humanoid.JumpPower - targetJump) > HUMANOID_WRITE_EPSILON then
 		humanoid.JumpPower = targetJump
+	end
+	local iceSlipUntil = player:GetAttribute(Attr.Player.IceSlipUntil)
+	local root = humanoid.RootPart
+	if
+		root
+		and phase == "locomotion"
+		and type(iceSlipUntil) == "number"
+		and t < iceSlipUntil
+		and humanoid:GetState() ~= Enum.HumanoidStateType.Freefall
+	then
+		-- Carry a slice of horizontal momentum on frozen stone (Caballero de la Ventisca Nova).
+		local vel = root.AssemblyLinearVelocity
+		local horiz = Vector3.new(vel.X, 0, vel.Z)
+		if horiz.Magnitude > 1.5 and targetSpeed > 0 then
+			local moveDir = humanoid.MoveDirection
+			local desired = Vector3.new(moveDir.X, 0, moveDir.Z) * targetSpeed
+			local blended = horiz:Lerp(desired, 0.08)
+			local maxSlip = targetSpeed * 1.1
+			if blended.Magnitude > maxSlip then
+				blended = blended.Unit * maxSlip
+			end
+			root.AssemblyLinearVelocity = Vector3.new(blended.X, vel.Y, blended.Z)
+		end
 	end
 end
 

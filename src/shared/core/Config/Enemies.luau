@@ -91,7 +91,10 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 				model = "EnemyMeleeDual",
 				weapon = "dual",
 				health = 30,
-				attacks = { { ref = "spin", priority = 1 } },
+				attacks = {
+					{ ref = "spin", priority = 1 },
+					{ ref = "dualCrossSlash", priority = 2 },
+				},
 			},
 			{
 				model = "EnemyMeleeAxe",
@@ -104,6 +107,11 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 				weapon = "mace",
 				health = 42,
 				attacks = { { ref = "slam", priority = 1 } },
+				modifyAttacks = {
+					meleeStrike = {
+						params = { guardBreak = 2.0 },
+					},
+				},
 			},
 		},
 		health = 24,
@@ -134,6 +142,7 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 					rangedFire = {
 						params = {
 							projectileStyle = "bolt",
+							markerEvery = 3,
 						},
 					},
 				},
@@ -143,6 +152,9 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 				weapon = "shotgun",
 				health = 22,
 				weight = 3,
+				attacks = {
+					{ ref = "shotgunButt", priority = 2 },
+				},
 				modifyAttacks = {
 					rangedFire = {
 						cooldown = 2.0,
@@ -202,6 +214,9 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 							burstSpreadDeg = 5,
 							projectileStyle = "emberSlug",
 							canParry = false,
+							overheatRadius = 5,
+							overheatDuration = 1.0,
+							overheatDamage = 4,
 						},
 					},
 				},
@@ -246,22 +261,27 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		grabDamagePerSecond = 6,
 		locomotion = { mode = "chase" },
 		attacks = {
+			{ ref = "colossusStomp" },
 			{ ref = "grab" },
 			{ ref = "rush" },
 		},
 	},
 
-	-- Area-denial artillery unit ("Artillero"): holds mid-range and lobs arcing mortar hazards.
+	-- Area-denial & DoT specialist ("Alquimista de la Peste", replacing Artillero): sweeps wide
+	-- toxic miasma clouds, lobs 3 corrosive vials that shred armor, drops tactical spore smoke to
+	-- reposition, and chain-detonates on a direct back-hit to its green backpack flasks.
 	area = {
-		displayName = "Artillero",
+		displayName = "Alquimista de la Peste",
 		model = "EnemyArea",
-		health = 24,
-		speed = 11,
+		health = 30,
+		speed = 11.5,
 		size = Vector3.new(3.6, 5.2, 3.6),
-		color = Color3.fromRGB(150, 235, 65),
+		color = Color3.fromRGB(96, 232, 82),
 		recover = 0.75,
-		locomotion = { mode = "keepAway", keepAway = 28, tooClose = 0.65, chaseBeyond = 1.15 },
+		locomotion = { mode = "keepAway", keepAway = 24, tooClose = 0.65, chaseBeyond = 1.15 },
 		attacks = {
+			{ ref = "sporeCloud" },
+			{ ref = "miasmaSpray" },
 			{ ref = "areaMortar" },
 		},
 	},
@@ -298,6 +318,7 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		locomotion = { mode = "keepAway", keepAway = 30, tooClose = 0.72, chaseBeyond = 1.2 },
 		attacks = {
 			{ ref = "evade" },
+			{ ref = "preacherFlash" },
 			{ ref = "preacherBuff" },
 		},
 	},
@@ -367,6 +388,60 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 		locomotion = { mode = "chase" },
 		attacks = {
 			{ ref = "houndBite" },
+		},
+	},
+
+	-- Crowd-control frost tank ("Caballero de la Ventisca"): slow, front-resistant mid-range
+	-- anchor firing stacking frost cones, raising ice stalagmite walls, releasing a reactive frost
+	-- nova under sustained melee pressure, and exposing a shatterable back crystal reliquary.
+	frostKnight = {
+		displayName = "Caballero de la Ventisca",
+		model = "EnemyFrostKnight",
+		health = 76,
+		speed = 10.5,
+		size = Vector3.new(4.8, 6.2, 4.4),
+		color = Color3.fromRGB(115, 222, 255),
+		recover = 1.05,
+		locomotion = { mode = "keepAway", keepAway = 18, tooClose = 0.52, chaseBeyond = 1.08 },
+		attacks = {
+			{ ref = "frostNova" },
+			{ ref = "iceWall" },
+			{ ref = "frostBreath" },
+		},
+	},
+
+	-- Backline summoner & support ("Nigromante del Osario"): holds max range behind allies,
+	-- raises 2-3 fragile Esqueletos Despojos, casts slow homing necrotic bolts, channels floating
+	-- bone shields onto allies, and dissolves in purple smoke via Paso Espectral when cornered.
+	necromancer = {
+		displayName = "Nigromante del Osario",
+		model = "EnemyNecromancer",
+		health = 28,
+		speed = 11.0,
+		size = Vector3.new(3.6, 5.6, 3.6),
+		color = Color3.fromRGB(142, 74, 214),
+		recover = 0.95,
+		locomotion = { mode = "keepAway", keepAway = 34, tooClose = 0.72, chaseBeyond = 1.25 },
+		attacks = {
+			{ ref = "spectralStep" },
+			{ ref = "necroSummon" },
+			{ ref = "boneLink" },
+			{ ref = "necroBolt" },
+		},
+	},
+
+	-- Fragile 1-hit swarmer ("Esqueleto Despojo") raised by El Nigromante del Osario.
+	skeleton = {
+		displayName = "Esqueleto Despojo",
+		model = "EnemySkeleton",
+		health = 8,
+		speed = 20.5,
+		size = Vector3.new(2.8, 4.0, 2.8),
+		color = Color3.fromRGB(214, 204, 178),
+		recover = 0.55,
+		locomotion = { mode = "chase" },
+		attacks = {
+			{ ref = "meleeStrike", damage = 5, windup = 0.36, cooldown = 1.1, radius = 5.5 },
 		},
 	},
 
@@ -677,5 +752,58 @@ Config.BOSS_GRAVITY_PULL_SECONDS = 0.18
 Config.BOSS_GRAVITY_BLAST_HEIGHT = 5.5
 Config.BOSS_GRAVITY_BLAST_STUN = 0.85
 Config.BOSS_GRAVITY_BLAST_BLOCKED_STUN = 0.4
+
+-- Weakpoint, passive, and new-specialist tunables (Caballero de la Ventisca, Nigromante del
+-- Osario, Alquimista de la Peste, and upgraded Gothic/weapon identities).
+Config.BACK_HIT_DOT_THRESHOLD = -0.35
+
+-- Caballero de la Ventisca (`frostKnight`)
+Config.FROST_FRONT_DR = 0.35
+Config.FROST_MAX_STACKS = 5
+Config.FROST_STACK_DURATION = 4.0
+Config.FROST_MOVE_SLOW_PER_STACK = 0.10
+Config.FROST_ATTACK_SLOW_PER_STACK = 0.08
+Config.FROST_NOVA_DAMAGE_THRESHOLD = 28
+Config.FROST_NOVA_WINDOW = 3.2
+Config.FROST_RELIQUARY_STUN = 3.0
+Config.FROST_ICE_SLIP_DURATION = 2.2
+Config.FROST_ICE_WALL_DURATION = 5.5
+Config.FROST_ICE_WALL_SEGMENTS = 3
+Config.FROST_ICE_WALL_SPACING = 4.2
+
+-- Nigromante del Osario (`necromancer`)
+Config.NECRO_MAX_SUMMONS_PER_CASTER = 4
+Config.NECRO_BONE_SHIELD_ABSORB = 35
+Config.NECRO_SMOKE_BLIND_DURATION = 2.0
+
+-- Alquimista de la Peste (`area`)
+Config.ALCHEMIST_CHAIN_BLAST_RADIUS = 14
+Config.ALCHEMIST_CHAIN_BLAST_ENEMY_DAMAGE = 34
+Config.ALCHEMIST_CHAIN_POOL_DURATION = 6.0
+Config.ALCHEMIST_CORROSIVE_ARMOR_SHRED = 0.25
+Config.ALCHEMIST_ARMOR_SHRED_DURATION = 4.0
+Config.ALCHEMIST_SPORE_CLOAK_DURATION = 2.6
+
+-- Existing Gothic & weapon-variant upgrades
+Config.JAILER_SHACKLE_SLOW = 0.25
+Config.JAILER_SHACKLE_DURATION = 2.5
+Config.GARGOYLE_PETRIFY_HP_RATIO = 0.40
+Config.GARGOYLE_PETRIFY_DURATION = 2.0
+Config.GARGOYLE_PETRIFY_DR = 0.60
+Config.GARGOYLE_PETRIFY_HEAL = 8
+Config.INQUISITOR_DECOY_DURATION = 1.5
+Config.CONTACT_DEATH_ARC_RADIUS = 6.0
+Config.CONTACT_DEATH_ARC_STUN = 0.5
+Config.CONTACT_DEATH_ARC_DAMAGE = 5
+Config.CONTACT_DEATH_RECHARGE_RADIUS = 22.0
+Config.HOUND_PACK_RADIUS = 20.0
+Config.HOUND_PACK_BONUS_PER_ALLY = 0.15
+Config.HOUND_PACK_MAX_STACKS = 4
+Config.EXPLODER_UNSTABLE_FUSE_SECONDS = 0.6
+Config.AXE_UNARMED_PUNCH_DAMAGE = 5
+Config.AXE_UNARMED_PUNCH_RANGE = 5.5
+Config.AXE_UNARMED_PUNCH_COOLDOWN = 0.55
+Config.RIFLE_MARKER_ARMOR_SHRED = 0.15
+Config.RIFLE_MARKER_DURATION = 4.0
 
 return Config

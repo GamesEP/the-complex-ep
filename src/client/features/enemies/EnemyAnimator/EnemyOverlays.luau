@@ -417,6 +417,112 @@ local function updateRelicShield(rig: Rig, model: Model, pos: Vector3, serverNow
 	end
 end
 
+local function updateExpandedStatusOverlays(rig: Rig, model: Model, pos: Vector3, clock: number)
+	-- Nigromante Vínculo de Hueso: 3 orbiting ivory bone plates around the protected ally.
+	local boneShield = model:GetAttribute(Attr.Enemy.BoneShield)
+	if type(boneShield) == "number" and boneShield > 0 then
+		local orbs = rig.boneShieldOrbs
+		if not orbs then
+			local created: { Part } = {}
+			for i = 1, 3 do
+				local plate = makeVfxPart(
+					`BoneShieldPlate_{i}`,
+					Color3.fromRGB(224, 214, 188),
+					Enum.Material.SmoothPlastic,
+					Enum.PartType.Block,
+					0.12
+				)
+				plate.Size = Vector3.new(0.45, 1.35, 0.95)
+				table.insert(created, plate)
+			end
+			orbs = created
+			rig.boneShieldOrbs = created
+		end
+		local orbitR = math.max(rig.body.Size.X, rig.body.Size.Z) * 0.55 + 1.8
+		for i, plate in ipairs(orbs :: { Part }) do
+			if plate.Parent then
+				local ang = clock * 3.4 + (i - 1) * (math.pi * 2 / 3)
+				local p = Vector3.new(pos.X + math.cos(ang) * orbitR, pos.Y + 0.6, pos.Z + math.sin(ang) * orbitR)
+				plate.CFrame = CFrame.lookAt(p, Vector3.new(pos.X, p.Y, pos.Z))
+			end
+		end
+	else
+		clearRigPartList(rig, "boneShieldOrbs")
+	end
+
+	-- Centinela Gárgola Piel de Piedra: stony defensive carapace shell while petrified.
+	if model:GetAttribute(Attr.Enemy.Petrified) == true then
+		local shell = ensureRigPart(
+			rig,
+			"petrifyShell",
+			"GargoylePetrifyShell",
+			Color3.fromRGB(132, 134, 140),
+			Enum.Material.Slate,
+			Enum.PartType.Ball,
+			0.38
+		)
+		local diam = math.max(rig.body.Size.X, rig.body.Size.Z) + 4.2
+		shell.Size = Vector3.new(diam, rig.body.Size.Y + 3.4, diam)
+		shell.Position = pos + Vector3.new(0, 0.4, 0)
+	else
+		clearRigPart(rig, "petrifyShell")
+	end
+
+	-- Caballero de la Ventisca: visible dark-frost cryo vent behind the back once reliquary shatters
+	-- (works on both the skinned Blender MeshPart and any multi-part rig).
+	if model:GetAttribute(Attr.Enemy.ReliquaryBroken) == true then
+		local leak = ensureRigPart(
+			rig,
+			"reliquaryLeak",
+			"FrostReliquaryBroken",
+			Color3.fromRGB(58, 92, 118),
+			Enum.Material.ForceField,
+			Enum.PartType.Ball,
+			0.48
+		)
+		local pulse = 1 + 0.12 * math.sin(clock * 12)
+		leak.Size = Vector3.one * (2.6 * pulse)
+		leak.Position = pos + Vector3.new(0, 0.9, 0) - rig.body.CFrame.LookVector * 1.65
+	else
+		clearRigPart(rig, "reliquaryLeak")
+	end
+
+	-- Artillero de Órgano Sobrecalentamiento: glowing hot-steam halo while venting.
+	if model:GetAttribute(Attr.Enemy.Overheating) == true then
+		local ring = ensureRigPart(
+			rig,
+			"overheatRing",
+			"MinigunOverheatAura",
+			Color3.fromRGB(255, 148, 68),
+			Enum.Material.ForceField,
+			Enum.PartType.Ball,
+			0.45
+		)
+		local pulse = 1 + 0.08 * math.sin(clock * 16)
+		ring.Size = Vector3.one * (8.5 * pulse)
+		ring.Position = pos
+	else
+		clearRigPart(rig, "overheatRing")
+	end
+
+	-- Alquimista de la Peste Niebla de Esporas: eerie toxic spore cloak shimmer.
+	if model:GetAttribute(Attr.Enemy.SmokeCloaked) == true then
+		local cloak = ensureRigPart(
+			rig,
+			"smokeCloakShell",
+			"AlchemistSporeCloak",
+			Color3.fromRGB(92, 224, 68),
+			Enum.Material.ForceField,
+			Enum.PartType.Ball,
+			0.42
+		)
+		cloak.Size = Vector3.new(5.8, 6.4, 5.8)
+		cloak.Position = pos + Vector3.new(0, 0.4, 0)
+	else
+		clearRigPart(rig, "smokeCloakShell")
+	end
+end
+
 function EnemyOverlays.updateStatusOverlays(
 	rig: Rig,
 	model: Model,
@@ -428,6 +534,7 @@ function EnemyOverlays.updateStatusOverlays(
 )
 	updateAlertIcon(rig, model, clock)
 	updateRelicShield(rig, model, pos, serverNow, clock)
+	updateExpandedStatusOverlays(rig, model, pos, clock)
 	updateStunHalo(rig, pos, isStunned, clock)
 	updateAxeVisibility(rig, model)
 	updateParryGlint(rig, pos, parryTelegraph, clock)

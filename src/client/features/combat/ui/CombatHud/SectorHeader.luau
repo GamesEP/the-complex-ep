@@ -29,11 +29,11 @@ local function roomLabel(room: { [string]: any }, compact: boolean): (string, Co
 	local runState = room.RunState
 
 	if runState == "victory" then
-		return if compact then "FORTALEZA PURGADA" else `P{floorIdx}  ✦  {diff.shortName}  ✦  FORTALEZA PURGADA`,
+		return if compact then "FORTALEZA PURGADA" else `P{floorIdx}  ·  {diff.shortName}  ·  FORTALEZA PURGADA`,
 			ui.VITAL
 	end
 	if runState == "defeat" then
-		return if compact then "DERROTA" else `P{floorIdx}  ✦  {diff.shortName}  ✦  CAÍDA EN COMBATE`, ui.STRIKE
+		return if compact then "DERROTA" else `P{floorIdx}  ·  {diff.shortName}  ·  CAÍDA EN COMBATE`, ui.STRIKE
 	end
 	if runState == "transition" or room.DoorOpen == true then
 		if roomIdx >= roomCount then
@@ -41,20 +41,20 @@ local function roomLabel(room: { [string]: any }, compact: boolean): (string, Co
 			if compact then
 				return `PORTAL NORTE  ·  P{nextFloor} S1/{roomCount}`, ui.VITAL
 			end
-			return `PLANTA {floorIdx} PURGADA  ✦  CRUZA EL PORTAL NORTE → PLANTA {nextFloor} · SALA 1/{roomCount}`,
+			return `PLANTA {floorIdx} PURGADA  ·  CRUZA EL PORTAL NORTE → PLANTA {nextFloor} · SALA 1/{roomCount}`,
 				ui.VITAL
 		end
 		local nextRoom = roomIdx + 1
 		if compact then
 			return `PORTAL NORTE  ·  SALA {nextRoom}/{roomCount}`, ui.VITAL
 		end
-		return `CÁMARA {roomIdx}/{roomCount} PURGADA  ✦  CRUZA EL PORTAL NORTE → SALA {nextRoom}/{roomCount}`,
+		return `CÁMARA {roomIdx}/{roomCount} PURGADA  ·  CRUZA EL PORTAL NORTE → SALA {nextRoom}/{roomCount}`,
 			ui.VITAL
 	end
 	if runState ~= "fighting" and room.RoomState ~= "fighting" then
 		return if compact
 			then "PREPARANDO..."
-			else `P{floorIdx} · SALA {roomIdx}/{roomCount}  ✦  {diff.shortName}  ✦  PREPARANDO`,
+			else `P{floorIdx} · SALA {roomIdx}/{roomCount}  ·  {diff.shortName}  ·  PREPARANDO`,
 			ui.MUTED
 	end
 	local wave = room.Wave or 1
@@ -63,7 +63,7 @@ local function roomLabel(room: { [string]: any }, compact: boolean): (string, Co
 	if compact then
 		return `S{roomIdx}/{roomCount} · O{wave}/{waveCount} · {left}`, diff.color
 	end
-	return `P{floorIdx} · SALA {roomIdx}/{roomCount}  ✦  {diff.shortName}  ✦  OLEADA {wave}/{waveCount}  ·  {left} ENEMIGOS`,
+	return `P{floorIdx} · SALA {roomIdx}/{roomCount}  ·  {diff.shortName}  ·  OLEADA {wave}/{waveCount}  ·  {left} ENEMIGOS`,
 		diff.color
 end
 

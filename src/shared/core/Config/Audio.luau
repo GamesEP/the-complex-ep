@@ -861,6 +861,11 @@ Config.SFX = {
 	},
 } :: { [string]: SfxSpec }
 
+local ExtraSfx = require(script.Parent.AudioExtra)
+for cue, spec in pairs(ExtraSfx :: any) do
+	Config.SFX[cue] = spec
+end
+
 -- Fallback lifetime for a temporary 3D sound anchor when `Sound.Ended` never fires (e.g. a muted
 -- or slow-loading asset). Keeps Terrain from accumulating orphaned Attachments.
 Config.SFX_MAX_CLEANUP_SECONDS = 4

@@ -15,6 +15,7 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local CombatState = require(Shared.features.combat.CombatState)
+local Defense = require(Shared.features.combat.Defense)
 local Melee = require(Shared.features.combat.Melee)
 
 local Context = require(script.Parent.Context)
@@ -273,8 +274,17 @@ function MeleeInput.attack()
 	if not canStartOffensiveAction(clock, "attack") then
 		return
 	end
-	local minInterval =
-		Melee.attackInterval(ctx.comboStep, Config.COMBO_HITS, Config.ATTACK_INTERVAL, Config.ATTACK_FINISHER_INTERVAL)
+	local atkSpeedMult = Defense.attackSpeedMultiplier(
+		player:GetAttribute(Attr.Player.FrostStacks),
+		player:GetAttribute(Attr.Player.FrostUntil),
+		now()
+	)
+	local minInterval = Melee.attackInterval(
+		ctx.comboStep,
+		Config.COMBO_HITS,
+		Config.ATTACK_INTERVAL,
+		Config.ATTACK_FINISHER_INTERVAL
+	) / atkSpeedMult
 	local sinceSwing = clock - ctx.lastSwingAt
 	if sinceSwing < minInterval then
 		if minInterval - sinceSwing <= Config.COMBO_INPUT_BUFFER then

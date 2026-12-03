@@ -110,6 +110,20 @@ export type Enemy = {
 	diveDuration: number,
 	-- Inquisidor Sombrío reactive escape vanish cooldown:
 	vanishReadyAt: number,
+	-- Expanded specialist & upgraded passive state:
+	reliquaryBroken: boolean,
+	chainDetonated: boolean,
+	frostDamageRecent: number,
+	frostDamageWindowEndsAt: number,
+	boneShieldHp: number,
+	petrifiedUntil: number,
+	petrifyUsed: boolean,
+	smokeCloakUntil: number,
+	overheatUntil: number,
+	overheatNextTickAt: number,
+	rifleShotCount: number,
+	unarmedPunchReadyAt: number,
+	summoner: Enemy?,
 	passive: boolean?,
 }
 
@@ -142,6 +156,9 @@ export type HazardZone = {
 	tickDamage: number,
 	tickEvery: number,
 	nextTickAt: number,
+	armorShred: number?,
+	armorShredDuration: number?,
+	damagesEnemies: boolean?,
 	shellOrigin: Vector3,
 	partOuter: Part,
 	partShell: Part?,
@@ -158,6 +175,9 @@ export type Projectile = {
 	isTracer: boolean,
 	isAxe: boolean?,
 	isChainHook: boolean?,
+	isMarkerBolt: boolean?,
+	isCrossSlash: boolean?,
+	homingTurnRate: number?,
 	chainStun: number?,
 	chainPullFraction: number?,
 	originPos: Vector3?,
@@ -218,6 +238,7 @@ export type HurtOptions = {
 	canParry: boolean?,
 	heavy: boolean?,
 	origin: Vector3?,
+	guardBreakMultiplier: number?,
 }
 
 export type HurtFn = (Player, number, HurtOptions?) -> (boolean, string?)
@@ -246,6 +267,11 @@ export type Context = {
 	warnGrab: ((Player, number) -> ())?,
 	warnParry: ((Player, number) -> ())?,
 	stunPlayer: ((Player, number) -> ())?,
+	applyFrost: ((Player, number, number) -> ())?,
+	applySlow: ((Player, number, number) -> ())?,
+	applyArmorShred: ((Player, number, number) -> ())?,
+	applyIceSlip: ((Player, number) -> ())?,
+	applySmokeBlind: ((Player, number) -> ())?,
 	-- Combat's swing cone (`Melee.inArc`), injected rather than required by path (CLAUDE.md), so a
 	-- boss's heavy arc covers exactly what a player's swing of the same shape would.
 	inArc: (Vector3, Vector3, Vector3, number, number) -> boolean,

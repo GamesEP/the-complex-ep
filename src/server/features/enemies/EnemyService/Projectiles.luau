@@ -153,6 +153,14 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 	local canParry = if params.canParry ~= nil then params.canParry else true
 	local projectileLife = params.life or 2.5
 	local folder = ctx.folder
+	local markerEvery = params.markerEvery
+	local isMarkerBolt = false
+	if type(markerEvery) == "number" and markerEvery > 0 then
+		enemy.rifleShotCount += 1
+		if enemy.rifleShotCount % markerEvery == 0 then
+			isMarkerBolt = true
+		end
+	end
 
 	for p = 1, pelletCount do
 		local dir = launchDir
@@ -175,6 +183,13 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 		if modelName then
 			local cloned, pivot = cloneProjectileModel(modelName)
 			if cloned and pivot then
+				if isMarkerBolt then
+					for _, desc in ipairs(cloned:GetDescendants()) do
+						if desc:IsA("BasePart") then
+							desc.Color = Color3.fromRGB(64, 182, 255)
+						end
+					end
+				end
 				cloned:PivotTo(CFrame.lookAt(spawnPos, spawnPos + velocity))
 				cloned.Parent = folder
 				projModel = cloned
@@ -213,6 +228,7 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 			damage = damage,
 			reflected = false,
 			isTracer = isTracer,
+			isMarkerBolt = isMarkerBolt,
 			spinAngle = if projectileStyle == "shard" then 0 else nil,
 			canParry = canParry,
 			shooter = enemy,
@@ -227,6 +243,88 @@ function Projectiles.fire(enemy: Enemy, target: BasePart, attack: EnemySpecs.Res
 	end
 	local fireCue = if ctx.rangedFireCue then ctx.rangedFireCue(enemy.kind, enemy.weapon) else "enemyRangedFire"
 	Remotes.CombatSfx:FireAllClients(fireCue, origin)
+end
+
+-- Nigromante del Osario: slow green/violet homing necrotic orb.
+function Projectiles.spawnHomingOrb(
+	enemy: Enemy,
+	spawnPos: Vector3,
+	velocity: Vector3,
+	damage: number,
+	life: number,
+	homingTurnRate: number,
+	t: number
+)
+	local part = Instance.new("Part")
+	part.Name = "NecroBolt"
+	part.Shape = Enum.PartType.Ball
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(110, 255, 145)
+	part.Size = Vector3.one * 1.9
+	part.Position = spawnPos
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(156, 86, 255)
+	light.Range = 14
+	light.Brightness = 2.0
+	light.Shadows = false
+	light.Parent = part
+	part.Parent = ctx.folder
+	table.insert(projectiles, {
+		part = part :: BasePart,
+		model = nil,
+		position = spawnPos,
+		velocity = velocity,
+		expiresAt = t + life,
+		damage = damage,
+		reflected = false,
+		isTracer = false,
+		homingTurnRate = homingTurnRate,
+		canParry = true,
+		shooter = enemy,
+	})
+end
+
+-- Centinela de Doble Hoja: short-range X air-slash projectile fired if target flees.
+function Projectiles.spawnCrossSlash(
+	enemy: Enemy,
+	spawnPos: Vector3,
+	velocity: Vector3,
+	damage: number,
+	maxDistance: number,
+	t: number
+)
+	local part = Instance.new("Part")
+	part.Name = "DualCrossSlash"
+	part.Shape = Enum.PartType.Block
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(255, 86, 128)
+	part.Size = Vector3.new(3.4, 0.55, 2.2)
+	part.CFrame = CFrame.lookAt(spawnPos, spawnPos + velocity)
+	part.Parent = ctx.folder
+	local speed = math.max(velocity.Magnitude, 1)
+	table.insert(projectiles, {
+		part = part :: BasePart,
+		model = nil,
+		position = spawnPos,
+		velocity = velocity,
+		expiresAt = t + maxDistance / speed + 0.1,
+		damage = damage,
+		reflected = false,
+		isTracer = true,
+		isCrossSlash = true,
+		originPos = spawnPos,
+		maxDistance = maxDistance,
+		canParry = true,
+		shooter = enemy,
+	})
 end
 
 local function reflectDirection(origin: Vector3, currentVelocity: Vector3, shooter: Enemy?): Vector3
@@ -429,6 +527,14 @@ local function hitPlayerProjectile(
 						target.root.Position
 					)
 					Remotes.CombatSfx:FireAllClients("enemyJailerHook", target.root.Position)
+					-- Carcelero de Cadenas: Grillete de Lastre applies 2.5 s -25% move slow on hit.
+					if ctx.applySlow then
+						ctx.applySlow(target.player, Config.JAILER_SHACKLE_SLOW, Config.JAILER_SHACKLE_DURATION)
+					end
+				end
+				-- Cazador de Brujas: Virote Marcador applies -15% defense for 4 s on every 3rd shot.
+				if shot.isMarkerBolt and not barrierUp and ctx.applyArmorShred then
+					ctx.applyArmorShred(target.player, Config.RIFLE_MARKER_ARMOR_SHRED, Config.RIFLE_MARKER_DURATION)
 				end
 				return true, position
 			end
@@ -465,9 +571,54 @@ local function sweepPointBlank(
 	return false, position
 end
 
-function Projectiles.step(list: { TargetEntry }, dt: number, t: number)
+local function steerHoming(shot: Projectile, list: { TargetEntry }, dt: number)
+	local turnRate = shot.homingTurnRate
+	if not turnRate or turnRate <= 0 or shot.reflected or #list == 0 then
+		return
+	end
+	local speed = Vector3.new(shot.velocity.X, 0, shot.velocity.Z).Magnitude
+	if speed < 1e-3 then
+		return
+	end
+	local bestTarget: BasePart? = nil
+	local bestDist = math.huge
+	for _, entry in ipairs(list) do
+		local d = (entry.root.Position - shot.position).Magnitude
+		if d < bestDist then
+			bestDist = d
+			bestTarget = entry.root
+		end
+	end
+	if not bestTarget then
+		return
+	end
+	local desired = Vector3.new(bestTarget.Position.X - shot.position.X, 0, bestTarget.Position.Z - shot.position.Z)
+	if desired.Magnitude < 1e-3 then
+		return
+	end
+	local curDir = Vector3.new(shot.velocity.X, 0, shot.velocity.Z).Unit
+	local wantDir = desired.Unit
+	local dot = math.clamp(curDir:Dot(wantDir), -1, 1)
+	local angle = math.acos(dot)
+	local maxStep = turnRate * dt
+	if angle > 1e-3 then
+		local crossY = curDir.X * wantDir.Z - curDir.Z * wantDir.X
+		local step = math.min(angle, maxStep) * (if crossY >= 0 then 1 else -1)
+		local c, s = math.cos(step), math.sin(step)
+		local nextDir = Vector3.new(curDir.X * c - curDir.Z * s, 0, curDir.X * s + curDir.Z * c).Unit
+		shot.velocity = Vector3.new(nextDir.X * speed, shot.velocity.Y, nextDir.Z * speed)
+	end
+end
+
+function Projectiles.step(
+	list: { TargetEntry },
+	dt: number,
+	t: number,
+	isBlockedByWall: ((Vector3, number) -> boolean)?
+)
 	for i = #projectiles, 1, -1 do
 		local shot = projectiles[i]
+		steerHoming(shot, list, dt)
 		local prevPos = shot.position
 		local position = prevPos + shot.velocity * dt
 		local laneY = shot.laneY
@@ -486,7 +637,7 @@ function Projectiles.step(list: { TargetEntry }, dt: number, t: number)
 
 		if
 			not done
-			and (shot.isAxe or shot.isChainHook)
+			and (shot.isAxe or shot.isChainHook or shot.isCrossSlash)
 			and not shot.reflected
 			and shot.originPos
 			and shot.maxDistance
@@ -499,14 +650,12 @@ function Projectiles.step(list: { TargetEntry }, dt: number, t: number)
 		end
 		if not done then
 			local inside = Arena.clamp(position, Config.ROOM_SIZE, 0)
+			local obsRadius = Config.PROJECTILE_HIT_RADIUS * Config.PROJECTILE_OBSTACLE_RADIUS_FACTOR
 			if
 				inside.X ~= position.X
 				or inside.Z ~= position.Z
-				or Arena.hitsObstacle(
-					position,
-					Config.PROJECTILE_HIT_RADIUS * Config.PROJECTILE_OBSTACLE_RADIUS_FACTOR,
-					Common.activeObstacles()
-				)
+				or Arena.hitsObstacle(position, obsRadius, Common.activeObstacles())
+				or (isBlockedByWall ~= nil and isBlockedByWall(position, obsRadius))
 			then
 				done = true
 				axeMissed = shot.isAxe == true and not shot.reflected

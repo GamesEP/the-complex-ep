@@ -50,6 +50,9 @@ local BLENDER_OWNED: { [string]: boolean } = {
 	["EnemyJailer.rbxmx"] = true,
 	["EnemyInquisitor.rbxmx"] = true,
 	["EnemyHound.rbxmx"] = true,
+	["EnemyFrostKnight.rbxmx"] = true,
+	["EnemyNecromancer.rbxmx"] = true,
+	["EnemySkeleton.rbxmx"] = true,
 }
 
 local function fail(message: string): never

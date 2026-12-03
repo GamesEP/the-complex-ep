@@ -81,6 +81,7 @@ function CombatDefense.hurt(
 		canParry: boolean?,
 		heavy: boolean?,
 		origin: Vector3?,
+		guardBreakMultiplier: number?,
 	}?
 ): (boolean, Defense.HitOutcome)
 	local character = player.Character
@@ -146,6 +147,9 @@ function CombatDefense.hurt(
 		blocking = player:GetAttribute(Attr.Player.Blocking) == true,
 		parryUntil = player:GetAttribute(Attr.Player.ParryUntil),
 		defenseBuffUntil = player:GetAttribute(Attr.Player.DefenseBuffUntil),
+		armorShredUntil = player:GetAttribute(Attr.Player.ArmorShredUntil),
+		armorShredFactor = player:GetAttribute(Attr.Player.ArmorShredFactor) :: number?,
+		guardBreakMultiplier = if options then options.guardBreakMultiplier else nil,
 		canDodge = if options then options.canDodge else true,
 		canBlock = if options then options.canBlock else true,
 		canParry = if options then options.canParry else true,
@@ -398,6 +402,115 @@ function CombatDefense.block(player: Player, active: boolean)
 	player:SetAttribute(Attr.Player.Blocking, true)
 	player:SetAttribute(Attr.Player.ParryUntil, t + Config.PARRY_WINDOW)
 	refreshWalkSpeed(player)
+end
+
+local function debuffBlocked(player: Player, t: number): boolean
+	if player:GetAttribute(Attr.Player.Downed) == true then
+		return true
+	end
+	return Abilities.isBarrierActive(
+		player:GetAttribute(Attr.Player.ProtectBuffUntil),
+		player:GetAttribute(Attr.Player.ProtectShieldHP),
+		t
+	)
+end
+
+-- Stacking Escarcha (Frost) debuff from Caballero de la Ventisca: slows movement and attack speed.
+function CombatDefense.applyFrost(player: Player, stacksDelta: number, duration: number)
+	local t = now()
+	if stacksDelta <= 0 or duration <= 0 or debuffBlocked(player, t) then
+		return
+	end
+	local curUntil = player:GetAttribute(Attr.Player.FrostUntil)
+	local curStacks = if type(curUntil) == "number" and t < curUntil
+		then (player:GetAttribute(Attr.Player.FrostStacks) :: number? or 0)
+		else 0
+	local nextStacks = math.clamp(curStacks + stacksDelta, 0, Config.FROST_MAX_STACKS)
+	local untilAt = t + duration
+	player:SetAttribute(Attr.Player.FrostStacks, nextStacks)
+	player:SetAttribute(Attr.Player.FrostUntil, untilAt)
+	refreshWalkSpeed(player)
+	task.delay(duration + STUN_RESTORE_GRACE, function()
+		if not player.Parent then
+			return
+		end
+		local activeUntil = player:GetAttribute(Attr.Player.FrostUntil)
+		if type(activeUntil) == "number" and now() >= activeUntil then
+			player:SetAttribute(Attr.Player.FrostStacks, 0)
+			refreshWalkSpeed(player)
+		end
+	end)
+end
+
+-- Movement slow debuff (Carcelero de Cadenas Grillete de Lastre).
+function CombatDefense.applySlow(player: Player, slowFactor: number, duration: number)
+	local t = now()
+	if slowFactor <= 0 or duration <= 0 or debuffBlocked(player, t) then
+		return
+	end
+	local curUntil = player:GetAttribute(Attr.Player.SlowUntil)
+	local curFactor = if type(curUntil) == "number" and t < curUntil
+		then (player:GetAttribute(Attr.Player.SlowFactor) :: number? or 0)
+		else 0
+	player:SetAttribute(Attr.Player.SlowFactor, math.max(curFactor, slowFactor))
+	player:SetAttribute(
+		Attr.Player.SlowUntil,
+		math.max(if type(curUntil) == "number" then curUntil else 0, t + duration)
+	)
+	refreshWalkSpeed(player)
+	task.delay(duration + STUN_RESTORE_GRACE, function()
+		if not player.Parent then
+			return
+		end
+		local activeUntil = player:GetAttribute(Attr.Player.SlowUntil)
+		if type(activeUntil) == "number" and now() >= activeUntil then
+			player:SetAttribute(Attr.Player.SlowFactor, 0)
+			refreshWalkSpeed(player)
+		end
+	end)
+end
+
+-- Armor-shred debuff (Plague Alchemist corrosive pools & Witch Hunter Virote Marcador).
+function CombatDefense.applyArmorShred(player: Player, shredFactor: number, duration: number)
+	local t = now()
+	if shredFactor <= 0 or duration <= 0 or debuffBlocked(player, t) then
+		return
+	end
+	local curUntil = player:GetAttribute(Attr.Player.ArmorShredUntil)
+	local curFactor = if type(curUntil) == "number" and t < curUntil
+		then (player:GetAttribute(Attr.Player.ArmorShredFactor) :: number? or 0)
+		else 0
+	player:SetAttribute(Attr.Player.ArmorShredFactor, math.max(curFactor, shredFactor))
+	player:SetAttribute(
+		Attr.Player.ArmorShredUntil,
+		math.max(if type(curUntil) == "number" then curUntil else 0, t + duration)
+	)
+end
+
+-- Brief frozen-floor slip from Caballero de la Ventisca Novas del Relicario.
+function CombatDefense.applyIceSlip(player: Player, duration: number)
+	local t = now()
+	if duration <= 0 or debuffBlocked(player, t) then
+		return
+	end
+	local cur = player:GetAttribute(Attr.Player.IceSlipUntil)
+	local untilAt = t + duration
+	if type(cur) ~= "number" or untilAt > cur then
+		player:SetAttribute(Attr.Player.IceSlipUntil, untilAt)
+	end
+end
+
+-- Brief dark-smoke vision obscure from Nigromante Paso Espectral or Alquimista Niebla de Esporas.
+function CombatDefense.applySmokeBlind(player: Player, duration: number)
+	local t = now()
+	if duration <= 0 or debuffBlocked(player, t) then
+		return
+	end
+	local cur = player:GetAttribute(Attr.Player.SmokeBlindUntil)
+	local untilAt = t + duration
+	if type(cur) ~= "number" or untilAt > cur then
+		player:SetAttribute(Attr.Player.SmokeBlindUntil, untilAt)
+	end
 end
 
 return CombatDefense

@@ -363,6 +363,165 @@ def enemy_hound_bite() -> np.ndarray:
     return finalize(soft_clip(0.85 * snap + 0.65 * jaws + 0.75 * snarl, 1.85))
 
 
+def enemy_frost_breath() -> np.ndarray:
+    t = time_grid(0.85)
+    rng = rng_for("enemy-frost-breath.ogg")
+    gale = swept_noise(t, rng, 1800.0, 620.0, 0.52) * env_ad(t, 0.08, 1.2)
+    ice = glass_shards(0.85, rng, count=20, spread=0.65, base_freq=3200.0) * 0.45
+    return finalize(cathedral_reverb(0.88 * gale + ice, 0.45, 0.26))
+
+
+def enemy_ice_wall() -> np.ndarray:
+    t = time_grid(0.72)
+    rng = rng_for("enemy-ice-wall.ogg")
+    slam = sub_impact(t, 140.0, 34.0, 0.2)
+    erupt = glass_shards(0.72, rng, count=26, spread=0.38, base_freq=2100.0)
+    creak = modal_ring(t, [680.0, 1290.0, 2460.0], [0.22, 0.16, 0.1], [0.42, 0.34, 0.24])
+    return finalize(cathedral_reverb(soft_clip(0.9 * slam + 0.8 * erupt + 0.45 * creak, 1.7), 0.48, 0.28))
+
+
+def enemy_frost_nova() -> np.ndarray:
+    t = time_grid(0.76)
+    rng = rng_for("enemy-frost-nova.ogg")
+    pulse = sub_impact(t, 160.0, 38.0, 0.22)
+    ring = modal_ring(t, [1046.5, 1568.0, 2637.0, 4186.0], [0.32, 0.24, 0.16, 0.1], [0.45, 0.36, 0.26, 0.18])
+    glaze = swept_noise(t, rng, 4400.0, 900.0, 0.42) * env_exp(t, 0.005, 0.28)
+    return finalize(cathedral_reverb(soft_clip(0.85 * pulse + 0.72 * ring + 0.68 * glaze, 1.6), 0.52, 0.32))
+
+
+def enemy_reliquary_shatter() -> np.ndarray:
+    t = time_grid(0.82)
+    rng = rng_for("enemy-reliquary-shatter.ogg")
+    boom = sub_impact(t, 180.0, 42.0, 0.18)
+    shards = glass_shards(0.82, rng, count=36, spread=0.45, base_freq=2800.0)
+    hiss = highpass(rng.standard_normal(len(t)), 2600.0) * env_ad(t, 0.03, 1.4) * 0.55
+    return finalize(cathedral_reverb(soft_clip(0.85 * boom + 0.95 * shards + hiss, 1.7), 0.5, 0.3))
+
+
+def enemy_necro_summon() -> np.ndarray:
+    t = time_grid(0.88)
+    rng = rng_for("enemy-necro-summon.ogg")
+    thump = sub_impact(t, 115.0, 32.0, 0.24)
+    groan = formant_voice(t, rng, 118.0, 86.0, [(320.0, 120.0, 1.0), (880.0, 220.0, 0.65)], breath=0.22) * env_ad(t, 0.08, 1.4)
+    bones = chain_clinks(0.88, rng, count=18, start_s=0.14, span_s=0.58, bright=0.72) * 0.65
+    return finalize(cathedral_reverb(0.8 * thump + 0.85 * groan + bones, 0.58, 0.38))
+
+
+def enemy_necro_bolt() -> np.ndarray:
+    t = time_grid(0.46)
+    rng = rng_for("enemy-necro-bolt.ogg")
+    wobble = 1.0 + 0.18 * np.sin(2.0 * math.pi * 19.0 * t)
+    hum = sine_sweep(t, 540.0, 260.0, 0.9) * wobble * env_ad(t, 0.02, 1.7)
+    wisp = swept_noise(t, rng, 2200.0, 580.0, 0.45) * env_exp(t, 0.006, 0.18) * 0.55
+    return finalize(cathedral_reverb(0.75 * hum + wisp, 0.44, 0.28))
+
+
+def enemy_bone_link() -> np.ndarray:
+    t = time_grid(0.64)
+    rng = rng_for("enemy-bone-link.ogg")
+    clack = chain_clinks(0.64, rng, count=16, start_s=0.0, span_s=0.38, bright=0.82)
+    chime = modal_ring(t, [392.0, 587.3, 932.3], [0.36, 0.26, 0.16], [0.42, 0.3, 0.2], attack=0.02)
+    return finalize(cathedral_reverb(0.78 * clack + 0.72 * chime, 0.5, 0.34))
+
+
+def enemy_spectral_step() -> np.ndarray:
+    t = time_grid(0.48)
+    rng = rng_for("enemy-spectral-step.ogg")
+    ash = swept_noise(t, rng, 3200.0, 460.0, 0.4) * env_ad(t, 0.025, 1.5)
+    warp = sine_sweep(t, 760.0, 190.0, 0.8) * env_exp(t, 0.008, 0.19) * 0.45
+    return finalize(cathedral_reverb(0.88 * ash + warp, 0.52, 0.32))
+
+
+def enemy_miasma_spray() -> np.ndarray:
+    t = time_grid(0.76)
+    rng = rng_for("enemy-miasma-spray.ogg")
+    hiss = bandpass(rng.standard_normal(len(t)), 1400.0, 6200.0) * env_ad(t, 0.05, 1.3)
+    bubbles = np.zeros_like(t)
+    for _ in range(18):
+        pos = float(rng.uniform(0.04, 0.62))
+        seg = time_grid(0.05)
+        f = float(rng.uniform(340.0, 980.0))
+        place_event(bubbles, sine_sweep(seg, f, f * 1.65, 0.85) * env_ad(seg, 0.006, 2.0), pos, 0.35)
+    return finalize(0.82 * hiss + 0.52 * bubbles)
+
+
+def enemy_spore_cloud() -> np.ndarray:
+    t = time_grid(0.56)
+    rng = rng_for("enemy-spore-cloud.ogg")
+    pop = sub_impact(t, 220.0, 75.0, 0.08)
+    billow = lowpass(rng.standard_normal(len(t)), 1600.0) * env_ad(t, 0.02, 1.45)
+    return finalize(cathedral_reverb(0.72 * pop + 0.88 * billow, 0.42, 0.25))
+
+
+def enemy_alchemist_chain() -> np.ndarray:
+    t = time_grid(0.92)
+    rng = rng_for("enemy-alchemist-chain.ogg")
+    boom = sub_impact(t, 150.0, 28.0, 0.28)
+    glass = glass_shards(0.92, rng, count=30, spread=0.35, base_freq=2400.0)
+    acid = highpass(rng.standard_normal(len(t)), 2800.0) * env_ad(t, 0.04, 1.3) * 0.62
+    return finalize(cathedral_reverb(soft_clip(1.0 * boom + 0.82 * glass + acid, 1.9), 0.48, 0.28))
+
+
+def enemy_gargoyle_petrify() -> np.ndarray:
+    t = time_grid(0.58)
+    rng = rng_for("enemy-gargoyle-petrify.ogg")
+    thud = sub_impact(t, 125.0, 36.0, 0.18)
+    grind = bandpass(rng.standard_normal(len(t)), 260.0, 1450.0) * env_ad(t, 0.03, 1.6)
+    stone = modal_ring(t, [310.0, 520.0, 890.0], [0.14, 0.1, 0.06], [0.55, 0.38, 0.24])
+    return finalize(cathedral_reverb(soft_clip(0.9 * thud + 0.72 * grind + 0.55 * stone, 1.7), 0.4, 0.24))
+
+
+def enemy_preacher_flash() -> np.ndarray:
+    t = time_grid(0.62)
+    rng = rng_for("enemy-preacher-flash.ogg")
+    flare = highpass(rng.standard_normal(len(t)), 2200.0) * env_exp(t, 0.002, 0.18)
+    bell = modal_ring(t, [1174.66, 1760.0, 2349.3, 3520.0], [0.36, 0.28, 0.2, 0.12], [0.55, 0.42, 0.32, 0.2])
+    return finalize(cathedral_reverb(0.72 * flare + 0.88 * bell, 0.52, 0.34))
+
+
+def enemy_contact_death_arc() -> np.ndarray:
+    t = time_grid(0.46)
+    rng = rng_for("enemy-contact-death-arc.ogg")
+    crack = bandpass(rng.standard_normal(len(t)), 1900.0, 8200.0) * env_exp(t, 0.001, 0.085)
+    discharge = saw_sweep(t, 640.0, 110.0, harmonics=10) * env_exp(t, 0.002, 0.16)
+    return finalize(soft_clip(0.95 * crack + 0.72 * discharge, 2.0))
+
+
+def enemy_colossus_stomp() -> np.ndarray:
+    t = time_grid(0.56)
+    rng = rng_for("enemy-colossus-stomp.ogg")
+    boom = sub_impact(t, 118.0, 26.0, 0.22)
+    crunch = bandpass(rng.standard_normal(len(t)), 320.0, 2000.0) * env_exp(t, 0.002, 0.1)
+    return finalize(cathedral_reverb(soft_clip(1.0 * boom + 0.72 * crunch, 1.9), 0.42, 0.24))
+
+
+def enemy_dual_cross_slash() -> np.ndarray:
+    t = time_grid(0.36)
+    rng = rng_for("enemy-dual-cross-slash.ogg")
+    s1 = swept_noise(t, rng, 4200.0, 950.0, 0.42) * env_exp(t, 0.002, 0.09)
+    s2 = np.zeros_like(t)
+    seg = time_grid(0.22)
+    place_event(s2, swept_noise(seg, rng, 3800.0, 850.0, 0.44) * env_exp(seg, 0.002, 0.07), 0.055, 0.9)
+    edge = modal_ring(t, [1980.0, 3260.0], [0.1, 0.06], [0.4, 0.28])
+    return finalize(0.82 * s1 + 0.78 * s2 + 0.45 * edge)
+
+
+def enemy_shotgun_butt() -> np.ndarray:
+    t = time_grid(0.28)
+    rng = rng_for("enemy-shotgun-butt.ogg")
+    thud = sub_impact(t, 185.0, 52.0, 0.09)
+    wood = modal_ring(t, [340.0, 620.0, 1080.0], [0.065, 0.04, 0.025], [0.6, 0.35, 0.18])
+    return finalize(soft_clip(0.95 * thud + 0.65 * wood, 1.7))
+
+
+def enemy_minigun_steam() -> np.ndarray:
+    t = time_grid(0.74)
+    rng = rng_for("enemy-minigun-steam.ogg")
+    hiss = highpass(rng.standard_normal(len(t)), 1900.0) * env_ad(t, 0.03, 1.35)
+    pipe = bandpass(rng.standard_normal(len(t)), 750.0, 2200.0) * env_ad(t, 0.04, 1.5) * 0.48
+    return finalize(0.88 * hiss + pipe)
+
+
 ENEMY_RECIPES = {
     "enemy-spin.ogg": enemy_spin,
     "enemy-phantom-charge.ogg": enemy_phantom_charge,
@@ -395,4 +554,22 @@ ENEMY_RECIPES = {
     "enemy-inquisitor-vanish.ogg": enemy_inquisitor_vanish,
     "enemy-inquisitor-slash.ogg": enemy_inquisitor_slash,
     "enemy-hound-bite.ogg": enemy_hound_bite,
+    "enemy-frost-breath.ogg": enemy_frost_breath,
+    "enemy-ice-wall.ogg": enemy_ice_wall,
+    "enemy-frost-nova.ogg": enemy_frost_nova,
+    "enemy-reliquary-shatter.ogg": enemy_reliquary_shatter,
+    "enemy-necro-summon.ogg": enemy_necro_summon,
+    "enemy-necro-bolt.ogg": enemy_necro_bolt,
+    "enemy-bone-link.ogg": enemy_bone_link,
+    "enemy-spectral-step.ogg": enemy_spectral_step,
+    "enemy-miasma-spray.ogg": enemy_miasma_spray,
+    "enemy-spore-cloud.ogg": enemy_spore_cloud,
+    "enemy-alchemist-chain.ogg": enemy_alchemist_chain,
+    "enemy-gargoyle-petrify.ogg": enemy_gargoyle_petrify,
+    "enemy-preacher-flash.ogg": enemy_preacher_flash,
+    "enemy-contact-death-arc.ogg": enemy_contact_death_arc,
+    "enemy-colossus-stomp.ogg": enemy_colossus_stomp,
+    "enemy-dual-cross-slash.ogg": enemy_dual_cross_slash,
+    "enemy-shotgun-butt.ogg": enemy_shotgun_butt,
+    "enemy-minigun-steam.ogg": enemy_minigun_steam,
 }

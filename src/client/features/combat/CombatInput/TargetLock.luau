@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Melee = require(Shared.features.combat.Melee)
 local Targeting = require(Shared.features.combat.Targeting)
@@ -32,6 +33,9 @@ local function enemyTargets(): ({ Melee.Target }, { BasePart })
 		return targets, bodies
 	end
 	for _, model in ipairs(enemies:GetChildren()) do
+		if model:GetAttribute(Attr.Enemy.SmokeCloaked) == true then
+			continue
+		end
 		local enemyBody = model:FindFirstChild("Body")
 		if enemyBody and enemyBody:IsA("BasePart") then
 			local radius = Targeting.bodyRadius(enemyBody.Size)

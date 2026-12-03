@@ -7,8 +7,10 @@
 ]]
 
 local BrainState = require(script.Parent.BrainState)
+local EnemySpecs = require(script.Parent.EnemySpecs)
 
 type State = BrainState.State
+type Phase = BrainState.Phase
 
 local setState = BrainState.set
 
@@ -59,6 +61,17 @@ function BrainHooks.delayCooldowns(state: State, minAt: number): State
 		state.bossPhase,
 		state.pendingBossPhase
 	)
+end
+
+-- Immediately forces an enemy into an attack's windup (e.g. reactive Frost Nova on heavy damage).
+function BrainHooks.forceAttackWindup(
+	state: State,
+	atk: EnemySpecs.ResolvedAttack,
+	cooldowns: { [string]: number },
+	now: number
+): State
+	local windupPhase: Phase = (atk.windupPhase or "windup") :: Phase
+	return setState(state, windupPhase, "windup", now + atk.windup, atk.id, cooldowns)
 end
 
 return BrainHooks

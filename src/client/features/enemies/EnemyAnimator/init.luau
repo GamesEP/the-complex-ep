@@ -39,6 +39,7 @@ local Types = require(script.Types)
 local RigPose = require(script.RigPose)
 local ToxicPools = require(script.ToxicPools)
 local EnemyVfx = require(script.EnemyVfx)
+local EnemyExpandedVfx = require(script.EnemyExpandedVfx)
 local EnemyDeaths = require(script.EnemyDeaths)
 local EnemyTelegraphs = require(script.EnemyTelegraphs)
 local EnemyOverlays = require(script.EnemyOverlays)
@@ -79,6 +80,10 @@ local RIG_SINGLE_VFX_FIELDS = {
 	"bossNovaRing",
 	"alertGui",
 	"relicShieldBubble",
+	"petrifyShell",
+	"reliquaryLeak",
+	"overheatRing",
+	"smokeCloakShell",
 	"contactLight",
 	"bossSweepBeam",
 	"bossSweepOuter",
@@ -93,6 +98,7 @@ local RIG_LIST_VFX_FIELDS = {
 	"spinRimSegs",
 	"bossConeArc",
 	"stunOrbs",
+	"boneShieldOrbs",
 	"contactArcs",
 	"contactBolts",
 	"contactSparks",
@@ -311,6 +317,11 @@ local function attachEnemy(inst: Instance)
 		return
 	end
 	if not inst:IsA("Model") or rigs[inst] then
+		return
+	end
+	-- Tactical props in `World.Enemies` (`IceWallSegment`, `SmokeDecoy`) have no `Kind` attribute;
+	-- skip enemy rigging so only real enemies spin up animators and overlays.
+	if inst:GetAttribute(Attr.Enemy.Kind) == nil then
 		return
 	end
 	task.spawn(function()
@@ -770,6 +781,8 @@ local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: a
 		if type(arg1) == "string" and typeof(arg3) == "CFrame" then
 			EnemyDeaths.spawn(arg1, arg3)
 		end
+	else
+		EnemyExpandedVfx.handle(eventKind, arg1, arg2, arg3, arg4)
 	end
 end
 

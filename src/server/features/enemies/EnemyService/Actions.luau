@@ -21,6 +21,7 @@ local Tactics = require(Shared.features.enemies.Tactics)
 local Axe = require(script.Parent.Axe)
 local BossActions = require(script.Parent.BossActions)
 local Common = require(script.Parent.Common)
+local ExpandedActions = require(script.Parent.ExpandedActions)
 local Grab = require(script.Parent.Grab)
 local Hazards = require(script.Parent.Hazards)
 local Projectiles = require(script.Parent.Projectiles)
@@ -245,12 +246,20 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			local strikeRadius = (reach + enemy.radius) * REACH_SCALE + barrierBonus
 			local strikeHeight = (strikeAtk and strikeAtk.height) or enemy.spec.size.Y
 			local strikeDamage = (strikeAtk and strikeAtk.damage) or 10
+			local guardBreak = if strikeAtk then strikeAtk.params.guardBreak else nil
 			if Hitbox.inEllipsoid(position, target.root.Position, strikeRadius, strikeHeight) then
-				local _, outcome =
-					board.hurt(target.player, strikeDamage, { canBlock = true, canParry = true, origin = position })
+				local landed, outcome = board.hurt(target.player, strikeDamage, {
+					canBlock = true,
+					canParry = true,
+					origin = position,
+					guardBreakMultiplier = guardBreak,
+				})
 				if outcome == "parry" then
 					-- Parrying a melee strike hard-stuns the attacker in place with dazed visuals.
 					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+				elseif landed and enemy.kind == "jailer" and board.applySlow then
+					-- Carcelero de Cadenas: Grillete de Lastre applies 2.5 s -25% slow on melee hit.
+					board.applySlow(target.player, Config.JAILER_SHACKLE_SLOW, Config.JAILER_SHACKLE_DURATION)
 				end
 			end
 		end
@@ -659,6 +668,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		local ambushPos = Vector3.new(ambushXZ.X, baseY, ambushXZ.Z)
 
 		Remotes.EnemyAnim:FireAllClients("shadowVanish", position)
+		ExpandedActions.spawnSmokeDecoy(position, targetRoot.Position, ctx.t)
 		Common.placeAndTrack(enemy, ambushPos, Vector3.new(targetRoot.Position.X, baseY, targetRoot.Position.Z))
 		ctx.position = ambushPos
 		Remotes.EnemyAnim:FireAllClients("shadowVanish", ambushPos)
@@ -761,6 +771,10 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 }
 
 for action, handler in BossActions.HANDLERS do
+	assert(ACTION_HANDLERS[action] == nil, `action "{action}" is handled twice`)
+	ACTION_HANDLERS[action] = handler
+end
+for action, handler in ExpandedActions.HANDLERS do
 	assert(ACTION_HANDLERS[action] == nil, `action "{action}" is handled twice`)
 	ACTION_HANDLERS[action] = handler
 end

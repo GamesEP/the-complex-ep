@@ -245,10 +245,17 @@ local PROFILES: { [string]: Profile } = {
 		impact = 16,
 		hitstun = "Hitstun",
 		death = "Death_Artillero",
-		-- Brace and aim the hand-mortar skyward, then the launch recoil through the recovery.
+		-- Plague Alchemist: vial barrage arc (`areaWindup`), brass sprayer (`miasmaSpray*`), and spore smoke (`sporeCloud`).
 		specials = {
 			areaWindup = { clip = "Mortar", from = 0, to = 16 },
+			miasmaSprayWindup = { clip = "Spray_Artillero", from = 0, to = 14 },
+			miasmaSprayActive = { clip = "Spray_Artillero", from = 14, to = 32 },
+			sporeCloudWindup = { clip = "Mortar", from = 0, to = 16 },
 			recover = { clip = "Mortar", from = 16, to = 34 },
+		},
+		strikes = {
+			areaWindup = { clip = "Mortar", from = 16, to = 34 },
+			miasmaSprayWindup = { clip = "Spray_Artillero", from = 14, to = 44 },
 		},
 	}),
 	GothicVoltaico = makeProfile("GothicVoltaico", require(script.Parent.gothic.VoltaicoClips), {
@@ -358,6 +365,48 @@ local PROFILES: { [string]: Profile } = {
 		hitstun = "Hitstun",
 		death = "Death_Hound",
 	}),
+	GothicFrostKnight = makeProfile("GothicFrostKnight", require(script.Parent.gothic.FrostKnightClips), {
+		idle = "Idle_FrostKnight",
+		walk = "Walk_FrostKnight",
+		attack = "Breath_FrostKnight",
+		impact = 14,
+		hitstun = "Hitstun",
+		death = "Death_FrostKnight",
+		specials = {
+			frostBreathWindup = { clip = "Breath_FrostKnight", from = 0, to = 14 },
+			frostBreathActive = { clip = "Breath_FrostKnight", from = 14, to = 32 },
+			iceWallWindup = { clip = "WallSlam_FrostKnight", from = 0, to = 16 },
+			frostNovaWindup = { clip = "Nova_FrostKnight", from = 0, to = 12 },
+		},
+		strikes = {
+			iceWallWindup = { clip = "WallSlam_FrostKnight", from = 16, to = 38 },
+			frostNovaWindup = { clip = "Nova_FrostKnight", from = 12, to = 28 },
+		},
+	}),
+	GothicNecromancer = makeProfile("GothicNecromancer", require(script.Parent.gothic.NecromancerClips), {
+		idle = "Idle_Necromancer",
+		walk = "Walk_Necromancer",
+		attack = "Cast_Necromancer",
+		impact = 14,
+		hitstun = "Hitstun",
+		death = "Death_Necromancer",
+		specials = {
+			necroSummonWindup = { clip = "Summon_Necromancer", from = 0, to = 18 },
+			boneLinkChannel = { clip = "Cast_Necromancer", from = 0, to = 16 },
+			spectralStep = { clip = "Cast_Necromancer", from = 14, to = 26, snap = true },
+		},
+		strikes = {
+			necroSummonWindup = { clip = "Summon_Necromancer", from = 18, to = 40 },
+		},
+	}),
+	GothicSkeleton = makeProfile("GothicSkeleton", require(script.Parent.gothic.SkeletonClips), {
+		idle = "Idle_Skeleton",
+		walk = "Walk_Skeleton",
+		attack = "Attack_Skeleton",
+		impact = 14,
+		hitstun = "Hitstun",
+		death = "Death_Skeleton",
+	}),
 }
 
 -- Every phase that winds up into a strike, so the animator can remember which one came last.
@@ -366,8 +415,18 @@ GothicRig.WINDUP_PHASES = {
 	slamWindup = true,
 	axeThrowWindup = true,
 	preacherChannel = true,
+	preacherFlashWindup = true,
 	gargoyleDiveWindup = true,
 	jailerChainWindup = true,
+	colossusStompWindup = true,
+	frostBreathWindup = true,
+	iceWallWindup = true,
+	frostNovaWindup = true,
+	necroSummonWindup = true,
+	boneLinkChannel = true,
+	miasmaSprayWindup = true,
+	sporeCloudWindup = true,
+	dualCrossWindup = true,
 }
 
 function GothicRig.profile(id: any): Profile?
@@ -520,8 +579,18 @@ local WINDUP_TENSION_PHASES: { [string]: boolean } = {
 	areaWindup = true,
 	contactWindup = true,
 	preacherChannel = true,
+	preacherFlashWindup = true,
 	gargoyleDiveWindup = true,
 	jailerChainWindup = true,
+	colossusStompWindup = true,
+	frostBreathWindup = true,
+	iceWallWindup = true,
+	frostNovaWindup = true,
+	necroSummonWindup = true,
+	boneLinkChannel = true,
+	miasmaSprayWindup = true,
+	sporeCloudWindup = true,
+	dualCrossWindup = true,
 }
 
 -- Procedural secondary-motion layer applied on top of baked clips: turn banking, velocity pitch,

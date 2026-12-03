@@ -25,6 +25,7 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local CombatAudio = require(Shared.features.combat.CombatAudio)
 local CombatState = require(Shared.features.combat.CombatState)
+local Defense = require(Shared.features.combat.Defense)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
 
@@ -214,6 +215,17 @@ local function equipWeapons(_player: Player, character: Model)
 	equipWeapon(character, Config.TEST_SWORD_MODEL, "RightHand", "RightGripAttachment", token)
 end
 
+local function clearPlayerDebuffs(player: Player)
+	player:SetAttribute(Attr.Player.FrostStacks, 0)
+	player:SetAttribute(Attr.Player.FrostUntil, 0)
+	player:SetAttribute(Attr.Player.SlowFactor, 0)
+	player:SetAttribute(Attr.Player.SlowUntil, 0)
+	player:SetAttribute(Attr.Player.ArmorShredFactor, 0)
+	player:SetAttribute(Attr.Player.ArmorShredUntil, 0)
+	player:SetAttribute(Attr.Player.IceSlipUntil, 0)
+	player:SetAttribute(Attr.Player.SmokeBlindUntil, 0)
+end
+
 local function onCharacter(player: Player, character: Model)
 	stripDefaultHealthRegen(character)
 	character.ChildAdded:Connect(function(child)
@@ -285,6 +297,7 @@ local function onCharacter(player: Player, character: Model)
 	player:SetAttribute(Attr.Player.ProtectBuffUntil, 0)
 	player:SetAttribute(Attr.Player.ProtectShieldHP, 0)
 	player:SetAttribute(Attr.Player.ProtectShieldMaxHP, 0)
+	clearPlayerDebuffs(player)
 	for _, ability in pairs(Config.ABILITIES) do
 		player:SetAttribute(ability.readyAttribute, 0)
 	end
@@ -448,6 +461,7 @@ function CombatService.resetPlayerForRun(player: Player)
 	player:SetAttribute(Attr.Player.ProtectBuffUntil, 0)
 	player:SetAttribute(Attr.Player.ProtectShieldHP, 0)
 	player:SetAttribute(Attr.Player.ProtectShieldMaxHP, 0)
+	clearPlayerDebuffs(player)
 	for _, ability in pairs(Config.ABILITIES) do
 		player:SetAttribute(ability.readyAttribute, 0)
 	end
@@ -660,8 +674,17 @@ function CombatService.attack(player: Player, aim: Vector3)
 
 	local clock = os.clock()
 	local swing = swings[player] or { step = 0, lastAt = -math.huge }
-	local requiredInterval =
-		Melee.attackInterval(swing.step, Config.COMBO_HITS, Config.ATTACK_INTERVAL, Config.ATTACK_FINISHER_INTERVAL)
+	local atkSpeedMult = Defense.attackSpeedMultiplier(
+		player:GetAttribute(Attr.Player.FrostStacks),
+		player:GetAttribute(Attr.Player.FrostUntil),
+		now()
+	)
+	local requiredInterval = Melee.attackInterval(
+		swing.step,
+		Config.COMBO_HITS,
+		Config.ATTACK_INTERVAL,
+		Config.ATTACK_FINISHER_INTERVAL
+	) / atkSpeedMult
 	if clock - swing.lastAt < requiredInterval * Config.ATTACK_TOLERANCE then
 		return
 	end
@@ -770,6 +793,11 @@ CombatService.warnParry = CombatDefense.warnParry
 CombatService.stun = CombatDefense.stun
 CombatService.setGrabbed = CombatDefense.setGrabbed
 CombatService.block = CombatDefense.block
+CombatService.applyFrost = CombatDefense.applyFrost
+CombatService.applySlow = CombatDefense.applySlow
+CombatService.applyArmorShred = CombatDefense.applyArmorShred
+CombatService.applyIceSlip = CombatDefense.applyIceSlip
+CombatService.applySmokeBlind = CombatDefense.applySmokeBlind
 
 -- Abilities (CombatAbilities): the Spin, Stinger, OverDrive and UseAbility remotes.
 CombatService.spin = CombatAbilities.spin

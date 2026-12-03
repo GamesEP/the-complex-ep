@@ -40,10 +40,10 @@ generator or a Blender rig script under `blender/`:
 
 | Source | Models |
 |---|---|
-| `scripts/generate-models.luau` | weapons (`TestSword`, `WeaponGreatsword`), drops (`Drop*`), thrown prop (`EnemyBattleAxe`), bosses (`Boss*`) — one family per file under `scripts/models/`, sharing the part, weld and rig-joint helpers in `scripts/lib/model-parts.luau` |
+| `scripts/generate-models.luau` | weapons (`TestSword`, `WeaponGreatsword`), drops (`Drop*`), thrown/tactical props (`EnemyBattleAxe`, `IceWallSegment`, `SmokeDecoy`), bosses (`Boss*`) — one family per file under `scripts/models/`, sharing the part, weld and rig-joint helpers in `scripts/lib/model-parts.luau` |
 | `scripts/generate-arena.luau` | `ComplexArena` and its layout variants |
 | `scripts/generate-hub.luau` | `ComplexHub` |
-| `blender/animations/build_gothic_*.py` | The 12 Gothic skinned enemy rigs (`EnemyMelee*`, `EnemyRanged*`, `EnemyExploder`, `EnemyGrabber`, `EnemyArea`, `EnemyContact`) — exported as `.glb` and assembled in Studio (`docs/combat.md`, "Gothic skinned rigs") |
+| `blender/animations/build_gothic_*.py` | The 20 Blender-owned Gothic skinned enemy rigs (`EnemyMelee*`, `EnemyRanged*`, `EnemyExploder`, `EnemyGrabber`, `EnemyArea`, `EnemyContact`, `EnemyPreacher`, `EnemyGargoyle`, `EnemyJailer`, `EnemyInquisitor`, `EnemyHound`, `EnemyFrostKnight`, `EnemyNecromancer`, `EnemySkeleton`) — exported as `.glb` and assembled in Studio (`docs/combat.md`, "Gothic skinned rigs") |
 
 - **Change a Lune-generated model by changing its generator, then run `make models`.** An edit made
   in Studio, or to the XML, is overwritten by the next `make models` — the same rule `CLAUDE.md`

@@ -43,6 +43,7 @@ local ui = require(Client.ui.theme.Widgets)
 local AbilityStore = require(script.Parent.Parent.stores.AbilityStore)
 
 local BossHealthBar = require(script.BossHealthBar)
+local Buffs = require(script.Buffs)
 local Clock = require(script.Clock)
 local Common = require(script.Common)
 local HazardArc = require(script.HazardArc)
@@ -73,6 +74,14 @@ local ROOM_ATTRIBUTES = {
 
 -- How far the urgent plates lift to sit above the boss bar when one is showing.
 local BOSS_BAR_CLEARANCE = 62
+local SMOKE_BLIND_COLOR = Color3.fromRGB(28, 12, 42)
+local SMOKE_BLIND_INDEX: number? = nil
+for idx, spec in ipairs(Buffs.SPECS) do
+	if spec.attribute == Attr.Player.SmokeBlindUntil then
+		SMOKE_BLIND_INDEX = idx
+		break
+	end
+end
 
 local function CombatHud(props: any): any
 	local player = Players.LocalPlayer
@@ -123,13 +132,12 @@ local function CombatHud(props: any): any
 		Common.useTimerBinding(1),
 		Common.useTimerBinding(1),
 	}
-	local buffTimers = {
-		Common.useTimerBinding(0),
-		Common.useTimerBinding(0),
-		Common.useTimerBinding(0),
-		Common.useTimerBinding(0),
-		Common.useTimerBinding(0),
-	}
+	-- Fixed length driven by `Buffs.SPECS` (module-level constant) so adding a buff/debuff chip
+	-- never drifts out of sync with the hook count.
+	local buffTimers: { Common.TimerBinding } = {}
+	for _ = 1, #Buffs.SPECS do
+		table.insert(buffTimers, Common.useTimerBinding(0))
+	end
 	local heavyCharge, setHeavyCharge = React.useBinding(0)
 	local stunRemaining, setStunRemaining = React.useBinding(0)
 
@@ -166,7 +174,25 @@ local function CombatHud(props: any): any
 	local urgentOffset = if boss then urgentBottom - BOSS_BAR_CLEARANCE else urgentBottom
 	local jumpClear = if metrics.touch then Layout.jumpClearance() else 0
 
+	local smokeBlindTimer = if SMOKE_BLIND_INDEX then buffTimers[SMOKE_BLIND_INDEX] else nil
+
 	return React.createElement(Scaled.Frame, nil, {
+		SmokeVeil = if smokeBlindTimer
+			then React.createElement("Frame", {
+				Name = "SmokeBlindVeil",
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = SMOKE_BLIND_COLOR,
+				BackgroundTransparency = smokeBlindTimer.charge:map(function(v: number)
+					return 1 - math.clamp(v, 0, 1) * 0.62
+				end),
+				Visible = smokeBlindTimer.charge:map(function(v: number)
+					return v > 0.01
+				end),
+				BorderSizePixel = 0,
+				Active = false,
+				ZIndex = 0,
+			})
+			else nil,
 		Vitals = React.createElement(VitalsPanel, {
 			topOffset = topOffset,
 			width = vitalsWidth,

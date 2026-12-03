@@ -172,7 +172,7 @@ local function HubHeader(props: HubHeaderProps)
 				Font = ui.TITLE_FONT,
 				TextSize = if props.compact then 13 else 15,
 				TextColor3 = ui.TEXT,
-				Text = "EL COMPLEJO  ✦  VESTÍBULO DEL SANTUARIO",
+				Text = "EL COMPLEJO  ·  VESTÍBULO DEL SANTUARIO",
 			}),
 		}),
 		InviteToast = if #props.invites > 0

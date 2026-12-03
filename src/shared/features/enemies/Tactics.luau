@@ -457,6 +457,44 @@ function Tactics.isGrabSafeZone(
 	return true
 end
 
+-- Returns true when `attackerPos` sits behind `enemyPos` (relative to `enemyForward` on XZ),
+-- used by Frost Knight back-reliquary, Plague Alchemist flask chain-reaction, and Coloso stomp.
+function Tactics.isBackHit(
+	enemyPos: Vector3,
+	enemyForward: Vector3,
+	attackerPos: Vector3,
+	dotThreshold: number?
+): boolean
+	local fwd = flatUnit(enemyForward)
+	local toAttacker = flatUnit(Vector3.new(attackerPos.X - enemyPos.X, 0, attackerPos.Z - enemyPos.Z))
+	if not fwd or not toAttacker then
+		return false
+	end
+	return fwd:Dot(toAttacker) <= (dotThreshold or -0.35)
+end
+
+-- Returns true when a viewer at `viewerPos` facing `viewerForward` is looking toward `sourcePos`
+-- (used for Predicador's Censura Cegadora frontal blinding flash).
+function Tactics.isFacingSource(
+	viewerPos: Vector3,
+	viewerForward: Vector3,
+	sourcePos: Vector3,
+	minDot: number?
+): boolean
+	local fwd = flatUnit(viewerForward)
+	local toSource = flatUnit(Vector3.new(sourcePos.X - viewerPos.X, 0, sourcePos.Z - viewerPos.Z))
+	if not fwd or not toSource then
+		return false
+	end
+	return fwd:Dot(toSource) >= (minDot or 0.35)
+end
+
+-- Pack-instinct speed/cadence multiplier for Sabueso Autómata (`+15%` per nearby living hound).
+function Tactics.houndPackBonus(nearbyAllies: number, bonusPerAlly: number?, maxStacks: number?): number
+	local stacks = math.clamp(math.floor(nearbyAllies), 0, maxStacks or 4)
+	return 1 + stacks * (bonusPerAlly or 0.15)
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
@@ -571,6 +609,26 @@ end
 function Tactics.selfTest()
 	testTokensAndPositioning()
 	testSectorsAndSpecialApproaches()
+
+	-- Back-hit weakpoint cone, frontal facing check, and Hound pack bonus.
+	assert(
+		Tactics.isBackHit(Vector3.zero, Vector3.new(0, 0, -1), Vector3.new(0, 0, 8)),
+		"attacker behind enemy triggers back-hit weakpoint"
+	)
+	assert(
+		not Tactics.isBackHit(Vector3.zero, Vector3.new(0, 0, -1), Vector3.new(0, 0, -8)),
+		"attacker in front of enemy is not a back-hit"
+	)
+	assert(
+		Tactics.isFacingSource(Vector3.zero, Vector3.new(0, 0, -1), Vector3.new(0, 0, -10)),
+		"looking straight at preacher flash is facing source"
+	)
+	assert(
+		not Tactics.isFacingSource(Vector3.zero, Vector3.new(0, 0, 1), Vector3.new(0, 0, -10)),
+		"turned away avoids preacher flash"
+	)
+	assert(math.abs(Tactics.houndPackBonus(2, 0.15, 4) - 1.30) < 1e-6, "2 nearby hounds grant +30% pack bonus")
+	assert(math.abs(Tactics.houndPackBonus(9, 0.15, 4) - 1.60) < 1e-6, "hound pack bonus caps at maxStacks")
 end
 
 return Tactics

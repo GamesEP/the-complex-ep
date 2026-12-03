@@ -383,21 +383,25 @@ Config.ENEMY_ATTACKS = {
 		initialDelay = 1.5,
 		windup = 0.65,
 		recover = 0.75,
-		cooldown = 4.2,
+		cooldown = 4.8,
 		cooldownOn = "fire",
 		windupPhase = "areaWindup",
 		onFire = "areaLaunch",
-		windupColor = Color3.fromRGB(170, 255, 65),
-		windupSfx = "enemyMeleeWindup",
+		windupColor = Color3.fromRGB(115, 255, 65),
+		windupSfx = "enemyAreaLaunch",
 		windupPose = "areaWindup",
-		impactDamage = 11,
-		tickDamage = 7,
-		radius = 11,
+		impactDamage = 8,
+		tickDamage = 6,
+		radius = 8.5,
 		height = 3.6,
 		params = {
-			telegraph = 1.15,
-			duration = 3.5,
+			vialCount = 3,
+			vialSpread = 9.5,
+			telegraph = 1.1,
+			duration = 4.5,
 			tickEvery = 0.55,
+			armorShred = 0.25,
+			armorShredDuration = 4.0,
 		},
 	},
 	contactSurge = {
@@ -823,5 +827,10 @@ Config.ENEMY_ATTACKS = {
 		},
 	},
 } :: { [string]: AttackDef }
+
+local ExtraAttacks = require(script.Parent.EnemyAttacksExtra)
+for id, def in pairs(ExtraAttacks :: any) do
+	Config.ENEMY_ATTACKS[id] = def
+end
 
 return Config

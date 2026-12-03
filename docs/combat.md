@@ -909,3 +909,28 @@ and while that attribute is set the animator parks the `Axe` bone `GothicRig.STO
 under the floor. Every axe vertex is weighted to that bone alone, so it moves rigidly and nothing
 stretches. (`blender/animations/export_gothic_axe_split.py` can instead export the axe as its own
 `AxeWeapon` mesh, which the old `Axe*` transparency rule would hide.)
+
+### Expanded specialist mechanics, weakpoints, and debuffs
+
+- **Player debuffs (`shared/features/combat/Defense.luau` + `CombatService`):** `Defense.resolveHit`
+  handles Armor Shred (`ArmorShredUntil`/`ArmorShredFactor`) and Mace `Rompeguardias`
+  (`guardBreakMultiplier = 2.0`), while `Defense.walkSpeed` and `Defense.attackSpeedMultiplier`
+  compute stacking **Escarcha** (`FrostStacks`/`FrostUntil`, slowing both movement and attack
+  cadence) and Jailer **Grillete de Lastre** (`SlowUntil`/`SlowFactor`). All timed debuffs surface
+  as chips in `CombatHud/Buffs.luau` (`FrostDebuff`, `SlowDebuff`, `ArmorShredDebuff`,
+  `IceSlipDebuff`, `SmokeBlindDebuff`).
+- **Expanded server mechanics (`EnemyService/ExpandedActions.luau`):** owns **Caballero de la
+  Ventisca** (`frostBreath`, solid `IceWallSegment` walls that block movement & projectiles,
+  reactive `frostNova`, `-35%` front DR, and shatterable back reliquary weakpoint), **Nigromante del
+  Osario** (`necroSummon` raising `skeleton`, homing `necroBolt`, `boneLink` floating bone shield,
+  `spectralStep` smoke warp), **Alquimista de la Peste** (`miasmaSpray`, 3-vial corrosive
+  `areaMortar`, `sporeCloud`, and back-flask instant chain-reaction explosion), and upgraded
+  behaviors on Jailer, Gargoyle, Inquisitor (`SmokeDecoy`), Preacher, Contact, Colossus, Hound,
+  Exploder, Dual, Axe, Mace, Rifle, Shotgun, and Minigun.
+- **Client visuals (`EnemyAnimator/EnemyExpandedVfx.luau` + `EnemyOverlays.luau`):** renders all
+  new VFX via pooled `client/core/Vfx`, `GroundAoE`, and `ImpactVfx` primitives and displays enemy
+  status overlays for `BoneShield`, `Petrified`, `ReliquaryBroken`, `Overheating`, and
+  `SmokeCloaked`.
+- **Blender rigs & clips:** `blender/animations/build_gothic_{frost_knight,necromancer,skeleton,artillero}.py`
+  author the 4 Blender models (`*_Roblox.glb`) and export `src/shared/features/enemies/gothic/{FrostKnight,Necromancer,Skeleton,Artillero}Clips.luau`,
+  registered in `GothicRig.luau`.

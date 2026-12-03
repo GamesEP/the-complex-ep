@@ -164,9 +164,7 @@ local function RunResultPlate(props)
 			Font = ui.MONO_FONT,
 			TextSize = 12,
 			TextColor3 = props.accent,
-			Text = if props.isVictory
-				then `{floorTag}  ✦  SANTUARIO PURGADO`
-				else `{floorTag}  ✦  COMPAÑÍA CAÍDA`,
+			Text = if props.isVictory then `{floorTag}  ·  SANTUARIO PURGADO` else `{floorTag}  ·  COMPAÑÍA CAÍDA`,
 		}),
 		Heading = React.createElement("TextLabel", {
 			LayoutOrder = 2,

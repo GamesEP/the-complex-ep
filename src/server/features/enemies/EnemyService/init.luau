@@ -37,6 +37,7 @@ local Axe = require(script.Axe)
 local Projectiles = require(script.Projectiles)
 local Hazards = require(script.Hazards)
 local BossActions = require(script.BossActions)
+local ExpandedActions = require(script.ExpandedActions)
 local Actions = require(script.Actions)
 local Motion = require(script.Motion)
 local Spawn = require(script.Spawn)
@@ -86,6 +87,11 @@ local ctx: Types.Context = {
 	warnGrab = nil,
 	warnParry = nil,
 	stunPlayer = nil,
+	applyFrost = nil,
+	applySlow = nil,
+	applyArmorShred = nil,
+	applyIceSlip = nil,
+	applySmokeBlind = nil,
 	inArc = nil :: any,
 	isPaused = nil,
 	folder = nil :: any,
@@ -107,6 +113,7 @@ Axe.init(ctx)
 Projectiles.init(ctx)
 Hazards.init(ctx)
 BossActions.init(ctx)
+ExpandedActions.init(ctx)
 Actions.init(ctx)
 Motion.init(ctx)
 Spawn.init(ctx)
@@ -169,6 +176,8 @@ local function kill(enemy: Enemy)
 	Axe.clearDroppedAxe(enemy)
 	Grab.releaseGrab(enemy, now(), true)
 	local position = enemy.body.Position
+	local tNow = now()
+	local liveTargets = targets()
 	if enemy.hasJoints and enemy.modelName then
 		Remotes.EnemyAnim:FireAllClients("death", enemy.modelName, enemy.weapon, enemy.body.CFrame)
 		Common.burst(position, enemy.radius * 0.6, enemy.spec.color)
@@ -176,6 +185,7 @@ local function kill(enemy: Enemy)
 		Common.burst(position, enemy.radius, enemy.spec.color)
 	end
 	enemy.model:Destroy()
+	ExpandedActions.onKill(enemy, position, liveTargets, tNow)
 	local onKill = ctx.onKill
 	if onKill then
 		onKill(position)
@@ -221,6 +231,7 @@ local function stepEnemy(
 	end
 
 	local before: Brain.Phase = enemy.state.phase
+	ExpandedActions.gateAttackAvailability(enemy, target, t)
 	local state, intent = Brain.step(enemy.spec, enemy.state, distance, t, canAttack)
 	enemy.state = state
 	local phaseSpec = activePhaseSpec(enemy)
@@ -259,6 +270,9 @@ local function stepEnemy(
 		local fireAtk = phaseSpec.attacksById.rangedFire or phaseSpec.attacksById.gargoyleBurst
 		enemy.nextBurstAt = t + ((fireAtk and fireAtk.params.burstInterval) or 0.18)
 		Projectiles.fire(enemy, target.root, fireAtk)
+		if enemy.burstLeft == 0 and enemy.weapon == "minigun" then
+			ExpandedActions.triggerMinigunOverheat(enemy, t)
+		end
 	end
 
 	Motion.stepMovement(stepCtx)
@@ -499,6 +513,9 @@ local function step(dt: number)
 						or enemy.kind == "jailer"
 						or enemy.kind == "inquisitor"
 						or enemy.kind == "hound"
+						or enemy.kind == "frostKnight"
+						or enemy.kind == "necromancer"
+						or enemy.kind == "skeleton"
 						or enemy.spec.isBoss == true
 					then
 						dist = math.max(dist, NO_ATTACK_DISTANCE)
@@ -528,7 +545,12 @@ local function step(dt: number)
 				end
 				syncPhase(enemy, t)
 			end
-			local haste = if enemy.buffedUntil > t then enemy.hasteFactor else 1
+			local skipPassive, packMult = ExpandedActions.stepEnemyPassives(enemy, list, target, t)
+			if skipPassive then
+				enforceBarrierExclusion(enemy, activeBarriers, t)
+				continue
+			end
+			local haste = (if enemy.buffedUntil > t then enemy.hasteFactor else 1) * packMult
 			local enemyDt = (if t < enemy.slowUntil then dt * enemy.slowFactor else dt) * haste
 			stepEnemy(enemy, list, grabbedPositions, target, dist, canAttack, sectorAngle, enemyDt, t)
 			enforceBarrierExclusion(enemy, activeBarriers, t)
@@ -539,7 +561,8 @@ local function step(dt: number)
 			table.remove(enemies, i)
 		end
 	end
-	Projectiles.step(list, dt, t)
+	ExpandedActions.step(list, t)
+	Projectiles.step(list, dt, t, ExpandedActions.hitsIceWall)
 	Hazards.stepHazardZones(list, t)
 	Hazards.stepShockRings(list, t)
 	table.clear(stepCtx)
@@ -550,11 +573,7 @@ end
 --=============================================================================
 
 function EnemyService.start(dependencies: {
-	hurt: (
-		Player,
-		number,
-		{ canDodge: boolean?, canBlock: boolean?, canParry: boolean?, heavy: boolean?, origin: Vector3? }?
-	) -> (boolean, string?),
+	hurt: Types.HurtFn,
 	world: Instance,
 	onKill: ((Vector3) -> ())?,
 	canGrab: ((Player) -> boolean)?,
@@ -562,6 +581,11 @@ function EnemyService.start(dependencies: {
 	warnGrab: ((Player, number) -> ())?,
 	warnParry: ((Player, number) -> ())?,
 	stun: ((Player, number) -> ())?,
+	applyFrost: ((Player, number, number) -> ())?,
+	applySlow: ((Player, number, number) -> ())?,
+	applyArmorShred: ((Player, number, number) -> ())?,
+	applyIceSlip: ((Player, number) -> ())?,
+	applySmokeBlind: ((Player, number) -> ())?,
 	isPaused: (() -> boolean)?,
 	inArc: (Vector3, Vector3, Vector3, number, number) -> boolean,
 	rangedFireCue: ((string?, string?) -> string)?,
@@ -575,6 +599,11 @@ function EnemyService.start(dependencies: {
 	ctx.warnGrab = dependencies.warnGrab
 	ctx.warnParry = dependencies.warnParry
 	ctx.stunPlayer = dependencies.stun
+	ctx.applyFrost = dependencies.applyFrost
+	ctx.applySlow = dependencies.applySlow
+	ctx.applyArmorShred = dependencies.applyArmorShred
+	ctx.applyIceSlip = dependencies.applyIceSlip
+	ctx.applySmokeBlind = dependencies.applySmokeBlind
 	ctx.isPaused = dependencies.isPaused
 	ctx.worldRef = dependencies.world
 	local folder = Instance.new("Folder")
@@ -663,6 +692,10 @@ function EnemyService.stun(enemy: Enemy, duration: number)
 	Common.clearActionState(enemy, CLEAR_STUN_OPTS)
 	enemy.diveOrigin = nil
 	enemy.diveTarget = nil
+	if enemy.petrifiedUntil > 0 then
+		enemy.petrifiedUntil = 0
+		enemy.model:SetAttribute(Attr.Enemy.Petrified, false)
+	end
 	Common.resetBrainPreservingPhase(enemy, t)
 	local baseY = Common.enemyBaseY(enemy)
 	local pos = enemy.body.Position
@@ -761,6 +794,12 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 	if enemy.dead or enemy.state.phase == "bossPhaseShift" then
 		return
 	end
+	local tNow = now()
+	local handledEarly: boolean
+	amount, handledEarly = ExpandedActions.onDamagePre(enemy, amount, hitInfo, tNow)
+	if handledEarly then
+		return
+	end
 	-- Predicador de Reliquias shield absorbs incoming damage before HP drains.
 	if enemy.shieldHp > 0 and amount > 0 then
 		local absorbed = math.min(enemy.shieldHp, amount)
@@ -785,7 +824,8 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		kill(enemy)
 		return
 	end
-	local t = now()
+	local t = tNow
+	ExpandedActions.onDamagePost(enemy, amount, hitInfo, t)
 	-- Inquisidor Sombrío reactive escape: vanishes into dark smoke to a safe flank when punished
 	-- below 55% HP (with a 10 s cooldown so players can finish it after forcing the escape).
 	if
@@ -807,6 +847,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		local escapePos = Vector3.new(escapeXZ.X, baseY, escapeXZ.Z)
 
 		Remotes.EnemyAnim:FireAllClients("shadowVanish", originPos)
+		ExpandedActions.spawnSmokeDecoy(originPos, escapePos, t)
 		Common.placeAndTrack(enemy, escapePos, Vector3.new(originPos.X, baseY, originPos.Z))
 		Common.clearActionState(enemy, CLEAR_HITSTUN_OPTS)
 		Common.resetBrainPreservingPhase(enemy, t)
@@ -854,6 +895,7 @@ function EnemyService.clear()
 	ctx.maxEnemyRadius = 0
 	Hazards.clear()
 	Projectiles.clear()
+	ExpandedActions.clear()
 	Boss.syncBossHud(nil)
 end
 

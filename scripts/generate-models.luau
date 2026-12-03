@@ -28,6 +28,7 @@ local FAMILIES = {
 	require("./models/weapons"),
 	require("./models/drops"),
 	require("./models/enemies-melee"),
+	require("./models/enemies-new"),
 	require("./models/bosses"),
 }
 

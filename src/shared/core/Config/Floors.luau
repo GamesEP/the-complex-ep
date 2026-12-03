@@ -95,7 +95,7 @@ Config.FLOORS = {
 				arena = "ComplexArenaReactor",
 				waves = {
 					{ melee = 3, ranged = 2, area = 1, exploder = 1, jailer = 1 },
-					{ melee = 3, ranged = 2, grabber = 1, preacher = 1 },
+					{ melee = 3, ranged = 2, frostKnight = 1, preacher = 1 },
 				},
 			},
 			{
@@ -113,7 +113,7 @@ Config.FLOORS = {
 				arena = "ComplexArena",
 				waves = {
 					{ melee = 3, ranged = 2, exploder = 2, jailer = 1 },
-					{ melee = 3, ranged = 2, contact = 1, inquisitor = 1, grabber = 1 },
+					{ melee = 3, ranged = 2, frostKnight = 1, inquisitor = 1, necromancer = 1 },
 				},
 			},
 			{
@@ -165,8 +165,8 @@ Config.FLOORS = {
 				name = "CRIPTA LUNAR",
 				arena = "ComplexArenaCorridor",
 				waves = {
-					{ melee = 3, ranged = 2, hound = 4, inquisitor = 1 },
-					{ melee = 3, ranged = 2, contact = 2, jailer = 1, grabber = 1 },
+					{ melee = 3, ranged = 2, frostKnight = 1, inquisitor = 1 },
+					{ melee = 3, ranged = 2, contact = 2, necromancer = 1, grabber = 1 },
 				},
 			},
 			{
@@ -175,7 +175,7 @@ Config.FLOORS = {
 				arena = "ComplexArenaReactor",
 				waves = {
 					{ melee = 3, area = 1, contact = 2, gargoyle = 2 },
-					{ melee = 3, ranged = 2, preacher = 1, contact = 2, grabber = 1 },
+					{ melee = 3, ranged = 2, frostKnight = 1, necromancer = 1, contact = 2 },
 				},
 			},
 			{
@@ -218,8 +218,8 @@ Config.FLOORS = {
 				name = "OSARIO SÉPTICO",
 				arena = "ComplexArenaReactor",
 				waves = {
-					{ melee = 3, ranged = 2, area = 2, exploder = 2, jailer = 1 },
-					{ melee = 3, ranged = 2, area = 2, preacher = 1, gargoyle = 2, grabber = 1 },
+					{ melee = 3, ranged = 2, area = 2, necromancer = 1, jailer = 1 },
+					{ melee = 3, ranged = 2, area = 2, frostKnight = 1, gargoyle = 2, grabber = 1 },
 				},
 			},
 			{
@@ -227,8 +227,8 @@ Config.FLOORS = {
 				name = "FOSO DE ALQUIMIA",
 				arena = "ComplexArena",
 				waves = {
-					{ melee = 3, area = 2, hound = 5, inquisitor = 1 },
-					{ melee = 3, ranged = 2, area = 2, exploder = 2, jailer = 1, grabber = 1 },
+					{ melee = 3, area = 2, hound = 4, inquisitor = 1, necromancer = 1 },
+					{ melee = 3, ranged = 2, area = 2, exploder = 2, frostKnight = 1, grabber = 1 },
 				},
 			},
 			{
@@ -280,8 +280,8 @@ Config.FLOORS = {
 				name = "BRECHA CARMESÍ",
 				arena = "ComplexArena",
 				waves = {
-					{ melee = 3, ranged = 2, area = 2, preacher = 1, gargoyle = 2, grabber = 1 },
-					{ melee = 3, ranged = 2, exploder = 2, jailer = 2, inquisitor = 1, grabber = 1 },
+					{ melee = 3, ranged = 2, area = 2, frostKnight = 1, gargoyle = 2, grabber = 1 },
+					{ melee = 3, ranged = 2, exploder = 2, jailer = 2, necromancer = 1, grabber = 1 },
 				},
 			},
 			{
@@ -289,7 +289,7 @@ Config.FLOORS = {
 				name = "NEXO DEL ECLIPSE",
 				arena = "ComplexArenaCross",
 				waves = {
-					{ melee = 3, ranged = 3, hound = 5, gargoyle = 2, preacher = 1 },
+					{ melee = 3, ranged = 3, hound = 4, frostKnight = 1, necromancer = 1 },
 					{ melee = 3, ranged = 2, exploder = 2, area = 2, inquisitor = 2, grabber = 1 },
 				},
 			},

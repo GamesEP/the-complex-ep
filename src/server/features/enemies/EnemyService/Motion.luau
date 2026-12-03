@@ -118,6 +118,19 @@ local NO_TARGET_CANCEL_PHASES: { [string]: boolean } = {
 	jailerChainWindup = true,
 	inquisitorVanish = true,
 	inquisitorBlink = true,
+	frostBreathWindup = true,
+	frostBreathActive = true,
+	iceWallWindup = true,
+	frostNovaWindup = true,
+	spectralStep = true,
+	necroSummonWindup = true,
+	boneLinkChannel = true,
+	sporeCloudWindup = true,
+	miasmaSprayWindup = true,
+	miasmaSprayActive = true,
+	preacherFlashWindup = true,
+	colossusStompWindup = true,
+	dualCrossWindup = true,
 }
 
 local CLEAR_NO_TARGET_OPTS: Types.ClearActionOpts =
@@ -152,6 +165,8 @@ local function separationPush(enemy: Enemy, position: Vector3): Vector3
 		or enemy.kind == "area"
 		or enemy.kind == "preacher"
 		or enemy.kind == "gargoyle"
+		or enemy.kind == "necromancer"
+		or enemy.kind == "frostKnight"
 	local spacing = if isArtilleryOrRanged then Config.AI_RANGED_SPACING else Config.ENEMY_SPACING
 	local neighbors = grid:queryRadius(position.X, position.Z, spacing, separationScratch)
 	table.clear(neighborPosScratch)
@@ -161,6 +176,8 @@ local function separationPush(enemy: Enemy, position: Vector3): Vector3
 				or other.kind == "area"
 				or other.kind == "preacher"
 				or other.kind == "gargoyle"
+				or other.kind == "necromancer"
+				or other.kind == "frostKnight"
 			if
 				not isArtilleryOrRanged
 				or otherFar
@@ -802,6 +819,8 @@ function Motion.stepMovement(ctx: StepContext)
 			or enemy.kind == "contact"
 			or enemy.kind == "preacher"
 			or enemy.kind == "gargoyle"
+			or enemy.kind == "frostKnight"
+			or enemy.kind == "necromancer"
 		)
 	then
 		enemy.orbitSign = -enemy.orbitSign

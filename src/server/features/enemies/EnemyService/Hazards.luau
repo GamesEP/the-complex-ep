@@ -266,17 +266,88 @@ function Hazards.launchAreaHazard(
 	local tickEvery = params.tickEvery or 0.5
 	local impactDmg = (atk and atk.impactDamage) or 14
 	local tickDmg = (atk and atk.tickDamage) or 10
-
-	local rawLand = Vector3.new(targetPos.X, 0, targetPos.Z)
-	local clamped = Arena.clamp(rawLand, Config.ROOM_SIZE, math.max(Common.WALL_MARGIN, radius * HAZARD_WALL_FACTOR))
-	local landPos = Vector3.new(clamped.X, 0, clamped.Z)
-	if not Tactics.isGrabSafeZone(landPos, radius, grabbedPositions, GRAB_SAFE_MARGIN) then
-		return
-	end
+	local armorShred = params.armorShred
+	local armorShredDur = params.armorShredDuration or Config.ALCHEMIST_ARMOR_SHRED_DURATION
+	local vialCount = math.max(params.vialCount or 1, 1)
+	local vialSpread = params.vialSpread or 0
 
 	local folder = ctx.folder
-	-- Invisible server authority marker: all layered telegraph, detonation shockwave, and
-	-- scrolling acid pool visuals run strictly on the client via pooled `VfxGroundAoE` prefabs.
+	local shellOrigin = enemy.body.Position + Vector3.new(0, 2.4, 0)
+	local baseDir = Common.flatDirTo(enemy.body.Position, targetPos)
+	local right = Vector3.new(-baseDir.Z, 0, baseDir.X)
+
+	for v = 1, vialCount do
+		local offset = Vector3.zero
+		if vialCount > 1 and vialSpread > 0 then
+			local frac = (v - 1) / (vialCount - 1) - 0.5
+			offset = right * (frac * vialSpread * 1.6) + baseDir * (if v == 2 then 3.2 else -1.8)
+		end
+		local rawLand = Vector3.new(targetPos.X + offset.X, 0, targetPos.Z + offset.Z)
+		local clamped =
+			Arena.clamp(rawLand, Config.ROOM_SIZE, math.max(Common.WALL_MARGIN, radius * HAZARD_WALL_FACTOR))
+		local landPos = Vector3.new(clamped.X, 0, clamped.Z)
+		if not Tactics.isGrabSafeZone(landPos, radius, grabbedPositions, GRAB_SAFE_MARGIN) then
+			continue
+		end
+
+		local outer = Instance.new("Part")
+		outer.Name = "AreaHazardOuter"
+		outer.Shape = Enum.PartType.Block
+		outer.Anchored = true
+		outer.CanCollide = false
+		outer.CanQuery = false
+		outer.CanTouch = false
+		outer.CastShadow = false
+		outer.Transparency = 1
+		outer.Size = Vector3.new(2, 0.2, 2)
+		outer.CFrame = CFrame.new(landPos.X, 0.1, landPos.Z)
+		outer:SetAttribute(Attr.Hazard.HazardZone, true)
+		outer:SetAttribute(Attr.Hazard.HazardPreset, "artilleroAcid")
+		outer:SetAttribute(Attr.Hazard.HazardRadius, radius)
+		outer:SetAttribute(Attr.Hazard.HazardActive, false)
+		outer:SetAttribute(Attr.Hazard.HazardFade, 0)
+		outer:SetAttribute(Attr.Hazard.HazardLaunchedAt, t)
+		outer:SetAttribute(Attr.Hazard.HazardTelegraph, telegraphDur)
+		outer.Parent = folder
+
+		local shell = mortarShell(shellOrigin)
+		shell.Parent = folder
+
+		table.insert(hazardZones, {
+			position = landPos,
+			radius = radius,
+			height = height,
+			launchedAt = t,
+			telegraphDuration = telegraphDur,
+			telegraphEndsAt = t + telegraphDur,
+			expiresAt = t + telegraphDur + activeDur,
+			detonated = false,
+			impactDamage = impactDmg,
+			tickDamage = tickDmg,
+			tickEvery = tickEvery,
+			nextTickAt = t + telegraphDur + tickEvery,
+			armorShred = armorShred,
+			armorShredDuration = armorShredDur,
+			shellOrigin = shellOrigin,
+			partOuter = outer,
+			partShell = shell,
+		})
+		Remotes.EnemyAnim:FireAllClients("areaLaunch", shellOrigin, landPos, radius)
+	end
+	Remotes.CombatSfx:FireAllClients("enemyAreaLaunch", enemy.body.Position)
+end
+
+-- Spawns an immediately active corrosive acid pool (used by Plague Alchemist back-flask chain blast).
+function Hazards.spawnCorrosivePool(
+	position: Vector3,
+	radius: number,
+	duration: number,
+	tickDamage: number,
+	damagesEnemies: boolean,
+	t: number
+)
+	local clamped = Arena.clamp(Vector3.new(position.X, 0, position.Z), Config.ROOM_SIZE, Common.WALL_MARGIN)
+	local landPos = Vector3.new(clamped.X, 0, clamped.Z)
 	local outer = Instance.new("Part")
 	outer.Name = "AreaHazardOuter"
 	outer.Shape = Enum.PartType.Block
@@ -291,35 +362,32 @@ function Hazards.launchAreaHazard(
 	outer:SetAttribute(Attr.Hazard.HazardZone, true)
 	outer:SetAttribute(Attr.Hazard.HazardPreset, "artilleroAcid")
 	outer:SetAttribute(Attr.Hazard.HazardRadius, radius)
-	outer:SetAttribute(Attr.Hazard.HazardActive, false)
+	outer:SetAttribute(Attr.Hazard.HazardActive, true)
 	outer:SetAttribute(Attr.Hazard.HazardFade, 0)
 	outer:SetAttribute(Attr.Hazard.HazardLaunchedAt, t)
-	outer:SetAttribute(Attr.Hazard.HazardTelegraph, telegraphDur)
-	outer.Parent = folder
-
-	local shellOrigin = enemy.body.Position + Vector3.new(0, 2.4, 0)
-	local shell = mortarShell(shellOrigin)
-	shell.Parent = folder
+	outer:SetAttribute(Attr.Hazard.HazardTelegraph, 0.05)
+	outer.Parent = ctx.folder
 
 	table.insert(hazardZones, {
 		position = landPos,
 		radius = radius,
-		height = height,
+		height = 3.8,
 		launchedAt = t,
-		telegraphDuration = telegraphDur,
-		telegraphEndsAt = t + telegraphDur,
-		expiresAt = t + telegraphDur + activeDur,
-		detonated = false,
-		impactDamage = impactDmg,
-		tickDamage = tickDmg,
-		tickEvery = tickEvery,
-		nextTickAt = t + telegraphDur + tickEvery,
-		shellOrigin = shellOrigin,
+		telegraphDuration = 0.05,
+		telegraphEndsAt = t,
+		expiresAt = t + duration,
+		detonated = true,
+		impactDamage = 0,
+		tickDamage = tickDamage,
+		tickEvery = 0.55,
+		nextTickAt = t + 0.55,
+		armorShred = Config.ALCHEMIST_CORROSIVE_ARMOR_SHRED,
+		armorShredDuration = Config.ALCHEMIST_ARMOR_SHRED_DURATION,
+		damagesEnemies = damagesEnemies,
+		shellOrigin = landPos,
 		partOuter = outer,
-		partShell = shell,
+		partShell = nil,
 	})
-	Remotes.EnemyAnim:FireAllClients("areaLaunch", shellOrigin, landPos, radius)
-	Remotes.CombatSfx:FireAllClients("enemyAreaLaunch", enemy.body.Position)
 end
 
 local function detonateZone(zone: HazardZone, list: { TargetEntry })
@@ -380,11 +448,35 @@ function Hazards.stepHazardZones(list: { TargetEntry }, t: number)
 				zone.nextTickAt = t + zone.tickEvery
 				for _, target in ipairs(list) do
 					if Hitbox.inGroundZone(zone.position, target.root.Position, zone.radius, zone.height) then
-						ctx.hurt(
+						local landed = ctx.hurt(
 							target.player,
 							zone.tickDamage,
 							{ canBlock = true, canParry = false, origin = zone.position }
 						)
+						if landed and zone.armorShred and zone.armorShred > 0 and ctx.applyArmorShred then
+							ctx.applyArmorShred(
+								target.player,
+								zone.armorShred,
+								zone.armorShredDuration or Config.ALCHEMIST_ARMOR_SHRED_DURATION
+							)
+						end
+					end
+				end
+				if zone.damagesEnemies then
+					local candidates =
+						ctx.grid:queryRadius(zone.position.X, zone.position.Z, zone.radius + ctx.maxEnemyRadius)
+					for _, other in ipairs(candidates) do
+						if
+							not other.dead
+							and Hitbox.inGroundZone(
+								zone.position,
+								other.body.Position,
+								zone.radius + other.radius,
+								zone.height + 2
+							)
+						then
+							ctx.api.damage(other, zone.tickDamage, { tier = "light", sourcePos = zone.position })
+						end
 					end
 				end
 			end

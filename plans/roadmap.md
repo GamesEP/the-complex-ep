@@ -719,8 +719,10 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
   13 parryable attacks marked `parryable` and gold at their parry moment; 7 unparryable gold/amber
   telegraphs recoloured; `EnemySpecs.selfTest` enforces the reservation; `enemyParryCue` rings at
   every parry moment; enemies publish `TargetUserId` and the targeted client shows a red ▼. Not done:
-  ally VFX at `ALLY_VFX_OPACITY` (needs the owner threaded through every VFX function). Studio check
-  below.)*
+  ally VFX at `ALLY_VFX_OPACITY` (needs the owner threaded through every VFX function). Studio Play
+  2026-12-03: a sword Centinela's windup outlined in (255, 200, 60) with one `enemyParryCue`; a
+  Coloso's grab windup and lunge in (255, 64, 52); `TargetUserId` matched the player and the red ▼
+  billboard was enabled. Pending: the colours by eye on the other parryable attacks.)*
 - [~] **CD-04 · Style Rank** — `shared/features/style/StyleRank.luau` + `server/features/style/`,
   HUD letter and squad letter, drop bonus, `RunResult` grade. *(`make check` green; rules asserted
   by `StyleRank.selfTest`; wiring in [`docs/style.md`](../docs/style.md). Studio Play 2026-12-03 via
@@ -731,7 +733,10 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
 - [~] **CD-05 · Perfect dodge** — server-measured window with latency tolerance, local enemy slow,
   Dash refund. *(`make check` green; `Defense.isPerfectDodge` selfTest. Server-measured from the Dash's arrival,
   first dodged hit per Dash; slows movement only (`CombatDodge`, `EnemyService/Conditions`), refunds
-  the Dash on both realms, +60 style, blue ring. Studio check below.)*
+  the Dash on both realms, +60 style, blue ring. Studio Play 2026-12-03: a Dash sent 0.065 s before a
+  mace Centinela's strike got the `perfectDodge` VFX and SFX, +60 style (D → C), and the Dash charge
+  back at 1. Pending: the slow measured on an enemy's movement, and a late Dash staying ordinary in
+  play (asserted offline).)*
 - [~] **CD-06 · Upgrade rarities** — `UpgradePool` weights per floor, value multiplier, coloured
   frames in `UpgradeChoice`. *(`make check` green; `Rarity.selfTest` and `UpgradePool.selfTest`
   assert the shown number is the applied one, Épica abilities at Lv.2, starters always Común.
@@ -747,12 +752,20 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
 - [~] **CD-08 · Overcharge** — Devil-Trigger meter filled by style, passive card, R / L3 / touch.
   *(Decided: a passive card, R / L3, touch button only when full. Meter fills from style points
   (`StyleService`), burst in `CombatOvercharge` (damage, speed, regen, stun immunity, sync bonus),
-  `Overcharge` remote contracted. `make check` green; Studio check below.)*
+  `Overcharge` remote contracted. `make check` green. Studio Play 2026-12-03: a full meter spent by
+  the remote set an 8 s burst, a light hit went 10 → 13, WalkSpeed 28 → 33.6 (after moving the speed
+  rule to shared `CombatModifiers.baseMoveSpeed`: the client had been overwriting it), the HUD read
+  "SOBRECARGA · R" then "SOBRECARGA ACTIVA". Pending: regen, stun immunity and the sync bonus with
+  two clients, the touch button on a phone.)*
 - [~] **CD-09 · Infusions & personal Duos** — Escarcha / Peste / Tormenta / Reliquia on Attack, Dash, Parry.
   *(The 12 infusions and 6 personal Dúos are Claude's proposal, accepted without detailed review —
   table in `plans/gdd/systems.md`. `Infusions` + `Cards` (split out of `UpgradePool`) with selfTests;
-  effects in `CombatInfusions`; enemy poison in `EnemyService/Conditions`. `make check` green;
-  Studio check below.)*
+  effects in `CombatInfusions`; enemy poison in `EnemyService/Conditions`. `make check` green.
+  Studio Play 2026-12-03: 7 distinct infusion cards came up in room offers, a filled slot's card read
+  "Reemplaza …"; Hoja Infecta took a Coloso 73.4 → 61.4 in 3 s at 2 per 0.5 s with Phase staying
+  `chase`; Filo de Tormenta zapped one other enemy on the finisher only; with Tormenta + Reliquia
+  equipped "Égida Voltaica" was offered and owned. Pending: the other 9 infusions and 5 Dúos' effects
+  in play, Dúo effects themselves, and balance.)*
 
 ---
 

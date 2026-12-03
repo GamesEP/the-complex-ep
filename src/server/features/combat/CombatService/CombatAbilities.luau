@@ -176,11 +176,28 @@ function CombatAbilities.stinger(player: Player, aim: Vector3)
 	})
 end
 
--- The Over Drive waves, run once the channel completes. Every wave re-checks the channel's token,
--- so a grab, stun, death or reset between waves stops the rest.
-local function releaseOverDrive(player: Player, myToken: number, initialFacing: Vector3, lvlScale: number)
+local function livingEnemyCandidates(): { { target: Enemy, position: Vector3 } }
+	local out: { { target: Enemy, position: Vector3 } } = {}
+	for _, enemy in ipairs(ctx.enemies.list()) do
+		if not enemy.dead and enemy.body.Parent then
+			table.insert(out, { target = enemy, position = enemy.body.Position })
+		end
+	end
+	return out
+end
+
+-- The Over Drive precision cuts, run once the channel completes. Slashes each of the 3 nearest
+-- enemies locked on cast (dynamically retargeting if one already died), re-checking the token
+-- between slashes so a grab, stun, death or reset stops the rest.
+local function releaseOverDrive(
+	player: Player,
+	myToken: number,
+	initialFacing: Vector3,
+	lvlScale: number,
+	chosenTargets: { Enemy }
+)
 	local waveCount = Config.OVERDRIVE_WAVES
-	local halfWidth = Config.OVERDRIVE_WAVE_WIDTH / 2
+	local splashRadius = Config.OVERDRIVE_SLASH_SPLASH_RADIUS
 	for wave = 1, waveCount do
 		if overDriveTokens[player] ~= myToken or player:GetAttribute(Attr.Player.Grabbed) == true then
 			return
@@ -189,7 +206,6 @@ local function releaseOverDrive(player: Player, myToken: number, initialFacing: 
 		if not waveRoot then
 			return
 		end
-		local waveFacing = Melee.flat(waveRoot.CFrame.LookVector) or initialFacing
 		local baseDmg = Config.OVERDRIVE_WAVE_DAMAGE[wave]
 			or Config.OVERDRIVE_WAVE_DAMAGE[#Config.OVERDRIVE_WAVE_DAMAGE]
 			or 45
@@ -201,36 +217,66 @@ local function releaseOverDrive(player: Player, myToken: number, initialFacing: 
 				Config.BUFF_DAMAGE_MULTIPLIER
 			)
 
-		Remotes.CombatAnim:FireAllClients(player, "overdriveWave", wave)
-		Remotes.CombatSfx:FireAllClients("playerHeavyAttack", waveRoot.Position, wave)
-		Remotes.CombatVfx:FireAllClients("overdriveWave", waveRoot.Position, waveFacing, wave)
+		local target: Enemy? = chosenTargets[wave]
+		if not target or target.dead or not target.body.Parent then
+			local fallback =
+				Abilities.pickNearestTargets(waveRoot.Position, livingEnemyCandidates(), 1, Config.OVERDRIVE_WAVE_RANGE)
+			target = fallback[1]
+		end
 
-		applyAreaHit({
-			player = player,
-			origin = waveRoot.Position,
-			volume = {
-				shape = "corridor",
-				facing = waveFacing,
-				range = Config.OVERDRIVE_WAVE_RANGE,
-				halfWidth = halfWidth,
-			},
-			damage = waveDmg,
-			tier = "heavy",
-		})
+		local slashPos: Vector3
+		if target and not target.dead and target.body.Parent then
+			slashPos = target.body.Position
+			local hitSet: { [Enemy]: boolean } = { [target] = true }
+			hitEnemy(player, target, waveDmg, waveRoot.Position, "heavy")
+			for _, other in ipairs(ctx.enemies.list()) do
+				if
+					not other.dead
+					and not hitSet[other]
+					and other.body.Parent
+					and Melee.inRadius(slashPos, other.body.Position, splashRadius + other.radius)
+				then
+					hitSet[other] = true
+					hitEnemy(player, other, waveDmg, waveRoot.Position, "heavy")
+				end
+			end
+		else
+			local waveFacing = Melee.flat(waveRoot.CFrame.LookVector) or initialFacing
+			slashPos = waveRoot.Position + waveFacing * 14
+		end
+
+		Remotes.CombatAnim:FireAllClients(player, "overdriveWave", wave)
+		Remotes.CombatSfx:FireAllClients("playerHeavyAttack", slashPos, wave)
+		Remotes.CombatVfx:FireAllClients("overdriveWave", waveRoot.Position, slashPos, wave)
+
 		if wave < waveCount then
 			task.wait(Config.OVERDRIVE_WAVE_INTERVAL)
 		end
 	end
 end
 
--- Remote "OverDrive" (Slot 3, Ultimate): channels energy into the blade for OVERDRIVE_CHARGE_SECONDS,
--- then unleashes 3 devastating piercing crescent slash waves downrange.
+-- Remote "OverDrive" (Slot 3, Ultimate): channels briefly while locking onto the 3 closest living
+-- enemies in range, then unleashes 3 precision dimensional cuts across them.
 function CombatAbilities.overDrive(player: Player, aim: Vector3)
 	local cast = tryBeginAbilityCast(player, "overdrive", Attr.Player.OverDriveReadyAt, Config.OVERDRIVE_COOLDOWN, aim)
 	if not cast then
 		return
 	end
 	local initialFacing = cast.facing
+	local chosenTargets = Abilities.pickNearestTargets(
+		cast.root.Position,
+		livingEnemyCandidates(),
+		Config.OVERDRIVE_WAVES,
+		Config.OVERDRIVE_WAVE_RANGE
+	)
+	local markedPositions: { Vector3 } = {}
+	local seenMarked: { [Enemy]: boolean } = {}
+	for _, enemy in ipairs(chosenTargets) do
+		if not seenMarked[enemy] and enemy.body.Parent then
+			seenMarked[enemy] = true
+			table.insert(markedPositions, enemy.body.Position)
+		end
+	end
 
 	overDriveTokens[player] = (overDriveTokens[player] or 0) + 1
 	local myToken = overDriveTokens[player]
@@ -239,7 +285,7 @@ function CombatAbilities.overDrive(player: Player, aim: Vector3)
 	player:SetAttribute(Attr.Player.OverDriveChargeStart, cast.t)
 	refreshWalkSpeed(player)
 	Remotes.CombatSfx:FireAllClients("playerHeavyCharge", cast.root.Position)
-	Remotes.CombatVfx:FireAllClients("overdriveCharge", player, Config.OVERDRIVE_CHARGE_SECONDS)
+	Remotes.CombatVfx:FireAllClients("overdriveCharge", player, Config.OVERDRIVE_CHARGE_SECONDS, markedPositions)
 
 	task.spawn(function()
 		task.wait(Config.OVERDRIVE_CHARGE_SECONDS)
@@ -254,7 +300,7 @@ function CombatAbilities.overDrive(player: Player, aim: Vector3)
 		player:SetAttribute(Attr.Player.OverDriveChargeStart, 0)
 		refreshWalkSpeed(player)
 
-		releaseOverDrive(player, myToken, initialFacing, lvlScale)
+		releaseOverDrive(player, myToken, initialFacing, lvlScale, chosenTargets)
 	end)
 end
 
@@ -297,9 +343,14 @@ end
 -- Each handler runs once the shared checks (ability owned, not grabbed/stunned/blocking, off
 -- cooldown) have passed and the cooldown has started. `level` (1..3) scales damage/heal/duration.
 local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) -> () } = {
-	-- Rugido: deafening war cry that stuns every enemy in radius, interrupts windups/grabs, and draws aggro.
+	-- Rugido: primal war cry that stuns every enemy in radius (canceling windups/grabs) and grants
+	-- the caster a +50% damage buff (`DamageBuffUntil`, scaled by ability level).
 	taunt = function(player, root, facing, t, level)
-		local tauntUntil = t + Config.TAUNT_DURATION
+		local buffUntil = t + levelledDuration(Config.TAUNT_DAMAGE_BUFF_DURATION, level)
+		local currentBuff = player:GetAttribute(Attr.Player.DamageBuffUntil)
+		if type(currentBuff) ~= "number" or buffUntil > currentBuff then
+			player:SetAttribute(Attr.Player.DamageBuffUntil, buffUntil)
+		end
 		local shockDamage = buffed(player, Config.TAUNT_DAMAGE * abilityDamageScale(level), t)
 		applyAreaHit({
 			player = player,
@@ -313,7 +364,6 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			tier = "medium",
 			beforeHit = function(enemy)
 				ctx.enemies.stun(enemy, Config.TAUNT_STUN_DURATION)
-				ctx.enemies.taunt(enemy, player, tauntUntil)
 			end,
 			afterSweep = function()
 				broadcastAnimOthers(player, "taunt")

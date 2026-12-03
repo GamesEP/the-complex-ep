@@ -99,6 +99,46 @@ function Abilities.boomerangPosition(startPos: Vector3, apexPos: Vector3, caster
 	return base
 end
 
+-- Selects `count` targets for Corte Final (`overdrive`) from living `candidates` within planar
+-- `maxRange` of `origin`, ordered nearest-first. When fewer than `count` enemies are in range
+-- (e.g., 1 boss or 2 enemies), remaining slashes cycle through the closest targets so no slash is
+-- wasted. Returns `{}` when no candidate is in range.
+function Abilities.pickNearestTargets<T>(
+	origin: Vector3,
+	candidates: { { target: T, position: Vector3 } },
+	count: number,
+	maxRange: number
+): { T }
+	if count <= 0 or maxRange <= 0 then
+		return {}
+	end
+	local maxRangeSq = maxRange * maxRange
+	local inRange: { { target: T, distSq: number, order: number } } = {}
+	for idx, entry in ipairs(candidates) do
+		local dx = entry.position.X - origin.X
+		local dz = entry.position.Z - origin.Z
+		local distSq = dx * dx + dz * dz
+		if distSq <= maxRangeSq then
+			table.insert(inRange, { target = entry.target, distSq = distSq, order = idx })
+		end
+	end
+	if #inRange == 0 then
+		return {}
+	end
+	table.sort(inRange, function(a, b)
+		if a.distSq ~= b.distSq then
+			return a.distSq < b.distSq
+		end
+		return a.order < b.order
+	end)
+	local picked: { T } = {}
+	for i = 1, count do
+		local slot = ((i - 1) % #inRange) + 1
+		table.insert(picked, inRange[slot].target)
+	end
+	return picked
+end
+
 -- Damage and cooldown multipliers for an owned active ability at `level` (1..ABILITY_MAX_LEVEL).
 function Abilities.levelMultipliers(level: number): (number, number)
 	local extra = math.max(level - 1, 0)
@@ -160,6 +200,30 @@ function Abilities.selfTest()
 	)
 	local kept, wasIn2 = Abilities.barrierPushOut(Vector3.new(9, 2, 0), Vector3.new(0, 3, 0), 6.2, 1.5)
 	assert(not wasIn2 and kept == Vector3.new(9, 2, 0), "enemy already outside barrier is untouched")
+
+	-- Corte Final target selection (3 closest enemies, cycling when fewer than 3 exist).
+	local picked3 = Abilities.pickNearestTargets(Vector3.zero, {
+		{ target = "far", position = Vector3.new(40, 0, 0) },
+		{ target = "near2", position = Vector3.new(0, 0, 12) },
+		{ target = "tooFar", position = Vector3.new(90, 0, 0) },
+		{ target = "near1", position = Vector3.new(6, 0, 0) },
+		{ target = "near3", position = Vector3.new(-18, 0, 0) },
+	}, 3, 56)
+	assert(
+		#picked3 == 3 and picked3[1] == "near1" and picked3[2] == "near2" and picked3[3] == "near3",
+		"picks the 3 distinct closest enemies inside maxRange"
+	)
+	local pickedBoss = Abilities.pickNearestTargets(Vector3.zero, {
+		{ target = "boss", position = Vector3.new(10, 0, 0) },
+	}, 3, 56)
+	assert(
+		#pickedBoss == 3 and pickedBoss[1] == "boss" and pickedBoss[2] == "boss" and pickedBoss[3] == "boss",
+		"cycles all 3 cuts onto a lone boss"
+	)
+	local pickedEmpty = Abilities.pickNearestTargets(Vector3.zero, {
+		{ target = "out", position = Vector3.new(80, 0, 0) },
+	}, 3, 56)
+	assert(#pickedEmpty == 0, "returns empty when no enemies are in range")
 
 	-- Execute bonus.
 	assert(Abilities.executeDamage(24, 100, 100) == 24, "a healthy enemy takes base boomerang damage")

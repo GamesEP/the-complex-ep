@@ -79,10 +79,10 @@ Config.ABILITIES = {
 	},
 } :: { [string]: AbilityDef }
 
--- Rugido (taunt): stuns every enemy in radius, interrupts their windups/abilities, and
--- draws their aggro back to the caster once they wake up.
+-- Rugido (taunt): primal war cry that stuns every enemy in radius (interrupting windups/grabs)
+-- and grants the caster a +50% damage buff (`DamageBuffUntil`, scaled by ability level).
 Config.TAUNT_RADIUS = 22
-Config.TAUNT_DURATION = 5
+Config.TAUNT_DAMAGE_BUFF_DURATION = 6.0
 Config.TAUNT_STUN_DURATION = 2.6
 Config.TAUNT_DAMAGE = 8
 

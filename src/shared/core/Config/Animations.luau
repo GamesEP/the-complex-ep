@@ -79,13 +79,13 @@ Config.ANIMATIONS = {
 		blendIn = 0.08,
 		blendOut = 0.36,
 	},
-	-- Rugido war-cry roar: chest-out stance flinging both arms wide.
+	-- Rugido primal war-cry roar: brief inhale coil exploding into an arched head-back roar.
 	taunt = {
-		duration = 0.56,
-		cancelAt = 0.32,
+		duration = 0.64,
+		cancelAt = 0.34,
 		priority = 4,
-		blendIn = 0.12,
-		blendOut = 0.35,
+		blendIn = 0.10,
+		blendOut = 0.34,
 	},
 	-- Coraza personal armor brace: crossed forearms locking an energy shell around the body.
 	bulwark = {

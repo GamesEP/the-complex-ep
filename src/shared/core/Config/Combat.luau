@@ -144,16 +144,16 @@ Config.STINGER_STOP_DISTANCE = 1.2
 Config.STINGER_WIDTH = 6.5
 Config.STINGER_COOLDOWN = 4.1
 
--- Slot 3 — Over Drive (DMC-style Ultimate): longest cooldown; channels energy into the blade
--- then unleashes 3 devastating piercing crescent slash waves downrange.
+-- Slot 3 — Corte Final (Over Drive Ultimate): channels briefly while locking onto the 3 closest
+-- living enemies in range, then unleashes 3 sequential precision dimensional slashes across them.
 Config.OVERDRIVE_COOLDOWN = 10.5
-Config.OVERDRIVE_CHARGE_SECONDS = 0.75
+Config.OVERDRIVE_CHARGE_SECONDS = 0.55
 Config.OVERDRIVE_CHARGE_MOVE_MULTIPLIER = 0.35
 Config.OVERDRIVE_WAVES = 3
-Config.OVERDRIVE_WAVE_INTERVAL = 0.34
+Config.OVERDRIVE_WAVE_INTERVAL = 0.24
 Config.OVERDRIVE_WAVE_DAMAGE = { 38, 42, 55 }
 Config.OVERDRIVE_WAVE_RANGE = 56
-Config.OVERDRIVE_WAVE_WIDTH = 9.0
+Config.OVERDRIVE_SLASH_SPLASH_RADIUS = 4.5
 
 -- Guard & Parry: holding Block cuts incoming damage by BLOCK_DAMAGE_REDUCTION while slowing
 -- movement; raising Block right before impact (within PARRY_WINDOW) negates all damage,

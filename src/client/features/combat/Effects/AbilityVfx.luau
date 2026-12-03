@@ -112,88 +112,103 @@ function AbilityVfx.sharedAbilityLocal(abilityId: string)
 	end
 end
 
--- Rugido (`taunt`): inward-contracting magnetic vortex rings + roar pillar + pull tethers.
-function AbilityVfx.taunt(target: any, radius: number, pulledPositions: { any }?)
+-- Rugido (`taunt`): primal acoustic war-cry — staggered outward sonic shockwave rings,
+-- expanding 3D ForceField soundwave domes from the chest/head, and a fiery damage-buff surge.
+function AbilityVfx.taunt(target: any, radius: number)
 	local root = rootOfPlayer(target)
 	if not root then
 		return
 	end
 	local origin = root.Position
-	local ground = Vector3.new(origin.X, 0.28, origin.Z)
+	local ground = Vector3.new(origin.X, 0.32, origin.Z)
+	local roarMouth = origin + Vector3.new(0, 1.85, 0)
 
+	-- Three staggered outward acoustic soundwave rings booming across the arena.
 	Vfx.ring({
-		position = ground,
-		from = radius,
-		to = 1.8,
-		color = Color3.fromRGB(255, 78, 38),
-		duration = 0.36,
-		width = 0.95,
+		position = ground + Vector3.new(0, 0.9, 0),
+		from = 1.6,
+		to = radius,
+		color = Color3.fromRGB(255, 88, 38),
+		duration = 0.34,
+		width = 1.05,
+		rise = 1.6,
 	})
 	task.delay(0.08, function()
 		Vfx.ring({
-			position = ground + Vector3.new(0, 0.12, 0),
-			from = radius * 0.78,
-			to = 1.4,
-			color = Color3.fromRGB(255, 190, 58),
-			duration = 0.3,
+			position = ground + Vector3.new(0, 0.55, 0),
+			from = 1.8,
+			to = radius * 0.92,
+			color = Color3.fromRGB(255, 194, 62),
+			duration = 0.36,
+			width = 0.82,
+			rise = 1.1,
+		})
+	end)
+	task.delay(0.16, function()
+		Vfx.ring({
+			position = ground,
+			from = 2.0,
+			to = radius * 0.82,
+			color = Color3.fromRGB(255, 62, 42),
+			duration = 0.36,
 			width = 0.65,
+			rise = 0.5,
+			halo = false,
 		})
 	end)
 
+	-- Twin expanding 3D acoustic pressure waves radiating from the caster's head/chest.
+	Vfx.spawnTweenedPart({
+		shape = Enum.PartType.Ball,
+		size = Vector3.one * 2.4,
+		cframe = CFrame.new(roarMouth),
+		color = Color3.fromRGB(255, 128, 48),
+		material = Enum.Material.ForceField,
+		transparency = 0.16,
+		duration = 0.32,
+		goal = { Size = Vector3.one * (radius * 1.15), Transparency = 1 },
+	})
+	task.delay(0.08, function()
+		Vfx.spawnTweenedPart({
+			shape = Enum.PartType.Ball,
+			size = Vector3.one * 2.0,
+			cframe = CFrame.new(roarMouth),
+			color = Color3.fromRGB(255, 215, 92),
+			material = Enum.Material.ForceField,
+			transparency = 0.28,
+			duration = 0.40,
+			goal = { Size = Vector3.one * (radius * 1.45), Transparency = 1 },
+		})
+	end)
+
+	-- Fiery upward battle-cry surge confirming the +50% damage buff on the caster.
 	Vfx.pillar({
 		position = ground,
-		radius = 2.6,
-		height = 16,
-		color = Color3.fromRGB(255, 85, 42),
+		radius = 2.4,
+		height = 14,
+		color = Color3.fromRGB(255, 86, 40),
 		coreColor = Color3.fromRGB(255, 232, 145),
 		duration = 0.38,
 		rings = 2,
 	})
-
-	if type(pulledPositions) == "table" then
-		for _, enemyPos in ipairs(pulledPositions) do
-			if typeof(enemyPos) == "Vector3" then
-				Vfx.tether({
-					from = enemyPos + Vector3.new(0, 1.2, 0),
-					to = root,
-					color = Color3.fromRGB(255, 72, 42),
-					coreColor = Color3.fromRGB(255, 228, 125),
-					duration = 0.34,
-					width = 0.85,
-					curve = 2.6,
-				})
-				Vfx.burst({
-					position = enemyPos + Vector3.new(0, 1.2, 0),
-					color = Color3.fromRGB(255, 215, 115),
-					fadeTo = Color3.fromRGB(255, 55, 35),
-					count = 8,
-					speed = NumberRange.new(8, 18),
-					lifetime = NumberRange.new(0.22, 0.4),
-					size = 0.48,
-					drag = 4,
-				})
-			end
-		end
-	end
-
 	Vfx.burst({
-		position = origin + Vector3.new(0, 1.4, 0),
-		color = Color3.fromRGB(255, 225, 125),
-		fadeTo = Color3.fromRGB(255, 52, 32),
-		count = 28,
+		position = roarMouth,
+		color = Color3.fromRGB(255, 232, 138),
+		fadeTo = Color3.fromRGB(255, 58, 34),
+		count = 30,
 		speed = NumberRange.new(14, 30),
-		lifetime = NumberRange.new(0.32, 0.58),
-		size = 0.62,
-		spread = 75,
-		gravity = 16,
+		lifetime = NumberRange.new(0.28, 0.56),
+		size = 0.58,
+		spread = 85,
+		gravity = -6,
 		drag = 3,
 	})
 	Vfx.flash({
-		position = origin,
-		color = Color3.fromRGB(255, 105, 42),
-		range = radius * 1.9,
-		brightness = 4.8,
-		duration = 0.4,
+		position = roarMouth,
+		color = Color3.fromRGB(255, 118, 42),
+		range = radius * 1.8,
+		brightness = 5.0,
+		duration = 0.38,
 	})
 end
 

@@ -33,7 +33,7 @@ which is how the HUD draws any slot without knowing which ability is in it.
 
 | Ability | What the server does |
 |---|---|
-| Rugido (`taunt`) | `EnemyService.stun` (`TAUNT_STUN_DURATION`, cancels windups/fuses/grabs) + `EnemyService.taunt` + light shock damage to every enemy in `TAUNT_RADIUS`. |
+| Rugido (`taunt`) | Primal war cry: stuns every enemy in `TAUNT_RADIUS` (`TAUNT_STUN_DURATION`, canceling windups/fuses/grabs), deals light shock damage, and grants the caster the `+50%` damage buff (`DamageBuffUntil`, `TAUNT_DAMAGE_BUFF_DURATION` scaled by level). |
 | Coraza (`bulwark`) | Sets `BulwarkUntil` (`BULWARK_DURATION`): self-buff cutting all incoming damage by `BULWARK_REDUCTION` (`50%`), shown as a HUD chip and a full-body translucent tempered-bronze second skin (`VfxBulwarkArmor.rbxmx`). |
 | Vórtice (`execute`) | Launches a server-stepped boomerang along `Abilities.boomerangPosition` (`BOOMERANG_RANGE` out, homing back to the caster's live position), slicing enemies on both passes, with the `Abilities.executeDamage` bonus below `EXECUTE_THRESHOLD`. |
 | Santuario (`healPulse`) | Immediate `HEAL_ZONE_INITIAL_BURST` heal plus a persistent `HEAL_ZONE_DURATION` ground zone (`healZones`) ticking `HEAL_ZONE_HEAL_PER_SECOND` to every player inside. |

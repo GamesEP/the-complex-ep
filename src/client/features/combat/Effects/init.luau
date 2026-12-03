@@ -79,7 +79,7 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		if type(arg2) == "number" then
 			local root = rootOfPlayer(arg1)
 			if root then
-				Effects.playOverDriveCharge(root, arg2)
+				Effects.playOverDriveCharge(root, arg2, if type(arg3) == "table" then arg3 else nil)
 			end
 		end
 	elseif kind == "overdriveWave" then
@@ -88,7 +88,7 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		end
 	elseif kind == "taunt" then
 		if type(arg2) == "number" then
-			AbilityVfx.taunt(arg1, arg2, if type(arg3) == "table" then arg3 else nil)
+			AbilityVfx.taunt(arg1, arg2)
 		end
 	elseif kind == "bulwark" then
 		if type(arg2) == "number" then

@@ -407,49 +407,74 @@ local function evaluateOverDriveWave(step: number, u: number): { [string]: CFram
 	}
 end
 
--- Rugido: predator war-cry + magnetic inward yank — flings arms wide in a chest-out roar,
--- then violently clenches both arms inward across the chest as enemies are pulled into melee.
+-- Rugido: primal battle-cry roar — brief crouched inhale coil (`0..0.22`) erupting into an arched
+-- chest-out howl with head thrown skyward, subtle vocal tremor, and arms flung wide (`0.22..0.74`),
+-- before settling back into a fierce battle stance (`0.74..1.0`).
 local function evaluateTaunt(u: number): { [string]: CFrame }
-	local split = 0.34
-	if u < split then
-		local p = easeOutCubic(u / split)
+	local inhaleEnd = 0.22
+	local roarEnd = 0.74
+	if u < inhaleEnd then
+		local p = easeInOutQuad(u / inhaleEnd)
 		return {
-			Root = CFrame.new(0, -0.22 * p, 0) * CFrame.Angles(0.22 * p, 0, 0),
-			Waist = CFrame.Angles(0.38 * p, 0, 0),
-			Neck = CFrame.Angles(0.42 * p, 0, 0),
-			RightShoulder = CFrame.Angles(0.65 * p, -0.55 * p, 1.65 * p),
-			RightElbow = CFrame.Angles(0.55 * p, 0, 0),
-			LeftShoulder = CFrame.Angles(0.65 * p, 0.55 * p, -1.65 * p),
-			LeftElbow = CFrame.Angles(0.55 * p, 0, 0),
-			RightHip = CFrame.Angles(0.32 * p, 0, 0.14 * p),
-			RightKnee = CFrame.Angles(-0.55 * p, 0, 0),
-			LeftHip = CFrame.Angles(0.32 * p, 0, -0.14 * p),
-			LeftKnee = CFrame.Angles(-0.55 * p, 0, 0),
+			Root = CFrame.new(0, -0.32 * p, 0) * CFrame.Angles(-0.18 * p, 0, 0),
+			Waist = CFrame.Angles(-0.24 * p, 0, 0),
+			Neck = CFrame.Angles(-0.18 * p, 0, 0),
+			RightShoulder = CFrame.Angles(0.85 * p, 0.35 * p, -0.35 * p),
+			RightElbow = CFrame.Angles(1.35 * p, 0, 0),
+			LeftShoulder = CFrame.Angles(0.85 * p, -0.35 * p, 0.35 * p),
+			LeftElbow = CFrame.Angles(1.35 * p, 0, 0),
+			RightHip = CFrame.Angles(0.45 * p, 0, 0.14 * p),
+			RightKnee = CFrame.Angles(-0.78 * p, 0, 0),
+			LeftHip = CFrame.Angles(0.45 * p, 0, -0.14 * p),
+			LeftKnee = CFrame.Angles(-0.78 * p, 0, 0),
+		}
+	elseif u < roarEnd then
+		local p = easeOutCubic(math.min((u - inhaleEnd) / 0.18, 1))
+		local tremor = math.sin((u - inhaleEnd) * 58) * 0.06 * p
+		return {
+			Root = CFrame.new(0, lerpNumber(-0.32, 0.10, p), 0)
+				* CFrame.Angles(lerpNumber(-0.18, 0.20, p) + tremor * 0.4, 0, 0),
+			Waist = CFrame.Angles(lerpNumber(-0.24, 0.42, p) + tremor, 0, 0),
+			Neck = CFrame.Angles(lerpNumber(-0.18, 0.58, p) + tremor * 1.4, 0, 0),
+			RightShoulder = CFrame.Angles(
+				lerpNumber(0.85, 0.95, p),
+				lerpNumber(0.35, -0.78, p),
+				lerpNumber(-0.35, 1.85, p) + tremor
+			),
+			RightElbow = CFrame.Angles(lerpNumber(1.35, 0.62, p), 0, 0),
+			LeftShoulder = CFrame.Angles(
+				lerpNumber(0.85, 0.95, p),
+				lerpNumber(-0.35, 0.78, p),
+				lerpNumber(0.35, -1.85, p) - tremor
+			),
+			LeftElbow = CFrame.Angles(lerpNumber(1.35, 0.62, p), 0, 0),
+			RightHip = CFrame.Angles(lerpNumber(0.45, 0.24, p), 0, 0.20),
+			RightKnee = CFrame.Angles(lerpNumber(-0.78, -0.44, p), 0, 0),
+			LeftHip = CFrame.Angles(lerpNumber(0.45, 0.24, p), 0, -0.20),
+			LeftKnee = CFrame.Angles(lerpNumber(-0.78, -0.44, p), 0, 0),
 		}
 	end
-	local p = easeOutCubic(math.min((u - split) / 0.34, 1))
-	local settle = if u > 0.72 then easeInOutQuad((u - 0.72) / 0.28) else 0
-	local hold = p * (1 - 0.35 * settle)
+	local rec = easeInOutQuad((u - roarEnd) / (1 - roarEnd))
 	return {
-		Root = CFrame.new(0, lerpNumber(-0.22, -0.34, hold), 0) * CFrame.Angles(lerpNumber(0.22, -0.24, hold), 0, 0),
-		Waist = CFrame.Angles(lerpNumber(0.38, -0.30, hold), 0, 0),
-		Neck = CFrame.Angles(lerpNumber(0.42, 0.22, hold), 0, 0),
+		Root = CFrame.new(0, lerpNumber(0.10, -0.06, rec), 0) * CFrame.Angles(lerpNumber(0.20, -0.06, rec), 0, 0),
+		Waist = CFrame.Angles(lerpNumber(0.42, -0.08, rec), 0, 0),
+		Neck = CFrame.Angles(lerpNumber(0.58, 0.08, rec), 0, 0),
 		RightShoulder = CFrame.Angles(
-			lerpNumber(0.65, 1.25, hold),
-			lerpNumber(-0.55, 0.65, hold),
-			lerpNumber(1.65, -0.35, hold)
+			lerpNumber(0.95, 0.42, rec),
+			lerpNumber(-0.78, 0, rec),
+			lerpNumber(1.85, 0.35, rec)
 		),
-		RightElbow = CFrame.Angles(lerpNumber(0.55, 1.35, hold), 0, 0),
+		RightElbow = CFrame.Angles(lerpNumber(0.62, 0.45, rec), 0, 0),
 		LeftShoulder = CFrame.Angles(
-			lerpNumber(0.65, 1.25, hold),
-			lerpNumber(0.55, -0.65, hold),
-			lerpNumber(-1.65, 0.35, hold)
+			lerpNumber(0.95, 0.25, rec),
+			lerpNumber(0.78, 0, rec),
+			lerpNumber(-1.85, -0.35, rec)
 		),
-		LeftElbow = CFrame.Angles(lerpNumber(0.55, 1.35, hold), 0, 0),
-		RightHip = CFrame.Angles(0.42, 0, 0.14),
-		RightKnee = CFrame.Angles(-0.72, 0, 0),
-		LeftHip = CFrame.Angles(0.42, 0, -0.14),
-		LeftKnee = CFrame.Angles(-0.72, 0, 0),
+		LeftElbow = CFrame.Angles(lerpNumber(0.62, 0.45, rec), 0, 0),
+		RightHip = CFrame.Angles(lerpNumber(0.24, 0.08, rec), 0, lerpNumber(0.20, 0.05, rec)),
+		RightKnee = CFrame.Angles(lerpNumber(-0.44, -0.14, rec), 0, 0),
+		LeftHip = CFrame.Angles(lerpNumber(0.24, 0.08, rec), 0, lerpNumber(-0.20, -0.05, rec)),
+		LeftKnee = CFrame.Angles(lerpNumber(-0.44, -0.14, rec), 0, 0),
 	}
 end
 

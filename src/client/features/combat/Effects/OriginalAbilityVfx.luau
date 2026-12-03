@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
+local ImpactVfx = require(Client.core.ImpactVfx)
 local SlashVfx = require(Client.core.SlashVfx)
 local Vfx = require(Client.core.Vfx)
 
@@ -100,45 +101,15 @@ local OD_CHARGE_INNER_LENGTH = 0.95
 local OD_CHARGE_INNER_FADE = 0.42
 local OD_CHARGE_INNER_FADE_GAIN = 0.24
 
--- Over Drive wave: a seven-segment crescent with a ribbon trail between its tips, flying downrange.
-local OD_WAVE_FINAL_SCALE = 1.32
-local OD_WAVE_SCALE = 0.94
-local OD_WAVE_SCALE_STEP = 0.08
-local OD_WAVE_ROLL_FIRST = math.rad(34)
-local OD_WAVE_ROLL_SECOND = math.rad(-34)
-local OD_WAVE_ROLL_FINAL = math.rad(6)
-local OD_WAVE_FINAL = Color3.fromRGB(255, 65, 95)
-local OD_WAVE_SECOND = Color3.fromRGB(255, 75, 200)
-local OD_WAVE_FIRST = Color3.fromRGB(185, 70, 255)
-local OD_WAVE_CORE_FINAL = Color3.fromRGB(255, 240, 150)
-local OD_WAVE_CORE = Color3.fromRGB(255, 225, 255)
-local OD_WAVE_ARC_RADIUS = 4.6
-local OD_WAVE_HALF_SPAN = math.rad(58)
-local OD_WAVE_SEGMENTS = 7
-local OD_WAVE_TRAVEL_SECONDS = 0.46
-local OD_WAVE_TIP_REACH = 0.92
-local OD_WAVE_TRAIL_MID_AT = 0.35
-local OD_WAVE_TRAIL_TRANSPARENCY = 0.35
-local OD_WAVE_TRAIL_MID_TRANSPARENCY = 0.78
-local OD_WAVE_TRAIL_LIFETIME = 0.16
-local OD_WAVE_CHORD_OVERLAP = 1.48
-local OD_WAVE_TAPER_RATE = 1.35
-local OD_WAVE_MIN_TAPER = 0.18
-local OD_WAVE_OUTER_WIDTH = 0.28
-local OD_WAVE_OUTER_DEPTH = 2.3
-local OD_WAVE_OUTER_TRANSPARENCY = 0.18
-local OD_WAVE_CORE_WIDTH = 0.14
-local OD_WAVE_CORE_CHORD = 0.94
-local OD_WAVE_CORE_DEPTH = 1.05
-local OD_WAVE_CORE_TRANSPARENCY = 0.04
-local OD_WAVE_CORE_LEAD = 0.35
-local OD_WAVE_LIFT = 0.35
-local OD_WAVE_START_DISTANCE = 3.0
-local OD_WAVE_OUTER_FADE_SPAN = 0.82
-local OD_WAVE_CORE_FADE_SPAN = 0.96
-local OD_WAVE_FADE_FROM = 0.62
-local OD_WAVE_FADE_SPAN = 0.38
-local OD_WAVE_DEBRIS = 0.2
+-- Over Drive precision cuts: dimensional slashes across the 3 closest locked enemies.
+local OD_CUT_FINAL = Color3.fromRGB(255, 65, 98)
+local OD_CUT_SECOND = Color3.fromRGB(255, 78, 204)
+local OD_CUT_FIRST = Color3.fromRGB(185, 72, 255)
+local OD_CUT_CORE_FINAL = Color3.fromRGB(255, 242, 158)
+local OD_CUT_CORE = Color3.fromRGB(255, 228, 255)
+local OD_CUT_LENGTH = 14.5
+local OD_CUT_FINAL_LENGTH = 18.0
+local OD_CUT_DURATION = 0.28
 
 -- Dynamic 360° whirlwind cyclone (`Torbellino`): pooled 3-layer spiral cyclone prefab
 -- (`VfxSlashArc` with `whirlwindSwirl`) following the player + floor shock ring + ember debris.
@@ -350,12 +321,39 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 	end
 end
 
-function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number): () -> ()
+function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number, markedPositions: { any }?): () -> ()
 	local startedAt = os.clock()
 	local dur = math.max(duration, OD_CHARGE_MIN_SECONDS)
 	local model = Instance.new("Model")
 	model.Name = "OverDriveChargeAura"
 	model.Parent = workspace
+
+	-- Mark the up-to-3 nearest locked enemies with contracting violet-gold judgment rings.
+	if type(markedPositions) == "table" then
+		for idx, rawPos in ipairs(markedPositions) do
+			if typeof(rawPos) == "Vector3" then
+				local ground = Vector3.new(rawPos.X, 0.3, rawPos.Z)
+				local lockColor = if idx == 3 then OD_CUT_FINAL elseif idx == 2 then OD_CUT_SECOND else OD_CUT_FIRST
+				Vfx.ring({
+					position = ground,
+					from = 6.2,
+					to = 1.8,
+					color = lockColor,
+					duration = dur,
+					width = 0.62,
+				})
+				Vfx.spawnTweenedPart({
+					size = Vector3.new(0.28, 12, 0.28),
+					cframe = CFrame.new(rawPos + Vector3.new(0, 4.5, 0)),
+					color = OD_CUT_CORE,
+					smooth = true,
+					transparency = 0.22,
+					duration = dur,
+					goal = { Size = Vector3.new(0.06, 16, 0.06), Transparency = 1 },
+				})
+			end
+		end
+	end
 
 	local outerArcs: { Part } = {}
 	local innerArcs: { Part } = {}
@@ -433,238 +431,115 @@ function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number
 	return cleanup
 end
 
-type WaveSegment = {
-	outer: Part,
-	core: Part,
-	localCf: CFrame,
-}
-
-local function buildWaveCarrier(
-	waveModel: Model,
-	halfSpan: number,
-	arcRadius: number,
+local function spawnDimensionalBladeTear(
+	center: Vector3,
+	facingDir: Vector3,
+	rollRad: number,
+	length: number,
 	primaryColor: Color3,
 	coreColor: Color3
-): (Part, Trail)
-	local carrier = Instance.new("Part")
-	carrier.Anchored = true
-	carrier.CanCollide = false
-	carrier.CanQuery = false
-	carrier.CanTouch = false
-	carrier.CastShadow = false
-	carrier.Transparency = 1
-	carrier.Size = Vector3.one * 0.2
-	carrier.Parent = waveModel
-
-	local topTip = Instance.new("Attachment")
-	topTip.Position =
-		Vector3.new(0, math.sin(halfSpan) * arcRadius * OD_WAVE_TIP_REACH, (1 - math.cos(halfSpan)) * arcRadius)
-	topTip.Parent = carrier
-
-	local botTip = Instance.new("Attachment")
-	botTip.Position =
-		Vector3.new(0, -math.sin(halfSpan) * arcRadius * OD_WAVE_TIP_REACH, (1 - math.cos(halfSpan)) * arcRadius)
-	botTip.Parent = carrier
-
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = topTip
-	trail.Attachment1 = botTip
-	trail.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, coreColor),
-		ColorSequenceKeypoint.new(OD_WAVE_TRAIL_MID_AT, primaryColor),
-		ColorSequenceKeypoint.new(1, primaryColor),
+)
+	local baseCf = CFrame.lookAt(center, center + facingDir) * CFrame.Angles(0, 0, rollRad)
+	-- Outer crimson/violet dimensional slash ribbon expanding across the enemy.
+	Vfx.spawnTweenedPart({
+		size = Vector3.new(length * 0.45, 0.95, 0.36),
+		cframe = baseCf,
+		color = primaryColor,
+		smooth = true,
+		transparency = 0.08,
+		duration = OD_CUT_DURATION,
+		goal = { Size = Vector3.new(length, 0.08, 0.10), Transparency = 1 },
 	})
-	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, OD_WAVE_TRAIL_TRANSPARENCY),
-		NumberSequenceKeypoint.new(0.65, OD_WAVE_TRAIL_MID_TRANSPARENCY),
-		NumberSequenceKeypoint.new(1, 1),
+	-- Razor-bright incandescent core tear.
+	Vfx.spawnTweenedPart({
+		size = Vector3.new(length * 0.55, 0.38, 0.22),
+		cframe = baseCf,
+		color = coreColor,
+		smooth = true,
+		transparency = 0.0,
+		duration = OD_CUT_DURATION * 0.85,
+		goal = { Size = Vector3.new(length * 1.15, 0.04, 0.06), Transparency = 1 },
 	})
-	trail.Lifetime = OD_WAVE_TRAIL_LIFETIME
-	trail.LightEmission = 1
-	trail.Parent = carrier
-
-	return carrier, trail
 end
 
-local function buildWaveSegments(
-	waveModel: Model,
-	halfSpan: number,
-	arcRadius: number,
-	scale: number,
-	primaryColor: Color3,
-	coreColor: Color3
-): { WaveSegment }
-	local segmentCount = OD_WAVE_SEGMENTS
-	local segments: { WaveSegment } = {}
-	local stepRad = (halfSpan * 2) / math.max(segmentCount - 1, 1)
-	local segChord = arcRadius * stepRad * OD_WAVE_CHORD_OVERLAP
+-- Corte Final (`overdriveWave`): precision dimensional Judgment Cut right across one of the 3
+-- nearest locked enemies (`targetPos`), connected briefly back to the caster (`origin`).
+function OriginalAbilityVfx.overDriveWave(origin: Vector3, targetPos: Vector3, waveIndex: number)
+	local isFinal = waveIndex >= Config.OVERDRIVE_WAVES
+	local primaryColor = if isFinal then OD_CUT_FINAL elseif waveIndex == 2 then OD_CUT_SECOND else OD_CUT_FIRST
+	local coreColor = if isFinal then OD_CUT_CORE_FINAL else OD_CUT_CORE
+	local cutLength = if isFinal then OD_CUT_FINAL_LENGTH else OD_CUT_LENGTH
 
-	for i = 1, segmentCount do
-		local frac = (i - 1) / math.max(segmentCount - 1, 1)
-		local theta = -halfSpan + frac * (halfSpan * 2)
-		local taper = math.max(math.cos(theta * OD_WAVE_TAPER_RATE), OD_WAVE_MIN_TAPER)
-		local localY = math.sin(theta) * arcRadius
-		local localZ = (1 - math.cos(theta)) * arcRadius
-		local localCf = CFrame.new(0, localY, localZ) * CFrame.Angles(-theta, 0, 0)
+	local delta = Vector3.new(targetPos.X - origin.X, 0, targetPos.Z - origin.Z)
+	local dir = if delta.Magnitude > 1e-3 then delta.Unit else Vector3.new(0, 0, -1)
+	local cutCenter = targetPos + Vector3.new(0, 1.1, 0)
+	local ground = Vector3.new(targetPos.X, 0.28, targetPos.Z)
 
-		local outer = Vfx.smoothPart(
-			Vector3.new(OD_WAVE_OUTER_WIDTH * scale, segChord, OD_WAVE_OUTER_DEPTH * scale * taper),
-			CFrame.identity,
-			primaryColor,
-			OD_WAVE_OUTER_TRANSPARENCY
-		)
-		outer.Parent = waveModel
-
-		local core = Vfx.smoothPart(
-			Vector3.new(OD_WAVE_CORE_WIDTH * scale, segChord * OD_WAVE_CORE_CHORD, OD_WAVE_CORE_DEPTH * scale * taper),
-			CFrame.identity,
-			coreColor,
-			OD_WAVE_CORE_TRANSPARENCY
-		)
-		core.Parent = waveModel
-
-		table.insert(segments, {
-			outer = outer,
-			core = core,
-			localCf = localCf,
+	-- Brief dimensional tether linking the caster's blade to the executed target.
+	if delta.Magnitude > 2.5 then
+		Vfx.tether({
+			from = origin + Vector3.new(0, 1.2, 0),
+			to = cutCenter,
+			color = primaryColor,
+			coreColor = coreColor,
+			duration = 0.22,
+			width = if isFinal then 0.95 else 0.65,
+			curve = 1.6,
 		})
 	end
 
-	return segments
-end
-
-function OriginalAbilityVfx.overDriveWave(origin: Vector3, direction: Vector3, waveIndex: number)
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if flat.Magnitude < 1e-3 then
-		return
-	end
-	local dir = flat.Unit
-	local range = Config.OVERDRIVE_WAVE_RANGE
-	local isFinal = waveIndex >= Config.OVERDRIVE_WAVES
-	local scale = if isFinal then OD_WAVE_FINAL_SCALE else (OD_WAVE_SCALE + waveIndex * OD_WAVE_SCALE_STEP)
-	local roll = if waveIndex == 1
-		then OD_WAVE_ROLL_FIRST
-		elseif waveIndex == 2 then OD_WAVE_ROLL_SECOND
-		else OD_WAVE_ROLL_FINAL
-	local primaryColor = if isFinal then OD_WAVE_FINAL elseif waveIndex == 2 then OD_WAVE_SECOND else OD_WAVE_FIRST
-	local coreColor = if isFinal then OD_WAVE_CORE_FINAL else OD_WAVE_CORE
-
-	local arcRadius = OD_WAVE_ARC_RADIUS * scale
-	local halfSpan = OD_WAVE_HALF_SPAN
-	local travelTime = OD_WAVE_TRAVEL_SECONDS
-
-	local waveModel = Instance.new("Model")
-	waveModel.Name = "OverDriveCrescent"
-	waveModel.Parent = workspace
-
-	local carrier, trail = buildWaveCarrier(waveModel, halfSpan, arcRadius, primaryColor, coreColor)
-	local segments = buildWaveSegments(waveModel, halfSpan, arcRadius, scale, primaryColor, coreColor)
-
-	local function placeAt(distance: number, fade: number)
-		local pos = origin + dir * distance + Vector3.new(0, OD_WAVE_LIFT, 0)
-		local baseCf = CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, 0, roll)
-		carrier.CFrame = baseCf
-		for _, seg in ipairs(segments) do
-			local worldCf = baseCf * seg.localCf
-			seg.outer.CFrame = worldCf
-			seg.core.CFrame = worldCf * CFrame.new(0, 0, -OD_WAVE_CORE_LEAD * scale)
-			if fade > 0 then
-				seg.outer.Transparency = OD_WAVE_OUTER_TRANSPARENCY + OD_WAVE_OUTER_FADE_SPAN * fade
-				seg.core.Transparency = OD_WAVE_CORE_TRANSPARENCY + OD_WAVE_CORE_FADE_SPAN * fade
-			end
-		end
+	-- Directional textured slash arc + razor dimensional blade tear(s) across the target.
+	local preset = if isFinal then "defaultHeavy" else "finisher"
+	local roll = if isFinal then math.rad(36) elseif waveIndex == 1 then math.rad(32) else math.rad(-34)
+	SlashVfx.play(preset, cutCenter - dir * 2.0, dir, if isFinal then 9.5 else 7.8, roll)
+	if isFinal then
+		spawnDimensionalBladeTear(cutCenter, dir, math.rad(36), cutLength, primaryColor, coreColor)
+		spawnDimensionalBladeTear(cutCenter, dir, math.rad(-36), cutLength, primaryColor, coreColor)
+	else
+		spawnDimensionalBladeTear(cutCenter, dir, roll, cutLength, primaryColor, coreColor)
 	end
 
-	local waveLight = Instance.new("PointLight")
-	waveLight.Color = primaryColor
-	waveLight.Range = 18 * scale
-	waveLight.Brightness = 3.5
-	waveLight.Shadows = false
-	waveLight.Parent = carrier
-
-	Vfx.flash({
-		position = origin + dir * 3,
+	ImpactVfx.play("hitHeavy", cutCenter)
+	Vfx.ring({
+		position = ground,
+		from = 1.4,
+		to = if isFinal then 10.5 else 7.6,
 		color = primaryColor,
-		range = 20 * scale,
-		brightness = 4.5,
+		duration = if isFinal then 0.34 else 0.26,
+		width = if isFinal then 0.85 else 0.62,
+	})
+	Vfx.flash({
+		position = cutCenter,
+		color = primaryColor,
+		range = if isFinal then 22 else 16,
+		brightness = if isFinal then 5.2 else 4.0,
 		duration = 0.24,
 	})
 	Vfx.burst({
-		position = origin + dir * 2.5,
+		position = cutCenter,
 		color = coreColor,
 		fadeTo = primaryColor,
-		count = if isFinal then 24 else 14,
-		speed = NumberRange.new(18, 36),
-		lifetime = NumberRange.new(0.2, 0.4),
-		size = 0.55 * scale,
-		spread = 45,
+		count = if isFinal then 26 else 16,
+		speed = NumberRange.new(14, 30),
+		lifetime = NumberRange.new(0.20, 0.42),
+		size = if isFinal then 0.54 else 0.44,
+		spread = 75,
 		drag = 4,
-		direction = dir,
 	})
-
-	placeAt(OD_WAVE_START_DISTANCE, 0)
-
-	local startedAt = os.clock()
-	local lastScorchAt = -1
-	local conn: RBXScriptConnection
-	conn = RunService.RenderStepped:Connect(function()
-		local elapsed = os.clock() - startedAt
-		local u = elapsed / travelTime
-		if u >= 1 or not waveModel.Parent then
-			conn:Disconnect()
-			trail.Enabled = false
-			waveLight.Enabled = false
-			if isFinal then
-				local endPos = origin + dir * range
-				Vfx.ring({
-					position = Vector3.new(endPos.X, 0.28, endPos.Z),
-					from = 2.0,
-					to = 11.5,
-					color = primaryColor,
-					duration = 0.36,
-					width = 0.85,
-				})
-				Vfx.debris({
-					origin = endPos,
-					count = 10,
-					radius = 1.6,
-					color = primaryColor,
-					accentColor = coreColor,
-					speed = 24,
-					upSpeed = 16,
-					duration = 0.42,
-					size = 0.42,
-					stretch = true,
-				})
-			end
-			for _, seg in ipairs(segments) do
-				seg.outer.Transparency = 1
-				seg.core.Transparency = 1
-			end
-			Debris:AddItem(waveModel, OD_WAVE_DEBRIS)
-			return
-		end
-		local ease = 1 - (1 - u) * (1 - u)
-		local dist = OD_WAVE_START_DISTANCE + (range - OD_WAVE_START_DISTANCE) * ease
-		local fade = if u > OD_WAVE_FADE_FROM then (u - OD_WAVE_FADE_FROM) / OD_WAVE_FADE_SPAN else 0
-		placeAt(dist, fade)
-		if elapsed - lastScorchAt >= 0.065 then
-			lastScorchAt = elapsed
-			local gp = Vector3.new(origin.X + dir.X * dist, 0.24, origin.Z + dir.Z * dist)
-			Vfx.burst({
-				position = gp,
-				color = coreColor,
-				fadeTo = primaryColor,
-				count = 4,
-				speed = NumberRange.new(8, 18),
-				lifetime = NumberRange.new(0.18, 0.32),
-				size = 0.42 * scale,
-				spread = 50,
-				gravity = 26,
-				drag = 3,
-			})
-		end
-	end)
+	if isFinal then
+		Vfx.debris({
+			origin = cutCenter,
+			count = 10,
+			radius = 1.4,
+			color = primaryColor,
+			accentColor = coreColor,
+			speed = 22,
+			upSpeed = 14,
+			duration = 0.42,
+			size = 0.44,
+			stretch = true,
+		})
+	end
 end
 
 return OriginalAbilityVfx

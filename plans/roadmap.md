@@ -677,6 +677,55 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
     attacks / `Config.DIFFICULTIES`, and GDD/docs synced; live Studio playtesting across all 4
     difficulties pending.)*
 
+### 2G. Combat Depth (references: DMC, Bayonetta, Hades)
+
+Adopted 2026-12-03 from [`plans/research/referencias-hack-and-slash.md`](research/referencias-hack-and-slash.md);
+rules in `plans/gdd/systems.md`. Order follows the agreed priority: the two cheapest first, so they
+land before or with the `HS-33` pace pass. Staged SFX for each are already in `assets/` (`79ea53c`).
+
+- [x] **CD-01 · Dodge offset (Dash keeps the combo)**
+  - **Area:** Combat · **Depends on:** None
+  - **Work:** A Dash mid-combo no longer resets the combo index; attacking within
+    `Config.COMBO_WINDOW` of the last hit continues with the next hit. Pure rule in
+    `shared/features/combat/CombatState.luau` with `selfTest`; client `CombatInput` and server
+    `CombatService` agree on it.
+  - **Verify:** `make check`; Studio: hit 1 → Dash → hit 2 → hit 3 lands the finisher damage
+    (10 / 10 / 20), and a Dash that outlasts the window restarts at hit 1. *(The behaviour already
+    held: neither realm resets the combo index on Dash. Locked in by `CombatState.selfTest`
+    (`COMBO_WINDOW` must outlast a Dash plus a hit gap; past-window restart) and a comment on the
+    server Dash. Studio Play 2026-12-03 through the real `Attack`/`Dash` remotes: hit 1 (−10) →
+    Dash → hit 2 (−10) → Dash → finisher (−20). The past-window restart is asserted offline only.)*
+
+- [~] **CD-02 · Elites with armour (Blindado, Veloz)**
+  - **Area:** Enemies · **Depends on:** None (the "which kinds" open question in `systems.md`)
+  - **Work:** `Config/Elites.luau`, pure `shared/features/enemies/Elites.luau` (count per floor and
+    difficulty, affix pick, armour damage per hit type, regen) with `selfTest`; armour gate on
+    hitstun in `EnemyService`; `Attr.Enemy.Elite` / `Armor` / `ArmorMax`; aura + armour bar on the
+    client; cues for `elite-spawn.ogg` and `armor-break.ogg`.
+  - **Verify:** `make check`; Studio: no elites on Floor 1; light hits damage but do not stagger an
+    armoured elite; heavy/parry break it; it refills after 4 s untouched. *(`make check` green.
+    Studio Play 2026-12-03, Normal: Floor 1 wave of 7 had 0 elites; with `World.Floor = 3`, wave 2
+    of 9 had 1 Veloz Centinela at 61 HP (×1.8) and 37 armour; two light hits took armour 37 → 27 → 17
+    with Phase staying `chase` and 0 daze stacks; the breaking hit set Phase `stunned`; armour
+    refilled to 100% 4 s after the last hit. No attribute or remote was added — the bar and aura
+    are instances on the model. Still pending in Studio: a parry / Rugido chipping half the armour,
+    the heavy ×3 rate, a Blindado elite, Floor 2 and Floor 5 counts in a real run, the look of the
+    aura and bar, and the two cues once `make sync-assets` uploads their files (until then they
+    play the fallback id).)*
+
+- [ ] **CD-03 · Co-op readability pass** — reserved colours (red dodge / gold parry / blue ally),
+  ally VFX at `Config.ALLY_VFX_OPACITY`, targeting outline, `parry-cue.ogg` on every parryable
+  windup.
+- [ ] **CD-04 · Style Rank** — `shared/features/style/StyleRank.luau` + `server/features/style/`,
+  HUD letter and squad letter, drop bonus, `RunResult` grade.
+- [ ] **CD-05 · Perfect dodge** — server-measured window with latency tolerance, local enemy slow,
+  Dash refund; verify with the network simulator.
+- [ ] **CD-06 · Upgrade rarities** — `UpgradePool` weights per floor, value multiplier, coloured
+  frames in `UpgradeChoice`.
+- [ ] **CD-07 · Coup de grâce** — glow on max-daze / low-HP enemies, heavy-attack finisher, heal.
+- [ ] **CD-08 · Overcharge** — blocked on its open questions in `systems.md` (slot vs passive, keys).
+- [ ] **CD-09 · Infusions & personal Duos** — blocked on the infusion and Duo list (`systems.md`).
+
 ---
 
 ## Phase 3 — Almost Ready-to-Publish (No Monetization / No Dev Items)

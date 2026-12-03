@@ -21,6 +21,7 @@ local PARTS = {
 	"Diagnostics",
 	"Difficulty",
 	"Drops",
+	"Elites",
 	"Enemies",
 	"EnemyAttacks",
 	"Environments",

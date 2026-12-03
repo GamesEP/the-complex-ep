@@ -388,10 +388,28 @@ local function testInterruptsAndHitboxWindows()
 	assert(CombatState.activeHitboxDuration("stinger") == Config.STINGER_ACTIVE_SECONDS, "stinger active window")
 end
 
+-- Dodge offset (plans/gdd/systems.md): the Dash never touches the combo index, so the chain only
+-- survives a Dash while the combo window outlasts the Dash plus the slowest gap between hits. A
+-- window tuned below that would silently bring back "every Dash restarts the combo".
+local function testDodgeOffset()
+	local window = Config.COMBO_WINDOW
+	local dashGap = Config.DASH_DURATION + Config.ATTACK_FINISHER_INTERVAL
+	assert(window > dashGap, `COMBO_WINDOW ({window}) must outlast a Dash plus a hit gap ({dashGap})`)
+	local hitAt = 10
+	local afterDash = hitAt + Config.DASH_DURATION + Config.ATTACK_INTERVAL
+	assert(Melee.nextStep(1, hitAt, afterDash, Config.COMBO_HITS, window) == 2, "hit 1 -> Dash -> hit 2")
+	assert(Melee.nextStep(2, afterDash, afterDash + dashGap, Config.COMBO_HITS, window) == 3, "-> Dash -> finisher")
+	assert(
+		Melee.nextStep(2, hitAt, hitAt + window + 0.01, Config.COMBO_HITS, window) == 1,
+		"a Dash past the window restarts"
+	)
+end
+
 function CombatState.selfTest()
 	testMovementAndCancel()
 	testLungePivotAndHitstop()
 	testInterruptsAndHitboxWindows()
+	testDodgeOffset()
 end
 
 return CombatState

@@ -132,6 +132,31 @@ mejoras de estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
   pulsar cualquier otra dirección rompe el bloqueo al instante para saltar a otro enemigo o alejarse.
 - **Hitbox activa persistente durante el corte:** aunque el bloqueo suave fija un único objetivo para el impulso y la rotación, la fase activa de cada golpe básico (`Config.ATTACK_ACTIVE_SECONDS` / `Config.ATTACK_FINISHER_ACTIVE_SECONDS`), ataque pesado (`Config.HEAVY_ATTACK_ACTIVE_SECONDS`), Giro (`Config.SPIN_ACTIVE_SECONDS`) y Stinger (`Config.STINGER_ACTIVE_SECONDS`) mantiene una hitbox activa durante varios fotogramas que acompaña al jugador y golpea a todos los enemigos que entren en su arco/radio/corredor (una vez por enemigo y golpe), incluso al atacar al aire, cancelándose al instante con Dash, Bloqueo o control de masas.
 - **Compromiso de movimiento al atacar, hitstop y cancelación en recuperación:** durante el arranque (`Startup`), el corte activo (`Active`), el impulso de aproximación (frenado cerca del objetivo a `Config.ATTACK_LUNGE_STOP_DISTANCE = 1,1` studs) y toda la recuperación (`Recovery`), el jugador no obedece `WalkSpeed` ni `AutoRotate` para evitar deslizamientos o giros bruscos entre golpes: mientras el enemigo siga fijado y el jugador no pulse dirección o apunte en su dirección general, el personaje rota hacia el objetivo para encadenar golpes con precisión. Pulsar la dirección opuesta (`> 120°`, `Config.LUNGE_ABORT_ANGLE`) durante el impulso lo aborta al instante; en recuperación, solo una dirección opuesta/de ruptura (`>= moveCancelAt`, sin golpe en búfer) o terminar por completo la recuperación (`endsAt`) devuelve el movimiento libre. Conectar un golpe dispara `hitstop` táctil (`Config.ATTACK_HITSTOP_*`) y habilita encadenar más rápido que al fallar al aire; Dash o Bloqueo cancelan en cualquier momento.
+- **El Dash no rompe el combo (dodge offset):** si el jugador hace Dash en mitad del combo y
+  vuelve a atacar dentro de la ventana del combo (`Config.COMBO_WINDOW`, contada desde el último
+  golpe), continúa en el golpe siguiente en vez de volver al primero: golpe 1 → Dash → golpe 2 →
+  golpe 3. Defenderse no cuesta el progreso del combo, y eso es lo que permite que los enemigos
+  sean agresivos sin castigar al jugador por esquivar. Si la ventana vence durante el Dash, el
+  combo se reinicia como siempre. *(Decidido; tomado de Bayonetta, ver
+  [plans/research/referencias-hack-and-slash.md](../research/referencias-hack-and-slash.md).)*
+- **Esquiva perfecta:** si el Dash empieza dentro de `Config.PERFECT_DODGE_WINDOW` antes de que un
+  ataque enemigo conecte, el enemigo esquivado y los que estén a `Config.PERFECT_DODGE_RADIUS` de
+  él quedan ralentizados al `Config.PERFECT_DODGE_SLOW` (movimiento, ataque y animación) durante
+  `Config.PERFECT_DODGE_SLOW_SECONDS`, y el jugador **recupera la carga del Dash**. Destello azul y
+  `perfect-dodge.ogg`. En cooperativo **nunca se ralentiza el tiempo para todos**: solo a los
+  enemigos afectados. La ventana la mide el servidor, con tolerancia para la latencia de móvil.
+  *(Tomado del Witch Time de Bayonetta.)*
+- **Golpe de Gracia:** un enemigo con el aturdimiento acumulado al máximo
+  (`Config.ENEMY_DAZE_*`, 4 acumulaciones) o por debajo de `Config.COUP_HEALTH_FRACTION` de vida
+  **brilla**. El **ataque pesado** sobre él lo remata con una animación corta durante la que el
+  jugador es invulnerable, y cura `Config.COUP_HEAL` al jugador y al aliado más cercano
+  (`coup-de-grace.ogg`). Sostiene el ritmo sin depender de los drops y premia leer el estado del
+  enemigo. Los jefes no se pueden rematar. *(Tomado de Ninja Gaiden y Sifu.)*
+- **Legibilidad en cooperativo:** rojo solo para ataques enemigos que hay que esquivar, **dorado**
+  solo para ataques que se pueden parrear (con su aviso sonoro único, `parry-cue.ogg`), azul solo
+  para aliados. Los efectos visuales de los aliados se ven al `Config.ALLY_VFX_OPACITY` y los
+  propios enteros. El enemigo que te tiene como objetivo lleva un contorno. Con 4 jugadores y 25
+  enemigos, lo que no se puede leer no existe.
 - En el corte de prueba, el personaje lleva equipada una espada (`Config.TEST_SWORD_MODEL`).
 - Al morir por daño del jugador, cada enemigo tiene un 30% de probabilidad (`Config.DROP_CHANCE`)
   de soltar un objeto recogible en el suelo:
@@ -174,6 +199,9 @@ Valores de prueba del corte de combate, para ajustar jugando:
 | Bloqueo y Parry | 70% de reducción al bloquear (`Config.BLOCK_DAMAGE_REDUCTION`), ventana de Parry de 0,25 s (`Config.PARRY_WINDOW`), disparo reflejado 25 de daño (`Config.PARRY_PROJECTILE_DAMAGE`), recarga al soltar 0,45 s (`Config.BLOCK_COOLDOWN`) |
 | Huecos de habilidades activas por jugador | 3 (`Config.ABILITY_SLOTS`) |
 | Habilidades ofrecidas al empezar la run | 3 (`Config.START_ABILITY_CHOICES`) |
+| Esquiva perfecta | ventana de 0,15 s antes del impacto; ralentiza al 30% durante 1,5 s a los enemigos a ≤ 8 studs del esquivado (`Config.PERFECT_DODGE_WINDOW`, `Config.PERFECT_DODGE_SLOW`, `Config.PERFECT_DODGE_SLOW_SECONDS`, `Config.PERFECT_DODGE_RADIUS`) *(propuesto, por ajustar)* |
+| Opacidad de VFX de aliados | 55% (`Config.ALLY_VFX_OPACITY`) *(propuesto)* |
+| Golpe de Gracia | disponible bajo 15% de vida o con 4 acumulaciones de aturdimiento; cura 5 HP (`Config.COUP_HEALTH_FRACTION`, `Config.COUP_HEAL`) *(propuesto)* |
 
 **Habla con el cliente mediante:** los remotos `Attack`, `Dash` y `Spin` (eventos del jugador) y
 atributos en el jugador para la vida y las recargas. Ver [docs/combat.md](../../docs/combat.md).
@@ -212,6 +240,189 @@ legibles que llegan desde el perímetro y escalan limpiamente entre dificultades
 | Atacantes cuerpo a cuerpo simultáneos | 2 por jugador (`Config.AI_MAX_MELEE_ATTACKERS`) |
 | Velocidad base de los enemigos (`Normal`) | Centinela 15, Cazador 10,5, Detonante 19,5, Coloso 13,5, Artillero 11, Voltaico 17,5 studs/s (`Config.ENEMY_KINDS`) |
 
+
+---
+
+## Rango de Estilo
+
+`server/features/style/` (la regla pura en `shared/features/style/StyleRank.luau`)
+
+Status: agreed (reglas) · números por ajustar jugando
+
+**Qué hace:** puntúa cómo pelea cada jugador con una letra **D → C → B → A → S → SS → SSS**. Es
+un tutorial sin texto (pilar 3): enseña que variar, esquivar y no recibir golpes es lo correcto.
+*(Tomado de Devil May Cry.)*
+
+**Reglas:**
+
+- Cada jugador tiene su letra y una barra. Sube al conectar golpes, y sube **más** con parry,
+  esquiva perfecta, romper un blindaje, Golpe de Gracia y pegar a un enemigo que un aliado tiene
+  aturdido (combo de equipo).
+- **Repetir la misma acción rinde cada vez menos**: las últimas `Config.STYLE_REPEAT_MEMORY`
+  acciones se recuerdan y una repetida da una fracción de los puntos.
+- La barra **se vacía con el tiempo** si no pega a nadie.
+- **Recibir daño baja 2 letras** (`Config.STYLE_HIT_PENALTY_RANKS`). Duele sin borrar todo.
+- No hay ranking entre jugadores: cada uno ve su letra, y el HUD muestra también la **letra del
+  escuadrón** (la media), para que en cooperativo sea un objetivo común y no una competencia.
+- Subir de letra suena con `style-rank-up.ogg`; llegar a SSS, con `style-rank-sss.ogg`.
+
+**Qué da:**
+
+- **Llena la Sobrecarga** más rápido cuanto más alta la letra (ver Sobrecarga).
+- **Más drops:** desde la letra S, la probabilidad de drop al matar sube
+  (`Config.STYLE_DROP_BONUS`).
+- **Nota al final de la run:** `RunResult` muestra la letra media y la mejor letra de cada jugador.
+- **No** multiplica la moneda permanente (decidido).
+
+**Números** (propuestos, para ajustar en Studio):
+
+| | |
+|---|---|
+| Umbrales por letra | D 0 · C 100 · B 250 · A 450 · S 700 · SS 1000 · SSS 1400 puntos (`Config.STYLE_THRESHOLDS`) |
+| Puntos por evento | golpe 10 · remate 20 · pesado 35 · habilidad 30 · parry 60 · esquiva perfecta 60 · rotura de blindaje 80 · Golpe de Gracia 70 · combo de equipo +15 (`Config.STYLE_POINTS`) |
+| Repetición | se recuerdan las últimas 4 acciones; repetida rinde 25% (`Config.STYLE_REPEAT_MEMORY`, `Config.STYLE_REPEAT_FACTOR`) |
+| Decaimiento | 40 puntos/s tras 2 s sin pegar (`Config.STYLE_DECAY_PER_SECOND`, `Config.STYLE_DECAY_DELAY`) |
+| Golpe recibido | −2 letras (`Config.STYLE_HIT_PENALTY_RANKS`) |
+| Bonus de drop | +10% desde S (`Config.STYLE_DROP_BONUS`) |
+
+**Habla con el cliente mediante:** atributos en el jugador (`Attr.Player.StyleRank`,
+`StylePoints`), sin remotos: los eventos que dan puntos ya los decide el servidor.
+
+---
+
+## Sobrecarga
+
+`server/features/combat/` (la regla del medidor en `shared/features/style/`)
+
+Status: drafted
+
+**Qué hace:** un medidor que se llena peleando, más rápido cuanto más alta la letra de estilo.
+Lleno, se activa y transforma al jugador durante unos segundos. *(Tomado del Devil Trigger de
+DMC.)*
+
+**Reglas:**
+
+- **Se consigue como tarjeta del 1-de-3**: no forma parte del kit básico. Quien no la elige no
+  tiene medidor.
+- Se activa con un **botón propio**: tecla en PC, botón en mando y un botón táctil que **solo
+  aparece cuando el medidor está lleno**, para no ocupar pantalla en móvil el resto del tiempo.
+- Activa: más daño, más velocidad, regeneración de vida y no recibe hitstun durante
+  `Config.OVERCHARGE_SECONDS`.
+- Si dos o más jugadores la activan con menos de `Config.OVERCHARGE_SYNC_WINDOW` de diferencia,
+  es **Sobrecarga Sincronizada**: un bonus extra para todos los que la activaron.
+- Corte Final (`overdrive`) sigue en el pool como habilidad activa: son cosas distintas.
+
+**Números** (propuestos): +30% daño, +20% velocidad, 3 HP/s durante 8 s; sincronizada +15% daño
+dentro de 2 s (`Config.OVERCHARGE_DAMAGE_MULT`, `Config.OVERCHARGE_SPEED_MULT`,
+`Config.OVERCHARGE_REGEN`, `Config.OVERCHARGE_SECONDS`, `Config.OVERCHARGE_SYNC_WINDOW`,
+`Config.OVERCHARGE_SYNC_BONUS`).
+
+**Open:** la tarjeta de Sobrecarga, ¿ocupa uno de los 3 huecos de habilidad activa o es una pasiva
+(como el Doble Dash)? Bloquea la implementación de Sobrecarga; no bloquea el Rango de Estilo.
+
+**Open:** la tecla de PC y el botón de mando concretos. Bloquea la implementación; se decide junto
+a `RP-11` (glifos de entrada).
+
+**Habla con el cliente mediante:** atributos en el jugador (medidor y estado activo) y un remoto
+`Overcharge` declarado en el contrato (fase `fighting`).
+
+---
+
+## Infusiones
+
+`server/features/upgrades/` (las reglas puras de infusiones y Dúos en `shared/features/upgrades/`)
+
+Status: drafted
+
+**Qué hace:** cambia el **comportamiento** de las acciones básicas, no solo sus números, para que
+el combo mismo sea distinto de una run a otra. *(Tomado de las bendiciones y Dúos de Hades.)*
+
+**Reglas:**
+
+- Las infusiones son **un tipo más de tarjeta del 1-de-3**, junto a habilidades, estadísticas y
+  pasivas de movimiento.
+- Cuatro **familias**, las mismas que ya representan los enemigos: **Escarcha** (ralentiza y
+  congela), **Peste** (daño en el tiempo y zonas), **Tormenta** (cadenas y velocidad) y
+  **Reliquia** (escudos y apoyo).
+- Cada infusión ocupa una **ranura** de acción: **Ataque**, **Dash** o **Parry**. Cada ranura
+  lleva una sola infusión; una nueva en la misma ranura la reemplaza (el jugador elige).
+- **Dúos:** cuando un jugador tiene infusiones de dos familias distintas, el pool puede ofrecerle
+  un Dúo de esas dos, que modifica a ambas (ejemplo: Escarcha + Tormenta, los enemigos congelados
+  reciben rayos en cadena con el doble de daño).
+- **Primera versión: Dúos personales** (dos familias en el mismo jugador). Los **Dúos de
+  escuadrón** (familias de dos jugadores distintos que se activan al pegar al mismo enemigo)
+  quedan para una segunda versión.
+
+**Open:** la lista concreta de infusiones (4 familias × 3 ranuras = 12) y de Dúos (6 parejas), con
+sus números. Bloquea la implementación de Infusiones; no bloquea nada más. Las ideas iniciales
+están en [plans/research/referencias-hack-and-slash.md](../research/referencias-hack-and-slash.md),
+sección 4.6.
+
+**Open:** ¿una infusión puede salir con rareza como el resto de tarjetas? Propuesta: sí, la rareza
+escala su efecto. Bloquea el balance, no el diseño.
+
+**Habla con el cliente mediante:** el mismo flujo de `PickUpgrade` que el resto de tarjetas, y
+atributos en el jugador con la infusión de cada ranura.
+
+---
+
+## Élites
+
+`server/features/enemies/` (la regla pura de elección de afijos en `shared/features/enemies/`)
+
+Status: agreed (reglas) · números por ajustar jugando
+
+**Qué hace:** convierte a algunos enemigos normales en versiones más duras con **blindaje** y un
+**afijo**, para que el ataque pesado, el parry y las habilidades tengan un objetivo claro y para
+que el bloqueo suave + hitstun no deje a todo enemigo encerrado en combos.
+
+**Reglas:**
+
+- **La Planta 1 no tiene élites**: es la de calentamiento. Desde la Planta 2 aparecen y su número
+  crece por planta (tabla abajo). En `Difícil` y `Zona Muerta` aparece una élite más por oleada.
+  Los jefes nunca son élite.
+- Una élite se reconoce de un vistazo: aura del color de su afijo, nombre con prefijo del afijo y
+  una **barra de blindaje** sobre la de vida.
+- **Blindaje:** mientras le queda blindaje, la élite recibe daño normal pero **los golpes no la
+  aturden** (sin hitstun ni ralentización acumulativa). Cada golpe resta blindaje según su peso: el
+  remate y casi todas las habilidades restan el doble que un golpe ligero, y el ataque pesado y
+  las habilidades grandes, el triple.
+- **Un aturdimiento duro** (parry, Rugido, Repulsión) sobre una élite blindada **no la aturde**:
+  le quita la mitad del blindaje máximo. Si eso lo rompe, sí queda aturdida (con el aturdimiento
+  largo de la rotura).
+- **Romper el blindaje** la deja aturdida un buen rato, con sonido de metal y vitral que estalla
+  (`armor-break.ogg`) y, cuando exista el Rango de Estilo, un bonus de estilo.
+- **El blindaje se regenera**: si nadie le pega durante `Config.ELITE_ARMOR_REGEN_DELAY`, vuelve a
+  llenarse. Obliga al grupo a comprometerse con romperlo en vez de picarlo de a poco.
+- Al aparecer una élite suena `elite-spawn.ogg`.
+- **Afijos de la primera versión** (uno por élite):
+  - **Blindado:** blindaje ×2.
+  - **Veloz:** +30% velocidad de movimiento y ataca más seguido (recuperación y recargas ÷1,3).
+    El aviso de cada ataque (*windup*) dura lo mismo, para que se siga leyendo (pilar 2).
+  (`Config.ELITE_AFFIXES`)
+
+**Números** (propuestos, para ajustar en Studio):
+
+| | |
+|---|---|
+| Élites por oleada | Planta 1: 0 · Planta 2: 1 por sala, en su última oleada · Plantas 3–4: 1 por oleada · Planta 5: 2 por oleada (`Config.ELITES_PER_FLOOR`) |
+| Extra en `Difícil` / `Zona Muerta` | +1 por oleada (`Config.ELITE_HARD_BONUS`) |
+| Vida de élite | ×1,8 sobre la del tipo (`Config.ELITE_HEALTH_MULT`) |
+| Blindaje | 60% de la vida de la élite (`Config.ELITE_ARMOR_FRACTION`) |
+| Daño al blindaje | daño del golpe × 1 (ligero) · × 2 (remate y habilidades medianas) · × 3 (pesado y habilidades grandes) (`Config.ELITE_ARMOR_DAMAGE_MULT`); un aturdimiento duro quita el 50% del máximo (`Config.ELITE_ARMOR_STUN_FRACTION`) |
+| Aturdimiento al romperlo | 2,5 s (`Config.ELITE_ARMOR_BREAK_STUN`) |
+| Regeneración | se llena entera tras 4 s sin recibir golpes (`Config.ELITE_ARMOR_REGEN_DELAY`) |
+
+**Pueden ser élite** todos los tipos salvo el Detonante, los Esqueletos Despojos y el Sabueso
+Autómata, que son de enjambre o de un solo uso (`Config.ELITE_EXCLUDED_KINDS`). *(Decidido
+2026-12-03.)*
+
+**Habla con el cliente mediante:** la barra de blindaje y el aura son instancias en el modelo del
+enemigo y se replican solas; los golpes sobre blindaje llegan al atacante como golpes blindados
+(chispa y hitstop de golpe blindado). Sin atributos ni remotos nuevos.
+
+**Open:** afijos Vampírico y Relicario quedan para una segunda versión.
+
 ---
 
 ## Mejoras de run
@@ -240,12 +451,19 @@ legibles que llegan desde el perímetro y escalan limpiamente entre dificultades
   orden cuando quiera.
 - Al pasar de planta, todas las elecciones que sigan en la cola se resuelven al azar. Así nadie
   arrastra elecciones de una planta a otra, y quien no tuvo tiempo de elegir no se queda atrás.
+- **Rarezas:** cada tarjeta sale con una rareza, **Común** (gris), **Rara** (azul), **Épica**
+  (violeta) o **Legendaria** (dorada), con el marco de su color. La rareza multiplica el valor de
+  la mejora, y una habilidad activa nueva Épica o Legendaria entra directamente en nivel 2. Las
+  rarezas altas son más probables en las plantas altas. Da emoción a cada elección sin contenido
+  nuevo. *(Tomado de Hades.)*
 
 **Números:**
 
 | | |
 |---|---|
 | Mejoras ofrecidas por elección | 3 (`Config.UPGRADE_CHOICES`) |
+| Multiplicador por rareza | Común ×1 · Rara ×1,3 · Épica ×1,6 · Legendaria ×2 (`Config.UPGRADE_RARITY_MULT`) *(propuesto)* |
+| Probabilidad de rareza | Planta 1: 70 / 22 / 7 / 1 % → Planta 5: 40 / 32 / 20 / 8 % (`Config.UPGRADE_RARITY_WEIGHTS`) *(propuesto)* |
 
 **Habla con el cliente mediante:** las ofertas activas y el contador de cola se replican por
 jugador (atributos o evento servidor→cliente al generarse una oferta); elegir una opción usa un

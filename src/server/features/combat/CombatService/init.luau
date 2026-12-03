@@ -749,6 +749,9 @@ function CombatService.dash(player: Player)
 		player:SetAttribute(Attr.Player.ParryUntil, 0)
 		refreshWalkSpeed(player)
 	end
+	-- `swings[player]` is deliberately left alone: the Dash cancels the swing, not the combo, so
+	-- the next press inside `Config.COMBO_WINDOW` continues the chain (dodge offset, plans/gdd/
+	-- systems.md). The client's `interruptCombatState` keeps `comboStep` for the same reason.
 	cancelActiveHitboxes(player)
 	cancelCharge(player)
 	player:SetAttribute(Attr.Player.DashCharges, nextCharges)

@@ -59,7 +59,7 @@ Each action is predicted on the client and confirmed by the server:
 |---|---|---|
 | Attack | Resolves lock/forward target (`AIM_ASSIST_RANGE`), tracks a zero-overshoot lunge stopping at sweet-spot range (`radius + ATTACK_LUNGE_STOP_DISTANCE`), plays 3-phase swing+recovery anim/SFX (cancelable from `cancelAt`), fires `Attack(aim)` | Checks light/finisher swing interval (`Melee.attackInterval`), advances the combo; damages & applies hitstun/daze (`light` / `medium`) to every enemy in the melee arc |
 | Heavy Attack (hold Attack 0.8 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts the charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (0.8 s) triggers the heavy cleave VFX/SFX and fires `HeavyAttack(aim)` | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then sweeps a wide crescent cleave (`HEAVY_ATTACK_RANGE` × `HEAVY_ATTACK_ARC`); enemies hit take heavy hitstun |
-| Dash | Immediately cancels active/recovery combat animations & lunges, applies dash velocity, fires `Dash()` | Checks the cooldown, sets `DashReadyAt`, grants `InvulnerableUntil` |
+| Dash | Immediately cancels active/recovery combat animations & lunges, applies dash velocity, fires `Dash()`; keeps `comboStep` | Checks the cooldown, sets `DashReadyAt`, grants `InvulnerableUntil`; leaves `swings[player]` alone, so the next press inside `COMBO_WINDOW` continues the chain (dodge offset, `CD-01`; `CombatState.selfTest` asserts the window outlasts a Dash plus a hit gap) |
 | Spin (`1` + `E`) | Lunges up to `SPIN_LUNGE_MAX_DISTANCE` stopping at sweet-spot range, draws the ring, plays 3-phase spin+recovery anim (cancelable at `cancelAt`), fires `Spin()` | Checks `SpinReadyAt`, damages & medium-hitstuns everything in `SPIN_RADIUS` |
 | Stinger (`2` + `E`) | Applies high-speed forward thrust `LinearVelocity` stopping right at sweet-spot range (`radius + STINGER_STOP_DISTANCE`) before a locked target (or full `STINGER_DISTANCE` with no target), draws lance streak & recovery anim, fires `Stinger(aim)` | Checks `StingerReadyAt`, pierces & heavy-hitstuns every enemy along `Melee.inCorridor` (`STINGER_DISTANCE` × `STINGER_WIDTH`) |
 | Over Drive (`3` + `E`, Ult) | Faces target, fires `OverDrive(aim)` | Checks `OverDriveReadyAt` (`10.5 s`), locks onto the 3 nearest living enemies in `OVERDRIVE_WAVE_RANGE` (`Abilities.pickNearestTargets`, cycling if fewer than 3), enters `OverDriveCharging` (`0.55 s`) marking them on clients, then unleashes 3 sequential precision dimensional slashes (`OVERDRIVE_WAVE_INTERVAL = 0.24 s`, heavy hitstun + `OVERDRIVE_SLASH_SPLASH_RADIUS` cleave), synced via `CombatVfx`/`CombatAnim`/`CombatSfx` |
@@ -305,6 +305,32 @@ spawn into the next room or a retried run. A full-squad wipe is the run's, not t
 
 The HUD reads the room from attributes on `workspace.World`: `Wave`, `WaveCount`, `EnemiesLeft`,
 `RoomState` (`waiting` | `fighting` | `cleared`).
+
+### Elites
+
+Design and numbers: `plans/gdd/systems.md` "Élites" (`CD-02`). `spawnWave` asks
+`Elites.countForWave(floor, wave, waveCount, difficulty)` how many elites the wave gets (floor
+from `World.Floor`) and `Elites.pick(kinds, count, math.random)` which spawns become elite and with
+which affix, then passes `elite = affix` in the spawn options. `Spawn` applies
+`Elites.applyAffix` to the resolved spec (health ×`ELITE_HEALTH_MULT`; Veloz scales movement and
+divides recovery and cooldowns but **never windups**, so the telegraph keeps its length) and
+`EnemyService/Elite.stamp` gives the enemy its armour, the bar above its health bar and the aura
+`Highlight`. Both are instances on the model: they replicate on their own, so there is no
+attribute and no remote.
+
+The armour has three entry points, all in `EnemyService`:
+
+- **`damage`** calls `Elite.absorbHit` with the hit's tier. While the armour holds, the hit takes
+  health but skips `applyHitstun`. The breaking hit stuns for `ELITE_ARMOR_BREAK_STUN` instead.
+- **`stun`** is now a gate in front of the old body (`hardStun`): on armour, `Elite.absorbStun`
+  chips `ELITE_ARMOR_STUN_FRACTION` of the maximum and swallows the stun, unless the chip breaks
+  it. Every outside stun (parry, Rugido, Repulsión, parried enemy attacks, the Frost Knight's
+  reliquary) goes through it, which is the point: one rule, no stun that ignores armour.
+- **`step`** calls `Elite.step`, which refills the armour once nobody has hit it for
+  `ELITE_ARMOR_REGEN_DELAY`.
+
+`CombatHits.hitEnemy` reads `EnemyService.isArmored` **before** applying damage, so the hit that
+breaks the armour still gets the armoured spark and hitstop.
 
 ## Input
 
@@ -656,6 +682,7 @@ in `Config`, because no gameplay rule depends on them.
 | `Hazards` | Boss shock rings, mortar zones, the Voltaico contact aura, and the heavy stun hits slams and smashes share. |
 | `Grab` | Catching, holding and releasing a player. |
 | `Boss` | The boss bar on `workspace.World` and `tryTriggerPhaseShift`. |
+| `Elite` | An elite's armour state, bar and aura, applying `shared/features/enemies/Elites` on hit, stun and step. |
 | `Debug` | The admin hooks `DebugService` calls. |
 | `Common` | Moving an enemy, keeping it in the room, phase replication, the telegraph highlight, clearing the fields an interrupt leaves behind. A leaf: it requires no other part. |
 

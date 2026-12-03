@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local DifficultyScaling = require(Shared.features.enemies.DifficultyScaling)
+local Elites = require(Shared.features.enemies.Elites)
 local Arena = require(Shared.core.Arena)
 local Synergies = require(Shared.features.enemies.Synergies)
 local Waves = require(Shared.features.enemies.Waves)
@@ -53,7 +54,7 @@ local function livingPlayerPositions(): { Vector3 }
 	return positions
 end
 
-local function spawnWave(waveSpec: { [string]: number }, index: number)
+local function spawnWave(waveSpec: { [string]: number }, index: number, waveCount: number)
 	local diffId = if getDifficulty then getDifficulty() else Config.DEFAULT_DIFFICULTY
 	-- Read current live player count right as each wave spawns so mid-run abandonment (`HS-03`)
 	-- automatically rescales subsequent waves and bosses while staying capped at MAX_ACTIVE_ENEMIES.
@@ -85,10 +86,14 @@ local function spawnWave(waveSpec: { [string]: number }, index: number)
 		turn
 	)
 
+	local floor = world and world:GetAttribute(Attr.World.Floor)
+	local eliteCount = Elites.countForWave(if type(floor) == "number" then floor else 1, index, waveCount, diffId)
+	local elitePicks = Elites.pick(kinds, eliteCount, math.random)
+
 	local preferredWeapons = Synergies.preferredWeaponsForWave(scaled)
 	local preferredCursor: { [string]: number } = {}
 	local slotIdx = 0
-	for _, kind in ipairs(kinds) do
+	for kindIndex, kind in ipairs(kinds) do
 		local spec = Config.ENEMY_KINDS[kind]
 		local rawPos: Vector3
 		if spec and spec.isBoss == true then
@@ -108,11 +113,12 @@ local function spawnWave(waveSpec: { [string]: number }, index: number)
 				forcedWeapon = prefList[nextIdx]
 			end
 		end
-		if forcedWeapon then
-			EnemyService.spawn(kind, safePos, diffId, { weapon = forcedWeapon, partySize = partySize })
-		else
-			EnemyService.spawn(kind, safePos, diffId, partySize)
-		end
+		EnemyService.spawn(
+			kind,
+			safePos,
+			diffId,
+			{ weapon = forcedWeapon, partySize = partySize, elite = elitePicks[kindIndex] }
+		)
 	end
 end
 
@@ -173,7 +179,7 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 			end
 			world:SetAttribute(Attr.World.RoomState, "fighting")
 			world:SetAttribute(Attr.World.Wave, index)
-			spawnWave(waveSpec, index)
+			spawnWave(waveSpec, index, #waves)
 			world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
 			-- A wave with another behind it hands over once only its stragglers are left; the last
 			-- wave has to be cleared for the door to open.

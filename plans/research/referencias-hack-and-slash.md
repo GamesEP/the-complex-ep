@@ -1,7 +1,9 @@
 # Referencias de diseño: Devil May Cry, Hades y otros hack & slash
 
-Status: propuesta (nada de esto está decidido; lo que se apruebe pasa al GDD con el skill
-`design-doc` y al roadmap)
+Status: adoptado en parte (2026-12-03). Entraron al GDD (`plans/gdd/systems.md`) y al roadmap
+(`CD-01`–`CD-09`): todo el bloque P1, Golpe de Gracia, Sobrecarga (como tarjeta, no como kit
+básico) e Infusiones con Dúos personales. Puertas y salas especiales y Protocolos de Contención
+siguen como propuesta. Donde este documento y el GDD difieran, manda el GDD.
 
 Fecha: 2026-12-03 · Base: `develop` en `a69eb4c`
 

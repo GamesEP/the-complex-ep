@@ -42,6 +42,7 @@ local ExpandedActions = require(script.ExpandedActions)
 local Actions = require(script.Actions)
 local Motion = require(script.Motion)
 local Spawn = require(script.Spawn)
+local Elite = require(script.Elite)
 local Debug = require(script.Debug)
 
 local EnemyService = {}
@@ -489,6 +490,7 @@ local function step(dt: number)
 			if aiMode == "frozen" then
 				continue
 			end
+			Elite.step(enemy, t)
 			if enemy.passive == true then
 				stepPassive(enemy, t)
 				enforceBarrierExclusion(enemy, activeBarriers, t)
@@ -681,7 +683,7 @@ end
 
 -- Hard-stuns an enemy for `duration` seconds: interrupts windups, abilities, beams, fuses, and
 -- even active grabs (freeing a held teammate), and flags `StunnedUntil` for visuals and DPS passive.
-function EnemyService.stun(enemy: Enemy, duration: number)
+local function hardStun(enemy: Enemy, duration: number)
 	if enemy.dead or duration <= 0 or enemy.passive == true or enemy.state.phase == "bossPhaseShift" then
 		return
 	end
@@ -715,6 +717,22 @@ function EnemyService.stun(enemy: Enemy, duration: number)
 	enemy.model:SetAttribute(Attr.Enemy.PhaseDuration, untilAt - t)
 	enemy.model:SetAttribute(Attr.Enemy.AttackPose, nil)
 	Common.setTelegraph(enemy, true, STUN_TELEGRAPH_COLOR)
+end
+
+-- Every outside stun goes through here. An elite's armour swallows it (chipping instead) unless
+-- the chip breaks the armour, which stuns for the longer break duration. See Elite.luau.
+function EnemyService.stun(enemy: Enemy, duration: number)
+	if enemy.dead or duration <= 0 then
+		return
+	end
+	if Elite.absorbStun(enemy, now(), hardStun) then
+		return
+	end
+	hardStun(enemy, duration)
+end
+
+function EnemyService.isArmored(enemy: Enemy): boolean
+	return Elite.isArmored(enemy)
 end
 
 function EnemyService.list(): { Enemy }
@@ -829,6 +847,9 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 	end
 	local t = tNow
 	ExpandedActions.onDamagePost(enemy, amount, hitInfo, t)
+	-- Elite armour takes the hit alongside health; while it holds, the hit does not flinch.
+	local armorHeld =
+		Elite.absorbHit(enemy, amount, if hitInfo and hitInfo.tier then hitInfo.tier else "light", t, hardStun)
 	-- Inquisidor Sombrío reactive escape: vanishes into dark smoke to a safe flank when punished
 	-- below 55% HP (with a 10 s cooldown so players can finish it after forcing the escape).
 	if
@@ -873,7 +894,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		if freed then
 			Grab.releaseGrab(enemy, t, true)
 		end
-	elseif t >= enemy.stunUntil and enemy.spec.isBoss ~= true then
+	elseif t >= enemy.stunUntil and enemy.spec.isBoss ~= true and not armorHeld then
 		-- Bosses have super armour against flinches, or any combo would chain-lock the only boss.
 		applyHitstun(enemy, hitInfo, t)
 	end

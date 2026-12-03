@@ -11,9 +11,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Brain = require(Shared.features.enemies.Brain)
+local Elites = require(Shared.features.enemies.Elites)
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 local Boss = require(script.Parent.Boss)
 local Common = require(script.Parent.Common)
+local Elite = require(script.Parent.Elite)
 local Types = require(script.Parent.Types)
 
 type Enemy = Types.Enemy
@@ -25,6 +27,8 @@ export type SpawnOptions = {
 	maxHealth: number?,
 	isDummy: boolean?,
 	partySize: number?,
+	-- Elite affix id (`Config.ELITE_AFFIXES`); WaveDirector decides which spawns get one.
+	elite: string?,
 }
 
 local Spawn = {}
@@ -307,6 +311,11 @@ local function newEnemy(
 		unarmedPunchReadyAt = 0,
 		summoner = nil,
 		passive = options ~= nil and options.passive == true,
+		elite = nil,
+		armor = 0,
+		armorMax = 0,
+		armorLastHitAt = 0,
+		armorFill = nil,
 	}
 end
 
@@ -336,6 +345,12 @@ function Spawn.spawn(
 	if options and type(options.maxHealth) == "number" and options.maxHealth > 0 then
 		effectiveSpec = table.clone(effectiveSpec)
 		effectiveSpec.health = options.maxHealth
+	end
+	local eliteAffix = options and options.elite
+	if eliteAffix and Config.ELITE_AFFIXES[eliteAffix] and Elites.isEligible(kind) then
+		effectiveSpec = Elites.applyAffix(effectiveSpec, eliteAffix) :: EnemySpecs.ResolvedEnemySpec
+	else
+		eliteAffix = nil
 	end
 	local hasJoints = false
 	local models = modelName and ReplicatedStorage:FindFirstChild("Models")
@@ -373,6 +388,9 @@ function Spawn.spawn(
 	Common.syncPhase(enemy, spawnNow)
 	model.Parent = ctx.folder
 	table.insert(enemies, enemy)
+	if eliteAffix then
+		Elite.stamp(enemy, eliteAffix, spawnNow)
+	end
 	local worldRef = ctx.worldRef
 	if worldRef then
 		worldRef:SetAttribute(Attr.World.EnemiesLeft, ctx.api.count())

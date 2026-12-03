@@ -125,6 +125,13 @@ export type Enemy = {
 	unarmedPunchReadyAt: number,
 	summoner: Enemy?,
 	passive: boolean?,
+	-- Elite affix id, nil for a regular enemy (plans/gdd/systems.md "Élites"). The armour fields
+	-- are owned by `Elite.luau`; `armorFill` is the bar above the health bar.
+	elite: string?,
+	armor: number,
+	armorMax: number,
+	armorLastHitAt: number,
+	armorFill: Frame?,
 }
 
 export type ShockRing = {

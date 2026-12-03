@@ -35,6 +35,8 @@ export type Enemies = {
 	taunt: (Enemy, Player, number) -> (),
 	shove: (Enemy, ShoveSpec) -> (),
 	stun: (Enemy, number) -> (),
+	-- An elite whose armour is still up (plans/gdd/systems.md "Élites").
+	isArmored: (Enemy) -> boolean,
 }
 
 -- Active Santuario healing zones and Vórtice boomerang daggers.

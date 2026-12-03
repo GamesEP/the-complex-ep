@@ -147,6 +147,23 @@ return {
 		pitchSpread = 0.04,
 		maxDistance = 90,
 	},
+	-- Elites (plans/gdd/systems.md "Élites"): the arrival warning and the armour shattering.
+	eliteSpawn = {
+		file = "elite-spawn.ogg",
+		fallbackId = 109675024264804,
+		volume = 0.8,
+		pitch = 1.0,
+		pitchSpread = 0.03,
+		maxDistance = 140,
+	},
+	eliteArmorBreak = {
+		file = "armor-break.ogg",
+		fallbackId = 109675024264804,
+		volume = 0.9,
+		pitch = 1.0,
+		pitchSpread = 0.05,
+		maxDistance = 110,
+	},
 	enemySynergyLink = {
 		file = "enemy-synergy-link.ogg",
 		fallbackId = 109675024264804,

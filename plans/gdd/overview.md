@@ -40,7 +40,7 @@ planta y volviendo más fuertes después de cada run.
 |---|---|---|
 | pillars | agreed | 3 pilares con descartes y fantasía definidos |
 | loop | agreed | run de 5 plantas × 5 salas (15–20 min), momento, run, abandono (`HS-03`) y motivos de sesión cerrados |
-| systems | agreed | Combate, Mejoras de run, Hub, Grupos (`HS-03`) y Abatido/Revivir (`HS-04`) cerrados; solo queda pendiente el detalle de pago de 10 Robux para monetización |
+| systems | agreed | Combate, Mejoras de run, Hub, Grupos (`HS-03`) y Abatido/Revivir (`HS-04`) cerrados. **Combate profundo** (2026-12-03): Dodge offset, Esquiva perfecta, Golpe de Gracia, legibilidad, Rango de Estilo, Élites y Rarezas `agreed` con números propuestos; Sobrecarga e Infusiones `drafted` con preguntas abiertas. Falta el pago de 10 Robux |
 | progression | drafted | fuentes de moneda, árbol, habilidades, ventajas y Robux decididos; faltan cantidades y detalle de nodos (hito v1) |
 | content | agreed | 6 arquetipos de enemigo (`HS-01`), 4 jefes Oh/My/Gon/OhMyGon (`HS-02`), estructura de salas y dificultad cerrados |
 | ui | agreed | CombatHud (+ Squad Vitals & BossPhase), UpgradeChoice, RunResult (+ Volver al hub) y HubPartyUi implementados; pantalla de Árbol pendiente de Fase 3 |
@@ -54,6 +54,12 @@ planta y volviendo más fuertes después de cada run.
 - **Resuelto (VS-02):** El Coloso mantiene la combinación embestida → agarre inmediato (esquivable con Dash tras el aturdimiento) y el jefe **Oh** es inmune al hitstun (solo responde a stuns duros al 50% de duración).
 - **Resuelto (VS-12 / VS-21):** Al limpiar una sala se abre la puerta blindada norte para pasar manualmente a la siguiente; en PC las tarjetas 1-de-3 se eligen con **`Q` / `E` / `F`** (además de clic/toque/mando).
 - **Open:** los números de ajuste del combate (velocidad, dash, combo, vida, daño). No bloquean el código: se ajustan jugando en Studio.
+
+### Combate profundo (referencias DMC, Bayonetta y Hades; `CD-01`–`CD-09`)
+- **Resuelto (2026-12-03):** se adoptan Dodge offset, Élites con blindaje (afijos Blindado y Veloz), Esquiva perfecta, legibilidad cooperativa, Rango de Estilo, Rarezas, Golpe de Gracia, Sobrecarga (como tarjeta) e Infusiones con Dúos personales. Se implementan primero Dodge offset y Élites.
+- **Resuelto:** pueden ser élite todos los tipos salvo Detonante, Esqueleto y Sabueso.
+- **Open:** si la tarjeta de Sobrecarga ocupa un hueco de habilidad activa o es pasiva, y sus teclas. Bloquea `CD-08`.
+- **Open:** la lista de las 12 infusiones y los 6 Dúos. Bloquea `CD-09`.
 
 ### Hitos posteriores (Run completa, Grupos y v1)
 - **Resuelto (`HS-01`–`HS-04`):** Definidos **Artillero** (`area`) y **Voltaico** (`contact`), ataques de **My**, **Gon** y **OhMyGon** (2 fases) en [content.md](content.md); `HUB_MAX_PLAYERS = 24`, `PARTY_INVITE_SECONDS = 20`, privado solo por invitación, traspaso automático de líder, re-escalado por abandono y reglas de revivir (`8` studs, `5 s`, sin reinicio por daño normal, `50%` HP) en [systems.md](systems.md), [loop.md](loop.md) y [technical.md](technical.md).

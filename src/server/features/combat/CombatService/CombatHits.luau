@@ -63,7 +63,8 @@ end
 -- confirmation.
 local function hitEnemy(player: Player, enemy: Enemy, damage: number, from: Vector3, tier: HitTier?): (boolean, boolean)
 	local wasAlive = not enemy.dead and enemy.health > 0
-	local armored = enemy.spec ~= nil and enemy.spec.isBoss == true
+	-- Read before the damage: the hit that breaks an elite's armour still lands on armour.
+	local armored = (enemy.spec ~= nil and enemy.spec.isBoss == true) or ctx.enemies.isArmored(enemy)
 	local critMult = Abilities.critMultiplier(CombatModifiers.upgradeCritChance(player), math.random())
 	local finalDamage = damage
 		* CombatModifiers.upgradeDamageMult(player)

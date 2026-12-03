@@ -298,22 +298,32 @@ function Projectiles.spawnCrossSlash(
 	maxDistance: number,
 	t: number
 )
-	local part = Instance.new("Part")
-	part.Name = "DualCrossSlash"
-	part.Shape = Enum.PartType.Block
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.Material = Enum.Material.Neon
-	part.Color = Color3.fromRGB(255, 86, 128)
-	part.Size = Vector3.new(3.4, 0.55, 2.2)
-	part.CFrame = CFrame.lookAt(spawnPos, spawnPos + velocity)
-	part.Parent = ctx.folder
+	local projModel, pivot = cloneProjectileModel("ProjectileCrossSlash")
+	local part: BasePart
+	if projModel and pivot then
+		projModel.Name = "DualCrossSlash"
+		projModel:PivotTo(CFrame.lookAt(spawnPos, spawnPos + velocity))
+		projModel.Parent = ctx.folder
+		part = pivot
+	else
+		local fallback = Instance.new("Part")
+		fallback.Name = "DualCrossSlash"
+		fallback.Shape = Enum.PartType.Block
+		fallback.Anchored = true
+		fallback.CanCollide = false
+		fallback.CanQuery = false
+		fallback.CanTouch = false
+		fallback.Material = Enum.Material.Neon
+		fallback.Color = Color3.fromRGB(255, 58, 114)
+		fallback.Size = Vector3.new(2.8, 0.25, 0.9)
+		fallback.CFrame = CFrame.lookAt(spawnPos, spawnPos + velocity)
+		fallback.Parent = ctx.folder
+		part = fallback
+	end
 	local speed = math.max(velocity.Magnitude, 1)
 	table.insert(projectiles, {
-		part = part :: BasePart,
-		model = nil,
+		part = part,
+		model = projModel,
 		position = spawnPos,
 		velocity = velocity,
 		expiresAt = t + maxDistance / speed + 0.1,

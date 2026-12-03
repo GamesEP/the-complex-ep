@@ -288,8 +288,8 @@ local PROFILES: { [string]: Profile } = {
 		require(script.Parent.gothic.CannonClips),
 		cazador("Cannon", require(script.Parent.gothic.CannonClips), {
 			beam = true,
-			muzzle = Vector3.new(-0.01, 2.08, -3.45),
-			beamMuzzle = Vector3.new(0.01, 1.86, -3.41),
+			muzzle = Vector3.new(2.60, 5.23, -2.46),
+			beamMuzzle = Vector3.new(2.06, 5.76, -2.88),
 		})
 	),
 	-- The organ-gun's volley is six rounds 0.11 s apart, so its buzz plays over the whole burst.
@@ -826,7 +826,13 @@ local function testAllProfiles()
 			angleBetween(walk0[strideBone], walkH[strideBone]),
 			angleBetween(walkA[strideBone], walkB[strideBone])
 		)
-		assert(swing > math.rad(10), `{id}: walk cycle must swing {strideBone}`)
+		if id == "GothicCannon" then
+			-- Mago de Vitral floats gracefully instead of stepping on the floor.
+			assert(walk0.Root.Position.Y > 0.8, `{id}: floating mage must hover above floor`)
+			assert(swing > math.rad(4), `{id}: floating glide must sway {strideBone}`)
+		else
+			assert(swing > math.rad(10), `{id}: walk cycle must swing {strideBone}`)
+		end
 
 		-- The windup ends where the strike begins, so the handover never pops.
 		local w1 = GothicRig.resolvePose(profile, makeTestState({ phase = "windup", phaseProgress = 1 }))
@@ -1021,7 +1027,8 @@ local function testMuzzlesAndUnknownProfile()
 		for _, beam in ipairs({ false, true }) do
 			local tip = GothicRig.muzzleWorld(p, CFrame.new(10, 2.5, 0), beam)
 			assert(tip, `{id}: has a muzzle`)
-			assert(tip.Z < -2 and tip.Y > 4 and math.abs(tip.X - 10) < 0.5, `{id}: muzzle sits at the barrel`)
+			local maxLat = if id == "GothicCannon" then 3.0 else 0.5
+			assert(tip.Z < -2 and tip.Y > 4 and math.abs(tip.X - 10) < maxLat, `{id}: muzzle sits at the barrel`)
 		end
 		-- The body's yaw carries the muzzle round with it.
 		local turned = GothicRig.muzzleWorld(p, CFrame.Angles(0, math.rad(90), 0), false) :: Vector3

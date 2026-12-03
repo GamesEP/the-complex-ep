@@ -19,7 +19,8 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-from gothic_ranged_kit import Style, build_variant, humanoid_bones  # noqa: E402
+from gothic_ranged_kit import P, UP_BONES, Style, build_variant, humanoid_bones, legs  # noqa: E402
+from gothic_rig_lib import apply_pose  # noqa: E402
 
 BASE = "EnemyGothicCannon"
 SCALE = 1.28
@@ -168,11 +169,155 @@ def weapon(w, h):
     w.add_cylinder(h + Vector((0, -2.02, 0.16)), 0.14, 0.11, 0.14, "SpectralCyan", rot_deg=(90, 0, 0), segments=8)
 
 
+def solve_staff_orientation(arm_obj, defs, scale, rest_from_held):
+    """Solves `(Forearm_R pitch, roll)` on each pose key carrying `_staff_dir` so the vitral staff
+    stands upright like a mage's báculo (never aimed horizontally from the hip like a rifle)."""
+    fwd_rest = (rest_from_held.to_3x3() @ Vector((0, -1, 0))).normalized()
+    worst_deg = 0.0
+    for _, keys in defs:
+        for _, pose in keys:
+            target_dir = pose.pop("_staff_dir", None)
+            if target_dir is None:
+                continue
+            want = Vector(target_dir).normalized()
+            best = (1e9, 0.0, 0.0)
+            for p in range(-150, 110, 12):
+                for r in range(-90, 95, 15):
+                    pose["Forearm_R"] = (p, 0.0, r)
+                    apply_pose(arm_obj, pose, UP_BONES, scale)
+                    pb = arm_obj.pose.bones["Forearm_R"]
+                    d = (pb.matrix.to_3x3() @ pb.bone.matrix_local.to_3x3().inverted() @ fwd_rest).normalized()
+                    err = math.degrees(math.acos(max(-1.0, min(1.0, d.dot(want)))))
+                    if err < best[0]:
+                        best = (err, float(p), float(r))
+            # Fine refinement around best coarse angle.
+            bp, br = best[1], best[2]
+            for dp in range(-12, 13, 3):
+                for dr in range(-15, 16, 3):
+                    p, r = bp + dp, br + dr
+                    pose["Forearm_R"] = (p, 0.0, r)
+                    apply_pose(arm_obj, pose, UP_BONES, scale)
+                    pb = arm_obj.pose.bones["Forearm_R"]
+                    d = (pb.matrix.to_3x3() @ pb.bone.matrix_local.to_3x3().inverted() @ fwd_rest).normalized()
+                    err = math.degrees(math.acos(max(-1.0, min(1.0, d.dot(want)))))
+                    if err < best[0]:
+                        best = (err, float(p), float(r))
+            pose["Forearm_R"] = (best[1], 0.0, best[2])
+            worst_deg = max(worst_deg, best[0])
+    apply_pose(arm_obj, {}, UP_BONES, scale)
+    return worst_deg
+
+
+def mage_clips(base, bones, arm_obj, scale, rest_from_held):
+    """Floating Cathedral Mage clips: levitates above the floor with dangling robes/legs, holds
+    the ornate vitral báculo upright in the right hand, and casts spells with a free left hand."""
+    name = base[11:]  # EnemyGothicCannon -> Cannon
+
+    def float_pose(
+        hover_z,
+        lean=4.0,
+        yaw=0.0,
+        roll=0.0,
+        head=0.0,
+        ua_r=(-26.0, -10.0, 10.0),
+        ua_l=(-24.0, 10.0, -16.0),
+        fa_l=(-32.0, 0.0, 0.0),
+        staff_dir=(-0.06, -0.22, 0.97),
+        leg_pose=(14.0, 22.0, 18.0, 26.0),
+        root_y=0.0,
+    ):
+        tl, sl, tr, sr = leg_pose
+        return P(
+            bones,
+            Root=((0.0, yaw, roll), (0.0, root_y, hover_z)),
+            Spine=(lean * 0.55, 0.0, 0.0),
+            Chest=(lean * 0.45, -yaw * 0.4, 0.0),
+            Head=(-lean * 0.75 + head, yaw * 0.3, 0.0),
+            UpperArm_R=ua_r,
+            Forearm_R=(0.0, 0.0, 0.0),
+            UpperArm_L=ua_l,
+            Forearm_L=fa_l,
+            **legs(tl, sl, tr, sr),
+            _staff_dir=staff_dir,
+        )
+
+    # Idle: serene floating hover ~1.35 studs off the floor, upright báculo at right side.
+    idle_lo = float_pose(1.02, lean=3.0, ua_r=(-24, -8, 12), ua_l=(-26, 12, -18), fa_l=(-36, 0, 0),
+                         staff_dir=(-0.06, -0.20, 0.98), leg_pose=(14, 22, 19, 28))
+    idle_hi = float_pose(1.22, lean=1.0, ua_r=(-28, -8, 14), ua_l=(-32, 14, -22), fa_l=(-40, 0, 0),
+                         staff_dir=(-0.05, -0.16, 0.99), leg_pose=(18, 28, 14, 22))
+
+    # Walk: smooth levitating glide forward (NO walking steps!), gently trailing robes/legs.
+    glide_a = float_pose(1.16, lean=14.0, yaw=4.0, roll=3.0, ua_r=(-20, -10, 12), ua_l=(-34, 16, -20), fa_l=(-34, 0, 0),
+                         staff_dir=(-0.08, -0.26, 0.96), leg_pose=(24, 24, 18, 30))
+    glide_b = float_pose(1.26, lean=16.0, yaw=-4.0, roll=-3.0, ua_r=(-24, -10, 14), ua_l=(-38, 18, -24), fa_l=(-38, 0, 0),
+                         staff_dir=(-0.06, -0.22, 0.97), leg_pose=(18, 30, 24, 24))
+
+    # Fire: free left hand thrusts forward to conjure arcane shards while upright báculo pulses forward.
+    cast_prep = float_pose(1.10, lean=4.0, yaw=10.0, ua_r=(-34, -6, 10), ua_l=(-14, 24, -24), fa_l=(-52, 0, 0),
+                           staff_dir=(-0.06, -0.18, 0.98), leg_pose=(14, 24, 20, 28))
+    cast_aim = float_pose(1.24, lean=8.0, yaw=-8.0, ua_r=(-50, 4, 16), ua_l=(-78, -12, -12), fa_l=(-18, 0, 0),
+                          staff_dir=(-0.04, -0.62, 0.78), leg_pose=(12, 20, 22, 32))
+    cast_kick = float_pose(1.32, lean=-6.0, yaw=-12.0, head=-6.0, ua_r=(-38, 0, 20), ua_l=(-88, -18, -22), fa_l=(-10, 0, 0),
+                           staff_dir=(-0.06, -0.18, 0.98), leg_pose=(18, 26, 26, 36), root_y=0.12)
+
+    # Beam_Charge: levitates high, thrusts glowing crystal staff head forward-high while left hand channels!
+    beam_a = float_pose(1.42, lean=2.0, yaw=-6.0, ua_r=(-58, 6, 20), ua_l=(-64, -22, -20), fa_l=(-30, 0, 0),
+                        staff_dir=(-0.04, -0.68, 0.73), leg_pose=(-18, 36, -12, 30))
+    beam_b = float_pose(1.50, lean=0.0, yaw=-6.0, roll=2.0, ua_r=(-60, 6, 20), ua_l=(-68, -24, -24), fa_l=(-34, 0, 0),
+                        staff_dir=(-0.04, -0.70, 0.71), leg_pose=(-20, 40, -14, 34))
+    beam_c = float_pose(1.46, lean=0.0, yaw=-6.0, roll=-2.0, ua_r=(-56, 6, 20), ua_l=(-62, -20, -18), fa_l=(-28, 0, 0),
+                        staff_dir=(-0.04, -0.66, 0.75), leg_pose=(-16, 34, -10, 28))
+    beam_keys = [(1, idle_lo), (10, beam_a)]
+    for i, f in enumerate(range(14, 41, 3)):
+        beam_keys.append((f, beam_b if i % 2 == 0 else beam_c))
+
+    # Evade: ethereal floating surge backwards, knees tucked cleanly.
+    ev_crouch = float_pose(1.00, lean=10.0, ua_r=(-28, -8, 14), ua_l=(-34, 10, -24), fa_l=(-40, 0, 0),
+                           staff_dir=(-0.08, -0.18, 0.98), leg_pose=(-34, 62, -28, 56))
+    ev_tuck = float_pose(1.48, lean=-16.0, ua_r=(-44, -10, 22), ua_l=(-56, 18, -36), fa_l=(-26, 0, 0),
+                         staff_dir=(-0.10, -0.10, 0.99), leg_pose=(-66, 96, -54, 88))
+
+    # Hitstun: floating recoil back.
+    flinch = float_pose(1.18, lean=-16.0, head=-8.0, ua_r=(-18, -14, 28), ua_l=(-26, 20, -34), fa_l=(-18, 0, 0),
+                        staff_dir=(-0.14, 0.16, 0.98), leg_pose=(8, 14, 12, 18), root_y=0.22)
+
+    # Death: drops from levitation to the cathedral floor.
+    kneel = float_pose(-0.70, lean=22.0, head=24.0, ua_r=(-10, -6, 18), ua_l=(-12, 8, -22), fa_l=(-24, 0, 0),
+                       staff_dir=(-0.20, -0.40, 0.89), leg_pose=(-62, 98, -56, 92), root_y=0.10)
+    fallen = P(
+        bones,
+        Root=((-84.0, -6.0, 0.0), (0.0, 1.40, -1.80)),
+        Spine=(-4.0, 0.0, 0.0),
+        Chest=(-2.0, 0.0, 0.0),
+        Head=(-12.0, -10.0, 0.0),
+        UpperArm_R=(-30.0, 0.0, 40.0),
+        Forearm_R=(-20.0, 0.0, 0.0),
+        UpperArm_L=(-40.0, 0.0, -50.0),
+        Forearm_L=(-16.0, 0.0, 0.0),
+        **legs(-24.0, 26.0, -12.0, 16.0),
+    )
+
+    defs = [
+        (f"Idle_{name}", [(1, idle_lo), (25, idle_hi), (49, idle_lo)]),
+        (f"Walk_{name}", [(1, glide_a), (15, glide_b), (29, glide_a)]),
+        (f"Fire_{name}", [(1, cast_prep), (8, cast_aim), (10, cast_kick), (20, cast_aim)]),
+        ("Beam_Charge", beam_keys),
+        ("Evade", [(1, ev_crouch), (5, ev_tuck), (10, ev_crouch), (13, idle_lo)]),
+        ("Hitstun", [(1, idle_lo), (4, flinch), (19, idle_lo)]),
+        (f"Death_{name}", [(1, idle_lo), (12, kneel), (26, fallen), (41, fallen)]),
+    ]
+    worst = solve_staff_orientation(arm_obj, defs, scale, rest_from_held)
+    print(f"{base} floating-mage staff orientation worst error={worst:.1f} deg")
+    return defs
+
+
 build_variant(
     BASE, SCALE, ACCENTS, BONES, STYLE, body, weapon, grip_offset=(0, -0.66, -0.02),
     renders=[
-        ("Idle_Cannon", 1, "01_hero.png", (-5.0, -10.4, 4.0), (0.0, 0.0, 2.6)),
-        ("Beam_Charge", 30, "02_beam_charge.png", (-8.4, -7.0, 3.8), (0.0, -0.4, 2.5)),
-        ("Walk_Cannon", 1, "03_walk.png", (-7.0, -8.4, 3.6), (0.0, 0.0, 2.4)),
+        ("Idle_Cannon", 1, "01_hero.png", (-5.4, -10.8, 4.6), (0.0, 0.0, 3.4)),
+        ("Beam_Charge", 30, "02_beam_charge.png", (-8.8, -7.4, 4.6), (0.0, -0.4, 3.6)),
+        ("Walk_Cannon", 1, "03_walk.png", (-7.4, -8.8, 4.4), (0.0, 0.0, 3.4)),
     ],
+    custom_clips=mage_clips,
 )

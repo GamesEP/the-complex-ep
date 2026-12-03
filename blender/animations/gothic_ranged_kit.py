@@ -80,7 +80,9 @@ class Style:
         self.__dict__.update(kw)
 
 
-def build_variant(base, scale, accents, bones, style, build_body, build_weapon, grip_offset, renders):
+def build_variant(
+    base, scale, accents, bones, style, build_body, build_weapon, grip_offset, renders, custom_clips=None
+):
     """`build_body(b)` fills the body builder; `build_weapon(w, hand)` fills the prop builder in
     held space around `hand` (base units). `grip_offset` is the foregrip relative to `hand`."""
     probe = "--probe" in sys.argv
@@ -104,13 +106,16 @@ def build_variant(base, scale, accents, bones, style, build_body, build_weapon, 
     build_weapon(w, hand)
     v_cnt, t_cnt = attach_held_prop(mesh_obj, w, col, rest_from_held, scale, min_z)
 
-    grip_held = (hand + Vector(grip_offset)) * scale - Vector((0, 0, min_z))
-    grip_rest = rest_from_held @ grip_held
-    defs = clips(base, bones, style)
-    off = level_gun(arm_obj, defs, scale, rest_from_held)
-    print(f"{base} worst barrel elevation error={off:.1f} deg")
-    miss = grip_left_hand(arm_obj, defs, UP_BONES, scale, grip_rest, skip={f"Death_{base[11:]}"})
-    print(f"{base} HAND held={tuple(round(c, 2) for c in hand)} worst grip miss={miss:.3f}")
+    if custom_clips is not None:
+        defs = custom_clips(base, bones, arm_obj, scale, rest_from_held)
+    else:
+        grip_held = (hand + Vector(grip_offset)) * scale - Vector((0, 0, min_z))
+        grip_rest = rest_from_held @ grip_held
+        defs = clips(base, bones, style)
+        off = level_gun(arm_obj, defs, scale, rest_from_held)
+        print(f"{base} worst barrel elevation error={off:.1f} deg")
+        miss = grip_left_hand(arm_obj, defs, UP_BONES, scale, grip_rest, skip={f"Death_{base[11:]}"})
+        print(f"{base} HAND held={tuple(round(c, 2) for c in hand)} worst grip miss={miss:.3f}")
     if probe:
         return
 

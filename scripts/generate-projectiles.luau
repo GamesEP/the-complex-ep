@@ -399,8 +399,103 @@ local function buildOrganSlug(): any
 	return model
 end
 
+-- 5. Centinela de Doble Hoja: Crossed X-shaped crimson energy air-slash projectile.
+local function buildCrossSlash(): any
+	local hotWhite = Color3.fromRGB(255, 230, 240)
+	local slashCrimson = Color3.fromRGB(255, 58, 114)
+	local slashDeep = Color3.fromRGB(168, 22, 68)
+
+	local model = createBaseModel("ProjectileCrossSlash", 1.85, hotWhite, slashCrimson, 0.18, slashCrimson, 14)
+
+	-- Two crossed forward-swept crescent blades at +42° and -42° around the flight axis (-Z).
+	-- Each blade is composed of a forward curved center edge + two swept outer wing segments +
+	-- tapered razor wedge tips so it reads unmistakably as an X-shaped cutting shockwave.
+	for idx, rollDeg in ipairs({ 42, -42 }) do
+		local roll = CFrame.Angles(0, 0, math.rad(rollDeg))
+		local tag = if idx == 1 then "A" else "B"
+
+		-- Bright white-hot leading cutting edge (center of crescent, swept forward at -Z).
+		makePart({
+			name = `SlashEdgeCenter{tag}`,
+			size = Vector3.new(2.1, 0.14, 0.34),
+			cframe = roll * CFrame.new(0, 0, -0.78),
+			color = hotWhite,
+			material = Enum.Material.Neon,
+		}).Parent =
+			model
+
+		-- Crimson main blade arc directly behind the leading edge.
+		makePart({
+			name = `SlashArcCenter{tag}`,
+			size = Vector3.new(2.4, 0.22, 0.72),
+			cframe = roll * CFrame.new(0, 0, -0.44),
+			color = slashCrimson,
+			material = Enum.Material.Neon,
+			transparency = 0.08,
+		}).Parent =
+			model
+
+		-- Deep translucent wake behind the crescent blade.
+		makePart({
+			name = `SlashWakeCenter{tag}`,
+			size = Vector3.new(1.9, 0.18, 0.85),
+			cframe = roll * CFrame.new(0, 0, 0.12),
+			color = slashDeep,
+			material = Enum.Material.Neon,
+			transparency = 0.45,
+		}).Parent =
+			model
+
+		-- Swept-back left & right crescent horns + razor tips forming the sharp X arms.
+		for _, side in ipairs({ -1, 1 }) do
+			local sideTag = if side < 0 then "L" else "R"
+			local sweepYaw = CFrame.Angles(0, math.rad(side * -28), 0)
+			local armCF = roll * CFrame.new(side * 1.45, 0, -0.34) * sweepYaw
+			makePart({
+				name = `SlashHornEdge{tag}{sideTag}`,
+				size = Vector3.new(1.45, 0.12, 0.24),
+				cframe = armCF * CFrame.new(0, 0, -0.14),
+				color = hotWhite,
+				material = Enum.Material.Neon,
+			}).Parent =
+				model
+			makePart({
+				name = `SlashHornBody{tag}{sideTag}`,
+				size = Vector3.new(1.6, 0.18, 0.48),
+				cframe = armCF * CFrame.new(0, 0, 0.06),
+				color = slashCrimson,
+				material = Enum.Material.Neon,
+				transparency = 0.14,
+			}).Parent =
+				model
+			local tipRoll = CFrame.Angles(0, 0, math.rad(if side > 0 then -90 else 90))
+			makeWedge({
+				name = `SlashTip{tag}{sideTag}`,
+				size = Vector3.new(0.14, 0.95, 0.42),
+				cframe = roll * CFrame.new(side * 2.25, 0, 0.12) * CFrame.Angles(0, math.rad(side * -38), 0) * tipRoll,
+				color = hotWhite,
+				material = Enum.Material.Neon,
+			}).Parent =
+				model
+		end
+	end
+
+	-- White-hot core spark at the X intersection.
+	makePart({
+		name = "CrossCore",
+		size = Vector3.new(0.52, 0.52, 0.52),
+		cframe = CFrame.new(0, 0, -0.68) * CFrame.Angles(math.rad(45), math.rad(45), 0),
+		color = hotWhite,
+		material = Enum.Material.Neon,
+	}).Parent =
+		model
+
+	return model
+end
+
 writeModel("ProjectileCrossbowBolt.rbxmx", buildCrossbowBolt())
 writeModel("ProjectileArcaneShard.rbxmx", buildArcaneShard())
 writeModel("ProjectileBlunderbussDart.rbxmx", buildBlunderbussDart())
 writeModel("ProjectileOrganSlug.rbxmx", buildOrganSlug())
-print("All 4 Gothic ranged projectile .rbxmx models generated.")
+writeModel("ProjectileCrossSlash.rbxmx", buildCrossSlash())
+print("All 5 Gothic projectile .rbxmx models generated.")

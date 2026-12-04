@@ -1057,3 +1057,21 @@ monetization pass.
 | **1. Polished Vertical Slice** | 25 (`VS-01`–`VS-25`) | 1 complete floor (5 fixed rooms + zero-pause 1-of-3 upgrades + Boss Oh + `RunResult` + Retry) verified on PC, mobile, and gamepad with uploaded `.ogg` audio, polished class VFX, and ≥30 FPS mobile / ≥60 FPS PC. |
 | **2. Polished Horizontal Slice** | 32 (`HS-01`–`HS-32`) | Full 5 floors × 5 randomized rooms (~15–20 min), all 6 enemy types, all 4 bosses (Oh, My, Gon, 2-phase OhMyGon), and 1–4 player Co-op (isolated Hub, Open/Private Parties, reserved private Run servers, 5 s Ally Revive). |
 | **3. Almost Ready-to-Publish** | 24 (`RP-01`–`RP-24`) | Permanent currency, Skill Tree, unlockable abilities, Run Perks, resilient DataStore persistence, Settings, dynamic PC/Gamepad/Touch prompts, exploit/leak/FPS sign-off, live Staging smoke test, and zero monetization/dev items (with clean Phase 4 hook points) — plus both places published from CI, localized strings, and funnel analytics. |
+
+---
+
+## Backlog Notes (2026-12-03)
+
+### 1. Diferenciar formas visuales en el piso (`GroundAoE` / `Config.VFX_GROUND_AOE`)
+- **Diagnóstico actual:** `src/client/core/GroundAoE.luau` fija las mismas texturas base para todos los presets (`runeCircle` → `vfx-rune-circle.png`, `softGlow` → `vfx-soft-glow.png`, `shockRing` → `vfx-shock-ring.png`, `causticNoise` → `vfx-caustic-noise.png`) y solo permite variar `poolTextureKey` entre 3 opciones (`softGlow`, `splatMask`, `groundCracks`) más el color. Por eso visualmente comparten la misma forma en el piso:
+  - **Santuario** (`supportSanctuary`), **Predicador de Reliquias** (`preacherSanctum`), **Flagelante de Tormenta** (`voltaicStorm`) e **Inquisidor Sombrío** (`inquisitorShadow`) usan todos `softGlow` + `vfx-rune-circle.png`.
+  - **Nigromante del Osario** (`necroSummon` en `EnemyExpandedVfx.luau`) reutiliza directamente `"inquisitorShadow"`.
+  - **Mazo** (`maceSeismic`), **Gárgola** (`gargoyleDive`), **Tanque Heavy** (`tankHeavySlam`) y **Portador de Pólvora** (`exploderBlast`) comparten `groundCracks` y la misma telegrafía `vfx-rune-circle.png` + `vfx-shock-ring.png`.
+- **Plan para corregirlo luego:**
+  - Añadir `runeTextureKey` y/o `telegraphTextureKey` opcionales en `Config.VFX_GROUND_AOE` y `GroundAoE.luau`.
+  - Generar texturas dedicadas en `assets/` (cruz/halo catedralicio para Santuario y Predicador, sello eléctrico radial para Flagelante, sigilo sombrío para Inquisidor, glifo de osario para Nigromante, y telegrafías diferenciadas para impactos sísmicos).
+  - Separar el preset de `necroSummon` en un preset propio (`necroSummon`).
+
+### 2. Auditoría completa de bugs y errores (pendiente de retomar)
+- **Estado:** Los 6 subagentes paralelos lanzados para auditar todo el proyecto fallaron por límite de cuota / reinicio del servidor antes de entregar resultados (`Server Combat/Net`, `Server Enemies/AI`, `Server Run/Party/World`, `Client Core/Combat/Enemies`, `Client UI/Stores/Debug`, `Shared/Contracts/Assets/Tooling`).
+- **Pendiente:** Retomar la auditoría bloque por bloque directamente (sin fan-out paralelo masivo) y aplicar las correcciones priorizadas de P0 a P3; revisar también el aviso de Studio `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` y el estado de `.\make.ps1 analyze` (3 avisos `DeprecatedApi: LoadCharacter`).

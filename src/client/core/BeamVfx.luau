@@ -12,14 +12,28 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Assets = require(Shared.core.Assets)
-local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
-local VfxTextures = require(Shared.core.VfxTextures)
+
+local Vfx = require(script.Parent.Vfx)
 
 local BeamVfx = {}
 
+local PREFAB_NAME = "VfxBeamLance"
 local PARK_POS = Vector3.new(0, -500, 0)
+local PARK_END_OFFSET = Vector3.new(0, 0, -2)
+local DEFAULT_POOL_SIZE = 8
+local OVERFLOW_DEBRIS_SECONDS = 0.7
+local MIN_DURATION = 0.05
+local MIN_BEAM_LENGTH = 0.5
+local PUNCH_END_FRAC = 0.16
+local PUNCH_BOOST = 0.25
+local CORE_COLLAPSE_START = 0.12
+local CORE_COLLAPSE_SPAN = 0.72
+local ENERGY_COLLAPSE_START = 0.20
+local ENERGY_COLLAPSE_SPAN = 0.80
+
+local quadIn = Vfx.ease.quadIn
+local quintOut = Vfx.ease.quintOut
 
 export type Preset = {
 	textureKey: string,
@@ -57,30 +71,9 @@ type LiveBeam = {
 }
 
 local poolFolder: Folder? = nil
-local templateModel: Model? = nil
 local freePool: { BeamRig } = {}
 local liveBeams: { LiveBeam } = {}
 local stepConn: RBXScriptConnection? = nil
-
-local function resolveTex(key: string): string
-	local resolvedUri = ReplicatedStorage:GetAttribute(Attr.vfxImage(key))
-	if type(resolvedUri) == "string" and resolvedUri ~= "" then
-		return resolvedUri
-	end
-	local spec = VfxTextures.spec(key)
-	local id = if spec then Assets.id(spec.file) else 0
-	return VfxTextures.resolveSpec(spec, id).uri
-end
-
-local function quadIn(t: number): number
-	local c = math.clamp(t, 0, 1)
-	return c * c
-end
-
-local function quintOut(t: number): number
-	local inv = 1 - math.clamp(t, 0, 1)
-	return 1 - inv * inv * inv * inv * inv
-end
 
 local function ensurePoolFolder(): Folder
 	if poolFolder and poolFolder.Parent then
@@ -91,19 +84,6 @@ local function ensurePoolFolder(): Folder
 	f.Parent = workspace
 	poolFolder = f
 	return f
-end
-
-local function getTemplate(): Model?
-	if templateModel and templateModel.Parent then
-		return templateModel
-	end
-	local models = ReplicatedStorage:FindFirstChild("Models")
-	local found = models and models:FindFirstChild("VfxBeamLance")
-	if found and found:IsA("Model") then
-		templateModel = found
-		return found
-	end
-	return nil
 end
 
 local function hideRigVisuals(rig: BeamRig)
@@ -118,11 +98,11 @@ end
 local function parkRig(rig: BeamRig)
 	hideRigVisuals(rig)
 	rig.startNode.CFrame = CFrame.new(PARK_POS)
-	rig.endNode.CFrame = CFrame.new(PARK_POS + Vector3.new(0, 0, -2))
+	rig.endNode.CFrame = CFrame.new(PARK_POS + PARK_END_OFFSET)
 end
 
 local function createRig(): BeamRig?
-	local tpl = getTemplate()
+	local tpl = Vfx.getModelTemplate(PREFAB_NAME)
 	if not tpl then
 		return nil
 	end
@@ -166,28 +146,28 @@ local function createRig(): BeamRig?
 end
 
 local function releaseRig(rig: BeamRig)
-	local maxPool = Config.VFX_BEAM_POOL_SIZE or 8
+	local maxPool = Config.VFX_BEAM_POOL_SIZE or DEFAULT_POOL_SIZE
 	if #freePool < maxPool and rig.model.Parent then
 		parkRig(rig)
 		table.insert(freePool, rig)
 	elseif rig.model.Parent then
 		hideRigVisuals(rig)
-		Debris:AddItem(rig.model, 0.7)
+		Debris:AddItem(rig.model, OVERFLOW_DEBRIS_SECONDS)
 	end
 end
 
 local function stepOne(item: LiveBeam, clock: number): boolean
 	local p = item.preset
-	local u = (clock - item.startedAt) / math.max(p.duration, 0.05)
+	local u = (clock - item.startedAt) / math.max(p.duration, MIN_DURATION)
 	if u >= 1 or not item.rig.model.Parent then
 		releaseRig(item.rig)
 		return false
 	end
 
 	-- 3-beat beam curve: explosive 1-frame snap -> rapid core collapse -> wider aura fade-out.
-	local punch = 1 + 0.25 * (1 - quintOut(math.min(u / 0.16, 1)))
-	local coreCollapse = 1 - quadIn(math.clamp((u - 0.12) / 0.72, 0, 1))
-	local energyCollapse = 1 - quadIn(math.clamp((u - 0.20) / 0.80, 0, 1))
+	local punch = 1 + PUNCH_BOOST * (1 - quintOut(math.min(u / PUNCH_END_FRAC, 1)))
+	local coreCollapse = 1 - quadIn(math.clamp((u - CORE_COLLAPSE_START) / CORE_COLLAPSE_SPAN, 0, 1))
+	local energyCollapse = 1 - quadIn(math.clamp((u - ENERGY_COLLAPSE_START) / ENERGY_COLLAPSE_SPAN, 0, 1))
 	local auraFade = quadIn(u)
 
 	local cw = p.coreWidth * punch * math.max(coreCollapse, 0.04)
@@ -235,7 +215,7 @@ function BeamVfx.play(presetName: string, origin: Vector3, endPos: Vector3)
 		return
 	end
 	local delta = endPos - origin
-	if delta.Magnitude < 0.5 then
+	if delta.Magnitude < MIN_BEAM_LENGTH then
 		return
 	end
 
@@ -247,7 +227,7 @@ function BeamVfx.play(presetName: string, origin: Vector3, endPos: Vector3)
 		return
 	end
 
-	local texUri = resolveTex(preset.textureKey)
+	local texUri = Vfx.resolveTextureUri(preset.textureKey)
 	local dir = delta.Unit
 	rig.startNode.CFrame = CFrame.lookAt(origin, origin + dir)
 	rig.endNode.CFrame = CFrame.lookAt(endPos, endPos + dir)

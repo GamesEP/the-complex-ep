@@ -22,7 +22,14 @@ local ComboVfx = {}
 
 local SLASH_LIFT = 0.15
 local FINISHER_BURST_LEAD = 2.6
+local FINISHER_BURST_CORE = Color3.fromRGB(255, 244, 198)
 local FINISHER_BURST_COLOR = Color3.fromRGB(248, 126, 42)
+local FINISHER_BURST_COUNT = 14
+local FINISHER_BURST_SPEED = NumberRange.new(18, 34)
+local FINISHER_BURST_LIFETIME = NumberRange.new(0.16, 0.30)
+local FINISHER_BURST_SIZE = 0.44
+local FINISHER_BURST_SPREAD = 38
+local FINISHER_BURST_DRAG = 4.5
 
 local PARRY_RING_Y = 0.28
 local PARRY_RING_FROM = 1.2
@@ -113,19 +120,23 @@ local function spawnLightSlashArc(root: BasePart, direction: Vector3, step: numb
 	local isFinisher = step >= Config.COMBO_HITS
 	local preset = if isFinisher then "finisher" elseif step == 2 then "light2" else "light1"
 	local origin = root.Position + Vector3.new(0, SLASH_LIFT, 0)
-	SlashVfx.play(preset, origin, dir)
+	SlashVfx.play({
+		preset = preset,
+		origin = origin,
+		direction = dir,
+	})
 
 	if isFinisher then
 		Vfx.burst({
 			position = origin + dir * FINISHER_BURST_LEAD,
-			color = Color3.fromRGB(255, 244, 198),
+			color = FINISHER_BURST_CORE,
 			fadeTo = FINISHER_BURST_COLOR,
-			count = 14,
-			speed = NumberRange.new(18, 34),
-			lifetime = NumberRange.new(0.16, 0.30),
-			size = 0.44,
-			spread = 38,
-			drag = 4.5,
+			count = FINISHER_BURST_COUNT,
+			speed = FINISHER_BURST_SPEED,
+			lifetime = FINISHER_BURST_LIFETIME,
+			size = FINISHER_BURST_SIZE,
+			spread = FINISHER_BURST_SPREAD,
+			drag = FINISHER_BURST_DRAG,
 			direction = dir,
 		})
 	end

@@ -35,16 +35,12 @@ local DISC_OUTER_Y = 0.16
 local DISC_INNER_Y = 0.22
 
 type ConcentricDiscSpec = {
-	outerField: string,
-	outerName: string,
-	outerColor: Color3,
+	outerSpec: Types.RigPartSpec,
 	outerThickness: number,
 	outerBaseAlpha: number,
 	outerPulseAmp: number,
 	outerPulseFreq: number,
-	innerField: string,
-	innerName: string,
-	innerColor: Color3,
+	innerSpec: Types.RigPartSpec,
 	innerThickness: number,
 	innerMinDiam: number,
 	innerBaseAlpha: number,
@@ -52,16 +48,24 @@ type ConcentricDiscSpec = {
 }
 
 local BOSS_LEAP_DISC_SPEC: ConcentricDiscSpec = {
-	outerField = "bossLeapOuter",
-	outerName = "BossLeapOuter",
-	outerColor = Color3.fromRGB(255, 55, 65),
+	outerSpec = {
+		field = "bossLeapOuter",
+		name = "BossLeapOuter",
+		color = Color3.fromRGB(255, 55, 65),
+		material = Enum.Material.ForceField,
+		transparency = 0.56,
+	},
 	outerThickness = 0.26,
 	outerBaseAlpha = 0.56,
 	outerPulseAmp = 0.18,
 	outerPulseFreq = 20,
-	innerField = "bossLeapInner",
-	innerName = "BossLeapInner",
-	innerColor = Color3.fromRGB(255, 165, 65),
+	innerSpec = {
+		field = "bossLeapInner",
+		name = "BossLeapInner",
+		color = Color3.fromRGB(255, 165, 65),
+		material = Enum.Material.ForceField,
+		transparency = 0.52,
+	},
 	innerThickness = 0.32,
 	innerMinDiam = 2.5,
 	innerBaseAlpha = 0.52,
@@ -169,6 +173,57 @@ local VOLTAIC_BODY_LIFT = 0.65
 local VOLTAIC_CHAIN_RADIUS = 0.94 -- of the contact radius
 local VOLTAIC_ACTIVE_THICKNESS = 0.28
 local VOLTAIC_IDLE_THICKNESS = 0.16
+local VOLTAIC_COIL_PRIMARY = Color3.fromRGB(72, 242, 255)
+local VOLTAIC_COIL_SECONDARY = Color3.fromRGB(225, 252, 255)
+local VOLTAIC_LIGHT_ACTIVE = Color3.fromRGB(88, 245, 255)
+local VOLTAIC_SCORCH_END = Color3.fromRGB(68, 230, 255)
+local VOLTAIC_PULL_CORE = Color3.fromRGB(245, 252, 255)
+
+-- Pre-allocated RigPartSpecs so per-frame `ensureRigPart` calls allocate zero tables.
+local BEAM_GUIDE_SPEC: Types.RigPartSpec = {
+	field = "beamGuide",
+	name = "EnemyBeamGuide",
+	color = BEAM_GUIDE_COLOR,
+	material = Enum.Material.Neon,
+	shape = Enum.PartType.Cylinder,
+}
+local BEAM_ORB_SPEC: Types.RigPartSpec = {
+	field = "beamOrb",
+	name = "EnemyBeamChargeOrb",
+	color = BEAM_ORB_COLOR,
+	material = Enum.Material.Neon,
+	shape = Enum.PartType.Ball,
+	transparency = BEAM_ORB_ALPHA,
+}
+local BOSS_NOVA_SPEC: Types.RigPartSpec = {
+	field = "bossNovaRing",
+	name = "BossNovaCharge",
+	color = BOSS_NOVA_COLOR,
+	material = Enum.Material.ForceField,
+	transparency = 0.45,
+}
+local BOSS_SWEEP_BEAM_SPEC: Types.RigPartSpec = {
+	field = "bossSweepBeam",
+	name = "BossMySweepBeam",
+	color = BOSS_MY_COLOR,
+	material = Enum.Material.Neon,
+	shape = Enum.PartType.Cylinder,
+}
+local BOSS_SWEEP_SHEATH_SPEC: Types.RigPartSpec = {
+	field = "bossSweepOuter",
+	name = "BossMySweepSheath",
+	color = BOSS_MY_COLOR,
+	material = Enum.Material.ForceField,
+	shape = Enum.PartType.Cylinder,
+	transparency = 0.2,
+}
+local BOSS_DASH_SPEC: Types.RigPartSpec = {
+	field = "bossDashLine",
+	name = "BossMyDashGuide",
+	color = BOSS_MY_COLOR,
+	material = Enum.Material.Neon,
+	transparency = 0.55,
+}
 
 -- Scratch for one bolt's five vertices, reused every frame instead of allocated per bolt.
 local boltPoints: { Vector3 } = table.create(5)
@@ -194,28 +249,12 @@ local function updateConcentricDiscs(
 	fillFrac: number,
 	clock: number
 )
-	local outer = ensureRigPart(
-		rig,
-		spec.outerField,
-		spec.outerName,
-		spec.outerColor,
-		Enum.Material.ForceField,
-		nil,
-		spec.outerBaseAlpha
-	)
+	local outer = ensureRigPart(rig, spec.outerSpec)
 	outer.Size = Vector3.new(diameter, spec.outerThickness, diameter)
 	outer.CFrame = CFrame.new(centerX, DISC_OUTER_Y, centerZ)
 	outer.Transparency = spec.outerBaseAlpha - spec.outerPulseAmp * math.abs(math.sin(clock * spec.outerPulseFreq))
 
-	local inner = ensureRigPart(
-		rig,
-		spec.innerField,
-		spec.innerName,
-		spec.innerColor,
-		Enum.Material.ForceField,
-		nil,
-		spec.innerBaseAlpha
-	)
+	local inner = ensureRigPart(rig, spec.innerSpec)
 	local fillDiam = math.max(diameter * fillFrac, spec.innerMinDiam)
 	inner.Size = Vector3.new(fillDiam, spec.innerThickness, fillDiam)
 	inner.CFrame = CFrame.new(centerX, DISC_INNER_Y, centerZ)
@@ -242,17 +281,8 @@ function EnemyTelegraphs.updateBeamTelegraph(
 		return
 	end
 
-	local guide =
-		ensureRigPart(rig, "beamGuide", "EnemyBeamGuide", BEAM_GUIDE_COLOR, Enum.Material.Neon, Enum.PartType.Cylinder)
-	local orb = ensureRigPart(
-		rig,
-		"beamOrb",
-		"EnemyBeamChargeOrb",
-		BEAM_ORB_COLOR,
-		Enum.Material.Neon,
-		Enum.PartType.Ball,
-		BEAM_ORB_ALPHA
-	)
+	local guide = ensureRigPart(rig, BEAM_GUIDE_SPEC)
+	local orb = ensureRigPart(rig, BEAM_ORB_SPEC)
 
 	local unit = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
 	local rangeAttr = model:GetAttribute(Attr.Enemy.BeamRange)
@@ -317,7 +347,15 @@ local function ensureSpinParts(rig: Rig): ({ Part }, { Part }, { Part })
 				then SPIN_TRAIL_TIP_COLOR
 				elseif segIdx <= 3 then SPIN_TRAIL_COLOR
 				else SPIN_TRAIL_TAIL_COLOR
-			table.insert(created, makeVfxPart(`DualSpinTrail_{i}`, color, Enum.Material.Neon, nil, 0.1))
+			table.insert(
+				created,
+				makeVfxPart({
+					name = `DualSpinTrail_{i}`,
+					color = color,
+					material = Enum.Material.Neon,
+					transparency = 0.1,
+				})
+			)
 		end
 		rig.spinTrails = created
 		trails = created
@@ -327,7 +365,15 @@ local function ensureSpinParts(rig: Rig): ({ Part }, { Part }, { Part })
 		local created: { Part } = {}
 		for i = 1, SPIN_SPARK_COUNT do
 			local col = if i % 2 == 0 then SPIN_SPARK_COLOR_HOT else SPIN_SPARK_COLOR
-			table.insert(created, makeVfxPart(`DualSpinSpark_{i}`, col, Enum.Material.Neon, nil, 0.15))
+			table.insert(
+				created,
+				makeVfxPart({
+					name = `DualSpinSpark_{i}`,
+					color = col,
+					material = Enum.Material.Neon,
+					transparency = 0.15,
+				})
+			)
 		end
 		rig.spinSparks = created
 		sparks = created
@@ -336,7 +382,15 @@ local function ensureSpinParts(rig: Rig): ({ Part }, { Part }, { Part })
 	if not rimSegs then
 		local created: { Part } = {}
 		for i = 1, SPIN_RIM_SEGS do
-			table.insert(created, makeVfxPart(`DualSpinRim_{i}`, SPIN_RIM_COLOR, Enum.Material.Neon, nil, 0.68))
+			table.insert(
+				created,
+				makeVfxPart({
+					name = `DualSpinRim_{i}`,
+					color = SPIN_RIM_COLOR,
+					material = Enum.Material.Neon,
+					transparency = 0.68,
+				})
+			)
 		end
 		rig.spinRimSegs = created
 		rimSegs = created
@@ -442,7 +496,15 @@ local function updateBossCone(rig: Rig, model: Model, pos: Vector3, phase: any, 
 		for i = 1, BOSS_CONE_RAYS do
 			local isEdge = i == 1 or i == BOSS_CONE_RAYS
 			local color = if isEdge then BOSS_CONE_EDGE_COLOR else BOSS_CONE_COLOR
-			table.insert(created, makeVfxPart(`BossConeGuide_{i}`, color, Enum.Material.Neon, nil, 0.55))
+			table.insert(
+				created,
+				makeVfxPart({
+					name = `BossConeGuide_{i}`,
+					color = color,
+					material = Enum.Material.Neon,
+					transparency = 0.55,
+				})
+			)
 		end
 		rig.bossConeArc = created
 		fan = created
@@ -482,8 +544,7 @@ end
 
 local function updateBossNova(rig: Rig, pos: Vector3, phase: any, phaseProgress: number, clock: number)
 	if phase == "bossNovaWindup" then
-		local ring =
-			ensureRigPart(rig, "bossNovaRing", "BossNovaCharge", BOSS_NOVA_COLOR, Enum.Material.ForceField, nil, 0.45)
+		local ring = ensureRigPart(rig, BOSS_NOVA_SPEC)
 		local diam = BOSS_NOVA_MIN_DIAMETER + BOSS_NOVA_SHRINK * (1 - phaseProgress) + math.sin(clock * 28) * 0.8
 		ring.Size = Vector3.new(diam, BOSS_NOVA_HEIGHT, diam)
 		ring.CFrame = CFrame.new(pos.X, BOSS_NOVA_Y, pos.Z)
@@ -501,14 +562,7 @@ local function updateBossSweep(rig: Rig, model: Model, pos: Vector3, phase: any,
 		and typeof(sweepDir) == "Vector3"
 		and sweepDir.Magnitude > 1e-3
 	then
-		local beam = ensureRigPart(
-			rig,
-			"bossSweepBeam",
-			"BossMySweepBeam",
-			BOSS_MY_COLOR,
-			Enum.Material.Neon,
-			Enum.PartType.Cylinder
-		)
+		local beam = ensureRigPart(rig, BOSS_SWEEP_BEAM_SPEC)
 		local unit = Vector3.new(sweepDir.X, 0, sweepDir.Z).Unit
 		local rangeAttr = model:GetAttribute(Attr.Enemy.SweepRange)
 		local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else BOSS_SWEEP_DEFAULT_RANGE
@@ -523,15 +577,7 @@ local function updateBossSweep(rig: Rig, model: Model, pos: Vector3, phase: any,
 		beam.Transparency = if active then 0.04 else 0.45 - 0.25 * phaseProgress
 
 		if active then
-			local sheath = ensureRigPart(
-				rig,
-				"bossSweepOuter",
-				"BossMySweepSheath",
-				BOSS_MY_COLOR,
-				Enum.Material.ForceField,
-				Enum.PartType.Cylinder,
-				0.2
-			)
+			local sheath = ensureRigPart(rig, BOSS_SWEEP_SHEATH_SPEC)
 			local outerThick = thickness * 2.15
 			sheath.Size = Vector3.new(range, outerThick, outerThick)
 			sheath.CFrame = cylCf
@@ -563,7 +609,7 @@ end
 local function updateBossDash(rig: Rig, model: Model, pos: Vector3, phase: any, phaseProgress: number)
 	local dashDir = model:GetAttribute(Attr.Enemy.MyDashDir)
 	if phase == "myDashWindup" and typeof(dashDir) == "Vector3" and dashDir.Magnitude > 1e-3 then
-		local line = ensureRigPart(rig, "bossDashLine", "BossMyDashGuide", BOSS_MY_COLOR, Enum.Material.Neon, nil, 0.55)
+		local line = ensureRigPart(rig, BOSS_DASH_SPEC)
 		local unit = Vector3.new(dashDir.X, 0, dashDir.Z).Unit
 		local len = BOSS_DASH_LENGTH * (0.4 + 0.6 * phaseProgress)
 		local mid = Vector3.new(pos.X, BOSS_DASH_Y, pos.Z) + unit * (len * 0.5)
@@ -606,7 +652,15 @@ local function ensureVoltaicParts(rig: Rig, contactRadius: number): ({ Part }, {
 	if not bolts then
 		local created: { Part } = {}
 		for i = 1, VOLTAIC_BOLTS * VOLTAIC_SEGS_PER_BOLT do
-			table.insert(created, makeVfxPart(`VoltaicBolt_{i}`, VOLTAIC_BOLT_COLOR, Enum.Material.Neon, nil, 0.08))
+			table.insert(
+				created,
+				makeVfxPart({
+					name = `VoltaicBolt_{i}`,
+					color = VOLTAIC_BOLT_COLOR,
+					material = Enum.Material.Neon,
+					transparency = 0.08,
+				})
+			)
 		end
 		rig.contactBolts = created
 		bolts = created
@@ -615,8 +669,16 @@ local function ensureVoltaicParts(rig: Rig, contactRadius: number): ({ Part }, {
 	if not arcs then
 		local created: { Part } = {}
 		for i = 1, VOLTAIC_COIL_SEGS do
-			local c = if i <= 6 then Color3.fromRGB(72, 242, 255) else Color3.fromRGB(225, 252, 255)
-			table.insert(created, makeVfxPart(`VoltaicCoilArc_{i}`, c, Enum.Material.Neon, nil, 0.24))
+			local c = if i <= 6 then VOLTAIC_COIL_PRIMARY else VOLTAIC_COIL_SECONDARY
+			table.insert(
+				created,
+				makeVfxPart({
+					name = `VoltaicCoilArc_{i}`,
+					color = c,
+					material = Enum.Material.Neon,
+					transparency = 0.24,
+				})
+			)
 		end
 		rig.contactArcs = created
 		arcs = created
@@ -627,7 +689,13 @@ local function ensureVoltaicParts(rig: Rig, contactRadius: number): ({ Part }, {
 		for i = 1, VOLTAIC_BOLTS do
 			table.insert(
 				created,
-				makeVfxPart(`VoltaicSpark_{i}`, VOLTAIC_SPARK_COLOR, Enum.Material.Neon, Enum.PartType.Ball, 0.16)
+				makeVfxPart({
+					name = `VoltaicSpark_{i}`,
+					color = VOLTAIC_SPARK_COLOR,
+					material = Enum.Material.Neon,
+					shape = Enum.PartType.Ball,
+					transparency = 0.16,
+				})
 			)
 		end
 		rig.contactSparks = created
@@ -697,8 +765,8 @@ local function drawVoltaicCoils(
 				Vfx.positionSegment(segPart, p0, p1, if isActive then 0.24 else 0.15)
 				segPart.Color = if not isActive
 					then VOLTAIC_IDLE_COLOR
-					elseif ringIdx == 0 then Color3.fromRGB(72, 242, 255)
-					else Color3.fromRGB(225, 252, 255)
+					elseif ringIdx == 0 then VOLTAIC_COIL_PRIMARY
+					else VOLTAIC_COIL_SECONDARY
 				segPart.Transparency = if isActive
 					then (0.16 + 0.16 * math.sin(clock * 24 + s + ringIdx * 3))
 					else (0.48 - phaseProgress * 0.25)
@@ -812,7 +880,7 @@ function EnemyTelegraphs.updateVoltaicArcs(
 
 	local light = rig.contactLight
 	if light then
-		light.Color = if isActive then Color3.fromRGB(88, 245, 255) else VOLTAIC_IDLE_COLOR
+		light.Color = if isActive then VOLTAIC_LIGHT_ACTIVE else VOLTAIC_IDLE_COLOR
 		light.Brightness = if isActive then (2.6 + math.random() * 1.8) else (1.0 + phaseProgress * 1.6)
 	end
 
@@ -828,8 +896,8 @@ function EnemyTelegraphs.updateVoltaicArcs(
 			)
 			Vfx.burst({
 				position = scorchPt,
-				color = Color3.fromRGB(235, 252, 255),
-				fadeTo = Color3.fromRGB(68, 230, 255),
+				color = VOLTAIC_SPARK_COLOR,
+				fadeTo = VOLTAIC_SCORCH_END,
 				count = 5,
 				speed = NumberRange.new(8, 18),
 				lifetime = NumberRange.new(0.14, 0.26),
@@ -843,7 +911,7 @@ function EnemyTelegraphs.updateVoltaicArcs(
 				from = Vector3.new(pos.X + math.cos(a) * pullR, 0.4 + math.random() * 1.4, pos.Z + math.sin(a) * pullR),
 				to = originBody,
 				color = VOLTAIC_IDLE_COLOR,
-				coreColor = Color3.fromRGB(245, 252, 255),
+				coreColor = VOLTAIC_PULL_CORE,
 				duration = 0.16,
 				segments = 4,
 				jitter = 0.9,

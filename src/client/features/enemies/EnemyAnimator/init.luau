@@ -16,7 +16,9 @@
 	  RigPose          Motor6D joints and skinned Gothic bones, target pose, applying a pose
 	  EnemyTelegraphs  per-frame attack telegraphs (including pooled GroundAoE slam / voltaic)
 	  EnemyOverlays    per-frame alert, relic shield, stun, axe, parry and Paso Fantasma overlays
-	  EnemyVfx         one-shot effects (GroundAoE, BeamVfx, ImpactVfx, Vfx) and ballistics
+	  EnemyVfx         one-shot enemy effects (GroundAoE, BeamVfx, ImpactVfx, Vfx) and ballistics
+	  EnemyBossVfx     one-shot boss effects (Oh, My, Gon, OhMyGon)
+	  EnemyExpandedVfx one-shot effects for expanded specialist enemies and synergies
 	  EnemyDeaths      client-side death-collapse clones
 	  ToxicPools       pooled GroundAoE hazard zones
 	Each child that holds state gets it through `context` at require time below.
@@ -39,6 +41,7 @@ local Types = require(script.Types)
 local RigPose = require(script.RigPose)
 local ToxicPools = require(script.ToxicPools)
 local EnemyVfx = require(script.EnemyVfx)
+local EnemyBossVfx = require(script.EnemyBossVfx)
 local EnemyExpandedVfx = require(script.EnemyExpandedVfx)
 local EnemyDeaths = require(script.EnemyDeaths)
 local EnemyTelegraphs = require(script.EnemyTelegraphs)
@@ -67,6 +70,24 @@ local RECOIL_SNAP_SECONDS = 0.09
 local BODY_WAIT_SECONDS = 5
 local ENEMIES_WAIT_SECONDS = 5
 local GOTHIC_HIT_FLASH_SECONDS = 0.085
+local HIT_FLASH_OUTLINE = Color3.fromRGB(255, 240, 200)
+local EVADE_RING_COLOR = Color3.fromRGB(165, 212, 245)
+local RUSH_SMOKE_COLOR = Color3.fromRGB(255, 195, 110)
+local RUSH_SMOKE_END = Color3.fromRGB(120, 110, 105)
+local RUSH_STEP_SMOKE = Color3.fromRGB(165, 155, 145)
+local RUSH_STEP_SPARK = Color3.fromRGB(255, 180, 65)
+local RUSH_STEP_END = Color3.fromRGB(75, 72, 70)
+local MY_DASH_COLOR_A = Color3.fromRGB(184, 78, 255)
+local MY_DASH_COLOR_B = Color3.fromRGB(224, 218, 255)
+local LEAP_CORE_COLOR = Color3.fromRGB(255, 210, 95)
+local LEAP_END_COLOR = Color3.fromRGB(255, 65, 32)
+local FUSE_CORE_COLOR = Color3.fromRGB(255, 240, 140)
+local FUSE_END_COLOR = Color3.fromRGB(255, 72, 28)
+local SPIN_SPARK_CORE = Color3.fromRGB(255, 232, 165)
+local SPIN_SPARK_END = Color3.fromRGB(255, 58, 108)
+local BOSS_PHASE2_RED = Color3.fromRGB(255, 60, 88)
+local BOSS_PHASE2_VIOLET = Color3.fromRGB(195, 75, 255)
+local BOSS_PHASE2_CORE = Color3.fromRGB(255, 242, 250)
 
 local rigs: { [Model]: Rig } = {}
 local toxicPools: { [BasePart]: Types.ToxicPoolRig } = {}
@@ -127,32 +148,25 @@ local function getCorpseFolder(): Folder
 	return f
 end
 
-local function makeVfxPart(
-	name: string,
-	color: Color3,
-	material: Enum.Material?,
-	shape: Enum.PartType?,
-	transparency: number?,
-	smooth: boolean?
-): Part
-	return Vfx.makeVfxPart(getCorpseFolder(), name, color, material, shape, transparency, smooth)
+local function makeVfxPart(spec: Types.PartSpec): Part
+	return Vfx.part({
+		parent = getCorpseFolder(),
+		name = spec.name,
+		color = spec.color,
+		material = spec.material,
+		shape = spec.shape,
+		transparency = spec.transparency,
+		smooth = spec.smooth,
+	})
 end
 
-local function ensureRigPart(
-	rig: Rig,
-	field: string,
-	name: string,
-	color: Color3,
-	material: Enum.Material?,
-	shape: Enum.PartType?,
-	transparency: number?
-): Part
-	local existing = (rig :: any)[field]
+local function ensureRigPart(rig: Rig, spec: Types.RigPartSpec): Part
+	local existing = (rig :: any)[spec.field]
 	if existing and existing.Parent then
 		return existing
 	end
-	local part = makeVfxPart(name, color, material, shape, transparency);
-	(rig :: any)[field] = part
+	local part = makeVfxPart(spec);
+	(rig :: any)[spec.field] = part
 	return part
 end
 
@@ -187,6 +201,7 @@ local context: Types.Context = {
 }
 ToxicPools.init(context)
 EnemyVfx.init(context)
+EnemyBossVfx.init(context)
 EnemyDeaths.init(context)
 EnemyTelegraphs.init(context)
 EnemyOverlays.init(context)
@@ -384,7 +399,7 @@ local function updateGothicHitFlash(rig: Rig, model: Model, clock: number)
 			created.Name = "HitFlashHighlight"
 			created.DepthMode = Enum.HighlightDepthMode.Occluded
 			created.FillColor = Color3.new(1, 1, 1)
-			created.OutlineColor = Color3.fromRGB(255, 240, 200)
+			created.OutlineColor = HIT_FLASH_OUTLINE
 			created.FillTransparency = 0.25
 			created.OutlineTransparency = 0.1
 			created.Parent = model
@@ -395,6 +410,34 @@ local function updateGothicHitFlash(rig: Rig, model: Model, clock: number)
 			rig.hitFlashHighlight:Destroy()
 		end
 		rig.hitFlashHighlight = nil
+	end
+end
+
+local function onPhaseEntered(phaseStr: string, pos: Vector3, look: Vector3)
+	if phaseStr == "evade" then
+		Vfx.ring({
+			position = Vector3.new(pos.X, 0.3, pos.Z),
+			from = 0.8,
+			to = 4.4,
+			color = EVADE_RING_COLOR,
+			duration = 0.24,
+			width = 0.42,
+		})
+	elseif phaseStr == "rush" then
+		Vfx.burst({
+			position = Vector3.new(pos.X, 0.8, pos.Z),
+			color = RUSH_SMOKE_COLOR,
+			fadeTo = RUSH_SMOKE_END,
+			count = 14,
+			texture = "smoke",
+			speed = NumberRange.new(10, 22),
+			lifetime = NumberRange.new(0.3, 0.55),
+			size = 1.6,
+			spread = 55,
+			drag = 4,
+			emission = 0,
+			direction = -look,
+		})
 	end
 end
 
@@ -409,47 +452,21 @@ local function updatePhaseAccents(
 	clock: number
 )
 	if phaseStr ~= rig.lastPhase then
-		if phaseStr == "evade" then
-			Vfx.ring({
-				position = Vector3.new(pos.X, 0.3, pos.Z),
-				from = 0.8,
-				to = 4.4,
-				color = Color3.fromRGB(165, 212, 245),
-				duration = 0.24,
-				width = 0.42,
-			})
-		elseif phaseStr == "rush" then
-			Vfx.burst({
-				position = Vector3.new(pos.X, 0.8, pos.Z),
-				color = Color3.fromRGB(255, 195, 110),
-				fadeTo = Color3.fromRGB(120, 110, 105),
-				count = 14,
-				texture = "smoke",
-				speed = NumberRange.new(10, 22),
-				lifetime = NumberRange.new(0.3, 0.55),
-				size = 1.6,
-				spread = 55,
-				drag = 4,
-				emission = 0,
-				direction = -look,
-			})
-		end
+		onPhaseEntered(phaseStr, pos, look)
 		rig.lastPhase = phaseStr
 	end
 
 	if phaseStr == "myDash" and clock - rig.lastAfterimageAt >= 0.045 then
 		rig.lastAfterimageAt = clock
 		rig.afterimageIndex = (rig.afterimageIndex % 2) + 1
-		local dashTint = if rig.afterimageIndex == 1
-			then Color3.fromRGB(184, 78, 255)
-			else Color3.fromRGB(224, 218, 255)
+		local dashTint = if rig.afterimageIndex == 1 then MY_DASH_COLOR_A else MY_DASH_COLOR_B
 		EnemyVfx.spawnPhantomStepGhost(model, dashTint)
 	elseif phaseStr == "bossLeap" and clock - rig.lastStepVfxAt >= 0.065 then
 		rig.lastStepVfxAt = clock
 		Vfx.burst({
 			position = pos,
-			color = Color3.fromRGB(255, 210, 95),
-			fadeTo = Color3.fromRGB(255, 65, 32),
+			color = LEAP_CORE_COLOR,
+			fadeTo = LEAP_END_COLOR,
 			count = 6,
 			texture = "glow",
 			speed = NumberRange.new(4, 12),
@@ -462,8 +479,8 @@ local function updatePhaseAccents(
 		rig.lastStepVfxAt = clock
 		Vfx.burst({
 			position = Vector3.new(pos.X, 0.45, pos.Z) - look * 1.4,
-			color = if phaseStr == "rush" then Color3.fromRGB(165, 155, 145) else Color3.fromRGB(255, 180, 65),
-			fadeTo = Color3.fromRGB(75, 72, 70),
+			color = if phaseStr == "rush" then RUSH_STEP_SMOKE else RUSH_STEP_SPARK,
+			fadeTo = RUSH_STEP_END,
 			count = 5,
 			texture = if phaseStr == "rush" then "smoke" else "spark",
 			speed = NumberRange.new(6, 16),
@@ -478,8 +495,8 @@ local function updatePhaseAccents(
 		rig.lastStepVfxAt = clock
 		Vfx.burst({
 			position = pos + Vector3.new(0, 1.0, 0),
-			color = Color3.fromRGB(255, 240, 140),
-			fadeTo = Color3.fromRGB(255, 72, 28),
+			color = FUSE_CORE_COLOR,
+			fadeTo = FUSE_END_COLOR,
 			count = 5,
 			speed = NumberRange.new(8, 20),
 			lifetime = NumberRange.new(0.16, 0.3),
@@ -491,8 +508,8 @@ local function updatePhaseAccents(
 		local a = math.random() * math.pi * 2
 		Vfx.burst({
 			position = Vector3.new(pos.X + math.cos(a) * 6.5, 0.45, pos.Z + math.sin(a) * 6.5),
-			color = Color3.fromRGB(255, 232, 165),
-			fadeTo = Color3.fromRGB(255, 58, 108),
+			color = SPIN_SPARK_CORE,
+			fadeTo = SPIN_SPARK_END,
 			count = 4,
 			speed = NumberRange.new(10, 20),
 			lifetime = NumberRange.new(0.14, 0.26),
@@ -506,8 +523,8 @@ local function updatePhaseAccents(
 		Vfx.lightning({
 			from = pos + Vector3.new(math.cos(a) * 1.5, 2.5, math.sin(a) * 1.5),
 			to = Vector3.new(pos.X + math.cos(a + 0.8) * 7.5, 0.35, pos.Z + math.sin(a + 0.8) * 7.5),
-			color = if math.random() > 0.5 then Color3.fromRGB(255, 60, 88) else Color3.fromRGB(195, 75, 255),
-			coreColor = Color3.fromRGB(255, 242, 250),
+			color = if math.random() > 0.5 then BOSS_PHASE2_RED else BOSS_PHASE2_VIOLET,
+			coreColor = BOSS_PHASE2_CORE,
 			duration = 0.22,
 			segments = 5,
 			jitter = 1.4,
@@ -680,21 +697,29 @@ local function getRigFromArg(target: any): Rig?
 	return nil
 end
 
-local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: any, arg4: any)
-	if eventKind == "strike" then
-		local rig = getRigFromArg(arg1)
-		if rig then
-			rig.strikeStartedAt = os.clock()
-			rig.strikeCount += 1
-			rig.lastStrikeKind = "melee"
-		end
-	elseif eventKind == "fire" then
+local function recordRigStrike(target: any, kind: string)
+	local rig = getRigFromArg(target)
+	if rig then
+		rig.strikeStartedAt = os.clock()
+		rig.strikeCount += 1
+		rig.lastStrikeKind = kind
+	end
+end
+
+type AnimHandler = (arg1: any, arg2: any, arg3: any, arg4: any) -> ()
+
+local ANIM_HANDLERS: { [string]: AnimHandler } = {
+	strike = function(arg1)
+		recordRigStrike(arg1, "melee")
+	end,
+	fire = function(arg1)
 		local rig = getRigFromArg(arg1)
 		if rig then
 			rig.fireStartedAt = os.clock()
 			EnemyVfx.spawnMuzzleFlash(rig)
 		end
-	elseif eventKind == "beamFire" then
+	end,
+	beamFire = function(arg1, arg2, arg3, arg4)
 		local rig = getRigFromArg(arg1)
 		if rig then
 			rig.fireStartedAt = os.clock()
@@ -702,77 +727,80 @@ local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: a
 		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" and type(arg4) == "number" then
 			EnemyVfx.spawnBeamBlast(arg2, arg3, arg4)
 		end
-	elseif eventKind == "bossConeSmash" then
-		local rig = getRigFromArg(arg1)
-		if rig then
-			rig.strikeStartedAt = os.clock()
-			rig.strikeCount += 1
-			rig.lastStrikeKind = "bossCone"
-		end
+	end,
+	bossConeSmash = function(arg1, arg2, arg3, arg4)
+		recordRigStrike(arg1, "bossCone")
 		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" and type(arg4) == "number" then
-			EnemyVfx.spawnConeSmash(arg2, arg3, arg4)
+			EnemyBossVfx.spawnConeSmash(arg2, arg3, arg4)
 		end
-	elseif eventKind == "bossNova" then
+	end,
+	bossNova = function(arg1)
 		if typeof(arg1) == "Vector3" then
-			EnemyVfx.spawnBossNovaBurst(arg1)
+			EnemyBossVfx.spawnBossNovaBurst(arg1)
 		end
-	elseif eventKind == "bossPhaseShift" then
+	end,
+	bossPhaseShift = function(arg1, _arg2, arg3)
 		if typeof(arg1) == "Vector3" then
-			EnemyVfx.spawnBossPhaseShift(arg1, if typeof(arg3) == "Color3" then arg3 else nil)
+			EnemyBossVfx.spawnBossPhaseShift(arg1, if typeof(arg3) == "Color3" then arg3 else nil)
 		end
-	elseif eventKind == "myBlades" then
+	end,
+	myBlades = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
-			EnemyVfx.spawnMyBladesFlare(arg1, arg2)
+			EnemyBossVfx.spawnMyBladesFlare(arg1, arg2)
 		end
-	elseif eventKind == "gonGravityBurst" then
+	end,
+	gonGravityBurst = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
-			EnemyVfx.spawnGonGravityBurst(arg1, arg2)
+			EnemyBossVfx.spawnGonGravityBurst(arg1, arg2)
 		end
-	elseif eventKind == "contactSurge" then
+	end,
+	bossShockRing = function(arg1, arg2, arg3, arg4)
+		if typeof(arg1) == "Vector3" and type(arg2) == "number" and type(arg3) == "number" then
+			EnemyBossVfx.spawnBossShockRing(arg1, arg2, arg3, if typeof(arg4) == "Color3" then arg4 else nil)
+		end
+	end,
+	contactSurge = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
 			EnemyVfx.spawnContactSurgeBurst(arg1, arg2)
 		end
-	elseif eventKind == "contactZap" then
+	end,
+	contactZap = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
 			EnemyVfx.spawnContactZap(arg1, arg2)
 		end
-	elseif eventKind == "areaLaunch" then
+	end,
+	areaLaunch = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
 			EnemyVfx.spawnAreaLaunch(arg1, arg2)
 		end
-	elseif eventKind == "phantomHop" then
+	end,
+	phantomHop = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
 			EnemyVfx.spawnPhantomHop(arg1, arg2)
 		end
-	elseif eventKind == "slamImpact" then
-		local rig = getRigFromArg(arg1)
-		if rig then
-			rig.strikeStartedAt = os.clock()
-			rig.strikeCount += 1
-			rig.lastStrikeKind = "slam"
-		end
+	end,
+	slamImpact = function(arg1, arg2, arg3)
+		recordRigStrike(arg1, "slam")
 		if typeof(arg2) == "Vector3" and type(arg3) == "number" then
 			EnemyVfx.spawnSlamShockwave(arg2, arg3)
 		end
-	elseif eventKind == "explosion" then
+	end,
+	explosion = function(arg1, arg2, arg3)
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
-			local color = if typeof(arg3) == "Color3" then arg3 else nil
-			EnemyVfx.spawnExplosion(arg1, arg2, color)
+			EnemyVfx.spawnExplosion(arg1, arg2, if typeof(arg3) == "Color3" then arg3 else nil)
 		end
-	elseif eventKind == "toxicSplash" then
+	end,
+	toxicSplash = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
 			EnemyVfx.spawnToxicSplash(arg1, arg2)
 		end
-	elseif eventKind == "phantomSlash" then
+	end,
+	phantomSlash = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and typeof(arg2) == "Vector3" then
 			EnemyVfx.spawnPhantomSlash(arg1, arg2)
 		end
-	elseif eventKind == "bossShockRing" then
-		if typeof(arg1) == "Vector3" and type(arg2) == "number" and type(arg3) == "number" then
-			local color = if typeof(arg4) == "Color3" then arg4 else nil
-			EnemyVfx.spawnBossShockRing(arg1, arg2, arg3, color)
-		end
-	elseif eventKind == "preacherBuff" then
+	end,
+	preacherBuff = function(arg1, arg2)
 		local rig = getRigFromArg(arg1)
 		if rig and rig.body.Parent then
 			EnemyVfx.spawnPreacherBuff(
@@ -780,22 +808,33 @@ local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: a
 				if type(arg2) == "table" then arg2 else {}
 			)
 		end
-	elseif eventKind == "gargoyleDive" then
+	end,
+	gargoyleDive = function(arg1, arg2)
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
 			EnemyVfx.spawnGargoyleDive(arg1, arg2)
 		end
-	elseif eventKind == "jailerChain" then
+	end,
+	jailerChain = function(_arg1, arg2, arg3)
 		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" then
 			EnemyVfx.spawnJailerChain(arg2, arg3)
 		end
-	elseif eventKind == "shadowVanish" then
+	end,
+	shadowVanish = function(arg1)
 		if typeof(arg1) == "Vector3" then
 			EnemyVfx.spawnShadowVanish(arg1)
 		end
-	elseif eventKind == "death" then
+	end,
+	death = function(arg1, _arg2, arg3)
 		if type(arg1) == "string" and typeof(arg3) == "CFrame" then
 			EnemyDeaths.spawn(arg1, arg3)
 		end
+	end,
+}
+
+local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: any, arg4: any)
+	local handler = ANIM_HANDLERS[eventKind]
+	if handler then
+		handler(arg1, arg2, arg3, arg4)
 	else
 		EnemyExpandedVfx.handle(eventKind, arg1, arg2, arg3, arg4)
 	end

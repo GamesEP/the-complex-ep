@@ -21,13 +21,25 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
+local Client = script:FindFirstAncestor("Client")
+local Vfx = require(Client.core.Vfx)
+
 local DoorGuide = {}
 
 local COLOR_PRIMARY = Color3.fromRGB(96, 242, 160)
 local COLOR_GOLD = Color3.fromRGB(244, 214, 124)
 local COLOR_DARK = Color3.fromRGB(16, 22, 20)
+local COLOR_SPARK_TIP = Color3.fromRGB(180, 255, 220)
 
 local RUNWAY_Z = { -42, -54, -66, -78 }
+local SHAFT_SIZE = Vector3.new(0.46, 0.22, 2.3)
+local WING_SIZE = Vector3.new(0.46, 0.24, 1.85)
+local TAIL_SIZE = Vector3.new(0.32, 0.18, 1.25)
+local CHEVRON_SIZE = Vector3.new(0.68, 0.14, 3.8)
+local BEACON_ANCHOR_SIZE = Vector3.new(0.5, 0.5, 0.5)
+local SPARKS_ANCHOR_SIZE = Vector3.new(16.0, 0.5, 3.0)
+local WING_ANGLE_RAD = math.rad(42)
+local HEAD_ANGLE_RAD = math.rad(40)
 
 type GuideRig = {
 	folder: Folder,
@@ -51,21 +63,16 @@ local activeRig: GuideRig? = nil
 local renderConn: RBXScriptConnection? = nil
 local elapsedClock = 0
 
-local function makeNeonBar(name: string, size: Vector3, color: Color3, transparency: number, parent: Instance): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Shape = Enum.PartType.Block
-	p.Size = size
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = Enum.Material.Neon
-	p.Color = color
-	p.Transparency = transparency
-	p.Parent = parent
-	return p
+local function makeNeonBar(parent: Instance, name: string, size: Vector3, color: Color3, transparency: number): Part
+	return Vfx.part({
+		parent = parent,
+		name = name,
+		color = color,
+		material = Enum.Material.Neon,
+		shape = Enum.PartType.Block,
+		transparency = transparency,
+		size = size,
+	})
 end
 
 local function getActiveArenaPivot(): CFrame
@@ -124,42 +131,15 @@ local function destroyRig()
 	end
 end
 
-local function createRig(): GuideRig
-	local container = Instance.new("Folder")
-	container.Name = "DoorGuideVisuals"
-	container.Parent = workspace
-
-	-- Player-orbiting 3D glowing arrow parts.
-	local shaft = makeNeonBar("ArrowShaft", Vector3.new(0.46, 0.22, 2.3), COLOR_GOLD, 0.14, container)
-	local wingL = makeNeonBar("ArrowWingL", Vector3.new(0.46, 0.24, 1.85), COLOR_PRIMARY, 0.08, container)
-	local wingR = makeNeonBar("ArrowWingR", Vector3.new(0.46, 0.24, 1.85), COLOR_PRIMARY, 0.08, container)
-	local tailL = makeNeonBar("ArrowTailL", Vector3.new(0.32, 0.18, 1.25), COLOR_GOLD, 0.35, container)
-	local tailR = makeNeonBar("ArrowTailR", Vector3.new(0.32, 0.18, 1.25), COLOR_GOLD, 0.35, container)
-
-	local arrowLight = Instance.new("PointLight")
-	arrowLight.Color = COLOR_PRIMARY
-	arrowLight.Range = 14
-	arrowLight.Brightness = 1.6
-	arrowLight.Parent = shaft
-
-	-- Sequential floor chevrons leading straight into the open North Cathedral Gate.
-	local runway: { { left: Part, right: Part, z: number } } = {}
-	for idx, zPos in ipairs(RUNWAY_Z) do
-		local cLeft = makeNeonBar(`RunwayChevronL_{idx}`, Vector3.new(0.68, 0.14, 3.8), COLOR_PRIMARY, 0.4, container)
-		local cRight = makeNeonBar(`RunwayChevronR_{idx}`, Vector3.new(0.68, 0.14, 3.8), COLOR_PRIMARY, 0.4, container)
-		table.insert(runway, { left = cLeft, right = cRight, z = zPos })
-	end
-
-	-- Overhead Gothic waypoint sign floating above the open gate archway.
-	local beaconAnchor = Instance.new("Part")
-	beaconAnchor.Name = "DoorBeaconAnchor"
-	beaconAnchor.Size = Vector3.new(0.5, 0.5, 0.5)
-	beaconAnchor.Anchored = true
-	beaconAnchor.CanCollide = false
-	beaconAnchor.CanQuery = false
-	beaconAnchor.CanTouch = false
-	beaconAnchor.Transparency = 1
-	beaconAnchor.Parent = container
+local function createBeaconBillboard(container: Folder): (Part, TextLabel)
+	local beaconAnchor = Vfx.part({
+		parent = container,
+		name = "DoorBeaconAnchor",
+		color = COLOR_DARK,
+		shape = Enum.PartType.Block,
+		transparency = 1,
+		size = BEACON_ANCHOR_SIZE,
+	})
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "NextRoomBeacon"
@@ -206,22 +186,24 @@ local function createRig(): GuideRig
 	subLabel.Text = "Cruza el portón abierto"
 	subLabel.Parent = frame
 
-	-- Rising emerald-gold sanctum sparks at the open threshold.
-	local sparksAnchor = Instance.new("Part")
-	sparksAnchor.Name = "DoorThresholdSparks"
-	sparksAnchor.Size = Vector3.new(16.0, 0.5, 3.0)
-	sparksAnchor.Anchored = true
-	sparksAnchor.CanCollide = false
-	sparksAnchor.CanQuery = false
-	sparksAnchor.CanTouch = false
-	sparksAnchor.Transparency = 1
-	sparksAnchor.Parent = container
+	return beaconAnchor, titleLabel
+end
+
+local function createThresholdSparks(container: Folder): Part
+	local sparksAnchor = Vfx.part({
+		parent = container,
+		name = "DoorThresholdSparks",
+		color = COLOR_PRIMARY,
+		shape = Enum.PartType.Block,
+		transparency = 1,
+		size = SPARKS_ANCHOR_SIZE,
+	})
 
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, COLOR_GOLD),
 		ColorSequenceKeypoint.new(0.5, COLOR_PRIMARY),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(180, 255, 220)),
+		ColorSequenceKeypoint.new(1, COLOR_SPARK_TIP),
 	})
 	emitter.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.35),
@@ -239,6 +221,37 @@ local function createRig(): GuideRig
 	emitter.EmissionDirection = Enum.NormalId.Top
 	emitter.LightEmission = 0.85
 	emitter.Parent = sparksAnchor
+	return sparksAnchor
+end
+
+local function createRig(): GuideRig
+	local container = Instance.new("Folder")
+	container.Name = "DoorGuideVisuals"
+	container.Parent = workspace
+
+	-- Player-orbiting 3D glowing arrow parts.
+	local shaft = makeNeonBar(container, "ArrowShaft", SHAFT_SIZE, COLOR_GOLD, 0.14)
+	local wingL = makeNeonBar(container, "ArrowWingL", WING_SIZE, COLOR_PRIMARY, 0.08)
+	local wingR = makeNeonBar(container, "ArrowWingR", WING_SIZE, COLOR_PRIMARY, 0.08)
+	local tailL = makeNeonBar(container, "ArrowTailL", TAIL_SIZE, COLOR_GOLD, 0.35)
+	local tailR = makeNeonBar(container, "ArrowTailR", TAIL_SIZE, COLOR_GOLD, 0.35)
+
+	local arrowLight = Instance.new("PointLight")
+	arrowLight.Color = COLOR_PRIMARY
+	arrowLight.Range = 14
+	arrowLight.Brightness = 1.6
+	arrowLight.Parent = shaft
+
+	-- Sequential floor chevrons leading straight into the open North Cathedral Gate.
+	local runway: { { left: Part, right: Part, z: number } } = {}
+	for idx, zPos in ipairs(RUNWAY_Z) do
+		local cLeft = makeNeonBar(container, `RunwayChevronL_{idx}`, CHEVRON_SIZE, COLOR_PRIMARY, 0.4)
+		local cRight = makeNeonBar(container, `RunwayChevronR_{idx}`, CHEVRON_SIZE, COLOR_PRIMARY, 0.4)
+		table.insert(runway, { left = cLeft, right = cRight, z = zPos })
+	end
+
+	local beaconAnchor, titleLabel = createBeaconBillboard(container)
+	local sparksAnchor = createThresholdSparks(container)
 
 	return {
 		folder = container,
@@ -283,9 +296,8 @@ local function stepRig(dt: number)
 		-- Smooth bell peak as each chevron lights up in sequence toward the door.
 		local glow = math.max(0, math.sin(wave * math.pi))
 		local baseCF = pivot * CFrame.new(0, 0.22, chev.z - glow * 0.9)
-		local wingAngle = math.rad(42)
-		chev.left.CFrame = baseCF * CFrame.new(-1.22, 0, 1.32) * CFrame.Angles(0, -wingAngle, 0)
-		chev.right.CFrame = baseCF * CFrame.new(1.22, 0, 1.32) * CFrame.Angles(0, wingAngle, 0)
+		chev.left.CFrame = baseCF * CFrame.new(-1.22, 0, 1.32) * CFrame.Angles(0, -WING_ANGLE_RAD, 0)
+		chev.right.CFrame = baseCF * CFrame.new(1.22, 0, 1.32) * CFrame.Angles(0, WING_ANGLE_RAD, 0)
 		local tr = 0.72 - 0.62 * glow
 		local color = COLOR_GOLD:Lerp(COLOR_PRIMARY, glow)
 		chev.left.Transparency = tr
@@ -318,17 +330,16 @@ local function stepRig(dt: number)
 				local arrowCF = CFrame.lookAt(center, center + dir)
 
 				-- Main arrowhead + glowing shaft (left wing turns -Y so its front tip meets the apex).
-				local headAngle = math.rad(40)
 				rig.shaft.CFrame = arrowCF * CFrame.new(0, 0, 0.95)
-				rig.wingL.CFrame = arrowCF * CFrame.new(-0.58, 0, -0.35) * CFrame.Angles(0, -headAngle, 0)
-				rig.wingR.CFrame = arrowCF * CFrame.new(0.58, 0, -0.35) * CFrame.Angles(0, headAngle, 0)
+				rig.wingL.CFrame = arrowCF * CFrame.new(-0.58, 0, -0.35) * CFrame.Angles(0, -HEAD_ANGLE_RAD, 0)
+				rig.wingR.CFrame = arrowCF * CFrame.new(0.58, 0, -0.35) * CFrame.Angles(0, HEAD_ANGLE_RAD, 0)
 
 				-- Secondary trailing chevron flowing forward toward the arrowhead.
 				local tailPhase = (elapsedClock * 2.1) % 1
 				local tailOffset = 2.65 - tailPhase * 1.15
 				local tailFade = math.sin(tailPhase * math.pi)
-				rig.tailL.CFrame = arrowCF * CFrame.new(-0.40, 0, tailOffset) * CFrame.Angles(0, -headAngle, 0)
-				rig.tailR.CFrame = arrowCF * CFrame.new(0.40, 0, tailOffset) * CFrame.Angles(0, headAngle, 0)
+				rig.tailL.CFrame = arrowCF * CFrame.new(-0.40, 0, tailOffset) * CFrame.Angles(0, -HEAD_ANGLE_RAD, 0)
+				rig.tailR.CFrame = arrowCF * CFrame.new(0.40, 0, tailOffset) * CFrame.Angles(0, HEAD_ANGLE_RAD, 0)
 
 				local headTr = 1 - (0.86 + 0.12 * pulse) * vis
 				local shaftTr = 1 - (0.78 + 0.16 * pulse) * vis

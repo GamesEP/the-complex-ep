@@ -6,11 +6,9 @@
 	  1. `GlowDisc`       — soft radial under-glow (`vfx-soft-glow.png`)
 	  2. `SplatPool`      — organic painted puddle silhouette (`vfx-splat-mask.png`)
 	  3. `ScrollCaustics` — twin counter-scrolling `Texture` layers clipped to a flat cylinder cap
-	                        (`vfx-caustic-noise.png`, animated via `OffsetStudsU/V`)
 	  4. `RuneRing`       — slowly rotating Gothic alchemy seal (`vfx-rune-circle.png`)
 	  5. `TelegraphFill`  — crisp outer rim + eased expanding fill disc (`vfx-shock-ring.png`)
 	  6. `EdgeShock`      — high-bloom impact shockwave ring + pooled `:Emit(n)` bursts
-	                        (`vfx-smoke-flipbook.png` 4x4 flipbook & `VelocityPerpendicular` rings)
 
 	All colours, timings, scroll rates, burst counts, and bloom brightness live in
 	`shared/core/Config/Vfx.luau`. Zero Parts or ParticleEmitters are created per hit.
@@ -21,29 +19,32 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Assets = require(Shared.core.Assets)
-local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local VfxTextures = require(Shared.core.VfxTextures)
 
-local function resolveTex(key: string): VfxTextures.ResolvedTexture
-	local spec = VfxTextures.spec(key)
-	local resolvedUri = ReplicatedStorage:GetAttribute(Attr.vfxImage(key))
-	if type(resolvedUri) == "string" and resolvedUri ~= "" then
-		return {
-			uri = resolvedUri,
-			isUploaded = true,
-			useFlipbook = (spec ~= nil and (spec.flipbookGrid or 0) > 1),
-		}
-	end
-	local id = if spec then Assets.id(spec.file) else 0
-	return VfxTextures.resolveSpec(spec, id)
-end
+local Vfx = require(script.Parent.Vfx)
 
 local GroundAoE = {}
 
+local PREFAB_NAME = "VfxGroundAoE"
 local CYL_FLAT_ROT = CFrame.Angles(0, 0, math.rad(90))
 local PARK_POS = Vector3.new(0, -500, 0)
+local DEFAULT_POOL_SIZE = 16
+local OVERFLOW_DEBRIS_SECONDS = 1.6
+local FALLBACK_SPLATTER_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local LAYER_THICKNESS = 0.04
+local SCROLL_THICKNESS = 0.05
+local ROOT_HEIGHT = 0.25
+local MIN_FADE_SECONDS = 0.05
+local SHOCK_MIN_DURATION = 0.05
+local PEAK_DECAY_SECONDS = 0.38
+local URGENCY_START = 0.65
+local DISSIPATE_EMITTER_CUTOFF = 0.08
+
+local quadOut = Vfx.ease.quadOut
+local quadIn = Vfx.ease.quadIn
+local cubicInOut = Vfx.ease.cubicInOut
+local quintOut = Vfx.ease.quintOut
 
 export type Preset = {
 	poolTextureKey: string?,
@@ -88,12 +89,41 @@ export type Preset = {
 	activeBrightness: number,
 }
 
+export type OneShotSpec = {
+	preset: string,
+	center: Vector3,
+	radius: number,
+	activeSeconds: number,
+	fadeSeconds: number,
+}
+
+export type Handle = {
+	step: (self: Handle, dt: number, clock: number, telegraphProgress: number, active: boolean, fade: number) -> (),
+	reposition: (self: Handle, center: Vector3, radius: number?) -> (),
+	detonate: (self: Handle, clock: number) -> (),
+	pulseShock: (self: Handle, clock: number) -> (),
+	release: (self: Handle) -> (),
+}
+
 type SurfaceLayer = {
 	part: BasePart,
 	gui: SurfaceGui,
 	image: ImageLabel,
 	fallback: Frame?,
 	fallbackStroke: UIStroke?,
+}
+
+type RigTextures = {
+	softGlow: VfxTextures.ResolvedTexture,
+	shockRing: VfxTextures.ResolvedTexture,
+	runeCircle: VfxTextures.ResolvedTexture,
+	poolTex: VfxTextures.ResolvedTexture,
+	causticTex: VfxTextures.ResolvedTexture,
+	isCracks: boolean,
+	useCaustics: boolean,
+	useVapor: boolean,
+	useSparks: boolean,
+	useActiveRune: boolean,
 }
 
 type RigInternal = {
@@ -125,6 +155,7 @@ type RigInternal = {
 	teleFallbackFillStroke: UIStroke?,
 
 	preset: Preset,
+	textures: RigTextures,
 	center: Vector3,
 	radius: number,
 	active: boolean,
@@ -139,41 +170,17 @@ type RigInternal = {
 	inUse: boolean,
 }
 
-export type Handle = {
-	step: (self: Handle, dt: number, clock: number, telegraphProgress: number, active: boolean, fade: number) -> (),
-	reposition: (self: Handle, center: Vector3, radius: number?) -> (),
-	detonate: (self: Handle, clock: number) -> (),
-	pulseShock: (self: Handle, clock: number) -> (),
-	release: (self: Handle) -> (),
+type OneShotEntry = {
+	handle: Handle,
+	startedAt: number,
+	activeSeconds: number,
+	fadeSeconds: number,
 }
 
 local poolFolder: Folder? = nil
-local templateModel: Model? = nil
 local freePool: { RigInternal } = {}
-
--- Non-linear ease helpers (rubén's 3-beat rule: never linear tweens).
-local function quadOut(t: number): number
-	local inv = 1 - math.clamp(t, 0, 1)
-	return 1 - inv * inv
-end
-
-local function quadIn(t: number): number
-	local c = math.clamp(t, 0, 1)
-	return c * c
-end
-
-local function cubicInOut(t: number): number
-	local c = math.clamp(t, 0, 1)
-	if c < 0.5 then
-		return 4 * c * c * c
-	end
-	return 1 - ((-2 * c + 2) ^ 3) / 2
-end
-
-local function quintOut(t: number): number
-	local inv = 1 - math.clamp(t, 0, 1)
-	return 1 - inv * inv * inv * inv * inv
-end
+local activeOneShots: { OneShotEntry } = {}
+local oneShotConn: RBXScriptConnection? = nil
 
 local function ensurePoolFolder(): Folder
 	if poolFolder and poolFolder.Parent then
@@ -184,19 +191,6 @@ local function ensurePoolFolder(): Folder
 	f.Parent = workspace
 	poolFolder = f
 	return f
-end
-
-local function getTemplate(): Model?
-	if templateModel and templateModel.Parent then
-		return templateModel
-	end
-	local models = ReplicatedStorage:FindFirstChild("Models")
-	local found = models and models:FindFirstChild("VfxGroundAoE")
-	if found and found:IsA("Model") then
-		templateModel = found
-		return found
-	end
-	return nil
 end
 
 local function bindSurfaceLayer(model: Model, partName: string): SurfaceLayer
@@ -250,37 +244,45 @@ local function applyLayerVisual(
 	end
 end
 
+local function resolveRigTextures(preset: Preset): RigTextures
+	return {
+		softGlow = Vfx.resolveTexture("softGlow"),
+		shockRing = Vfx.resolveTexture("shockRing"),
+		runeCircle = Vfx.resolveTexture("runeCircle"),
+		poolTex = Vfx.resolveTexture(preset.poolTextureKey or "splatMask"),
+		causticTex = Vfx.resolveTexture("causticNoise"),
+		isCracks = preset.poolTextureKey == "groundCracks",
+		useCaustics = preset.useCaustics ~= false,
+		useVapor = preset.useAmbientVapor ~= false,
+		useSparks = preset.useAmbientSparks ~= false,
+		useActiveRune = preset.useActiveRune ~= false,
+	}
+end
+
 local function applyTexturesToRig(rig: RigInternal)
-	local softGlow = resolveTex("softGlow")
-	local shockRing = resolveTex("shockRing")
-	local runeCircle = resolveTex("runeCircle")
-	local caustic = resolveTex("causticNoise")
-	local poolKey = rig.preset.poolTextureKey or "splatMask"
-	local poolTex = resolveTex(poolKey)
-	local smoke = resolveTex("smokeFlipbook")
+	local t = resolveRigTextures(rig.preset)
+	rig.textures = t
+	local smoke = Vfx.resolveTexture("smokeFlipbook")
 
-	rig.glow.image.Image = softGlow.uri
-	rig.splat.image.Image = poolTex.uri
-	rig.rune.image.Image = runeCircle.uri
-	rig.shock.image.Image = shockRing.uri
-	rig.teleOuter.Image = shockRing.uri
-	rig.teleFill.Image = softGlow.uri
-	rig.teleSweep.Image = shockRing.uri
+	rig.glow.image.Image = t.softGlow.uri
+	rig.splat.image.Image = t.poolTex.uri
+	rig.rune.image.Image = t.runeCircle.uri
+	rig.shock.image.Image = t.shockRing.uri
+	rig.teleOuter.Image = t.shockRing.uri
+	rig.teleFill.Image = t.softGlow.uri
+	rig.teleSweep.Image = t.shockRing.uri
 
-	rig.causticA.Texture = caustic.uri
-	rig.causticB.Texture = caustic.uri
+	rig.causticA.Texture = t.causticTex.uri
+	rig.causticB.Texture = t.causticTex.uri
 
+	local flipbookLayout = if smoke.useFlipbook
+		then Enum.ParticleFlipbookLayout.Grid4x4
+		else Enum.ParticleFlipbookLayout.None
 	rig.impactBurst.Texture = smoke.uri
-	rig.impactBurst.FlipbookLayout = if smoke.useFlipbook
-		then Enum.ParticleFlipbookLayout.Grid4x4
-		else Enum.ParticleFlipbookLayout.None
+	rig.impactBurst.FlipbookLayout = flipbookLayout
 	rig.ambientVapor.Texture = smoke.uri
-	rig.ambientVapor.FlipbookLayout = if smoke.useFlipbook
-		then Enum.ParticleFlipbookLayout.Grid4x4
-		else Enum.ParticleFlipbookLayout.None
-	rig.groundSplatter.Texture = if shockRing.uri ~= ""
-		then shockRing.uri
-		else "rbxasset://textures/particles/sparkles_main.dds"
+	rig.ambientVapor.FlipbookLayout = flipbookLayout
+	rig.groundSplatter.Texture = if t.shockRing.uri ~= "" then t.shockRing.uri else FALLBACK_SPLATTER_TEXTURE
 end
 
 local function hideRigVisuals(rig: RigInternal)
@@ -303,17 +305,10 @@ local function hideRigVisuals(rig: RigInternal)
 	rig.teleOuter.ImageTransparency = 1
 	rig.teleFill.ImageTransparency = 1
 	rig.teleSweep.ImageTransparency = 1
-	if rig.glow.fallback then
-		rig.glow.fallback.Visible = false
-	end
-	if rig.splat.fallback then
-		rig.splat.fallback.Visible = false
-	end
-	if rig.rune.fallback then
-		rig.rune.fallback.Visible = false
-	end
-	if rig.shock.fallback then
-		rig.shock.fallback.Visible = false
+	for _, layer in ipairs({ rig.glow, rig.splat, rig.rune, rig.shock }) do
+		if layer.fallback then
+			layer.fallback.Visible = false
+		end
 	end
 	if rig.teleFallbackOuter then
 		rig.teleFallbackOuter.Visible = false
@@ -336,7 +331,7 @@ local function parkRig(rig: RigInternal)
 end
 
 local function createRig(): RigInternal?
-	local tpl = getTemplate()
+	local tpl = Vfx.getModelTemplate(PREFAB_NAME)
 	if not tpl then
 		return nil
 	end
@@ -352,6 +347,7 @@ local function createRig(): RigInternal?
 	local fbFill = teleGui:FindFirstChild("FallbackFill")
 	local fbOuterFrame = if fbOuter and fbOuter:IsA("Frame") then fbOuter else nil
 	local fbFillFrame = if fbFill and fbFill:IsA("Frame") then fbFill else nil
+	local defaultPreset = Config.VFX_GROUND_AOE.artilleroAcid
 
 	local rig: RigInternal = {
 		model = clone,
@@ -381,7 +377,8 @@ local function createRig(): RigInternal?
 		teleFallbackFill = fbFillFrame,
 		teleFallbackFillStroke = if fbFillFrame then fbFillFrame:FindFirstChildOfClass("UIStroke") else nil,
 
-		preset = Config.VFX_GROUND_AOE.artilleroAcid,
+		preset = defaultPreset,
+		textures = resolveRigTextures(defaultPreset),
 		center = Vector3.zero,
 		radius = 10,
 		active = false,
@@ -407,27 +404,27 @@ local function layoutRigGeometry(rig: RigInternal, center: Vector3, radius: numb
 	local diam = rig.radius * 2
 	local floorY = center.Y
 
-	rig.root.Size = Vector3.new(diam * 0.72, 0.25, diam * 0.72)
-	rig.root.CFrame = CFrame.new(center.X, floorY + 0.25, center.Z)
+	rig.root.Size = Vector3.new(diam * 0.72, ROOT_HEIGHT, diam * 0.72)
+	rig.root.CFrame = CFrame.new(center.X, floorY + ROOT_HEIGHT, center.Z)
 
 	-- Stack thin ground layers cleanly without z-fighting from the isometric camera.
-	rig.glow.part.Size = Vector3.new(diam * 1.18, 0.04, diam * 1.18)
+	rig.glow.part.Size = Vector3.new(diam * 1.18, LAYER_THICKNESS, diam * 1.18)
 	rig.glow.part.CFrame = CFrame.new(center.X, floorY + 0.04, center.Z)
 
-	rig.splat.part.Size = Vector3.new(diam * 1.06, 0.04, diam * 1.06)
+	rig.splat.part.Size = Vector3.new(diam * 1.06, LAYER_THICKNESS, diam * 1.06)
 	rig.splat.part.CFrame = CFrame.new(center.X, floorY + 0.08, center.Z)
 
 	-- Cylinder flat on Y (`Size.X` = thickness, `Size.Y/Z` = diameter) clips `Texture` to a circle.
-	rig.scrollPart.Size = Vector3.new(0.05, diam * 0.88, diam * 0.88)
+	rig.scrollPart.Size = Vector3.new(SCROLL_THICKNESS, diam * 0.88, diam * 0.88)
 	rig.scrollPart.CFrame = CFrame.new(center.X, floorY + 0.11, center.Z) * CYL_FLAT_ROT
 
-	rig.rune.part.Size = Vector3.new(diam * 1.02, 0.04, diam * 1.02)
+	rig.rune.part.Size = Vector3.new(diam * 1.02, LAYER_THICKNESS, diam * 1.02)
 	rig.rune.part.CFrame = CFrame.new(center.X, floorY + 0.145, center.Z)
 
-	rig.telePart.Size = Vector3.new(diam, 0.04, diam)
+	rig.telePart.Size = Vector3.new(diam, LAYER_THICKNESS, diam)
 	rig.telePart.CFrame = CFrame.new(center.X, floorY + 0.18, center.Z)
 
-	rig.shock.part.Size = Vector3.new(diam, 0.04, diam)
+	rig.shock.part.Size = Vector3.new(diam, LAYER_THICKNESS, diam)
 	rig.shock.part.CFrame = CFrame.new(center.X, floorY + 0.22, center.Z)
 end
 
@@ -457,7 +454,6 @@ local function configureRig(rig: RigInternal, preset: Preset, center: Vector3, r
 	rig.causticB.Color3 = preset.poolCausticBColor
 	rig.causticB.Transparency = 1
 
-	-- Tint pooled emitters and light for this preset.
 	rig.light.Color = preset.poolGlowColor
 	rig.light.Range = rig.radius * 2.35
 	rig.light.Brightness = 0
@@ -494,6 +490,246 @@ local function configureRig(rig: RigInternal, preset: Preset, center: Vector3, r
 	end
 end
 
+local function detonateRig(rig: RigInternal, clock: number)
+	if rig.active then
+		return
+	end
+	rig.active = true
+	rig.detonatedAt = clock
+	rig.shockStartedAt = clock
+
+	-- Beat 2: Immediate impact punch — emit pooled 4x4 flipbook splash + flat ground rings.
+	if rig.preset.impactBurstCount > 0 then
+		rig.impactBurst:Emit(rig.preset.impactBurstCount)
+	end
+	if rig.preset.impactGroundRingCount > 0 then
+		rig.groundSplatter:Emit(rig.preset.impactGroundRingCount)
+	end
+	rig.ambientVapor.Enabled = rig.textures.useVapor
+	rig.ambientSparks.Enabled = rig.textures.useSparks
+	rig.light.Brightness = rig.preset.impactLightPeak
+
+	rig.teleOuter.ImageTransparency = 1
+	rig.teleFill.ImageTransparency = 1
+	rig.teleSweep.ImageTransparency = 1
+	if rig.teleFallbackOuter then
+		rig.teleFallbackOuter.Visible = false
+	end
+	if rig.teleFallbackFill then
+		rig.teleFallbackFill.Visible = false
+	end
+end
+
+local function stepTelegraph(rig: RigInternal, dt: number, clock: number, telegraphProgress: number)
+	local p = rig.preset
+	local t = rig.textures
+	local u = math.clamp(telegraphProgress, 0, 1)
+	local easedIn = quadOut(math.min(u / 0.25, 1))
+	local fillScale = 0.08 + 0.92 * cubicInOut(u)
+	local urgency = math.clamp((u - URGENCY_START) / (1 - URGENCY_START), 0, 1)
+	local pulse = 0.5 + 0.5 * math.sin(clock * (9 + 14 * urgency))
+	local brightness = p.telegraphBaseBrightness
+		+ (p.telegraphUrgentBrightness - p.telegraphBaseBrightness) * (urgency * (0.65 + 0.35 * pulse))
+
+	rig.runeAngle = (rig.runeAngle + dt * p.telegraphRuneSpinDeg * (1 + 1.15 * urgency)) % 360
+
+	applyLayerVisual(
+		rig.glow,
+		t.softGlow,
+		p.telegraphGlowColor,
+		1 - (0.34 + 0.28 * u) * easedIn,
+		1.6 + 0.9 * urgency,
+		nil,
+		true
+	)
+
+	local runeColor = p.telegraphRuneColor:Lerp(p.impactShockColor, urgency * 0.6)
+	applyLayerVisual(
+		rig.rune,
+		t.runeCircle,
+		runeColor,
+		1 - (0.62 + 0.34 * u) * easedIn,
+		brightness,
+		rig.runeAngle,
+		false
+	)
+
+	rig.teleGui.Brightness = brightness
+	local rimColor = p.telegraphRimColor:Lerp(p.impactShockColor, urgency * 0.55)
+	local fillColor = p.telegraphFillColor:Lerp(p.impactShockColor, urgency * 0.45)
+
+	if t.shockRing.uri ~= "" then
+		rig.teleOuter.ImageColor3 = rimColor
+		rig.teleOuter.ImageTransparency = 1 - (0.62 + 0.32 * pulse) * easedIn
+		rig.teleSweep.Size = UDim2.fromScale(fillScale, fillScale)
+		rig.teleSweep.ImageColor3 = fillColor
+		rig.teleSweep.ImageTransparency = 1 - (0.55 + 0.40 * u) * easedIn
+		rig.teleSweep.Rotation = -rig.runeAngle * 1.4
+		if rig.teleFallbackOuter then
+			rig.teleFallbackOuter.Visible = false
+		end
+		if rig.teleFallbackFill then
+			rig.teleFallbackFill.Visible = false
+		end
+	else
+		rig.teleOuter.ImageTransparency = 1
+		rig.teleSweep.ImageTransparency = 1
+		if rig.teleFallbackOuter and rig.teleFallbackOuterStroke then
+			rig.teleFallbackOuter.Visible = easedIn > 0.02
+			rig.teleFallbackOuterStroke.Color = rimColor
+			rig.teleFallbackOuterStroke.Transparency = 1 - (0.65 + 0.3 * pulse) * easedIn
+		end
+		if rig.teleFallbackFill and rig.teleFallbackFillStroke then
+			rig.teleFallbackFill.Visible = easedIn > 0.02
+			rig.teleFallbackFill.Size = UDim2.fromScale(fillScale * 0.94, fillScale * 0.94)
+			rig.teleFallbackFill.BackgroundColor3 = fillColor
+			rig.teleFallbackFill.BackgroundTransparency = 1 - (0.28 + 0.22 * u) * easedIn
+			rig.teleFallbackFillStroke.Color = fillColor
+			rig.teleFallbackFillStroke.Transparency = 1 - (0.55 + 0.35 * u) * easedIn
+		end
+	end
+
+	if t.softGlow.uri ~= "" then
+		rig.teleFill.Size = UDim2.fromScale(fillScale, fillScale)
+		rig.teleFill.ImageColor3 = fillColor
+		rig.teleFill.ImageTransparency = 1 - (0.24 + 0.36 * u) * easedIn
+	else
+		rig.teleFill.ImageTransparency = 1
+	end
+
+	rig.light.Color = rimColor
+	rig.light.Brightness = (0.65 + 1.35 * u + 0.45 * pulse * urgency) * easedIn
+end
+
+local function stepActiveShock(rig: RigInternal, diam: number, sinceShock: number, vis: number)
+	local p = rig.preset
+	local shockT = sinceShock / math.max(p.impactShockDuration, SHOCK_MIN_DURATION)
+	if shockT < 1 then
+		local shockScale = 0.34 + (p.impactShockEndScale - 0.34) * quintOut(shockT)
+		rig.shock.part.Size = Vector3.new(diam * shockScale, LAYER_THICKNESS, diam * shockScale)
+		local shockAlpha = (1 - quadIn(shockT)) * (1 - 0.15 * shockT) * vis
+		applyLayerVisual(
+			rig.shock,
+			rig.textures.shockRing,
+			p.impactShockColor,
+			1 - shockAlpha,
+			p.impactShockBrightness * (1 - 0.45 * shockT),
+			sinceShock * 90,
+			false
+		)
+	else
+		rig.shock.image.ImageTransparency = 1
+		if rig.shock.fallback then
+			rig.shock.fallback.Visible = false
+		end
+	end
+end
+
+local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade: number)
+	local p = rig.preset
+	local t = rig.textures
+	local diam = rig.radius * 2
+	local fadeT = math.clamp(fade, 0, 1)
+	local vis = 1 - quadIn(fadeT)
+	local sinceImpact = math.max(clock - (rig.detonatedAt or clock), 0)
+	local sinceShock = math.max(clock - (rig.shockStartedAt or rig.detonatedAt or clock), 0)
+
+	if fadeT > DISSIPATE_EMITTER_CUTOFF then
+		rig.ambientVapor.Enabled = false
+		rig.ambientSparks.Enabled = false
+	end
+
+	stepActiveShock(rig, diam, sinceShock, vis)
+
+	local splashPop = quadOut(math.min(sinceImpact / (if t.isCracks then 0.09 else 0.14), 1))
+	if t.isCracks then
+		local crackScale = 0.85 + 0.25 * splashPop
+		rig.splat.part.Size = Vector3.new(diam * crackScale, LAYER_THICKNESS, diam * crackScale)
+		applyLayerVisual(
+			rig.splat,
+			t.poolTex,
+			p.poolBaseColor,
+			1 - 0.92 * vis * splashPop,
+			p.activeBrightness * (1.25 - 0.45 * fadeT),
+			rig.splatAngle,
+			false
+		)
+	else
+		local splatScale = (0.72 + 0.34 * splashPop) * (1 + 0.03 * math.sin(clock * 4.8))
+		rig.splat.part.Size = Vector3.new(diam * splatScale, LAYER_THICKNESS, diam * splatScale)
+		applyLayerVisual(
+			rig.splat,
+			t.poolTex,
+			p.poolBaseColor,
+			1 - 0.78 * vis * splashPop,
+			p.activeBrightness * 0.78,
+			math.sin(clock * 0.7) * 4,
+			true
+		)
+	end
+
+	if t.useCaustics then
+		rig.scrollU_A += dt * p.scrollSpeedA.X
+		rig.scrollV_A += dt * p.scrollSpeedA.Y
+		rig.scrollU_B += dt * p.scrollSpeedB.X
+		rig.scrollV_B += dt * p.scrollSpeedB.Y
+		rig.causticA.OffsetStudsU = rig.scrollU_A
+		rig.causticA.OffsetStudsV = rig.scrollV_A
+		rig.causticB.OffsetStudsU = rig.scrollU_B
+		rig.causticB.OffsetStudsV = rig.scrollV_B
+		local causticAlpha = if t.causticTex.isUploaded then 0.68 else 0.42
+		rig.causticA.Transparency = 1 - causticAlpha * vis * splashPop
+		rig.causticB.Transparency = 1 - (causticAlpha * 0.65) * vis * splashPop
+	else
+		rig.causticA.Transparency = 1
+		rig.causticB.Transparency = 1
+	end
+
+	applyLayerVisual(
+		rig.glow,
+		t.softGlow,
+		p.poolGlowColor,
+		1 - (0.56 + 0.10 * math.sin(clock * 6.2)) * vis,
+		p.activeBrightness,
+		nil,
+		true
+	)
+
+	if t.useActiveRune then
+		rig.runeAngle = (rig.runeAngle + dt * p.activeRuneSpinDeg) % 360
+		applyLayerVisual(
+			rig.rune,
+			t.runeCircle,
+			p.poolRuneColor,
+			1 - 0.68 * vis,
+			p.activeBrightness * 1.15,
+			rig.runeAngle,
+			false
+		)
+	else
+		rig.rune.image.ImageTransparency = 1
+		if rig.rune.fallback then
+			rig.rune.fallback.Visible = false
+		end
+	end
+
+	local peakDecay = quadOut(math.min(sinceImpact / PEAK_DECAY_SECONDS, 1))
+	local targetBright = p.impactLightPeak + (p.impactLightSettle - p.impactLightPeak) * peakDecay
+	rig.light.Color = p.poolGlowColor
+	rig.light.Brightness = targetBright * vis
+end
+
+local function releaseRig(rig: RigInternal)
+	local maxPool = Config.VFX_GROUND_AOE_POOL_SIZE or DEFAULT_POOL_SIZE
+	if #freePool < maxPool and rig.model.Parent then
+		parkRig(rig)
+		table.insert(freePool, rig)
+	elseif rig.model.Parent then
+		hideRigVisuals(rig)
+		Debris:AddItem(rig.model, OVERFLOW_DEBRIS_SECONDS)
+	end
+end
+
 function GroundAoE.acquire(presetName: string, center: Vector3, radius: number): Handle?
 	local presetMap = Config.VFX_GROUND_AOE
 	local preset = (presetMap and presetMap[presetName]) or (presetMap and presetMap.artilleroAcid)
@@ -511,274 +747,39 @@ function GroundAoE.acquire(presetName: string, center: Vector3, radius: number):
 
 	configureRig(rig, preset, center, radius)
 
-	local softGlow = resolveTex("softGlow")
-	local shockRing = resolveTex("shockRing")
-	local runeCircle = resolveTex("runeCircle")
-	local poolTex = resolveTex(preset.poolTextureKey or "splatMask")
-	local causticTex = resolveTex("causticNoise")
-	local isCracks = preset.poolTextureKey == "groundCracks"
-	local useCaustics = preset.useCaustics ~= false
-	local useVapor = preset.useAmbientVapor ~= false
-	local useSparks = preset.useAmbientSparks ~= false
-	local useActiveRune = preset.useActiveRune ~= false
-
 	local released = false
+	local liveRig = rig
 	local handle = {} :: Handle
 
 	function handle:reposition(newCenter: Vector3, newRadius: number?)
-		if released or not rig then
-			return
+		if not released then
+			layoutRigGeometry(liveRig, newCenter, newRadius or liveRig.radius)
 		end
-		layoutRigGeometry(rig, newCenter, newRadius or rig.radius)
 	end
 
 	function handle:pulseShock(clock: number)
-		if released or not rig then
-			return
+		if not released then
+			liveRig.shockStartedAt = clock
 		end
-		rig.shockStartedAt = clock
 	end
 
 	function handle:detonate(clock: number)
-		if released or not rig or rig.active then
-			return
-		end
-		rig.active = true
-		rig.detonatedAt = clock
-		rig.shockStartedAt = clock
-
-		-- Beat 2: Immediate impact punch — emit pooled 4x4 flipbook splash + flat ground rings.
-		if rig.preset.impactBurstCount > 0 then
-			rig.impactBurst:Emit(rig.preset.impactBurstCount)
-		end
-		if rig.preset.impactGroundRingCount > 0 then
-			rig.groundSplatter:Emit(rig.preset.impactGroundRingCount)
-		end
-		rig.ambientVapor.Enabled = useVapor
-		rig.ambientSparks.Enabled = useSparks
-		rig.light.Brightness = rig.preset.impactLightPeak
-
-		-- Snap telegraph layers off cleanly on impact.
-		rig.teleOuter.ImageTransparency = 1
-		rig.teleFill.ImageTransparency = 1
-		rig.teleSweep.ImageTransparency = 1
-		if rig.teleFallbackOuter then
-			rig.teleFallbackOuter.Visible = false
-		end
-		if rig.teleFallbackFill then
-			rig.teleFallbackFill.Visible = false
+		if not released then
+			detonateRig(liveRig, clock)
 		end
 	end
 
 	function handle:step(dt: number, clock: number, telegraphProgress: number, isActive: boolean, fade: number)
-		if released or not rig then
+		if released then
 			return
 		end
-		local p = rig.preset
-		if isActive and not rig.active then
-			self:detonate(clock)
+		if isActive and not liveRig.active then
+			detonateRig(liveRig, clock)
 		end
-
-		local diam = rig.radius * 2
-		if not rig.active then
-			-- BEAT 1: ANTICIPATION (eased telegraph fill + rotating Gothic rune seal + urgent pulse)
-			local u = math.clamp(telegraphProgress, 0, 1)
-			local easedIn = quadOut(math.min(u / 0.25, 1))
-			local fillScale = 0.08 + 0.92 * cubicInOut(u)
-			local urgency = math.clamp((u - 0.65) / 0.35, 0, 1)
-			local pulse = 0.5 + 0.5 * math.sin(clock * (9 + 14 * urgency))
-			local brightness = p.telegraphBaseBrightness
-				+ (p.telegraphUrgentBrightness - p.telegraphBaseBrightness) * (urgency * (0.65 + 0.35 * pulse))
-
-			rig.runeAngle = (rig.runeAngle + dt * p.telegraphRuneSpinDeg * (1 + 1.15 * urgency)) % 360
-
-			-- Soft under-glow fades in with anticipation.
-			applyLayerVisual(
-				rig.glow,
-				softGlow,
-				p.telegraphGlowColor,
-				1 - (0.34 + 0.28 * u) * easedIn,
-				1.6 + 0.9 * urgency,
-				nil,
-				true
-			)
-
-			-- Gothic rune circle rotates steadily and brightens as impact nears.
-			local runeColor = p.telegraphRuneColor:Lerp(p.impactShockColor, urgency * 0.6)
-			applyLayerVisual(
-				rig.rune,
-				runeCircle,
-				runeColor,
-				1 - (0.62 + 0.34 * u) * easedIn,
-				brightness,
-				rig.runeAngle,
-				false
-			)
-
-			-- Outer rim + expanding inner fill disc + sweeping inner warning ring.
-			rig.teleGui.Brightness = brightness
-			local rimColor = p.telegraphRimColor:Lerp(p.impactShockColor, urgency * 0.55)
-			local fillColor = p.telegraphFillColor:Lerp(p.impactShockColor, urgency * 0.45)
-
-			if shockRing.uri ~= "" then
-				rig.teleOuter.ImageColor3 = rimColor
-				rig.teleOuter.ImageTransparency = 1 - (0.62 + 0.32 * pulse) * easedIn
-				rig.teleSweep.Size = UDim2.fromScale(fillScale, fillScale)
-				rig.teleSweep.ImageColor3 = fillColor
-				rig.teleSweep.ImageTransparency = 1 - (0.55 + 0.40 * u) * easedIn
-				rig.teleSweep.Rotation = -rig.runeAngle * 1.4
-				if rig.teleFallbackOuter then
-					rig.teleFallbackOuter.Visible = false
-				end
-				if rig.teleFallbackFill then
-					rig.teleFallbackFill.Visible = false
-				end
-			else
-				rig.teleOuter.ImageTransparency = 1
-				rig.teleSweep.ImageTransparency = 1
-				if rig.teleFallbackOuter and rig.teleFallbackOuterStroke then
-					rig.teleFallbackOuter.Visible = easedIn > 0.02
-					rig.teleFallbackOuterStroke.Color = rimColor
-					rig.teleFallbackOuterStroke.Transparency = 1 - (0.65 + 0.3 * pulse) * easedIn
-				end
-				if rig.teleFallbackFill and rig.teleFallbackFillStroke then
-					rig.teleFallbackFill.Visible = easedIn > 0.02
-					rig.teleFallbackFill.Size = UDim2.fromScale(fillScale * 0.94, fillScale * 0.94)
-					rig.teleFallbackFill.BackgroundColor3 = fillColor
-					rig.teleFallbackFill.BackgroundTransparency = 1 - (0.28 + 0.22 * u) * easedIn
-					rig.teleFallbackFillStroke.Color = fillColor
-					rig.teleFallbackFillStroke.Transparency = 1 - (0.55 + 0.35 * u) * easedIn
-				end
-			end
-
-			if softGlow.uri ~= "" then
-				rig.teleFill.Size = UDim2.fromScale(fillScale, fillScale)
-				rig.teleFill.ImageColor3 = fillColor
-				rig.teleFill.ImageTransparency = 1 - (0.24 + 0.36 * u) * easedIn
-			else
-				rig.teleFill.ImageTransparency = 1
-			end
-
-			rig.light.Color = rimColor
-			rig.light.Brightness = (0.65 + 1.35 * u + 0.45 * pulse * urgency) * easedIn
+		if not liveRig.active then
+			stepTelegraph(liveRig, dt, clock, telegraphProgress)
 		else
-			-- BEAT 2 & 3: IMPACT SHOCK + ACTIVE LAYERED ZONE + SMOOTH DISSIPATE
-			local fadeT = math.clamp(fade, 0, 1)
-			local vis = 1 - quadIn(fadeT)
-			local sinceImpact = math.max(clock - (rig.detonatedAt or clock), 0)
-			local sinceShock = math.max(clock - (rig.shockStartedAt or rig.detonatedAt or clock), 0)
-
-			-- Disable continuous emitters early during dissipate so particles finish naturally.
-			if fadeT > 0.08 then
-				rig.ambientVapor.Enabled = false
-				rig.ambientSparks.Enabled = false
-			end
-
-			-- Beat 2 fast shockwave ring (`QuintOut` scale-up + bloom punch -> dissolve).
-			local shockT = sinceShock / math.max(p.impactShockDuration, 0.05)
-			if shockT < 1 then
-				local sEase = quintOut(shockT)
-				local shockScale = 0.34 + (p.impactShockEndScale - 0.34) * sEase
-				rig.shock.part.Size = Vector3.new(diam * shockScale, 0.04, diam * shockScale)
-				local shockAlpha = (1 - quadIn(shockT)) * (1 - 0.15 * shockT) * vis
-				applyLayerVisual(
-					rig.shock,
-					shockRing,
-					p.impactShockColor,
-					1 - shockAlpha,
-					p.impactShockBrightness * (1 - 0.45 * shockT),
-					sinceShock * 90,
-					false
-				)
-			else
-				rig.shock.image.ImageTransparency = 1
-				if rig.shock.fallback then
-					rig.shock.fallback.Visible = false
-				end
-			end
-
-			-- Primary ground silhouette (organic puddle, seismic stone cracks, or soft sanctum bed).
-			local splashPop = quadOut(math.min(sinceImpact / (if isCracks then 0.09 else 0.14), 1))
-			if isCracks then
-				local crackScale = 0.85 + 0.25 * splashPop
-				rig.splat.part.Size = Vector3.new(diam * crackScale, 0.04, diam * crackScale)
-				applyLayerVisual(
-					rig.splat,
-					poolTex,
-					p.poolBaseColor,
-					1 - 0.92 * vis * splashPop,
-					p.activeBrightness * (1.25 - 0.45 * fadeT),
-					rig.splatAngle,
-					false
-				)
-			else
-				local breathe = 1 + 0.03 * math.sin(clock * 4.8)
-				local splatScale = (0.72 + 0.34 * splashPop) * breathe
-				rig.splat.part.Size = Vector3.new(diam * splatScale, 0.04, diam * splatScale)
-				applyLayerVisual(
-					rig.splat,
-					poolTex,
-					p.poolBaseColor,
-					1 - 0.78 * vis * splashPop,
-					p.activeBrightness * 0.78,
-					math.sin(clock * 0.7) * 4,
-					true
-				)
-			end
-
-			-- Twin counter-scrolling Voronoi caustic `Texture` layers clipped inside the cylinder cap.
-			if useCaustics then
-				rig.scrollU_A += dt * p.scrollSpeedA.X
-				rig.scrollV_A += dt * p.scrollSpeedA.Y
-				rig.scrollU_B += dt * p.scrollSpeedB.X
-				rig.scrollV_B += dt * p.scrollSpeedB.Y
-				rig.causticA.OffsetStudsU = rig.scrollU_A
-				rig.causticA.OffsetStudsV = rig.scrollV_A
-				rig.causticB.OffsetStudsU = rig.scrollU_B
-				rig.causticB.OffsetStudsV = rig.scrollV_B
-				local causticAlpha = if causticTex.isUploaded then 0.68 else 0.42
-				rig.causticA.Transparency = 1 - causticAlpha * vis * splashPop
-				rig.causticB.Transparency = 1 - (causticAlpha * 0.65) * vis * splashPop
-			else
-				rig.causticA.Transparency = 1
-				rig.causticB.Transparency = 1
-			end
-
-			-- Soft glowing bed under the effect.
-			applyLayerVisual(
-				rig.glow,
-				softGlow,
-				p.poolGlowColor,
-				1 - (0.56 + 0.10 * math.sin(clock * 6.2)) * vis,
-				p.activeBrightness,
-				nil,
-				true
-			)
-
-			-- Slowly rotating Gothic rune ring framing active persistent zones (hidden on raw cracks).
-			if useActiveRune then
-				rig.runeAngle = (rig.runeAngle + dt * p.activeRuneSpinDeg) % 360
-				applyLayerVisual(
-					rig.rune,
-					runeCircle,
-					p.poolRuneColor,
-					1 - 0.68 * vis,
-					p.activeBrightness * 1.15,
-					rig.runeAngle,
-					false
-				)
-			else
-				rig.rune.image.ImageTransparency = 1
-				if rig.rune.fallback then
-					rig.rune.fallback.Visible = false
-				end
-			end
-
-			-- Light eases down from detonation peak to steady glow, then fades out.
-			local peakDecay = quadOut(math.min(sinceImpact / 0.38, 1))
-			local targetBright = p.impactLightPeak + (p.impactLightSettle - p.impactLightPeak) * peakDecay
-			rig.light.Color = p.poolGlowColor
-			rig.light.Brightness = targetBright * vis
+			stepActiveZone(liveRig, dt, clock, fade)
 		end
 	end
 
@@ -787,37 +788,11 @@ function GroundAoE.acquire(presetName: string, center: Vector3, radius: number):
 			return
 		end
 		released = true
-		if not rig then
-			return
-		end
-		local maxPool = Config.VFX_GROUND_AOE_POOL_SIZE or 16
-		if #freePool < maxPool and rig.model.Parent then
-			parkRig(rig)
-			table.insert(freePool, rig)
-		else
-			if rig.model.Parent then
-				hideRigVisuals(rig)
-				Debris:AddItem(rig.model, 1.6)
-			end
-		end
+		releaseRig(liveRig)
 	end
 
 	return handle
 end
-
---=============================================================================
--- Self-driving pooled one-shot helper (impacts, seismic cracks, sanctum bursts)
---=============================================================================
-
-type OneShotEntry = {
-	handle: Handle,
-	startedAt: number,
-	activeSeconds: number,
-	fadeSeconds: number,
-}
-
-local activeOneShots: { OneShotEntry } = {}
-local oneShotConn: RBXScriptConnection? = nil
 
 local function ensureOneShotLoop()
 	if oneShotConn then
@@ -846,14 +821,8 @@ local function ensureOneShotLoop()
 	end)
 end
 
-function GroundAoE.playOneShot(
-	presetName: string,
-	center: Vector3,
-	radius: number,
-	activeSeconds: number,
-	fadeSeconds: number
-)
-	local handle = GroundAoE.acquire(presetName, center, radius)
+function GroundAoE.playOneShot(spec: OneShotSpec)
+	local handle = GroundAoE.acquire(spec.preset, spec.center, spec.radius)
 	if not handle then
 		return
 	end
@@ -863,8 +832,8 @@ function GroundAoE.playOneShot(
 	table.insert(activeOneShots, {
 		handle = handle,
 		startedAt = clock,
-		activeSeconds = math.max(activeSeconds, 0),
-		fadeSeconds = math.max(fadeSeconds, 0.05),
+		activeSeconds = math.max(spec.activeSeconds, 0),
+		fadeSeconds = math.max(spec.fadeSeconds, MIN_FADE_SECONDS),
 	})
 	ensureOneShotLoop()
 end

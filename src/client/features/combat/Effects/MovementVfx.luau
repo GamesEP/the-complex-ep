@@ -40,6 +40,11 @@ local DASH_TRAIL_DEBRIS_GRACE = 0.26
 
 -- Double jump: dual moonlit vortex rings, brief flash, upward sparks, and six billowing puffs.
 local JUMP_FEET_DROP = 2.2
+local JUMP_RING_OUTER_COLOR = Color3.fromRGB(168, 212, 246)
+local JUMP_RING_INNER_COLOR = Color3.fromRGB(246, 242, 232)
+local JUMP_FLASH_COLOR = Color3.fromRGB(178, 214, 248)
+local JUMP_BURST_CORE = Color3.fromRGB(246, 244, 236)
+local JUMP_BURST_END = Color3.fromRGB(142, 188, 236)
 local JUMP_PUFFS = 6
 local JUMP_PUFF_YAW_JITTER = 0.35
 local JUMP_PUFF_SIZE = 0.65
@@ -121,7 +126,7 @@ function MovementVfx.doubleJump(root: BasePart)
 		position = origin,
 		from = 0.8,
 		to = 4.6,
-		color = Color3.fromRGB(168, 212, 246),
+		color = JUMP_RING_OUTER_COLOR,
 		duration = 0.28,
 		width = 0.52,
 	})
@@ -129,22 +134,22 @@ function MovementVfx.doubleJump(root: BasePart)
 		position = origin + Vector3.new(0, 0.35, 0),
 		from = 0.5,
 		to = 3.1,
-		color = Color3.fromRGB(246, 242, 232),
+		color = JUMP_RING_INNER_COLOR,
 		duration = 0.22,
 		width = 0.34,
 		halo = false,
 	})
 	Vfx.flash({
 		position = origin + Vector3.new(0, 0.8, 0),
-		color = Color3.fromRGB(178, 214, 248),
+		color = JUMP_FLASH_COLOR,
 		range = 12,
 		brightness = 2.4,
 		duration = 0.2,
 	})
 	Vfx.burst({
 		position = origin + Vector3.new(0, 0.4, 0),
-		color = Color3.fromRGB(246, 244, 236),
-		fadeTo = Color3.fromRGB(142, 188, 236),
+		color = JUMP_BURST_CORE,
+		fadeTo = JUMP_BURST_END,
 		count = 14,
 		speed = NumberRange.new(10, 20),
 		lifetime = NumberRange.new(0.18, 0.34),

@@ -15,6 +15,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.core.Net.Remotes)
 
 local AbilityVfx = require(script.AbilityVfx)
+local BarrierVfx = require(script.BarrierVfx)
+local BulwarkVfx = require(script.BulwarkVfx)
 local ComboVfx = require(script.ComboVfx)
 local Common = require(script.Common)
 local HeavyVfx = require(script.HeavyVfx)
@@ -93,11 +95,7 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		end
 	elseif kind == "bulwark" then
 		if type(arg2) == "number" then
-			AbilityVfx.bulwark(arg1, arg2)
-		end
-	elseif kind == "bulwarkCounter" then
-		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
-			AbilityVfx.bulwarkCounter(arg1, arg2)
+			BulwarkVfx.play(arg1, arg2)
 		end
 	elseif kind == "boomerang" then
 		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" then
@@ -109,18 +107,14 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		end
 	elseif kind == "protectBuff" then
 		if type(arg1) == "number" then
-			AbilityVfx.protectBuff(arg1, arg2)
+			BarrierVfx.play(arg1, arg2)
 		end
 	elseif kind == "protectHit" then
 		if type(arg2) == "number" and type(arg3) == "number" then
-			AbilityVfx.protectHit(arg1, arg2, arg3, if typeof(arg4) == "Vector3" then arg4 else nil)
+			BarrierVfx.hit(arg1, arg2, arg3, if typeof(arg4) == "Vector3" then arg4 else nil)
 		end
 	elseif kind == "protectBreak" then
-		AbilityVfx.protectBreak(arg1, if typeof(arg2) == "Vector3" then arg2 else nil)
-	elseif kind == "orbitSlice" then
-		if typeof(arg1) == "Vector3" then
-			AbilityVfx.orbitSlice(arg1)
-		end
+		BarrierVfx.shatter(arg1, if typeof(arg2) == "Vector3" then arg2 else nil)
 	elseif kind == "shockwave" then
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
 			AbilityVfx.shockwave(arg1, arg2, if type(arg3) == "table" then arg3 else nil)
@@ -131,8 +125,6 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		end
 	elseif kind == "clearZones" then
 		AbilityVfx.clearHealZones()
-	elseif kind == "clearOrbits" then
-		AbilityVfx.clearAllOrbits()
 	end
 end)
 

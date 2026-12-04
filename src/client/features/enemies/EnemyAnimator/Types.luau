@@ -135,24 +135,28 @@ export type DeathAnim = {
 	duration: number,
 }
 
-export type MakeVfxPart = (
+export type PartSpec = {
 	name: string,
 	color: Color3,
 	material: Enum.Material?,
 	shape: Enum.PartType?,
 	transparency: number?,
-	smooth: boolean?
-) -> Part
+	smooth: boolean?,
+}
 
-export type EnsureRigPart = (
-	rig: Rig,
+export type RigPartSpec = {
 	field: string,
 	name: string,
 	color: Color3,
 	material: Enum.Material?,
 	shape: Enum.PartType?,
-	transparency: number?
-) -> Part
+	transparency: number?,
+	smooth: boolean?,
+}
+
+export type MakeVfxPart = (spec: PartSpec) -> Part
+
+export type EnsureRigPart = (rig: Rig, spec: RigPartSpec) -> Part
 
 -- The tables are created once by `init` and never reassigned, so a submodule may keep its own
 -- local reference to each: an emptied table is cleared in place, never replaced.

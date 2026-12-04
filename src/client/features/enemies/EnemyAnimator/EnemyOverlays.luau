@@ -141,6 +141,76 @@ local RELIC_BUBBLE_PADDING = 4.4
 local RELIC_BUBBLE_PULSE_AMP = 0.05
 local RELIC_BUBBLE_PULSE_FREQ = 8
 
+-- Expanded specialist status overlays.
+local BONE_SHIELD_COLOR = Color3.fromRGB(224, 214, 188)
+local BONE_SHIELD_COUNT = 3
+local BONE_SHIELD_SIZE = Vector3.new(0.45, 1.35, 0.95)
+local PETRIFY_COLOR = Color3.fromRGB(132, 134, 140)
+local RELIQUARY_LEAK_COLOR = Color3.fromRGB(58, 92, 118)
+local OVERHEAT_COLOR = Color3.fromRGB(255, 148, 68)
+local SMOKE_CLOAK_COLOR = Color3.fromRGB(92, 224, 68)
+
+local PARRY_GLINT_SPEC: Types.RigPartSpec = {
+	field = "parryGlint",
+	name = "PhantomStepParryGlint",
+	color = PARRY_GLINT_COLOR,
+	material = Enum.Material.Neon,
+	shape = Enum.PartType.Ball,
+	transparency = PARRY_GLINT_ALPHA,
+}
+local RELIC_SHIELD_SPEC: Types.RigPartSpec = {
+	field = "relicShieldBubble",
+	name = "EnemyRelicShield",
+	color = RELIC_SHIELD_COLOR,
+	material = Enum.Material.ForceField,
+	shape = Enum.PartType.Ball,
+	transparency = 0.35,
+}
+local PETRIFY_SHELL_SPEC: Types.RigPartSpec = {
+	field = "petrifyShell",
+	name = "GargoylePetrifyShell",
+	color = PETRIFY_COLOR,
+	material = Enum.Material.Slate,
+	shape = Enum.PartType.Ball,
+	transparency = 0.38,
+}
+local RELIQUARY_LEAK_SPEC: Types.RigPartSpec = {
+	field = "reliquaryLeak",
+	name = "FrostReliquaryBroken",
+	color = RELIQUARY_LEAK_COLOR,
+	material = Enum.Material.ForceField,
+	shape = Enum.PartType.Ball,
+	transparency = 0.48,
+}
+local OVERHEAT_RING_SPEC: Types.RigPartSpec = {
+	field = "overheatRing",
+	name = "MinigunOverheatAura",
+	color = OVERHEAT_COLOR,
+	material = Enum.Material.ForceField,
+	shape = Enum.PartType.Ball,
+	transparency = 0.45,
+}
+local SMOKE_CLOAK_SPEC: Types.RigPartSpec = {
+	field = "smokeCloakShell",
+	name = "AlchemistSporeCloak",
+	color = SMOKE_CLOAK_COLOR,
+	material = Enum.Material.ForceField,
+	shape = Enum.PartType.Ball,
+	transparency = 0.42,
+}
+
+type AlertLabelSpec = {
+	gui: BillboardGui,
+	name: string,
+	y: number,
+	scale: number,
+	font: Enum.Font,
+	text: string,
+	textSize: number,
+	color: Color3,
+	zIndex: number,
+}
+
 local makeVfxPart: Types.MakeVfxPart = nil :: any
 local ensureRigPart: Types.EnsureRigPart = nil :: any
 local clearRigPart: (rig: Rig, field: string) -> () = nil :: any
@@ -271,29 +341,19 @@ function EnemyOverlays.updatePhantomTrails(
 	end
 end
 
-local function makeAlertLabel(
-	gui: BillboardGui,
-	name: string,
-	y: number,
-	scale: number,
-	font: Enum.Font,
-	text: string,
-	textSize: number,
-	color: Color3,
-	zIndex: number
-)
+local function makeAlertLabel(spec: AlertLabelSpec)
 	local label = Instance.new("TextLabel")
-	label.Name = name
+	label.Name = spec.name
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, y)
-	label.Size = UDim2.fromScale(scale, scale)
+	label.Position = UDim2.fromScale(0.5, spec.y)
+	label.Size = UDim2.fromScale(spec.scale, spec.scale)
 	label.BackgroundTransparency = 1
-	label.Font = font
-	label.Text = text
-	label.TextSize = textSize
-	label.TextColor3 = color
-	label.ZIndex = zIndex
-	label.Parent = gui
+	label.Font = spec.font
+	label.Text = spec.text
+	label.TextSize = spec.textSize
+	label.TextColor3 = spec.color
+	label.ZIndex = spec.zIndex
+	label.Parent = spec.gui
 end
 
 -- Overhead yellow warning triangle with exclamation mark (`!`) shown above the head of grabbers
@@ -309,9 +369,39 @@ local function createAlertGui(body: BasePart): BillboardGui
 
 	-- A dark triangle under a slightly smaller yellow one gives the fill an outline.
 	local bold, black = Enum.Font.GothamBold, Enum.Font.GothamBlack
-	makeAlertLabel(gui, "TriangleOutline", 0.5, 1, bold, ALERT_TRIANGLE, ALERT_OUTLINE_SIZE, ALERT_OUTLINE_COLOR, 1)
-	makeAlertLabel(gui, "TriangleFill", 0.51, 1, bold, ALERT_TRIANGLE, ALERT_FILL_SIZE, ALERT_FILL_COLOR, 2)
-	makeAlertLabel(gui, "Exclamation", 0.57, 0.6, black, "!", ALERT_MARK_SIZE, ALERT_MARK_COLOR, 3)
+	makeAlertLabel({
+		gui = gui,
+		name = "TriangleOutline",
+		y = 0.5,
+		scale = 1,
+		font = bold,
+		text = ALERT_TRIANGLE,
+		textSize = ALERT_OUTLINE_SIZE,
+		color = ALERT_OUTLINE_COLOR,
+		zIndex = 1,
+	})
+	makeAlertLabel({
+		gui = gui,
+		name = "TriangleFill",
+		y = 0.51,
+		scale = 1,
+		font = bold,
+		text = ALERT_TRIANGLE,
+		textSize = ALERT_FILL_SIZE,
+		color = ALERT_FILL_COLOR,
+		zIndex = 2,
+	})
+	makeAlertLabel({
+		gui = gui,
+		name = "Exclamation",
+		y = 0.57,
+		scale = 0.6,
+		font = black,
+		text = "!",
+		textSize = ALERT_MARK_SIZE,
+		color = ALERT_MARK_COLOR,
+		zIndex = 3,
+	})
 
 	gui.Parent = body
 	return gui
@@ -406,7 +496,13 @@ local function updateStunHalo(rig: Rig, pos: Vector3, isStunned: boolean, clock:
 		local created: { Part } = {}
 		for i = 1, STUN_STAR_COUNT do
 			local color = if i == 1 then STUN_STAR_COLOR_BRIGHT else STUN_STAR_COLOR
-			local star = makeVfxPart("EnemyStunStar", color, Enum.Material.Neon, Enum.PartType.Ball, 0.1)
+			local star = makeVfxPart({
+				name = "EnemyStunStar",
+				color = color,
+				material = Enum.Material.Neon,
+				shape = Enum.PartType.Ball,
+				transparency = 0.1,
+			})
 			star.Size = Vector3.one * STUN_STAR_SIZE
 			table.insert(created, star)
 		end
@@ -449,15 +545,7 @@ local function updateParryGlint(rig: Rig, pos: Vector3, parryTelegraph: boolean,
 		clearRigPart(rig, "parryGlint")
 		return
 	end
-	local glint = ensureRigPart(
-		rig,
-		"parryGlint",
-		"PhantomStepParryGlint",
-		PARRY_GLINT_COLOR,
-		Enum.Material.Neon,
-		Enum.PartType.Ball,
-		PARRY_GLINT_ALPHA
-	)
+	local glint = ensureRigPart(rig, PARRY_GLINT_SPEC)
 	local pulse = PARRY_GLINT_SIZE + PARRY_GLINT_PULSE * math.abs(math.sin(clock * PARRY_GLINT_PULSE_FREQ))
 	glint.Size = Vector3.one * pulse
 	glint.Color = if math.sin(clock * PARRY_GLINT_FLICKER_FREQ) > 0 then PARRY_GLINT_COLOR else PARRY_GLINT_FLASH_COLOR
@@ -472,15 +560,7 @@ local function updateRelicShield(rig: Rig, model: Model, pos: Vector3, serverNow
 	local hasRelicShield = type(relicShield) == "number" and relicShield > 0
 	local hasRelicHaste = type(relicHasteUntil) == "number" and serverNow < relicHasteUntil
 	if hasRelicShield or hasRelicHaste then
-		local bubble = ensureRigPart(
-			rig,
-			"relicShieldBubble",
-			"EnemyRelicShield",
-			RELIC_SHIELD_COLOR,
-			Enum.Material.ForceField,
-			Enum.PartType.Ball,
-			0.35
-		)
+		local bubble = ensureRigPart(rig, RELIC_SHIELD_SPEC)
 		local pulse = 1 + RELIC_BUBBLE_PULSE_AMP * math.sin(clock * RELIC_BUBBLE_PULSE_FREQ)
 		local diam = (math.max(rig.body.Size.X, rig.body.Size.Z) + RELIC_BUBBLE_PADDING) * pulse
 		bubble.Size = Vector3.new(diam, (rig.body.Size.Y + RELIC_BUBBLE_PADDING) * pulse, diam)
@@ -492,110 +572,93 @@ local function updateRelicShield(rig: Rig, model: Model, pos: Vector3, serverNow
 	end
 end
 
-local function updateExpandedStatusOverlays(rig: Rig, model: Model, pos: Vector3, clock: number)
-	-- Nigromante Vínculo de Hueso: 3 orbiting ivory bone plates around the protected ally.
+-- Nigromante Vínculo de Hueso: 3 orbiting ivory bone plates around the protected ally.
+local function updateBoneShield(rig: Rig, model: Model, pos: Vector3, clock: number)
 	local boneShield = model:GetAttribute(Attr.Enemy.BoneShield)
-	if type(boneShield) == "number" and boneShield > 0 then
-		local orbs = rig.boneShieldOrbs
-		if not orbs then
-			local created: { Part } = {}
-			for i = 1, 3 do
-				local plate = makeVfxPart(
-					`BoneShieldPlate_{i}`,
-					Color3.fromRGB(224, 214, 188),
-					Enum.Material.SmoothPlastic,
-					Enum.PartType.Block,
-					0.12
-				)
-				plate.Size = Vector3.new(0.45, 1.35, 0.95)
-				table.insert(created, plate)
-			end
-			orbs = created
-			rig.boneShieldOrbs = created
-		end
-		local orbitR = math.max(rig.body.Size.X, rig.body.Size.Z) * 0.55 + 1.8
-		for i, plate in ipairs(orbs :: { Part }) do
-			if plate.Parent then
-				local ang = clock * 3.4 + (i - 1) * (math.pi * 2 / 3)
-				local p = Vector3.new(pos.X + math.cos(ang) * orbitR, pos.Y + 0.6, pos.Z + math.sin(ang) * orbitR)
-				plate.CFrame = CFrame.lookAt(p, Vector3.new(pos.X, p.Y, pos.Z))
-			end
-		end
-	else
+	if type(boneShield) ~= "number" or boneShield <= 0 then
 		clearRigPartList(rig, "boneShieldOrbs")
+		return
 	end
+	local orbs = rig.boneShieldOrbs
+	if not orbs then
+		local created: { Part } = {}
+		for i = 1, BONE_SHIELD_COUNT do
+			local plate = makeVfxPart({
+				name = `BoneShieldPlate_{i}`,
+				color = BONE_SHIELD_COLOR,
+				material = Enum.Material.SmoothPlastic,
+				shape = Enum.PartType.Block,
+				transparency = 0.12,
+			})
+			plate.Size = BONE_SHIELD_SIZE
+			table.insert(created, plate)
+		end
+		orbs = created
+		rig.boneShieldOrbs = created
+	end
+	local orbitR = math.max(rig.body.Size.X, rig.body.Size.Z) * 0.55 + 1.8
+	for i, plate in ipairs(orbs :: { Part }) do
+		if plate.Parent then
+			local ang = clock * 3.4 + (i - 1) * (math.pi * 2 / BONE_SHIELD_COUNT)
+			local p = Vector3.new(pos.X + math.cos(ang) * orbitR, pos.Y + 0.6, pos.Z + math.sin(ang) * orbitR)
+			plate.CFrame = CFrame.lookAt(p, Vector3.new(pos.X, p.Y, pos.Z))
+		end
+	end
+end
 
-	-- Centinela Gárgola Piel de Piedra: stony defensive carapace shell while petrified.
-	if model:GetAttribute(Attr.Enemy.Petrified) == true then
-		local shell = ensureRigPart(
-			rig,
-			"petrifyShell",
-			"GargoylePetrifyShell",
-			Color3.fromRGB(132, 134, 140),
-			Enum.Material.Slate,
-			Enum.PartType.Ball,
-			0.38
-		)
-		local diam = math.max(rig.body.Size.X, rig.body.Size.Z) + 4.2
-		shell.Size = Vector3.new(diam, rig.body.Size.Y + 3.4, diam)
-		shell.Position = pos + Vector3.new(0, 0.4, 0)
-	else
+-- Centinela Gárgola Piel de Piedra: stony defensive carapace shell while petrified.
+local function updatePetrifyShell(rig: Rig, model: Model, pos: Vector3)
+	if model:GetAttribute(Attr.Enemy.Petrified) ~= true then
 		clearRigPart(rig, "petrifyShell")
+		return
 	end
+	local shell = ensureRigPart(rig, PETRIFY_SHELL_SPEC)
+	local diam = math.max(rig.body.Size.X, rig.body.Size.Z) + 4.2
+	shell.Size = Vector3.new(diam, rig.body.Size.Y + 3.4, diam)
+	shell.Position = pos + Vector3.new(0, 0.4, 0)
+end
 
-	-- Caballero de la Ventisca: visible dark-frost cryo vent behind the back once reliquary shatters
-	-- (works on both the skinned Blender MeshPart and any multi-part rig).
-	if model:GetAttribute(Attr.Enemy.ReliquaryBroken) == true then
-		local leak = ensureRigPart(
-			rig,
-			"reliquaryLeak",
-			"FrostReliquaryBroken",
-			Color3.fromRGB(58, 92, 118),
-			Enum.Material.ForceField,
-			Enum.PartType.Ball,
-			0.48
-		)
-		local pulse = 1 + 0.12 * math.sin(clock * 12)
-		leak.Size = Vector3.one * (2.6 * pulse)
-		leak.Position = pos + Vector3.new(0, 0.9, 0) - rig.body.CFrame.LookVector * 1.65
-	else
+-- Caballero de la Ventisca: dark-frost cryo vent behind the back once the reliquary shatters.
+local function updateReliquaryLeak(rig: Rig, model: Model, pos: Vector3, clock: number)
+	if model:GetAttribute(Attr.Enemy.ReliquaryBroken) ~= true then
 		clearRigPart(rig, "reliquaryLeak")
+		return
 	end
+	local leak = ensureRigPart(rig, RELIQUARY_LEAK_SPEC)
+	local pulse = 1 + 0.12 * math.sin(clock * 12)
+	leak.Size = Vector3.one * (2.6 * pulse)
+	leak.Position = pos + Vector3.new(0, 0.9, 0) - rig.body.CFrame.LookVector * 1.65
+end
 
-	-- Artillero de Órgano Sobrecalentamiento: glowing hot-steam halo while venting.
-	if model:GetAttribute(Attr.Enemy.Overheating) == true then
-		local ring = ensureRigPart(
-			rig,
-			"overheatRing",
-			"MinigunOverheatAura",
-			Color3.fromRGB(255, 148, 68),
-			Enum.Material.ForceField,
-			Enum.PartType.Ball,
-			0.45
-		)
-		local pulse = 1 + 0.08 * math.sin(clock * 16)
-		ring.Size = Vector3.one * (8.5 * pulse)
-		ring.Position = pos
-	else
+-- Artillero de Órgano Sobrecalentamiento: glowing hot-steam halo while venting.
+local function updateOverheatRing(rig: Rig, model: Model, pos: Vector3, clock: number)
+	if model:GetAttribute(Attr.Enemy.Overheating) ~= true then
 		clearRigPart(rig, "overheatRing")
+		return
 	end
+	local ring = ensureRigPart(rig, OVERHEAT_RING_SPEC)
+	local pulse = 1 + 0.08 * math.sin(clock * 16)
+	ring.Size = Vector3.one * (8.5 * pulse)
+	ring.Position = pos
+end
 
-	-- Alquimista de la Peste Niebla de Esporas: eerie toxic spore cloak shimmer.
-	if model:GetAttribute(Attr.Enemy.SmokeCloaked) == true then
-		local cloak = ensureRigPart(
-			rig,
-			"smokeCloakShell",
-			"AlchemistSporeCloak",
-			Color3.fromRGB(92, 224, 68),
-			Enum.Material.ForceField,
-			Enum.PartType.Ball,
-			0.42
-		)
-		cloak.Size = Vector3.new(5.8, 6.4, 5.8)
-		cloak.Position = pos + Vector3.new(0, 0.4, 0)
-	else
+-- Alquimista de la Peste Niebla de Esporas: eerie toxic spore cloak shimmer.
+local function updateSmokeCloak(rig: Rig, model: Model, pos: Vector3)
+	if model:GetAttribute(Attr.Enemy.SmokeCloaked) ~= true then
 		clearRigPart(rig, "smokeCloakShell")
+		return
 	end
+	local cloak = ensureRigPart(rig, SMOKE_CLOAK_SPEC)
+	cloak.Size = Vector3.new(5.8, 6.4, 5.8)
+	cloak.Position = pos + Vector3.new(0, 0.4, 0)
+end
+
+local function updateExpandedStatusOverlays(rig: Rig, model: Model, pos: Vector3, clock: number)
+	updateBoneShield(rig, model, pos, clock)
+	updatePetrifyShell(rig, model, pos)
+	updateReliquaryLeak(rig, model, pos, clock)
+	updateOverheatRing(rig, model, pos, clock)
+	updateSmokeCloak(rig, model, pos)
 end
 
 function EnemyOverlays.updateStatusOverlays(

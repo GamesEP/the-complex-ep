@@ -61,8 +61,12 @@ local CHARGE_ARC_FADE_GAIN = 0.34
 local CLEAVE_FLOOR_Y = 0.26
 local CLEAVE_ECHO_DELAY = 0.05
 local CLEAVE_ECHO_LIFT = Vector3.new(0, 0.45, 0)
+local CLEAVE_ECHO_RADIUS = 7.2
 local CLEAVE_ECHO_ROLL = math.rad(-10)
 local CLEAVE_RING_COLOR = Color3.fromRGB(255, 130, 45)
+local CLEAVE_BURST_CORE = Color3.fromRGB(255, 248, 210)
+local CLEAVE_DEBRIS_COLOR = Color3.fromRGB(255, 175, 55)
+local CLEAVE_DEBRIS_ACCENT = Color3.fromRGB(255, 245, 185)
 
 local chargeArcs: { Part }? = nil
 local chargeAura: Part? = nil
@@ -171,13 +175,23 @@ end
 -- Heavy attack: directional forward molten-gold crescent cleave + staggered echo + forward cone sparks & debris.
 local function heavyCleaveVfx(origin: Vector3, dir: Vector3)
 	local groundPos = Vector3.new(origin.X, CLEAVE_FLOOR_Y, origin.Z)
-	SlashVfx.play("defaultHeavy", origin, dir)
+	SlashVfx.play({
+		preset = "defaultHeavy",
+		origin = origin,
+		direction = dir,
+	})
 	task.delay(CLEAVE_ECHO_DELAY, function()
-		SlashVfx.play("defaultHeavy", origin + CLEAVE_ECHO_LIFT, dir, 7.2, CLEAVE_ECHO_ROLL)
+		SlashVfx.play({
+			preset = "defaultHeavy",
+			origin = origin + CLEAVE_ECHO_LIFT,
+			direction = dir,
+			radius = CLEAVE_ECHO_RADIUS,
+			rollRad = CLEAVE_ECHO_ROLL,
+		})
 	end)
 	Vfx.burst({
 		position = origin + dir * 3.8,
-		color = Color3.fromRGB(255, 248, 210),
+		color = CLEAVE_BURST_CORE,
 		fadeTo = CLEAVE_RING_COLOR,
 		count = 22,
 		speed = NumberRange.new(22, 42),
@@ -198,8 +212,8 @@ local function heavyCleaveVfx(origin: Vector3, dir: Vector3)
 		origin = groundPos + dir * 5.2,
 		count = 8,
 		radius = 2.2,
-		color = Color3.fromRGB(255, 175, 55),
-		accentColor = Color3.fromRGB(255, 245, 185),
+		color = CLEAVE_DEBRIS_COLOR,
+		accentColor = CLEAVE_DEBRIS_ACCENT,
 		speed = 24,
 		upSpeed = 16,
 		duration = 0.44,

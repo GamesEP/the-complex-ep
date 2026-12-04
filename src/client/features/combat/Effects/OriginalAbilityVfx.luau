@@ -24,6 +24,12 @@ local Common = require(script.Parent.Common)
 
 local OriginalAbilityVfx = {}
 
+-- Torbellino (`spin`).
+local SPIN_FLOOR_Y = 0.26
+local SPIN_RING_COLOR = Color3.fromRGB(255, 195, 65)
+local SPIN_DEBRIS_COLOR = Color3.fromRGB(255, 185, 65)
+local SPIN_DEBRIS_ACCENT = Color3.fromRGB(255, 248, 200)
+
 -- Stinger: a ribbon trail on the root, a needle glint ahead of the blade, echoes and Mach rings.
 local STINGER_TRAIL_HALF_HEIGHT = 1.35
 local STINGER_TRAIL_HEAD = Color3.fromRGB(255, 235, 190)
@@ -35,6 +41,13 @@ local STINGER_TRAIL_WIDTH_TAIL = 0.05
 local STINGER_TRAIL_LIFETIME = 0.28
 local STINGER_TRAIL_STOP_GRACE = 0.02
 local STINGER_TRAIL_DEBRIS_GRACE = 0.36
+local STINGER_FLASH_COLOR = Color3.fromRGB(255, 115, 55)
+local STINGER_BURST_CORE = Color3.fromRGB(255, 240, 185)
+local STINGER_BURST_END = Color3.fromRGB(255, 60, 40)
+local STINGER_END_BURST_CORE = Color3.fromRGB(255, 240, 175)
+local STINGER_END_BURST_END = Color3.fromRGB(255, 65, 45)
+local STINGER_MACH_COLOR = Color3.fromRGB(255, 210, 125)
+local STINGER_FLOOR_Y = 0.28
 local STINGER_NEEDLE_SIZE = Vector3.new(0.54, 0.54, 6.2)
 local STINGER_NEEDLE_COLOR = Color3.fromRGB(255, 240, 185)
 local STINGER_NEEDLE_TRANSPARENCY = 0.08
@@ -70,6 +83,7 @@ local STINGER_SKID_END_SIZE = Vector3.new(0.32, 0.04, 4.0)
 -- Over Drive charge: four outer arcs closing in and four inner ones opening out, counter-rotating.
 local OD_CHARGE_MIN_SECONDS = 0.1
 local OD_CHARGE_ARCS = 4
+local OD_CHARGE_MARK_Y = 0.3
 local OD_CHARGE_OUTER_SIZE = Vector3.new(0.34, 0.18, 2.2)
 local OD_CHARGE_OUTER_COLOR = Color3.fromRGB(215, 65, 255)
 local OD_CHARGE_OUTER_SPAWN_TRANSPARENCY = 0.38
@@ -110,19 +124,29 @@ local OD_CUT_CORE = Color3.fromRGB(255, 228, 255)
 local OD_CUT_LENGTH = 14.5
 local OD_CUT_FINAL_LENGTH = 18.0
 local OD_CUT_DURATION = 0.28
+local OD_CUT_FLOOR_Y = 0.28
+
+type BladeTearSpec = {
+	center: Vector3,
+	facingDir: Vector3,
+	rollRad: number,
+	length: number,
+	primaryColor: Color3,
+	coreColor: Color3,
+}
 
 -- Dynamic 360° whirlwind cyclone (`Torbellino`): pooled 3-layer spiral cyclone prefab
 -- (`VfxSlashArc` with `whirlwindSwirl`) following the player + floor shock ring + ember debris.
 function OriginalAbilityVfx.spin(root: BasePart)
 	local radius = Config.SPIN_RADIUS
-	local origin = Vector3.new(root.Position.X, 0.26, root.Position.Z)
+	local origin = Vector3.new(root.Position.X, SPIN_FLOOR_Y, root.Position.Z)
 
 	SlashVfx.playFollow(root, "spinWhirlwind", radius)
 	Vfx.ring({
 		position = origin,
 		from = 2.0,
 		to = radius * 1.05,
-		color = Color3.fromRGB(255, 195, 65),
+		color = SPIN_RING_COLOR,
 		duration = 0.38,
 		width = 0.78,
 		rise = 0.85,
@@ -131,8 +155,8 @@ function OriginalAbilityVfx.spin(root: BasePart)
 		origin = root.Position,
 		count = 10,
 		radius = radius * 0.4,
-		color = Color3.fromRGB(255, 185, 65),
-		accentColor = Color3.fromRGB(255, 248, 200),
+		color = SPIN_DEBRIS_COLOR,
+		accentColor = SPIN_DEBRIS_ACCENT,
 		speed = 24,
 		upSpeed = 12,
 		duration = 0.38,
@@ -185,6 +209,73 @@ local function attachStingerTrail(root: BasePart, duration: number)
 	Debris:AddItem(botAtt, duration + STINGER_TRAIL_DEBRIS_GRACE)
 end
 
+local function finishStingerThrust(root: BasePart, dir: Vector3, needle: Part, halo: Part)
+	if root.Parent then
+		local endPos = root.Position + dir * 3.5
+		Vfx.ring({
+			position = Vector3.new(endPos.X, STINGER_FLOOR_Y, endPos.Z),
+			from = 1.2,
+			to = 6.2,
+			color = STINGER_FLASH_COLOR,
+			duration = 0.24,
+			width = 0.55,
+		})
+		Vfx.burst({
+			position = endPos,
+			color = STINGER_END_BURST_CORE,
+			fadeTo = STINGER_END_BURST_END,
+			count = 16,
+			speed = NumberRange.new(14, 28),
+			lifetime = NumberRange.new(0.18, 0.35),
+			size = 0.45,
+			spread = 55,
+			drag = 4,
+			direction = dir,
+		})
+	end
+	TweenService:Create(
+		needle,
+		TweenInfo.new(STINGER_NEEDLE_FADE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = STINGER_NEEDLE_END_SIZE, Transparency = 1 }
+	):Play()
+	TweenService:Create(
+		halo,
+		TweenInfo.new(STINGER_HALO_FADE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = STINGER_HALO_END_SIZE, Transparency = 1 }
+	):Play()
+	Debris:AddItem(needle, STINGER_NEEDLE_DEBRIS)
+	Debris:AddItem(halo, STINGER_HALO_DEBRIS)
+end
+
+local function spawnStingerStepEcho(character: Instance?, curPos: Vector3, aimDir: Vector3, echoIndex: number)
+	local tint = STINGER_ECHO_COLORS[((echoIndex - 1) % #STINGER_ECHO_COLORS) + 1]
+	if character and character:IsA("Model") then
+		Common.spawnCharacterEcho(character, tint, STINGER_ECHO_TRANSPARENCY, STINGER_ECHO_FADE)
+	end
+	if echoIndex % 2 == 1 then
+		Vfx.spawnTweenedPart({
+			size = Vector3.new(2.2, 2.2, 0.28),
+			cframe = CFrame.lookAt(curPos + aimDir * 1.4, curPos + aimDir * 8),
+			color = STINGER_MACH_COLOR,
+			smooth = true,
+			material = Enum.Material.ForceField,
+			transparency = 0.2,
+			duration = 0.2,
+			goal = { Size = Vector3.new(5.2, 5.2, 0.12), Transparency = 1 },
+		})
+	end
+	local skidPos = curPos - Vector3.new(0, STINGER_SKID_DROP, 0)
+	Vfx.spawnTweenedPart({
+		size = STINGER_SKID_SIZE,
+		cframe = CFrame.lookAt(skidPos, skidPos + aimDir),
+		color = tint,
+		smooth = true,
+		transparency = STINGER_SKID_TRANSPARENCY,
+		duration = STINGER_SKID_SECONDS,
+		goal = { Size = STINGER_SKID_END_SIZE, Transparency = 1 },
+	})
+end
+
 -- DMC-style Stinger piercing thrust: ignition flash, supersonic Mach collar rings, echoes, trail.
 function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal: boolean?)
 	local dir = Vfx.flatUnit(direction)
@@ -197,15 +288,15 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 
 	Vfx.flash({
 		position = root.Position,
-		color = Color3.fromRGB(255, 115, 55),
+		color = STINGER_FLASH_COLOR,
 		range = 18,
 		brightness = 4.2,
 		duration = 0.28,
 	})
 	Vfx.burst({
 		position = root.Position,
-		color = Color3.fromRGB(255, 240, 185),
-		fadeTo = Color3.fromRGB(255, 60, 40),
+		color = STINGER_BURST_CORE,
+		fadeTo = STINGER_BURST_END,
 		count = 20,
 		speed = NumberRange.new(16, 32),
 		lifetime = NumberRange.new(0.2, 0.4),
@@ -232,91 +323,87 @@ function OriginalAbilityVfx.stinger(root: BasePart, direction: Vector3, isLocal:
 	local startedAt = os.clock()
 	local lastEchoAt = -1
 	local echoIndex = 0
-	local echoColors = STINGER_ECHO_COLORS
-
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
 		if elapsed >= duration or not root.Parent then
 			conn:Disconnect()
-			if root.Parent then
-				local endPos = root.Position + dir * 3.5
-				Vfx.ring({
-					position = Vector3.new(endPos.X, 0.28, endPos.Z),
-					from = 1.2,
-					to = 6.2,
-					color = Color3.fromRGB(255, 115, 55),
-					duration = 0.24,
-					width = 0.55,
-				})
-				Vfx.burst({
-					position = endPos,
-					color = Color3.fromRGB(255, 240, 175),
-					fadeTo = Color3.fromRGB(255, 65, 45),
-					count = 16,
-					speed = NumberRange.new(14, 28),
-					lifetime = NumberRange.new(0.18, 0.35),
-					size = 0.45,
-					spread = 55,
-					drag = 4,
-					direction = dir,
-				})
-			end
-			TweenService:Create(
-				needle,
-				TweenInfo.new(STINGER_NEEDLE_FADE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Size = STINGER_NEEDLE_END_SIZE, Transparency = 1 }
-			):Play()
-			TweenService:Create(
-				halo,
-				TweenInfo.new(STINGER_HALO_FADE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ Size = STINGER_HALO_END_SIZE, Transparency = 1 }
-			):Play()
-			Debris:AddItem(needle, STINGER_NEEDLE_DEBRIS)
-			Debris:AddItem(halo, STINGER_HALO_DEBRIS)
+			finishStingerThrust(root, dir, needle, halo)
 			return
 		end
-
 		local curPos = root.Position
 		local aimDir = Vfx.flatUnit(root.CFrame.LookVector, dir)
 		needle.CFrame = CFrame.lookAt(curPos + aimDir * STINGER_NEEDLE_LEAD, curPos + aimDir * STINGER_AIM)
 		halo.CFrame = CFrame.lookAt(curPos + aimDir * STINGER_HALO_LEAD, curPos + aimDir * STINGER_AIM)
-
 		if elapsed - lastEchoAt >= STINGER_ECHO_INTERVAL then
 			lastEchoAt = elapsed
 			echoIndex += 1
-			local tint = echoColors[((echoIndex - 1) % #echoColors) + 1]
-			if character and character:IsA("Model") then
-				Common.spawnCharacterEcho(character, tint, STINGER_ECHO_TRANSPARENCY, STINGER_ECHO_FADE)
-			end
-			if echoIndex % 2 == 1 then
-				Vfx.spawnTweenedPart({
-					size = Vector3.new(2.2, 2.2, 0.28),
-					cframe = CFrame.lookAt(curPos + aimDir * 1.4, curPos + aimDir * 8),
-					color = Color3.fromRGB(255, 210, 125),
-					smooth = true,
-					material = Enum.Material.ForceField,
-					transparency = 0.2,
-					duration = 0.2,
-					goal = { Size = Vector3.new(5.2, 5.2, 0.12), Transparency = 1 },
-				})
-			end
-			local skidPos = curPos - Vector3.new(0, STINGER_SKID_DROP, 0)
-			Vfx.spawnTweenedPart({
-				size = STINGER_SKID_SIZE,
-				cframe = CFrame.lookAt(skidPos, skidPos + aimDir),
-				color = tint,
-				smooth = true,
-				transparency = STINGER_SKID_TRANSPARENCY,
-				duration = STINGER_SKID_SECONDS,
-				goal = { Size = STINGER_SKID_END_SIZE, Transparency = 1 },
-			})
+			spawnStingerStepEcho(character, curPos, aimDir, echoIndex)
 		end
 	end)
 
 	if isLocal ~= false then
 		SoundPlayer.play("abilityStinger")
 		PlayerAnimator.playLocal("stinger")
+	end
+end
+
+local function spawnOverDriveMarks(markedPositions: { any }, dur: number)
+	for idx, rawPos in ipairs(markedPositions) do
+		if typeof(rawPos) == "Vector3" then
+			local ground = Vector3.new(rawPos.X, OD_CHARGE_MARK_Y, rawPos.Z)
+			local lockColor = if idx == 3 then OD_CUT_FINAL elseif idx == 2 then OD_CUT_SECOND else OD_CUT_FIRST
+			Vfx.ring({
+				position = ground,
+				from = 6.2,
+				to = 1.8,
+				color = lockColor,
+				duration = dur,
+				width = 0.62,
+			})
+			Vfx.spawnTweenedPart({
+				size = Vector3.new(0.28, 12, 0.28),
+				cframe = CFrame.new(rawPos + Vector3.new(0, 4.5, 0)),
+				color = OD_CUT_CORE,
+				smooth = true,
+				transparency = 0.22,
+				duration = dur,
+				goal = { Size = Vector3.new(0.06, 16, 0.06), Transparency = 1 },
+			})
+		end
+	end
+end
+
+local function stepOverDriveArcs(outerArcs: { Part }, innerArcs: { Part }, rootPos: Vector3, elapsed: number, p: number)
+	local floorY = rootPos.Y - OD_CHARGE_FLOOR_DROP
+	local outerR = OD_CHARGE_OUTER_RADIUS
+		- p * OD_CHARGE_OUTER_CLOSE
+		+ math.sin(elapsed * OD_CHARGE_OUTER_JITTER_RATE) * OD_CHARGE_OUTER_JITTER
+	local innerR = OD_CHARGE_INNER_RADIUS
+		+ p * OD_CHARGE_INNER_OPEN
+		+ math.cos(elapsed * OD_CHARGE_INNER_JITTER_RATE) * OD_CHARGE_INNER_JITTER
+	local outerCol = Color3.fromRGB(255, math.round(65 + p * 85), math.round(245 - p * 165))
+	for i = 1, OD_CHARGE_ARCS do
+		local oa = elapsed * (OD_CHARGE_OUTER_SPEED + p * OD_CHARGE_OUTER_SPEED_GAIN) + (i - 1) * (math.pi * 0.5)
+		local opt = Vector3.new(rootPos.X + math.cos(oa) * outerR, floorY, rootPos.Z + math.sin(oa) * outerR)
+		local otan = Vector3.new(-math.sin(oa), 0, math.cos(oa))
+		outerArcs[i].Size = Vector3.new(OD_CHARGE_OUTER_WIDTH, OD_CHARGE_OUTER_HEIGHT, outerR * OD_CHARGE_OUTER_LENGTH)
+		outerArcs[i].CFrame = CFrame.lookAt(opt, opt + otan)
+		outerArcs[i].Color = outerCol
+		outerArcs[i].Transparency = OD_CHARGE_OUTER_FADE - p * OD_CHARGE_OUTER_FADE_GAIN
+
+		local ia = -elapsed * (OD_CHARGE_INNER_SPEED + p * OD_CHARGE_INNER_SPEED_GAIN)
+			+ (i - 1) * (math.pi * 0.5)
+			+ math.pi * 0.25
+		local ipt = Vector3.new(
+			rootPos.X + math.cos(ia) * innerR,
+			floorY + OD_CHARGE_INNER_LIFT,
+			rootPos.Z + math.sin(ia) * innerR
+		)
+		local itan = Vector3.new(-math.sin(ia), 0, math.cos(ia))
+		innerArcs[i].Size = Vector3.new(OD_CHARGE_INNER_WIDTH, OD_CHARGE_INNER_HEIGHT, innerR * OD_CHARGE_INNER_LENGTH)
+		innerArcs[i].CFrame = CFrame.lookAt(ipt, ipt + itan)
+		innerArcs[i].Transparency = OD_CHARGE_INNER_FADE - p * OD_CHARGE_INNER_FADE_GAIN
 	end
 end
 
@@ -327,52 +414,33 @@ function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number
 	model.Name = "OverDriveChargeAura"
 	model.Parent = workspace
 
-	-- Mark the up-to-3 nearest locked enemies with contracting violet-gold judgment rings.
 	if type(markedPositions) == "table" then
-		for idx, rawPos in ipairs(markedPositions) do
-			if typeof(rawPos) == "Vector3" then
-				local ground = Vector3.new(rawPos.X, 0.3, rawPos.Z)
-				local lockColor = if idx == 3 then OD_CUT_FINAL elseif idx == 2 then OD_CUT_SECOND else OD_CUT_FIRST
-				Vfx.ring({
-					position = ground,
-					from = 6.2,
-					to = 1.8,
-					color = lockColor,
-					duration = dur,
-					width = 0.62,
-				})
-				Vfx.spawnTweenedPart({
-					size = Vector3.new(0.28, 12, 0.28),
-					cframe = CFrame.new(rawPos + Vector3.new(0, 4.5, 0)),
-					color = OD_CUT_CORE,
-					smooth = true,
-					transparency = 0.22,
-					duration = dur,
-					goal = { Size = Vector3.new(0.06, 16, 0.06), Transparency = 1 },
-				})
-			end
-		end
+		spawnOverDriveMarks(markedPositions, dur)
 	end
 
 	local outerArcs: { Part } = {}
 	local innerArcs: { Part } = {}
 	for _ = 1, OD_CHARGE_ARCS do
-		local o = Vfx.smoothPart(
-			OD_CHARGE_OUTER_SIZE,
-			CFrame.new(root.Position),
-			OD_CHARGE_OUTER_COLOR,
-			OD_CHARGE_OUTER_SPAWN_TRANSPARENCY
+		table.insert(
+			outerArcs,
+			Vfx.part({
+				parent = model,
+				size = OD_CHARGE_OUTER_SIZE,
+				cframe = CFrame.new(root.Position),
+				color = OD_CHARGE_OUTER_COLOR,
+				transparency = OD_CHARGE_OUTER_SPAWN_TRANSPARENCY,
+			})
 		)
-		o.Parent = model
-		table.insert(outerArcs, o)
-		local n = Vfx.smoothPart(
-			OD_CHARGE_INNER_SIZE,
-			CFrame.new(root.Position),
-			OD_CHARGE_INNER_COLOR,
-			OD_CHARGE_INNER_SPAWN_TRANSPARENCY
+		table.insert(
+			innerArcs,
+			Vfx.part({
+				parent = model,
+				size = OD_CHARGE_INNER_SIZE,
+				cframe = CFrame.new(root.Position),
+				color = OD_CHARGE_INNER_COLOR,
+				transparency = OD_CHARGE_INNER_SPAWN_TRANSPARENCY,
+			})
 		)
-		n.Parent = model
-		table.insert(innerArcs, n)
 	end
 
 	local conn: RBXScriptConnection? = nil
@@ -392,112 +460,42 @@ function OriginalAbilityVfx.playOverDriveCharge(root: BasePart, duration: number
 			cleanup()
 			return
 		end
-		local p = math.clamp(elapsed / dur, 0, 1)
-		local floorY = root.Position.Y - OD_CHARGE_FLOOR_DROP
-		local outerR = OD_CHARGE_OUTER_RADIUS
-			- p * OD_CHARGE_OUTER_CLOSE
-			+ math.sin(elapsed * OD_CHARGE_OUTER_JITTER_RATE) * OD_CHARGE_OUTER_JITTER
-		local innerR = OD_CHARGE_INNER_RADIUS
-			+ p * OD_CHARGE_INNER_OPEN
-			+ math.cos(elapsed * OD_CHARGE_INNER_JITTER_RATE) * OD_CHARGE_INNER_JITTER
-		local outerCol = Color3.fromRGB(255, math.round(65 + p * 85), math.round(245 - p * 165))
-		for i = 1, OD_CHARGE_ARCS do
-			local oa = elapsed * (OD_CHARGE_OUTER_SPEED + p * OD_CHARGE_OUTER_SPEED_GAIN) + (i - 1) * (math.pi * 0.5)
-			local opt =
-				Vector3.new(root.Position.X + math.cos(oa) * outerR, floorY, root.Position.Z + math.sin(oa) * outerR)
-			local otan = Vector3.new(-math.sin(oa), 0, math.cos(oa))
-			outerArcs[i].Size =
-				Vector3.new(OD_CHARGE_OUTER_WIDTH, OD_CHARGE_OUTER_HEIGHT, outerR * OD_CHARGE_OUTER_LENGTH)
-			outerArcs[i].CFrame = CFrame.lookAt(opt, opt + otan)
-			outerArcs[i].Color = outerCol
-			outerArcs[i].Transparency = OD_CHARGE_OUTER_FADE - p * OD_CHARGE_OUTER_FADE_GAIN
-
-			local ia = -elapsed * (OD_CHARGE_INNER_SPEED + p * OD_CHARGE_INNER_SPEED_GAIN)
-				+ (i - 1) * (math.pi * 0.5)
-				+ math.pi * 0.25
-			local ipt = Vector3.new(
-				root.Position.X + math.cos(ia) * innerR,
-				floorY + OD_CHARGE_INNER_LIFT,
-				root.Position.Z + math.sin(ia) * innerR
-			)
-			local itan = Vector3.new(-math.sin(ia), 0, math.cos(ia))
-			innerArcs[i].Size =
-				Vector3.new(OD_CHARGE_INNER_WIDTH, OD_CHARGE_INNER_HEIGHT, innerR * OD_CHARGE_INNER_LENGTH)
-			innerArcs[i].CFrame = CFrame.lookAt(ipt, ipt + itan)
-			innerArcs[i].Transparency = OD_CHARGE_INNER_FADE - p * OD_CHARGE_INNER_FADE_GAIN
-		end
+		stepOverDriveArcs(outerArcs, innerArcs, root.Position, elapsed, math.clamp(elapsed / dur, 0, 1))
 	end)
 	return cleanup
 end
 
-local function spawnDimensionalBladeTear(
-	center: Vector3,
-	facingDir: Vector3,
-	rollRad: number,
-	length: number,
-	primaryColor: Color3,
-	coreColor: Color3
-)
-	local baseCf = CFrame.lookAt(center, center + facingDir) * CFrame.Angles(0, 0, rollRad)
+local function spawnDimensionalBladeTear(spec: BladeTearSpec)
+	local baseCf = CFrame.lookAt(spec.center, spec.center + spec.facingDir) * CFrame.Angles(0, 0, spec.rollRad)
 	-- Outer crimson/violet dimensional slash ribbon expanding across the enemy.
 	Vfx.spawnTweenedPart({
-		size = Vector3.new(length * 0.45, 0.95, 0.36),
+		size = Vector3.new(spec.length * 0.45, 0.95, 0.36),
 		cframe = baseCf,
-		color = primaryColor,
+		color = spec.primaryColor,
 		smooth = true,
 		transparency = 0.08,
 		duration = OD_CUT_DURATION,
-		goal = { Size = Vector3.new(length, 0.08, 0.10), Transparency = 1 },
+		goal = { Size = Vector3.new(spec.length, 0.08, 0.10), Transparency = 1 },
 	})
 	-- Razor-bright incandescent core tear.
 	Vfx.spawnTweenedPart({
-		size = Vector3.new(length * 0.55, 0.38, 0.22),
+		size = Vector3.new(spec.length * 0.55, 0.38, 0.22),
 		cframe = baseCf,
-		color = coreColor,
+		color = spec.coreColor,
 		smooth = true,
 		transparency = 0.0,
 		duration = OD_CUT_DURATION * 0.85,
-		goal = { Size = Vector3.new(length * 1.15, 0.04, 0.06), Transparency = 1 },
+		goal = { Size = Vector3.new(spec.length * 1.15, 0.04, 0.06), Transparency = 1 },
 	})
 end
 
--- Corte Final (`overdriveWave`): precision dimensional Judgment Cut right across one of the 3
--- nearest locked enemies (`targetPos`), connected briefly back to the caster (`origin`).
-function OriginalAbilityVfx.overDriveWave(origin: Vector3, targetPos: Vector3, waveIndex: number)
-	local isFinal = waveIndex >= Config.OVERDRIVE_WAVES
-	local primaryColor = if isFinal then OD_CUT_FINAL elseif waveIndex == 2 then OD_CUT_SECOND else OD_CUT_FIRST
-	local coreColor = if isFinal then OD_CUT_CORE_FINAL else OD_CUT_CORE
-	local cutLength = if isFinal then OD_CUT_FINAL_LENGTH else OD_CUT_LENGTH
-
-	local delta = Vector3.new(targetPos.X - origin.X, 0, targetPos.Z - origin.Z)
-	local dir = if delta.Magnitude > 1e-3 then delta.Unit else Vector3.new(0, 0, -1)
-	local cutCenter = targetPos + Vector3.new(0, 1.1, 0)
-	local ground = Vector3.new(targetPos.X, 0.28, targetPos.Z)
-
-	-- Brief dimensional tether linking the caster's blade to the executed target.
-	if delta.Magnitude > 2.5 then
-		Vfx.tether({
-			from = origin + Vector3.new(0, 1.2, 0),
-			to = cutCenter,
-			color = primaryColor,
-			coreColor = coreColor,
-			duration = 0.22,
-			width = if isFinal then 0.95 else 0.65,
-			curve = 1.6,
-		})
-	end
-
-	-- Directional textured slash arc + razor dimensional blade tear(s) across the target.
-	local preset = if isFinal then "defaultHeavy" else "finisher"
-	local roll = if isFinal then math.rad(36) elseif waveIndex == 1 then math.rad(32) else math.rad(-34)
-	SlashVfx.play(preset, cutCenter - dir * 2.0, dir, if isFinal then 9.5 else 7.8, roll)
-	if isFinal then
-		spawnDimensionalBladeTear(cutCenter, dir, math.rad(36), cutLength, primaryColor, coreColor)
-		spawnDimensionalBladeTear(cutCenter, dir, math.rad(-36), cutLength, primaryColor, coreColor)
-	else
-		spawnDimensionalBladeTear(cutCenter, dir, roll, cutLength, primaryColor, coreColor)
-	end
-
+local function spawnOverDriveImpact(
+	cutCenter: Vector3,
+	ground: Vector3,
+	primaryColor: Color3,
+	coreColor: Color3,
+	isFinal: boolean
+)
 	ImpactVfx.play("hitHeavy", cutCenter)
 	Vfx.ring({
 		position = ground,
@@ -539,6 +537,71 @@ function OriginalAbilityVfx.overDriveWave(origin: Vector3, targetPos: Vector3, w
 			stretch = true,
 		})
 	end
+end
+
+-- Corte Final (`overdriveWave`): precision dimensional Judgment Cut right across one of the 3
+-- nearest locked enemies (`targetPos`), connected briefly back to the caster (`origin`).
+function OriginalAbilityVfx.overDriveWave(origin: Vector3, targetPos: Vector3, waveIndex: number)
+	local isFinal = waveIndex >= Config.OVERDRIVE_WAVES
+	local primaryColor = if isFinal then OD_CUT_FINAL elseif waveIndex == 2 then OD_CUT_SECOND else OD_CUT_FIRST
+	local coreColor = if isFinal then OD_CUT_CORE_FINAL else OD_CUT_CORE
+	local cutLength = if isFinal then OD_CUT_FINAL_LENGTH else OD_CUT_LENGTH
+
+	local delta = Vector3.new(targetPos.X - origin.X, 0, targetPos.Z - origin.Z)
+	local dir = Vfx.flatUnit(delta)
+	local cutCenter = targetPos + Vector3.new(0, 1.1, 0)
+	local ground = Vector3.new(targetPos.X, OD_CUT_FLOOR_Y, targetPos.Z)
+
+	if delta.Magnitude > 2.5 then
+		Vfx.tether({
+			from = origin + Vector3.new(0, 1.2, 0),
+			to = cutCenter,
+			color = primaryColor,
+			coreColor = coreColor,
+			duration = 0.22,
+			width = if isFinal then 0.95 else 0.65,
+			curve = 1.6,
+		})
+	end
+
+	local preset = if isFinal then "defaultHeavy" else "finisher"
+	local roll = if isFinal then math.rad(36) elseif waveIndex == 1 then math.rad(32) else math.rad(-34)
+	SlashVfx.play({
+		preset = preset,
+		origin = cutCenter - dir * 2.0,
+		direction = dir,
+		radius = if isFinal then 9.5 else 7.8,
+		rollRad = roll,
+	})
+	if isFinal then
+		spawnDimensionalBladeTear({
+			center = cutCenter,
+			facingDir = dir,
+			rollRad = math.rad(36),
+			length = cutLength,
+			primaryColor = primaryColor,
+			coreColor = coreColor,
+		})
+		spawnDimensionalBladeTear({
+			center = cutCenter,
+			facingDir = dir,
+			rollRad = math.rad(-36),
+			length = cutLength,
+			primaryColor = primaryColor,
+			coreColor = coreColor,
+		})
+	else
+		spawnDimensionalBladeTear({
+			center = cutCenter,
+			facingDir = dir,
+			rollRad = roll,
+			length = cutLength,
+			primaryColor = primaryColor,
+			coreColor = coreColor,
+		})
+	end
+
+	spawnOverDriveImpact(cutCenter, ground, primaryColor, coreColor, isFinal)
 end
 
 return OriginalAbilityVfx

@@ -33,15 +33,15 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `server/features/enemies/EnemyService/` | Spawns, moves and damages enemies; carries out what `Brain` decides. `init` is the public API, the Heartbeat step and the board; `Spawn`, `Motion`, `Actions` + `BossActions`, `Projectiles`, `Axe`, `Hazards`, `Grab`, `Boss`, `Debug` and `Common` are the parts ([layout](#enemyservice)). |
 | `server/features/enemies/WaveDirector` | Runs the waves of the room `RunDirector` hands it (`runRoom`), scaled (`Waves.scaleHorde`, `DifficultyScaling.scaleWave`), capped (`Waves.capWave`), and placed around the far perimeter (`Waves.spawnRingFar`), and reports the clear. |
 | `client/core/SoundPlayer` | Shared 3D spatial & 2D UI audio player, preloading, and `CombatSfx` listener (used by combat, UI screens, and revive visuals). |
-| `client/core/Vfx` | Shared effect primitives `Effects` and `EnemyAnimator` both build on: smooth Beam rings (`ring`, `circle`), particle bursts (`burst`), pooled light flashes (`flash`), plus inert/smooth VFX parts and segment/list helpers. See [Effect primitives](#effect-primitives). |
+| `client/core/Vfx/` | Shared effect primitives `Effects`, `EnemyAnimator`, `ReviveVisuals`, and `DoorGuide` build on: smooth Beam rings (`ring`, `circle`), particle bursts (`burst`), pooled light flashes (`flash`), dynamic `lightning`/`pillar`/`tether`/`debris`, typed inert/smooth VFX parts (`part`, `smoothPart`, `spawnTweenedPart`), `silhouette`, `getModelTemplate`, shared easing curves (`ease`), and `resolveTexture`. `init` owns the single lazy Heartbeat; `Types`, `Parts`, `Rings`, and `Dynamic` are the parts. See [Effect primitives](#effect-primitives). |
 | `client/features/camera/IsoCamera` | The isometric camera. |
 | `client/features/combat/CombatInput/` | Attack, dash, block and the ability slots on every input device, predicted before the server confirms. `init` is the public API and the shared `Context`; `Status`, `TargetLock`, `CombatMotion`, `ActionState`, `MeleeInput`, `DefensiveInput`, `AbilityInput`, `CombatFrame` and `InputBindings` are the parts ([layout](#combatinput)). |
-| `client/features/combat/Effects/` | The local player's predicted combat visuals (combo, dash and double jump, heavy charge and cleave, lock ring, the three original abilities), the drafted abilities' broadcast visuals, local SFX and local animation triggers. `init` is the public surface and the `CombatVfx` listener; `ComboVfx`, `MovementVfx`, `HeavyVfx`, `LockIndicator`, `OriginalAbilityVfx`, `AbilityVfx` and `Common` are the parts ([layout](#effects)). |
+| `client/features/combat/Effects/` | The local player's predicted combat visuals (combo, dash and double jump, heavy charge and cleave, lock ring, the three original abilities), the drafted abilities' broadcast visuals, local SFX and local animation triggers. `init` is the public surface and the `CombatVfx` listener; `ComboVfx`, `MovementVfx`, `HeavyVfx`, `LockIndicator`, `OriginalAbilityVfx`, `AbilityVfx`, `BulwarkVfx`, `BarrierVfx` and `Common` are the parts ([layout](#effects)). |
 | `client/features/combat/PlayerAnimator` | Procedural `Stepped` joint animator for every player's character (`AnimationConstraint` and `Motor6D`). |
 | `client/features/combat/ui/AbilityEmblems` | Geometric vector icon builders for each ability emblem rendered inside `CombatHud`'s actuators. |
 | `client/features/combat/ui/CombatHud/` | Health, squad vitals, cooldowns, active buff timers, wave, boss bar, urgent plates. `init` is the root component and the only caller of hooks; `VitalsPanel`, `SectorHeader`, `BossHealthBar`, `UrgentOverlays` and `HazardArc` are the zones. How it is put together and how to add a zone or a buff: [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud). |
 | `client/features/drops/DropVisuals` | Client-only bobbing and rotation for drops in `workspace.World.Drops`. |
-| `client/features/enemies/EnemyAnimator/` | Client-side 60 FPS `Motor6D.C0` & skinned `Bone.Transform` animator for rigged `.rbxmx` enemies (walking, weapon attacks, Gothic skinned-rig clips via `GothicRig`, axe throw/retrieve, ranged recoil, and client-side death collapses), plus every enemy telegraph and one-shot effect. `init` owns the rig state and the frame; `RigPose`, `EnemyTelegraphs`, `EnemyOverlays`, `EnemyVfx`, `EnemyDeaths` and `ToxicPools` are the parts ([layout](#enemyanimator)). |
+| `client/features/enemies/EnemyAnimator/` | Client-side 60 FPS `Motor6D.C0` & skinned `Bone.Transform` animator for rigged `.rbxmx` enemies (walking, weapon attacks, Gothic skinned-rig clips via `GothicRig`, axe throw/retrieve, ranged recoil, and client-side death collapses), plus every enemy telegraph and one-shot effect. `init` owns the rig state and the frame; `RigPose`, `EnemyTelegraphs`, `EnemyOverlays`, `EnemyVfx`, `EnemyBossVfx`, `EnemyExpandedVfx`, `EnemyDeaths` and `ToxicPools` are the parts ([layout](#enemyanimator)). |
 | `client/features/world/ArenaTheme` | Smoothly tweens the active arena's neon accents, PointLights, and `Lighting` ambient to the floor's palette (`Config.FLOOR_THEMES`, normal or boss room), `Config.CLEARED_THEME` on a clear, and a Hub palette. `Config.WAVE_THEMES` is the fallback and the debug override. |
 
 Every number is in `Config/Combat.luau`, `Config/Drops.luau`, `Config/Enemies.luau`, `Config/EnemyAttacks.luau`, `Config/Difficulty.luau`, `Config/World.luau`, `Config/Audio.luau` and `Config/Animations.luau` — except the purely cosmetic numbers of `Effects` and `EnemyAnimator`, which are named constants at the top of the part that draws them (see [Module layout](#module-layout)).
@@ -679,9 +679,11 @@ light, and inert parts with:
   re-seeded branching electric arcs, curved `Beam` tethers (with optional scrolling `VfxTextures`
   keys such as `"beamEnergy"` or `"chainLinks"`), and gravity-stepped tumbling debris chunks, all
   stepped by the same single shared `Heartbeat` loop.
-- **Part and line helpers** (`smoothPart`, `spawnTweenedPart`, `makeVfxPart`, `flatUnit`,
-  `positionSegment`, `silhouette`, `destroyPartList`) — anchored, collision-free, query-free
-  neon/smooth parts, bone-preserving skinned silhouettes, and segment stretch helpers.
+- **Part and line helpers** (`part`, `smoothPart`, `spawnTweenedPart`, `getModelTemplate`, `flatUnit`,
+  `positionSegment`, `silhouette`, `destroyPartList`, `ease`, `resolveTexture`, `resolveTextureUri`) —
+  typed anchored, collision-free, query-free neon/smooth parts, bone-preserving skinned silhouettes,
+  diagnostic-reporting `.rbxmx` prefab lookup, shared easing curves, and texture resolution shared
+  by the pooled players below.
 
 ### Layered greyscale textured VFX pipeline
 
@@ -706,7 +708,7 @@ client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and 
   parry deflects (`parryDeflect`), exploder cores, beam muzzles, chain snaps, and shadow poofs.
 - **`client/core/BeamVfx`** (`VfxBeamLance.rbxmx`): pooled 3-layer scrolling `Beam` lance driving
   Mago de Vitral's `arcaneLance`.
-- **`client/features/combat/Effects/AbilityVfx`** (`VfxProtectBarrier.rbxmx`, `VfxBulwarkArmor.rbxmx`):
+- **`client/features/combat/Effects/BarrierVfx` + `BulwarkVfx`** (`VfxProtectBarrier.rbxmx`, `VfxBulwarkArmor.rbxmx`):
   defensive ability prefabs cloned per cast — Barrera wraps each living player in a translucent
   cathedral stained-glass cut icosahedron (`PROTECT_BARRIER_RADIUS = 6.2`, 25 dark wrought-iron
   lead edges + 15 dual-layer specular `SmoothPlastic` and `ForceField` facets driven by real-time
@@ -837,7 +839,9 @@ wave, and the drafted abilities' broadcasts. Each effect family is a part that o
 | `HeavyVfx` | The charge aura and the crescent cleave. Holds the one charge in flight, so starting a charge always ends the last. |
 | `LockIndicator` | The ground lock ring, called every frame by `CombatFrame`; built once and then only moved. |
 | `OriginalAbilityVfx` | Torbellino, Estocada, and Corte Final's channel and waves. |
-| `AbilityVfx` | The six drafted abilities on `UseAbility`, including the live heal-zone list `clearZones` empties. |
+| `AbilityVfx` | Rugido, Vórtice, Santuario (including `clearHealZones`), Repulsión, and local cast pose/SFX. |
+| `BulwarkVfx` | Coraza's tempered-bronze second skin (`VfxBulwarkArmor.rbxmx`) and active rig tracking. |
+| `BarrierVfx` | Barrera's stained-glass icosahedron dome (`VfxProtectBarrier.rbxmx`), Fresnel shimmer, facet shattering, hit ripples, and break shards. |
 | `Common` | `rootOfPlayer` and `spawnCharacterEcho`, the two stateless helpers more than one family needs. |
 
 ### EnemyAnimator
@@ -852,9 +856,11 @@ uses into module locals in its `init`, so per-frame code never looks a table up 
 | `RigPose` | Finding `Group`-tagged joints and skinned `Bone`s, resolving and applying Motor6D and Gothic skinned-rig poses (`GothicRig`). Stateless. |
 | `EnemyTelegraphs` | The per-frame attack telegraphs: beam aim and orb (anchored to Gothic barrel muzzles), slam zone, spin trails, the bosses' guides, Voltaico's lightning. |
 | `EnemyOverlays` | The per-frame alert icon, stun halo, in-hand axe hiding, parry glint, and the Paso Fantasma ribbons and afterimages. |
-| `EnemyVfx` | One-shot effects spawned by server `EnemyAnim` events, plus `stepBallistics` for in-flight debris. |
+| `EnemyVfx` | One-shot enemy effects spawned by server `EnemyAnim` events, plus `stepBallistics` for in-flight debris. |
+| `EnemyBossVfx` | One-shot boss effects for Oh, My, Gon, and OhMyGon (cone smash, nova, phase shift, blade flare, gravity burst, shock rings). |
+| `EnemyExpandedVfx` | Dispatch table of one-shot effects for Frost Knight, Necromancer, Plague Alchemist, upgraded mechanics, and enemy combo synergies. |
 | `EnemyDeaths` | Client-side death clone spawning (`spawn`) and per-frame collapse stepping (`step`) for both Motor6D and Gothic skinned rigs. |
-| `ToxicPools` | The acid pools drawn over every hazard zone (using smooth `Vfx.circle` rims). |
+| `ToxicPools` | Pooled layered `GroundAoE` prefabs over every server hazard zone. |
 
 Each `RenderStepped` steps every rig — `RigPose.resolveTargetPose`, then the telegraph and overlay
 updaters, then blend and `applyPose`, then the Paso Fantasma trails, which must run *after* the

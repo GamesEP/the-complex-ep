@@ -19,6 +19,7 @@ local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
+local Vfx = require(Client.core.Vfx)
 
 local ReviveVisuals = {}
 
@@ -36,26 +37,15 @@ local folder: Folder = nil :: any
 
 local COLOR_DOWNED = Color3.fromRGB(255, 76, 86)
 local COLOR_CHANNELING = Color3.fromRGB(68, 240, 152)
+local COLOR_BEACON_BG = Color3.fromRGB(14, 17, 23)
+local COLOR_TRACK_BG = Color3.fromRGB(28, 34, 44)
 local ARC_COUNT = 12
-
-local function makeSmoothPart(name: string, color: Color3, material: Enum.Material, transparency: number): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Shape = Enum.PartType.Block
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = material
-	p.Color = color
-	p.Transparency = transparency
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	p.Parent = folder
-	return p
-end
+local VEIL_HEIGHT = 0.16
+local VEIL_Y = 0.14
+local ARC_Y = 0.22
+local ARC_LEN_OVERLAP = 1.24
+local PULSE_FREQ = 4.5
+local SPIN_RATE = 0.45
 
 local function destroyRig(player: Player)
 	local rig = rigs[player]
@@ -66,11 +56,7 @@ local function destroyRig(player: Player)
 	if rig.veil.Parent then
 		rig.veil:Destroy()
 	end
-	for _, seg in ipairs(rig.arcs) do
-		if seg.Parent then
-			seg:Destroy()
-		end
-	end
+	Vfx.destroyPartList(rig.arcs)
 	if rig.billboard.Parent then
 		rig.billboard:Destroy()
 	end
@@ -79,12 +65,24 @@ end
 local function createRig(player: Player): DownedRig
 	local diam = Config.ALLY_REVIVE_RADIUS * 2
 
-	local veil = makeSmoothPart(`ReviveVeil_{player.UserId}`, COLOR_DOWNED, Enum.Material.ForceField, 0.72)
-	veil.Size = Vector3.new(diam, 0.16, diam)
+	local veil = Vfx.part({
+		parent = folder,
+		name = `ReviveVeil_{player.UserId}`,
+		color = COLOR_DOWNED,
+		material = Enum.Material.ForceField,
+		transparency = 0.72,
+		size = Vector3.new(diam, VEIL_HEIGHT, diam),
+	})
 
 	local arcs: { Part } = {}
 	for i = 1, ARC_COUNT do
-		local seg = makeSmoothPart(`ReviveArc_{player.UserId}_{i}`, COLOR_DOWNED, Enum.Material.Neon, 0.32)
+		local seg = Vfx.part({
+			parent = folder,
+			name = `ReviveArc_{player.UserId}_{i}`,
+			color = COLOR_DOWNED,
+			material = Enum.Material.Neon,
+			transparency = 0.32,
+		})
 		table.insert(arcs, seg)
 	end
 
@@ -97,7 +95,7 @@ local function createRig(player: Player): DownedRig
 
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(14, 17, 23)
+	frame.BackgroundColor3 = COLOR_BEACON_BG
 	frame.BackgroundTransparency = 0.14
 	frame.BorderSizePixel = 0
 	frame.Parent = billboard
@@ -125,7 +123,7 @@ local function createRig(player: Player): DownedRig
 	local track = Instance.new("Frame")
 	track.Position = UDim2.fromOffset(8, 28)
 	track.Size = UDim2.new(1, -16, 0, 10)
-	track.BackgroundColor3 = Color3.fromRGB(28, 34, 44)
+	track.BackgroundColor3 = COLOR_TRACK_BG
 	track.BorderSizePixel = 0
 	track.Parent = frame
 
@@ -150,7 +148,7 @@ end
 local function step()
 	local seen: { [Player]: boolean } = {}
 	local radius = Config.ALLY_REVIVE_RADIUS
-	local arcLen = (2 * math.pi * radius) / ARC_COUNT * 1.24
+	local arcLen = (2 * math.pi * radius) / ARC_COUNT * ARC_LEN_OVERLAP
 	local clock = os.clock()
 
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -169,18 +167,18 @@ local function step()
 					SoundPlayer.play("reviveChannel", pos)
 				end
 				rig.wasChanneling = channeling
-				local pulse = 0.5 + 0.5 * math.sin(clock * 4.5)
-				rig.veil.CFrame = CFrame.new(pos.X, 0.14, pos.Z)
+				local pulse = 0.5 + 0.5 * math.sin(clock * PULSE_FREQ)
+				rig.veil.CFrame = CFrame.new(pos.X, VEIL_Y, pos.Z)
 				rig.veil.Color = if channeling then COLOR_CHANNELING else COLOR_DOWNED
 				rig.veil.Transparency = if channeling then (0.55 - 0.14 * progress) else (0.72 + 0.1 * pulse)
 
 				-- 12 smooth rounded perimeter arcs that illuminate clockwise as revive fills 0..1.
-				local spinOffset = clock * 0.45
+				local spinOffset = clock * SPIN_RATE
 				for i, seg in ipairs(rig.arcs) do
 					local segFrac = i / ARC_COUNT
 					local lit = channeling and segFrac <= (progress + 1 / ARC_COUNT * 0.35)
 					local a = spinOffset + (i / ARC_COUNT) * math.pi * 2
-					local pt = Vector3.new(pos.X + math.cos(a) * radius, 0.22, pos.Z + math.sin(a) * radius)
+					local pt = Vector3.new(pos.X + math.cos(a) * radius, ARC_Y, pos.Z + math.sin(a) * radius)
 					local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
 					seg.Size = Vector3.new(if lit then 0.44 else 0.28, if lit then 0.2 else 0.14, arcLen)
 					seg.CFrame = CFrame.lookAt(pt, pt + tangent)

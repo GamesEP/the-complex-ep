@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Client-only bobbing and rotation for enemy drops in `workspace.World.Drops`.
 
@@ -27,8 +28,11 @@ local function step()
 		if child:IsA("Model") then
 			local primary = child.PrimaryPart or child:FindFirstChild("Core")
 			if primary and primary:IsA("BasePart") then
-				local baseY = child:GetAttribute(Attr.Drop.BaseY)
-				if type(baseY) ~= "number" then
+				local baseYAttr = child:GetAttribute(Attr.Drop.BaseY)
+				local baseY: number
+				if type(baseYAttr) == "number" then
+					baseY = baseYAttr
+				else
 					baseY = primary.Position.Y
 					child:SetAttribute(Attr.Drop.BaseY, baseY)
 				end

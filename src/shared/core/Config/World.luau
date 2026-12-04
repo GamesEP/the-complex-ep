@@ -69,7 +69,6 @@ local PERIMETER_OBSTACLES = {
 local LANDMARK_OBSTACLES = {
 	{ x = 0, z = 0, halfX = 2.3, halfZ = 2.3 }, -- Runic Obelisk plinth
 	{ x = -64, z = 54, halfX = 2.8, halfZ = 3.4 }, -- Ruined Confessional (lower-SW flank)
-	{ x = -68, z = 16, halfX = 1.4, halfZ = 1.4 }, -- Mourner statue plinth
 	-- Freestanding North-aisle `Gothic_Pointed_Arch` stone legs (center archway stays open)
 	{ x = -5.4, z = -33.0, halfX = 1.6, halfZ = 1.8 },
 	{ x = 5.4, z = -33.0, halfX = 1.6, halfZ = 1.8 },

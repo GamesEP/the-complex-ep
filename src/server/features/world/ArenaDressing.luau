@@ -277,7 +277,6 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	-- Hulls live in `Config/World.luau` (`LANDMARK_OBSTACLES`): move both together.
 	{ model = "Obelisk_Runic", x = 0, y = 0.08, z = 0, yaw = 0, collide = true },
 	{ model = "Confessional_Ruined", x = -64.0, y = 0, z = 54.0, yaw = -105, collide = true },
-	{ model = "Mourner_Statue", x = -68.0, y = 0, z = 16.0, yaw = -90, collide = true },
 
 	-- Set 4: Flaming Stone Braziers (placed cleanly outside crypt fences, chests, & altars),
 	-- Articulated Reliquary Chests, & Destructible Supply Clusters

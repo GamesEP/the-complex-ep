@@ -23,10 +23,10 @@ import bpy
 from mathutils import Matrix, Quaternion
 
 # Sample stride in frames. Authored keys are always included on top of the stride, and the gap is
-# subdivided wherever a bone turns more than MAX_STEP_DEG between samples, so a 90-degree spin key
-# never collapses into a short-way slerp in the game.
-STRIDE = 3
-MAX_STEP_DEG = 60.0
+# subdivided wherever a bone turns more than MAX_STEP_DEG between samples, so snappy slash arcs,
+# Bezier ease-in/out curves, and 90-degree spins stay silky smooth in the game.
+STRIDE = 2
+MAX_STEP_DEG = 22.0
 
 M = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))
 M_T = M.transposed()

@@ -49,12 +49,18 @@ type Rig = Types.Rig
 local EnemyAnimator = {}
 
 -- Walk cycle: stride reaches full length at this ground speed (studs/s), eased in over
--- ~1/SPEED_SMOOTHING s, and never drops below MIN_STRIDE so an idle enemy still breathes.
+-- ~1/SPEED_SMOOTHING s. Motor6D rigs keep a slight idle sway floor (`MIN_STRIDE`), while
+-- skinned Gothic rigs slow their stride down cleanly when nearly stationary so feet don't shuffle.
 local FULL_STRIDE_SPEED = 12
 local SPEED_SMOOTHING = 10
 local MIN_STRIDE = 0.35
--- Pose blend per second of frame time (clamped to a full snap).
-local POSE_BLEND_RATE = 18
+local MIN_GOTHIC_STRIDE = 0.16
+-- Exponential pose damping rates (1/s, frame-rate independent via `1 - exp(-rate * dt)`):
+-- softer for idle/walk/windup transitions, brisk for hitstun, and razor-fast (yet pop-free)
+-- for melee strike whips so limbs never teleport on windup->strike handover.
+local POSE_BLEND_RATE = 14
+local COMBAT_BLEND_RATE = 22
+local STRIKE_BLEND_RATE = 36
 -- The opening of a ranged recoil snaps rather than blends, so the kick never blurs out.
 local RECOIL_SNAP_SECONDS = 0.09
 -- How long to wait for a replicating enemy's `Body`, and for a rebuilt World's `Enemies`.
@@ -539,7 +545,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 
 	rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, MIN_STRIDE)
 	rig.boneIdleTime += dt
-	rig.boneWalkCycles += dt * Config.ENEMY_WALK_CYCLE_HZ * math.max(rig.speedFactor, MIN_STRIDE)
+	rig.boneWalkCycles += dt * Config.ENEMY_WALK_CYCLE_HZ * math.max(rig.speedFactor, MIN_GOTHIC_STRIDE)
 
 	local phase = model:GetAttribute(Attr.Enemy.Phase)
 	local attackPose = model:GetAttribute(Attr.Enemy.AttackPose)
@@ -600,6 +606,13 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 
 	local gothic = rig.gothic
 	if gothic and #rig.bones > 0 then
+		local activeRate = POSE_BLEND_RATE
+		if strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
+			activeRate = STRIKE_BLEND_RATE
+		elseif phase == "hitstun" or isStunned or (type(phase) == "string" and WINDUP_PHASES[phase]) then
+			activeRate = COMBAT_BLEND_RATE
+		end
+		local gothicAlpha = 1 - math.exp(-activeRate * dt)
 		stepGothicPose(
 			rig,
 			model,
@@ -612,7 +625,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 			fireElapsed,
 			isStunned,
 			clock,
-			blendRate
+			gothicAlpha
 		)
 	else
 		local targetPose = resolveTargetPose(
@@ -642,7 +655,7 @@ end
 local function onRenderStepped(dt: number)
 	local clock = os.clock()
 	local serverNow = workspace:GetServerTimeNow()
-	local blendRate = math.clamp(dt * POSE_BLEND_RATE, 0, 1)
+	local blendRate = 1 - math.exp(-POSE_BLEND_RATE * dt)
 
 	for model, rig in pairs(rigs) do
 		stepRig(model, rig, dt, clock, serverNow, blendRate)

@@ -236,6 +236,10 @@ local PROFILES: { [string]: Profile } = {
 			holding = { clip = "Hold", loop = true },
 			rushWindup = { clip = "Rush_Windup", from = 0, to = 21 },
 			rush = { clip = "Rush", loop = true },
+			colossusStompWindup = { clip = "Stomp_Coloso", from = 0, to = 16 },
+		},
+		strikes = {
+			colossusStompWindup = { clip = "Stomp_Coloso", from = 16, to = 36 },
 		},
 	}),
 	GothicArtillero = makeProfile("GothicArtillero", require(script.Parent.gothic.ArtilleroClips), {
@@ -275,21 +279,21 @@ local PROFILES: { [string]: Profile } = {
 		"GothicRifle",
 		require(script.Parent.gothic.RifleClips),
 		cazador("Rifle", require(script.Parent.gothic.RifleClips), {
-			muzzle = Vector3.new(-0.02, 2.19, -3.75),
+			muzzle = Vector3.new(-0.02, 2.11, -3.77),
 		})
 	),
 	GothicShotgun = makeProfile(
 		"GothicShotgun",
 		require(script.Parent.gothic.ShotgunClips),
-		cazador("Shotgun", require(script.Parent.gothic.ShotgunClips), { muzzle = Vector3.new(0.01, 2.21, -2.92) })
+		cazador("Shotgun", require(script.Parent.gothic.ShotgunClips), { muzzle = Vector3.new(0.01, 2.13, -2.94) })
 	),
 	GothicCannon = makeProfile(
 		"GothicCannon",
 		require(script.Parent.gothic.CannonClips),
 		cazador("Cannon", require(script.Parent.gothic.CannonClips), {
 			beam = true,
-			muzzle = Vector3.new(2.60, 5.23, -2.46),
-			beamMuzzle = Vector3.new(2.06, 5.76, -2.88),
+			muzzle = Vector3.new(2.43, 5.38, -2.49),
+			beamMuzzle = Vector3.new(1.89, 6.02, -2.78),
 		})
 	),
 	-- The organ-gun's volley is six rounds 0.11 s apart, so its buzz plays over the whole burst.
@@ -299,7 +303,7 @@ local PROFILES: { [string]: Profile } = {
 		cazador(
 			"Minigun",
 			require(script.Parent.gothic.MinigunClips),
-			{ fireSeconds = 0.7, muzzle = Vector3.new(0, 2.42, -3.37) }
+			{ fireSeconds = 0.7, muzzle = Vector3.new(0, 2.33, -3.40) }
 		)
 	),
 	GothicPreacher = makeProfile("GothicPreacher", require(script.Parent.gothic.PreacherClips), {
@@ -311,9 +315,11 @@ local PROFILES: { [string]: Profile } = {
 		death = "Death_Preacher",
 		specials = {
 			preacherChannel = { clip = "Channel_Preacher", from = 0, to = 19 },
+			preacherFlashWindup = { clip = "Channel_Preacher", from = 0, to = 19 },
 		},
 		strikes = {
 			preacherChannel = { clip = "Channel_Preacher", from = 19, to = 41 },
+			preacherFlashWindup = { clip = "Channel_Preacher", from = 19, to = 41 },
 		},
 	}),
 	GothicGargoyle = makeProfile("GothicGargoyle", require(script.Parent.gothic.GargoyleClips), {
@@ -507,7 +513,9 @@ local function locomotion(profile: Profile, state: State, walkRate: number): Bon
 	if s <= 0.02 then
 		return idle
 	end
-	return GothicRig.blend(profile, idle, GothicRig.sampleClip(profile, profile.walk, walkT, true), s)
+	-- Smoothstep ease between idle and walk so starts/stops glide without twitching on low speeds.
+	local smooth = s * s * (3 - 2 * s)
+	return GothicRig.blend(profile, idle, GothicRig.sampleClip(profile, profile.walk, walkT, true), smooth)
 end
 
 -- Helper to multiply an additive delta rotation/translation onto an existing bone pose safely.
@@ -699,10 +707,10 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 		local tail = state.lastWindupPhase and profile.strikes[state.lastWindupPhase]
 		if tail then
 			local pose = sampleSlice(profile, tail, strikeU, state.clock)
-			return applyDynamics(pose, profile, state), strikeU < 0.24
+			return applyDynamics(pose, profile, state), false
 		end
 		local pose = sampleSlice(profile, { clip = profile.attack, from = profile.impact }, strikeU, state.clock)
-		return applyDynamics(pose, profile, state), strikeU < 0.24
+		return applyDynamics(pose, profile, state), false
 	end
 
 	local fireElapsed = state.fireElapsed
@@ -925,6 +933,27 @@ local function testNonMeleePhases()
 	)
 	assertPhaseDiffers("GothicColoso", chase, { phase = "rush", clock = 0.1 }, "Thigh_L", "rush charges")
 	assertPhaseDiffers(
+		"GothicColoso",
+		chase,
+		{ phase = "colossusStompWindup", phaseProgress = 1 },
+		"Thigh_R",
+		"colossus stomp rears leg high"
+	)
+	assertPhaseDiffers(
+		"GothicFrostKnight",
+		chase,
+		{ phase = "iceWallWindup", phaseProgress = 1 },
+		"UpperArm_R",
+		"frost knight hoists mortar overhead"
+	)
+	assertPhaseDiffers(
+		"GothicFrostKnight",
+		chase,
+		{ phase = "frostNovaWindup", phaseProgress = 1 },
+		"Spine",
+		"frost knight hunches to charge nova"
+	)
+	assertPhaseDiffers(
 		"GothicArtillero",
 		chase,
 		{ phase = "areaWindup", phaseProgress = 1 },
@@ -958,6 +987,20 @@ local function testNonMeleePhases()
 		{ phase = "preacherChannel", phaseProgress = 1 },
 		"UpperArm_L",
 		"preacher raises the censer staff"
+	)
+	assertPhaseDiffers(
+		"GothicPreacher",
+		chase,
+		{ phase = "preacherFlashWindup", phaseProgress = 1 },
+		"UpperArm_R",
+		"preacher raises blessing hand for flash"
+	)
+	assertPhaseDiffers(
+		"GothicNecromancer",
+		chase,
+		{ phase = "necroSummonWindup", phaseProgress = 1 },
+		"UpperArm_L",
+		"necromancer hoists skull staff to summon"
 	)
 	assertPhaseDiffers(
 		"GothicGargoyle",

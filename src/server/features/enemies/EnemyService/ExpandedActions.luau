@@ -576,6 +576,9 @@ ExpandedActions.HANDLERS = {
 				end
 			end
 		end
+		if ctx.enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", ctx.enemy.model)
+		end
 		Remotes.EnemyAnim:FireAllClients("iceWall", center, wallDir, segments)
 		Remotes.CombatSfx:FireAllClients("enemyIceWall", center)
 		return nil
@@ -591,6 +594,9 @@ ExpandedActions.HANDLERS = {
 		local kbSec = (atk and atk.params.knockbackSeconds) or 0.28
 		local kbUp = (atk and atk.params.knockbackUp) or 14
 		local iceDur = (atk and atk.params.iceDuration) or Config.FROST_ICE_SLIP_DURATION
+		if enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+		end
 		Remotes.EnemyAnim:FireAllClients("frostNova", pos, rad, iceDur)
 		Remotes.CombatSfx:FireAllClients("enemyFrostNova", pos)
 		for _, candidate in ipairs(ctx.list) do
@@ -647,6 +653,9 @@ ExpandedActions.HANDLERS = {
 				skel.summoner = enemy
 			end
 		end
+		if enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+		end
 		Remotes.EnemyAnim:FireAllClients("necroSummon", pos, spawnRad)
 		Remotes.CombatSfx:FireAllClients("enemyNecroSummon", pos)
 		return nil
@@ -663,6 +672,9 @@ ExpandedActions.HANDLERS = {
 		local turnDeg = (atk and atk.params.homingTurnDeg) or 58
 		local spawnPos = Vector3.new(pos.X + dir.X * 2.2, Config.PROJECTILE_HEIGHT + 0.5, pos.Z + dir.Z * 2.2)
 		Projectiles.spawnHomingOrb(enemy, spawnPos, dir * speed, dmg, life, math.rad(turnDeg), ctx.t)
+		if enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+		end
 		Remotes.CombatSfx:FireAllClients("enemyNecroBolt", pos)
 		return nil
 	end,
@@ -695,6 +707,9 @@ ExpandedActions.HANDLERS = {
 		if best then
 			best.boneShieldHp = shieldHp
 			best.model:SetAttribute(Attr.Enemy.BoneShield, shieldHp)
+			if enemy.hasJoints then
+				Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
+			end
 			Remotes.EnemyAnim:FireAllClients("boneLink", enemy.model, best.model)
 			Remotes.CombatSfx:FireAllClients("enemyBoneLink", best.body.Position)
 		end
@@ -769,6 +784,9 @@ ExpandedActions.HANDLERS = {
 		local arc = (atk and atk.arc) or 110
 		local dmg = (atk and atk.damage) or 4
 		local stunDur = (atk and atk.stunDuration) or 0.7
+		if ctx.enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", ctx.enemy.model)
+		end
 		Remotes.EnemyAnim:FireAllClients("preacherFlash", pos, dir, range)
 		Remotes.CombatSfx:FireAllClients("enemyPreacherFlash", pos)
 		for _, candidate in ipairs(ctx.list) do
@@ -795,6 +813,9 @@ ExpandedActions.HANDLERS = {
 		local kbSpeed = (atk and atk.params.knockbackSpeed) or 46
 		local kbSec = (atk and atk.params.knockbackSeconds) or 0.28
 		local kbUp = (atk and atk.params.knockbackUp) or 16
+		if ctx.enemy.hasJoints then
+			Remotes.EnemyAnim:FireAllClients("strike", ctx.enemy.model)
+		end
 		Remotes.EnemyAnim:FireAllClients("colossusStomp", pos, rad)
 		Remotes.CombatSfx:FireAllClients("enemyColossusStomp", pos)
 		for _, candidate in ipairs(ctx.list) do

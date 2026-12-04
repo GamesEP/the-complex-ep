@@ -960,9 +960,11 @@ the recoil. When checking that by hand: a Bone's `WorldCFrame` already includes 
 it cannot stand in for the rest pose.
 
 **The clips are generated, not hand-ported.** `blender/animations/export_gothic_clips.py` reads the
-evaluated pose of each action in the `*_Detailed.blend` (every 3 frames plus every authored key, with
-extra samples wherever a bone turns more than 60° between two, so the dual spin never slerps the
-short way) and writes `shared/features/enemies/gothic/<Rig>Clips.luau`. The previous hand port read
+evaluated pose of each action in the `*_Detailed.blend` (every 2 frames plus every authored key, with
+extra samples wherever a bone turns more than 22° between two, so fast breakdown arcs, Bezier ease-in/out curves,
+and the dual spin stay silky smooth in-game) and writes `shared/features/enemies/gothic/<Rig>Clips.luau`. The four
+All 20 non-boss Gothic rigs' fluid overlapping-action clips can be rebuilt directly onto their existing `.blend` armatures without
+modifying meshes via `blender --background --python blender/animations/reanimate_centinelas.py`, `reanimate_cazadores.py`, `reanimate_pesados.py`, `reanimate_agiles.py`, and `reanimate_apoyo.py`. The previous hand port read
 the authoring tables as if they were in character space; for down-pointing bones that flipped the
 roll, which put the Sentinel's arms up to 92° off what Blender shows. To change an animation, edit
 the build script, rebuild the `.blend`, and re-run the exporter:

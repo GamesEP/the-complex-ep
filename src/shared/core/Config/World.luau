@@ -64,12 +64,17 @@ local PERIMETER_OBSTACLES = {
 	{ x = 88.0, z = 62, radius = 1.1 },
 }
 
--- Set 5 landmarks, placed on every layout by `ArenaDressing` (ARENA_SHARED_PROPS): move both together.
+-- Set 5 landmarks & freestanding aisle arch piers placed on every layout by `ArenaDressing`:
+-- move both together.
 local LANDMARK_OBSTACLES = {
 	{ x = 0, z = 0, halfX = 2.3, halfZ = 2.3 }, -- Runic Obelisk plinth
-	{ x = 20, z = -73, halfX = 3.0, halfZ = 1.8 }, -- Ruined Confessional
-	{ x = -70, z = -16, halfX = 3.2, halfZ = 3.2 }, -- Wave Elevator base
+	{ x = -64, z = 54, halfX = 2.8, halfZ = 3.4 }, -- Ruined Confessional (lower-SW flank)
 	{ x = -68, z = 16, halfX = 1.4, halfZ = 1.4 }, -- Mourner statue plinth
+	-- Freestanding North-aisle `Gothic_Pointed_Arch` stone legs (center archway stays open)
+	{ x = -5.4, z = -33.0, halfX = 1.6, halfZ = 1.8 },
+	{ x = 5.4, z = -33.0, halfX = 1.6, halfZ = 1.8 },
+	{ x = -5.4, z = -53.0, halfX = 1.6, halfZ = 1.8 },
+	{ x = 5.4, z = -53.0, halfX = 1.6, halfZ = 1.8 },
 }
 
 local function mergeObstacles(interior: { any }): { any }

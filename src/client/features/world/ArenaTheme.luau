@@ -36,13 +36,25 @@ local function cancelTweens()
 	table.clear(activeTweens)
 end
 
-local function isDoorStatusAccent(inst: Instance): boolean
-	if inst.Name == "DoorStatusBar" or inst.Name == "DoorPortalGlow" or inst.Name == "DoorPortalFloor" then
+local function isFixedAccent(inst: Instance): boolean
+	if
+		inst.Name == "DoorStatusBar"
+		or inst.Name == "DoorPortalGlow"
+		or inst.Name == "DoorPortalFloor"
+		or inst.Name == "Obelisk_Runic_Glow"
+		or inst.Name == "ObeliskRedGlow"
+	then
 		return true
 	end
 	local parent = inst.Parent
 	return parent ~= nil
-		and (parent.Name == "DoorStatusBar" or parent.Name == "DoorPortalGlow" or parent.Name == "DoorPortalFloor")
+		and (
+			parent.Name == "DoorStatusBar"
+			or parent.Name == "DoorPortalGlow"
+			or parent.Name == "DoorPortalFloor"
+			or parent.Name == "Obelisk_Runic"
+			or parent.Name == "Obelisk_Runic_Glow"
+		)
 end
 
 local function collectAccents(arena: Instance): Accents
@@ -53,7 +65,7 @@ local function collectAccents(arena: Instance): Accents
 		secondaryLights = {},
 	}
 	for _, desc in ipairs(arena:GetDescendants()) do
-		if isDoorStatusAccent(desc) then
+		if isFixedAccent(desc) then
 			continue
 		end
 		if desc:IsA("BasePart") and desc.Material == Enum.Material.Neon and desc.Transparency < 1 then
@@ -261,7 +273,7 @@ local function watchWorld(world: Instance)
 			if currentArena ~= arena or not arena.Parent or not world.Parent then
 				return
 			end
-			if isDoorStatusAccent(desc) then
+			if isFixedAccent(desc) then
 				return
 			end
 			local _, theme = resolveTheme(world)

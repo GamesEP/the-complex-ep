@@ -67,10 +67,7 @@ local warnedMissingFolder = false
 -- Hub (`ComplexHub`, 80x80, -40..+40) modular Gothic dressing
 --=============================================================================
 local HUB_PROPS: { PropEntry } = {
-	-- Set 1: Pointed arches framing North alcoves & West Rose Apse, plus ruined foreground corners
-	{ model = "Gothic_Pointed_Arch", x = -25.5, y = 0, z = -37.8, yaw = 0, collide = false },
-	{ model = "Gothic_Pointed_Arch", x = 25.5, y = 0, z = -37.8, yaw = 0, collide = false },
-	{ model = "Gothic_Pointed_Arch", x = -37.8, y = 0, z = -2, yaw = 90, collide = false },
+	-- Set 1: Ruined foreground corners & wrought-iron alcove dividers (pointed arches stay arena-only)
 	{ model = "Column_Broken_Square", x = 33.5, y = 0, z = 29.0, yaw = 18, collide = true },
 	{ model = "Column_Stone_Fragments", x = 30.2, y = 0, z = 32.5, yaw = 42, collide = false },
 	{ model = "Column_Broken_Octagonal", x = -28.0, y = 0, z = 32.0, yaw = -15, collide = true },
@@ -80,13 +77,13 @@ local HUB_PROPS: { PropEntry } = {
 
 	-- Set 2: Hero North & West verticality (statues on pedestals, niches, barred gates, banners, chains)
 	{ model = "Pedestal_Gothic", x = -12.6, y = 0, z = -35.8, yaw = 0, collide = true },
-	{ model = "Statue_Gargoyle_Crouched", x = -12.6, y = PEDESTAL_TOP_Y, z = -35.8, yaw = 0, collide = false },
+	{ model = "Statue_Gargoyle_Crouched", x = -12.6, y = PEDESTAL_TOP_Y, z = -35.8, yaw = 180, collide = false },
 	{ model = "Pedestal_Gothic", x = 12.6, y = 0, z = -35.8, yaw = 0, collide = true },
-	{ model = "Statue_Gargoyle_Crouched", x = 12.6, y = PEDESTAL_TOP_Y, z = -35.8, yaw = 0, collide = false },
+	{ model = "Statue_Gargoyle_Crouched", x = 12.6, y = PEDESTAL_TOP_Y, z = -35.8, yaw = 180, collide = false },
 	{ model = "Pedestal_Gothic", x = -35.8, y = 0, z = -10.5, yaw = 90, collide = true },
-	{ model = "Statue_Headless_Knight", x = -35.8, y = PEDESTAL_TOP_Y, z = -10.5, yaw = 90, collide = false },
+	{ model = "Statue_Headless_Knight", x = -35.8, y = PEDESTAL_TOP_Y, z = -10.5, yaw = -90, collide = false },
 	{ model = "Pedestal_Gothic", x = -35.8, y = 0, z = 6.5, yaw = 90, collide = true },
-	{ model = "Statue_Headless_Knight", x = -35.8, y = PEDESTAL_TOP_Y, z = 6.5, yaw = 90, collide = false },
+	{ model = "Statue_Headless_Knight", x = -35.8, y = PEDESTAL_TOP_Y, z = 6.5, yaw = -90, collide = false },
 	{ model = "Wall_Niche_Ossuary", x = -19.2, y = 0, z = -38.4, yaw = 0, collide = false },
 	{ model = "Wall_Niche_Ossuary", x = 19.2, y = 0, z = -38.4, yaw = 0, collide = false },
 	{ model = "Wall_Niche_Ossuary", x = -38.4, y = 0, z = -26.5, yaw = 90, collide = false },
@@ -175,13 +172,13 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 
 	-- Set 2: North & West Cathedral Verticality (Statues, Ossuary Niches, Barred Gates, Banners, Chains)
 	{ model = "Pedestal_Gothic", x = -23.0, y = 0, z = -84.6, yaw = 0, collide = true },
-	{ model = "Statue_Gargoyle_Crouched", x = -23.0, y = PEDESTAL_TOP_Y, z = -84.6, yaw = 0, collide = false },
+	{ model = "Statue_Gargoyle_Crouched", x = -23.0, y = PEDESTAL_TOP_Y, z = -84.6, yaw = 180, collide = false },
 	{ model = "Pedestal_Gothic", x = 23.0, y = 0, z = -84.6, yaw = 0, collide = true },
-	{ model = "Statue_Gargoyle_Crouched", x = 23.0, y = PEDESTAL_TOP_Y, z = -84.6, yaw = 0, collide = false },
+	{ model = "Statue_Gargoyle_Crouched", x = 23.0, y = PEDESTAL_TOP_Y, z = -84.6, yaw = 180, collide = false },
 	{ model = "Pedestal_Gothic", x = -84.6, y = 0, z = -28.0, yaw = 90, collide = true },
-	{ model = "Statue_Headless_Knight", x = -84.6, y = PEDESTAL_TOP_Y, z = -28.0, yaw = 90, collide = false },
+	{ model = "Statue_Headless_Knight", x = -84.6, y = PEDESTAL_TOP_Y, z = -28.0, yaw = -90, collide = false },
 	{ model = "Pedestal_Gothic", x = -84.6, y = 0, z = 28.0, yaw = 90, collide = true },
-	{ model = "Statue_Headless_Knight", x = -84.6, y = PEDESTAL_TOP_Y, z = 28.0, yaw = 90, collide = false },
+	{ model = "Statue_Headless_Knight", x = -84.6, y = PEDESTAL_TOP_Y, z = 28.0, yaw = -90, collide = false },
 
 	{ model = "Wall_Niche_Ossuary", x = -35.5, y = 0, z = -88.3, yaw = 0, collide = false },
 	{ model = "Wall_Niche_Ossuary", x = 35.5, y = 0, z = -88.3, yaw = 0, collide = false },
@@ -213,9 +210,9 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	{ model = "Chain_Hanging_Vertical", x = -86.6, y = 13.0, z = -20.0, yaw = 90, collide = false },
 	{ model = "Chain_Hanging_Vertical", x = -86.6, y = 13.0, z = 20.0, yaw = 90, collide = false },
 
-	-- Set 1: Processional arches over the North carpet aisle to the Gate. They stood against the
-	-- North wall east of the Gate, where they read as doorways that led nowhere; over the carpet they
-	-- frame the walk to the real exit. Non-colliding, so the aisle stays a clear fighting lane.
+	-- Set 1: Processional arches over the North carpet aisle to the Gate. Their MeshParts stay
+	-- non-colliding while `addArchPierColliders` seals ONLY the left/right stone piers so players
+	-- can walk/fight freely through the open archway without ever clipping the stone columns.
 	{ model = "Gothic_Pointed_Arch", x = 0, y = 0, z = -33.0, yaw = 0, collide = false },
 	{ model = "Gothic_Pointed_Arch", x = 0, y = 0, z = -53.0, yaw = 0, collide = false },
 
@@ -274,13 +271,13 @@ local ARENA_SHARED_PROPS: { PropEntry } = {
 	{ model = "Candles_Cluster_Large", x = 44.5, y = 0, z = -79.5, yaw = 12, collide = false },
 
 	-- Set 5: Landmarks (`blender/arena_pack/build_set5_landmarks.py`). The Runic Obelisk is the
-	-- arena's centrepiece on every layout, which is why `Config.SPAWN_OFFSET` lands players south
-	-- of it rather than on the dais seal. The tall ones keep to the North and West like Set 2.
-	-- Each one also has a hull in `Config/World.luau` (`LANDMARK_OBSTACLES`): move both together.
+	-- arena's crimson-glowing centrepiece (`SPAWN_OFFSET` lands players 12 studs south of it).
+	-- The Ruined Confessional sits in the lower-SW flank rotated so its open front door faces into
+	-- the arena/camera (Blender front is -Z at yaw 0 -> yaw -105 faces East-South-East).
+	-- Hulls live in `Config/World.luau` (`LANDMARK_OBSTACLES`): move both together.
 	{ model = "Obelisk_Runic", x = 0, y = 0.08, z = 0, yaw = 0, collide = true },
-	{ model = "Confessional_Ruined", x = 20.0, y = 0, z = -73.0, yaw = 0, collide = true },
-	{ model = "Wave_Elevator", x = -70.0, y = 0, z = -16.0, yaw = 90, collide = true },
-	{ model = "Mourner_Statue", x = -68.0, y = 0, z = 16.0, yaw = 90, collide = true },
+	{ model = "Confessional_Ruined", x = -64.0, y = 0, z = 54.0, yaw = -105, collide = true },
+	{ model = "Mourner_Statue", x = -68.0, y = 0, z = 16.0, yaw = -90, collide = true },
 
 	-- Set 4: Flaming Stone Braziers (placed cleanly outside crypt fences, chests, & altars),
 	-- Articulated Reliquary Chests, & Destructible Supply Clusters
@@ -490,6 +487,50 @@ local function cloneProp(
 	return clone
 end
 
+-- Seals ONLY the left & right stone columns of a `Gothic_Pointed_Arch` (`span_x = ±5.4`,
+-- plinth `3.2 x 3.6`, full height `16.5`) while leaving the 7.6-stud-wide archway opening passable.
+local ARCH_PIER_SIDES = {
+	{ name = "ArchPierL", x = -5.4 },
+	{ name = "ArchPierR", x = 5.4 },
+}
+
+local function addArchPierColliders(arch: Model, cf: CFrame)
+	for _, side in ipairs(ARCH_PIER_SIDES) do
+		local pier = Instance.new("Part")
+		pier.Name = side.name
+		pier.Anchored = true
+		pier.CanCollide = true
+		pier.CanQuery = true
+		pier.CanTouch = true
+		pier.CastShadow = false
+		pier.Transparency = 1
+		pier.Size = Vector3.new(3.1, 16.5, 3.5)
+		pier.CFrame = cf * CFrame.new(side.x, 8.25, 0)
+		pier.Parent = arch
+	end
+end
+
+-- Enforces vivid crimson-red Neon runes + crimson PointLight glow on `Obelisk_Runic` (excluded from
+-- `ArenaTheme` wave palette overrides so the Obelisk never shifts yellow/amber).
+local function styleObeliskGlow(obelisk: Model)
+	local glow = obelisk:FindFirstChild("Obelisk_Runic_Glow", true)
+	if glow and glow:IsA("BasePart") then
+		glow.Material = Enum.Material.Neon
+		glow.Color = Color3.fromRGB(255, 28, 38)
+		local existing = glow:FindFirstChild("ObeliskRedGlow")
+		if existing then
+			existing:Destroy()
+		end
+		local light = Instance.new("PointLight")
+		light.Name = "ObeliskRedGlow"
+		light.Color = Color3.fromRGB(255, 32, 44)
+		light.Brightness = 2.6
+		light.Range = 22
+		light.Shadows = false
+		light.Parent = glow
+	end
+end
+
 local function mountPropList(rootModel: Model, entries: { PropEntry }, dressing: Folder, destructibles: Folder)
 	local templates = propTemplates()
 	if not templates then
@@ -500,11 +541,18 @@ local function mountPropList(rootModel: Model, entries: { PropEntry }, dressing:
 		local cf = basePivot * CFrame.new(entry.x, entry.y, entry.z) * CFrame.Angles(0, math.rad(entry.yaw), 0)
 		local targetParent: Instance = if entry.destructible then destructibles else dressing
 		local placed = cloneProp(templates, entry.model, cf, targetParent, entry.collide)
-		if placed and entry.destructible then
-			placed:SetAttribute(Attr.Map.Destructible, true)
-			placed:SetAttribute(Attr.Map.DestructibleKind, entry.destructible)
-			if entry.destructible == "chest" then
-				placed:SetAttribute(Attr.Map.ChestOpened, false)
+		if placed then
+			if entry.model == "Gothic_Pointed_Arch" then
+				addArchPierColliders(placed, cf)
+			elseif entry.model == "Obelisk_Runic" then
+				styleObeliskGlow(placed)
+			end
+			if entry.destructible then
+				placed:SetAttribute(Attr.Map.Destructible, true)
+				placed:SetAttribute(Attr.Map.DestructibleKind, entry.destructible)
+				if entry.destructible == "chest" then
+					placed:SetAttribute(Attr.Map.ChestOpened, false)
+				end
 			end
 		end
 	end
@@ -610,9 +658,9 @@ function ArenaDressing.dressHub(hub: Model)
 	applyLobbyEmblem(hub)
 end
 
--- Legacy `ComplexArena` perimeter braziers whose footprints are replaced by the NW Fenced Crypt
--- and NE Reliquary Chest alcove so no fire core or PointLight clips through the sarcophagi/chests.
-local REPLACED_LEGACY_PREFIXES = { "BrazierNaveNW", "BrazierNaveNE" }
+-- Legacy `ComplexArena` perimeter braziers replaced by NW Crypt / NE Reliquary Chests, plus the
+-- old black `GothicPinnacle` pillar blocks replaced by `Mourner_Statue` & crouched Gargoyles.
+local REPLACED_LEGACY_PREFIXES = { "BrazierNaveNW", "BrazierNaveNE", "GothicPinnacle" }
 
 local function clearConflictingLegacyProps(arena: Model)
 	for _, desc in ipairs(arena:GetDescendants()) do

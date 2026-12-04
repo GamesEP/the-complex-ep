@@ -564,7 +564,9 @@ local function buildComplexHub(): any
 	local emblem = part({
 		name = "LobbyEmblem",
 		size = Vector3.new(22, 0.02, 22),
-		cframe = CFrame.new(0, 0.09, 4),
+		-- Rotated 180 deg so the sword pommel/hilt points North (-Z) and tip points South (+Z),
+		-- reading right-side up from the isometric camera.
+		cframe = CFrame.new(0, 0.09, 4) * CFrame.Angles(0, math.rad(180), 0),
 		color = C_STONE_CARVED,
 		transparency = 1,
 		canCollide = false,

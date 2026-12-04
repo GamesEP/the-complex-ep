@@ -1705,17 +1705,6 @@ local function buildInteriorStructures(root: any, layout: ArenaLayoutSpec)
 			castShadow = true,
 			parent = g,
 		})
-		if p.h >= 12 then
-			part({
-				name = "GothicPinnacle",
-				size = Vector3.new(2.2, 4.2, 2.2),
-				cframe = CFrame.new(p.x, p.h + 3.6, p.z) * CFrame.Angles(0, math.rad(45), 0),
-				color = C_STONE_DARK,
-				material = Enum.Material.Slate,
-				canCollide = false,
-				parent = g,
-			})
-		end
 	end
 
 	-- 2. Perimeter Medieval Gothic Props (Braziers, Oak Chests/Barrels, Candle Shrines, Crypts, Tombs).

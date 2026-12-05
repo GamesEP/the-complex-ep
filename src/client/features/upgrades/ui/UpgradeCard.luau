@@ -106,6 +106,8 @@ export type UpgradeCardProps = {
 	keycap: string,
 	title: string,
 	effect: string,
+	hovered: boolean,
+	onHover: (string?) -> (),
 	onActivate: () -> (),
 }
 
@@ -168,7 +170,7 @@ local function CardBodyText(props: {
 end
 
 local function UpgradeCard(props: UpgradeCardProps)
-	local hovered, setHovered = React.useState(false)
+	local hovered = props.hovered
 	local style = resolveCardStyle(props)
 	local compact = props.compact
 	local cardH = if compact then 74 else 92
@@ -199,10 +201,12 @@ local function UpgradeCard(props: UpgradeCardProps)
 			Active = true,
 			ZIndex = 4,
 			[React.Event.MouseEnter] = function()
-				setHovered(true)
+				props.onHover(props.name)
 			end,
 			[React.Event.MouseLeave] = function()
-				setHovered(false)
+				if hovered then
+					props.onHover(nil)
+				end
 			end,
 			[React.Event.Activated] = props.onActivate,
 		}, {

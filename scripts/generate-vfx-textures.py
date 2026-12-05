@@ -611,54 +611,6 @@ def make_necro_sigil(size: int = 1024) -> None:
     save_white_alpha(OUT_DIR / "vfx-necro-sigil.png", alpha)
 
 
-def make_scorch_crater(size: int = 1024) -> None:
-    """Charred gunpowder blast starburst & radial soot streaks (Portador de Polvora)."""
-    coords = np.linspace(-1.0, 1.0, size, dtype=np.float32)
-    xx, yy = np.meshgrid(coords, coords)
-    r = np.sqrt(xx * xx + yy * yy)
-    theta = np.arctan2(yy, xx)
-
-    turb = periodic_fbm(size, [(6, 0.45), (12, 0.35), (24, 0.20)], seed=808)
-    fine = periodic_fbm(size, [(16, 0.55), (32, 0.45)], seed=809)
-
-    # Jagged radial gunpowder blast rays spraying out from detonation core
-    ray_wave = (
-        0.48
-        + 0.24 * np.sin(theta * 11.0 + 0.4)
-        + 0.18 * np.cos(theta * 19.0 - 1.1)
-        + 0.14 * np.sin(theta * 31.0 + 2.3)
-        + 0.10 * np.cos(theta * 47.0 - 0.7)
-    )
-    ray_reach = 0.52 + 0.38 * np.clip(ray_wave, 0.0, 1.0) * (0.65 + 0.55 * turb)
-    rays = np.clip(1.0 - r / np.maximum(ray_reach, 0.12), 0.0, 1.0) ** 1.35
-
-    # Hot dense blasted crater pit + ragged outer shock-scorch rim
-    core_pit = np.exp(-((r / (0.28 + 0.07 * turb)) ** 2.6)) * 0.95
-    outer_rim = np.exp(-((r - (0.68 + 0.10 * turb)) / 0.09) ** 2) * (0.35 + 0.65 * ray_wave) * 0.58
-
-    # Scattered ember/soot blast flecks via PIL
-    img = Image.new("L", (size, size), 0)
-    draw = ImageDraw.Draw(img)
-    cx = cy = size * 0.5
-    R = size * 0.46
-    rng = np.random.default_rng(810)
-    for _ in range(42):
-        ang = float(rng.uniform(0, 2 * math.pi))
-        rad = R * float(rng.uniform(0.32, 0.90))
-        length = R * float(rng.uniform(0.05, 0.16))
-        x0 = cx + math.cos(ang) * rad
-        y0 = cy + math.sin(ang) * rad
-        x1 = cx + math.cos(ang) * (rad + length)
-        y1 = cy + math.sin(ang) * (rad + length)
-        draw.line([(x0, y0), (x1, y1)], fill=int(rng.integers(150, 245)), width=int(rng.integers(3, 8)))
-
-    streaks = np.asarray(img.filter(ImageFilter.GaussianBlur(radius=3)), dtype=np.float32) / 255.0
-    edge_guard = np.clip((0.96 - r) / 0.09, 0.0, 1.0)
-
-    alpha = np.clip(core_pit + rays * (0.62 + 0.45 * fine) + outer_rim + streaks * 0.68, 0.0, 1.0) * edge_guard
-    save_white_alpha(OUT_DIR / "vfx-scorch-crater.png", alpha)
-
-
 def make_smoke_flipbook(atlas_size: int = 1024, grid_n: int = 4) -> None:
     """4x4 painterly stylized puff/vapor flipbook (16 frames, 256x256 each)."""
     cell = atlas_size // grid_n
@@ -1015,7 +967,6 @@ def main() -> None:
     make_electric_ring()
     make_shadow_vortex()
     make_necro_sigil()
-    make_scorch_crater()
     make_smoke_flipbook()
     make_ground_cracks()
     make_slash_textures()

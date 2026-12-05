@@ -3,7 +3,7 @@
 	Procedural 2D vector ground-sigil fallbacks for `GroundAoE` `SurfaceGui` layers.
 
 	Why: `Config.VFX_TEXTURES` declares high-res greyscale PNGs (`vfx-sanctuary-rose.png`,
-	`vfx-electric-ring.png`, `vfx-shadow-vortex.png`, `vfx-necro-sigil.png`, `vfx-scorch-crater.png`)
+	`vfx-electric-ring.png`, `vfx-shadow-vortex.png`, `vfx-necro-sigil.png`)
 	that are uploaded to GamesEP when `staging` runs `scripts/sync-assets.sh`. Until a texture has
 	an uploaded ID in `AssetIds.json` (`tex.uri == ""`), `GroundAoE` uses this module inside its
 	already-pooled `SurfaceGui` so every ability still displays its unmistakable custom symbol
@@ -263,30 +263,6 @@ local function buildNecroSigil(container: Frame, targets: { SigilTintTarget })
 	makeRing(container, targets, HALF, HALF, 66, 124, 0, 3.6, 0.88)
 end
 
-local function buildScorchCrater(container: Frame, targets: { SigilTintTarget })
-	-- Gunpowder blast starburst crater: molten core + 24 radial blast rays + outer scorch halo.
-	makeRing(container, targets, HALF, HALF, 382, 382, 0, 22, 0.42)
-	makeRing(container, targets, HALF, HALF, 152, 152, 0, 8, 0.85, 0.96)
-	makeRing(container, targets, HALF, HALF, 96, 96, 0, 4, 0.95, 1.0)
-
-	for i = 0, 23 do
-		local ang = (i / 24) * math.pi * 2
-		local innerR = 54
-		local outerR = if i % 3 == 0 then 232 elseif i % 2 == 0 then 196 else 166
-		local thick = if i % 3 == 0 then 9 else 5.5
-		makeSegment(
-			container,
-			targets,
-			HALF + math.cos(ang) * innerR,
-			HALF + math.sin(ang) * innerR,
-			HALF + math.cos(ang) * outerR,
-			HALF + math.sin(ang) * outerR,
-			thick,
-			if i % 3 == 0 then 0.9 else 0.62
-		)
-	end
-end
-
 local function buildRuneCircle(container: Frame, targets: { SigilTintTarget })
 	makeRing(container, targets, HALF, HALF, 456, 456, 0, 6, 0.96)
 	makeRing(container, targets, HALF, HALF, 372, 372, 0, 3.5, 0.84)
@@ -303,7 +279,6 @@ local BUILDERS: { [string]: (Frame, { SigilTintTarget }) -> () } = {
 	electricRing = buildElectricRing,
 	shadowVortex = buildShadowVortex,
 	necroSigil = buildNecroSigil,
-	scorchCrater = buildScorchCrater,
 	runeCircle = buildRuneCircle,
 }
 

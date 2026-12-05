@@ -278,7 +278,7 @@ local function resolveRigTextures(preset: Preset): RigTextures
 		causticTex = Vfx.resolveTexture("causticNoise"),
 		runeKey = runeKey,
 		poolKey = poolKey,
-		isCracks = poolKey == "groundCracks" or poolKey == "scorchCrater",
+		isCracks = poolKey == "groundCracks",
 		isSoftGlowPool = poolKey == "softGlow",
 		useCaustics = preset.useCaustics ~= false,
 		useVapor = preset.useAmbientVapor ~= false,
@@ -710,15 +710,17 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 			true
 		)
 	else
-		local splatScale = (0.72 + 0.34 * splashPop) * (1 + 0.03 * math.sin(clock * 4.8))
+		-- Organic liquid puddle (`vfx-splat-mask.png`): crisp multi-lobed silhouette with subtle
+		-- breathing wobble and static random orientation so it reads like spilled liquid, never a rigid circle.
+		local splatScale = (0.78 + 0.30 * splashPop) * (1 + 0.025 * math.sin(clock * 3.8))
 		rig.splat.part.Size = Vector3.new(diam * splatScale, LAYER_THICKNESS, diam * splatScale)
 		applyLayerVisual(
 			rig.splat,
 			t.poolTex,
 			p.poolBaseColor,
-			1 - 0.78 * vis * splashPop,
-			p.activeBrightness * 0.78,
-			math.sin(clock * 0.7) * 4,
+			1 - 0.90 * vis * splashPop,
+			p.activeBrightness,
+			rig.splatAngle + math.sin(clock * 0.65) * 3,
 			true
 		)
 	end
@@ -740,11 +742,13 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 		rig.causticB.Transparency = 1
 	end
 
+	local isLiquidSplat = t.poolKey == "splatMask"
 	local glowAlpha = if hasSigilBackdrop
 		then (0.24 + 0.06 * math.sin(clock * 5.2)) * vis
+		elseif isLiquidSplat then (0.28 + 0.06 * math.sin(clock * 4.5)) * vis
 		elseif t.isCracks then (0.34 + 0.06 * math.sin(clock * 5.2)) * vis
 		else (0.56 + 0.10 * math.sin(clock * 6.2)) * vis
-	local glowBright = if hasSigilBackdrop or t.isCracks then 1.25 else p.activeBrightness
+	local glowBright = if hasSigilBackdrop or isLiquidSplat or t.isCracks then 1.25 else p.activeBrightness
 	applyLayerVisual(rig.glow, t.softGlow, p.poolGlowColor, 1 - glowAlpha, glowBright, nil, true)
 
 	if t.useActiveRune then
@@ -873,6 +877,17 @@ local function ensureOneShotLoop()
 			oneShotConn = nil
 		end
 	end)
+end
+
+function GroundAoE.clearOneShots()
+	for i = #activeOneShots, 1, -1 do
+		activeOneShots[i].handle:release()
+		table.remove(activeOneShots, i)
+	end
+	if oneShotConn then
+		oneShotConn:Disconnect()
+		oneShotConn = nil
+	end
 end
 
 function GroundAoE.playOneShot(spec: OneShotSpec)

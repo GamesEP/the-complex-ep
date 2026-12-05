@@ -14,6 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.core.Net.Remotes)
 
+local Client = script:FindFirstAncestor("Client")
+local GroundAoE = require(Client.core.GroundAoE)
+
 local AbilityVfx = require(script.AbilityVfx)
 local BarrierVfx = require(script.BarrierVfx)
 local BulwarkVfx = require(script.BulwarkVfx)
@@ -125,6 +128,7 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		end
 	elseif kind == "clearZones" then
 		AbilityVfx.clearHealZones()
+		GroundAoE.clearOneShots()
 	end
 end)
 

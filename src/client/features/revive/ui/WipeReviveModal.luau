@@ -261,7 +261,10 @@ function screen.start()
 		if world:GetAttribute(Attr.World.WipeReviveActive) ~= true then
 			return Enum.ContextActionResult.Pass
 		end
-		if inputState == Enum.UserInputState.Begin then
+		if
+			inputState == Enum.UserInputState.Begin
+			and Players.LocalPlayer:GetAttribute(Attr.Player.WipeSurrendered) ~= true
+		then
 			Remotes.SurrenderWipe:FireServer()
 		end
 		return Enum.ContextActionResult.Sink

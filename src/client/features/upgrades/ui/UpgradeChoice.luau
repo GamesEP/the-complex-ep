@@ -115,6 +115,8 @@ local function buildReplaceCards(
 	cardWidth: number,
 	compact: boolean,
 	touch: boolean,
+	hoveredKey: string?,
+	onHover: (string?) -> (),
 	cards: { [string]: any }
 ): (string, Color3)
 	local chosen = offer.cards[replacingIndex]
@@ -125,8 +127,9 @@ local function buildReplaceCards(
 		local ability = Config.ABILITIES[abilityId]
 		local rawLv = slotLevels[s]
 		local lv = if type(rawLv) == "number" and rawLv > 0 then math.floor(rawLv) else 1
+		local name = `ReplaceSlot{s}`
 		cards[`Slot_{s}`] = React.createElement(UpgradeCard, {
-			name = `ReplaceSlot{s}`,
+			name = name,
 			order = s,
 			width = cardWidth,
 			compact = compact,
@@ -138,6 +141,8 @@ local function buildReplaceCards(
 			keycap = CARD_KEYS[s] or tostring(s),
 			title = if ability then ability.name else abilityId,
 			effect = "Reemplazar esta habilidad",
+			hovered = hoveredKey == name,
+			onHover = onHover,
 			onActivate = function()
 				triggerCard(s)
 			end,
@@ -152,13 +157,16 @@ local function buildOfferCards(
 	cardWidth: number,
 	compact: boolean,
 	touch: boolean,
+	hoveredKey: string?,
+	onHover: (string?) -> (),
 	cards: { [string]: any }
 ): (string, Color3)
 	for idx, card in ipairs(offer.cards) do
 		local willReplace = UpgradeStore.needsSlotReplacement(card, ownedSlots)
 		local accent = if typeof(card.color) == "Color3" then card.color else ui.GOLD_OLD
+		local name = `UpgradeCard{idx}`
 		cards[`Card_{idx}`] = React.createElement(UpgradeCard, {
-			name = `UpgradeCard{idx}`,
+			name = name,
 			order = idx,
 			width = cardWidth,
 			compact = compact,
@@ -173,6 +181,8 @@ local function buildOfferCards(
 			keycap = CARD_KEYS[idx] or tostring(idx),
 			title = card.title,
 			effect = card.effect,
+			hovered = hoveredKey == name,
+			onHover = onHover,
 			onActivate = function()
 				triggerCard(idx)
 			end,
@@ -305,6 +315,12 @@ local function UpgradeChoice(props: { world: Instance }): any
 	local level1 = hooks.useAttribute(player, Attr.Player.AbilityLevel1)
 	local level2 = hooks.useAttribute(player, Attr.Player.AbilityLevel2)
 	local level3 = hooks.useAttribute(player, Attr.Player.AbilityLevel3)
+	local hoveredKey, setHoveredKey = React.useState("")
+
+	local activeOfferId = if offer then offer.offerId else nil
+	React.useEffect(function()
+		setHoveredKey("")
+	end, { activeOfferId :: any, replacingIndex :: any })
 
 	if
 		serverMode == "hub"
@@ -337,6 +353,11 @@ local function UpgradeChoice(props: { world: Instance }): any
 		if type(slot3) == "string" then slot3 else "",
 	}
 
+	local function onHover(key: string?)
+		setHoveredKey(key or "")
+	end
+	local activeHover: string? = if hoveredKey ~= "" then hoveredKey else nil
+
 	local headerTitle, headerAccent
 	if replacingIndex then
 		headerTitle, headerAccent = buildReplaceCards(
@@ -347,10 +368,13 @@ local function UpgradeChoice(props: { world: Instance }): any
 			cardWidth,
 			metrics.compact,
 			metrics.touch,
+			activeHover,
+			onHover,
 			cards
 		)
 	else
-		headerTitle, headerAccent = buildOfferCards(offer, ownedSlots, cardWidth, metrics.compact, metrics.touch, cards)
+		headerTitle, headerAccent =
+			buildOfferCards(offer, ownedSlots, cardWidth, metrics.compact, metrics.touch, activeHover, onHover, cards)
 	end
 
 	return React.createElement(Scaled.Frame, nil, {

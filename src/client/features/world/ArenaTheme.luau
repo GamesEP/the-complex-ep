@@ -265,6 +265,7 @@ local function watchWorld(world: Instance)
 			arenaDescConn = nil
 		end
 		currentArena = arena
+		table.clear(baseLightBrightness)
 		accents = collectAccents(arena)
 		activeWorld = world
 		activeAccents = accents

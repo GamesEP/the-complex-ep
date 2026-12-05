@@ -8,6 +8,7 @@
 	automatically on touch or gamepad input.
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -17,6 +18,12 @@ local Theme = require(script.Parent.theme.Palette)
 local GothicCursor = {}
 
 local CURSOR_ANGLE_DEG = -42
+local RIG_WIDTH = 22
+local RIG_HEIGHT = 34
+-- Sharp tip of the 45°-rotated 7x7 `BladeTip` sits at local `(11, 0.5)` relative to the rig's
+-- geometric center `(11, 17)`, i.e. `(0, -16.5)`. Rotating around center by `CURSOR_ANGLE_DEG`
+-- lets us offset `DaggerRig` so the physical point lands pixel-accurately at `(0, 0)` of `anchor`.
+local TIP_LOCAL_Y = -(RIG_HEIGHT * 0.5 - 0.5)
 local PRESS_RECOIL_PX = 2
 
 local function makePiece(parent: Instance, name: string, size: UDim2, pos: UDim2, color: Color3, z: number): Frame
@@ -42,11 +49,14 @@ local function buildDaggerRig(parent: ScreenGui): (Frame, Frame)
 	anchor.Parent = parent
 
 	-- Rotated rig whose sharp steel point sits cleanly at `(0, 0)` of `anchor`.
+	local rad = math.rad(CURSOR_ANGLE_DEG)
+	local tipRotX = -TIP_LOCAL_Y * math.sin(rad)
+	local tipRotY = TIP_LOCAL_Y * math.cos(rad)
 	local rig = Instance.new("Frame")
 	rig.Name = "DaggerRig"
-	rig.AnchorPoint = Vector2.new(0.5, 0)
-	rig.Position = UDim2.fromOffset(0, 0)
-	rig.Size = UDim2.fromOffset(22, 34)
+	rig.AnchorPoint = Vector2.new(0.5, 0.5)
+	rig.Position = UDim2.fromOffset(math.round(-tipRotX), math.round(-tipRotY))
+	rig.Size = UDim2.fromOffset(RIG_WIDTH, RIG_HEIGHT)
 	rig.Rotation = CURSOR_ANGLE_DEG
 	rig.BackgroundTransparency = 1
 	rig.ZIndex = 10
@@ -84,9 +94,10 @@ local function isMouseMode(inputType: Enum.UserInputType): boolean
 	if not UserInputService.MouseEnabled then
 		return false
 	end
-	return inputType ~= Enum.UserInputType.Touch
-		and inputType ~= Enum.UserInputType.Gamepad1
-		and inputType ~= Enum.UserInputType.Gamepad2
+	if inputType == Enum.UserInputType.Touch then
+		return false
+	end
+	return string.sub(inputType.Name, 1, 7) ~= "Gamepad"
 end
 
 function GothicCursor.start()
@@ -102,25 +113,44 @@ function GothicCursor.start()
 	gui.Parent = playerGui
 
 	local anchor, ember = buildDaggerRig(gui)
-	local enabled = isMouseMode(UserInputService:GetLastInputType())
+	local mouseActive = isMouseMode(UserInputService:GetLastInputType())
+	local menuOpen = GuiService.MenuIsOpen
+	local customShown = false
 	local pressed = false
 
+	local function shouldShowCustom(): boolean
+		return mouseActive and not menuOpen and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
+	end
+
 	local function syncVisibility()
-		anchor.Visible = enabled
-		UserInputService.MouseIconEnabled = not enabled
+		local show = shouldShowCustom()
+		customShown = show
+		anchor.Visible = show
+		UserInputService.MouseIconEnabled = not show
+		if not show then
+			pressed = false
+			ember.BackgroundTransparency = 1
+		end
 	end
 	syncVisibility()
 
 	UserInputService.LastInputTypeChanged:Connect(function(inputType: Enum.UserInputType)
-		local nextEnabled = isMouseMode(inputType)
-		if nextEnabled ~= enabled then
-			enabled = nextEnabled
-			syncVisibility()
-		end
+		mouseActive = isMouseMode(inputType)
+		syncVisibility()
+	end)
+
+	GuiService.MenuOpened:Connect(function()
+		menuOpen = true
+		syncVisibility()
+	end)
+
+	GuiService.MenuClosed:Connect(function()
+		menuOpen = false
+		syncVisibility()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if customShown and input.UserInputType == Enum.UserInputType.MouseButton1 then
 			pressed = true
 			ember.BackgroundTransparency = 0.25
 		end
@@ -134,7 +164,11 @@ function GothicCursor.start()
 	end)
 
 	RunService:BindToRenderStep("GothicCursor", Enum.RenderPriority.Last.Value, function()
-		if not enabled then
+		local show = shouldShowCustom()
+		if show ~= customShown then
+			syncVisibility()
+		end
+		if not customShown then
 			return
 		end
 		local pos = UserInputService:GetMouseLocation()

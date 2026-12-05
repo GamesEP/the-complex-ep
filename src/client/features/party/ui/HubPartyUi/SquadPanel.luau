@@ -68,11 +68,13 @@ type DiffButtonProps = {
 	isLeader: boolean,
 	isLocked: boolean,
 	compact: boolean,
+	hovered: boolean,
+	onHover: (string?) -> (),
 }
 
 local function DifficultyPlate(props: DiffButtonProps)
-	local hovered, setHovered = React.useState(false)
-	local hot = props.selected or (hovered and props.isLeader and not props.isLocked)
+	local hoverId = `diff_{props.diffId}`
+	local hot = props.selected or (props.hovered and props.isLeader and not props.isLocked)
 
 	return React.createElement("Frame", {
 		Name = `DiffWrap_{props.diffId}`,
@@ -99,10 +101,12 @@ local function DifficultyPlate(props: DiffButtonProps)
 			Text = "",
 			ZIndex = 5,
 			[React.Event.MouseEnter] = function()
-				setHovered(true)
+				props.onHover(hoverId)
 			end,
 			[React.Event.MouseLeave] = function()
-				setHovered(false)
+				if props.hovered then
+					props.onHover(nil)
+				end
 			end,
 			[React.Event.Activated] = function()
 				if props.isLeader and not props.isLocked then
@@ -164,6 +168,8 @@ type DifficultySelectorProps = {
 	isLeader: boolean,
 	isLocked: boolean,
 	compact: boolean,
+	hoveredKey: string?,
+	onHover: (string?) -> (),
 }
 
 local function DifficultySelector(props: DifficultySelectorProps)
@@ -190,6 +196,8 @@ local function DifficultySelector(props: DifficultySelectorProps)
 				isLeader = props.isLeader,
 				isLocked = props.isLocked,
 				compact = props.compact,
+				hovered = props.hoveredKey == `diff_{diffId}`,
+				onHover = props.onHover,
 			})
 		end
 	end
@@ -342,14 +350,17 @@ end
 
 local function IronSmallButton(props: {
 	order: number,
+	hoverId: string,
 	width: number,
 	height: number,
 	text: string,
 	rimColor: Color3,
 	textColor: Color3?,
+	hovered: boolean,
+	onHover: (string?) -> (),
 	onActivated: () -> (),
 })
-	local hovered, setHovered = React.useState(false)
+	local hovered = props.hovered
 	return React.createElement("TextButton", {
 		LayoutOrder = props.order,
 		Size = UDim2.fromOffset(props.width, props.height),
@@ -359,10 +370,12 @@ local function IronSmallButton(props: {
 		Text = "",
 		ZIndex = 6,
 		[React.Event.MouseEnter] = function()
-			setHovered(true)
+			props.onHover(props.hoverId)
 		end,
 		[React.Event.MouseLeave] = function()
-			setHovered(false)
+			if hovered then
+				props.onHover(nil)
+			end
 		end,
 		[React.Event.Activated] = props.onActivated,
 	}, {
@@ -396,7 +409,13 @@ local function IronSmallButton(props: {
 	})
 end
 
-local function SquadHeaderRow(props: { layoutOrder: number, buttonHeight: number, view: HubViewState })
+local function SquadHeaderRow(props: {
+	layoutOrder: number,
+	buttonHeight: number,
+	view: HubViewState,
+	hoveredKey: string?,
+	onHover: (string?) -> (),
+})
 	local view = props.view
 	local headerBtnH = props.buttonHeight
 
@@ -436,11 +455,14 @@ local function SquadHeaderRow(props: { layoutOrder: number, buttonHeight: number
 			PrivacyBtn = if not view.inParty
 				then React.createElement(IronSmallButton, {
 					order = 1,
+					hoverId = "hdr_create",
 					width = 114,
 					height = headerBtnH,
 					text = "CREAR GRUPO",
 					rimColor = ui.BRONZE,
 					textColor = ui.PARCHMENT,
+					hovered = props.hoveredKey == "hdr_create",
+					onHover = props.onHover,
 					onActivated = function()
 						if not view.isLocked then
 							SoundPlayer.play("uiClick")
@@ -450,11 +472,14 @@ local function SquadHeaderRow(props: { layoutOrder: number, buttonHeight: number
 				})
 				elseif view.isLeader then React.createElement(IronSmallButton, {
 					order = 1,
+					hoverId = "hdr_privacy",
 					width = 96,
 					height = headerBtnH,
 					text = if view.myPrivacy == "open" then "ABIERTO" else "PRIVADO",
 					rimColor = if view.myPrivacy == "open" then ui.VITAL else ui.GOLD_OLD,
 					textColor = if view.myPrivacy == "open" then ui.VITAL else ui.GOLD_OLD,
+					hovered = props.hoveredKey == "hdr_privacy",
+					onHover = props.onHover,
 					onActivated = function()
 						if not view.isLocked then
 							SoundPlayer.play("uiClick")
@@ -466,11 +491,14 @@ local function SquadHeaderRow(props: { layoutOrder: number, buttonHeight: number
 			LeaveBtn = if view.inParty
 				then React.createElement(IronSmallButton, {
 					order = 2,
+					hoverId = "hdr_leave",
 					width = 72,
 					height = headerBtnH,
 					text = "SALIR",
 					rimColor = ui.BLOOD_BRIGHT,
 					textColor = ui.BLOOD_BRIGHT,
+					hovered = props.hoveredKey == "hdr_leave",
+					onHover = props.onHover,
 					onActivated = function()
 						if not view.isLocked then
 							SoundPlayer.play("uiClick")
@@ -486,12 +514,13 @@ end
 local function ChainedLaunchButton(props: {
 	layoutOrder: number,
 	view: HubViewState,
+	hovered: boolean,
+	onHover: (string?) -> (),
 	onLaunchFeedback: (() -> ())?,
 })
-	local hovered, setHovered = React.useState(false)
 	local view = props.view
 	local active = view.isLeader and not view.isLocked
-	local hot = active and hovered
+	local hot = active and props.hovered
 
 	return React.createElement("Frame", {
 		Name = "LaunchButtonFrame",
@@ -518,10 +547,12 @@ local function ChainedLaunchButton(props: {
 			Text = "",
 			ZIndex = 5,
 			[React.Event.MouseEnter] = function()
-				setHovered(true)
+				props.onHover("launch_cta")
 			end,
 			[React.Event.MouseLeave] = function()
-				setHovered(false)
+				if props.hovered then
+					props.onHover(nil)
+				end
 			end,
 			[React.Event.Activated] = function()
 				if active then
@@ -575,6 +606,8 @@ export type SquadPanelProps = {
 	compact: boolean,
 	localUserId: number,
 	view: HubViewState,
+	hoveredKey: string?,
+	onHover: (string?) -> (),
 	onLaunchFeedback: (() -> ())?,
 }
 
@@ -624,6 +657,8 @@ local function SquadPanel(props: SquadPanelProps)
 				layoutOrder = 1,
 				buttonHeight = if props.compact then 30 else 28,
 				view = view,
+				hoveredKey = props.hoveredKey,
+				onHover = props.onHover,
 			}),
 			SquadList = React.createElement(SquadSlotList, {
 				layoutOrder = 2,
@@ -652,6 +687,8 @@ local function SquadPanel(props: SquadPanelProps)
 				isLeader = view.isLeader,
 				isLocked = view.isLocked,
 				compact = props.compact,
+				hoveredKey = props.hoveredKey,
+				onHover = props.onHover,
 			}),
 			DiffDesc = React.createElement("TextLabel", {
 				LayoutOrder = 5,
@@ -676,6 +713,8 @@ local function SquadPanel(props: SquadPanelProps)
 			LaunchButton = React.createElement(ChainedLaunchButton, {
 				layoutOrder = 6,
 				view = view,
+				hovered = props.hoveredKey == "launch_cta",
+				onHover = props.onHover,
 				onLaunchFeedback = props.onLaunchFeedback,
 			}),
 		}),

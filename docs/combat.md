@@ -699,7 +699,7 @@ client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and 
   scrolling `Texture` fill clipped by circular mask, optional per-preset rotating seal via
   `runeTextureKey` / `useTelegraphRune` / `useActiveRune`, radial-fill telegraph, shockwave + 4×4
   smoke/dust flipbook + flat `VelocityPerpendicular` splatter) driving Artillero organic acid pools,
-  Mace seismic slams, Voltaico's electric arc crown, Exploder scorch craters, Preacher relic seals,
+  Mace seismic slams, Voltaico's electric arc crown, Preacher relic seals,
   Gargoyle dives, Inquisitor shadow vortices, Necromancer summoning rituals, and Santuario rose-window
   heal zones. When a custom seal PNG has not been uploaded to `AssetIds.json` yet (local Studio runs
   before `staging` runs `make sync-assets`), `client/core/GroundSigilFallback` draws a matching

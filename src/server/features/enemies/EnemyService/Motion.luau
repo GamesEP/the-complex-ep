@@ -496,8 +496,9 @@ local function stepRush(ctx: StepContext)
 				local fling = if away.Magnitude > 1e-3
 					then (rushDir * RUSH_FLING_ALONG + away.Unit * RUSH_FLING_AWAY)
 					else rushDir
+				local flingDir = if fling.Magnitude > 1e-3 then fling.Unit else rushDir
 				local share = if outcome == "block" then RUSH_BLOCKED_KNOCKBACK_SHARE else 1
-				Remotes.Knockback:FireClient(candidate.player, fling.Unit, kbSpeed * share, kbUp * share, kbSeconds)
+				Remotes.Knockback:FireClient(candidate.player, flingDir, kbSpeed * share, kbUp * share, kbSeconds)
 				local stunPlayer = board.stunPlayer
 				if stunPlayer then
 					stunPlayer(candidate.player, stunDur * (if outcome == "block" then BLOCKED_STUN_FACTOR else 1))

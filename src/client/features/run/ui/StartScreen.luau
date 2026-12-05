@@ -202,6 +202,21 @@ local function StartRunScreen(props)
 		end
 	end, { runState })
 
+	React.useEffect(function()
+		if not pending then
+			return nil
+		end
+		local active = true
+		task.delay(6, function()
+			if active then
+				setPending(false)
+			end
+		end)
+		return function()
+			active = false
+		end
+	end, { pending })
+
 	if serverMode == "hub" or (runState ~= nil and runState ~= "preparing") then
 		return nil
 	end

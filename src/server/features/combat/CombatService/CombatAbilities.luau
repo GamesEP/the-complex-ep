@@ -205,7 +205,13 @@ local function releaseOverDrive(
 	local splashRadius = Config.OVERDRIVE_SLASH_SPLASH_RADIUS
 	local awardedStyle = false
 	for wave = 1, waveCount do
-		if overDriveTokens[player] ~= myToken or player:GetAttribute(Attr.Player.Grabbed) == true then
+		if
+			overDriveTokens[player] ~= myToken
+			or CombatCommon.paused()
+			or player:GetAttribute(Attr.Player.Downed) == true
+			or player:GetAttribute(Attr.Player.Grabbed) == true
+			or isStunned(player)
+		then
 			return
 		end
 		local waveRoot = rootOf(player)

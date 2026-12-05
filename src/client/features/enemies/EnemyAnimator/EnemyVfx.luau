@@ -312,21 +312,40 @@ function EnemyVfx.spawnToxicSplash(origin: Vector3, radius: number)
 	end
 end
 
--- Portador de Pólvora (`exploder`): pooled charred ground cracks + shockwave + 4x4 flipbook +
--- pooled core flash + ballistic shrapnel.
+-- Portador de Pólvora (`exploder`): fiery core blast + smoke burst + shock ring + ballistic
+-- shrapnel (no ground symbol left on the floor).
 function EnemyVfx.spawnExplosion(origin: Vector3, blastRadius: number, accentColor: Color3?)
 	local center = Vector3.new(origin.X, math.max(origin.Y, 1.4), origin.Z)
 	local hotColor = accentColor or EXPLODER_HOT_DEFAULT
 	local t = os.clock()
 
-	GroundAoE.playOneShot({
-		preset = "exploderBlast",
-		center = Vector3.new(origin.X, 0, origin.Z),
-		radius = blastRadius,
-		activeSeconds = 1.35,
-		fadeSeconds = 0.85,
-	})
 	ImpactVfx.play("exploderCore", center)
+	Vfx.ring({
+		position = Vector3.new(origin.X, 0.35, origin.Z),
+		from = 1.4,
+		to = math.max(blastRadius, 8),
+		color = hotColor,
+		duration = 0.34,
+		width = 0.85,
+	})
+	Vfx.burst({
+		position = center,
+		color = EXPLODER_SPARK_CORE,
+		fadeTo = Color3.fromRGB(48, 38, 36),
+		count = 20,
+		speed = NumberRange.new(10, 24),
+		lifetime = NumberRange.new(0.32, 0.62),
+		size = 2.4,
+		texture = "smoke",
+		drag = 3.2,
+	})
+	Vfx.flash({
+		position = center + Vector3.new(0, 1.2, 0),
+		color = hotColor,
+		range = math.max(blastRadius, 10) * 2.2,
+		brightness = 5.4,
+		duration = 0.28,
+	})
 
 	for i = 1, 10 do
 		local angle = (i / 10) * math.pi * 2 + (math.random() - 0.5) * 0.45

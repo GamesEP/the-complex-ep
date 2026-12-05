@@ -52,8 +52,10 @@ local function HubPartyUi(props): any
 	local notice = hooks.useAtom(PartyStore.notice)
 	local launching = hooks.useAtom(PartyStore.launching)
 	local clockNow = HubState.useHubClock(serverMode)
+	local hoveredKey, setHoveredKey = React.useState("")
 
 	React.useEffect(function(): (() -> ())?
+		setHoveredKey("")
 		if serverMode ~= "hub" then
 			PartyStore.setLaunching(false)
 			return nil
@@ -88,6 +90,10 @@ local function HubPartyUi(props): any
 	local headerClear = (if compact then 52 else 72) + (if #invites > 0 then 64 else 0)
 	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + headerClear + ui.MARGIN))
 
+	local function onHover(key: string?)
+		setHoveredKey(key or "")
+	end
+
 	local bodyChildren = {
 		Layout = React.createElement("UIListLayout", {
 			FillDirection = if twoColumn then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
@@ -101,6 +107,8 @@ local function HubPartyUi(props): any
 			compact = compact,
 			localUserId = localPlayer.UserId,
 			view = view,
+			hoveredKey = if hoveredKey ~= "" then hoveredKey else nil,
+			onHover = onHover,
 			onLaunchFeedback = props.onLaunchFeedback,
 		}),
 		Players = React.createElement(HubRosterPanel, {
@@ -200,6 +208,9 @@ function screen.start(deps: { onLaunchFeedback: (() -> ())? }?)
 				then
 					PartyStore.setLaunching(true)
 					SoundPlayer.play("uiClick")
+					if onLaunchFeedback then
+						onLaunchFeedback()
+					end
 					Remotes.StartRun:FireServer()
 				end
 			end

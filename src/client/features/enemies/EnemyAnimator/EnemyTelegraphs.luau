@@ -277,14 +277,18 @@ function EnemyTelegraphs.updateBeamTelegraph(
 	end
 
 	local dirAttr = model:GetAttribute(Attr.Enemy.BeamDir)
-	if typeof(dirAttr) ~= "Vector3" or dirAttr.Magnitude <= 1e-3 then
+	if typeof(dirAttr) ~= "Vector3" then
+		return
+	end
+	local flatDir = Vector3.new(dirAttr.X, 0, dirAttr.Z)
+	if flatDir.Magnitude <= 1e-3 then
 		return
 	end
 
 	local guide = ensureRigPart(rig, BEAM_GUIDE_SPEC)
 	local orb = ensureRigPart(rig, BEAM_ORB_SPEC)
 
-	local unit = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
+	local unit = flatDir.Unit
 	local rangeAttr = model:GetAttribute(Attr.Enemy.BeamRange)
 	local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else BEAM_DEFAULT_RANGE
 	local baseOrigin = Vector3.new(pos.X, BEAM_ORIGIN_Y, pos.Z)
@@ -484,10 +488,14 @@ local function updateBossCone(rig: Rig, model: Model, pos: Vector3, phase: any, 
 	local dirAttr = model:GetAttribute(Attr.Enemy.BossConeDir)
 	local coneRange = model:GetAttribute(Attr.Enemy.BossConeRange)
 	local coneArc = model:GetAttribute(Attr.Enemy.BossConeArc)
-	if typeof(dirAttr) ~= "Vector3" or dirAttr.Magnitude <= 1e-3 then
+	if typeof(dirAttr) ~= "Vector3" then
 		return
 	end
-	local dir = Vector3.new(dirAttr.X, 0, dirAttr.Z).Unit
+	local flatDir = Vector3.new(dirAttr.X, 0, dirAttr.Z)
+	if flatDir.Magnitude <= 1e-3 then
+		return
+	end
+	local dir = flatDir.Unit
 	local range = if type(coneRange) == "number" then coneRange else BOSS_CONE_DEFAULT_RANGE
 	local halfArc = math.rad((if type(coneArc) == "number" then coneArc else BOSS_CONE_DEFAULT_ARC) * 0.5)
 	local fan = rig.bossConeArc
@@ -557,13 +565,10 @@ end
 -- Sweeping photonic laser beam: thin guide while charging, thick beam + ForceField sheath + ground scorch while live.
 local function updateBossSweep(rig: Rig, model: Model, pos: Vector3, phase: any, phaseProgress: number, clock: number)
 	local sweepDir = model:GetAttribute(Attr.Enemy.SweepDir)
-	if
-		(phase == "mySweepWindup" or phase == "mySweep")
-		and typeof(sweepDir) == "Vector3"
-		and sweepDir.Magnitude > 1e-3
-	then
+	local flatSweep = if typeof(sweepDir) == "Vector3" then Vector3.new(sweepDir.X, 0, sweepDir.Z) else nil
+	if (phase == "mySweepWindup" or phase == "mySweep") and flatSweep and flatSweep.Magnitude > 1e-3 then
 		local beam = ensureRigPart(rig, BOSS_SWEEP_BEAM_SPEC)
-		local unit = Vector3.new(sweepDir.X, 0, sweepDir.Z).Unit
+		local unit = flatSweep.Unit
 		local rangeAttr = model:GetAttribute(Attr.Enemy.SweepRange)
 		local range = if type(rangeAttr) == "number" and rangeAttr > 0 then rangeAttr else BOSS_SWEEP_DEFAULT_RANGE
 		local active = phase == "mySweep" or model:GetAttribute(Attr.Enemy.SweepActive) == true
@@ -608,9 +613,10 @@ end
 
 local function updateBossDash(rig: Rig, model: Model, pos: Vector3, phase: any, phaseProgress: number)
 	local dashDir = model:GetAttribute(Attr.Enemy.MyDashDir)
-	if phase == "myDashWindup" and typeof(dashDir) == "Vector3" and dashDir.Magnitude > 1e-3 then
+	local flatDash = if typeof(dashDir) == "Vector3" then Vector3.new(dashDir.X, 0, dashDir.Z) else nil
+	if phase == "myDashWindup" and flatDash and flatDash.Magnitude > 1e-3 then
 		local line = ensureRigPart(rig, BOSS_DASH_SPEC)
-		local unit = Vector3.new(dashDir.X, 0, dashDir.Z).Unit
+		local unit = flatDash.Unit
 		local len = BOSS_DASH_LENGTH * (0.4 + 0.6 * phaseProgress)
 		local mid = Vector3.new(pos.X, BOSS_DASH_Y, pos.Z) + unit * (len * 0.5)
 		line.Size = Vector3.new(BOSS_DASH_WIDTH, BOSS_DASH_HEIGHT, len)

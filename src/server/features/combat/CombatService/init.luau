@@ -429,9 +429,7 @@ end
 -- Clears in-flight boomerang daggers, lingering melee hitboxes, and persistent healing zones on
 -- room reset.
 function CombatService.clear()
-	if #healZones > 0 then
-		Remotes.CombatVfx:FireAllClients("clearZones")
-	end
+	Remotes.CombatVfx:FireAllClients("clearZones")
 	for _, hb in ipairs(activeHitboxes) do
 		Remotes.CombatVfx:FireAllClients("hitboxEnd", hb.owner)
 	end
@@ -613,7 +611,7 @@ function CombatService.applyDrop(player: Player, kind: Config.DropKind): boolean
 		-- Re-check the attribute when the timer fires so picking up a second speed buff refreshes
 		-- the timer instead of being reset early by the first timer.
 		task.delay(Config.BUFF_SPEED_DURATION + 0.05, function()
-			if humanoid.Parent and humanoid.Health > 0 then
+			if player.Parent and humanoid.Parent and humanoid.Health > 0 then
 				refreshWalkSpeed(player, humanoid)
 			end
 		end)

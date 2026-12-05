@@ -48,10 +48,6 @@ Config.VFX_TEXTURES = {
 		file = "vfx-ground-cracks.png",
 		fallback = "",
 	},
-	scorchCrater = {
-		file = "vfx-scorch-crater.png",
-		fallback = "",
-	},
 	slashArc = {
 		file = "vfx-slash-arc.png",
 		fallback = "",
@@ -87,10 +83,11 @@ Config.VFX_TEXTURES = {
 Config.VFX_GROUND_AOE_POOL_SIZE = 16
 
 Config.VFX_GROUND_AOE = {
-	-- Artillero (Médico de la Peste) mortar telegraph -> detonation -> organic boiling acid pool (no runes).
+	-- Artillero (Alquimista de la Peste) mortar telegraph -> detonation -> organic liquid acid pool
+	-- (`vfx-splat-mask.png` puddle + bubbling vapor/sparks; no circular caustic lines or runes).
 	artilleroAcid = {
 		poolTextureKey = "splatMask",
-		useCaustics = true,
+		useCaustics = false,
 		useAmbientVapor = true,
 		useAmbientSparks = true,
 		useTelegraphRune = false,
@@ -111,28 +108,28 @@ Config.VFX_GROUND_AOE = {
 		impactBurstColorEnd = Color3.fromRGB(54, 168, 28),
 		impactShockDuration = 0.42,
 		impactShockEndScale = 1.28,
-		impactShockBrightness = 4.6,
+		impactShockBrightness = 4.2,
 		impactBurstCount = 22,
 		impactGroundRingCount = 3,
-		impactLightPeak = 5.2,
-		impactLightSettle = 2.1,
+		impactLightPeak = 4.4,
+		impactLightSettle = 1.6,
 
-		-- Beat 3: Active hazard pool + smooth dissipate
-		poolBaseColor = Color3.fromRGB(48, 152, 32),
+		-- Beat 3: Active organic liquid acid puddle + smooth dissipate
+		poolBaseColor = Color3.fromRGB(108, 240, 72),
 		poolCausticAColor = Color3.fromRGB(162, 255, 68),
 		poolCausticBColor = Color3.fromRGB(224, 255, 128),
 		poolRuneColor = Color3.fromRGB(145, 255, 72),
-		poolGlowColor = Color3.fromRGB(110, 238, 52),
+		poolGlowColor = Color3.fromRGB(68, 212, 42),
 		poolVaporColorStart = Color3.fromRGB(178, 255, 86),
 		poolVaporColorEnd = Color3.fromRGB(32, 92, 24),
 		poolSparkColorStart = Color3.fromRGB(242, 255, 156),
 		poolSparkColorEnd = Color3.fromRGB(92, 225, 42),
-		scrollSpeedA = Vector2.new(2.1, 1.35),
-		scrollSpeedB = Vector2.new(-1.45, 1.85),
-		causticTileRatioA = 0.95,
-		causticTileRatioB = 1.35,
-		activeRuneSpinDeg = -28,
-		activeBrightness = 2.2,
+		scrollSpeedA = Vector2.new(0, 0),
+		scrollSpeedB = Vector2.new(0, 0),
+		causticTileRatioA = 1.0,
+		causticTileRatioB = 1.0,
+		activeRuneSpinDeg = 0,
+		activeBrightness = 1.95,
 	},
 
 	-- Centinela de Mazo (`EnemyMeleeMace`) seismic slam telegraph -> ember-cracked crater shockwave (no runes).
@@ -315,51 +312,6 @@ Config.VFX_GROUND_AOE = {
 		causticTileRatioB = 1.6,
 		activeRuneSpinDeg = 22,
 		activeBrightness = 2.4,
-	},
-
-	-- Portador de Pólvora (`exploder`) gunpowder blast starburst scorch crater + fire/smoke blast + embers.
-	exploderBlast = {
-		poolTextureKey = "scorchCrater",
-		useCaustics = false,
-		useAmbientVapor = false,
-		useAmbientSparks = true,
-		useTelegraphRune = false,
-		useActiveRune = false,
-
-		telegraphRimColor = Color3.fromRGB(255, 118, 36),
-		telegraphFillColor = Color3.fromRGB(255, 198, 68),
-		telegraphRuneColor = Color3.fromRGB(255, 142, 46),
-		telegraphGlowColor = Color3.fromRGB(235, 76, 24),
-		telegraphRuneSpinDeg = -68,
-		telegraphBaseBrightness = 2.6,
-		telegraphUrgentBrightness = 4.4,
-
-		impactShockColor = Color3.fromRGB(255, 175, 58),
-		impactBurstColorStart = Color3.fromRGB(255, 192, 68),
-		impactBurstColorEnd = Color3.fromRGB(42, 36, 40),
-		impactShockDuration = 0.42,
-		impactShockEndScale = 1.32,
-		impactShockBrightness = 5.2,
-		impactBurstCount = 26,
-		impactGroundRingCount = 3,
-		impactLightPeak = 5.8,
-		impactLightSettle = 1.6,
-
-		poolBaseColor = Color3.fromRGB(255, 112, 32),
-		poolCausticAColor = Color3.fromRGB(255, 112, 32),
-		poolCausticBColor = Color3.fromRGB(255, 224, 128),
-		poolRuneColor = Color3.fromRGB(255, 118, 36),
-		poolGlowColor = Color3.fromRGB(255, 92, 24),
-		poolVaporColorStart = Color3.fromRGB(165, 92, 54),
-		poolVaporColorEnd = Color3.fromRGB(28, 26, 30),
-		poolSparkColorStart = Color3.fromRGB(255, 246, 178),
-		poolSparkColorEnd = Color3.fromRGB(255, 86, 24),
-		scrollSpeedA = Vector2.new(0, 0),
-		scrollSpeedB = Vector2.new(0, 0),
-		causticTileRatioA = 1.0,
-		causticTileRatioB = 1.0,
-		activeRuneSpinDeg = 0,
-		activeBrightness = 2.8,
 	},
 
 	-- Inquisidor Sombrío (`shadowVanish`) obsidian-violet spiraling shadow-blade vortex (`vfx-shadow-vortex.png`).

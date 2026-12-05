@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
@@ -40,6 +41,7 @@ local CAST_FLASH_BRIGHTNESS = 3.2
 local CAST_FLASH_DURATION = 0.28
 local SPECIAL_MESH_PAD_SCALE = 1.12
 local MIN_FADE_SECONDS = 0.01
+local DEPLETE_GRACE_SECONDS = 0.15
 local EMBER_DISABLE_FADE = 0.35
 
 type ActiveRig = {
@@ -212,6 +214,7 @@ local function spawnCastBurst(root: BasePart)
 end
 
 local function startBulwarkLoop(
+	targetPlayer: Player?,
 	root: BasePart,
 	armorModel: Model,
 	shells: { BasePart },
@@ -228,7 +231,14 @@ local function startBulwarkLoop(
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - startedAt
-		if elapsed >= seconds or not root:IsDescendantOf(workspace) or not armorModel.Parent then
+		local buffCleared = false
+		if targetPlayer and elapsed > DEPLETE_GRACE_SECONDS then
+			local untilAttr = targetPlayer:GetAttribute(Attr.Player.BulwarkUntil)
+			if type(untilAttr) == "number" and untilAttr <= 0 then
+				buffCleared = true
+			end
+		end
+		if elapsed >= seconds or buffCleared or not root:IsDescendantOf(workspace) or not armorModel.Parent then
 			conn:Disconnect()
 			if activeRigs[root] == entry then
 				activeRigs[root] = nil
@@ -323,7 +333,8 @@ function BulwarkVfx.play(target: any, seconds: number)
 	end
 	armorModel.Parent = character
 
-	startBulwarkLoop(root, armorModel, shells, highlight, armorLight, armorEmbers, seconds)
+	local targetPlayer: Player? = if typeof(target) == "Instance" and target:IsA("Player") then target else nil
+	startBulwarkLoop(targetPlayer, root, armorModel, shells, highlight, armorLight, armorEmbers, seconds)
 end
 
 return BulwarkVfx

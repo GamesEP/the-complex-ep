@@ -48,6 +48,9 @@ local flow: RunFlow.State = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOOR
 local runPlan: FloorGenerator.RunPlan = FloorGenerator.generateRun()
 local currentDifficulty: string = Config.DEFAULT_DIFFICULTY
 local runGeneration = 0
+-- Bodies swapped out on purpose by `LoadCharacterAsync`. The old humanoid still fires `Died` as it is
+-- removed, which mid-run read as a real death: a lone player in god mode lost the run to a respawn.
+local replacedCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Cached closed CFrames & hardware offsets for the active arena's `BlastDoor` (cleared on swap).
 type TrimOffset = { part: BasePart, offset: CFrame }
@@ -303,6 +306,7 @@ end
 
 local function repositionPlayersToSpawn(fullHeal: boolean)
 	local spawnCF = getArenaPivot() * Config.SPAWN_OFFSET
+	local myGen = runGeneration
 	local players = Players:GetPlayers()
 	for idx, player in ipairs(players) do
 		local offset = Vector3.new(((idx - 1) % 2 - 0.5) * 4, 0, math.floor((idx - 1) / 2) * 4)
@@ -315,11 +319,17 @@ local function repositionPlayersToSpawn(fullHeal: boolean)
 		if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
 			-- Respawn dead/voided players on both fresh runs (`fullHeal = true`) and room advances
 			-- (`fullHeal = false`, at co-op revive HP) so nobody stays stuck dead for the rest of a run.
+			if character then
+				replacedCharacters[character] = true
+			end
 			task.spawn(function()
-				if not player.Parent then
+				if not player.Parent or runGeneration ~= myGen or (isHubMode and isHubMode()) then
 					return
 				end
 				player:LoadCharacterAsync()
+				if not player.Parent or runGeneration ~= myGen or (isHubMode and isHubMode()) then
+					return
+				end
 				local freshChar = player.Character
 				local freshRoot = freshChar and freshChar:FindFirstChild("HumanoidRootPart")
 				if freshRoot and freshRoot:IsA("BasePart") then
@@ -785,11 +795,6 @@ function RunDirector.debugTeleportToSpawn(player: Player): (boolean, string?)
 	root.CFrame = spawnCF
 	return true, "Teleported to spawn"
 end
-
--- Bodies swapped out on purpose by `LoadCharacterAsync`. The old humanoid still fires `Died` as it is
--- removed, which mid-run read as a real death: a lone player in god mode lost the run to the dev
--- panel's respawn button.
-local replacedCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 function RunDirector.debugRespawnPlayer(player: Player): (boolean, string?)
 	if player.Character then

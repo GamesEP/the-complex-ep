@@ -240,7 +240,6 @@ Attr.Vfx = group("Vfx", {
 	necroSigil = "VfxImage_necroSigil",
 	runeCircle = "VfxImage_runeCircle",
 	sanctuaryRose = "VfxImage_sanctuaryRose",
-	scorchCrater = "VfxImage_scorchCrater",
 	shadowVortex = "VfxImage_shadowVortex",
 	shockRing = "VfxImage_shockRing",
 	slashArc = "VfxImage_slashArc",

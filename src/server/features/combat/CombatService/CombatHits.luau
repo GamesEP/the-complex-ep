@@ -82,7 +82,14 @@ CombatHits.awardAction = awardAction
 -- `tier` picks the enemy's hitstun and knockback (see docs/combat.md); a caller that bypasses this
 -- skips the upgrades. Returns `(killed, armored)` so the attacker gets hitstop / auto-retarget
 -- confirmation.
-local function hitEnemy(player: Player, enemy: Enemy, damage: number, from: Vector3, tier: HitTier?): (boolean, boolean)
+local function hitEnemy(
+	player: Player,
+	enemy: Enemy,
+	damage: number,
+	from: Vector3,
+	tier: HitTier?,
+	trueDamage: boolean?
+): (boolean, boolean)
 	local wasAlive = not enemy.dead and enemy.health > 0
 	-- Read before the damage: the hit that breaks an elite's armour still lands on armour.
 	local eliteArmored = ctx.enemies.isArmored(enemy)
@@ -98,8 +105,11 @@ local function hitEnemy(player: Player, enemy: Enemy, damage: number, from: Vect
 			player:GetAttribute(Attr.Player.OverchargeBonus),
 			now()
 		)
+	if trueDamage == true then
+		finalDamage = math.max(finalDamage, damage)
+	end
 	ctx.currentAttacker = player
-	ctx.enemies.damage(enemy, finalDamage, { tier = tier or "light", sourcePos = from })
+	ctx.enemies.damage(enemy, finalDamage, { tier = tier or "light", sourcePos = from, trueDamage = trueDamage })
 	ctx.currentAttacker = nil
 	local killed = wasAlive and (enemy.dead == true or enemy.health <= 0)
 	ctx.lastHitBy[enemy] = { player = player, at = now() }

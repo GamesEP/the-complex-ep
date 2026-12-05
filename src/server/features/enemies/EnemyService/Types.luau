@@ -158,6 +158,8 @@ export type HitInfo = {
 	sourcePos: Vector3?,
 	-- Damage over time (CD-09 poison): takes health, never staggers and never touches armour.
 	noStagger: boolean?,
+	-- Execution true damage (CD-07 Golpe de Gracia): bypasses shields and directional DR.
+	trueDamage: boolean?,
 }
 
 export type HazardZone = {

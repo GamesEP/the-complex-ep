@@ -114,25 +114,28 @@ local function watchPlayer(player: Player)
 end
 
 function HubIsolation.start()
-	local worldNode = workspace:WaitForChild("World")
-	world = worldNode
-	worldNode:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refreshAll)
+	-- Wait for World asynchronously so HubIsolation never blocks early client bootstrap.
+	task.spawn(function()
+		local worldNode = workspace:WaitForChild("World")
+		world = worldNode
+		worldNode:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refreshAll)
 
-	Players.PlayerAdded:Connect(watchPlayer)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		local list = connections[player]
-		if list then
-			for _, conn in ipairs(list) do
-				conn:Disconnect()
+		Players.PlayerAdded:Connect(watchPlayer)
+		Players.PlayerRemoving:Connect(function(player: Player)
+			local list = connections[player]
+			if list then
+				for _, conn in ipairs(list) do
+					conn:Disconnect()
+				end
+				connections[player] = nil
 			end
-			connections[player] = nil
-		end
-	end)
+		end)
 
-	for _, player in ipairs(Players:GetPlayers()) do
-		watchPlayer(player)
-	end
-	refreshAll()
+		for _, player in ipairs(Players:GetPlayers()) do
+			watchPlayer(player)
+		end
+		refreshAll()
+	end)
 end
 
 return HubIsolation

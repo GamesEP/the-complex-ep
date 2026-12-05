@@ -286,12 +286,16 @@ local screen = {}
 function screen.start()
 	local world = workspace:WaitForChild("World")
 
-	ContextActionService:BindActionAtPriority("StartRunConfirm", function(_, inputState: Enum.UserInputState)
+	local function isStartScreenActive(): boolean
 		if world:GetAttribute(Attr.World.ServerMode) == "hub" then
-			return Enum.ContextActionResult.Pass
+			return false
 		end
 		local rs = world:GetAttribute(Attr.World.RunState)
-		if rs ~= nil and rs ~= "preparing" then
+		return rs == nil or rs == "preparing"
+	end
+
+	ContextActionService:BindActionAtPriority("StartRunConfirm", function(_, inputState: Enum.UserInputState)
+		if not isStartScreenActive() then
 			return Enum.ContextActionResult.Pass
 		end
 		if inputState == Enum.UserInputState.Begin then
@@ -314,8 +318,7 @@ function screen.start()
 	end
 
 	ContextActionService:BindActionAtPriority("StartRunDiffPrev", function(_, inputState: Enum.UserInputState)
-		local rs = world:GetAttribute(Attr.World.RunState)
-		if rs ~= nil and rs ~= "preparing" then
+		if not isStartScreenActive() then
 			return Enum.ContextActionResult.Pass
 		end
 		if inputState == Enum.UserInputState.Begin then
@@ -325,8 +328,7 @@ function screen.start()
 	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadLeft)
 
 	ContextActionService:BindActionAtPriority("StartRunDiffNext", function(_, inputState: Enum.UserInputState)
-		local rs = world:GetAttribute(Attr.World.RunState)
-		if rs ~= nil and rs ~= "preparing" then
+		if not isStartScreenActive() then
 			return Enum.ContextActionResult.Pass
 		end
 		if inputState == Enum.UserInputState.Begin then

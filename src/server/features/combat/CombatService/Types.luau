@@ -21,7 +21,7 @@ export type Enemy = {
 	state: any,
 }
 export type HitTier = "light" | "medium" | "heavy"
-export type HitInfo = { tier: HitTier?, sourcePos: Vector3? }
+export type HitInfo = { tier: HitTier?, sourcePos: Vector3?, trueDamage: boolean? }
 export type ShoveSpec = {
 	direction: Vector3,
 	distance: number,

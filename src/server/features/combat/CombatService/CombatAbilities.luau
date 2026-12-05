@@ -300,7 +300,12 @@ function CombatAbilities.overDrive(player: Player, aim: Vector3)
 		if overDriveTokens[player] ~= myToken then
 			return
 		end
-		if player:GetAttribute(Attr.Player.Grabbed) == true or not rootOf(player) then
+		if
+			player:GetAttribute(Attr.Player.Grabbed) == true
+			or isStunned(player)
+			or CombatCommon.paused()
+			or not rootOf(player)
+		then
 			cancelOverDrive(player)
 			return
 		end
@@ -450,13 +455,18 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 		local untilAt = t + duration
 		local maxShield = math.round(Config.PROTECT_BARRIER_HP * abilityDamageScale(level))
 		for _, other in ipairs(Players:GetPlayers()) do
-			if rootOf(other) then
+			if other:GetAttribute(Attr.Player.Downed) ~= true and rootOf(other) then
 				local current = other:GetAttribute(Attr.Player.ProtectBuffUntil)
-				if type(current) ~= "number" or untilAt > current then
+				local stillActive = type(current) == "number" and t < current
+				if not stillActive or untilAt > current then
 					other:SetAttribute(Attr.Player.ProtectBuffUntil, untilAt)
 				end
-				other:SetAttribute(Attr.Player.ProtectShieldMaxHP, maxShield)
-				other:SetAttribute(Attr.Player.ProtectShieldHP, maxShield)
+				local curMax = if stillActive then other:GetAttribute(Attr.Player.ProtectShieldMaxHP) else 0
+				local curHp = if stillActive then other:GetAttribute(Attr.Player.ProtectShieldHP) else 0
+				local nextMax = if type(curMax) == "number" and curMax > maxShield then curMax else maxShield
+				local nextHp = if type(curHp) == "number" and curHp > maxShield then curHp else maxShield
+				other:SetAttribute(Attr.Player.ProtectShieldMaxHP, nextMax)
+				other:SetAttribute(Attr.Player.ProtectShieldHP, nextHp)
 			end
 		end
 		broadcastAnimOthers(player, "protectField")

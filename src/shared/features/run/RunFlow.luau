@@ -125,13 +125,16 @@ function RunFlow.onWipe(state: State, now: number): State
 	return nextState
 end
 
--- Admin debug transition: jump directly to any room (`1..roomCount`) in `fighting` state.
-function RunFlow.jumpToRoom(state: State, roomIndex: number, now: number): State
-	local clamped = math.clamp(math.floor(roomIndex), 1, state.roomCount)
+-- Admin debug transition: jump directly to any room (`1..roomCount`) on the current or target
+-- floor (`1..floorCount`) in `fighting` state.
+function RunFlow.jumpToRoom(state: State, roomIndex: number, now: number, floorIndex: number?): State
+	local clampedRoom = math.clamp(math.floor(roomIndex), 1, state.roomCount)
+	local nextFloor = if floorIndex ~= nil then math.clamp(math.floor(floorIndex), 1, state.floorCount) else state.floor
 	local nextState = table.clone(state)
 	nextState.status = "fighting"
-	nextState.room = clamped
-	nextState.roomsCleared = math.max(clamped - 1, 0)
+	nextState.floor = nextFloor
+	nextState.room = clampedRoom
+	nextState.roomsCleared = (nextFloor - 1) * state.roomCount + math.max(clampedRoom - 1, 0)
 	if nextState.startedAt <= 0 then
 		nextState.startedAt = now
 	end
@@ -270,8 +273,20 @@ function RunFlow.selfTest()
 	-- Admin debug jump & force-status transitions.
 	local jumped = RunFlow.jumpToRoom(RunFlow.initial(5), 5, 25)
 	assert(
-		is(jumped.status, "fighting") and jumped.room == 5 and jumped.roomsCleared == 4 and jumped.startedAt == 25,
+		is(jumped.status, "fighting")
+			and jumped.floor == 1
+			and jumped.room == 5
+			and jumped.roomsCleared == 4
+			and jumped.startedAt == 25,
 		"jumpToRoom enters fighting at target room"
+	)
+	local jumpedBoss = RunFlow.jumpToRoom(RunFlow.initial(5, 5), 5, 25, 2)
+	assert(
+		is(jumpedBoss.status, "fighting")
+			and jumpedBoss.floor == 2
+			and jumpedBoss.room == 5
+			and jumpedBoss.roomsCleared == 9,
+		"jumpToRoom switches floor when floorIndex is provided"
 	)
 	local forcedWin = RunFlow.forceStatus(jumped, "victory", 40)
 	assert(

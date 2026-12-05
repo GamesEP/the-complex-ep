@@ -90,6 +90,13 @@ function CombatCoup.tryFinish(player: Player, root: BasePart, facing: Vector3, t
 	if not target then
 		return false
 	end
+	local at = target.body.Position
+	-- True lethal damage through the normal hit path so shields/DR/low debug mults never leave a
+	-- finishable enemy alive, while kills, drops, and run kill count still fire normally.
+	local killed = hitEnemy(player, target, target.health + 1, root.Position, "heavy", true)
+	if not killed then
+		return false
+	end
 	local character = player.Character
 	if character then
 		local current = character:GetAttribute(Attr.Character.InvulnerableUntil)
@@ -98,10 +105,6 @@ function CombatCoup.tryFinish(player: Player, root: BasePart, facing: Vector3, t
 			character:SetAttribute(Attr.Character.InvulnerableUntil, untilAt)
 		end
 	end
-	local at = target.body.Position
-	-- Lethal by construction: the enemy's remaining health plus one, through the normal hit path
-	-- so kills, drops and the run's kill count all see it.
-	hitEnemy(player, target, target.health + 1, root.Position, "heavy")
 	Remotes.CombatSfx:FireAllClients("coupDeGrace", at)
 	-- Its own look: everyone sees the finisher burst; the finisher's client also gets the shake.
 	Remotes.CombatVfx:FireAllClients("coupDeGrace", at)

@@ -437,6 +437,7 @@ function ExpandedActions.onDamagePost(enemy: Enemy, amount: number, hitInfo: Hit
 		enemy.model:SetAttribute(Attr.Enemy.Petrified, true)
 		Common.clearActionState(enemy, { clearTelegraph = true })
 		Common.resetBrainPreservingPhase(enemy, t)
+		Common.syncPhase(enemy, t)
 		-- Fold wings and drop down onto the cathedral floor while petrified.
 		local p = enemy.body.Position
 		Common.moveEnemy(enemy, CFrame.new(p.X, enemy.spec.size.Y * 0.5, p.Z) * enemy.body.CFrame.Rotation)

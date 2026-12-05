@@ -20,9 +20,10 @@ local PLAYER_ATTRS = {
 	Attr.Player.AbilityLevel1,
 	Attr.Player.AbilityLevel2,
 	Attr.Player.AbilityLevel3,
-	Attr.Player.HasDoubleJump,
-	Attr.Player.HasDoubleDash,
 }
+for _, passiveDef in ipairs(Config.PASSIVE_UPGRADES) do
+	table.insert(PLAYER_ATTRS, passiveDef.attribute)
+end
 
 local DROP_KINDS = {
 	{ id = "heal", label = "Curación", color = ui.VITAL },

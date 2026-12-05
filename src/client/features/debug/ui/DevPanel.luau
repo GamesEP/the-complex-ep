@@ -128,7 +128,7 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 			height = 24,
 			order = 5,
 			onActivated = function()
-				DevPrimitives.send("jumpRoom", { room = 5 })
+				DevPrimitives.send("jumpRoom", { floor = 2, room = 5 })
 			end,
 		}),
 		Offer = React.createElement(DevPrimitives.ChipButton, {

@@ -839,20 +839,23 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		return
 	end
 	local tNow = now()
-	local handledEarly: boolean
-	amount, handledEarly = ExpandedActions.onDamagePre(enemy, amount, hitInfo, tNow)
-	if handledEarly then
-		return
-	end
-	-- Predicador de Reliquias shield absorbs incoming damage before HP drains.
-	if enemy.shieldHp > 0 and amount > 0 then
-		local absorbed = math.min(enemy.shieldHp, amount)
-		enemy.shieldHp -= absorbed
-		amount -= absorbed
-		enemy.model:SetAttribute(Attr.Enemy.RelicShield, enemy.shieldHp)
-		if enemy.shieldHp <= 0 then
-			Remotes.CombatSfx:FireAllClients("enemyRelicShieldBreak", enemy.body.Position)
-			Common.burst(enemy.body.Position, enemy.radius + 1.6, Color3.fromRGB(255, 225, 115))
+	local isTrueDamage = hitInfo ~= nil and hitInfo.trueDamage == true
+	if not isTrueDamage then
+		local handledEarly: boolean
+		amount, handledEarly = ExpandedActions.onDamagePre(enemy, amount, hitInfo, tNow)
+		if handledEarly then
+			return
+		end
+		-- Predicador de Reliquias shield absorbs incoming damage before HP drains.
+		if enemy.shieldHp > 0 and amount > 0 then
+			local absorbed = math.min(enemy.shieldHp, amount)
+			enemy.shieldHp -= absorbed
+			amount -= absorbed
+			enemy.model:SetAttribute(Attr.Enemy.RelicShield, enemy.shieldHp)
+			if enemy.shieldHp <= 0 then
+				Remotes.CombatSfx:FireAllClients("enemyRelicShieldBreak", enemy.body.Position)
+				Common.burst(enemy.body.Position, enemy.radius + 1.6, Color3.fromRGB(255, 225, 115))
+			end
 		end
 	end
 	enemy.health -= amount
@@ -862,6 +865,13 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 	enemy.model:SetAttribute(Attr.Enemy.Health, math.max(enemy.health, 0))
 	enemy.fill.Size = UDim2.fromScale(math.clamp(enemy.health / enemy.spec.health, 0, 1), 1)
 	if enemy.spec.isBoss == true then
+		-- Evaluate multi-phase transitions before lethal check so burst damage can never kill a
+		-- boss through an untriggered phase shift.
+		if Boss.tryTriggerPhaseShift(enemy, tNow) then
+			Boss.syncBossHud(enemy)
+			flashHit(enemy)
+			return
+		end
 		Boss.syncBossHud(enemy)
 	end
 	if enemy.health <= 0 then
@@ -905,10 +915,6 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		Remotes.CombatSfx:FireAllClients("enemyInquisitorVanish", escapePos)
 		return
 	end
-	-- Multi-phase boss transition (invulnerable shift beat when HP crosses the next phase threshold).
-	if Boss.tryTriggerPhaseShift(enemy, t) then
-		Boss.syncBossHud(enemy)
-	end
 	-- Teammates attacking a grabber contribute toward breaking the trapped player free even if
 	-- the trapped player is not pressing the escape button (plans/gdd/content.md).
 	if enemy.grabTarget then
@@ -919,7 +925,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		if freed then
 			Grab.releaseGrab(enemy, t, true)
 		end
-	elseif t >= enemy.stunUntil and enemy.spec.isBoss ~= true and not armorHeld then
+	elseif t >= enemy.stunUntil and t >= enemy.petrifiedUntil and enemy.spec.isBoss ~= true and not armorHeld then
 		-- Bosses have super armour against flinches, or any combo would chain-lock the only boss.
 		applyHitstun(enemy, hitInfo, t)
 	end

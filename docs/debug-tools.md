@@ -35,7 +35,7 @@ How the admin playtesting and debugging panel works across all three realms, how
 
 ## One-click playtest presets
 
-- **`boss_oh_practice`** — Jump to Room 5 (`BossOh`), equip Lv.2 `spin` / `stinger` / `overdrive`, enable `HasDoubleDash`, full heal.
+- **`boss_oh_practice`** — Jump to Floor 2 Room 5 (`BossOh`), equip Lv.2 `spin` / `stinger` / `overdrive`, enable `HasDoubleDash`, full heal.
 - **`parry_gym`** — Sandbox ON, God Mode ON, clear enemies, spawn 1 Sword Centinela (`Paso Fantasma`) and 1 Rifle Cazador in front of the player.
 - **`perf_25_enemies`** — Sandbox ON, spawn 25 mixed enemies (all 4 archetypes) for `VS-23` FPS stress testing, auto-open Metrics Bar.
 - **`upgrade_queue_test`** — Fill all 3 active ability slots and push 3 queued 1-of-3 offers (`+2` queue depth) to exercise replacement & queue UX.

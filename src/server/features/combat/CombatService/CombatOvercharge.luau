@@ -40,6 +40,12 @@ function CombatOvercharge.forget(player: Player)
 	activatedAt[player] = nil
 end
 
+function CombatOvercharge.clear(player: Player)
+	activatedAt[player] = nil
+	player:SetAttribute(Attr.Player.OverchargeUntil, 0)
+	player:SetAttribute(Attr.Player.OverchargeBonus, 0)
+end
+
 local function isLive(player: Player, t: number): boolean
 	return Overcharge.isActive(player:GetAttribute(Attr.Player.OverchargeUntil), t)
 end
@@ -47,6 +53,10 @@ end
 -- Remote "Overcharge": spend a full meter and start the burst.
 function CombatOvercharge.activate(player: Player)
 	local t = now()
+	local root = rootOf(player)
+	if not root or player:GetAttribute(Attr.Player.Grabbed) == true or CombatCommon.isStunned(player, t) then
+		return
+	end
 	local consume = ctx.consumeOvercharge
 	if isLive(player, t) or not consume or not consume(player) then
 		return
@@ -73,11 +83,8 @@ function CombatOvercharge.activate(player: Player)
 		end
 	end
 
-	local root = rootOf(player)
-	if root then
-		Remotes.CombatSfx:FireAllClients("abilityOverdriveCharge", root.Position)
-		Remotes.CombatVfx:FireAllClients("shockwave", root.Position, BURST_FLASH_RADIUS)
-	end
+	Remotes.CombatSfx:FireAllClients("abilityOverdriveCharge", root.Position)
+	Remotes.CombatVfx:FireAllClients("shockwave", root.Position, BURST_FLASH_RADIUS)
 	CombatCommon.refreshWalkSpeed(player)
 	task.delay(Config.OVERCHARGE_SECONDS + 0.05, function()
 		if player.Parent and not isLive(player, now()) then

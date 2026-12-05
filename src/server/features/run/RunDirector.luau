@@ -311,20 +311,28 @@ local function repositionPlayersToSpawn(fullHeal: boolean)
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
-			if fullHeal then
-				task.spawn(function()
-					if not player.Parent then
-						return
+			-- Respawn dead/voided players on both fresh runs (`fullHeal = true`) and room advances
+			-- (`fullHeal = false`, at co-op revive HP) so nobody stays stuck dead for the rest of a run.
+			task.spawn(function()
+				if not player.Parent then
+					return
+				end
+				player:LoadCharacter()
+				local freshChar = player.Character
+				local freshRoot = freshChar and freshChar:FindFirstChild("HumanoidRootPart")
+				if freshRoot and freshRoot:IsA("BasePart") then
+					freshRoot.AssemblyLinearVelocity = Vector3.zero
+					freshRoot.CFrame = spawnCF * CFrame.new(offset)
+				end
+				if not fullHeal and freshChar then
+					local freshHum = freshChar:FindFirstChildOfClass("Humanoid")
+					if freshHum and freshHum.Health > 0 then
+						local reviveHp =
+							math.max(1, math.round(freshHum.MaxHealth * Config.ALLY_REVIVE_HEALTH_FRACTION))
+						freshHum.Health = math.min(reviveHp, freshHum.MaxHealth)
 					end
-					player:LoadCharacter()
-					local freshChar = player.Character
-					local freshRoot = freshChar and freshChar:FindFirstChild("HumanoidRootPart")
-					if freshRoot and freshRoot:IsA("BasePart") then
-						freshRoot.AssemblyLinearVelocity = Vector3.zero
-						freshRoot.CFrame = spawnCF * CFrame.new(offset)
-					end
-				end)
-			end
+				end
+			end)
 		else
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.CFrame = spawnCF * CFrame.new(offset)
@@ -635,9 +643,12 @@ end
 -- Admin debug hooks (called only through DebugService after contract + env check)
 --=============================================================================
 
-function RunDirector.debugJumpRoom(roomIndex: number): (boolean, string?)
+function RunDirector.debugJumpRoom(roomIndex: number, floorIndex: number?): (boolean, string?)
 	if roomIndex < 1 or roomIndex > flow.roomCount then
 		return false, `invalid room {roomIndex}`
+	end
+	if floorIndex ~= nil and (floorIndex < 1 or floorIndex > flow.floorCount) then
+		return false, `invalid floor {floorIndex}`
 	end
 	runGeneration += 1
 	local myGen = runGeneration
@@ -654,10 +665,10 @@ function RunDirector.debugJumpRoom(roomIndex: number): (boolean, string?)
 	setBlastDoorOpen(false, true)
 	repositionPlayersToSpawn(false)
 
-	flow = RunFlow.jumpToRoom(flow, roomIndex, now())
+	flow = RunFlow.jumpToRoom(flow, roomIndex, now(), floorIndex)
 	syncWorldAttributes()
 	beginCurrentRoom(myGen)
-	return true, `Jumped to Room {roomIndex}`
+	return true, `Jumped to F{flow.floor} R{roomIndex}`
 end
 
 function RunDirector.debugClearRoom(): (boolean, string?)

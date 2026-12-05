@@ -228,11 +228,11 @@ DebugCommands.PRESETS = {
 	boss_oh_practice = {
 		id = "boss_oh_practice",
 		title = "Boss Oh Practice",
-		description = "Room 5 + 3x Lv.2 abilities + Double Dash + Full HP",
+		description = "Floor 2 Room 5 (Boss Oh) + 3x Lv.2 abilities + Double Dash + Full HP",
 		steps = {
 			{ action = "setSandbox", payload = { enabled = false } },
 			{ action = "setAiMode", payload = { mode = "normal" } },
-			{ action = "jumpRoom", payload = { room = 5 } },
+			{ action = "jumpRoom", payload = { floor = 2, room = 5 } },
 			{ action = "setAbilitySlot", payload = { slot = 1, abilityId = "spin", level = 2 } },
 			{ action = "setAbilitySlot", payload = { slot = 2, abilityId = "stinger", level = 2 } },
 			{ action = "setAbilitySlot", payload = { slot = 3, abilityId = "overdrive", level = 2 } },
@@ -364,8 +364,11 @@ end
 local ACTION_VALIDATORS: { [string]: PayloadValidator } = {
 	-- Phase 1: Run, Room & Wave Controls
 	jumpRoom = function(payload)
-		if not isIntegerInRange(payload.room, 1, #Config.FLOOR_ROOMS) then
-			return false, `room must be 1..{#Config.FLOOR_ROOMS}`
+		if not isIntegerInRange(payload.room, 1, Config.ROOMS_PER_FLOOR) then
+			return false, `room must be 1..{Config.ROOMS_PER_FLOOR}`
+		end
+		if payload.floor ~= nil and not isIntegerInRange(payload.floor, 1, Config.FLOORS_PER_RUN) then
+			return false, `floor must be 1..{Config.FLOORS_PER_RUN}`
 		end
 		return true, nil
 	end,
@@ -530,6 +533,8 @@ function DebugCommands.selfTest()
 	-- Command validation happy & reject cases.
 	local ok = DebugCommands.validate("jumpRoom", { room = 5 })
 	assert(ok, "jumpRoom(5) must pass")
+	assert(DebugCommands.validate("jumpRoom", { floor = 2, room = 5 }), "jumpRoom(floor=2, room=5) must pass")
+	assert(not DebugCommands.validate("jumpRoom", { floor = 99, room = 5 }), "floor 99 must fail")
 	assert(not DebugCommands.validate("jumpRoom", { room = 0 }), "room 0 must fail")
 	assert(not DebugCommands.validate("jumpRoom", { room = 99 }), "room 99 must fail")
 	assert(not DebugCommands.validate("jumpRoom", { room = 0 / 0 }), "NaN room must fail")

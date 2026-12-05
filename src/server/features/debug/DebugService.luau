@@ -161,7 +161,7 @@ end
 
 local function registerRunHandlers(dependencies: Dependencies)
 	DebugService.register("jumpRoom", function(_player, payload)
-		return dependencies.runDirector.debugJumpRoom(payload.room)
+		return dependencies.runDirector.debugJumpRoom(payload.room, payload.floor)
 	end)
 	DebugService.register("clearRoom", function()
 		return dependencies.runDirector.debugClearRoom()

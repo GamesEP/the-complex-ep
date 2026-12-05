@@ -85,6 +85,9 @@ end
 local cooldownMult = Status.cooldownMult
 
 function Status.dashCooldown(): number
+	if player:GetAttribute(Attr.Player.DebugNoCooldowns) == true then
+		return 0.05
+	end
 	local swiftMult = if player:GetAttribute(Attr.Player.HasSwiftDash) == true
 		then (Config.SWIFT_DASH_COOLDOWN_MULT or 0.75)
 		else 1
@@ -100,6 +103,9 @@ function Status.abilitySlotInfo(slot: number): (string?, number)
 end
 
 function Status.effectiveCooldown(baseCooldown: number, level: number): number
+	if player:GetAttribute(Attr.Player.DebugNoCooldowns) == true then
+		return 0
+	end
 	local _, lvCd = Abilities.levelMultipliers(math.max(level, 1))
 	-- The same floor CombatService applies, so the predicted cooldown cannot run ahead of the server's.
 	return CombatModifiers.abilityCooldown(baseCooldown, lvCd, cooldownMult(), Config.ABILITY_MIN_COOLDOWN)

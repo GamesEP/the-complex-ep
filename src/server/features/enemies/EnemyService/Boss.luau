@@ -57,16 +57,16 @@ function Boss.tryTriggerPhaseShift(enemy: Enemy, t: number): boolean
 	then
 		return false
 	end
-	-- Sequential burst-damage guard for 3+ phase bosses: if a single massive hit would also cross
-	-- the *following* phase's threshold, clamp HP just above it so no boss phase is ever skipped.
+	-- Sequential burst-damage guard: a single massive hit must never kill a boss through an
+	-- untriggered phase shift or skip straight over an intermediate phase threshold.
 	local followingPhase = enemy.spec.phases[enemy.state.bossPhase + 2]
-	if followingPhase and followingPhase.hpThreshold then
-		local floorHp = math.floor(enemy.spec.health * followingPhase.hpThreshold) + 1
-		if enemy.health < floorHp then
-			enemy.health = floorHp
-			enemy.model:SetAttribute(Attr.Enemy.Health, enemy.health)
-			enemy.fill.Size = UDim2.fromScale(math.clamp(enemy.health / enemy.spec.health, 0, 1), 1)
-		end
+	local floorHp = if followingPhase and followingPhase.hpThreshold
+		then math.floor(enemy.spec.health * followingPhase.hpThreshold) + 1
+		else 1
+	if enemy.health < floorHp then
+		enemy.health = floorHp
+		enemy.model:SetAttribute(Attr.Enemy.Health, enemy.health)
+		enemy.fill.Size = UDim2.fromScale(math.clamp(enemy.health / enemy.spec.health, 0, 1), 1)
 	end
 	local nextState, shifted = Brain.triggerPhaseShift(enemy.state, nextPhase.phaseIndex, nextPhase.shiftDuration, t)
 	if not shifted then

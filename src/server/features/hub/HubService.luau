@@ -72,6 +72,22 @@ function HubService.enterLocalRun()
 	end
 end
 
+local function watchPlayer(player: Player)
+	player.CharacterAdded:Connect(function()
+		if mode ~= "hub" then
+			return
+		end
+		task.defer(function()
+			if mode ~= "hub" then
+				return
+			end
+			local hub = world and world:FindFirstChild(Config.HUB_MODEL)
+			local pivot = if hub and hub:IsA("Model") then hub:GetPivot() else CFrame.new(0, 0, 0)
+			placeAtHubSpawn(player, pivot)
+		end)
+	end)
+end
+
 function HubService.start(deps: {
 	world: Instance,
 	worldBuilder: any,
@@ -83,25 +99,14 @@ function HubService.start(deps: {
 
 	world:SetAttribute(Attr.World.ServerMode, mode)
 
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in ipairs(Players:GetPlayers()) do
+		watchPlayer(player)
+	end
+
 	if mode == "hub" then
 		HubService.enterHub()
 	end
-
-	Players.PlayerAdded:Connect(function(player: Player)
-		player.CharacterAdded:Connect(function()
-			if mode ~= "hub" then
-				return
-			end
-			task.defer(function()
-				if mode ~= "hub" then
-					return
-				end
-				local hub = world and world:FindFirstChild(Config.HUB_MODEL)
-				local pivot = if hub and hub:IsA("Model") then hub:GetPivot() else CFrame.new(0, 0, 0)
-				placeAtHubSpawn(player, pivot)
-			end)
-		end)
-	end)
 end
 
 return HubService

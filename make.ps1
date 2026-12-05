@@ -131,6 +131,7 @@ $TargetHelp = [ordered]@{
     'plugin'          = 'Install the Rojo Studio plugin on Linux/Vinegar (once per machine)'
     'plugin-win'      = 'Install the Rojo Studio plugin on Windows or macOS (once per machine)'
     'dev'             = 'Build your scratch place, then serve it - the normal way to start work'
+    'preview'         = 'Generate Workspace.EditorPreview (temp/EditorPreview.rbxmx + .dev.project.json) for Studio Edit mode'
     'serve'           = 'Start the live-sync server (Studio pulls from disk)'
     'packages'        = 'Download the Wally dependencies into Packages/ and patch their types'
     'place'           = 'Rebuild the local scratch place from scratch, discarding its contents'
@@ -184,6 +185,9 @@ $InputPlace       = Get-MakeVar 'INPUT'            $LocalPlace
 $BuildPlace       = Get-MakeVar 'BUILD_PLACE'      'game.rbxl'
 $Sourcemap        = Get-MakeVar 'SOURCEMAP'        'sourcemap.json'
 $Port             = Get-MakeVar 'PORT'             '34872'
+$Preview          = Get-MakeVar 'PREVIEW'          '1'
+$UsePreview       = @('0', 'false', 'off') -notcontains $Preview.ToLowerInvariant()
+$DevProject       = if ($UsePreview) { '.dev.project.json' } else { $Project }
 
 # Composite building blocks, so dev/check/analyze can reuse targets.
 
@@ -224,9 +228,16 @@ function Invoke-TestTarget {
     Invoke-Native lune $argList
 }
 
+function Invoke-PreviewTarget {
+    if ($UsePreview) {
+        Invoke-Native lune @('run', 'scripts/generate-editor-preview.luau', '--project', $Project)
+    }
+}
+
 function Invoke-PlaceTarget {
     Invoke-PackagesTarget
-    Invoke-Native rojo @('build', $Project, '--output', $LocalPlace)
+    Invoke-PreviewTarget
+    Invoke-Native rojo @('build', $DevProject, '--output', $LocalPlace)
     Write-Host "Built $LocalPlace - this file is disposable, rebuild it any time."
 }
 
@@ -237,7 +248,8 @@ function Invoke-BuildTarget {
 
 function Invoke-ServeTarget {
     Invoke-PackagesTarget
-    Invoke-Native rojo @('serve', $Project, '--port', $Port)
+    Invoke-PreviewTarget
+    Invoke-Native rojo @('serve', $DevProject, '--port', $Port)
 }
 
 function Invoke-SourcemapTarget {
@@ -316,6 +328,8 @@ try {
             Write-Host ''
             Invoke-ServeTarget
         }
+
+        'preview' { Invoke-PreviewTarget }
 
         'serve' { Invoke-ServeTarget }
 
@@ -408,7 +422,7 @@ try {
         'clean' {
             # Leaves Packages/ alone on purpose: everything else here is
             # regenerated from the repo, and that one needs the network.
-            Remove-Item -Path $LocalPlace, $BuildPlace, $Sourcemap -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path $LocalPlace, $BuildPlace, $Sourcemap, '.dev.project.json', 'temp/EditorPreview.rbxmx' -Force -ErrorAction SilentlyContinue
             Remove-Item -Path '*.rbxlx.lock', '*.rbxl.lock' -Force -ErrorAction SilentlyContinue
         }
 

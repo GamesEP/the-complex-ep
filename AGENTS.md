@@ -48,6 +48,10 @@ hand a Windows contributor's agent the string "CLAUDE.md" as its entire instruct
   keys/write-only attributes, and do not reintroduce the retired class system.
 - `make check` before claiming something works. If only Studio can confirm it, say so (use `[~]`
   in plans/roadmaps until Studio/CI checks finish).
+- **Always rebuild the Studio editor preview before a commit:** Run `make preview`
+  (`.\make.ps1 preview` on Windows) before every commit so `temp/EditorPreview.rbxmx` and
+  `.dev.project.json` stay current with `assets/models/` and `default.project.json` (see
+  `docs/editor-preview.md`).
 - **Three homes for a fact**: `plans/gdd/` for what the game is, `docs/` for how a subsystem
   works, a comment for why *this line* is the way it is. Docs change in the same commit as the
   feature; comments link to the docs rather than repeating them, so no thirty-line blocks.

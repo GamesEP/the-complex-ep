@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Mounts the combat arena on server start by cloning the tracked `.rbxmx` model
 	`ReplicatedStorage.Models.ComplexArena` (`assets/models/ComplexArena.rbxmx`) and placing the
@@ -191,6 +192,14 @@ function WorldBuilder.swapHub(world: Instance, hubName: string?): CFrame
 end
 
 function WorldBuilder.build(initialMode: ("hub" | "run")?): Folder
+	-- Remove the Studio-only EditorPreview showcase mounted by `.dev.project.json` before
+	-- building the live world so players never see or simulate preview geometry.
+	-- See docs/editor-preview.md.
+	local preview = workspace:FindFirstChild("EditorPreview")
+	if preview then
+		preview:Destroy()
+	end
+
 	local existing = workspace:FindFirstChild("World")
 	if existing then
 		existing:Destroy()

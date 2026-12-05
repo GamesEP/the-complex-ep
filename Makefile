@@ -35,8 +35,15 @@ SOURCEMAP_CMD = rojo sourcemap $(PROJECT) --output $(SOURCEMAP)
 # Rojo's default. Override if you run two projects at once: make serve PORT=34873
 PORT ?= 34872
 
+# Studio Edit-mode showcase (Option A — see docs/editor-preview.md). `make dev`/`place`/`serve`
+# generate `temp/EditorPreview.rbxmx` + `.dev.project.json` so all maps and models are visible in
+# Studio Edit mode while `default.project.json` (`make build` / `make upload` / CI) stays clean.
+# Pass PREVIEW=0 to serve or build `default.project.json` directly with an empty Workspace.
+PREVIEW ?= 1
+DEV_PROJECT = $(if $(filter 0 false off,$(PREVIEW)),$(PROJECT),.dev.project.json)
+
 .DEFAULT_GOAL := help
-.PHONY: help setup plugin plugin-win dev serve place build packages sourcemap watch-sourcemap fmt check test test-list globals types models models-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset syncback syncback-dry logs stamp
+.PHONY: help setup plugin plugin-win dev serve preview place build packages sourcemap watch-sourcemap fmt check test test-list globals types models models-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset syncback syncback-dry logs stamp
 
 ## help: List available targets
 help:
@@ -83,9 +90,15 @@ dev: place
 	@echo ""
 	@$(MAKE) --no-print-directory serve
 
+## preview: Generate Workspace.EditorPreview (`temp/EditorPreview.rbxmx` + `.dev.project.json`) for Studio Edit mode
+preview:
+	@if [ "$(PREVIEW)" != "0" ] && [ "$(PREVIEW)" != "false" ] && [ "$(PREVIEW)" != "off" ]; then \
+		lune run scripts/generate-editor-preview.luau --project $(PROJECT); \
+	fi
+
 ## serve: Start the live-sync server (Studio pulls from disk)
-serve: Packages
-	rojo serve $(PROJECT) --port $(PORT)
+serve: Packages preview
+	rojo serve $(DEV_PROJECT) --port $(PORT)
 
 ## packages: Download the Wally dependencies into Packages/ and patch their types
 ##           Packages/ is a build output, gitignored and rebuilt from wally.lock, the same
@@ -108,8 +121,8 @@ Packages: wally.toml wally.lock
 	@touch Packages
 
 ## place: Rebuild the local scratch place from scratch, discarding its contents
-place: Packages
-	rojo build $(PROJECT) --output $(LOCAL_PLACE)
+place: Packages preview
+	rojo build $(DEV_PROJECT) --output $(LOCAL_PLACE)
 	@echo "Built $(LOCAL_PLACE) — this file is disposable, rebuild it any time."
 
 ## build: Build the place the way CI does, to verify the project compiles
@@ -201,7 +214,7 @@ check: test style-check models-check globals types build
 ##        Leaves Packages/ alone on purpose: everything else here is regenerated from the
 ##        repo, and that one needs the network. Delete it by hand to force a reinstall.
 clean:
-	rm -f $(LOCAL_PLACE) $(BUILD_PLACE) $(SOURCEMAP) *.rbxlx.lock *.rbxl.lock
+	rm -f $(LOCAL_PLACE) $(BUILD_PLACE) $(SOURCEMAP) .dev.project.json temp/EditorPreview.rbxmx *.rbxlx.lock *.rbxl.lock
 
 ## sync-assets: Upload anything in assets/ that Roblox does not have, and record its id
 ##              Needs ROBLOX_API_KEY with the assets:write scope. CI does this on push.

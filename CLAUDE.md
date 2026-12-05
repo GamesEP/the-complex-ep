@@ -494,6 +494,10 @@ than reimplementing it in PowerShell. One implementation, and CI calls it direct
   for code exploration in a project that has `.tokensave/`, not exploration agents.
 - **`make check` before you say it works.** "It should work" is not a result. If Studio is
   needed to be sure, say that it is and say what you did verify.
+- **Always rebuild the Studio editor preview before a commit.** Run `make preview`
+  (`.\make.ps1 preview` on Windows) before every commit so `temp/EditorPreview.rbxmx` and
+  `.dev.project.json` reflect the latest `assets/models/` and `default.project.json`, and confirm
+  the preview builds cleanly without errors (see [docs/editor-preview.md](docs/editor-preview.md)).
 - **Start new or refactored `src/` modules with `--!strict`**, keep `scripts/type-baseline.json`
   at `{}` (0 type errors), introduce 0 non-deprecation `luau-lsp` lints, and run `make style`.
 - **Keep files under ~1,000 lines and functions under ~100 lines.** Split large modules into

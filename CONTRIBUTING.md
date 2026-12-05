@@ -49,7 +49,10 @@ make dev        # build the scratch place, then serve it
 ```
 
 Open `local.rbxlx` in Studio, connect the plugin to `localhost:34872`, and leave `make dev`
-running. Edit files; they appear in Studio within a frame.
+running. Edit files; they appear in Studio within a frame. `make dev` also generates a Studio-only
+`Workspace.EditorPreview` gallery (maps, enemies, bosses, props) so you can inspect all models in
+Edit mode — `WorldBuilder` removes it automatically on Play (pass `PREVIEW=0` to disable; see
+[docs/editor-preview.md](docs/editor-preview.md)).
 
 Before you push:
 

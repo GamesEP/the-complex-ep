@@ -13,6 +13,7 @@ local Environment = require(ReplicatedStorage:WaitForChild("Shared").core.Enviro
 local Client = script.Parent
 
 local Layout = require(Client.ui.ScreenMetrics)
+local GothicCursor = require(Client.ui.GothicCursor)
 local SoundPlayer = require(Client.core.SoundPlayer)
 
 local BuildStamp = require(Client.features.environment.ui.BuildStamp)
@@ -39,6 +40,7 @@ local UpgradeChoice = require(Client.features.upgrades.ui.UpgradeChoice)
 -- Before anything builds a ScreenGui: every panel asks Layout how much room it has and mounts
 -- inside the UIScale it hands out, so it has to know the screen first.
 Layout.start()
+GothicCursor.start()
 LoadingCurtain.start()
 
 IsoCamera.start()
@@ -68,10 +70,18 @@ end
 -- Last: it waits for the server to have built the room, and nothing above should wait with it.
 CombatHud.start()
 -- Zero-pause 1-of-3 upgrade banner sits over the HUD without blocking combat.
-UpgradeChoice.start()
+UpgradeChoice.start({
+	onPickFeedback = function()
+		IsoCamera.shake(0.28, 0.13)
+	end,
+})
 -- Start-run & difficulty screen opens while RunState == "preparing"; WipeReviveModal opens on
 -- full-squad downed countdown; RunResult opens on victory/defeat.
-HubPartyUi.start()
+HubPartyUi.start({
+	onLaunchFeedback = function()
+		IsoCamera.shake(0.36, 0.16)
+	end,
+})
 StartScreen.start()
 WipeReviveModal.start()
 RunResult.start()

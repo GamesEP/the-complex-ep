@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Theme = require(script.Parent.Palette)
+local Gothic = require(script.Parent.GothicOrnaments)
 
 local ui = {}
 
@@ -20,6 +21,7 @@ local ui = {}
 for key, value in pairs(Theme) do
 	ui[key] = value
 end
+ui.Gothic = Gothic
 
 local STEEL_GRADIENT = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Theme.STEEL_TOP),

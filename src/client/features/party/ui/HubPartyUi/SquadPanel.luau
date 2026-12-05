@@ -1,7 +1,10 @@
 --!strict
 --[[
-	Left/Top Hub squad panel: roster slots (1-4), privacy toggle, leave/kick controls,
-	difficulty selector, and the Start Run launch button. Pure prop-driven components.
+	Left/Top Hub squad panel redesigned in Dark Fantasy Gothic style (`docs/ui-design-system.md`):
+	  - Wrought-iron thorny frame with top sculpted skull crest & winged corner finials
+	  - Carved stone/weathered-oak squad slot rows with diamond end-caps
+	  - Quenched-iron difficulty plates vs incandescent molten-bronze selected difficulty with fire glow
+	  - Chained aged-bronze & iron Launch CTA with Gothic runes and fiery hover/click flare
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,13 +17,145 @@ local Remotes = require(Shared.core.Net.Remotes)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local SoundPlayer = require(Client.core.SoundPlayer)
 local ui = require(Client.ui.theme.Widgets)
 
 local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
 local HubState = require(script.Parent.HubState)
 
+local Gothic = ui.Gothic
+
 type PlayerSnapshot = HubState.PlayerSnapshot
 type HubViewState = HubState.HubViewState
+
+local SLOT_GRADIENT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, ui.STONE_SLOT_TOP),
+	ColorSequenceKeypoint.new(0.5, ui.STONE_SLOT),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 18, 22)),
+})
+
+local IRON_BTN_GRADIENT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 36, 42)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(24, 22, 26)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 13, 16)),
+})
+
+local MOLTEN_GRADIENT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(168, 86, 26)),
+	ColorSequenceKeypoint.new(0.48, Color3.fromRGB(116, 52, 16)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(64, 24, 10)),
+})
+
+local CTA_IDLE_GRADIENT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(76, 52, 34)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(48, 34, 26)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 20, 18)),
+})
+
+local CTA_HOT_GRADIENT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(154, 82, 28)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(102, 46, 18)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(54, 22, 12)),
+})
+
+type DiffButtonProps = {
+	order: number,
+	diffId: string,
+	shortName: string,
+	width: number,
+	height: number,
+	selected: boolean,
+	isLeader: boolean,
+	isLocked: boolean,
+	compact: boolean,
+}
+
+local function DifficultyPlate(props: DiffButtonProps)
+	local hovered, setHovered = React.useState(false)
+	local hot = props.selected or (hovered and props.isLeader and not props.isLocked)
+
+	return React.createElement("Frame", {
+		Name = `DiffWrap_{props.diffId}`,
+		LayoutOrder = props.order,
+		Size = UDim2.fromOffset(props.width, props.height),
+		BackgroundTransparency = 1,
+		ZIndex = if props.selected then 6 else 4,
+	}, {
+		FireAura = if props.selected
+			then React.createElement(Gothic.GlowAura, {
+				color = ui.EMBER,
+				transparency = 0.18,
+				spreadX = 24,
+				spreadY = 20,
+				zIndex = 3,
+			})
+			else nil,
+		Btn = React.createElement("TextButton", {
+			Name = `Diff_{props.diffId}`,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Text = "",
+			ZIndex = 5,
+			[React.Event.MouseEnter] = function()
+				setHovered(true)
+			end,
+			[React.Event.MouseLeave] = function()
+				setHovered(false)
+			end,
+			[React.Event.Activated] = function()
+				if props.isLeader and not props.isLocked then
+					SoundPlayer.play("uiClick")
+					Remotes.ChooseDifficulty:FireServer(props.diffId)
+				end
+			end,
+		}, {
+			Bg = React.createElement("Frame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BackgroundTransparency = if not props.isLeader and not props.selected then 0.32 else 0.04,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Grad = React.createElement("UIGradient", {
+					Rotation = 90,
+					Color = if props.selected then MOLTEN_GRADIENT else IRON_BTN_GRADIENT,
+				}),
+			}),
+			Edge = React.createElement(ui.Outline, {
+				color = if props.selected then ui.EMBER_CORE elseif hot then ui.GOLD_OLD else ui.BRONZE_DARK,
+				thickness = if props.selected then 2.4 else 1.4,
+				transparency = if props.selected then 0 else 0.15,
+			}),
+			InnerRim = React.createElement("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.new(1, -5, 1, -5),
+				BackgroundTransparency = 1,
+				ZIndex = 6,
+			}, {
+				Stroke = React.createElement(ui.Outline, {
+					color = if props.selected then ui.EMBER else ui.IRON_LIGHT,
+					thickness = 1,
+					transparency = if props.selected then 0.25 else 0.72,
+				}),
+			}),
+			Label = React.createElement("TextLabel", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Font = ui.DISPLAY_FONT,
+				TextSize = if props.compact then 13 else 15,
+				TextColor3 = if props.selected then ui.EMBER_CORE elseif hot then ui.TEXT else ui.PARCHMENT,
+				TextStrokeColor3 = ui.INK,
+				TextStrokeTransparency = 0.2,
+				Text = props.shortName,
+				ZIndex = 7,
+			}),
+		}),
+	})
+end
 
 type DifficultySelectorProps = {
 	layoutOrder: number,
@@ -36,50 +171,134 @@ local function DifficultySelector(props: DifficultySelectorProps)
 		List = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, 7),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
-	local diffBtnW = math.floor((props.panelWidth - 44) / math.max(#Config.DIFFICULTY_ORDER, 1))
+	local diffBtnW = math.floor((props.panelWidth - 52) / math.max(#Config.DIFFICULTY_ORDER, 1))
 	local diffBtnH = if props.compact then 38 else 36
 	for idx, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local d = Config.DIFFICULTIES[diffId]
 		if d then
-			local selected = diffId == props.selectedDifficulty
-			buttons[diffId] = React.createElement("TextButton", {
-				LayoutOrder = idx,
-				Size = UDim2.fromOffset(diffBtnW, diffBtnH),
-				BackgroundColor3 = if selected then d.color else ui.STEEL,
-				BackgroundTransparency = if not props.isLeader and not selected then 0.45 else 0,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Font = ui.DISPLAY_FONT,
-				TextSize = if props.compact then 11 else 12,
-				TextColor3 = if selected then ui.INK else ui.TEXT,
-				Text = d.shortName,
-				[React.Event.Activated] = function()
-					if props.isLeader and not props.isLocked then
-						Remotes.ChooseDifficulty:FireServer(diffId)
-					end
-				end,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, {
-					color = if selected then ui.TEXT else d.color,
-					thickness = if selected then 2 else 1,
-				}),
+			buttons[diffId] = React.createElement(DifficultyPlate, {
+				order = idx,
+				diffId = diffId,
+				shortName = d.shortName,
+				width = diffBtnW,
+				height = diffBtnH,
+				selected = diffId == props.selectedDifficulty,
+				isLeader = props.isLeader,
+				isLocked = props.isLocked,
+				compact = props.compact,
 			})
 		end
 	end
 
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, diffBtnH + 2),
+		Size = UDim2.new(1, 0, 0, diffBtnH + 4),
 		BackgroundTransparency = 1,
+		ZIndex = 5,
 	}, buttons)
 end
 
-type SquadSlotListProps = {
+local function SquadSlotRow(props: {
+	slotIdx: number,
+	member: PlayerSnapshot?,
+	localUserId: number,
+	inParty: boolean,
+	canKick: boolean,
+	rowH: number,
+})
+	local member = props.member
+	local isLeaderSlot = member ~= nil and (member.partyRole == "leader" or not props.inParty)
+
+	return React.createElement("Frame", {
+		LayoutOrder = props.slotIdx,
+		Size = UDim2.new(1, 0, 0, props.rowH),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = if member then 0.04 else 0.18,
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = 2 }),
+		Grad = React.createElement("UIGradient", { Rotation = 90, Color = SLOT_GRADIENT }),
+		Stroke = React.createElement(ui.Outline, {
+			color = if isLeaderSlot then ui.BRONZE else ui.IRON_DARK,
+			thickness = if member then 1.5 else 1.2,
+			transparency = if member then 0.1 else 0.25,
+		}),
+		CapL = React.createElement("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0, -14, 0.5, 0),
+			Size = UDim2.fromOffset(5, 5),
+			Rotation = 45,
+			BackgroundColor3 = if isLeaderSlot then ui.GOLD_OLD else ui.IRON_LIGHT,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}),
+		CapR = React.createElement("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, 12, 0.5, 0),
+			Size = UDim2.fromOffset(5, 5),
+			Rotation = 45,
+			BackgroundColor3 = if isLeaderSlot then ui.GOLD_OLD else ui.IRON_LIGHT,
+			BorderSizePixel = 0,
+			ZIndex = 6,
+		}),
+		Pad = React.createElement(ui.Pad, { left = 20, right = 18 }),
+		NameLabel = React.createElement("TextLabel", {
+			Size = UDim2.new(1, -92, 1, 0),
+			BackgroundTransparency = 1,
+			Font = ui.BODY_FONT,
+			TextSize = if member then 13 else 12,
+			TextColor3 = if member then ui.TEXT else ui.MUTED,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = if member
+				then (if member.userId == props.localUserId then `{member.name} (TÚ)` else member.name)
+				else `RANURA 0{props.slotIdx}  ·  LIBRE`,
+			ZIndex = 5,
+		}),
+		RoleBadge = if member and not props.canKick
+			then React.createElement("TextLabel", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(84, 20),
+				BackgroundTransparency = 1,
+				Font = ui.DISPLAY_FONT,
+				TextSize = 13,
+				TextColor3 = if isLeaderSlot then ui.GOLD_OLD else ui.ARCANE_CYAN,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				Text = if not props.inParty then "SOLO" elseif member.partyRole == "leader" then "LÍDER" else "MIEMBRO",
+				ZIndex = 5,
+			})
+			else nil,
+		KickBtn = if props.canKick and member
+			then React.createElement("TextButton", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(78, 22),
+				BackgroundColor3 = ui.BLOOD,
+				BorderSizePixel = 0,
+				Font = ui.TITLE_FONT,
+				TextSize = 10,
+				TextColor3 = ui.TEXT,
+				Text = "EXPULSAR",
+				ZIndex = 6,
+				[React.Event.Activated] = function()
+					SoundPlayer.play("uiClick")
+					Remotes.KickMember:FireServer(member.userId)
+				end,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1 }),
+			})
+			else nil,
+	})
+end
+
+local function SquadSlotList(props: {
 	layoutOrder: number,
 	squadMembers: { PlayerSnapshot },
 	localUserId: number,
@@ -87,13 +306,11 @@ type SquadSlotListProps = {
 	isLeader: boolean,
 	isLocked: boolean,
 	compact: boolean,
-}
-
-local function SquadSlotList(props: SquadSlotListProps)
-	local rowH = if props.compact then 28 else 32
+})
+	local rowH = if props.compact then 30 else 34
 	local slots: { [string]: any } = {
 		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, if props.compact then 4 else 5),
+			Padding = UDim.new(0, if props.compact then 5 else 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
@@ -104,68 +321,13 @@ local function SquadSlotList(props: SquadSlotListProps)
 			and not props.isLocked
 			and member ~= nil
 			and member.userId ~= props.localUserId
-		slots[`Slot{slotIdx}`] = React.createElement("Frame", {
-			LayoutOrder = slotIdx,
-			Size = UDim2.new(1, 0, 0, rowH),
-			BackgroundColor3 = if member then ui.STEEL else ui.INK,
-			BackgroundTransparency = if member then 0.2 else 0.55,
-			BorderSizePixel = 0,
-		}, {
-			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-			Stroke = React.createElement(ui.Outline, {
-				color = if member and member.partyRole == "leader" then ui.HAZARD else ui.BORDER,
-				thickness = 1,
-			}),
-			Pad = React.createElement("UIPadding", {
-				PaddingLeft = UDim.new(0, 10),
-				PaddingRight = UDim.new(0, 8),
-			}),
-			NameLabel = React.createElement("TextLabel", {
-				Size = UDim2.new(1, -90, 1, 0),
-				BackgroundTransparency = 1,
-				Font = if member then ui.DISPLAY_FONT else ui.MONO_FONT,
-				TextSize = 12,
-				TextColor3 = if member then ui.TEXT else ui.MUTED,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = if member
-					then (if member.userId == props.localUserId then `{member.name} (TÚ)` else member.name)
-					else `RANURA 0{slotIdx}  ·  LIBRE`,
-			}),
-			RoleBadge = if member and not canKick
-				then React.createElement("TextLabel", {
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, 0, 0.5, 0),
-					Size = UDim2.fromOffset(82, 20),
-					BackgroundTransparency = 1,
-					Font = ui.MONO_FONT,
-					TextSize = 10,
-					TextColor3 = if member.partyRole == "leader" or not props.inParty then ui.HAZARD else ui.KINETIC,
-					TextXAlignment = Enum.TextXAlignment.Right,
-					Text = if not props.inParty
-						then "SOLO"
-						elseif member.partyRole == "leader" then "LÍDER"
-						else "MIEMBRO",
-				})
-				else nil,
-			KickBtn = if canKick and member
-				then React.createElement("TextButton", {
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, 0, 0.5, 0),
-					Size = UDim2.fromOffset(74, 22),
-					BackgroundColor3 = ui.STRIKE,
-					BorderSizePixel = 0,
-					Font = ui.MONO_FONT,
-					TextSize = 10,
-					TextColor3 = ui.INK,
-					Text = "EXPULSAR",
-					[React.Event.Activated] = function()
-						Remotes.KickMember:FireServer(member.userId)
-					end,
-				}, {
-					Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				})
-				else nil,
+		slots[`Slot{slotIdx}`] = React.createElement(SquadSlotRow, {
+			slotIdx = slotIdx,
+			member = member,
+			localUserId = props.localUserId,
+			inParty = props.inParty,
+			canKick = canKick,
+			rowH = rowH,
 		})
 	end
 
@@ -174,98 +336,236 @@ local function SquadSlotList(props: SquadSlotListProps)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		ZIndex = 4,
 	}, slots)
 end
 
-type SquadHeaderRowProps = {
-	layoutOrder: number,
-	buttonHeight: number,
-	view: HubViewState,
-}
+local function IronSmallButton(props: {
+	order: number,
+	width: number,
+	height: number,
+	text: string,
+	rimColor: Color3,
+	textColor: Color3?,
+	onActivated: () -> (),
+})
+	local hovered, setHovered = React.useState(false)
+	return React.createElement("TextButton", {
+		LayoutOrder = props.order,
+		Size = UDim2.fromOffset(props.width, props.height),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 6,
+		[React.Event.MouseEnter] = function()
+			setHovered(true)
+		end,
+		[React.Event.MouseLeave] = function()
+			setHovered(false)
+		end,
+		[React.Event.Activated] = props.onActivated,
+	}, {
+		Bg = React.createElement("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = 2 }),
+			Grad = React.createElement("UIGradient", {
+				Rotation = 90,
+				Color = if hovered then MOLTEN_GRADIENT else IRON_BTN_GRADIENT,
+			}),
+		}),
+		Edge = React.createElement(ui.Outline, {
+			color = if hovered then ui.EMBER_CORE else props.rimColor,
+			thickness = 1.4,
+		}),
+		Label = React.createElement("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Font = ui.DISPLAY_FONT,
+			TextSize = 13,
+			TextColor3 = if hovered then ui.EMBER_CORE else (props.textColor or ui.TEXT),
+			TextStrokeColor3 = ui.INK,
+			TextStrokeTransparency = 0.25,
+			Text = props.text,
+			ZIndex = 7,
+		}),
+	})
+end
 
-local function SquadHeaderRow(props: SquadHeaderRowProps)
+local function SquadHeaderRow(props: { layoutOrder: number, buttonHeight: number, view: HubViewState })
 	local view = props.view
 	local headerBtnH = props.buttonHeight
 
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, headerBtnH),
+		Size = UDim2.new(1, 0, 0, headerBtnH + 2),
 		BackgroundTransparency = 1,
+		ZIndex = 5,
 	}, {
 		Title = React.createElement("TextLabel", {
-			Size = UDim2.new(0.55, 0, 1, 0),
+			Size = UDim2.new(0.6, 0, 1, 0),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
-			TextSize = 14,
-			TextColor3 = ui.TEXT,
+			TextSize = 19,
+			TextColor3 = ui.GOLD_OLD,
+			TextStrokeColor3 = ui.INK,
+			TextStrokeTransparency = 0.25,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = if view.inParty
 				then `ESCUADRÓN ({#view.squadMembers}/{Config.PARTY_MAX_PLAYERS})`
 				else "DESPLIEGUE EN SOLITARIO",
+			ZIndex = 5,
 		}),
 		Controls = React.createElement("Frame", {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
-			Size = UDim2.new(0.45, 0, 1, 0),
+			Size = UDim2.new(0.4, 0, 1, 0),
 			BackgroundTransparency = 1,
+			ZIndex = 5,
 		}, {
 			Row = React.createElement("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 6),
 			}),
 			PrivacyBtn = if not view.inParty
-				then React.createElement("TextButton", {
-					LayoutOrder = 1,
-					Size = UDim2.fromOffset(118, headerBtnH),
-					BackgroundColor3 = ui.KINETIC,
-					BorderSizePixel = 0,
-					Font = ui.MONO_FONT,
-					TextSize = 11,
-					TextColor3 = ui.INK,
-					Text = "CREAR GRUPO",
-					[React.Event.Activated] = function()
+				then React.createElement(IronSmallButton, {
+					order = 1,
+					width = 114,
+					height = headerBtnH,
+					text = "CREAR GRUPO",
+					rimColor = ui.BRONZE,
+					textColor = ui.PARCHMENT,
+					onActivated = function()
 						if not view.isLocked then
+							SoundPlayer.play("uiClick")
 							Remotes.CreateParty:FireServer("open")
 						end
 					end,
-				}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) })
-				elseif view.isLeader then React.createElement("TextButton", {
-					LayoutOrder = 1,
-					Size = UDim2.fromOffset(98, headerBtnH),
-					BackgroundColor3 = if view.myPrivacy == "open" then ui.VITAL else ui.HAZARD,
-					BorderSizePixel = 0,
-					Font = ui.MONO_FONT,
-					TextSize = 11,
-					TextColor3 = ui.INK,
-					Text = if view.myPrivacy == "open" then "ABIERTO" else "PRIVADO",
-					[React.Event.Activated] = function()
+				})
+				elseif view.isLeader then React.createElement(IronSmallButton, {
+					order = 1,
+					width = 96,
+					height = headerBtnH,
+					text = if view.myPrivacy == "open" then "ABIERTO" else "PRIVADO",
+					rimColor = if view.myPrivacy == "open" then ui.VITAL else ui.GOLD_OLD,
+					textColor = if view.myPrivacy == "open" then ui.VITAL else ui.GOLD_OLD,
+					onActivated = function()
 						if not view.isLocked then
+							SoundPlayer.play("uiClick")
 							Remotes.SetPartyPrivacy:FireServer(if view.myPrivacy == "open" then "private" else "open")
 						end
 					end,
-				}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) })
+				})
 				else nil,
 			LeaveBtn = if view.inParty
-				then React.createElement("TextButton", {
-					LayoutOrder = 2,
-					Size = UDim2.fromOffset(74, headerBtnH),
-					BackgroundColor3 = ui.STEEL,
-					BorderSizePixel = 0,
-					Font = ui.MONO_FONT,
-					TextSize = 11,
-					TextColor3 = ui.STRIKE,
-					Text = "SALIR",
-					[React.Event.Activated] = function()
+				then React.createElement(IronSmallButton, {
+					order = 2,
+					width = 72,
+					height = headerBtnH,
+					text = "SALIR",
+					rimColor = ui.BLOOD_BRIGHT,
+					textColor = ui.BLOOD_BRIGHT,
+					onActivated = function()
 						if not view.isLocked then
+							SoundPlayer.play("uiClick")
 							Remotes.LeaveParty:FireServer()
 						end
 					end,
-				}, {
-					Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-					Stroke = React.createElement(ui.Outline, { color = ui.STRIKE, thickness = 1 }),
 				})
 				else nil,
+		}),
+	})
+end
+
+local function ChainedLaunchButton(props: {
+	layoutOrder: number,
+	view: HubViewState,
+	onLaunchFeedback: (() -> ())?,
+})
+	local hovered, setHovered = React.useState(false)
+	local view = props.view
+	local active = view.isLeader and not view.isLocked
+	local hot = active and hovered
+
+	return React.createElement("Frame", {
+		Name = "LaunchButtonFrame",
+		LayoutOrder = props.layoutOrder,
+		Size = UDim2.new(1, 0, 0, 50),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+	}, {
+		Aura = if active
+			then React.createElement(Gothic.GlowAura, {
+				color = if hot then ui.EMBER_CORE else ui.EMBER,
+				transparency = if hot then 0.16 else 0.44,
+				spreadX = 28,
+				spreadY = 22,
+				zIndex = 3,
+			})
+			else nil,
+		Btn = React.createElement("TextButton", {
+			Name = "HubStartRunButton",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Text = "",
+			ZIndex = 5,
+			[React.Event.MouseEnter] = function()
+				setHovered(true)
+			end,
+			[React.Event.MouseLeave] = function()
+				setHovered(false)
+			end,
+			[React.Event.Activated] = function()
+				if active then
+					SoundPlayer.play("uiClick")
+					if props.onLaunchFeedback then
+						props.onLaunchFeedback()
+					end
+					PartyStore.setLaunching(true)
+					Remotes.StartRun:FireServer()
+				end
+			end,
+		}, {
+			Bg = React.createElement("Frame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = 3 }),
+				Grad = React.createElement("UIGradient", {
+					Rotation = 90,
+					Color = if hot then CTA_HOT_GRADIENT else CTA_IDLE_GRADIENT,
+				}),
+			}),
+			Edge = React.createElement(ui.Outline, {
+				color = if hot then ui.EMBER_CORE elseif active then ui.GOLD_OLD else ui.IRON_DARK,
+				thickness = if hot then 2.5 else 2,
+			}),
+			Chains = React.createElement(Gothic.ChainFlanks, { hot = hot, zIndex = 6 }),
+			Label = React.createElement("TextLabel", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Font = ui.DISPLAY_FONT,
+				TextSize = 19,
+				TextColor3 = if not active then ui.MUTED elseif hot then ui.EMBER_CORE else ui.TEXT,
+				TextStrokeColor3 = ui.INK,
+				TextStrokeTransparency = 0.2,
+				Text = if view.isLocked
+					then "DESPLEGANDO ESCUADRÓN..."
+					elseif not view.isLeader then "ESPERANDO AL LÍDER..."
+					elseif view.inParty then `INICIAR RUN ({#view.squadMembers} JUG.)`
+					else "INICIAR RUN EN SOLITARIO",
+				ZIndex = 8,
+			}),
 		}),
 	})
 end
@@ -275,98 +575,109 @@ export type SquadPanelProps = {
 	compact: boolean,
 	localUserId: number,
 	view: HubViewState,
+	onLaunchFeedback: (() -> ())?,
 }
 
 local function SquadPanel(props: SquadPanelProps)
 	local view = props.view
 	local diffDef = Difficulty.get(view.myDifficulty)
+	local panelH = if props.compact then 352 else 390
 
-	return React.createElement(ui.Panel, {
-		name = "SquadPanel",
-		order = 1,
-		size = UDim2.new(0, props.width, 0, 0),
-		padding = if props.compact then 11 else 14,
-		accentColor = diffDef.color,
-		accent = "left",
-		strokeColor = diffDef.color,
+	return React.createElement("Frame", {
+		Name = "SquadPanel",
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(props.width, panelH),
+		BackgroundTransparency = 1,
+		ZIndex = 4,
 	}, {
-		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, if props.compact then 7 else 10),
-			SortOrder = Enum.SortOrder.LayoutOrder,
+		Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.BRONZE, zIndex = 1 }),
+		OuterIron = React.createElement(ui.Outline, { color = ui.IRON_LIGHT, thickness = 2.4, transparency = 0.2 }),
+		Corners = React.createElement(Gothic.CornerSpikes, {
+			size = 11,
+			spiky = true,
+			wingedTop = true,
+			zIndex = 8,
 		}),
-		HeaderRow = React.createElement(SquadHeaderRow, {
-			layoutOrder = 1,
-			buttonHeight = if props.compact then 32 else 28,
-			view = view,
+		Crest = React.createElement(Gothic.SkullCrest, {
+			scale = if props.compact then 0.85 else 1.05,
+			accentColor = ui.GOLD_OLD,
+			eyeColor = ui.EMBER_CORE,
+			zIndex = 9,
 		}),
-		SquadList = React.createElement(SquadSlotList, {
-			layoutOrder = 2,
-			squadMembers = view.squadMembers,
-			localUserId = props.localUserId,
-			inParty = view.inParty,
-			isLeader = view.isLeader,
-			isLocked = view.isLocked,
-			compact = props.compact,
-		}),
-		DiffHeader = React.createElement("TextLabel", {
-			LayoutOrder = 3,
-			Size = UDim2.new(1, 0, 0, 14),
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = 11,
-			TextColor3 = ui.MUTED,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = `DIFICULTAD  ·  {Config.FLOORS_PER_RUN} PLANTAS ({Config.FLOORS_PER_RUN * Config.ROOMS_PER_FLOOR} SALAS)`,
-		}),
-		DiffRow = React.createElement(DifficultySelector, {
-			layoutOrder = 4,
-			panelWidth = props.width,
-			selectedDifficulty = view.myDifficulty,
-			isLeader = view.isLeader,
-			isLocked = view.isLocked,
-			compact = props.compact,
-		}),
-		DiffDesc = React.createElement("TextLabel", {
-			LayoutOrder = 5,
+		Body = React.createElement("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = 11,
-			TextColor3 = diffDef.color,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			Text = string.format(
-				"%s  ·  Enemigos ×%.2g  ·  Daño ×%.2g  ·  Vida ×%.2g",
-				diffDef.description,
-				diffDef.countMultiplier,
-				diffDef.damageMultiplier,
-				diffDef.healthMultiplier
-			),
-		}),
-		LaunchButton = React.createElement("TextButton", {
-			Name = "HubStartRunButton",
-			LayoutOrder = 6,
-			Size = UDim2.new(1, 0, 0, 46),
-			BackgroundColor3 = if view.isLeader then diffDef.color else ui.STEEL,
-			BorderSizePixel = 0,
-			Font = ui.DISPLAY_FONT,
-			TextSize = 16,
-			TextColor3 = if view.isLeader then ui.INK else ui.MUTED,
-			Text = if view.isLocked
-				then "DESPLEGANDO ESCUADRÓN..."
-				elseif not view.isLeader then "ESPERANDO AL LÍDER..."
-				elseif view.inParty then `INICIAR RUN ({#view.squadMembers} JUG.)`
-				else "INICIAR RUN EN SOLITARIO",
-			[React.Event.Activated] = function()
-				if view.isLeader and not view.isLocked then
-					PartyStore.setLaunching(true)
-					Remotes.StartRun:FireServer()
-				end
-			end,
+			ZIndex = 4,
 		}, {
-			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-			Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
+			Pad = React.createElement(ui.Pad, {
+				top = if props.compact then 16 else 20,
+				bottom = if props.compact then 14 else 16,
+				left = if props.compact then 14 else 18,
+				right = if props.compact then 14 else 18,
+			}),
+			Stack = React.createElement("UIListLayout", {
+				Padding = UDim.new(0, if props.compact then 8 else 10),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			HeaderRow = React.createElement(SquadHeaderRow, {
+				layoutOrder = 1,
+				buttonHeight = if props.compact then 30 else 28,
+				view = view,
+			}),
+			SquadList = React.createElement(SquadSlotList, {
+				layoutOrder = 2,
+				squadMembers = view.squadMembers,
+				localUserId = props.localUserId,
+				inParty = view.inParty,
+				isLeader = view.isLeader,
+				isLocked = view.isLocked,
+				compact = props.compact,
+			}),
+			DiffHeader = React.createElement("TextLabel", {
+				LayoutOrder = 3,
+				Size = UDim2.new(1, 0, 0, 15),
+				BackgroundTransparency = 1,
+				Font = ui.TITLE_FONT,
+				TextSize = 11,
+				TextColor3 = ui.MUTED,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = `DIFICULTAD  ·  {Config.FLOORS_PER_RUN} PLANTAS ({Config.FLOORS_PER_RUN * Config.ROOMS_PER_FLOOR} SALAS)`,
+				ZIndex = 5,
+			}),
+			DiffRow = React.createElement(DifficultySelector, {
+				layoutOrder = 4,
+				panelWidth = props.width,
+				selectedDifficulty = view.myDifficulty,
+				isLeader = view.isLeader,
+				isLocked = view.isLocked,
+				compact = props.compact,
+			}),
+			DiffDesc = React.createElement("TextLabel", {
+				LayoutOrder = 5,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				Font = ui.BODY_FONT,
+				TextSize = 11,
+				TextColor3 = ui.PARCHMENT,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+				Text = string.format(
+					"%s  ·  Enemigos ×%.2g  ·  Daño ×%.2g  ·  Vel. ×%.2g  ·  Vida ×%.2g",
+					diffDef.description,
+					diffDef.countMultiplier,
+					diffDef.damageMultiplier,
+					diffDef.speedMultiplier,
+					diffDef.healthMultiplier
+				),
+				ZIndex = 5,
+			}),
+			LaunchButton = React.createElement(ChainedLaunchButton, {
+				layoutOrder = 6,
+				view = view,
+				onLaunchFeedback = props.onLaunchFeedback,
+			}),
 		}),
 	})
 end

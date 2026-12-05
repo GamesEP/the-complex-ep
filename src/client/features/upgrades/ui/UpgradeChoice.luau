@@ -1,13 +1,11 @@
+--!strict
 --[[
-	Zero-pause top-center 1-of-3 UpgradeChoice banner (plans/gdd/ui.md, plans/roadmap.md VS-21).
+	Zero-pause top-center 1-of-3 UpgradeChoice banner (plans/gdd/ui.md, plans/roadmap.md VS-21),
+	styled in Dark Fantasy Gothic: recessed antique-bronze sub-plaque underneath `SectorBar` and
+	3 carved stone/iron reliquary cards (`UpgradeCard.luau`) with Q/E/F wax/rune/iron seals.
 
-	Drops cleanly underneath `SectorBar` without dimming the arena or blocking movement, camera,
-	or attacks. Players pick by:
-	- PC hotkeys: Q (card 1), E (card 2), F (card 3), bound at priority above CombatInput only
-	  while an offer is active (so LeftShift Dash, LMB Attack, RMB Block, WASD, Space, 1/2/3 all
-	  continue uninterrupted mid-fight). Escape cancels 3-slot replace mode.
-	- Click / tap directly on any ticket card.
-	- Gamepad: D-pad / thumbstick focus + ButtonA, or direct card activation.
+	Never dims the arena or blocks movement, camera, or attacks. Selecting a card by hotkey or
+	click triggers a crisp tactile camera kick (`onPickFeedback`).
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -30,17 +28,23 @@ local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
 local UpgradeStore = require(script.Parent.Parent.stores.UpgradeStore)
+local UpgradeCard = require(script.Parent.UpgradeCard)
 
 local HOTKEY_PRIORITY = Enum.ContextActionPriority.High.Value + 50
 local CARD_KEYS = { "Q", "E", "F" }
--- A rarer card's outline is thicker than the plain one, so the colour reads on a phone.
-local RARITY_STROKE = 2.6
 -- Brief grace delay when a brand-new offer opens so a mid-combat reflex press of E (Ability) or
--- F (Block) never picks card 2 or 3 accidentally. Clicking or tapping a ticket works immediately.
+-- F (Block) never picks card 2 or 3 accidentally. Clicking or tapping a card works immediately.
 local OFFER_INPUT_GRACE_SECONDS = 0.35
+
+local BRONZE_BAR_GRADIENT = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(58, 28, 22)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(36, 18, 16)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(22, 12, 12)),
+})
 
 local offerOpenedAt = 0
 local lastOfferId: number? = nil
+local onPickFeedback: (() -> ())? = nil
 
 local function isRunActive(world: Instance?): boolean
 	if not world then
@@ -79,6 +83,9 @@ local function triggerCard(cardIndex: number)
 
 	if replacing then
 		if cardIndex >= 1 and cardIndex <= Config.ABILITY_SLOTS then
+			if onPickFeedback then
+				onPickFeedback()
+			end
 			Remotes.ReplaceAbility:FireServer(offer.offerId, replacing, cardIndex)
 			UpgradeStore.cancelReplace()
 		end
@@ -94,98 +101,10 @@ local function triggerCard(cardIndex: number)
 		UpgradeStore.beginReplace(cardIndex)
 		return
 	end
+	if onPickFeedback then
+		onPickFeedback()
+	end
 	Remotes.PickUpgrade:FireServer(offer.offerId, cardIndex)
-end
-
-local function UpgradeTicket(props)
-	local accent: Color3 = props.accent or ui.HAZARD
-	-- The outline carries the rarity (CD-06); the left bar keeps the card's own accent.
-	local frame: Color3 = props.frame or accent
-	local frameThickness = if props.frame then RARITY_STROKE else 1.6
-	local compact: boolean = props.compact == true
-	local touch: boolean = props.touch == true
-
-	return React.createElement("TextButton", {
-		Name = props.name,
-		LayoutOrder = props.order,
-		Size = UDim2.fromOffset(props.width, if compact then 68 else 78),
-		BackgroundColor3 = ui.PANEL,
-		BackgroundTransparency = 0.08,
-		BorderSizePixel = 0,
-		AutoButtonColor = true,
-		Text = "",
-		Active = true,
-		[React.Event.Activated] = props.onActivate,
-	}, {
-		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Stroke = React.createElement(ui.Outline, { color = frame, thickness = frameThickness }),
-		Accent = React.createElement("Frame", {
-			Size = UDim2.new(0, 4, 1, 0),
-			BackgroundColor3 = accent,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		}),
-		Body = React.createElement("Frame", {
-			Position = UDim2.fromOffset(10, 5),
-			Size = UDim2.new(1, -16, 1, -10),
-			BackgroundTransparency = 1,
-		}, {
-			TopRow = React.createElement("Frame", {
-				Size = UDim2.new(1, 0, 0, 15),
-				BackgroundTransparency = 1,
-			}, {
-				Category = React.createElement("TextLabel", {
-					Size = UDim2.new(1, if touch then 0 else -28, 1, 0),
-					BackgroundTransparency = 1,
-					Font = ui.MONO_FONT,
-					TextSize = if compact then 9 else 10,
-					TextColor3 = accent,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					Text = props.category,
-				}),
-				Keycap = if not touch
-					then React.createElement("TextLabel", {
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, 0, 0.5, 0),
-						Size = UDim2.fromOffset(22, 15),
-						BackgroundColor3 = ui.STEEL,
-						BorderSizePixel = 0,
-						Font = ui.MONO_FONT,
-						TextSize = 11,
-						TextColor3 = ui.TEXT,
-						Text = props.keycap,
-					}, {
-						Corner = React.createElement(ui.Round, { radius = 3 }),
-						Stroke = React.createElement(ui.Outline, { color = accent, thickness = 1 }),
-					})
-					else nil,
-			}),
-			Title = React.createElement("TextLabel", {
-				Position = UDim2.fromOffset(0, 17),
-				Size = UDim2.new(1, 0, 0, if compact then 18 else 21),
-				BackgroundTransparency = 1,
-				Font = ui.DISPLAY_FONT,
-				TextSize = if compact then 13 else 15,
-				TextColor3 = ui.TEXT,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = props.title,
-			}),
-			Effect = React.createElement("TextLabel", {
-				Position = UDim2.fromOffset(0, if compact then 36 else 40),
-				Size = UDim2.new(1, 0, 0, if compact then 22 else 26),
-				BackgroundTransparency = 1,
-				Font = ui.BODY_FONT,
-				TextSize = if compact then 10 else 11,
-				TextColor3 = ui.MUTED,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextYAlignment = Enum.TextYAlignment.Top,
-				TextWrapped = true,
-				Text = props.effect,
-			}),
-		}),
-	})
 end
 
 local function buildReplaceCards(
@@ -206,13 +125,15 @@ local function buildReplaceCards(
 		local ability = Config.ABILITIES[abilityId]
 		local rawLv = slotLevels[s]
 		local lv = if type(rawLv) == "number" and rawLv > 0 then math.floor(rawLv) else 1
-		cards[`Slot_{s}`] = React.createElement(UpgradeTicket, {
+		cards[`Slot_{s}`] = React.createElement(UpgradeCard, {
 			name = `ReplaceSlot{s}`,
 			order = s,
 			width = cardWidth,
 			compact = compact,
 			touch = touch,
 			accent = if ability and ability.color then ability.color else ui.STRIKE,
+			kind = "replaceAbility",
+			abilityId = abilityId,
 			category = `RANURA {s}  ·  NV.{lv}`,
 			keycap = CARD_KEYS[s] or tostring(s),
 			title = if ability then ability.name else abilityId,
@@ -222,7 +143,7 @@ local function buildReplaceCards(
 			end,
 		})
 	end
-	return `3/3 LLENAS — REEMPLAZAR PARA {string.upper(chosenName)}`, ui.STRIKE
+	return `3/3 LLENAS — REEMPLAZAR PARA {string.upper(chosenName)}`, ui.BLOOD_BRIGHT
 end
 
 local function buildOfferCards(
@@ -235,8 +156,8 @@ local function buildOfferCards(
 ): (string, Color3)
 	for idx, card in ipairs(offer.cards) do
 		local willReplace = UpgradeStore.needsSlotReplacement(card, ownedSlots)
-		local accent = if typeof(card.color) == "Color3" then card.color else ui.HAZARD
-		cards[`Card_{idx}`] = React.createElement(UpgradeTicket, {
+		local accent = if typeof(card.color) == "Color3" then card.color else ui.GOLD_OLD
+		cards[`Card_{idx}`] = React.createElement(UpgradeCard, {
 			name = `UpgradeCard{idx}`,
 			order = idx,
 			width = cardWidth,
@@ -244,6 +165,10 @@ local function buildOfferCards(
 			touch = touch,
 			accent = accent,
 			frame = UpgradeStore.rarityColor(card),
+			rarity = card.rarity,
+			kind = card.kind :: string?,
+			abilityId = card.abilityId,
+			cardId = card.id,
 			category = UpgradeStore.categoryLabel(card, willReplace),
 			keycap = CARD_KEYS[idx] or tostring(idx),
 			title = card.title,
@@ -254,14 +179,21 @@ local function buildOfferCards(
 		})
 	end
 	local title = if offer.isStarter then "ELIGE TU HABILIDAD INICIAL" else "MEJORA DE SALA — ELIGE 1"
-	local accent = if offer.isStarter then ui.KINETIC else ui.HAZARD
+	local accent = if offer.isStarter then ui.ARCANE_CYAN else ui.EMBER_CORE
 	return title, accent
 end
 
-local function UpgradeHeaderRow(props)
+local function UpgradeHeaderRow(props: {
+	title: string,
+	accent: Color3,
+	compact: boolean,
+	touch: boolean,
+	pending: number,
+	replacing: boolean,
+})
 	return React.createElement("Frame", {
 		LayoutOrder = 1,
-		Size = UDim2.fromOffset(0, 22),
+		Size = UDim2.fromOffset(0, 24),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
 	}, {
@@ -271,50 +203,66 @@ local function UpgradeHeaderRow(props)
 			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		TitlePill = React.createElement("Frame", {
+		TitlePlaque = React.createElement("Frame", {
 			LayoutOrder = 1,
-			Size = UDim2.fromOffset(0, 20),
+			Size = UDim2.fromOffset(0, 26),
 			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundColor3 = ui.INK,
-			BackgroundTransparency = 0.12,
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0.04,
 			BorderSizePixel = 0,
 		}, {
-			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-			Stroke = React.createElement(ui.Outline, { color = props.accent, thickness = 1 }),
-			Pad = React.createElement("UIPadding", {
-				PaddingLeft = UDim.new(0, 8),
-				PaddingRight = UDim.new(0, 8),
+			Corner = React.createElement(ui.Round, { radius = 2 }),
+			Grad = React.createElement("UIGradient", { Rotation = 90, Color = BRONZE_BAR_GRADIENT }),
+			Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.6 }),
+			CapL = React.createElement("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0, -18, 0.5, 0),
+				Size = UDim2.fromOffset(7, 7),
+				Rotation = 45,
+				BackgroundColor3 = ui.GOLD_OLD,
+				BorderSizePixel = 0,
+				ZIndex = 4,
 			}),
+			CapR = React.createElement("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, 18, 0.5, 0),
+				Size = UDim2.fromOffset(7, 7),
+				Rotation = 45,
+				BackgroundColor3 = ui.GOLD_OLD,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}),
+			Pad = React.createElement(ui.Pad, { left = 18, right = 18 }),
 			Text = React.createElement("TextLabel", {
-				Size = UDim2.fromOffset(0, 20),
+				Size = UDim2.fromOffset(0, 26),
 				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = if props.compact then 10 else 11,
+				Font = ui.DISPLAY_FONT,
+				TextSize = if props.compact then 12 else 14,
 				TextColor3 = props.accent,
+				TextStrokeColor3 = ui.INK,
+				TextStrokeTransparency = 0.2,
 				Text = if not props.touch then `{props.title}  [Q / E / F]` else props.title,
 			}),
 		}),
 		QueueChip = if props.pending > 0
 			then React.createElement("Frame", {
 				LayoutOrder = 2,
-				Size = UDim2.fromOffset(0, 20),
+				Size = UDim2.fromOffset(0, 22),
 				AutomaticSize = Enum.AutomaticSize.X,
-				BackgroundColor3 = ui.HAZARD,
+				BackgroundColor3 = ui.BLOOD,
 				BorderSizePixel = 0,
 			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Pad = React.createElement("UIPadding", {
-					PaddingLeft = UDim.new(0, 6),
-					PaddingRight = UDim.new(0, 6),
-				}),
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
+				Pad = React.createElement(ui.Pad, { left = 7, right = 7 }),
 				Text = React.createElement("TextLabel", {
-					Size = UDim2.fromOffset(0, 20),
+					Size = UDim2.fromOffset(0, 22),
 					AutomaticSize = Enum.AutomaticSize.X,
 					BackgroundTransparency = 1,
 					Font = ui.DISPLAY_FONT,
-					TextSize = 11,
-					TextColor3 = ui.INK,
+					TextSize = 12,
+					TextColor3 = ui.GOLD_OLD,
 					Text = `+{props.pending}`,
 				}),
 			})
@@ -322,25 +270,25 @@ local function UpgradeHeaderRow(props)
 		CancelReplace = if props.replacing
 			then React.createElement("TextButton", {
 				LayoutOrder = 3,
-				Size = UDim2.fromOffset(64, 20),
+				Size = UDim2.fromOffset(68, 22),
 				BackgroundColor3 = ui.STEEL,
 				BorderSizePixel = 0,
-				Font = ui.MONO_FONT,
-				TextSize = 10,
+				Font = ui.DISPLAY_FONT,
+				TextSize = 11,
 				TextColor3 = ui.TEXT,
 				Text = "VOLVER",
 				[React.Event.Activated] = function()
 					UpgradeStore.cancelReplace()
 				end,
 			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1 }),
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
 			})
 			else nil,
 	})
 end
 
-local function UpgradeChoice(props)
+local function UpgradeChoice(props: { world: Instance }): any
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
 	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
@@ -368,12 +316,12 @@ local function UpgradeChoice(props)
 		return nil
 	end
 
-	local topOffset = ui.MARGIN + Layout.inset() + 42
-	local gap = if metrics.compact then 6 else 10
-	local maxRowWidth = math.min(if metrics.compact then 420 else 610, metrics.room.X - 2 * ui.MARGIN)
+	local topOffset = ui.MARGIN + Layout.inset() + (if metrics.compact then 42 else 52)
+	local gap = if metrics.compact then 10 else 22
+	local maxRowWidth = math.min(if metrics.compact then 430 else 756, metrics.room.X - 2 * ui.MARGIN)
 	local cardCount = if replacingIndex then Config.ABILITY_SLOTS else #offer.cards
 	local cardWidth =
-		math.max(math.floor((maxRowWidth - gap * math.max(cardCount - 1, 0)) / math.max(cardCount, 1)), 100)
+		math.max(math.floor((maxRowWidth - gap * math.max(cardCount - 1, 0)) / math.max(cardCount, 1)), 104)
 
 	local cards: { [string]: any } = {
 		List = React.createElement("UIListLayout", {
@@ -416,7 +364,7 @@ local function UpgradeChoice(props)
 			BorderSizePixel = 0,
 		}, {
 			List = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, 5),
+				Padding = UDim.new(0, 8),
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
@@ -440,8 +388,9 @@ end
 
 local screen = {}
 
-function screen.start()
+function screen.start(deps: { onPickFeedback: (() -> ())? }?)
 	local world = workspace:WaitForChild("World")
+	onPickFeedback = if deps then deps.onPickFeedback else nil
 
 	Remotes.UpgradeOffer.OnClientEvent:Connect(function(payload: any)
 		if type(payload) ~= "table" then

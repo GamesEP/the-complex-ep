@@ -6,18 +6,22 @@ Este documento cubre en detalle las pantallas del corto plazo (**Corte jugable**
 planta**). Las pantallas de hitos posteriores (Hub, Lista de jugadores, Árbol de progresión y
 Revivir del grupo) se diseñarán cuando arranque su hito.
 
-## Dirección visual: Hazard Arc
+## Dirección visual: Reliquia Gótica
 
-Toda la interfaz sigue un mismo sistema visual híbrido (**Hazard Arc**, especificado en detalle en
+Toda la interfaz sigue un mismo sistema visual **Gótico de Fantasía Oscura** (**Reliquia Gótica**,
+inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
 [docs/ui-design-system.md](../../docs/ui-design-system.md)):
 
-- **Forma = función:** las placas informativas y tickets de mejora usan geometría arquitectónica
-  afilada (esquinas de `2 px`, hormigón/acero oscuro `#181B1F`, bordes finos y franja de acento
-  amarillo peligro `#F5C400` con telemetría monoespaciada); los controles de combate y nodos
-  interactivos usan actuadores circulares de acero mecanizado con anillos de color semántico.
-- **Sin colisiones entre zonas:** la parte superior central queda reservada al estado del sector y
-  al banner de mejoras 1-de-3; la barra de vida del jefe se ancla en la parte inferior central para
-  no chocar nunca con elecciones pendientes ni con los controles táctiles laterales.
+- **Forma = función:** los paneles del Hub, el indicador superior de cámara y las tarjetas de mejora
+  usan piedra obsidiana/pizarra oscura (`#0d0d0f` / `#161419`), marcos de hierro forjado espinoso,
+  bronce antiguo (`#8c6239`), oro viejo (`#c5a059`), sellos de cera roja (`#800c0c`), brillos de
+  brasa/fuego y tipografía con serifas dramáticas; los controles de combate usan medallones
+  circulares de hierro forjado con anillos semánticos luminosos y el puntero de escritorio muestra
+  una daga medieval forjada proceduralmente.
+- **Sin colisiones entre zonas:** la parte superior central queda reservada a la moldura de
+  cámara/sector y al banner de mejoras 1-de-3; la barra de vida del jefe se ancla en la parte
+  inferior central para no chocar nunca con elecciones pendientes ni con los controles táctiles
+  laterales.
 
 ---
 

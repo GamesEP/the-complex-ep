@@ -8,6 +8,7 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -28,6 +29,7 @@ local currentKey: string? = nil
 local debugOverrideKey: string? = nil
 local activeWorld: Instance? = nil
 local activeAccents: Accents? = nil
+local baseLightBrightness: { [PointLight]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function cancelTweens()
 	for _, tw in ipairs(activeTweens) do
@@ -87,14 +89,15 @@ local function collectAccents(arena: Instance): Accents
 	return out
 end
 
+-- Deeper, warmer candlelit cathedral atmosphere for the Hub waiting sanctum.
 local HUB_THEME: Config.WaveTheme = {
-	primary = Color3.fromRGB(178, 192, 212),
-	secondary = Color3.fromRGB(246, 152, 56),
-	ambient = Color3.fromRGB(60, 54, 52),
-	outdoorAmbient = Color3.fromRGB(78, 70, 66),
-	shiftTop = Color3.fromRGB(228, 206, 182),
-	hazeColor = Color3.fromRGB(68, 60, 58),
-	hazeDecay = Color3.fromRGB(28, 22, 22),
+	primary = Color3.fromRGB(142, 158, 178),
+	secondary = Color3.fromRGB(252, 146, 48),
+	ambient = Color3.fromRGB(46, 38, 34),
+	outdoorAmbient = Color3.fromRGB(64, 52, 44),
+	shiftTop = Color3.fromRGB(238, 194, 150),
+	hazeColor = Color3.fromRGB(54, 44, 38),
+	hazeDecay = Color3.fromRGB(24, 16, 14),
 }
 
 local function resolveTheme(world: Instance): (string, Config.WaveTheme)
@@ -344,7 +347,31 @@ function ArenaTheme.setDebugOverride(themeKey: string?)
 	end
 end
 
+-- Gentle multi-frequency firelight flicker on Hub torches & candelabras so the 3D sanctum
+-- backdrop feels alive behind the dark-iron Hub UI.
+local function stepHubTorchFlicker()
+	local world = activeWorld
+	local accents = activeAccents
+	if not world or not accents or world:GetAttribute(Attr.World.ServerMode) ~= "hub" then
+		return
+	end
+	local t = os.clock()
+	for idx, light in ipairs(accents.secondaryLights) do
+		if light.Parent then
+			local base = baseLightBrightness[light]
+			if base == nil then
+				base = light.Brightness
+				baseLightBrightness[light] = base
+			end
+			local phase = idx * 1.37
+			local wave = math.sin(t * 7.2 + phase) * 0.1 + math.sin(t * 15.8 + phase * 1.7) * 0.05
+			light.Brightness = math.max(base * (1 + wave), 0.25)
+		end
+	end
+end
+
 function ArenaTheme.start()
+	RunService.Heartbeat:Connect(stepHubTorchFlicker)
 	task.spawn(function()
 		local world = workspace:WaitForChild("World")
 		watchWorld(world)

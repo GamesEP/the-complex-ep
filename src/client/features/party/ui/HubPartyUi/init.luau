@@ -84,8 +84,8 @@ local function HubPartyUi(props): any
 	-- keep both Squad + Start Run and Hub Roster visible without vertical scrolling or clipping.
 	local twoColumn = availableW >= 780
 	local leftW = if twoColumn then math.min(math.floor(availableW * 0.56), 540) else math.min(availableW, 560)
-	local rightW = if twoColumn then math.min(availableW - leftW - 14, 380) else leftW
-	local headerClear = (if compact then 46 else 64) + (if #invites > 0 then 58 else 0)
+	local rightW = if twoColumn then math.min(availableW - leftW - 6, 380) else leftW
+	local headerClear = (if compact then 52 else 72) + (if #invites > 0 then 64 else 0)
 	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + headerClear + ui.MARGIN))
 
 	local bodyChildren = {
@@ -93,7 +93,7 @@ local function HubPartyUi(props): any
 			FillDirection = if twoColumn then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			VerticalAlignment = if twoColumn then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
-			Padding = UDim.new(0, 14),
+			Padding = UDim.new(0, if twoColumn then 4 else 14),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Squad = React.createElement(SquadPanel, {
@@ -101,6 +101,7 @@ local function HubPartyUi(props): any
 			compact = compact,
 			localUserId = localPlayer.UserId,
 			view = view,
+			onLaunchFeedback = props.onLaunchFeedback,
 		}),
 		Players = React.createElement(HubRosterPanel, {
 			width = rightW,
@@ -148,8 +149,9 @@ end
 
 local screen = {}
 
-function screen.start()
+function screen.start(deps: { onLaunchFeedback: (() -> ())? }?)
 	local world = workspace:WaitForChild("World")
+	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil
 
 	Remotes.PartyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		local t = workspace:GetServerTimeNow()
@@ -210,7 +212,7 @@ function screen.start()
 	)
 
 	return UI.mount("HubPartyUi", function()
-		return React.createElement(HubPartyUi, { world = world })
+		return React.createElement(HubPartyUi, { world = world, onLaunchFeedback = onLaunchFeedback })
 	end, { displayOrder = 48 })
 end
 

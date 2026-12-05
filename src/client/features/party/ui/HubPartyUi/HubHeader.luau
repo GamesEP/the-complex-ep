@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Top-center Hub banner: title pill, private party invite countdown toast, and status notice bar.
-	Pure prop-driven components.
+	Top-center Hub banner: carved obsidian & antique-bronze title plaque, Gothic private-party
+	invite countdown toast, and status notice bar. Pure prop-driven components.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +17,8 @@ local ui = require(Client.ui.theme.Widgets)
 
 local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
 
+local Gothic = ui.Gothic
+
 type InviteToastStackProps = {
 	invites: { PartyStore.InviteItem },
 	clockNow: number,
@@ -31,77 +33,98 @@ local function InviteToastStack(props: InviteToastStackProps): any
 	local inviteRemain = math.max(activeInvite.expiresAt - props.clockNow, 0)
 	local inviteRatio = math.clamp(inviteRemain / math.max(Config.PARTY_INVITE_SECONDS, 1), 0, 1)
 
-	return React.createElement(ui.Panel, {
-		name = "InviteToast",
-		order = 2,
-		width = math.min(props.availableWidth, 420),
-		padding = 10,
-		accentColor = ui.HAZARD,
-		accent = "left",
-		strokeColor = ui.HAZARD,
-		strokeThickness = 2,
+	return React.createElement("Frame", {
+		Name = "InviteToast",
+		LayoutOrder = 2,
+		Size = UDim2.new(0, math.min(props.availableWidth, 430), 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
 	}, {
-		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Label = React.createElement("TextLabel", {
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 18),
+		Glow = React.createElement(Gothic.GlowAura, { color = ui.EMBER, transparency = 0.6, zIndex = 0 }),
+		Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.GOLD_OLD, zIndex = 1 }),
+		Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 2 }),
+		Corners = React.createElement(Gothic.CornerSpikes, { size = 8, zIndex = 6 }),
+		Body = React.createElement("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
-			Font = ui.DISPLAY_FONT,
-			TextSize = 13,
-			TextColor3 = ui.TEXT,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = `{activeInvite.fromName} te invita a su escuadrón ({math.ceil(inviteRemain)}s)`,
-		}),
-		TimerTrack = React.createElement("Frame", {
-			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 4),
-			BackgroundColor3 = ui.INK,
-			BorderSizePixel = 0,
+			ZIndex = 4,
 		}, {
-			Fill = React.createElement("Frame", {
-				Size = UDim2.fromScale(inviteRatio, 1),
-				BackgroundColor3 = ui.HAZARD,
-				BorderSizePixel = 0,
+			Pad = React.createElement(ui.Pad, { amount = 11 }),
+			Stack = React.createElement("UIListLayout", {
+				Padding = UDim.new(0, 7),
+				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-		}),
-		Btns = React.createElement("Frame", {
-			LayoutOrder = 3,
-			Size = UDim2.new(1, 0, 0, 28),
-			BackgroundTransparency = 1,
-		}, {
-			Row = React.createElement("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				Padding = UDim.new(0, 8),
-			}),
-			Accept = React.createElement("TextButton", {
+			Label = React.createElement("TextLabel", {
 				LayoutOrder = 1,
-				Size = UDim2.new(0.5, -4, 1, 0),
-				BackgroundColor3 = ui.VITAL,
-				BorderSizePixel = 0,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 12,
-				TextColor3 = ui.INK,
-				Text = "ACEPTAR",
-				[React.Event.Activated] = function()
-					Remotes.RespondInvite:FireServer(activeInvite.partyId, true)
-				end,
-			}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) }),
-			Decline = React.createElement("TextButton", {
-				LayoutOrder = 2,
-				Size = UDim2.new(0.5, -4, 1, 0),
-				BackgroundColor3 = ui.STEEL,
-				BorderSizePixel = 0,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 12,
+				Size = UDim2.new(1, 0, 0, 18),
+				BackgroundTransparency = 1,
+				Font = ui.TITLE_FONT,
+				TextSize = 13,
 				TextColor3 = ui.TEXT,
-				Text = "RECHAZAR",
-				[React.Event.Activated] = function()
-					Remotes.RespondInvite:FireServer(activeInvite.partyId, false)
-				end,
-			}, { Corner = React.createElement(ui.Round, { radius = ui.CORNER }) }),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = `{activeInvite.fromName} te convoca a su escuadrón ({math.ceil(inviteRemain)}s)`,
+				ZIndex = 5,
+			}),
+			TimerTrack = React.createElement("Frame", {
+				LayoutOrder = 2,
+				Size = UDim2.new(1, 0, 0, 5),
+				BackgroundColor3 = ui.INK,
+				BorderSizePixel = 0,
+				ZIndex = 5,
+			}, {
+				Fill = React.createElement("Frame", {
+					Size = UDim2.fromScale(inviteRatio, 1),
+					BackgroundColor3 = ui.EMBER,
+					BorderSizePixel = 0,
+					ZIndex = 6,
+				}),
+			}),
+			Btns = React.createElement("Frame", {
+				LayoutOrder = 3,
+				Size = UDim2.new(1, 0, 0, 28),
+				BackgroundTransparency = 1,
+				ZIndex = 5,
+			}, {
+				Row = React.createElement("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					Padding = UDim.new(0, 8),
+				}),
+				Accept = React.createElement("TextButton", {
+					LayoutOrder = 1,
+					Size = UDim2.new(0.5, -4, 1, 0),
+					BackgroundColor3 = Color3.fromRGB(48, 84, 52),
+					BorderSizePixel = 0,
+					Font = ui.TITLE_FONT,
+					TextSize = 12,
+					TextColor3 = ui.TEXT,
+					Text = "ACEPTAR",
+					ZIndex = 6,
+					[React.Event.Activated] = function()
+						Remotes.RespondInvite:FireServer(activeInvite.partyId, true)
+					end,
+				}, {
+					Corner = React.createElement(ui.Round, { radius = 2 }),
+					Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
+				}),
+				Decline = React.createElement("TextButton", {
+					LayoutOrder = 2,
+					Size = UDim2.new(0.5, -4, 1, 0),
+					BackgroundColor3 = ui.BLOOD,
+					BorderSizePixel = 0,
+					Font = ui.TITLE_FONT,
+					TextSize = 12,
+					TextColor3 = ui.TEXT,
+					Text = "RECHAZAR",
+					ZIndex = 6,
+					[React.Event.Activated] = function()
+						Remotes.RespondInvite:FireServer(activeInvite.partyId, false)
+					end,
+				}, {
+					Corner = React.createElement(ui.Round, { radius = 2 }),
+					Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+				}),
+			}),
 		}),
 	})
 end
@@ -112,20 +135,28 @@ type NoticeBannerProps = {
 
 local function NoticeBanner(props: NoticeBannerProps)
 	local notice = props.notice
-	return React.createElement(ui.Panel, {
-		name = "HubNoticeBar",
-		order = 3,
-		size = UDim2.fromOffset(0, 0),
-		automaticSize = Enum.AutomaticSize.XY,
-		padding = 7,
-		accentColor = if notice.tone == "error" then ui.STRIKE elseif notice.tone == "warn" then ui.HAZARD else ui.VITAL,
-		accent = "left",
+	local rim = if notice.tone == "error"
+		then ui.BLOOD_BRIGHT
+		elseif notice.tone == "warn" then ui.EMBER
+		else ui.GOLD_OLD
+
+	return React.createElement("Frame", {
+		Name = "HubNoticeBar",
+		LayoutOrder = 3,
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = ui.OBSIDIAN,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
 	}, {
+		Corner = React.createElement(ui.Round, { radius = 2 }),
+		Edge = React.createElement(ui.Outline, { color = rim, thickness = 1.4 }),
+		Pad = React.createElement(ui.Pad, { left = 12, right = 12, top = 6, bottom = 6 }),
 		Text = React.createElement("TextLabel", {
 			Size = UDim2.fromOffset(0, 16),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
+			Font = ui.BODY_FONT,
 			TextSize = 12,
 			TextColor3 = ui.TEXT,
 			Text = notice.text,
@@ -156,23 +187,25 @@ local function HubHeader(props: HubHeaderProps)
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		TitlePill = React.createElement(ui.Panel, {
-			name = "HubTitlePill",
-			order = 1,
-			size = UDim2.fromOffset(0, 0),
-			automaticSize = Enum.AutomaticSize.XY,
-			padding = 8,
-			accentColor = ui.HAZARD,
-			accent = "left",
+		TitlePill = React.createElement("Frame", {
+			Name = "HubTitlePill",
+			LayoutOrder = 1,
+			Size = UDim2.fromOffset(if props.compact then 312 else 412, if props.compact then 32 else 36),
+			BackgroundTransparency = 1,
 		}, {
+			Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.GOLD_OLD, zIndex = 1 }),
+			Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 2 }),
+			Corners = React.createElement(Gothic.CornerSpikes, { size = 7, zIndex = 5 }),
 			Text = React.createElement("TextLabel", {
-				Size = UDim2.fromOffset(0, 18),
-				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
-				Font = ui.TITLE_FONT,
-				TextSize = if props.compact then 13 else 15,
-				TextColor3 = ui.TEXT,
+				Font = ui.DISPLAY_FONT,
+				TextSize = if props.compact then 14 else 17,
+				TextColor3 = ui.GOLD_OLD,
+				TextStrokeColor3 = ui.INK,
+				TextStrokeTransparency = 0.25,
 				Text = "EL COMPLEJO  ·  VESTÍBULO DEL SANTUARIO",
+				ZIndex = 5,
 			}),
 		}),
 		InviteToast = if #props.invites > 0

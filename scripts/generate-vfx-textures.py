@@ -291,6 +291,374 @@ def make_rune_circle(size: int = 1024) -> None:
     save_white_alpha(OUT_DIR / "vfx-rune-circle.png", alpha)
 
 
+def make_sanctuary_rose(size: int = 1024) -> None:
+    """Gothic cathedral stained-glass rose window with central healing cross (Santuario)."""
+    img = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(img)
+    cx = cy = size * 0.5
+    R = size * 0.45
+
+    def ring(radius: float, width: int, fill: int = 235) -> None:
+        bbox = [cx - radius, cy - radius, cx + radius, cy + radius]
+        draw.ellipse(bbox, outline=fill, width=width)
+
+    # Delicate cathedral rose outer frame + inner medallion
+    ring(R * 0.95, 7, 235)
+    ring(R * 0.89, 3, 170)
+    ring(R * 0.40, 5, 225)
+    ring(R * 0.34, 2, 160)
+
+    # 8 pointed Gothic stained-glass ogive petals radiating from inner medallion to rim
+    petals = 8
+    for i in range(petals):
+        base_a = i * (2 * math.pi / petals) + math.pi / petals
+        ca, sa = math.cos(base_a), math.sin(base_a)
+        tx, ty = -sa, ca
+        # Build pointed Gothic arch outline using two curved ribs meeting at outer apex
+        left_pts = []
+        right_pts = []
+        steps = 18
+        for s in range(steps + 1):
+            t = s / steps
+            rad = R * (0.40 + 0.51 * t)
+            # Bulges smoothly in middle, pinches cleanly to a Gothic point at t = 1
+            half_w = R * 0.145 * math.sin(t * math.pi) ** 0.78 * (1.0 - 0.18 * t)
+            left_pts.append((cx + ca * rad + tx * half_w, cy + sa * rad + ty * half_w))
+            right_pts.append((cx + ca * rad - tx * half_w, cy + sa * rad - ty * half_w))
+        draw.line(left_pts, fill=235, width=6)
+        draw.line(right_pts, fill=235, width=6)
+
+        # Delicate inner stained-glass lancet rib + trefoil dot inside each petal
+        inner_l = []
+        inner_r = []
+        for s in range(steps + 1):
+            t = s / steps
+            rad = R * (0.46 + 0.36 * t)
+            half_w = R * 0.072 * math.sin(t * math.pi) ** 0.85
+            inner_l.append((cx + ca * rad + tx * half_w, cy + sa * rad + ty * half_w))
+            inner_r.append((cx + ca * rad - tx * half_w, cy + sa * rad - ty * half_w))
+        draw.line(inner_l, fill=165, width=3)
+        draw.line(inner_r, fill=165, width=3)
+
+        # Small rosette circle near petal tip
+        dot_r = R * 0.74
+        dot_rad = R * 0.036
+        dx, dy = cx + ca * dot_r, cy + sa * dot_r
+        draw.ellipse([dx - dot_rad, dy - dot_rad, dx + dot_rad, dy + dot_rad], outline=210, width=3)
+
+    # 8 subtle interstitial cathedral spokes separating petals
+    for i in range(petals):
+        ang = i * (2 * math.pi / petals)
+        ca, sa = math.cos(ang), math.sin(ang)
+        draw.line(
+            [(cx + ca * R * 0.40, cy + sa * R * 0.40), (cx + ca * R * 0.90, cy + sa * R * 0.90)],
+            fill=150,
+            width=3,
+        )
+
+    # Central flared sacred healing cross (4 cardinal arms with tapered cathedral ends)
+    for i in range(4):
+        ang = i * (math.pi / 2)
+        ca, sa = math.cos(ang), math.sin(ang)
+        tx, ty = -sa, ca
+        arm = [
+            (cx + ca * (R * 0.05) + tx * (R * 0.032), cy + sa * (R * 0.05) + ty * (R * 0.032)),
+            (cx + ca * (R * 0.25) + tx * (R * 0.068), cy + sa * (R * 0.25) + ty * (R * 0.068)),
+            (cx + ca * (R * 0.31), cy + sa * (R * 0.31)),
+            (cx + ca * (R * 0.25) - tx * (R * 0.068), cy + sa * (R * 0.25) - ty * (R * 0.068)),
+            (cx + ca * (R * 0.05) - tx * (R * 0.032), cy + sa * (R * 0.05) - ty * (R * 0.032)),
+        ]
+        draw.polygon(arm, fill=248)
+    # Bright core diamond at cross center
+    core_r = R * 0.075
+    draw.polygon(
+        [(cx, cy - core_r), (cx + core_r, cy), (cx, cy + core_r), (cx - core_r, cy)],
+        fill=255,
+    )
+
+    glow = img.filter(ImageFilter.GaussianBlur(radius=10))
+    crisp = np.asarray(img, dtype=np.float32) / 255.0
+    halo = np.asarray(glow, dtype=np.float32) / 255.0
+
+    coords = np.linspace(-1.0, 1.0, size, dtype=np.float32)
+    xx, yy = np.meshgrid(coords, coords)
+    r = np.sqrt(xx * xx + yy * yy)
+    radial_fade = np.clip((0.97 - r) / 0.08, 0.0, 1.0)
+    soft_core = np.exp(-(r * r) * 14.0) * 0.32
+
+    alpha = np.clip(crisp * 0.96 + halo * 0.62 + soft_core, 0.0, 1.0) * radial_fade
+    save_white_alpha(OUT_DIR / "vfx-sanctuary-rose.png", alpha)
+
+
+def make_electric_ring(size: int = 1024) -> None:
+    """High-voltage broken jagged lightning arc crown & branching radial sparks (Voltaico)."""
+    img = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(img)
+    cx = cy = size * 0.5
+    R = size * 0.45
+    rng = np.random.default_rng(909)
+
+    def draw_jagged_bolt(x0: float, y0: float, x1: float, y1: float, segs: int, jitter: float, width: int, fill: int) -> None:
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy)
+        if length < 1e-3:
+            return
+        nx, ny = -dy / length, dx / length
+        pts = [(x0, y0)]
+        for k in range(1, segs):
+            t = k / segs
+            env = math.sin(t * math.pi)
+            off = float(rng.uniform(-jitter, jitter)) * env
+            pts.append((x0 + dx * t + nx * off, y0 + dy * t + ny * off))
+        pts.append((x1, y1))
+        draw.line(pts, fill=fill, width=width)
+
+    # Outer & inner cracked high-voltage polygonal arc bands with intentional gaps
+    for band_r, arcs, segs_per_arc, jitter, width, fill in [
+        (R * 0.90, 6, 10, R * 0.055, 7, 250),
+        (R * 0.78, 5, 9, R * 0.048, 4, 215),
+        (R * 0.54, 4, 8, R * 0.052, 4, 195),
+    ]:
+        for i in range(arcs):
+            a0 = i * (2 * math.pi / arcs) + float(rng.uniform(0.08, 0.24))
+            span = (2 * math.pi / arcs) * float(rng.uniform(0.62, 0.84))
+            pts = []
+            for k in range(segs_per_arc + 1):
+                t = k / segs_per_arc
+                ang = a0 + span * t
+                rad = band_r + float(rng.uniform(-jitter, jitter))
+                pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+            draw.line(pts, fill=fill, width=width)
+
+    # 8 radial Tesla discharge bolts arcing inward and outward with sharp forks
+    for i in range(8):
+        ang = i * (2 * math.pi / 8) + float(rng.uniform(-0.16, 0.16))
+        ca, sa = math.cos(ang), math.sin(ang)
+        r_start = R * float(rng.uniform(0.28, 0.42))
+        r_end = R * float(rng.uniform(0.86, 0.98))
+        x0, y0 = cx + ca * r_start, cy + sa * r_start
+        x1, y1 = cx + ca * r_end, cy + sa * r_end
+        draw_jagged_bolt(x0, y0, x1, y1, segs=7, jitter=R * 0.075, width=6, fill=255)
+
+        # Forked sub-bolt branching off mid-way
+        mid_r = (r_start + r_end) * 0.55
+        mx, my = cx + ca * mid_r, cy + sa * mid_r
+        fork_a = ang + (0.48 if i % 2 == 0 else -0.48) + float(rng.uniform(-0.15, 0.15))
+        fx = mx + math.cos(fork_a) * R * 0.24
+        fy = my + math.sin(fork_a) * R * 0.24
+        draw_jagged_bolt(mx, my, fx, fy, segs=4, jitter=R * 0.04, width=3, fill=220)
+
+        # Crisp node spark diamond at outer discharge point
+        nd = R * 0.028
+        draw.polygon(
+            [(x1, y1 - nd), (x1 + nd, y1), (x1, y1 + nd), (x1 - nd, y1)],
+            fill=255,
+        )
+
+    # Stray crackling micro-sparks around the perimeter
+    for _ in range(28):
+        ang = float(rng.uniform(0, 2 * math.pi))
+        rad = R * float(rng.uniform(0.45, 0.95))
+        sx, sy = cx + math.cos(ang) * rad, cy + math.sin(ang) * rad
+        la = ang + float(rng.uniform(-1.1, 1.1))
+        ln = R * float(rng.uniform(0.03, 0.075))
+        draw.line([(sx, sy), (sx + math.cos(la) * ln, sy + math.sin(la) * ln)], fill=235, width=3)
+
+    glow = img.filter(ImageFilter.GaussianBlur(radius=9))
+    crisp = np.asarray(img, dtype=np.float32) / 255.0
+    halo = np.asarray(glow, dtype=np.float32) / 255.0
+
+    coords = np.linspace(-1.0, 1.0, size, dtype=np.float32)
+    xx, yy = np.meshgrid(coords, coords)
+    r = np.sqrt(xx * xx + yy * yy)
+    radial_fade = np.clip((0.975 - r) / 0.06, 0.0, 1.0)
+
+    alpha = np.clip(crisp * 0.98 + halo * 0.72, 0.0, 1.0) * radial_fade
+    save_white_alpha(OUT_DIR / "vfx-electric-ring.png", alpha)
+
+
+def make_shadow_vortex(size: int = 1024) -> None:
+    """Asymmetric spiraling shadow-blade vortex with frayed dark-veil wisps (Inquisidor Sombrio)."""
+    coords = np.linspace(-1.0, 1.0, size, dtype=np.float32)
+    xx, yy = np.meshgrid(coords, coords)
+    r = np.sqrt(xx * xx + yy * yy)
+    theta = np.arctan2(yy, xx)
+
+    # Domain-warped organic shadow turbulence
+    n1 = periodic_fbm(size, [(6, 0.50), (12, 0.32), (24, 0.18)], seed=612)
+    n2 = periodic_fbm(size, [(8, 0.45), (16, 0.35), (32, 0.20)], seed=613)
+
+    # 5 sweeping curved sickle-blades spiraling inward
+    arms = 5.0
+    twist = 3.25 * (r ** 0.72) + (n1 - 0.5) * 0.55
+    phase = (theta * arms + twist * arms) % (2.0 * math.pi)
+    # Sharp leading cutting edge near phase = 0, jagged fading smoke wake behind
+    leading = np.exp(-((phase - 0.22) / 0.18) ** 2)
+    wake = np.exp(-phase * 0.85) * (0.45 + 0.75 * n2)
+    blade_band = np.clip(leading * 1.15 + wake * 0.72, 0.0, 1.0)
+
+    # Radial envelope: open dark eye in center, sweeping crescent tails fading cleanly before border
+    inner_cut = np.clip((r - 0.16) / 0.14, 0.0, 1.0)
+    outer_cut = np.clip((0.94 - r) / 0.22, 0.0, 1.0)
+    radial_profile = inner_cut * (outer_cut ** 1.15) * (0.55 + 0.55 * np.sin(np.clip(r / 0.92, 0.0, 1.0) * math.pi))
+
+    # Add 5 razor-sharp vector crescent slash streaks on top for crisp readability
+    img = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(img)
+    cx = cy = size * 0.5
+    R = size * 0.45
+    for i in range(5):
+        base_a = i * (2 * math.pi / 5)
+        pts = []
+        steps = 26
+        for s in range(steps + 1):
+            t = s / steps
+            rad = R * (0.24 + 0.68 * t)
+            ang = base_a - 2.4 * (t ** 0.82)
+            pts.append((cx + math.cos(ang) * rad, cy + math.sin(ang) * rad))
+        for s in range(steps):
+            t = s / steps
+            w = max(2, int(round(13 * math.sin(t * math.pi) ** 0.7)))
+            fill = int(245 * (0.55 + 0.45 * math.sin(t * math.pi)))
+            draw.line([pts[s], pts[s + 1]], fill=fill, width=w)
+
+    glow = img.filter(ImageFilter.GaussianBlur(radius=8))
+    crisp = np.asarray(img, dtype=np.float32) / 255.0
+    halo = np.asarray(glow, dtype=np.float32) / 255.0
+
+    edge_guard = np.clip((0.96 - r) / 0.08, 0.0, 1.0)
+    alpha = np.clip((blade_band * radial_profile * 0.82 + crisp * 0.92 + halo * 0.48), 0.0, 1.0) * edge_guard
+    save_white_alpha(OUT_DIR / "vfx-shadow-vortex.png", alpha)
+
+
+def make_necro_sigil(size: int = 1024) -> None:
+    """Fractured angular necromantic summoning hexagram with bone-thorn spikes (Nigromante)."""
+    img = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(img)
+    cx = cy = size * 0.5
+    R = size * 0.45
+
+    # Broken angular outer hex-frame (12-gon with weathered gaps instead of a smooth circle)
+    for i in range(6):
+        a0 = i * (math.pi / 3) + 0.06
+        a1 = (i + 1) * (math.pi / 3) - 0.06
+        am = (a0 + a1) * 0.5
+        p0 = (cx + math.cos(a0) * R * 0.91, cy + math.sin(a0) * R * 0.91)
+        pm = (cx + math.cos(am) * R * 0.96, cy + math.sin(am) * R * 0.96)
+        p1 = (cx + math.cos(a1) * R * 0.91, cy + math.sin(a1) * R * 0.91)
+        draw.line([p0, pm, p1], fill=230, width=7)
+
+    # Interlocking sharp hexagram (two counter-pointed triangles, double-lined)
+    for rot_offset, rad_scale, width, fill in [
+        (0.0, 0.88, 8, 250),
+        (math.pi / 3, 0.88, 8, 240),
+        (0.0, 0.78, 3, 175),
+        (math.pi / 3, 0.78, 3, 175),
+    ]:
+        tri = []
+        for k in range(3):
+            ang = rot_offset + k * (2 * math.pi / 3) - math.pi / 2
+            tri.append((cx + math.cos(ang) * R * rad_scale, cy + math.sin(ang) * R * rad_scale))
+        draw.polygon(tri, outline=fill, width=width)
+
+    # 6 outward jagged bone-thorn spikes at the hexagram vertices
+    for k in range(6):
+        ang = k * (math.pi / 3) - math.pi / 2
+        ca, sa = math.cos(ang), math.sin(ang)
+        tx, ty = -sa, ca
+        thorn = [
+            (cx + ca * R * 0.99, cy + sa * R * 0.99),
+            (cx + ca * R * 0.84 + tx * R * 0.042, cy + sa * R * 0.84 + ty * R * 0.042),
+            (cx + ca * R * 0.74, cy + sa * R * 0.74),
+            (cx + ca * R * 0.84 - tx * R * 0.042, cy + sa * R * 0.84 - ty * R * 0.042),
+        ]
+        draw.polygon(thorn, fill=248)
+
+    # Inner cursed eye / vertical bone-rift diamond inside the hexagram core
+    draw.polygon(
+        [
+            (cx, cy - R * 0.34),
+            (cx + R * 0.16, cy),
+            (cx, cy + R * 0.34),
+            (cx - R * 0.16, cy),
+        ],
+        outline=235,
+        width=6,
+    )
+    draw.polygon(
+        [
+            (cx, cy - R * 0.21),
+            (cx + R * 0.06, cy),
+            (cx, cy + R * 0.21),
+            (cx - R * 0.06, cy),
+        ],
+        fill=245,
+    )
+
+    glow = img.filter(ImageFilter.GaussianBlur(radius=9))
+    crisp = np.asarray(img, dtype=np.float32) / 255.0
+    halo = np.asarray(glow, dtype=np.float32) / 255.0
+    # Heavy ancient decay erosion so lines feel cracked and cursed
+    decay = periodic_fbm(size, [(6, 0.45), (14, 0.35), (28, 0.20)], seed=666)
+    decay_mod = np.clip(0.55 + 0.65 * decay, 0.25, 1.0)
+
+    coords = np.linspace(-1.0, 1.0, size, dtype=np.float32)
+    xx, yy = np.meshgrid(coords, coords)
+    r = np.sqrt(xx * xx + yy * yy)
+    radial_fade = np.clip((0.975 - r) / 0.06, 0.0, 1.0)
+
+    alpha = np.clip((crisp * 0.96 + halo * 0.60) * decay_mod, 0.0, 1.0) * radial_fade
+    save_white_alpha(OUT_DIR / "vfx-necro-sigil.png", alpha)
+
+
+def make_scorch_crater(size: int = 1024) -> None:
+    """Charred gunpowder blast starburst & radial soot streaks (Portador de Polvora)."""
+    coords = np.linspace(-1.0, 1.0, size, dtype=np.float32)
+    xx, yy = np.meshgrid(coords, coords)
+    r = np.sqrt(xx * xx + yy * yy)
+    theta = np.arctan2(yy, xx)
+
+    turb = periodic_fbm(size, [(6, 0.45), (12, 0.35), (24, 0.20)], seed=808)
+    fine = periodic_fbm(size, [(16, 0.55), (32, 0.45)], seed=809)
+
+    # Jagged radial gunpowder blast rays spraying out from detonation core
+    ray_wave = (
+        0.48
+        + 0.24 * np.sin(theta * 11.0 + 0.4)
+        + 0.18 * np.cos(theta * 19.0 - 1.1)
+        + 0.14 * np.sin(theta * 31.0 + 2.3)
+        + 0.10 * np.cos(theta * 47.0 - 0.7)
+    )
+    ray_reach = 0.52 + 0.38 * np.clip(ray_wave, 0.0, 1.0) * (0.65 + 0.55 * turb)
+    rays = np.clip(1.0 - r / np.maximum(ray_reach, 0.12), 0.0, 1.0) ** 1.35
+
+    # Hot dense blasted crater pit + ragged outer shock-scorch rim
+    core_pit = np.exp(-((r / (0.28 + 0.07 * turb)) ** 2.6)) * 0.95
+    outer_rim = np.exp(-((r - (0.68 + 0.10 * turb)) / 0.09) ** 2) * (0.35 + 0.65 * ray_wave) * 0.58
+
+    # Scattered ember/soot blast flecks via PIL
+    img = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(img)
+    cx = cy = size * 0.5
+    R = size * 0.46
+    rng = np.random.default_rng(810)
+    for _ in range(42):
+        ang = float(rng.uniform(0, 2 * math.pi))
+        rad = R * float(rng.uniform(0.32, 0.90))
+        length = R * float(rng.uniform(0.05, 0.16))
+        x0 = cx + math.cos(ang) * rad
+        y0 = cy + math.sin(ang) * rad
+        x1 = cx + math.cos(ang) * (rad + length)
+        y1 = cy + math.sin(ang) * (rad + length)
+        draw.line([(x0, y0), (x1, y1)], fill=int(rng.integers(150, 245)), width=int(rng.integers(3, 8)))
+
+    streaks = np.asarray(img.filter(ImageFilter.GaussianBlur(radius=3)), dtype=np.float32) / 255.0
+    edge_guard = np.clip((0.96 - r) / 0.09, 0.0, 1.0)
+
+    alpha = np.clip(core_pit + rays * (0.62 + 0.45 * fine) + outer_rim + streaks * 0.68, 0.0, 1.0) * edge_guard
+    save_white_alpha(OUT_DIR / "vfx-scorch-crater.png", alpha)
+
+
 def make_smoke_flipbook(atlas_size: int = 1024, grid_n: int = 4) -> None:
     """4x4 painterly stylized puff/vapor flipbook (16 frames, 256x256 each)."""
     cell = atlas_size // grid_n
@@ -643,6 +1011,11 @@ def main() -> None:
     make_caustic_noise()
     make_splat_mask()
     make_rune_circle()
+    make_sanctuary_rose()
+    make_electric_ring()
+    make_shadow_vortex()
+    make_necro_sigil()
+    make_scorch_crater()
     make_smoke_flipbook()
     make_ground_cracks()
     make_slash_textures()

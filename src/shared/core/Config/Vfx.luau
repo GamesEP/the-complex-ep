@@ -20,6 +20,22 @@ Config.VFX_TEXTURES = {
 		file = "vfx-rune-circle.png",
 		fallback = "",
 	},
+	sanctuaryRose = {
+		file = "vfx-sanctuary-rose.png",
+		fallback = "",
+	},
+	electricRing = {
+		file = "vfx-electric-ring.png",
+		fallback = "",
+	},
+	shadowVortex = {
+		file = "vfx-shadow-vortex.png",
+		fallback = "",
+	},
+	necroSigil = {
+		file = "vfx-necro-sigil.png",
+		fallback = "",
+	},
 	causticNoise = {
 		file = "vfx-caustic-noise.png",
 		fallback = "rbxasset://textures/particles/smoke_main.dds",
@@ -30,6 +46,10 @@ Config.VFX_TEXTURES = {
 	},
 	groundCracks = {
 		file = "vfx-ground-cracks.png",
+		fallback = "",
+	},
+	scorchCrater = {
+		file = "vfx-scorch-crater.png",
 		fallback = "",
 	},
 	slashArc = {
@@ -67,13 +87,14 @@ Config.VFX_TEXTURES = {
 Config.VFX_GROUND_AOE_POOL_SIZE = 16
 
 Config.VFX_GROUND_AOE = {
-	-- Artillero (Médico de la Peste) mortar telegraph -> detonation -> boiling acid pool.
+	-- Artillero (Médico de la Peste) mortar telegraph -> detonation -> organic boiling acid pool (no runes).
 	artilleroAcid = {
 		poolTextureKey = "splatMask",
 		useCaustics = true,
 		useAmbientVapor = true,
 		useAmbientSparks = true,
-		useActiveRune = true,
+		useTelegraphRune = false,
+		useActiveRune = false,
 
 		-- Beat 1: Anticipation (telegraph)
 		telegraphRimColor = Color3.fromRGB(255, 196, 68),
@@ -114,12 +135,13 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.2,
 	},
 
-	-- Centinela de Mazo (`EnemyMeleeMace`) seismic slam telegraph -> ember-cracked crater shockwave.
+	-- Centinela de Mazo (`EnemyMeleeMace`) seismic slam telegraph -> ember-cracked crater shockwave (no runes).
 	maceSeismic = {
 		poolTextureKey = "groundCracks",
 		useCaustics = false,
 		useAmbientVapor = false,
 		useAmbientSparks = true,
+		useTelegraphRune = false,
 		useActiveRune = false,
 
 		telegraphRimColor = Color3.fromRGB(255, 118, 42),
@@ -158,12 +180,13 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.6,
 	},
 
-	-- Centinela Gárgola (`gargoyleDive`) obsidian crash -> crimson stone fracture shockwave.
+	-- Centinela Gárgola (`gargoyleDive`) obsidian crash -> crimson stone fracture shockwave (no runes).
 	gargoyleDive = {
 		poolTextureKey = "groundCracks",
 		useCaustics = false,
 		useAmbientVapor = false,
 		useAmbientSparks = true,
+		useTelegraphRune = false,
 		useActiveRune = false,
 
 		telegraphRimColor = Color3.fromRGB(245, 58, 64),
@@ -202,12 +225,14 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.4,
 	},
 
-	-- Predicador de Reliquias (`preacherBuff`) sacred cathedral gold blessing seal.
+	-- Predicador de Reliquias (`preacherBuff`) sacred cathedral gold blessing seal (`vfx-rune-circle.png`).
 	preacherSanctum = {
 		poolTextureKey = "softGlow",
+		runeTextureKey = "runeCircle",
 		useCaustics = true,
 		useAmbientVapor = false,
 		useAmbientSparks = true,
+		useTelegraphRune = true,
 		useActiveRune = true,
 
 		telegraphRimColor = Color3.fromRGB(255, 224, 118),
@@ -246,12 +271,14 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.8,
 	},
 
-	-- Santuario (`healPulse`) blessed emerald cathedral healing circle.
+	-- Santuario (`healPulse`) blessed emerald cathedral rose-window healing circle (`vfx-sanctuary-rose.png`).
 	sanctuary = {
 		poolTextureKey = "softGlow",
+		runeTextureKey = "sanctuaryRose",
 		useCaustics = true,
 		useAmbientVapor = true,
 		useAmbientSparks = true,
+		useTelegraphRune = true,
 		useActiveRune = true,
 
 		telegraphRimColor = Color3.fromRGB(96, 248, 156),
@@ -290,12 +317,13 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.4,
 	},
 
-	-- Portador de Pólvora (`exploder`) detonation crater cracks + fire/smoke blast + embers.
+	-- Portador de Pólvora (`exploder`) gunpowder blast starburst scorch crater + fire/smoke blast + embers.
 	exploderBlast = {
-		poolTextureKey = "groundCracks",
+		poolTextureKey = "scorchCrater",
 		useCaustics = false,
 		useAmbientVapor = false,
 		useAmbientSparks = true,
+		useTelegraphRune = false,
 		useActiveRune = false,
 
 		telegraphRimColor = Color3.fromRGB(255, 118, 36),
@@ -334,12 +362,14 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.8,
 	},
 
-	-- Inquisidor Sombrío (`shadowVanish`) obsidian-violet Gothic rune vanish puff.
+	-- Inquisidor Sombrío (`shadowVanish`) obsidian-violet spiraling shadow-blade vortex (`vfx-shadow-vortex.png`).
 	inquisitorShadow = {
 		poolTextureKey = "softGlow",
+		runeTextureKey = "shadowVortex",
 		useCaustics = false,
 		useAmbientVapor = false,
 		useAmbientSparks = true,
+		useTelegraphRune = true,
 		useActiveRune = true,
 
 		telegraphRimColor = Color3.fromRGB(185, 58, 255),
@@ -378,12 +408,14 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.4,
 	},
 
-	-- Flagelante de Tormenta (`contact`) high-voltage electric rune cage & storm floor aura.
+	-- Flagelante de Tormenta (`contact`) high-voltage electric arc crown & storm floor aura (`vfx-electric-ring.png`).
 	voltaicStorm = {
 		poolTextureKey = "softGlow",
+		runeTextureKey = "electricRing",
 		useCaustics = true,
 		useAmbientVapor = false,
 		useAmbientSparks = true,
+		useTelegraphRune = true,
 		useActiveRune = true,
 
 		telegraphRimColor = Color3.fromRGB(96, 238, 255),
@@ -420,6 +452,52 @@ Config.VFX_GROUND_AOE = {
 		causticTileRatioB = 1.15,
 		activeRuneSpinDeg = -72,
 		activeBrightness = 2.6,
+	},
+
+	-- Nigromante (`necroSummon`) fractured angular bone-hexagram summoning ritual (`vfx-necro-sigil.png`).
+	necroRitual = {
+		poolTextureKey = "softGlow",
+		runeTextureKey = "necroSigil",
+		useCaustics = false,
+		useAmbientVapor = true,
+		useAmbientSparks = true,
+		useTelegraphRune = true,
+		useActiveRune = true,
+
+		telegraphRimColor = Color3.fromRGB(112, 238, 138),
+		telegraphFillColor = Color3.fromRGB(142, 72, 212),
+		telegraphRuneColor = Color3.fromRGB(132, 245, 152),
+		telegraphGlowColor = Color3.fromRGB(88, 36, 148),
+		telegraphRuneSpinDeg = -32,
+		telegraphBaseBrightness = 2.4,
+		telegraphUrgentBrightness = 3.6,
+
+		impactShockColor = Color3.fromRGB(138, 250, 158),
+		impactBurstColorStart = Color3.fromRGB(128, 242, 146),
+		impactBurstColorEnd = Color3.fromRGB(48, 22, 86),
+		impactShockDuration = 0.42,
+		impactShockEndScale = 1.24,
+		impactShockBrightness = 4.0,
+		impactBurstCount = 16,
+		impactGroundRingCount = 2,
+		impactLightPeak = 3.8,
+		impactLightSettle = 1.2,
+
+		poolBaseColor = Color3.fromRGB(58, 28, 104),
+		poolCausticAColor = Color3.fromRGB(110, 235, 130),
+		poolCausticBColor = Color3.fromRGB(178, 118, 245),
+		poolRuneColor = Color3.fromRGB(122, 244, 144),
+		poolGlowColor = Color3.fromRGB(118, 56, 198),
+		poolVaporColorStart = Color3.fromRGB(110, 235, 130),
+		poolVaporColorEnd = Color3.fromRGB(28, 14, 48),
+		poolSparkColorStart = Color3.fromRGB(186, 255, 198),
+		poolSparkColorEnd = Color3.fromRGB(136, 68, 212),
+		scrollSpeedA = Vector2.new(0, 0),
+		scrollSpeedB = Vector2.new(0, 0),
+		causticTileRatioA = 1.0,
+		causticTileRatioB = 1.0,
+		activeRuneSpinDeg = -24,
+		activeBrightness = 2.5,
 	},
 }
 

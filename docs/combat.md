@@ -696,10 +696,12 @@ client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and 
   `rbxassetid://` URIs stamped onto `ReplicatedStorage` via `Attr.vfxImage(key)`, and tinted /
   timed strictly from presets in `Config/Vfx.luau`.
 - **`client/core/GroundAoE`** (`VfxGroundAoE.rbxmx`): 5-layer pooled ground AoE (soft under-glow,
-  scrolling `Texture` fill clipped by circular mask, rotating rune ring, radial-fill telegraph,
-  shockwave + 4×4 smoke/dust flipbook + flat `VelocityPerpendicular` splatter) driving Artillero
-  acid pools, Mace seismic slams, Voltaico's storm floor, Exploder craters, Preacher sanctums,
-  Gargoyle dives, Inquisitor shadow seals, and Santuario heal zones.
+  scrolling `Texture` fill clipped by circular mask, optional per-preset rotating seal via
+  `runeTextureKey` / `useTelegraphRune` / `useActiveRune`, radial-fill telegraph, shockwave + 4×4
+  smoke/dust flipbook + flat `VelocityPerpendicular` splatter) driving Artillero organic acid pools,
+  Mace seismic slams, Voltaico's electric arc crown, Exploder scorch craters, Preacher relic seals,
+  Gargoyle dives, Inquisitor shadow vortices, Necromancer summoning rituals, and Santuario rose-window
+  heal zones.
 - **`client/core/SlashVfx`** (`VfxSlashArc.rbxmx`): 3-layer pooled crescent / spiral cyclone arcs
   driving light combos (`light1`/`light2`/`finisher`), heavy cleaves (`defaultHeavy`), and
   `Torbellino` (`playFollow` with `spinWhirlwind`).

@@ -194,7 +194,7 @@ local function onNecroSummon(arg1: any, arg2: any)
 	end
 	local rad = if type(arg2) == "number" then arg2 else 9
 	GroundAoE.playOneShot({
-		preset = "inquisitorShadow",
+		preset = "necroRitual",
 		center = Vector3.new(arg1.X, 0, arg1.Z),
 		radius = rad,
 		activeSeconds = 0.55,

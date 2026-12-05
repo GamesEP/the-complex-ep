@@ -6,7 +6,7 @@
 	  1. `GlowDisc`       — soft radial under-glow (`vfx-soft-glow.png`)
 	  2. `SplatPool`      — organic painted puddle silhouette (`vfx-splat-mask.png`)
 	  3. `ScrollCaustics` — twin counter-scrolling `Texture` layers clipped to a flat cylinder cap
-	  4. `RuneRing`       — slowly rotating Gothic alchemy seal (`vfx-rune-circle.png`)
+	  4. `RuneRing`       — optional per-preset rotating seal (`preset.runeTextureKey`, e.g. `runeCircle`, `sanctuaryRose`, `electricRing`, `shadowVortex`, `necroSigil`)
 	  5. `TelegraphFill`  — crisp outer rim + eased expanding fill disc (`vfx-shock-ring.png`)
 	  6. `EdgeShock`      — high-bloom impact shockwave ring + pooled `:Emit(n)` bursts
 
@@ -48,9 +48,11 @@ local quintOut = Vfx.ease.quintOut
 
 export type Preset = {
 	poolTextureKey: string?,
+	runeTextureKey: string?,
 	useCaustics: boolean?,
 	useAmbientVapor: boolean?,
 	useAmbientSparks: boolean?,
+	useTelegraphRune: boolean?,
 	useActiveRune: boolean?,
 
 	telegraphRimColor: Color3,
@@ -123,6 +125,7 @@ type RigTextures = {
 	useCaustics: boolean,
 	useVapor: boolean,
 	useSparks: boolean,
+	useTelegraphRune: boolean,
 	useActiveRune: boolean,
 }
 
@@ -248,13 +251,14 @@ local function resolveRigTextures(preset: Preset): RigTextures
 	return {
 		softGlow = Vfx.resolveTexture("softGlow"),
 		shockRing = Vfx.resolveTexture("shockRing"),
-		runeCircle = Vfx.resolveTexture("runeCircle"),
+		runeCircle = Vfx.resolveTexture(preset.runeTextureKey or "runeCircle"),
 		poolTex = Vfx.resolveTexture(preset.poolTextureKey or "splatMask"),
 		causticTex = Vfx.resolveTexture("causticNoise"),
-		isCracks = preset.poolTextureKey == "groundCracks",
+		isCracks = preset.poolTextureKey == "groundCracks" or preset.poolTextureKey == "scorchCrater",
 		useCaustics = preset.useCaustics ~= false,
 		useVapor = preset.useAmbientVapor ~= false,
 		useSparks = preset.useAmbientSparks ~= false,
+		useTelegraphRune = preset.useTelegraphRune ~= false,
 		useActiveRune = preset.useActiveRune ~= false,
 	}
 end
@@ -543,16 +547,23 @@ local function stepTelegraph(rig: RigInternal, dt: number, clock: number, telegr
 		true
 	)
 
-	local runeColor = p.telegraphRuneColor:Lerp(p.impactShockColor, urgency * 0.6)
-	applyLayerVisual(
-		rig.rune,
-		t.runeCircle,
-		runeColor,
-		1 - (0.62 + 0.34 * u) * easedIn,
-		brightness,
-		rig.runeAngle,
-		false
-	)
+	if t.useTelegraphRune then
+		local runeColor = p.telegraphRuneColor:Lerp(p.impactShockColor, urgency * 0.6)
+		applyLayerVisual(
+			rig.rune,
+			t.runeCircle,
+			runeColor,
+			1 - (0.62 + 0.34 * u) * easedIn,
+			brightness,
+			rig.runeAngle,
+			false
+		)
+	else
+		rig.rune.image.ImageTransparency = 1
+		if rig.rune.fallback then
+			rig.rune.fallback.Visible = false
+		end
+	end
 
 	rig.teleGui.Brightness = brightness
 	local rimColor = p.telegraphRimColor:Lerp(p.impactShockColor, urgency * 0.55)

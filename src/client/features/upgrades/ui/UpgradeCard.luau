@@ -15,6 +15,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 local Client = script:FindFirstAncestor("Client")
 local ui = require(Client.ui.theme.Widgets)
 local Gothic = require(Client.ui.theme.GothicOrnaments)
+local CardEmblems = require(Client.ui.theme.CardEmblems)
 
 type CardVisualStyle = {
 	auraColor: Color3,
@@ -24,27 +25,8 @@ type CardVisualStyle = {
 	sealStyle: Gothic.KeycapSealStyle,
 	spiky: boolean,
 	hasSkullCrest: boolean,
-	emblemKind: Gothic.EmblemKind,
+	emblemKind: CardEmblems.EmblemKind,
 }
-
-local function pickEmblemKind(kind: string?, abilityId: string?, cardId: string?): Gothic.EmblemKind
-	if kind == "passive" then
-		return "wingsWind"
-	end
-	if abilityId == "bulwark" or abilityId == "protectField" then
-		return "armor"
-	end
-	if abilityId == "healPulse" or abilityId == "taunt" or kind == "infusion" or kind == "duo" then
-		return "sigil"
-	end
-	if kind == "newAbility" or kind == "upgradeAbility" or kind == "replaceAbility" then
-		return "blades"
-	end
-	if type(cardId) == "string" and (string.find(cardId, "hp") or string.find(cardId, "armor")) then
-		return "armor"
-	end
-	return "swordShield"
-end
 
 local function resolveCardStyle(props: {
 	rarity: string?,
@@ -54,7 +36,7 @@ local function resolveCardStyle(props: {
 	accent: Color3,
 	frame: Color3?,
 }): CardVisualStyle
-	local emblem: Gothic.EmblemKind = pickEmblemKind(props.kind, props.abilityId, props.cardId)
+	local emblem: CardEmblems.EmblemKind = CardEmblems.resolveKind(props.kind, props.abilityId, props.cardId)
 	local rarity = props.rarity
 
 	if rarity == "epic" or rarity == "legendary" then
@@ -155,10 +137,10 @@ local function CardBodyText(props: {
 		}),
 		Title = React.createElement("TextLabel", {
 			Position = UDim2.fromOffset(0, if compact then 15 else 17),
-			Size = UDim2.new(1, -20, 0, if compact then 20 else 24),
+			Size = UDim2.new(1, if compact then -54 else -64, 0, if compact then 20 else 24),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
-			TextSize = if compact then 15 else 19,
+			TextSize = if compact then 15 else 18,
 			TextColor3 = ui.TEXT,
 			TextStrokeColor3 = ui.INK,
 			TextStrokeTransparency = 0.25,
@@ -169,7 +151,7 @@ local function CardBodyText(props: {
 		}),
 		Effect = React.createElement("TextLabel", {
 			Position = UDim2.fromOffset(0, if compact then 37 else 43),
-			Size = UDim2.new(1, -14, 0, if compact then 26 else 30),
+			Size = UDim2.new(1, if compact then -54 else -64, 0, if compact then 28 else 34),
 			BackgroundTransparency = 1,
 			Font = ui.BODY_FONT,
 			TextSize = if compact then 10 else 11,
@@ -248,9 +230,10 @@ local function UpgradeCard(props: UpgradeCardProps)
 					zIndex = 8,
 				})
 				else nil,
-			Emblem = React.createElement(Gothic.CardEmblem, {
+			Emblem = React.createElement(CardEmblems.Emblem, {
 				kind = style.emblemKind,
 				color = style.auraColor,
+				compact = compact,
 				zIndex = 4,
 			}),
 			Keycap = if not props.touch

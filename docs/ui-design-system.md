@@ -93,8 +93,14 @@ The values live in `src/client/ui/theme/Palette.luau`, shared primitives live in
 - `HeraldicWatermark`: faint centered shield & rune watermark behind `AGENTES EN EL HUB`.
 - `KeycapSeal`: circular crimson wax seal (`Q` / Epic), carved runic stone seal (`E` / Passive), or
   forged-iron seal (`F` / Rare & Ability).
-- `CardEmblem`: procedural medieval icons (`swordShield`, `wingsWind`, `armor`, `blades`, `sigil`)
-  composited on the right side of each `UpgradeCard`.
+- `CardEmblems` (`src/client/ui/theme/CardEmblems/`): 25 sculpted dark-fantasy reliquary emblems
+  inside a recessed dark-obsidian medallion (`56×56`, cast drop-shadow relief + forged highlight
+  edges) covering all 40 upgrade cards — bespoke icons for all 9 active abilities (`whirlwind`,
+  `roar`, `cuirass`, `lance`, `twinDaggers`, `tripleSlash`, `sanctuary`, `stainedDome`,
+  `stormNova`), 8 stats (`runicBlade`, `parryCrest`, `wingedBoot`, `hourglass`, `critCrosshair`,
+  `bloodChalice`, `warhammer`, `cuirass`), 5 passives (`doubleWings`, `twinChevrons`,
+  `shadowStride`, `swiftFlux`, `overchargeBolt`), 12 infusions (`frostCrystal`, `plagueFlask`,
+  `overchargeBolt`, `relicSun`), and 6 Dúos (`duoConvergence`).
 - `GothicCursor`: plain `RenderStepped` forged-steel medieval dagger pointer (`DisplayOrder = 250`)
   replacing the system mouse cursor on desktop (automatically hides/restores on touch/gamepad) with
   an ember flash on click.

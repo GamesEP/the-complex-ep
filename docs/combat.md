@@ -701,7 +701,10 @@ client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and 
   smoke/dust flipbook + flat `VelocityPerpendicular` splatter) driving Artillero organic acid pools,
   Mace seismic slams, Voltaico's electric arc crown, Exploder scorch craters, Preacher relic seals,
   Gargoyle dives, Inquisitor shadow vortices, Necromancer summoning rituals, and Santuario rose-window
-  heal zones.
+  heal zones. When a custom seal PNG has not been uploaded to `AssetIds.json` yet (local Studio runs
+  before `staging` runs `make sync-assets`), `client/core/GroundSigilFallback` draws a matching
+  rotating procedural vector seal inside the pooled `SurfaceGui` and steps aside automatically once
+  the uploaded texture resolves.
 - **`client/core/SlashVfx`** (`VfxSlashArc.rbxmx`): 3-layer pooled crescent / spiral cyclone arcs
   driving light combos (`light1`/`light2`/`finisher`), heavy cleaves (`defaultHeavy`), and
   `Torbellino` (`playFollow` with `spinWhirlwind`).

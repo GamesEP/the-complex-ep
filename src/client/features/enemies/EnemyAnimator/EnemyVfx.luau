@@ -323,8 +323,8 @@ function EnemyVfx.spawnExplosion(origin: Vector3, blastRadius: number, accentCol
 		preset = "exploderBlast",
 		center = Vector3.new(origin.X, 0, origin.Z),
 		radius = blastRadius,
-		activeSeconds = 0.72,
-		fadeSeconds = 0.65,
+		activeSeconds = 1.35,
+		fadeSeconds = 0.85,
 	})
 	ImpactVfx.play("exploderCore", center)
 
@@ -677,8 +677,8 @@ function EnemyVfx.spawnPreacherBuff(originPos: Vector3, allyPositions: { any })
 		preset = "preacherSanctum",
 		center = Vector3.new(originPos.X, 0, originPos.Z),
 		radius = 11.5,
-		activeSeconds = 0.65,
-		fadeSeconds = 0.55,
+		activeSeconds = 1.1,
+		fadeSeconds = 0.75,
 	})
 	for _, allyPos in ipairs(allyPositions) do
 		if typeof(allyPos) == "Vector3" then
@@ -761,8 +761,8 @@ function EnemyVfx.spawnShadowVanish(origin: Vector3)
 		preset = "inquisitorShadow",
 		center = Vector3.new(origin.X, 0, origin.Z),
 		radius = 5.8,
-		activeSeconds = 0.35,
-		fadeSeconds = 0.45,
+		activeSeconds = 0.85,
+		fadeSeconds = 0.65,
 	})
 	ImpactVfx.play("shadowPoof", origin + Vector3.new(0, 1.2, 0))
 end

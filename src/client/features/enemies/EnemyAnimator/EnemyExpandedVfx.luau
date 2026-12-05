@@ -197,8 +197,8 @@ local function onNecroSummon(arg1: any, arg2: any)
 		preset = "necroRitual",
 		center = Vector3.new(arg1.X, 0, arg1.Z),
 		radius = rad,
-		activeSeconds = 0.55,
-		fadeSeconds = 0.6,
+		activeSeconds = 1.15,
+		fadeSeconds = 0.75,
 	})
 	Vfx.ring({
 		position = Vector3.new(arg1.X, 0.25, arg1.Z),

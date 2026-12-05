@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local VfxTextures = require(Shared.core.VfxTextures)
 
+local GroundSigilFallback = require(script.Parent.GroundSigilFallback)
 local Vfx = require(script.Parent.Vfx)
 
 local GroundAoE = {}
@@ -113,6 +114,7 @@ type SurfaceLayer = {
 	image: ImageLabel,
 	fallback: Frame?,
 	fallbackStroke: UIStroke?,
+	sigilCache: GroundSigilFallback.SigilCache?,
 }
 
 type RigTextures = {
@@ -121,7 +123,10 @@ type RigTextures = {
 	runeCircle: VfxTextures.ResolvedTexture,
 	poolTex: VfxTextures.ResolvedTexture,
 	causticTex: VfxTextures.ResolvedTexture,
+	runeKey: string,
+	poolKey: string,
 	isCracks: boolean,
+	isSoftGlowPool: boolean,
 	useCaustics: boolean,
 	useVapor: boolean,
 	useSparks: boolean,
@@ -209,6 +214,7 @@ local function bindSurfaceLayer(model: Model, partName: string): SurfaceLayer
 		image = img,
 		fallback = fbFrame,
 		fallbackStroke = fbStroke,
+		sigilCache = nil,
 	}
 end
 
@@ -219,7 +225,8 @@ local function applyLayerVisual(
 	transparency: number,
 	brightness: number,
 	rotation: number?,
-	fillFallback: boolean?
+	fillFallback: boolean?,
+	sigilKey: string?
 )
 	local clamped = math.clamp(transparency, 0, 1)
 	layer.gui.Brightness = brightness
@@ -233,8 +240,21 @@ local function applyLayerVisual(
 		if layer.fallback then
 			layer.fallback.Visible = false
 		end
+		GroundSigilFallback.hide(layer.sigilCache)
+	elseif sigilKey and GroundSigilFallback.hasKey(sigilKey) then
+		layer.image.ImageTransparency = 1
+		if layer.fallback then
+			layer.fallback.Visible = false
+		end
+		if not layer.sigilCache or layer.sigilCache.currentKey ~= sigilKey then
+			layer.sigilCache = GroundSigilFallback.ensure(layer.gui, sigilKey)
+		end
+		if layer.sigilCache then
+			GroundSigilFallback.apply(layer.sigilCache, color, clamped, rotation)
+		end
 	else
 		layer.image.ImageTransparency = 1
+		GroundSigilFallback.hide(layer.sigilCache)
 		if layer.fallback then
 			layer.fallback.Visible = clamped < 0.99
 			layer.fallback.BackgroundColor3 = color
@@ -248,13 +268,18 @@ local function applyLayerVisual(
 end
 
 local function resolveRigTextures(preset: Preset): RigTextures
+	local runeKey = preset.runeTextureKey or "runeCircle"
+	local poolKey = preset.poolTextureKey or "splatMask"
 	return {
 		softGlow = Vfx.resolveTexture("softGlow"),
 		shockRing = Vfx.resolveTexture("shockRing"),
-		runeCircle = Vfx.resolveTexture(preset.runeTextureKey or "runeCircle"),
-		poolTex = Vfx.resolveTexture(preset.poolTextureKey or "splatMask"),
+		runeCircle = Vfx.resolveTexture(runeKey),
+		poolTex = Vfx.resolveTexture(poolKey),
 		causticTex = Vfx.resolveTexture("causticNoise"),
-		isCracks = preset.poolTextureKey == "groundCracks" or preset.poolTextureKey == "scorchCrater",
+		runeKey = runeKey,
+		poolKey = poolKey,
+		isCracks = poolKey == "groundCracks" or poolKey == "scorchCrater",
+		isSoftGlowPool = poolKey == "softGlow",
 		useCaustics = preset.useCaustics ~= false,
 		useVapor = preset.useAmbientVapor ~= false,
 		useSparks = preset.useAmbientSparks ~= false,
@@ -313,6 +338,7 @@ local function hideRigVisuals(rig: RigInternal)
 		if layer.fallback then
 			layer.fallback.Visible = false
 		end
+		GroundSigilFallback.hide(layer.sigilCache)
 	end
 	if rig.teleFallbackOuter then
 		rig.teleFallbackOuter.Visible = false
@@ -411,25 +437,25 @@ local function layoutRigGeometry(rig: RigInternal, center: Vector3, radius: numb
 	rig.root.Size = Vector3.new(diam * 0.72, ROOT_HEIGHT, diam * 0.72)
 	rig.root.CFrame = CFrame.new(center.X, floorY + ROOT_HEIGHT, center.Z)
 
-	-- Stack thin ground layers cleanly without z-fighting from the isometric camera.
+	-- Stack thin ground layers cleanly above floor rugs/slabs (`Y <= 0.08`) without z-fighting.
 	rig.glow.part.Size = Vector3.new(diam * 1.18, LAYER_THICKNESS, diam * 1.18)
-	rig.glow.part.CFrame = CFrame.new(center.X, floorY + 0.04, center.Z)
+	rig.glow.part.CFrame = CFrame.new(center.X, floorY + 0.09, center.Z)
 
 	rig.splat.part.Size = Vector3.new(diam * 1.06, LAYER_THICKNESS, diam * 1.06)
-	rig.splat.part.CFrame = CFrame.new(center.X, floorY + 0.08, center.Z)
+	rig.splat.part.CFrame = CFrame.new(center.X, floorY + 0.135, center.Z)
 
 	-- Cylinder flat on Y (`Size.X` = thickness, `Size.Y/Z` = diameter) clips `Texture` to a circle.
 	rig.scrollPart.Size = Vector3.new(SCROLL_THICKNESS, diam * 0.88, diam * 0.88)
-	rig.scrollPart.CFrame = CFrame.new(center.X, floorY + 0.11, center.Z) * CYL_FLAT_ROT
+	rig.scrollPart.CFrame = CFrame.new(center.X, floorY + 0.17, center.Z) * CYL_FLAT_ROT
 
-	rig.rune.part.Size = Vector3.new(diam * 1.02, LAYER_THICKNESS, diam * 1.02)
-	rig.rune.part.CFrame = CFrame.new(center.X, floorY + 0.145, center.Z)
+	rig.rune.part.Size = Vector3.new(diam * 1.04, LAYER_THICKNESS, diam * 1.04)
+	rig.rune.part.CFrame = CFrame.new(center.X, floorY + 0.215, center.Z)
 
 	rig.telePart.Size = Vector3.new(diam, LAYER_THICKNESS, diam)
-	rig.telePart.CFrame = CFrame.new(center.X, floorY + 0.18, center.Z)
+	rig.telePart.CFrame = CFrame.new(center.X, floorY + 0.255, center.Z)
 
 	rig.shock.part.Size = Vector3.new(diam, LAYER_THICKNESS, diam)
-	rig.shock.part.CFrame = CFrame.new(center.X, floorY + 0.22, center.Z)
+	rig.shock.part.CFrame = CFrame.new(center.X, floorY + 0.295, center.Z)
 end
 
 local function configureRig(rig: RigInternal, preset: Preset, center: Vector3, radius: number)
@@ -553,16 +579,18 @@ local function stepTelegraph(rig: RigInternal, dt: number, clock: number, telegr
 			rig.rune,
 			t.runeCircle,
 			runeColor,
-			1 - (0.62 + 0.34 * u) * easedIn,
-			brightness,
+			1 - (0.76 + 0.22 * u) * easedIn,
+			math.min(brightness, 2.4),
 			rig.runeAngle,
-			false
+			false,
+			t.runeKey
 		)
 	else
 		rig.rune.image.ImageTransparency = 1
 		if rig.rune.fallback then
 			rig.rune.fallback.Visible = false
 		end
+		GroundSigilFallback.hide(rig.rune.sigilCache)
 	end
 
 	rig.teleGui.Brightness = brightness
@@ -653,6 +681,7 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 	stepActiveShock(rig, diam, sinceShock, vis)
 
 	local splashPop = quadOut(math.min(sinceImpact / (if t.isCracks then 0.09 else 0.14), 1))
+	local hasSigilBackdrop = t.useActiveRune and t.isSoftGlowPool
 	if t.isCracks then
 		local crackScale = 0.85 + 0.25 * splashPop
 		rig.splat.part.Size = Vector3.new(diam * crackScale, LAYER_THICKNESS, diam * crackScale)
@@ -660,10 +689,25 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 			rig.splat,
 			t.poolTex,
 			p.poolBaseColor,
-			1 - 0.92 * vis * splashPop,
-			p.activeBrightness * (1.25 - 0.45 * fadeT),
+			1 - 0.95 * vis * splashPop,
+			math.min(p.activeBrightness, 2.2) * (1.15 - 0.35 * fadeT),
 			rig.splatAngle,
-			false
+			false,
+			t.poolKey
+		)
+	elseif hasSigilBackdrop then
+		-- Keep the under-glow restrained behind crisp arcane seals so HDR bloom never washes
+		-- the rotating symbol out into a solid white disc.
+		local splatScale = (0.86 + 0.16 * splashPop) * (1 + 0.02 * math.sin(clock * 4.2))
+		rig.splat.part.Size = Vector3.new(diam * splatScale, LAYER_THICKNESS, diam * splatScale)
+		applyLayerVisual(
+			rig.splat,
+			t.poolTex,
+			p.poolBaseColor,
+			1 - 0.30 * vis * splashPop,
+			1.05,
+			math.sin(clock * 0.7) * 4,
+			true
 		)
 	else
 		local splatScale = (0.72 + 0.34 * splashPop) * (1 + 0.03 * math.sin(clock * 4.8))
@@ -688,7 +732,7 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 		rig.causticA.OffsetStudsV = rig.scrollV_A
 		rig.causticB.OffsetStudsU = rig.scrollU_B
 		rig.causticB.OffsetStudsV = rig.scrollV_B
-		local causticAlpha = if t.causticTex.isUploaded then 0.68 else 0.42
+		local causticAlpha = if hasSigilBackdrop then 0.22 elseif t.causticTex.isUploaded then 0.68 else 0.42
 		rig.causticA.Transparency = 1 - causticAlpha * vis * splashPop
 		rig.causticB.Transparency = 1 - (causticAlpha * 0.65) * vis * splashPop
 	else
@@ -696,15 +740,12 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 		rig.causticB.Transparency = 1
 	end
 
-	applyLayerVisual(
-		rig.glow,
-		t.softGlow,
-		p.poolGlowColor,
-		1 - (0.56 + 0.10 * math.sin(clock * 6.2)) * vis,
-		p.activeBrightness,
-		nil,
-		true
-	)
+	local glowAlpha = if hasSigilBackdrop
+		then (0.24 + 0.06 * math.sin(clock * 5.2)) * vis
+		elseif t.isCracks then (0.34 + 0.06 * math.sin(clock * 5.2)) * vis
+		else (0.56 + 0.10 * math.sin(clock * 6.2)) * vis
+	local glowBright = if hasSigilBackdrop or t.isCracks then 1.25 else p.activeBrightness
+	applyLayerVisual(rig.glow, t.softGlow, p.poolGlowColor, 1 - glowAlpha, glowBright, nil, true)
 
 	if t.useActiveRune then
 		rig.runeAngle = (rig.runeAngle + dt * p.activeRuneSpinDeg) % 360
@@ -712,16 +753,18 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 			rig.rune,
 			t.runeCircle,
 			p.poolRuneColor,
-			1 - 0.68 * vis,
-			p.activeBrightness * 1.15,
+			1 - 0.96 * vis,
+			math.min(p.activeBrightness, 2.3),
 			rig.runeAngle,
-			false
+			false,
+			t.runeKey
 		)
 	else
 		rig.rune.image.ImageTransparency = 1
 		if rig.rune.fallback then
 			rig.rune.fallback.Visible = false
 		end
+		GroundSigilFallback.hide(rig.rune.sigilCache)
 	end
 
 	local peakDecay = quadOut(math.min(sinceImpact / PEAK_DECAY_SECONDS, 1))

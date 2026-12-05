@@ -276,6 +276,7 @@ function Hazards.launchAreaHazard(
 	local baseDir = Common.flatDirTo(enemy.body.Position, targetPos)
 	local right = Vector3.new(-baseDir.Z, 0, baseDir.X)
 
+	local launched = 0
 	for v = 1, vialCount do
 		local offset = Vector3.zero
 		if vialCount > 1 and vialSpread > 0 then
@@ -333,8 +334,13 @@ function Hazards.launchAreaHazard(
 			partShell = shell,
 		})
 		Remotes.EnemyAnim:FireAllClients("areaLaunch", shellOrigin, landPos, radius)
+		launched += 1
 	end
-	Remotes.CombatSfx:FireAllClients("enemyAreaLaunch", enemy.body.Position)
+	if launched > 0 then
+		Remotes.CombatSfx:FireAllClients("enemyAreaLaunch", enemy.body.Position)
+		return true
+	end
+	return false
 end
 
 -- Spawns an immediately active corrosive acid pool (used by Plague Alchemist back-flask chain blast).

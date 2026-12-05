@@ -290,7 +290,11 @@ function CombatHits.applyAreaHit(spec: AreaHitSpec)
 	local anyKilled = false
 	local allArmored = true
 	for _, enemy in ipairs(ctx.enemies.list()) do
-		if Melee.inHitbox(spec.volume, spec.origin, enemy.body.Position, enemy.radius) then
+		if
+			not enemy.dead
+			and enemy.body.Parent
+			and Melee.inHitbox(spec.volume, spec.origin, enemy.body.Position, enemy.radius)
+		then
 			hitAt = hitAt or enemy.body.Position
 			if spec.beforeHit then
 				spec.beforeHit(enemy)

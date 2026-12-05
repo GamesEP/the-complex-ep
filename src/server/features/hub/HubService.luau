@@ -53,10 +53,10 @@ function HubService.enterHub()
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not character or not humanoid or humanoid.Health <= 0 then
 			-- Auto-respawn is disabled during runs, so players returning to the Hub from the
-			-- defeat screen need an explicit `LoadCharacter()` (repositioned by `CharacterAdded`).
+			-- defeat screen need an explicit `LoadCharacterAsync()` (repositioned by `CharacterAdded`).
 			task.spawn(function()
 				if player.Parent then
-					player:LoadCharacter()
+					player:LoadCharacterAsync()
 				end
 			end)
 		else

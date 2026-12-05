@@ -409,7 +409,7 @@ local function finishProjectile(shot: Projectile, prevPos: Vector3, axeMissed: b
 			thrower.droppedAxePart = Axe.createDroppedAxe(droppedPos)
 			thrower.axeRetrieveStartedAt = t
 			thrower.model:SetAttribute(Attr.Enemy.AxeThrown, true)
-			if t >= thrower.stunUntil then
+			if t >= thrower.stunUntil and thrower.state.stage ~= "hitstun" then
 				thrower.state = Brain.enterAxeRetrieve(thrower.state)
 				Common.setTelegraph(thrower, false)
 				Common.syncPhase(thrower, t)
@@ -511,34 +511,38 @@ local function hitPlayerProjectile(
 					end
 					-- Drag the hooked player toward the Jailer (or toward a coordinated Exploder/Colossus
 					-- under "El Gancho Suicida" / "La Pinza") using the wall-safe Knockback path.
+					-- If the Jailer died while the hook was in flight, skip the pull rather than
+					-- yanking the player toward world origin.
 					local synergyAnchor = SynergyDirector.onJailerHookHit(shot.shooter, target, t)
-					local anchorPos = synergyAnchor
+					local anchorPos: Vector3? = synergyAnchor
 						or if shot.shooter
 								and not shot.shooter.dead
 								and shot.shooter.body.Parent
 							then shot.shooter.body.Position
-							else Vector3.zero
-					local toAnchor =
-						Vector3.new(anchorPos.X - target.root.Position.X, 0, anchorPos.Z - target.root.Position.Z)
-					local dist = toAnchor.Magnitude
-					if dist > 4.5 then
-						local pullShare = if outcome == "block" then 0.4 else (shot.chainPullFraction or 0.72)
-						local pullDist = math.min((dist - 4.0) * pullShare, 24)
-						local pullSeconds = 0.34
-						Remotes.Knockback:FireClient(
-							target.player,
-							toAnchor.Unit,
-							pullDist / pullSeconds,
-							0,
-							pullSeconds
+							else nil
+					if anchorPos then
+						local toAnchor =
+							Vector3.new(anchorPos.X - target.root.Position.X, 0, anchorPos.Z - target.root.Position.Z)
+						local dist = toAnchor.Magnitude
+						if dist > 4.5 then
+							local pullShare = if outcome == "block" then 0.4 else (shot.chainPullFraction or 0.72)
+							local pullDist = math.min((dist - 4.0) * pullShare, 24)
+							local pullSeconds = 0.34
+							Remotes.Knockback:FireClient(
+								target.player,
+								toAnchor.Unit,
+								pullDist / pullSeconds,
+								0,
+								pullSeconds
+							)
+						end
+						Remotes.EnemyAnim:FireAllClients(
+							"jailerChain",
+							if shot.shooter and shot.shooter.model.Parent then shot.shooter.model else nil,
+							anchorPos,
+							target.root.Position
 						)
 					end
-					Remotes.EnemyAnim:FireAllClients(
-						"jailerChain",
-						if shot.shooter and shot.shooter.model.Parent then shot.shooter.model else nil,
-						anchorPos,
-						target.root.Position
-					)
 					Remotes.CombatSfx:FireAllClients("enemyJailerHook", target.root.Position)
 					-- Carcelero de Cadenas: Grillete de Lastre applies 2.5 s -25% move slow on hit.
 					if ctx.applySlow then

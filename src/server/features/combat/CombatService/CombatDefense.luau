@@ -218,6 +218,10 @@ function CombatDefense.hurt(
 		if humanoid.Health - finalDamage <= 0 and onLethalDamage then
 			if onLethalDamage(player) then
 				humanoid.Health = 1
+				local onStyleHurt = ctx.onStyleHurt
+				if resolvedOutcome == "hit" and onStyleHurt then
+					onStyleHurt(player)
+				end
 				return true, resolvedOutcome
 			end
 		end
@@ -503,6 +507,15 @@ function CombatDefense.applyArmorShred(player: Player, shredFactor: number, dura
 		Attr.Player.ArmorShredUntil,
 		math.max(if type(curUntil) == "number" then curUntil else 0, t + duration)
 	)
+	task.delay(duration + STUN_RESTORE_GRACE, function()
+		if not player.Parent then
+			return
+		end
+		local activeUntil = player:GetAttribute(Attr.Player.ArmorShredUntil)
+		if type(activeUntil) == "number" and now() >= activeUntil then
+			player:SetAttribute(Attr.Player.ArmorShredFactor, 0)
+		end
+	end)
 end
 
 -- Brief frozen-floor slip from Caballero de la Ventisca Novas del Relicario.

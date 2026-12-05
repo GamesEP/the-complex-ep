@@ -98,7 +98,7 @@ local function DifficultyBar(props)
 			Font = ui.MONO_FONT,
 			TextSize = 12,
 			TextColor3 = ui.MUTED,
-			Text = `DIFICULTAD DEL SECTOR ({Config.ROOMS_PER_FLOOR} SALAS · JEFE: OH)`,
+			Text = `DIFICULTAD DEL SECTOR ({Config.FLOORS_PER_RUN} PISOS · {Config.ROOMS_PER_FLOOR} SALAS/PISO)`,
 		}),
 		Row = React.createElement("Frame", {
 			LayoutOrder = 2,
@@ -140,7 +140,7 @@ local function BaseLoadoutPanel(props)
 			TextSize = 12,
 			TextColor3 = ui.HAZARD,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = "EQUIPO INICIAL UNIVERSAL  //  PISO 1 (5 SALAS)",
+			Text = `EQUIPO INICIAL UNIVERSAL  //  {Config.FLOORS_PER_RUN} PISOS ({Config.ROOMS_PER_FLOOR} SALAS C/U)`,
 		}),
 		Stats = React.createElement("TextLabel", {
 			LayoutOrder = 2,
@@ -164,7 +164,7 @@ local function BaseLoadoutPanel(props)
 			TextColor3 = ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Text = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte hasta derrotar al Jefe Oh.",
+			Text = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte para derrotar al jefe de cada piso.",
 		}),
 	})
 end

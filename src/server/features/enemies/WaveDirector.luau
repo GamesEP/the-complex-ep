@@ -189,7 +189,12 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 				if current() then
 					world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
 				end
-			until not current() or (not (isPaused and isPaused()) and EnemyService.count() <= handOver)
+			until not current()
+				or (
+					not (isPaused and isPaused())
+					and EnemyService.count() <= handOver
+					and (handOver > 0 or not EnemyService.hasPendingBlasts())
+				)
 			if index < #waves and current() then
 				task.wait(Config.WAVE_GAP_SECONDS)
 			end

@@ -160,11 +160,16 @@ function PartyService.invitePlayer(player: Player, targetUserId: number)
 		return
 	end
 	-- Auto-create a private party when a solo player invites someone so inviting is 1 click.
+	local autoCreated = false
 	if not PartyRules.getPlayerParty(state, player.UserId) then
 		PartyRules.createParty(state, player.UserId, "private", soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
+		autoCreated = true
 	end
 	local invite, err = PartyRules.invite(state, player.UserId, target.UserId, now())
 	if not invite then
+		if autoCreated then
+			PartyRules.leave(state, player.UserId)
+		end
 		local text = "No se pudo enviar la invitación."
 		if err == "not_leader" then
 			text = "Solo el líder puede invitar jugadores."

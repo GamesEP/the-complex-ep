@@ -213,7 +213,13 @@ function Motion.stepNoTarget(enemy: Enemy, grabbedPositions: { Vector3 }, dt: nu
 	-- Cancel any in-progress windup/spin/beamCharge/evade/lunge/fuse/burst so an ignored
 	-- enemy cannot fire a buffered attack or hover mid-air when all players are grabbed.
 	enemy.burstLeft = 0
-	if NO_TARGET_CANCEL_PHASES[enemy.state.phase] then
+	if NO_TARGET_CANCEL_PHASES[enemy.state.phase] or enemy.petrifiedUntil > 0 then
+		enemy.diveOrigin = nil
+		enemy.diveTarget = nil
+		if enemy.petrifiedUntil > 0 then
+			enemy.petrifiedUntil = 0
+			enemy.model:SetAttribute(Attr.Enemy.Petrified, false)
+		end
 		Common.resetBrainPreservingPhase(enemy, t)
 		Common.clearActionState(enemy, CLEAR_NO_TARGET_OPTS)
 		Common.syncPhase(enemy, t)

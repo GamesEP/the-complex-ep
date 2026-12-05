@@ -123,8 +123,9 @@ local function heavyChargePlate(props)
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Text = props.heavyCharge:map(function(value: number)
-					local secs = math.min(value * Config.HEAVY_CHARGE_SECONDS, Config.HEAVY_CHARGE_SECONDS)
-					return string.format("%.1fs / %.1fs", secs, Config.HEAVY_CHARGE_SECONDS)
+					local total = props.heavyChargeSeconds or Config.HEAVY_CHARGE_SECONDS
+					local secs = math.min(value * total, total)
+					return string.format("%.1fs / %.1fs", secs, total)
 				end),
 			}),
 		}),

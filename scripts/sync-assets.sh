@@ -22,6 +22,18 @@ check_only=false
 [ -d "$ASSET_DIR" ] || { echo "no $ASSET_DIR directory, nothing to do"; exit 0; }
 [ -f "$MANIFEST" ] || echo '{}' > "$MANIFEST"
 
+PYTHON=""
+for candidate in python3 python "py -3"; do
+	if $candidate -c "import json" >/dev/null 2>&1; then
+		PYTHON="$candidate"
+		break
+	fi
+done
+if [ -z "$PYTHON" ]; then
+	echo "error: no working Python interpreter found (tried python3, python, py -3)" >&2
+	exit 1
+fi
+
 asset_type_for() {
 	case "${1##*.}" in
 		mp3|ogg) echo Audio ;;
@@ -54,7 +66,7 @@ for file in "$ASSET_DIR"/*; do
 	fi
 
 	hash=$(sha256sum "$file" | cut -d' ' -f1)
-	known=$(python3 -c "
+	known=$($PYTHON -c "
 import json,sys
 m = json.load(open('$MANIFEST'))
 entry = m.get('$name')
@@ -79,7 +91,7 @@ print(entry['sha256'] if entry and 'sha256' in entry else '')
 	# A changed file becomes a new asset rather than an in-place update: Open Cloud does not
 	# update audio content, and a new id is cheaper than a silently stale sound.
 	id=$(./scripts/upload-asset.sh "$file" "$type")
-	python3 -c "
+	$PYTHON -c "
 import json
 m = json.load(open('$MANIFEST'))
 m['$name'] = {'assetId': '$id', 'sha256': '$hash', 'type': '$type'}

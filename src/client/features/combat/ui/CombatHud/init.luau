@@ -29,6 +29,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local StyleRankRule = require(Shared.features.style.StyleRank)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -95,6 +96,9 @@ local function CombatHud(props: any): any
 	local maxHealth = hooks.useAttribute(player, Attr.Player.MaxHealth) or Config.PLAYER_MAX_HEALTH
 	local blocking = hooks.useAttribute(player, Attr.Player.Blocking) == true
 	local chargingHeavy = hooks.useAttribute(player, Attr.Player.ChargingHeavy) == true
+	local rawHeavyChargeMult = hooks.useAttribute(player, Attr.Player.UpgradeHeavyChargeMult)
+	local heavyChargeSeconds = Config.HEAVY_CHARGE_SECONDS
+		* CombatModifiers.flooredMultiplier(rawHeavyChargeMult, Config.MIN_HEAVY_CHARGE_MULT or 0.45)
 	local grabbed = hooks.useAttribute(player, Attr.Player.Grabbed) == true
 	local grabProgress = hooks.useAttribute(player, Attr.Player.GrabProgress) or 0
 	local grabGoal = hooks.useAttribute(player, Attr.Player.GrabGoal) or Config.GRAB_ESCAPE_PRESSES
@@ -169,7 +173,12 @@ local function CombatHud(props: any): any
 		end
 		lastStyleRank.current = styleRank
 	end, { styleRank })
+	local inHubRef = React.useRef(room.ServerMode == "hub")
+	inHubRef.current = room.ServerMode == "hub"
 	hooks.useSignal(RunService.Heartbeat, function()
+		if inHubRef.current then
+			return
+		end
 		Clock.tick(player, sinks)
 		local since = os.clock() - (styleKickAt.current or -math.huge)
 		setStyleKick(if since < STYLE_KICK_SECONDS then 1 - since / STYLE_KICK_SECONDS else 0)
@@ -276,6 +285,7 @@ local function CombatHud(props: any): any
 			reviveProgress = reviveProgress,
 			chargingHeavy = chargingHeavy,
 			heavyCharge = heavyCharge,
+			heavyChargeSeconds = heavyChargeSeconds,
 			grabbed = grabbed,
 			grabProgress = grabProgress,
 			grabGoal = grabGoal,
@@ -290,6 +300,7 @@ local function CombatHud(props: any): any
 			chargingHeavy = chargingHeavy,
 			blocking = blocking,
 			heavyCharge = heavyCharge,
+			heavyChargeSeconds = heavyChargeSeconds,
 			dashCharge = dashCharge,
 			dashSubLabel = dashSubLabel,
 			blockCharge = blockCharge,

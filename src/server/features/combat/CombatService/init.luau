@@ -83,6 +83,7 @@ ctx.onComboConnect = CombatInfusions.onAttackConnect
 -- Per player, server-only: the combo clock is judged on the server's own `os.clock()`, which a
 -- client cannot move. Only this file reads it. Forgotten in `forget`, from PlayerRemoving.
 local swings: { [Player]: { step: number, lastAt: number } } = {}
+local charConns: { [Player]: { RBXScriptConnection } } = {}
 local equipTokens: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local heavyCharges = ctx.heavyCharges
 local overDriveTokens = ctx.overDriveTokens
@@ -246,16 +247,36 @@ local function clearPlayerDebuffs(player: Player)
 	player:SetAttribute(Attr.Player.SmokeBlindUntil, 0)
 end
 
-local function onCharacter(player: Player, character: Model)
-	stripDefaultHealthRegen(character)
-	character.ChildAdded:Connect(function(child)
-		if child.Name == "Health" and child:IsA("BaseScript") then
-			child.Disabled = true
-			child:Destroy()
+local function disconnectCharConns(player: Player)
+	local list = charConns[player]
+	if list then
+		for _, conn in ipairs(list) do
+			conn:Disconnect()
 		end
-	end)
+		charConns[player] = nil
+	end
+end
+
+local function onCharacter(player: Player, character: Model)
+	disconnectCharConns(player)
+	local conns: { RBXScriptConnection } = {}
+	charConns[player] = conns
+
+	stripDefaultHealthRegen(character)
+	table.insert(
+		conns,
+		character.ChildAdded:Connect(function(child)
+			if child.Name == "Health" and child:IsA("BaseScript") then
+				child.Disabled = true
+				child:Destroy()
+			end
+		end)
+	)
 
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	if player.Character ~= character then
+		return
+	end
 	local maxHealth = Config.PLAYER_MAX_HEALTH + upgradeMaxHealthBonus(player)
 	humanoid.MaxHealth = maxHealth
 	humanoid.Health = maxHealth
@@ -270,7 +291,7 @@ local function onCharacter(player: Player, character: Model)
 		player:SetAttribute(Attr.Player.MaxHealth, humanoid.MaxHealth)
 	end
 	mirror()
-	humanoid.HealthChanged:Connect(mirror)
+	table.insert(conns, humanoid.HealthChanged:Connect(mirror))
 
 	local initialDashCharges = DropBuffs.maxDashCharges(nil, now(), hasDoubleDash(player))
 	swings[player] = nil
@@ -343,7 +364,7 @@ local function onPlayer(player: Player)
 		-- load their initial avatar explicitly on join.
 		task.spawn(function()
 			if player.Parent and not player.Character then
-				player:LoadCharacter()
+				player:LoadCharacterAsync()
 			end
 		end)
 	end
@@ -502,7 +523,7 @@ function CombatService.resetPlayerForRun(player: Player)
 	if not character or not humanoid or humanoid.Health <= 0 then
 		task.spawn(function()
 			if player.Parent then
-				player:LoadCharacter()
+				player:LoadCharacterAsync()
 			end
 		end)
 		return
@@ -519,6 +540,7 @@ function CombatService.resetPlayerForRun(player: Player)
 end
 
 function CombatService.forget(player: Player)
+	disconnectCharConns(player)
 	swings[player] = nil
 	cancelActiveHitboxes(player)
 	heavyCharges[player] = nil

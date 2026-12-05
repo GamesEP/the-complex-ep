@@ -76,6 +76,12 @@ local function fling(direction: Vector3, speed: number, upSpeed: number, seconds
 	end
 	flat = flat.Unit
 
+	if hitsWallAhead(root, flat, 1.4) then
+		token += 1
+		clear(false)
+		return
+	end
+
 	token += 1
 	local mine = token
 	clear(false)
@@ -85,11 +91,6 @@ local function fling(direction: Vector3, speed: number, upSpeed: number, seconds
 
 	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 	root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, upSpeed, root.AssemblyLinearVelocity.Z)
-
-	if hitsWallAhead(root, flat, 1.4) then
-		CombatInput.endKnockback()
-		return
-	end
 
 	-- Horizontal: bounded-force velocity (never `math.huge`, which flings players over walls on
 	-- impact) monitored each Heartbeat so wall contact halts horizontal travel cleanly.

@@ -132,6 +132,7 @@ local function emitNovaRing(
 		return
 	end
 	local ringOrigin = enemy.body.Position
+	Remotes.EnemyAnim:FireAllClients("bossNova", ringOrigin)
 	Remotes.CombatSfx:FireAllClients("bossOhNovaFire", ringOrigin)
 	for k = 0, orbCount - 1 do
 		local angle = angleOffset + (k / orbCount) * math.pi * 2
@@ -281,7 +282,14 @@ BossActions.HANDLERS = {
 		for w = 2, wavesCount do
 			local offset = (math.pi / orbCount) * (w - 1)
 			task.delay(NOVA_WAVE_DELAY * (w - 1), function()
-				if not enemy.dead and enemy.body.Parent and not boardPaused() then
+				local tNow = Common.now()
+				if
+					not enemy.dead
+					and enemy.body.Parent
+					and not boardPaused()
+					and enemy.state.phase ~= "bossPhaseShift"
+					and tNow >= enemy.stunUntil
+				then
 					emitNovaRing(enemy, offset, orbCount, orbSpeed, orbDamage)
 				end
 			end)
@@ -352,6 +360,7 @@ BossActions.HANDLERS = {
 			}
 			table.insert(projectiles, shot)
 		end
+		Remotes.EnemyAnim:FireAllClients("myBlades", position, baseDir)
 		Remotes.CombatSfx:FireAllClients("bossMyBlades", position)
 		return nil
 	end,
@@ -398,6 +407,7 @@ BossActions.HANDLERS = {
 			local coreR = (atk and (atk.params.coreRadius or atk.radius)) or 12
 			local dmg = (atk and atk.damage) or 28
 			Common.burst(gPos + Vector3.new(0, 1, 0), coreR, GRAVITY_BURST_COLOR, GRAVITY_BURST_HEIGHT)
+			Remotes.EnemyAnim:FireAllClients("gonGravityBurst", gPos, coreR)
 			Remotes.CombatSfx:FireAllClients("bossGonGravityBlast", gPos)
 			Hazards.applyHeavyEllipsoidHit(
 				ctx.list,
@@ -434,7 +444,14 @@ BossActions.HANDLERS = {
 		})
 		for k = 2, count do
 			task.delay(RINGS_WAVE_DELAY * (k - 1), function()
-				if not enemy.dead and enemy.body.Parent and not boardPaused() then
+				local tNow = Common.now()
+				if
+					not enemy.dead
+					and enemy.body.Parent
+					and not boardPaused()
+					and enemy.state.phase ~= "bossPhaseShift"
+					and tNow >= enemy.stunUntil
+				then
 					Hazards.spawnShockRing({
 						origin = enemy.body.Position,
 						maxRadius = maxR,
@@ -442,7 +459,7 @@ BossActions.HANDLERS = {
 						height = h,
 						damage = dmg,
 						color = color,
-						t = Common.now(),
+						t = tNow,
 					})
 				end
 			end)

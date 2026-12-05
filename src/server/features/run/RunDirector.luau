@@ -33,7 +33,9 @@ local isHubMode: (() -> boolean)? = nil
 local onHubDifficulty: ((Player, string) -> ())? = nil
 local onHubStartRequest: ((Player) -> ())? = nil
 local onReturnHubRequest: ((Player) -> ())? = nil
-local getTeleportDifficulty: ((Player) -> string?)? = nil
+local getTeleportDifficulty: ((Player) -> (string?, { number }?))? = nil
+local autoStartScheduled = false
+local expectedTeleportMembers: { number }? = nil
 local isAnyoneStandingFn: (() -> boolean)? = nil
 local isWipeOfferActiveFn: (() -> boolean)? = nil
 local onPlayerDiedFn: ((Player) -> ())? = nil
@@ -317,7 +319,7 @@ local function repositionPlayersToSpawn(fullHeal: boolean)
 				if not player.Parent then
 					return
 				end
-				player:LoadCharacter()
+				player:LoadCharacterAsync()
 				local freshChar = player.Character
 				local freshRoot = freshChar and freshChar:FindFirstChild("HumanoidRootPart")
 				if freshRoot and freshRoot:IsA("BasePart") then
@@ -343,7 +345,7 @@ local function repositionPlayersToSpawn(fullHeal: boolean)
 	end
 end
 
-local function beginCurrentRoom(myGen: number)
+local function beginCurrentRoom(myGen: number, arenaAlreadySwapped: boolean?)
 	if runGeneration ~= myGen or flow.status ~= "fighting" then
 		return
 	end
@@ -357,7 +359,7 @@ local function beginCurrentRoom(myGen: number)
 		world:SetAttribute(Attr.World.RoomState, "fighting")
 	end
 	syncWorldAttributes()
-	if worldBuilder and worldBuilder.swapArena then
+	if not arenaAlreadySwapped and worldBuilder and worldBuilder.swapArena then
 		worldBuilder.swapArena(world, roomDef.arena)
 	end
 	setBlastDoorOpen(false, true)
@@ -439,7 +441,7 @@ local function stepDoorTrigger()
 					worldBuilder.swapArena(world, nextDef.arena)
 				end
 				repositionPlayersToSpawn(false)
-				beginCurrentRoom(runGeneration)
+				beginCurrentRoom(runGeneration, true)
 				return
 			end
 		end
@@ -536,7 +538,7 @@ local function launchFreshRun()
 	if upgradeService then
 		upgradeService.offerStarterAll()
 	end
-	beginCurrentRoom(myGen)
+	beginCurrentRoom(myGen, true)
 end
 
 -- Called by Hub/Teleport local fallback (or reserved Run server auto-launch) to begin a run.
@@ -784,7 +786,7 @@ function RunDirector.debugTeleportToSpawn(player: Player): (boolean, string?)
 	return true, "Teleported to spawn"
 end
 
--- Bodies swapped out on purpose by `LoadCharacter`. The old humanoid still fires `Died` as it is
+-- Bodies swapped out on purpose by `LoadCharacterAsync`. The old humanoid still fires `Died` as it is
 -- removed, which mid-run read as a real death: a lone player in god mode lost the run to the dev
 -- panel's respawn button.
 local replacedCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -794,7 +796,7 @@ function RunDirector.debugRespawnPlayer(player: Player): (boolean, string?)
 		replacedCharacters[player.Character] = true
 	end
 	task.spawn(function()
-		player:LoadCharacter()
+		player:LoadCharacterAsync()
 	end)
 	return true, "Respawning player"
 end
@@ -820,7 +822,7 @@ local function watchCharacter(character: Model)
 					local curChar = player.Character
 					local curHum = curChar and curChar:FindFirstChildOfClass("Humanoid")
 					if not curChar or not curHum or curHum.Health <= 0 then
-						player:LoadCharacter()
+						player:LoadCharacterAsync()
 					end
 				end)
 			end
@@ -834,6 +836,18 @@ local function watchCharacter(character: Model)
 			end
 		end
 	end)
+end
+
+local function allExpectedMembersArrived(expected: { number }?): boolean
+	if not expected or #expected <= 1 then
+		return true
+	end
+	for _, userId in ipairs(expected) do
+		if not Players:GetPlayerByUserId(userId) then
+			return false
+		end
+	end
+	return true
 end
 
 local function watchPlayer(player: Player)
@@ -851,17 +865,36 @@ local function watchPlayer(player: Player)
 		upgradeService.offerStarterFor(player)
 	end
 	-- In a live reserved Run server (`ServerMode == "run"`), read the party's teleport difficulty
-	-- from the first arriving player and auto-start once they load in.
+	-- and expected squad roster, then auto-start once everyone loads in (or after a grace timeout).
 	if (not isHubMode or not isHubMode()) and flow.status == "preparing" and getTeleportDifficulty then
-		local tpDiff = getTeleportDifficulty(player)
+		local tpDiff, tpMembers = getTeleportDifficulty(player)
+		if tpMembers and #tpMembers > 0 and not expectedTeleportMembers then
+			expectedTeleportMembers = tpMembers
+		end
 		if Difficulty.isValid(tpDiff) then
 			currentDifficulty = tpDiff :: string
 			syncWorldAttributes()
-			task.delay(1.0, function()
-				if flow.status == "preparing" and (not isHubMode or not isHubMode()) then
-					launchFreshRun()
-				end
-			end)
+			if not autoStartScheduled then
+				autoStartScheduled = true
+				task.spawn(function()
+					local minStartAt = os.clock() + 1.0
+					local maxWaitAt = os.clock() + 6.0
+					while os.clock() < maxWaitAt do
+						if flow.status ~= "preparing" or (isHubMode and isHubMode()) then
+							autoStartScheduled = false
+							return
+						end
+						if os.clock() >= minStartAt and allExpectedMembersArrived(expectedTeleportMembers) then
+							break
+						end
+						task.wait(0.2)
+					end
+					autoStartScheduled = false
+					if flow.status == "preparing" and (not isHubMode or not isHubMode()) then
+						launchFreshRun()
+					end
+				end)
+			end
 		end
 	end
 end
@@ -878,7 +911,7 @@ function RunDirector.start(dependencies: {
 	onHubDifficulty: ((Player, string) -> ())?,
 	onHubStartRequest: ((Player) -> ())?,
 	onReturnHubRequest: ((Player) -> ())?,
-	getTeleportDifficulty: ((Player) -> string?)?,
+	getTeleportDifficulty: ((Player) -> (string?, { number }?))?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,

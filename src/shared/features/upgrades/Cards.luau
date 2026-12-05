@@ -38,13 +38,18 @@ export type UpgradeCard = {
 local STAT_COLOR = Color3.fromRGB(245, 196, 0) -- ui.HAZARD
 local PASSIVE_COLOR = Color3.fromRGB(56, 212, 255) -- ui.KINETIC
 
-local function upgradeEffectCopy(abilityId: string): string
+local function upgradeEffectCopy(abilityId: string, levelsGained: number): string
+	local steps = math.max(levelsGained, 1)
+	local cdPct = math.round(Config.ABILITY_LEVEL_COOLDOWN_STEP * 100 * steps)
 	if abilityId == "bulwark" or abilityId == "protectField" then
-		return "+20% duración · -10% recarga"
+		local durPct = 20 * steps
+		return `+{durPct}% duración · -{cdPct}% recarga`
 	elseif abilityId == "healPulse" then
-		return "+25% curación · -10% recarga"
+		local healPct = math.round(Config.ABILITY_LEVEL_DAMAGE_STEP * 100 * steps)
+		return `+{healPct}% curación · -{cdPct}% recarga`
 	end
-	return "+25% daño · -10% recarga"
+	local dmgPct = math.round(Config.ABILITY_LEVEL_DAMAGE_STEP * 100 * steps)
+	return `+{dmgPct}% daño · -{cdPct}% recarga`
 end
 
 -- `level` is the level a Común card would give (1 for a new ability, current + 1 for a level-up);
@@ -57,6 +62,7 @@ local function makeAbilityCard(
 ): UpgradeCard
 	local gain = Rarity.levelGain(rarity)
 	local level = math.min(baseLevel + gain - 1, Config.ABILITY_MAX_LEVEL)
+	local actualGain = math.max(level - math.max(baseLevel - 1, 0), 1)
 	local def = Config.ABILITIES[abilityId]
 	local name = if def then def.name else abilityId
 	local color = if def and def.color then def.color else STAT_COLOR
@@ -67,7 +73,7 @@ local function makeAbilityCard(
 		elseif level > 1 then `{name} Nv.{level}`
 		else name
 	local effect = if kind == "upgradeAbility"
-		then upgradeEffectCopy(abilityId)
+		then upgradeEffectCopy(abilityId, actualGain)
 		elseif kind == "replaceAbility" then `Reemplaza hueco · {copy}`
 		else copy
 	return {

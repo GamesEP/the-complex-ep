@@ -43,7 +43,16 @@ local offerOpenedAt = 0
 local lastOfferId: number? = nil
 
 local function isRunActive(world: Instance?): boolean
-	local rs = if world then world:GetAttribute(Attr.World.RunState) else nil
+	if not world then
+		return false
+	end
+	if world:GetAttribute(Attr.World.ServerMode) == "hub" then
+		return false
+	end
+	if world:GetAttribute(Attr.World.WipeReviveActive) == true then
+		return false
+	end
+	local rs = world:GetAttribute(Attr.World.RunState)
 	return rs == "fighting" or rs == "transition"
 end
 
@@ -335,6 +344,8 @@ local function UpgradeChoice(props)
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
 	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
+	local serverMode = hooks.useAttribute(props.world, Attr.World.ServerMode)
+	local wipeActive = hooks.useAttribute(props.world, Attr.World.WipeReviveActive) == true
 	local offer = hooks.useAtom(UpgradeStore.offer)
 	local pending = hooks.useAtom(UpgradeStore.pending)
 	local replacingIndex = hooks.useAtom(UpgradeStore.replacingCardIndex)
@@ -347,7 +358,13 @@ local function UpgradeChoice(props)
 	local level2 = hooks.useAttribute(player, Attr.Player.AbilityLevel2)
 	local level3 = hooks.useAttribute(player, Attr.Player.AbilityLevel3)
 
-	if (runState ~= "fighting" and runState ~= "transition") or not offer or #offer.cards == 0 then
+	if
+		serverMode == "hub"
+		or wipeActive
+		or (runState ~= "fighting" and runState ~= "transition")
+		or not offer
+		or #offer.cards == 0
+	then
 		return nil
 	end
 

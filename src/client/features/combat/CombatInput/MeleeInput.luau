@@ -473,17 +473,18 @@ function MeleeInput.beginAttackHold()
 			return
 		end
 
-		ctx.chargingHeavy = true
-		ctx.activeAction = nil
-		ctx.bufferedAction = nil
-		Effects.startCharge(currentRoot)
-		Remotes.HeavyCharge:FireServer(true)
-
 		local chargeMult = CombatModifiers.flooredMultiplier(
 			player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult),
 			Config.MIN_HEAVY_CHARGE_MULT or 0.45
 		)
 		local remaining = math.max(Config.HEAVY_CHARGE_SECONDS * chargeMult - Config.HEAVY_CHARGE_DELAY, 0)
+
+		ctx.chargingHeavy = true
+		ctx.activeAction = nil
+		ctx.bufferedAction = nil
+		Effects.startCharge(currentRoot, remaining)
+		Remotes.HeavyCharge:FireServer(true)
+
 		task.delay(remaining, function()
 			if ctx.chargeToken ~= myToken or not ctx.chargingHeavy then
 				return

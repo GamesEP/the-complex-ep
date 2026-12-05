@@ -777,8 +777,9 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 
 	areaLaunch = function(ctx)
 		lastAreaLaunchAt[ctx.target.player] = ctx.t
-		Hazards.launchAreaHazard(ctx.enemy, ctx.target.root.Position, ctx.grabbedPositions, ctx.t, ctx.attack)
-		SynergyDirector.onAreaMortarLaunch(ctx.enemy, ctx.target, ctx.t)
+		if Hazards.launchAreaHazard(ctx.enemy, ctx.target.root.Position, ctx.grabbedPositions, ctx.t, ctx.attack) then
+			SynergyDirector.onAreaMortarLaunch(ctx.enemy, ctx.target, ctx.t)
+		end
 		return nil
 	end,
 

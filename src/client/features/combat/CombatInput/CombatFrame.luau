@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local CombatState = require(Shared.features.combat.CombatState)
+local Defense = require(Shared.features.combat.Defense)
 local Melee = require(Shared.features.combat.Melee)
 local Targeting = require(Shared.features.combat.Targeting)
 
@@ -110,12 +111,20 @@ local function fireBufferedAction(clock: number)
 		local kind = bufferedAction.kind
 		local canFire = true
 		if kind == "attack" then
+			local speedMult = math.max(
+				Defense.attackSpeedMultiplier(
+					player:GetAttribute(Attr.Player.FrostStacks),
+					player:GetAttribute(Attr.Player.FrostUntil),
+					workspace:GetServerTimeNow()
+				),
+				0.05
+			)
 			local minInterval = Melee.attackInterval(
 				ctx.comboStep,
 				Config.COMBO_HITS,
 				Config.ATTACK_INTERVAL,
 				Config.ATTACK_FINISHER_INTERVAL
-			)
+			) / speedMult
 			canFire = clock - ctx.lastSwingAt >= minInterval
 		end
 		if canFire then
@@ -292,7 +301,7 @@ function CombatFrame.step(dt: number)
 	local phaseNow: CombatState.Phase = applyRecoveryMoveCancel(clock, moveDirNow, brokeLockThisFrame)
 
 	-- 5. Enforce WalkSpeed & AutoRotate for the resolved phase.
-	syncMovementPolicy(humanoid, clock, false)
+	syncMovementPolicy(humanoid, clock, false, dt)
 
 	dampAirAttackFall(root, humanoid, phaseNow)
 	faceLockedTarget(root, clock, dt, phaseNow)

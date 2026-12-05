@@ -777,8 +777,16 @@ local function testRarity()
 		epic.nextLevel == 2 and epic.levelGain == 2 and string.find(epic.title, "Nv.2") ~= nil,
 		"Épica enters at Lv.2"
 	)
+	local epicUp = makeAbilityCard("spin", "upgradeAbility", 2, "epic")
+	assert(
+		epicUp.nextLevel == 3 and epicUp.effect == "+50% daño · -20% recarga",
+		`Épica +2 level-up scales effect copy (got "{epicUp.effect}")`
+	)
 	local capped = makeAbilityCard("spin", "upgradeAbility", Config.ABILITY_MAX_LEVEL, "legendary")
-	assert(capped.nextLevel == Config.ABILITY_MAX_LEVEL, "a rare level-up never passes the cap")
+	assert(
+		capped.nextLevel == Config.ABILITY_MAX_LEVEL and capped.effect == "+25% daño · -10% recarga",
+		`a rare level-up never passes the cap and shows actual +1 gain (got "{capped.effect}")`
+	)
 
 	local build = UpgradePool.initial()
 	local dmgDef = findStatDef("stat_dmg") :: Config.StatUpgradeDef

@@ -13,6 +13,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Brain = require(Shared.features.enemies.Brain)
+local Hitbox = require(Shared.features.enemies.Hitbox)
 local Common = require(script.Parent.Common)
 local Types = require(script.Parent.Types)
 
@@ -119,10 +120,13 @@ Grab.latchGrab = latchGrab
 function Grab.tryGrabCatch(enemy: Enemy, pos: Vector3, list: { TargetEntry }, t: number): boolean
 	local grabAtk = Common.activePhaseSpec(enemy).attacksById.grab
 	local catchRadius = (grabAtk and grabAtk.radius) or 4.6
+	local catchHeight = (grabAtk and grabAtk.height) or enemy.spec.size.Y
 	local canGrab = ctx.canGrab
 	for _, candidate in ipairs(list) do
-		local dXZ = Vector3.new(candidate.root.Position.X - pos.X, 0, candidate.root.Position.Z - pos.Z).Magnitude
-		if dXZ <= catchRadius and (not canGrab or canGrab(candidate.player)) then
+		if
+			Hitbox.inEllipsoid(pos, candidate.root.Position, catchRadius, catchHeight)
+			and (not canGrab or canGrab(candidate.player))
+		then
 			latchGrab(enemy, candidate.player, t)
 			return true
 		end

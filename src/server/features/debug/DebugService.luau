@@ -202,9 +202,12 @@ local function spawnEnemiesForCommand(
 	local aroundPlayer = payload.aroundPlayer == true or count <= 3
 	local spawned = 0
 
+	local kindSpec = Config.ENEMY_KINDS[kind]
+	local isBossKind = kindSpec ~= nil and kindSpec.isBoss == true
+
 	for i = 1, count do
 		local rawPos: Vector3
-		if kind == "bossOh" and count == 1 and not payload.aroundPlayer then
+		if isBossKind and count == 1 and not payload.aroundPlayer then
 			rawPos = Vector3.new(0, 0, -(Config.ROOM_SIZE.Y / 2 - 18))
 		elseif aroundPlayer then
 			local basePos = playerForwardPos(player, 18)

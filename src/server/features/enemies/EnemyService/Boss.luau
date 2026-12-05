@@ -77,6 +77,7 @@ function Boss.tryTriggerPhaseShift(enemy: Enemy, t: number): boolean
 	Common.setTelegraph(enemy, true, nextPhase.telegraphColor)
 	Common.syncPhase(enemy, t)
 	Common.burst(enemy.body.Position, SHIFT_BURST_RADIUS, nextPhase.burstColor, SHIFT_BURST_HEIGHT)
+	Remotes.EnemyAnim:FireAllClients("bossPhaseShift", enemy.body.Position, nextPhase.phaseIndex, nextPhase.burstColor)
 	Remotes.CombatSfx:FireAllClients(nextPhase.sfx, enemy.body.Position)
 	return true
 end

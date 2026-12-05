@@ -60,21 +60,32 @@ function RunTeleport.isMultiPlaceLive(): boolean
 	return runPlaceId > 0 and runPlaceId ~= game.PlaceId
 end
 
-function RunTeleport.extractTeleportDifficulty(player: Player): string?
+function RunTeleport.extractTeleportDifficulty(player: Player): (string?, { number }?)
 	local ok, joinData = pcall(function()
 		return player:GetJoinData()
 	end)
 	if not ok or type(joinData) ~= "table" then
-		return nil
+		return nil, nil
 	end
 	local tdata = joinData.TeleportData
 	if type(tdata) == "table" then
-		local difficulty = (tdata :: { [string]: any }).difficulty
-		if type(difficulty) == "string" then
-			return difficulty
+		local data = tdata :: { [string]: any }
+		local difficulty = if type(data.difficulty) == "string" then data.difficulty else nil
+		local members: { number }? = nil
+		if type(data.memberIds) == "table" then
+			local ids: { number } = {}
+			for _, id in ipairs(data.memberIds) do
+				if type(id) == "number" then
+					table.insert(ids, id)
+				end
+			end
+			if #ids > 0 then
+				members = ids
+			end
 		end
+		return difficulty, members
 	end
-	return nil
+	return nil, nil
 end
 
 function RunTeleport.start(deps: {

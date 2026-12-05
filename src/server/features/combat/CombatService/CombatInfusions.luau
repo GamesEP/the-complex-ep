@@ -266,6 +266,9 @@ function CombatInfusions.onParry(player: Player, center: Vector3)
 		zap(player, loadout, center, targets, Config.INFUSION_STORM_PARRY_DAMAGE)
 	elseif family == "relic" then
 		for _, other in ipairs(Players:GetPlayers()) do
+			if other:GetAttribute(Attr.Player.Downed) == true then
+				continue
+			end
 			local root = rootOf(other)
 			if root and (root.Position - center).Magnitude <= Config.INFUSION_RELIC_SQUAD_RADIUS then
 				heal(other, Config.INFUSION_RELIC_PARRY_HEAL)

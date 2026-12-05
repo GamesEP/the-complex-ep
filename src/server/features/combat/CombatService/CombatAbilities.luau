@@ -203,6 +203,7 @@ local function releaseOverDrive(
 )
 	local waveCount = Config.OVERDRIVE_WAVES
 	local splashRadius = Config.OVERDRIVE_SLASH_SPLASH_RADIUS
+	local awardedStyle = false
 	for wave = 1, waveCount do
 		if overDriveTokens[player] ~= myToken or player:GetAttribute(Attr.Player.Grabbed) == true then
 			return
@@ -233,7 +234,8 @@ local function releaseOverDrive(
 		if target and not target.dead and target.body.Parent then
 			slashPos = target.body.Position
 			local hitSet: { [Enemy]: boolean } = { [target] = true }
-			if wave == 1 then
+			if not awardedStyle then
+				awardedStyle = true
 				awardAction(player, "ability", "overdrive")
 			end
 			hitEnemy(player, target, waveDmg, waveRoot.Position, "heavy")

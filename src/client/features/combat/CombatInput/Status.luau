@@ -235,7 +235,7 @@ local walkSpeedCtx: Defense.WalkSpeedContext = {
 -- sideways/backward skating during Startup, Active, Lunge, Hitstop, Ability, Dash, or Recovery.
 -- Only exits Recovery early when `allowRecoveryMoveCancel` is explicitly true (steering away with
 -- no buffered action), preventing any WalkSpeed/AutoRotate leak between combo attacks.
-function Status.syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecoveryMoveCancel: boolean?)
+function Status.syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecoveryMoveCancel: boolean?, dt: number?)
 	local phase: CombatState.Phase = currentPhase(clock)
 	local canUnlockRecovery = allowRecoveryMoveCancel == true and ctx.bufferedAction == nil
 	local policy = CombatState.movementPolicy(phase, canUnlockRecovery)
@@ -292,7 +292,8 @@ function Status.syncMovementPolicy(humanoid: Humanoid, clock: number, allowRecov
 		if horiz.Magnitude > 1.5 and targetSpeed > 0 then
 			local moveDir = humanoid.MoveDirection
 			local desired = Vector3.new(moveDir.X, 0, moveDir.Z) * targetSpeed
-			local blended = horiz:Lerp(desired, 0.08)
+			local slipAlpha = 1 - math.exp(-5 * math.clamp(dt or (1 / 60), 0, 0.1))
+			local blended = horiz:Lerp(desired, slipAlpha)
 			local maxSlip = targetSpeed * 1.1
 			if blended.Magnitude > maxSlip then
 				blended = blended.Unit * maxSlip

@@ -160,7 +160,10 @@ local function HazardArc(props: any)
 			subLabel = if props.grabbed
 				then `{props.grabProgress}/{props.grabGoal}`
 				elseif props.chargingHeavy then "CARGA"
-				elseif not touch then string.format("HOLD %.1fs", Config.HEAVY_CHARGE_SECONDS)
+				elseif not touch then string.format(
+					"HOLD %.1fs",
+					props.heavyChargeSeconds or Config.HEAVY_CHARGE_SECONDS
+				)
 				else nil,
 			subColor = if props.grabbed then ui.GRAB elseif props.chargingHeavy then ui.HEAVY else ui.MUTED,
 			keycap = "LMB",

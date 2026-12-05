@@ -562,6 +562,10 @@ local function step(dt: number)
 					enemy.state = Brain.enterAxeRetrieve(enemy.state)
 				end
 				syncPhase(enemy, t)
+			elseif enemy.droppedAxePos and enemy.state.stage ~= "axeRetrieve" and enemy.state.stage ~= "hitstun" then
+				enemy.state = Brain.enterAxeRetrieve(enemy.state)
+				Common.setTelegraph(enemy, false)
+				syncPhase(enemy, t)
 			end
 			local skipPassive, packMult = ExpandedActions.stepEnemyPassives(enemy, list, target, t)
 			if skipPassive then
@@ -691,14 +695,16 @@ function EnemyService.shove(enemy: Enemy, spec: ShoveSpec)
 	local t = now()
 	enemy.shoveVelocity = spec.direction * (spec.distance / spec.seconds)
 	enemy.shoveUntil = t + spec.seconds
-	enemy.slowFactor = spec.slowFactor or 1
-	enemy.slowUntil = spec.slowUntil or 0
+	if spec.slowFactor and spec.slowUntil and spec.slowUntil > t then
+		Conditions.slow(enemy, spec.slowFactor, spec.slowUntil)
+	end
 end
 
 -- Timed slows and poison live in `Conditions` (CD-05, CD-09).
 EnemyService.slow = Conditions.slow
 EnemyService.poison = Conditions.poison
 EnemyService.isSlowed = Conditions.isSlowed
+EnemyService.hasPendingBlasts = ExpandedActions.hasPendingBlasts
 
 -- Hard-stuns an enemy for `duration` seconds: interrupts windups, abilities, beams, fuses, and
 -- even active grabs (freeing a held teammate), and flags `StunnedUntil` for visuals and DPS passive.

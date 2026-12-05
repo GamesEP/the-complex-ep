@@ -75,6 +75,10 @@ function ExpandedActions.init(context: Types.Context)
 	grid = context.grid
 end
 
+function ExpandedActions.hasPendingBlasts(): boolean
+	return #pendingBlasts > 0
+end
+
 function ExpandedActions.clear()
 	for _, wall in ipairs(iceWalls) do
 		if wall.model.Parent then

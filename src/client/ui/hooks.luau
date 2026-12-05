@@ -115,8 +115,11 @@ function hooks.useAttributes(instance: Instance, names: { string }): { [string]:
 		-- nothing, and the common case is that none of them moved.
 		local fresh = read()
 		local changed = false
-		for name, value in pairs(fresh) do
-			changed = changed or values[name] ~= value
+		for _, name in ipairs(names) do
+			if values[name] ~= fresh[name] then
+				changed = true
+				break
+			end
 		end
 		if changed then
 			setValues(fresh)

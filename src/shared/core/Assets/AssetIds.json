@@ -639,6 +639,11 @@
     "sha256": "16a9e302af36dde05cca7d6a4631924cdc3ca2a1c793ed6a7996408ec8e94218",
     "type": "Decal"
   },
+  "vfx-electric-ring.png": {
+    "assetId": "92909876323669",
+    "sha256": "22b30e9fe174fa13ca27a90677c6164e6f9e10a54c9f85b3a54c97639b20366c",
+    "type": "Decal"
+  },
   "vfx-ground-cracks.png": {
     "assetId": "110976513520008",
     "sha256": "0310e608bf9eb6e46518fbdcbf1b20222278af48a2a8faa0f6b6fd9805510281",
@@ -649,9 +654,24 @@
     "sha256": "ea0b3a4820807fbd0a6132cea7f7fafb42e9edfbb741498e74d658a9957a0a01",
     "type": "Decal"
   },
+  "vfx-necro-sigil.png": {
+    "assetId": "81063088348098",
+    "sha256": "e7c5054e402a021456042c89e2c24e18e5e3f522b7b9b714b7b48832eef969b4",
+    "type": "Decal"
+  },
   "vfx-rune-circle.png": {
     "assetId": "77762433447758",
     "sha256": "4f26dd9175889c320e23a02d2b85ec1752ad3a3a8a02aab9d0621b438ee20609",
+    "type": "Decal"
+  },
+  "vfx-sanctuary-rose.png": {
+    "assetId": "112479735376540",
+    "sha256": "4a9d9304d24139b6b7b7e8c2cfcaf0e52abb7f75cb3d5a0124cefb1435955744",
+    "type": "Decal"
+  },
+  "vfx-shadow-vortex.png": {
+    "assetId": "124640264500319",
+    "sha256": "95581867a12ba5a92f464d41bdd2cebc3e1ca19ff913a251483920b03c15be0c",
     "type": "Decal"
   },
   "vfx-shock-ring.png": {

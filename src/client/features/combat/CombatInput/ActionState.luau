@@ -127,6 +127,17 @@ export type InterruptOpts = {
 	clearLock: boolean?,
 }
 
+-- Tears down an active action's recovery state, leftover cleave/startup motion, and procedural
+-- recovery pose so a chain into a lunge, startup, ability, or Heavy Charge starts on a clean slate
+-- without the old recovery animation or velocity competing with the next move.
+function ActionState.cancelRecoveryForChain(hardStop: boolean?)
+	clearAllMotion(hardStop == true)
+	ctx.activeAction = nil
+	ctx.bufferedAction = nil
+	ctx.parryCounterEndsAt = 0
+	PlayerAnimator.cancelRecovery()
+end
+
 -- Cancels active charge, velocity, and buffered/in-flight combat state. Defaults match a full CC
 -- interrupt (`hardStop = true`, clears guard/parry/lock); callers override flags when preserving
 -- knockback momentum (`hardStop = false`) or keeping guard/lock intact (`parryOnlyHit`).
@@ -144,6 +155,7 @@ function ActionState.interruptCombatState(opts: InterruptOpts?)
 	end
 	ctx.activeAction = nil
 	ctx.bufferedAction = nil
+	PlayerAnimator.cancelRecovery()
 	if clearParry then
 		ctx.parryCounterEndsAt = 0
 	end

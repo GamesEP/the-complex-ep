@@ -17,16 +17,16 @@ export type AnimSpec = {
 Config.ANIMATIONS = {
 	-- Light combo swings (steps 1 and 2): deliberate windup + crisp slash + follow-through recovery.
 	attack = {
-		duration = 0.58,
-		cancelAt = 0.36,
+		duration = 0.44,
+		cancelAt = 0.24,
 		priority = 2,
 		blendIn = 0.10,
 		blendOut = 0.36,
 	},
 	-- Heavy 3rd combo hit: overhead windup, heavy downward cleave, and grounded follow-through.
 	attackHeavy = {
-		duration = 0.82,
-		cancelAt = 0.50,
+		duration = 0.62,
+		cancelAt = 0.34,
 		priority = 2,
 		blendIn = 0.12,
 		blendOut = 0.36,

@@ -203,7 +203,7 @@ function Status.currentPhase(clock: number): CombatState.Phase
 		if clock < activeAction.activeAt then
 			return "startup"
 		end
-		if clock < activeAction.baseCancelAt then
+		if clock < activeAction.cancelAt then
 			return if activeAction.isMeleeSwing then "active" else "ability"
 		end
 		return "recovery"

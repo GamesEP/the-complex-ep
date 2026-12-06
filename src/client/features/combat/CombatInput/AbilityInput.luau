@@ -38,11 +38,11 @@ local isActionBlocked = Status.isActionBlocked
 local abilitySlotInfo = Status.abilitySlotInfo
 local effectiveCooldown = Status.effectiveCooldown
 local syncMovementPolicy = Status.syncMovementPolicy
-local clearAllMotion = CombatMotion.clearAllMotion
 local startTrackedLunge = CombatMotion.startTrackedLunge
 local recordAction = ActionState.recordAction
 local canStartOffensiveAction = ActionState.canStartOffensiveAction
 local cancelHeavyCharge = ActionState.cancelHeavyCharge
+local cancelRecoveryForChain = ActionState.cancelRecoveryForChain
 
 function AbilityInput.init(context: Context.Context)
 	ctx = context
@@ -53,7 +53,7 @@ type AbilityCastSpec = {
 	predictedReadyAt: number,
 	readyAttribute: string,
 	requireFacing: boolean,
-	clearMotion: ("none" | "soft" | "hard")?,
+	clearMotion: ("soft" | "hard")?,
 	engageBonusDuration: number?,
 }
 
@@ -98,12 +98,7 @@ local function prepareAbilityCast(spec: AbilityCastSpec): PreparedCast?
 	local aim = if pick then pick.direction else facing
 
 	cancelHeavyCharge(true)
-	if spec.clearMotion == "hard" then
-		clearAllMotion(true)
-	elseif spec.clearMotion == "soft" then
-		clearAllMotion(false)
-	end
-	ctx.parryCounterEndsAt = 0
+	cancelRecoveryForChain(spec.clearMotion == "hard")
 	if facing and fallbackFacing then
 		ctx.lockedTarget = targetBody
 		ctx.lastEngageAt = if targetBody then clock + (spec.engageBonusDuration or 0) else -math.huge
@@ -127,12 +122,13 @@ function AbilityInput.spin()
 		predictedReadyAt = ctx.spinReadyAt,
 		readyAttribute = Attr.Player.SpinReadyAt,
 		requireFacing = false,
-		clearMotion = "none",
+		clearMotion = "soft",
 	})
 	if not cast then
 		return
 	end
-	local root, clock, pick, targetBody, aim = cast.root, cast.clock, cast.pick, cast.targetBody, cast.aim
+	local root, humanoid, clock, pick, targetBody, aim =
+		cast.root, cast.humanoid, cast.clock, cast.pick, cast.targetBody, cast.aim
 
 	if aim then
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + aim)
@@ -151,6 +147,7 @@ function AbilityInput.spin()
 			useWhiffPenalty = true,
 			aimDir = aim,
 		})
+		syncMovementPolicy(humanoid, spinClock)
 		Effects.spin(root)
 		Remotes.Spin:FireServer()
 	end
@@ -172,6 +169,7 @@ function AbilityInput.spin()
 				fireSpin()
 			end,
 		})
+		syncMovementPolicy(humanoid, clock)
 	else
 		fireSpin()
 	end

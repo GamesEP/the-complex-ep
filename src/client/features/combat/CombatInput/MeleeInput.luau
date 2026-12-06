@@ -28,10 +28,6 @@ local Effects = require(script.Parent.Parent.Effects)
 
 local MeleeInput = {}
 
--- While a lunge or swing is still uncancellable, a held attack polls this often to enter the
--- Heavy Charge the moment it can.
-local CHARGE_RETRY_INTERVAL = 0.03
-
 local player = Players.LocalPlayer
 local ctx: Context.Context = nil :: any
 
@@ -50,6 +46,7 @@ local startTrackedLunge = CombatMotion.startTrackedLunge
 local recordAction = ActionState.recordAction
 local canStartOffensiveAction = ActionState.canStartOffensiveAction
 local cancelHeavyCharge = ActionState.cancelHeavyCharge
+local cancelRecoveryForChain = ActionState.cancelRecoveryForChain
 
 function MeleeInput.init(context: Context.Context)
 	ctx = context
@@ -163,7 +160,7 @@ local function commitComboSwing(
 	aim: Vector3,
 	targetRadius: number
 )
-	ctx.parryCounterEndsAt = 0
+	cancelRecoveryForChain(false)
 	ctx.comboStep = Melee.nextStep(ctx.comboStep, ctx.lastSwingAt, clock, Config.COMBO_HITS, Config.COMBO_WINDOW)
 	local step = ctx.comboStep
 	local isFinisher = step >= Config.COMBO_HITS
@@ -172,7 +169,6 @@ local function commitComboSwing(
 	ctx.lockedTarget = targetBody
 	ctx.lastEngageAt = if targetBody then clock else -math.huge
 	root.CFrame = CFrame.lookAt(root.Position, root.Position + aim)
-	syncMovementPolicy(humanoid, clock)
 
 	local didLunge = false
 	local function runSwing(swingAim: Vector3, swingTarget: BasePart?, swingRadius: number, allowStep: boolean)
@@ -197,6 +193,7 @@ local function commitComboSwing(
 					useWhiffPenalty = true,
 					aimDir = swingAim,
 				})
+				syncMovementPolicy(humanoid, startedAt)
 				if not didLunge then
 					Effects.attackWindup(step)
 				end
@@ -244,6 +241,7 @@ local function commitComboSwing(
 					runSwing(abortAim, abortBody, abortRadius, true)
 				end,
 			})
+			syncMovementPolicy(humanoid, clock)
 			return
 		end
 	end
@@ -389,8 +387,8 @@ local function releaseHeavyAttack()
 	local aim = if pick then pick.direction else facing
 	local targetRadius = if pick then pick.radius else 0
 
+	cancelRecoveryForChain(false)
 	ctx.comboStep = 0
-	ctx.bufferedAction = nil
 	ctx.heavyReadyAt = now() + Config.HEAVY_ATTACK_COOLDOWN
 	ctx.lockedTarget = targetBody
 	ctx.lastEngageAt = if targetBody then clock else -math.huge
@@ -413,8 +411,10 @@ local function releaseHeavyAttack()
 				runHeavySwing(root, abortAim, abortBody, abortRadius, true)
 			end,
 		})
+		syncMovementPolicy(humanoid, clock)
 	else
 		runHeavySwing(root, aim, targetBody, targetRadius, true)
+		syncMovementPolicy(humanoid, os.clock())
 	end
 end
 
@@ -444,11 +444,12 @@ function MeleeInput.beginAttackHold()
 	local myToken = ctx.chargeToken
 	ctx.attackHeld = true
 
-	-- Keep normal combo taps instant on Begin; holding past HEAVY_CHARGE_DELAY transitions cleanly
-	-- into Heavy Charge once any in-flight lunge/swing reaches cancelAt, and auto-fires at 2 s.
-	local function enterCharge()
+	-- Keep normal combo taps instant on Begin; holding past HEAVY_CHARGE_DELAY cancels recovery
+	-- straight into Heavy Charge on the first frame `cancelAt` opens (or immediately if already in
+	-- recovery/locomotion), and auto-fires once the charge completes.
+	local function tryBeginCharge(): boolean
 		if ctx.chargeToken ~= myToken or not ctx.attackHeld then
-			return
+			return true
 		end
 		if
 			isDowned()
@@ -459,18 +460,17 @@ function MeleeInput.beginAttackHold()
 			or os.clock() < ctx.knockbackEndsAt
 		then
 			cancelHeavyCharge(false)
-			return
+			return true
 		end
-		local currentRoot = body()
-		if not currentRoot or not ready(ctx.heavyReadyAt, Attr.Player.HeavyReadyAt) then
+		local currentRoot, currentHumanoid = body()
+		if not currentRoot or not currentHumanoid or not ready(ctx.heavyReadyAt, Attr.Player.HeavyReadyAt) then
 			cancelHeavyCharge(false)
-			return
+			return true
 		end
 		local clock = os.clock()
 		local activeAction = ctx.activeAction
-		if ctx.activeLunge or (activeAction and clock < activeAction.baseCancelAt) then
-			task.delay(CHARGE_RETRY_INTERVAL, enterCharge)
-			return
+		if ctx.activeLunge or (activeAction and clock < activeAction.cancelAt) then
+			return false
 		end
 
 		local chargeMult = CombatModifiers.flooredMultiplier(
@@ -479,9 +479,9 @@ function MeleeInput.beginAttackHold()
 		)
 		local remaining = math.max(Config.HEAVY_CHARGE_SECONDS * chargeMult - Config.HEAVY_CHARGE_DELAY, 0)
 
+		cancelRecoveryForChain(false)
 		ctx.chargingHeavy = true
-		ctx.activeAction = nil
-		ctx.bufferedAction = nil
+		syncMovementPolicy(currentHumanoid, clock)
 		Effects.startCharge(currentRoot, remaining)
 		Remotes.HeavyCharge:FireServer(true)
 
@@ -491,9 +491,20 @@ function MeleeInput.beginAttackHold()
 			end
 			releaseHeavyAttack()
 		end)
+		return true
 	end
 
-	task.delay(Config.HEAVY_CHARGE_DELAY, enterCharge)
+	task.delay(Config.HEAVY_CHARGE_DELAY, function()
+		if tryBeginCharge() then
+			return
+		end
+		local conn: RBXScriptConnection
+		conn = RunService.RenderStepped:Connect(function()
+			if tryBeginCharge() then
+				conn:Disconnect()
+			end
+		end)
+	end)
 end
 
 return MeleeInput

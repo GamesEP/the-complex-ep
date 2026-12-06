@@ -377,7 +377,7 @@ local function testInterruptsAndHitboxWindows()
 		"dash i-frames negate stun"
 	)
 
-	-- Lingering active hitbox durations.
+	-- Lingering active hitbox durations & cancel alignment.
 	assert(CombatState.activeHitboxDuration("attack", 1) == Config.ATTACK_ACTIVE_SECONDS, "light swing active window")
 	assert(
 		CombatState.activeHitboxDuration("attack", Config.COMBO_HITS) == Config.ATTACK_FINISHER_ACTIVE_SECONDS,
@@ -386,6 +386,23 @@ local function testInterruptsAndHitboxWindows()
 	assert(CombatState.activeHitboxDuration("heavyAttack") == Config.HEAVY_ATTACK_ACTIVE_SECONDS, "heavy active window")
 	assert(CombatState.activeHitboxDuration("spin") == Config.SPIN_ACTIVE_SECONDS, "spin active window")
 	assert(CombatState.activeHitboxDuration("stinger") == Config.STINGER_ACTIVE_SECONDS, "stinger active window")
+	assert(
+		math.abs(Config.ATTACK_INTERVAL - Config.ANIMATIONS.attack.cancelAt) < 1e-6,
+		"ATTACK_INTERVAL matches light attack cancelAt"
+	)
+	assert(
+		math.abs(Config.ATTACK_FINISHER_INTERVAL - Config.ANIMATIONS.attackHeavy.cancelAt) < 1e-6,
+		"ATTACK_FINISHER_INTERVAL matches finisher cancelAt"
+	)
+	assert(
+		Config.ATTACK_STARTUP_SECONDS + Config.ATTACK_ACTIVE_SECONDS <= Config.ANIMATIONS.attack.cancelAt + 1e-6,
+		"light startup + active hitbox finishes before recovery cancelAt"
+	)
+	assert(
+		Config.ATTACK_FINISHER_STARTUP_SECONDS + Config.ATTACK_FINISHER_ACTIVE_SECONDS
+			<= Config.ANIMATIONS.attackHeavy.cancelAt + 1e-6,
+		"finisher startup + active hitbox finishes before recovery cancelAt"
+	)
 end
 
 -- Dodge offset (plans/gdd/systems.md): the Dash never touches the combo index, so the chain only

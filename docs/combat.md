@@ -78,10 +78,10 @@ The server accepts a press up to 0.1 s early, so a dash pressed the instant the 
 never silently refused.
 
 **The combo is judged on the server's own clock** (`os.clock`), which a client cannot move.
-`Melee.attackInterval` selects `ATTACK_INTERVAL` (0.27 s) for light combo steps and
-`ATTACK_FINISHER_INTERVAL` (0.38 s) after the heavy 3rd hit, while `ATTACK_TOLERANCE` lets
-recovery-cancels arrive a little closer than the exact interval so network jitter never drops a
-chain.
+`Melee.attackInterval` selects `ATTACK_INTERVAL` (0.24 s) for light combo steps and
+`ATTACK_FINISHER_INTERVAL` (0.34 s) after the heavy 3rd hit, matching `Config.ANIMATIONS.attack.cancelAt`
+and `attackHeavy.cancelAt`, while `ATTACK_TOLERANCE` lets recovery-cancels arrive a little closer than
+the exact interval so network jitter never drops a chain.
 
 **Enemy hitstun and progressive suppression (`Brain.applyHitstun` + `Brain.dazeSpeedFactor`).**
 Every player attack and skill goes through `hitEnemy` (`CombatService/CombatHits`) (so the upgrade damage

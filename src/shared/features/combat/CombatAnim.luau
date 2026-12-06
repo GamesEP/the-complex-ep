@@ -117,10 +117,10 @@ end
 
 local function evaluateAttack(step: number, u: number): { [string]: CFrame }
 	if step >= Config.COMBO_HITS then
-		-- Step 3 (heavy finisher): coiled overhead windup (0..0.24) -> violent downward cleave
-		-- (0.24..0.56) -> grounded follow-through recovery (0.56..1.0, cancelable at cancelAt).
-		local windupEnd = 0.24
-		local impactEnd = 0.56
+		-- Step 3 (heavy finisher): coiled overhead windup (0..0.22) -> violent downward cleave
+		-- (0.22..0.55) -> grounded follow-through recovery (0.55..1.0, cancelable at cancelAt).
+		local windupEnd = 0.22
+		local impactEnd = 0.55
 		local waistPitch: number
 		local waistYaw: number
 		local rootDrop: number
@@ -175,9 +175,9 @@ local function evaluateAttack(step: number, u: number): { [string]: CFrame }
 	end
 
 	-- Steps 1 and 2 alternate right-to-left and backhand left-to-right horizontal cleaves with a
-	-- visible follow-through recovery (`0.58..1.0`) ready to be cancelled into the next hit/skill.
+	-- visible follow-through recovery (`0.54..1.0`) ready to be cancelled into the next hit/skill.
 	local dir = if step % 2 == 1 then 1 else -1
-	local s, rec = threePhaseSwing(u, 0.20, 0.58)
+	local s, rec = threePhaseSwing(u, 0.18, 0.54)
 	local sweepT = (s + 1) * 0.5
 	local waistYaw = dir * lerpNumber(-0.72, 0.88, sweepT)
 	local waistPitch = -0.14 - 0.14 * math.max(s, 0) * (1 - 0.35 * rec)

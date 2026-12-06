@@ -21,8 +21,8 @@ Config.COMBO_WINDOW = 1.15
 -- Fastest cancelable cadence for light hits (1 & 2) and the heavy combo finisher (hit 3),
 -- matching `Config.ANIMATIONS.attack.cancelAt` and `attackHeavy.cancelAt`. The server accepts a
 -- little under this (`ATTACK_TOLERANCE`) so network jitter never drops a clean recovery cancel.
-Config.ATTACK_INTERVAL = 0.27
-Config.ATTACK_FINISHER_INTERVAL = 0.38
+Config.ATTACK_INTERVAL = 0.24
+Config.ATTACK_FINISHER_INTERVAL = 0.34
 Config.ATTACK_TOLERANCE = 0.75
 -- Input buffer window (seconds) before an attack or ability reaches its recovery cancel point:
 -- pressing the next attack/ability slightly early fires it on the first frame of recovery.
@@ -59,8 +59,8 @@ Config.LUNGE_ABORT_ANGLE = 120
 -- During Startup, Active, Lunge, Hitstop, Ability, and Recovery (until recovery finishes or an
 -- opposite/break direction triggers move-cancel with no buffered move), WalkSpeed is 0 and
 -- AutoRotate is false so directional input never causes skating between combo hits.
-Config.ATTACK_STARTUP_SECONDS = 0.06
-Config.ATTACK_FINISHER_STARTUP_SECONDS = 0.09
+Config.ATTACK_STARTUP_SECONDS = 0.045
+Config.ATTACK_FINISHER_STARTUP_SECONDS = 0.065
 Config.HEAVY_ATTACK_STARTUP_SECONDS = 0.11
 -- Brief settle after a tracked approach lunge reaches the sweet-spot so the client's arrival
 -- CFrame replicates to the server before `Attack` evaluates `Melee.inArc` (prevents first-hit whiffs).
@@ -68,8 +68,8 @@ Config.ATTACK_POST_LUNGE_SETTLE_SECONDS = 0.035
 -- Lingering multi-frame active hitbox durations (seconds): each swing/skill stays live across
 -- Heartbeat frames so multiple enemies entering the blade arc/radius/corridor are cleaved (at
 -- most once per enemy per swing), while still keeping one soft-locked target.
-Config.ATTACK_ACTIVE_SECONDS = 0.16
-Config.ATTACK_FINISHER_ACTIVE_SECONDS = 0.22
+Config.ATTACK_ACTIVE_SECONDS = 0.11
+Config.ATTACK_FINISHER_ACTIVE_SECONDS = 0.15
 Config.HEAVY_ATTACK_ACTIVE_SECONDS = 0.24
 Config.SPIN_ACTIVE_SECONDS = 0.30
 Config.STINGER_ACTIVE_SECONDS = 0.26
@@ -86,8 +86,8 @@ Config.ATTACK_HITSTOP_HEAVY = 0.075
 Config.HITSTOP_CAMERA_SHAKE_LIGHT = 0.35
 Config.HITSTOP_CAMERA_SHAKE_MEDIUM = 0.65
 Config.HITSTOP_CAMERA_SHAKE_HEAVY = 1.05
-Config.ATTACK_WHIFF_CANCEL_PENALTY = 0.04
-Config.ATTACK_MOVE_CANCEL_OFFSET = 0.04
+Config.ATTACK_WHIFF_CANCEL_PENALTY = 0.03
+Config.ATTACK_MOVE_CANCEL_OFFSET = 0.03
 Config.PARRY_COUNTER_CANCEL_AT = 0.22
 -- How long a melee hitbox with a `pushDistance` takes to shove each enemy it connects with.
 Config.HITBOX_PUSH_SECONDS = 0.2

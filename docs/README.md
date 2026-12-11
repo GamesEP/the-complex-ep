@@ -8,6 +8,7 @@ thirty-line comment block at the top of a module.
 |---|---|
 | [abilities.md](abilities.md) | The 9 active abilities drafted through the 1-of-3 run upgrade pool: catalogue, ownership, the shared `UseAbility` remote, and their maths |
 | [combat.md](combat.md) | The player's kit, all 6 enemy archetypes, 4 bosses, and the waves — and who decides what |
+| [controls.md](controls.md) | Desktop control schemes (Movement, Mouse Aim, Keyboard Only): aim resolution, rebinding, persisted settings |
 | [run.md](run.md) | 5-floor 25-room randomized run loop, 5 arena layouts, North Blast Door transitions, victory/defeat, and Retry |
 | [upgrades.md](upgrades.md) | Zero-pause 1-of-3 run upgrades, queue, 3-slot replacement, Lv. 1–4 ranks, rarities, synergies, and movement passives |
 | [style.md](style.md) | The Style Rank: where its points come from, live/reset/decay, attributes, and the drop bonus |

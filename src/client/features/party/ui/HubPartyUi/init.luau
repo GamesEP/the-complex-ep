@@ -131,6 +131,28 @@ local function HubPartyUi(props): any
 			notice = notice,
 			clockNow = clockNow,
 		}),
+		-- Desktop-only shortcut to the shared Controls overlay; the callback is injected by the
+		-- bootstrap so this feature never requires `controls` by path.
+		ControlsButton = if not metrics.touch and props.onOpenControls
+			then React.createElement("TextButton", {
+				Name = "HubControlsButton",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -ui.MARGIN, 0, topOffset),
+				Size = UDim2.fromOffset(if compact then 104 else 128, if compact then 26 else 30),
+				BackgroundColor3 = ui.OBSIDIAN,
+				BackgroundTransparency = 0.08,
+				BorderSizePixel = 0,
+				AutoButtonColor = false,
+				Font = ui.MONO_FONT,
+				TextSize = if compact then 10 else 11,
+				TextColor3 = ui.GOLD_OLD,
+				Text = "CONTROLES [T]",
+				[React.Event.Activated] = props.onOpenControls,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+			})
+			else nil,
 		Body = if twoColumn
 			then React.createElement("Frame", {
 				Name = "HubBody",
@@ -157,9 +179,10 @@ end
 
 local screen = {}
 
-function screen.start(deps: { onLaunchFeedback: (() -> ())? }?)
+function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (() -> ())? }?)
 	local world = workspace:WaitForChild("World")
 	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil
+	local onOpenControls = if deps then deps.onOpenControls else nil
 
 	Remotes.PartyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		local t = workspace:GetServerTimeNow()
@@ -223,7 +246,11 @@ function screen.start(deps: { onLaunchFeedback: (() -> ())? }?)
 	)
 
 	return UI.mount("HubPartyUi", function()
-		return React.createElement(HubPartyUi, { world = world, onLaunchFeedback = onLaunchFeedback })
+		return React.createElement(HubPartyUi, {
+			world = world,
+			onLaunchFeedback = onLaunchFeedback,
+			onOpenControls = onOpenControls,
+		})
 	end, { displayOrder = 48 })
 end
 

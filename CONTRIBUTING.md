@@ -225,9 +225,10 @@ configured in the repo:
   under `instructions`. **One file, so agent instructions cannot drift.**
 - `.mcp.json` and `opencode.json` both start the Studio MCP server through
   `scripts/studio-mcp.mjs`, which finds Studio on Windows and on Linux/Vinegar.
-- `.claude/settings.json` and `opencode.json` carry a permission split: read-only Studio and
-  build commands are pre-allowed, anything that publishes, uploads, writes back, or presses
-  Play asks first.
+- `.claude/settings.json` pre-allows every Studio MCP tool (`mcp__RobloxStudio`) and the
+  build, upload and read-only git commands, with no `ask` list, so a Studio verification
+  loop runs without a prompt per call. `opencode.json` still carries the older split:
+  read-only Studio tools allowed, `execute_luau` and `start_stop_play` ask first.
 - Skills live in `.claude/skills/`, which `opencode.json` also lists under `skills.paths` — one
   copy, shared across tools. Two are included in the repo:
 

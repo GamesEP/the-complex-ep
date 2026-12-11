@@ -32,6 +32,7 @@ local Dispatcher = require(Server.core.Net.Dispatcher)
 local VfxAssetResolver = require(Server.core.VfxAssetResolver)
 
 local CombatService = require(Server.features.combat.CombatService)
+local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
 local DebugService = require(Server.features.debug.DebugService)
 local DropService = require(Server.features.drops.DropService)
 local EnemyService = require(Server.features.enemies.EnemyService)
@@ -197,6 +198,9 @@ FlagService.start({
 	isStaff = isAdmin,
 	record = LogSink.record,
 })
+ControlSettingsService.start({
+	record = LogSink.record,
+})
 
 DebugService.start({
 	world = world,
@@ -258,6 +262,7 @@ Dispatcher.connect("PickUpgrade", UpgradeService.onPickUpgrade)
 Dispatcher.connect("ReplaceAbility", UpgradeService.onReplaceAbility)
 Dispatcher.connect("UseAbility", CombatService.useAbility)
 Dispatcher.connect("Overcharge", CombatService.overcharge)
+Dispatcher.connect("SetControlSettings", ControlSettingsService.setSettings)
 Dispatcher.connect("Diagnostic", LogSink.onClientReport)
 Dispatcher.connect("AdminCommand", DebugService.onCommand)
 
@@ -266,6 +271,7 @@ local function onPlayerRemoving(player: Player)
 	-- same file as the joins, so "what leaks when somebody leaves" is answerable by reading
 	-- rather than by grepping for PlayerRemoving.
 	CombatService.forget(player)
+	ControlSettingsService.forget(player)
 	DebugService.forget(player)
 	EnemyService.forget(player)
 	PartyService.forget(player)

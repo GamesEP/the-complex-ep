@@ -292,14 +292,33 @@ local function StartRunScreen(props)
 				pending = pending,
 				onActivate = startRun,
 			}),
+			Controls = if not metrics.touch and props.onOpenControls
+				then React.createElement("TextButton", {
+					Name = "StartControlsButton",
+					LayoutOrder = 6,
+					Size = UDim2.fromOffset(math.min(cardWidth, 320), 32),
+					BackgroundColor3 = ui.OBSIDIAN,
+					BorderSizePixel = 0,
+					AutoButtonColor = false,
+					Font = ui.MONO_FONT,
+					TextSize = 12,
+					TextColor3 = ui.GOLD_OLD,
+					Text = "ESQUEMA DE CONTROL  [T]",
+					[React.Event.Activated] = props.onOpenControls,
+				}, {
+					Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+					Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+				})
+				else nil,
 		}),
 	})
 end
 
 local screen = {}
 
-function screen.start()
+function screen.start(deps: { onOpenControls: (() -> ())? }?)
 	local world = workspace:WaitForChild("World")
+	local onOpenControls = if deps then deps.onOpenControls else nil
 
 	local function isStartScreenActive(): boolean
 		if world:GetAttribute(Attr.World.ServerMode) == "hub" then
@@ -318,7 +337,7 @@ function screen.start()
 			Remotes.StartRun:FireServer()
 		end
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.Return, Enum.KeyCode.ButtonA)
+	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.Return, Enum.KeyCode.J, Enum.KeyCode.ButtonA)
 
 	local function cycleDifficulty(delta: number)
 		local order = Config.DIFFICULTY_ORDER
@@ -340,7 +359,7 @@ function screen.start()
 			cycleDifficulty(-1)
 		end
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadLeft)
+	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadLeft, Enum.KeyCode.Left)
 
 	ContextActionService:BindActionAtPriority("StartRunDiffNext", function(_, inputState: Enum.UserInputState)
 		if not isStartScreenActive() then
@@ -350,11 +369,11 @@ function screen.start()
 			cycleDifficulty(1)
 		end
 		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadRight)
+	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadRight, Enum.KeyCode.Right)
 
 	-- Above every other screen while open.
 	return UI.mount("StartScreen", function()
-		return React.createElement(StartRunScreen, { world = world })
+		return React.createElement(StartRunScreen, { world = world, onOpenControls = onOpenControls })
 	end, { displayOrder = 50 })
 end
 

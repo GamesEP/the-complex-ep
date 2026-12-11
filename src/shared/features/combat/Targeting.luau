@@ -29,6 +29,22 @@ export type ChooseQuery = {
 	lockCone: number,
 }
 
+export type CursorChooseQuery = {
+	origin: Vector3,
+	cursorDir: Vector3,
+	-- Floor-plane world point under the cursor, when available, so hovering directly over an enemy
+	-- beats a closer enemy slightly off-cursor.
+	cursorPoint: Vector3?,
+	targets: { Melee.Target },
+	preferredIndex: number?,
+	range: number,
+	cone: number,
+	lockCone: number,
+	angleWeight: number,
+	hoverPad: number,
+	assistEnabled: boolean,
+}
+
 -- A lock survives while an attack or ability is in flight, or for `lockDuration` after the last
 -- engagement. `lastEngageAt = -math.huge` is "never engaged" and is never alive on its own.
 function Targeting.isLockAlive(
@@ -59,6 +75,64 @@ function Targeting.choose(query: ChooseQuery): Melee.TargetPick?
 		preferredIndex = query.preferredIndex,
 		lockCone = query.lockCone,
 		hasMoveInput = query.moveDir ~= nil,
+	})
+end
+
+-- Resolves the attack/ability target in Mouse Aim mode: when `assistEnabled` is false, returns nil
+-- so attacks swing strictly along `cursorDir`. When enabled, an enemy directly hovered by
+-- `cursorPoint` (within `radius + hoverPad` and within `range + radius` of `origin`) wins first;
+-- otherwise uses the same `Melee.pickTarget` rule with `cursorDir` standing in for move direction.
+function Targeting.chooseCursor(query: CursorChooseQuery): Melee.TargetPick?
+	if not query.assistEnabled then
+		return nil
+	end
+	local forward = Melee.flat(query.cursorDir)
+	if not forward or query.range <= 0 then
+		return nil
+	end
+
+	local cursorPoint = query.cursorPoint
+	if cursorPoint then
+		local bestIndex: number? = nil
+		local bestHoverDist = math.huge
+		local bestOriginDist = 0
+		local bestRadius = 0
+		local bestDir = forward
+		for idx, target in ipairs(query.targets) do
+			local radius = target.radius or 0
+			local originOffset = Vector3.new(target.position.X - query.origin.X, 0, target.position.Z - query.origin.Z)
+			local originDist = originOffset.Magnitude
+			if originDist <= query.range + radius then
+				local hoverDist = Melee.distance(cursorPoint, target.position)
+				if hoverDist <= radius + query.hoverPad and hoverDist < bestHoverDist then
+					bestHoverDist = hoverDist
+					bestIndex = idx
+					bestOriginDist = originDist
+					bestRadius = radius
+					bestDir = if originDist < 1e-3 then forward else originOffset / originDist
+				end
+			end
+		end
+		if bestIndex ~= nil then
+			return {
+				index = bestIndex,
+				direction = bestDir,
+				distance = bestOriginDist,
+				radius = bestRadius,
+			}
+		end
+	end
+
+	return Melee.pickTarget({
+		origin = query.origin,
+		facing = forward,
+		targets = query.targets,
+		range = query.range,
+		cone = query.cone,
+		angleWeight = query.angleWeight,
+		preferredIndex = query.preferredIndex,
+		lockCone = query.lockCone,
+		hasMoveInput = true,
 	})
 end
 
@@ -123,6 +197,52 @@ function Targeting.selfTest()
 	local farQuery = query(nil, north, nil)
 	farQuery.targets = far
 	assert(Targeting.choose(farQuery) == nil, "an enemy out of range is not picked")
+
+	-- Mouse Aim cursor targeting: direct hover wins, assist off returns nil, pointing away switches.
+	local cursorPick = Targeting.chooseCursor({
+		origin = origin,
+		cursorDir = east,
+		cursorPoint = Vector3.new(5.5, 0, 0.2),
+		targets = targets,
+		preferredIndex = 1,
+		range = 18,
+		cone = 70,
+		lockCone = 80,
+		angleWeight = 0.65,
+		hoverPad = 2.5,
+		assistEnabled = true,
+	})
+	assert(cursorPick and cursorPick.index == 2, "hovering an enemy picks it even while another was locked")
+
+	local noAssist = Targeting.chooseCursor({
+		origin = origin,
+		cursorDir = east,
+		cursorPoint = Vector3.new(5, 0, 0),
+		targets = targets,
+		preferredIndex = 2,
+		range = 18,
+		cone = 70,
+		lockCone = 80,
+		angleWeight = 0.65,
+		hoverPad = 2.5,
+		assistEnabled = false,
+	})
+	assert(noAssist == nil, "disabling cursor assist returns nil for pure raw cursor aim")
+
+	local awayCursor = Targeting.chooseCursor({
+		origin = origin,
+		cursorDir = south,
+		cursorPoint = Vector3.new(0, 0, 8),
+		targets = targets,
+		preferredIndex = 1,
+		range = 18,
+		cone = 70,
+		lockCone = 80,
+		angleWeight = 0.65,
+		hoverPad = 2.5,
+		assistEnabled = true,
+	})
+	assert(awayCursor == nil, "pointing cursor away from all enemies breaks lock and picks nothing")
 end
 
 return Targeting

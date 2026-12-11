@@ -10,9 +10,11 @@
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 local Theme = require(script.Parent.theme.Palette)
 
 local GothicCursor = {}
@@ -115,18 +117,45 @@ function GothicCursor.start()
 	local anchor, ember = buildDaggerRig(gui)
 	local mouseActive = isMouseMode(UserInputService:GetLastInputType())
 	local menuOpen = GuiService.MenuIsOpen
+	local keyboardCombatHidden = false
 	local customShown = false
+	local osIconEnabled = true
 	local pressed = false
 
+	local function isInActiveCombat(): boolean
+		local world = workspace:FindFirstChild("World")
+		if not world or world:GetAttribute(Attr.World.ServerMode) == "hub" then
+			return false
+		end
+		if world:GetAttribute(Attr.World.WipeReviveActive) == true then
+			return false
+		end
+		local rs = world:GetAttribute(Attr.World.RunState)
+		return rs == "fighting" or rs == "transition"
+	end
+
+	local function shouldHideForKeyboardOnly(): boolean
+		return keyboardCombatHidden
+			and not menuOpen
+			and player:GetAttribute(Attr.Player.ControlScheme) == "keyboardOnly"
+			and isInActiveCombat()
+	end
+
 	local function shouldShowCustom(): boolean
-		return mouseActive and not menuOpen and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
+		return mouseActive
+			and not menuOpen
+			and not shouldHideForKeyboardOnly()
+			and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
 	end
 
 	local function syncVisibility()
+		local hideKb = shouldHideForKeyboardOnly()
 		local show = shouldShowCustom()
+		local wantOsIcon = not show and not hideKb
 		customShown = show
+		osIconEnabled = wantOsIcon
 		anchor.Visible = show
-		UserInputService.MouseIconEnabled = not show
+		UserInputService.MouseIconEnabled = wantOsIcon
 		if not show then
 			pressed = false
 			ember.BackgroundTransparency = 1
@@ -136,6 +165,24 @@ function GothicCursor.start()
 
 	UserInputService.LastInputTypeChanged:Connect(function(inputType: Enum.UserInputType)
 		mouseActive = isMouseMode(inputType)
+		if
+			inputType == Enum.UserInputType.MouseMovement
+			or inputType == Enum.UserInputType.MouseButton1
+			or inputType == Enum.UserInputType.MouseButton2
+		then
+			keyboardCombatHidden = false
+		elseif inputType == Enum.UserInputType.Keyboard then
+			if player:GetAttribute(Attr.Player.ControlScheme) == "keyboardOnly" and isInActiveCombat() then
+				keyboardCombatHidden = true
+			end
+		end
+		syncVisibility()
+	end)
+
+	player:GetAttributeChangedSignal(Attr.Player.ControlScheme):Connect(function()
+		if player:GetAttribute(Attr.Player.ControlScheme) ~= "keyboardOnly" then
+			keyboardCombatHidden = false
+		end
 		syncVisibility()
 	end)
 
@@ -150,9 +197,20 @@ function GothicCursor.start()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject)
-		if customShown and input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			if player:GetAttribute(Attr.Player.ControlScheme) == "keyboardOnly" and isInActiveCombat() then
+				keyboardCombatHidden = true
+			end
+		elseif customShown and input.UserInputType == Enum.UserInputType.MouseButton1 then
 			pressed = true
 			ember.BackgroundTransparency = 0.25
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseMovement and keyboardCombatHidden then
+			keyboardCombatHidden = false
+			syncVisibility()
 		end
 	end)
 
@@ -164,8 +222,10 @@ function GothicCursor.start()
 	end)
 
 	RunService:BindToRenderStep("GothicCursor", Enum.RenderPriority.Last.Value, function()
+		local hideKb = shouldHideForKeyboardOnly()
 		local show = shouldShowCustom()
-		if show ~= customShown then
+		local wantOsIcon = not show and not hideKb
+		if show ~= customShown or wantOsIcon ~= osIconEnabled then
 			syncVisibility()
 		end
 		if not customShown then

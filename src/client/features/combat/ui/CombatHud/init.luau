@@ -29,6 +29,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local ControlSchemes = require(Shared.features.controls.ControlSchemes)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local StyleRankRule = require(Shared.features.style.StyleRank)
 
@@ -116,6 +117,12 @@ local function CombatHud(props: any): any
 	local hasDoubleDash = hooks.useAttribute(player, Attr.Player.HasDoubleDash) == true
 	local hasDashBoost = hooks.useAttribute(player, Attr.Player.HasDashBoost) == true
 	local hasSwiftDash = hooks.useAttribute(player, Attr.Player.HasSwiftDash) == true
+	local rawControlScheme = hooks.useAttribute(player, Attr.Player.ControlScheme)
+	local controlScheme: ControlSchemes.SchemeId = if ControlSchemes.isValidScheme(rawControlScheme)
+		then rawControlScheme :: ControlSchemes.SchemeId
+		else ControlSchemes.defaults().scheme
+	local keycaps = ControlSchemes.keycaps(controlScheme)
+	local schemeDef = ControlSchemes.DEFS[controlScheme]
 
 	-- Active ability slots and levels come from drafted run upgrades (`AbilitySlot1..3`).
 	local rawSlot1 = hooks.useAttribute(player, Attr.Player.AbilitySlot1)
@@ -255,6 +262,7 @@ local function CombatHud(props: any): any
 				overcharge = if hasOvercharge then overchargeMeter else nil,
 				-- The server clears `OverchargeUntil` when the burst ends, so this re-renders then.
 				overchargeActive = hasOvercharge and overchargeUntil > 0,
+				overchargeKey = keycaps.overcharge,
 				kick = styleKick,
 				topOffset = topOffset,
 				compact = metrics.compact,
@@ -308,18 +316,41 @@ local function CombatHud(props: any): any
 			slotAbility = slotAbility,
 			slotLevel = slotLevel,
 			slotTimers = slotTimers,
+			keycaps = keycaps,
 			overchargeReady = hasOvercharge and overchargeMeter >= 1 and overchargeUntil <= 0,
 		}),
+		ControlsChip = if not metrics.touch and props.onOpenControls
+			then React.createElement("TextButton", {
+				Name = "ControlsShortcut",
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, ui.MARGIN, 1, -ui.MARGIN),
+				Size = UDim2.fromOffset(0, 26),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = ui.OBSIDIAN,
+				BackgroundTransparency = 0.12,
+				BorderSizePixel = 0,
+				Font = ui.MONO_FONT,
+				TextSize = 11,
+				TextColor3 = ui.GOLD_OLD,
+				Text = `CONTROLES [{keycaps.controlsMenu}]  ·  {schemeDef.shortLabel}`,
+				[React.Event.Activated] = props.onOpenControls,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+				Pad = React.createElement(ui.Pad, { left = 9, right = 9 }),
+			})
+			else nil,
 	})
 end
 
 local screen = {}
 
-function screen.start()
+function screen.start(deps: { onOpenControls: (() -> ())? }?)
 	-- Yields until the server has built the room; the HUD has nothing to show before that.
 	local world = workspace:WaitForChild("World")
+	local onOpenControls = if deps then deps.onOpenControls else nil
 	local mounted = UI.mount("CombatHud", function()
-		return React.createElement(CombatHud, { world = world })
+		return React.createElement(CombatHud, { world = world, onOpenControls = onOpenControls })
 	end)
 	return mounted
 end

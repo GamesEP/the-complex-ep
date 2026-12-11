@@ -16,7 +16,7 @@ local Melee = require(Shared.features.combat.Melee)
 
 local Context = require(script.Parent.Context)
 local Status = require(script.Parent.Status)
-local TargetLock = require(script.Parent.TargetLock)
+local AimResolver = require(script.Parent.AimResolver)
 local CombatMotion = require(script.Parent.CombatMotion)
 local ActionState = require(script.Parent.ActionState)
 
@@ -83,23 +83,14 @@ local function prepareAbilityCast(spec: AbilityCastSpec): PreparedCast?
 		return nil
 	end
 
-	local moveDir = Melee.flat(humanoid.MoveDirection)
-	local fallbackFacing = Melee.flat(root.CFrame.LookVector)
-	local facing = moveDir or fallbackFacing
-	if spec.requireFacing and (not facing or not fallbackFacing) then
+	local pick, targetBody, aim = AimResolver.resolveOffensiveAim(root, humanoid, clock)
+	if spec.requireFacing and not aim then
 		return nil
 	end
 
-	local pick: Melee.TargetPick? = nil
-	local targetBody: BasePart? = nil
-	if facing and fallbackFacing then
-		pick, targetBody = TargetLock.selectTarget(root, moveDir, fallbackFacing, clock)
-	end
-	local aim = if pick then pick.direction else facing
-
 	cancelHeavyCharge(true)
 	cancelRecoveryForChain(spec.clearMotion == "hard")
-	if facing and fallbackFacing then
+	if aim then
 		ctx.lockedTarget = targetBody
 		ctx.lastEngageAt = if targetBody then clock + (spec.engageBonusDuration or 0) else -math.huge
 	end
@@ -164,7 +155,7 @@ function AbilityInput.spin()
 			onComplete = function()
 				fireSpin()
 			end,
-			allowMoveAbort = true,
+			allowMoveAbort = not AimResolver.isMouseAimActive(),
 			onAbort = function()
 				fireSpin()
 			end,

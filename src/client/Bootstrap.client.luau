@@ -20,6 +20,7 @@ local BuildStamp = require(Client.features.environment.ui.BuildStamp)
 local ArenaTheme = require(Client.features.world.ArenaTheme)
 local CombatHud = require(Client.features.combat.ui.CombatHud)
 local CombatInput = require(Client.features.combat.CombatInput)
+local ControlsModal = require(Client.features.controls.ui.ControlsModal)
 local DevPanel = require(Client.features.debug.ui.DevPanel)
 local DoorGuide = require(Client.features.run.DoorGuide)
 local DropVisuals = require(Client.features.drops.DropVisuals)
@@ -73,7 +74,10 @@ if not Environment.isProduction() then
 end
 
 -- Last: it waits for the server to have built the room, and nothing above should wait with it.
-CombatHud.start()
+ControlsModal.start()
+CombatHud.start({
+	onOpenControls = ControlsModal.toggle,
+})
 -- Zero-pause 1-of-3 upgrade banner sits over the HUD without blocking combat.
 UpgradeChoice.start({
 	onPickFeedback = function()
@@ -86,7 +90,10 @@ HubPartyUi.start({
 	onLaunchFeedback = function()
 		IsoCamera.shake(0.36, 0.16)
 	end,
+	onOpenControls = ControlsModal.toggle,
 })
-StartScreen.start()
+StartScreen.start({
+	onOpenControls = ControlsModal.toggle,
+})
 WipeReviveModal.start()
 RunResult.start()

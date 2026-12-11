@@ -78,4 +78,41 @@ function TargetLock.selectTarget(
 	return pick, targetBody
 end
 
+-- Resolves the attack/ability target in Mouse Aim mode using the cursor ray direction & floor point.
+-- When `assistEnabled` is false, returns `nil, nil` so attacks swing strictly along `cursorDir`.
+function TargetLock.selectCursorTarget(
+	root: BasePart,
+	cursorDir: Vector3,
+	cursorPoint: Vector3?,
+	clock: number,
+	assistEnabled: boolean
+): (Melee.TargetPick?, BasePart?)
+	if not assistEnabled then
+		return nil, nil
+	end
+	local targets, bodies = enemyTargets()
+	local preferredIndex: number? = nil
+	local lockAlive =
+		Targeting.isLockAlive(ctx.activeAction ~= nil, clock, ctx.lastEngageAt, Config.TARGET_LOCK_DURATION)
+	local lockedTarget = ctx.lockedTarget
+	if lockedTarget and lockAlive and lockedTarget:IsDescendantOf(workspace) then
+		preferredIndex = table.find(bodies, lockedTarget)
+	end
+	local pick = Targeting.chooseCursor({
+		origin = root.Position,
+		cursorDir = cursorDir,
+		cursorPoint = cursorPoint,
+		targets = targets,
+		preferredIndex = preferredIndex,
+		range = Config.AIM_ASSIST_RANGE,
+		cone = Config.MOUSE_AIM_ASSIST_CONE,
+		lockCone = Config.MOUSE_AIM_LOCK_CONE,
+		angleWeight = Config.AIM_ASSIST_ANGLE_WEIGHT,
+		hoverPad = Config.MOUSE_AIM_HOVER_PAD,
+		assistEnabled = assistEnabled,
+	})
+	local targetBody: BasePart? = if pick then bodies[pick.index] else nil
+	return pick, targetBody
+end
+
 return TargetLock

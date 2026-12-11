@@ -22,6 +22,7 @@ local Targeting = require(Shared.features.combat.Targeting)
 
 local Context = require(script.Parent.Context)
 local Status = require(script.Parent.Status)
+local AimResolver = require(script.Parent.AimResolver)
 local CombatMotion = require(script.Parent.CombatMotion)
 local MeleeInput = require(script.Parent.MeleeInput)
 local AbilityInput = require(script.Parent.AbilityInput)
@@ -40,10 +41,14 @@ local ctx: Context.Context = nil :: any
 local body = Status.body
 local isDowned = Status.isDowned
 local isStunned = Status.isStunned
+local isInputGated = Status.isInputGated
 local isMovementLockedByRunState = Status.isMovementLockedByRunState
 local currentPhase = Status.currentPhase
 local syncMovementPolicy = Status.syncMovementPolicy
 local wallCastParams = CombatMotion.wallCastParams
+local isMouseAimActive = AimResolver.isMouseAimActive
+local cursorWorldAndDir = AimResolver.cursorWorldAndDir
+local updateCursorAim: ((BasePart?, Vector3?, Vector3?) -> ())? = (Effects :: any).updateCursorAim
 
 function CombatFrame.init(context: Context.Context)
 	ctx = context
@@ -68,6 +73,9 @@ local function releaseWithoutBody(clock: number)
 	ctx.bufferedAction = nil
 	ctx.lockedTarget = nil
 	Effects.updateLockIndicator(nil)
+	if updateCursorAim then
+		updateCursorAim(nil, nil, nil)
+	end
 end
 
 -- Downed, locked by the run state, grabbed, stunned or knocked back: nothing chains and nothing
@@ -88,6 +96,9 @@ local function holdWhileDisabled(humanoid: Humanoid, clock: number): boolean
 		ctx.lockedTarget = nil
 		syncMovementPolicy(humanoid, clock, false)
 		Effects.updateLockIndicator(nil)
+		if updateCursorAim then
+			updateCursorAim(nil, nil, nil)
+		end
 		return true
 	end
 	return false
@@ -156,8 +167,9 @@ local function expireFinishedAction(clock: number)
 end
 
 -- 3. Soft target lock check: stay locked on neutral or general-direction input (<=60 deg),
--- drop immediately when steering outside TARGET_LOCK_CONE. True when steering broke the lock.
-local function maintainSoftLock(root: BasePart, clock: number, moveDirNow: Vector3?): boolean
+-- drop immediately when steering outside the lock cone. In Mouse Aim, steering is the cursor
+-- direction so moving the cursor away drops the lock while kiting with WASD keeps it.
+local function maintainSoftLock(root: BasePart, clock: number, steeringInput: Vector3?, lockCone: number): boolean
 	local lockedTarget = ctx.lockedTarget
 	if not lockedTarget then
 		return false
@@ -173,31 +185,34 @@ local function maintainSoftLock(root: BasePart, clock: number, moveDirNow: Vecto
 		lockQuery.origin = root.Position
 		lockQuery.targetPosition = lockedTarget.Position
 		lockQuery.targetRadius = targetRadius
-		lockQuery.moveInput = moveDirNow
+		lockQuery.moveInput = steeringInput
 		lockQuery.maxRange = Config.TARGET_LOCK_BREAK_RANGE
-		lockQuery.lockCone = Config.TARGET_LOCK_CONE
+		lockQuery.lockCone = lockCone
 		if not Melee.shouldKeepLock(lockQuery) then
 			ctx.lockedTarget = nil
-			return moveDirNow ~= nil
+			return steeringInput ~= nil
 		end
 	end
 	return false
 end
 
--- 4. Recovery move-cancel: ONLY an opposite/break direction (outside TARGET_LOCK_CONE of
--- the locked enemy or swing aim) with NO buffered move unlocks WalkSpeed/AutoRotate early.
--- Neutral or toward-target input stays 100% locked until Recovery ends or next hit chains.
--- Returns the phase the rest of the frame acts on.
+-- 4. Recovery move-cancel: ONLY an opposite/break direction with NO buffered move unlocks
+-- WalkSpeed/AutoRotate early; neutral or toward-target input stays locked until Recovery ends.
+-- Mouse Aim keeps the same rule but judges WASD against the cursor-aimed swing, never against
+-- the cursor lock: the cursor is aim, not movement, so drifting it must not free the feet.
 local function applyRecoveryMoveCancel(
 	clock: number,
 	moveDirNow: Vector3?,
-	brokeLockThisFrame: boolean
+	brokeLockThisFrame: boolean,
+	mouseAim: boolean
 ): CombatState.Phase
 	local phaseNow: CombatState.Phase = currentPhase(clock)
 	local activeAction = ctx.activeAction
 	if activeAction and phaseNow == "recovery" and moveDirNow ~= nil then
 		local steeringAway = false
-		if brokeLockThisFrame then
+		if mouseAim then
+			steeringAway = CombatState.isSteeringAway(activeAction.aimDir, moveDirNow, Config.TARGET_LOCK_CONE)
+		elseif brokeLockThisFrame then
 			steeringAway = true
 		elseif not ctx.lockedTarget then
 			steeringAway = CombatState.isSteeringAway(activeAction.aimDir, moveDirNow, Config.TARGET_LOCK_CONE)
@@ -297,8 +312,16 @@ function CombatFrame.step(dt: number)
 	expireFinishedAction(clock)
 
 	local moveDirNow = Melee.flat(humanoid.MoveDirection)
-	local brokeLockThisFrame = maintainSoftLock(root, clock, moveDirNow)
-	local phaseNow: CombatState.Phase = applyRecoveryMoveCancel(clock, moveDirNow, brokeLockThisFrame)
+	local mouseAim = isMouseAimActive()
+	local cursorPoint: Vector3? = nil
+	local cursorDir: Vector3? = nil
+	if mouseAim then
+		cursorPoint, cursorDir = cursorWorldAndDir(root)
+	end
+	local lockDir = if mouseAim then cursorDir else moveDirNow
+	local lockCone = if mouseAim then Config.MOUSE_AIM_LOCK_CONE else Config.TARGET_LOCK_CONE
+	local brokeLockThisFrame = maintainSoftLock(root, clock, lockDir, lockCone)
+	local phaseNow: CombatState.Phase = applyRecoveryMoveCancel(clock, moveDirNow, brokeLockThisFrame, mouseAim)
 
 	-- 5. Enforce WalkSpeed & AutoRotate for the resolved phase.
 	syncMovementPolicy(humanoid, clock, false, dt)
@@ -306,7 +329,20 @@ function CombatFrame.step(dt: number)
 	dampAirAttackFall(root, humanoid, phaseNow)
 	faceLockedTarget(root, clock, dt, phaseNow)
 
+	-- While charging Heavy Attack in Mouse Aim, visibly turn toward the cursor so the player reads
+	-- where the 160 deg cleave will land even while strafing with WASD.
+	if mouseAim and cursorDir and ctx.chargingHeavy and not ctx.activeLunge and clock >= ctx.dashEndsAt then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + cursorDir)
+	end
+
 	Effects.updateLockIndicator(ctx.lockedTarget)
+	if updateCursorAim then
+		if mouseAim and not isInputGated() and AimResolver.settings().cursorReticle then
+			updateCursorAim(root, cursorPoint, cursorDir)
+		else
+			updateCursorAim(nil, nil, nil)
+		end
+	end
 end
 
 return CombatFrame

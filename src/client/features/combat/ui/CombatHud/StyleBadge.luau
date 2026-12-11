@@ -45,6 +45,7 @@ export type Props = {
 	-- 0..1 when the player owns the Sobrecarga passive, nil otherwise.
 	overcharge: number?,
 	overchargeActive: boolean,
+	overchargeKey: string?,
 	-- 1 the instant the letter climbs, easing to 0 (a binding from CombatHud).
 	kick: any,
 	topOffset: number,
@@ -60,9 +61,10 @@ local function StyleBadge(props: Props)
 	local squadBlock = if squadRank then SQUAD_HEIGHT + 4 else 0
 	local overcharge = props.overcharge
 	local overchargeTop = letterHeight + METER_HEIGHT + 4 + squadBlock
+	local overchargeKey = props.overchargeKey or "R"
 	local overchargeText = if props.overchargeActive
 		then "SOBRECARGA ACTIVA"
-		elseif overcharge and overcharge >= 1 then "SOBRECARGA · R"
+		elseif overcharge and overcharge >= 1 then `SOBRECARGA · {overchargeKey}`
 		else "SOBRECARGA"
 	return React.createElement("Frame", {
 		Name = "StyleBadge",

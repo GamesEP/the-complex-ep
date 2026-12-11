@@ -17,6 +17,7 @@ local PARTS = {
 	"Animations",
 	"Audio",
 	"Combat",
+	"Controls",
 	"Debug",
 	"Diagnostics",
 	"Difficulty",

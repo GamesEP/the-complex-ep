@@ -47,9 +47,14 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   (con anillo de carga del ataque pesado y pulso de escape al estar atrapado), dash, bloqueo/parry
   y las 3 habilidades activas que el jugador ha ganado en la run (`Config.ABILITY_SLOTS`; ver Mejoras
   de run en [systems.md](systems.md)) con emblema, barrido de recarga y cuenta atrás, intercambiables con
-  `1`/`2`/`3` (o clic / cruceta en mando) y lanzables con `E` / `Y` / `R1` (o toque directo en
-  móvil), además de indicadores discretos para pasivas de movimiento activas (doble salto, doble
-  dash).
+  `1`/`2`/`3` (o clic / cruceta en mando) y lanzables con `E` / `Y` / `R1` (o lanzamiento directo
+  `U`/`I`/`O` en el esquema *Solo teclado*, o toque directo en móvil), mostrando dinámicamente las
+  teclas del esquema activo, además de indicadores discretos para pasivas de movimiento activas
+  (doble salto, doble dash).
+- Botón discreto de **Controles (`T`)** accesible desde el Hub, `StartScreen` y `CombatHud` que abre
+  `ControlsModal` (`client/features/controls/ui/ControlsModal.luau`) sin pausar la run, donde el
+  jugador elige entre **Movimiento (Clásico)**, **Apuntado con ratón** (con opciones de asistencia,
+  dash al cursor y mira en el suelo) y **Solo teclado**, con resumen visual de atajos en vivo.
 - **Combate profundo** (`CD-02`–`CD-08`, ver [systems.md](systems.md); sin construir):
   - La **letra de Rango de Estilo** propia, grande y con su color, en la esquina superior
     derecha, con una barra de progreso a la siguiente letra y la letra del escuadrón debajo

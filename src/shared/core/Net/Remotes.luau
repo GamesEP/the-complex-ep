@@ -87,6 +87,10 @@ return {
 	-- -> client only (docs/net-contract.md).
 	Knockback = remote("Knockback"),
 
+	-- Player control-scheme preferences (docs/controls.md). Persisted server-side and replicated
+	-- back as attributes on the Player (`Attr.Player.ControlScheme` et al.).
+	SetControlSettings = remote("SetControlSettings"),
+
 	-- Faults a client saw and the server could not. Client -> server, and the one remote whose
 	-- payload outlives the session, so it is validated twice — once by the contract and once
 	-- field by field in LogSink.

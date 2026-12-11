@@ -425,9 +425,13 @@ button.
 | Active Ability (the drafted slots `1` / `2` / `3`, see [abilities.md](abilities.md)) | `1`/`2`/`3` select, `E` cast | D-Pad select, Y / R1 cast | Direct radial ability actuators |
 | Block / Parry (hold) | Right click, F | L1 | Radial `BLK` actuator |
 
+The table is the default `movement` scheme. Desktop players can switch to Mouse Aim or Keyboard
+Only (J/K/L, U/I/O); key maps and aim sources per scheme are in [controls.md](controls.md).
+
 Every input device — mouse, gamepad and touch — uses the same DMC-style soft target lock,
 tracked sweet-spot lunge, and recovery-cancel system (`Melee.pickTarget`, `Melee.shouldKeepLock`,
-`Melee.lungeDistance`, and `CombatAnim.canInterrupt`), ignoring the mouse cursor. Pressing any
+`Melee.lungeDistance`, and `CombatAnim.canInterrupt`). Aim comes from movement direction unless
+the player picked Mouse Aim, where the cursor replaces it (`CombatInput/AimResolver`). Pressing any
 basic attack or melee skill (Spin, Stinger, Heavy Attack) locks onto the best enemy within
 `AIM_ASSIST_RANGE` inside the forward `AIM_ASSIST_CONE` weighted toward angular alignment
 (`AIM_ASSIST_ANGLE_WEIGHT`), renders a ground lock ring via `Effects.updateLockIndicator`, and

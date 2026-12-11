@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local ControlSchemes = require(Shared.features.controls.ControlSchemes)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 
 local Context = require(script.Parent.Context)
@@ -45,23 +46,32 @@ function InputBindings.init(context: Context.Context)
 	ctx = context
 end
 
-local ACTIONS = {
-	Dash = {
-		run = DefensiveInput.dash,
-		title = "Dash",
-		inputs = { Enum.KeyCode.LeftShift, Enum.KeyCode.Q, Enum.KeyCode.ButtonB, Enum.KeyCode.ButtonL2 },
-	},
-	Ability = {
-		run = AbilityInput.useActiveAbility,
-		title = "Habilidad",
-		inputs = { Enum.KeyCode.E, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 },
-	},
+type SchemeActionMap = {
+	Dash: { Enum.UserInputType | Enum.KeyCode },
+	Ability: { Enum.UserInputType | Enum.KeyCode },
+	Overcharge: { Enum.UserInputType | Enum.KeyCode },
+	Attack: { Enum.UserInputType | Enum.KeyCode },
+	Block: { Enum.UserInputType | Enum.KeyCode },
+}
+
+local MOUSE_SCHEME_INPUTS: SchemeActionMap = {
+	Dash = { Enum.KeyCode.LeftShift, Enum.KeyCode.Q, Enum.KeyCode.ButtonB, Enum.KeyCode.ButtonL2 },
+	Ability = { Enum.KeyCode.E, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 },
 	-- CD-08: R on keyboard, L3 on a gamepad; touch gets a button that appears when the meter is full.
-	Overcharge = {
-		run = AbilityInput.overcharge,
-		title = "Sobrecarga",
-		inputs = { Enum.KeyCode.R, Enum.KeyCode.ButtonL3 },
-	},
+	Overcharge = { Enum.KeyCode.R, Enum.KeyCode.ButtonL3 },
+	Attack = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 },
+	Block = { Enum.UserInputType.MouseButton2, Enum.KeyCode.F, Enum.KeyCode.ButtonL1 },
+}
+
+-- Keyboard-only layout (plans/gdd/systems.md): WASD move, Space jump, J/K/L combat, U/I/O direct
+-- cast slots 1/2/3, H/R Overcharge. Leaves Q/E/F completely free for zero-pause 1-of-3 upgrades.
+-- Gamepad inputs stay bound across every scheme so controller play always works seamlessly.
+local KEYBOARD_ONLY_INPUTS: SchemeActionMap = {
+	Dash = { Enum.KeyCode.L, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB, Enum.KeyCode.ButtonL2 },
+	Ability = { Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 },
+	Overcharge = { Enum.KeyCode.H, Enum.KeyCode.R, Enum.KeyCode.ButtonL3 },
+	Attack = { Enum.KeyCode.J, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 },
+	Block = { Enum.KeyCode.K, Enum.KeyCode.ButtonL1 },
 }
 
 local ABILITY_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, run: () -> () } } = {
@@ -102,37 +112,62 @@ local ABILITY_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, run: () -> () 
 	},
 }
 
-local ATTACK_INPUTS: { Enum.UserInputType | Enum.KeyCode } =
-	{ Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 }
-local BLOCK_INPUTS: { Enum.UserInputType | Enum.KeyCode } =
-	{ Enum.UserInputType.MouseButton2, Enum.KeyCode.F, Enum.KeyCode.ButtonL1 }
+local DIRECT_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, slot: number } } = {
+	{ name = "AbilityDirectSlot1", key = Enum.KeyCode.U, slot = 1 },
+	{ name = "AbilityDirectSlot2", key = Enum.KeyCode.I, slot = 2 },
+	{ name = "AbilityDirectSlot3", key = Enum.KeyCode.O, slot = 3 },
+}
 
-function InputBindings.bindInputs()
-	for name, action in pairs(ACTIONS) do
-		-- `createTouchButton = false`: mobile touch buttons are rendered by CombatHud's machined
-		-- radial Hazard Arc (docs/ui-design-system.md) and call the public hooks directly.
-		ContextActionService:BindActionAtPriority(name, function(_, state: Enum.UserInputState)
-			if state ~= Enum.UserInputState.Begin then
-				return Enum.ContextActionResult.Pass
-			end
-			action.run()
-			return Enum.ContextActionResult.Sink
-		end, false, Enum.ContextActionPriority.High.Value, table.unpack(action.inputs))
+local SCHEME_ACTION_NAMES = {
+	"Dash",
+	"Ability",
+	"Overcharge",
+	"Attack",
+	"Block",
+	"AbilityDirectSlot1",
+	"AbilityDirectSlot2",
+	"AbilityDirectSlot3",
+}
+
+local function safeUnbind(actionName: string)
+	local cas: any = ContextActionService
+	if type(cas.UnbindAction) == "function" then
+		ContextActionService:UnbindAction(actionName)
 	end
+end
 
-	-- Switch active swordsman ability with keys 1, 2, 3 (and gamepad D-pad left/right).
-	for _, binding in ipairs(ABILITY_SLOT_BINDINGS) do
-		ContextActionService:BindActionAtPriority(binding.name, function(_, state: Enum.UserInputState)
-			if state ~= Enum.UserInputState.Begin then
-				return Enum.ContextActionResult.Pass
-			end
-			binding.run()
-			return Enum.ContextActionResult.Sink
-		end, false, Enum.ContextActionPriority.High.Value, binding.key)
+local function bindSimpleAction(name: string, run: () -> (), inputs: { Enum.UserInputType | Enum.KeyCode })
+	-- `createTouchButton = false`: mobile touch buttons are rendered by CombatHud's machined
+	-- radial Hazard Arc (docs/ui-design-system.md) and call the public hooks directly.
+	ContextActionService:BindActionAtPriority(name, function(_, state: Enum.UserInputState)
+		if state ~= Enum.UserInputState.Begin then
+			return Enum.ContextActionResult.Pass
+		end
+		run()
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.ContextActionPriority.High.Value, table.unpack(inputs))
+end
+
+local function bindSchemeActions(scheme: ControlSchemes.SchemeId)
+	for _, actionName in ipairs(SCHEME_ACTION_NAMES) do
+		safeUnbind(actionName)
+	end
+	local map = if scheme == "keyboardOnly" then KEYBOARD_ONLY_INPUTS else MOUSE_SCHEME_INPUTS
+
+	bindSimpleAction("Dash", DefensiveInput.dash, map.Dash)
+	bindSimpleAction("Ability", AbilityInput.useActiveAbility, map.Ability)
+	bindSimpleAction("Overcharge", AbilityInput.overcharge, map.Overcharge)
+
+	if scheme == "keyboardOnly" then
+		for _, entry in ipairs(DIRECT_SLOT_BINDINGS) do
+			bindSimpleAction(entry.name, function()
+				AbilityInput.castAbilitySlot(entry.slot)
+			end, { entry.key })
+		end
 	end
 
 	-- Attack: tap fires the basic combo immediately; holding continuously for HEAVY_CHARGE_SECONDS
-	-- (2 s) charges and unleashes the Heavy Attack. Releasing early cancels the charge cleanly.
+	-- charges and unleashes the Heavy Attack. Releasing early cancels the charge cleanly.
 	ContextActionService:BindActionAtPriority("Attack", function(_, state: Enum.UserInputState, input: InputObject)
 		if state == Enum.UserInputState.Begin then
 			if Status.pointerOverGuiButton(input) then
@@ -145,7 +180,7 @@ function InputBindings.bindInputs()
 			return Enum.ContextActionResult.Sink
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.ContextActionPriority.High.Value, table.unpack(ATTACK_INPUTS))
+	end, false, Enum.ContextActionPriority.High.Value, table.unpack(map.Attack))
 
 	-- Hold-to-block action: Begin raises guard (and opens the Parry window), End/Cancel lowers it.
 	ContextActionService:BindActionAtPriority("Block", function(_, state: Enum.UserInputState)
@@ -157,7 +192,30 @@ function InputBindings.bindInputs()
 			return Enum.ContextActionResult.Sink
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.ContextActionPriority.High.Value, table.unpack(BLOCK_INPUTS))
+	end, false, Enum.ContextActionPriority.High.Value, table.unpack(map.Block))
+end
+
+function InputBindings.bindInputs()
+	-- Switch active swordsman ability with keys 1, 2, 3 (and gamepad D-pad left/right).
+	for _, binding in ipairs(ABILITY_SLOT_BINDINGS) do
+		ContextActionService:BindActionAtPriority(binding.name, function(_, state: Enum.UserInputState)
+			if state ~= Enum.UserInputState.Begin then
+				return Enum.ContextActionResult.Pass
+			end
+			binding.run()
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, binding.key)
+	end
+
+	-- Read the attribute itself rather than AimResolver's cache: both listen to the same signal
+	-- and Roblox does not order handlers, so the cache may not have refreshed yet.
+	local function schemeNow(): ControlSchemes.SchemeId
+		return ControlSchemes.sanitize({ scheme = player:GetAttribute(Attr.Player.ControlScheme) }).scheme
+	end
+	bindSchemeActions(schemeNow())
+	player:GetAttributeChangedSignal(Attr.Player.ControlScheme):Connect(function()
+		bindSchemeActions(schemeNow())
+	end)
 end
 
 function InputBindings.bindStatusListeners()

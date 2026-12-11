@@ -87,6 +87,10 @@ Contract.remotes = {
 		args = { Validate.string, Validate.vector3 },
 	},
 
+	-- Player control-scheme preferences (docs/controls.md). No phase: editable in Hub, StartScreen,
+	-- mid-Run, or RunResult; applied field by field by `ControlSchemes.merge` in `ControlSettingsService`.
+	SetControlSettings = { rate = 4, args = { Validate.table } },
+
 	-- A client saying what broke on it. Metered hard and shape-checked twice — once here as a
 	-- table, once field by field in LogSink — because unlike every other remote in this file it
 	-- ends up in persistent storage, and a channel a client can write to a DataStore through is

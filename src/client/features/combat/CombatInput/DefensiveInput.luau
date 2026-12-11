@@ -13,10 +13,10 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
-local Melee = require(Shared.features.combat.Melee)
 
 local Context = require(script.Parent.Context)
 local Status = require(script.Parent.Status)
+local AimResolver = require(script.Parent.AimResolver)
 local CombatMotion = require(script.Parent.CombatMotion)
 local ActionState = require(script.Parent.ActionState)
 
@@ -63,7 +63,7 @@ function DefensiveInput.dash()
 	if not allowed then
 		return
 	end
-	local direction = Melee.flat(humanoid.MoveDirection) or Melee.flat(root.CFrame.LookVector)
+	local direction = AimResolver.resolveDashDirection(root, humanoid)
 	if not direction then
 		return
 	end

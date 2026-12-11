@@ -20,7 +20,7 @@ local Melee = require(Shared.features.combat.Melee)
 
 local Context = require(script.Parent.Context)
 local Status = require(script.Parent.Status)
-local TargetLock = require(script.Parent.TargetLock)
+local AimResolver = require(script.Parent.AimResolver)
 local CombatMotion = require(script.Parent.CombatMotion)
 local ActionState = require(script.Parent.ActionState)
 
@@ -40,7 +40,9 @@ local isInputGated = Status.isInputGated
 local isActionBlocked = Status.isActionBlocked
 local canPerform = Status.canPerform
 local syncMovementPolicy = Status.syncMovementPolicy
-local selectTarget = TargetLock.selectTarget
+local resolveOffensiveAim = AimResolver.resolveOffensiveAim
+local steeringDir = AimResolver.steeringDir
+local isMouseAimActive = AimResolver.isMouseAimActive
 local clearAllMotion = CombatMotion.clearAllMotion
 local startAttackStep = CombatMotion.startAttackStep
 local startTrackedLunge = CombatMotion.startTrackedLunge
@@ -131,9 +133,9 @@ local function beginMeleeStartup(spec: StartupSpec)
 				currentAim = toTarget
 			end
 		else
-			local moveDir = Melee.flat(currentHumanoid.MoveDirection)
-			if moveDir then
-				currentAim = CombatState.microPivot(initialAim, moveDir, Config.ATTACK_STARTUP_MICRO_PIVOT_DEG)
+			local steer = steeringDir(root, currentHumanoid)
+			if steer then
+				currentAim = CombatState.microPivot(initialAim, steer, Config.ATTACK_STARTUP_MICRO_PIVOT_DEG)
 			end
 		end
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + currentAim)
@@ -236,7 +238,7 @@ local function commitComboSwing(
 				onComplete = function(finalAim: Vector3)
 					runSwing(finalAim, targetBody, targetRadius, false)
 				end,
-				allowMoveAbort = true,
+				allowMoveAbort = not isMouseAimActive(),
 				onAbort = function(abortAim: Vector3, abortBody: BasePart?, abortRadius: number)
 					didLunge = false
 					runSwing(abortAim, abortBody, abortRadius, true)
@@ -293,18 +295,10 @@ function MeleeInput.attack()
 		return
 	end
 
-	-- Every input device (mouse, gamepad, touch) swings along where the character is moving or
-	-- looking, keeping the locked target on neutral/general-direction input or snapping to a new
-	-- target when steering in another direction.
-	local moveDir = Melee.flat(humanoid.MoveDirection)
-	local fallbackFacing = Melee.flat(root.CFrame.LookVector)
-	local facing = moveDir or fallbackFacing
-	if not facing or not fallbackFacing then
+	local pick, targetBody, aim = resolveOffensiveAim(root, humanoid, clock)
+	if not aim then
 		return
 	end
-
-	local pick, targetBody = selectTarget(root, moveDir, fallbackFacing, clock)
-	local aim = if pick then pick.direction else facing
 	local targetRadius = if pick then pick.radius else 0
 
 	commitComboSwing(root, humanoid, clock, pick, targetBody, aim, targetRadius)
@@ -369,16 +363,11 @@ local function releaseHeavyAttack()
 	end
 
 	local clock = os.clock()
-	local moveDir = Melee.flat(humanoid.MoveDirection)
-	local fallbackFacing = Melee.flat(root.CFrame.LookVector)
-	local facing = moveDir or fallbackFacing
-	if not facing or not fallbackFacing then
+	local pick, targetBody, aim = resolveOffensiveAim(root, humanoid, clock)
+	if not aim then
 		Remotes.HeavyCharge:FireServer(false)
 		return
 	end
-
-	local pick, targetBody = selectTarget(root, moveDir, fallbackFacing, clock)
-	local aim = if pick then pick.direction else facing
 	local targetRadius = if pick then pick.radius else 0
 
 	cancelRecoveryForChain(false)
@@ -400,7 +389,7 @@ local function releaseHeavyAttack()
 			onComplete = function(finalAim: Vector3)
 				runHeavySwing(root, finalAim, targetBody, targetRadius, false)
 			end,
-			allowMoveAbort = true,
+			allowMoveAbort = not isMouseAimActive(),
 			onAbort = function(abortAim: Vector3, abortBody: BasePart?, abortRadius: number)
 				runHeavySwing(root, abortAim, abortBody, abortRadius, true)
 			end,

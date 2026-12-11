@@ -72,6 +72,7 @@ are about *what this player may do there*.
 | `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | `hub` | |
 | `ChooseDifficulty`, `StartRun` | — | Mean something in both: the Hub forwards them to the party |
 | `SurrenderWipe`, `PickUpgrade`, `ReplaceAbility`, `GrabEscape` | — | Gated by the feature's own state (wipe offer, open offer, being grabbed) |
+| `SetControlSettings` | — | Editable in the Hub, on the start screen and mid-run; see [controls.md](controls.md) |
 | `Diagnostic`, `AdminCommand` | — | |
 
 **A remote that carries a release cannot take a phase that would refuse the release.**

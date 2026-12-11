@@ -7,10 +7,10 @@ Status: agreed
 | Jugadores por grupo | 1 a 4 (`Config.PARTY_MAX_PLAYERS`). Se puede jugar solo. |
 | Jugadores por servidor | Dos tipos de servidor. **Hub**: 24 jugadores (`Config.HUB_MAX_PLAYERS`), cada uno sin ver a los demás. **Run**: un servidor privado reservado por run, con solo ese grupo (1 a 4). |
 | Plataformas | PC, móvil y consola. Las tres tienen que poder jugar una run completa. |
-| Entrada | Teclado y ratón, táctil y mando. Ningún control puede existir en una sola de las tres. El apuntado usa dirección de movimiento + asistencia en cono de 120° en las tres plataformas (sin apuntado por cursor). |
+| Entrada | Teclado y ratón (dirección de movimiento o apuntado opcional con cursor), solo teclado (`WASD` + `J/K/L` + `U/I/O`), táctil y mando. Ninguna mecánica de juego ni ventaja de alcance puede existir en una sola plataforma; en táctil y mando se usa siempre dirección de movimiento + asistencia en cono de 120°. |
 | Cámara | Isométrica, desde arriba, fija en diagonal. Se ve a todo el grupo y a la horda a la vez. |
 | Streaming | **Off** (`StreamingEnabled = false`). Las salas son cerradas y acotadas, así que la planta cabe en memoria y se evita que paredes, obstáculos o spawns desaparezcan durante el movimiento rápido. |
-| Persistencia | La moneda permanente y las mejoras compradas con ella. Nada de lo ganado dentro de una run se guarda. |
+| Persistencia | La moneda permanente, las mejoras compradas con ella y las preferencias de esquema de control del jugador. Nada de lo ganado dentro de una run se guarda. |
 
 ## Presupuesto de rendimiento
 
@@ -25,8 +25,10 @@ no en PC.
 
 ## Lo que deliberadamente no soportamos
 
-- **Apuntado por cursor de ratón o mecánicas exclusivas de PC:** el combate y la elección 1 de 3
-  deben ser igual de jugables en móvil, consola y PC.
+- **Mecánicas o habilidades exclusivas de PC (como lanzar zonas a distancia con el cursor):**
+  aunque PC ofrece esquemas opcionales de apuntado con ratón y solo teclado, el combate, los
+  alcances (ej. *Santuario* siempre a los pies del jugador) y la elección 1 de 3 siguen siendo igual
+  de jugables en móvil, consola y PC.
 - **Unión a mitad de una run:** nadie entra a una run empezada; quien quiera sumarse espera en el
   hub.
 - **Mundo abierto o streaming dinámico de mapas:** la acción transcurre en salas cerradas.

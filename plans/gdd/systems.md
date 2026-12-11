@@ -117,13 +117,29 @@ mejoras de estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
   ni arma antes de la run.
 - Al empezar la run, cada jugador elige 1 de 3 habilidades al azar. Esa es su primera habilidad;
   las siguientes llegan como mejoras de run (1 de 3 al limpiar una sala; ver Mejoras de run).
-- Cada control (ataque, dash, cada habilidad) tiene que poder usarse con teclado y ratón, con
-  táctil y con mando (ver [technical.md](technical.md)).
-- En los tres controles por igual (teclado/ratón, mando y táctil), tanto los ataques básicos como
-  las habilidades cuerpo a cuerpo (Giro, Stinger, Ataque Pesado) toman como referencia la dirección
-  en la que se mueve o mira el personaje (nunca el cursor del ratón), enganchan al enemigo más
-  alineado dentro del cono frontal de 120° (±60°) e impulsan al jugador hacia él frenando justo en
-  el punto dulce medio del alcance de ataque para conectar en el centro sin pasarse de largo.
+- Cada control (ataque, dash, cada habilidad) tiene que poder usarse con teclado y ratón, solo
+  teclado, táctil y mando (ver [technical.md](technical.md)).
+- **Esquemas de control opcionales en escritorio:** el jugador puede elegir en cualquier momento
+  (Hub, pantalla inicial o durante la run, botón **Controles** o tecla `T`) entre tres esquemas
+  guardados por jugador, sin cambiar nunca alcances, hitboxes ni reglas de servidor:
+  - **Movimiento (Clásico, por defecto):** igual que en mando y táctil — los ataques básicos y
+    habilidades toman la dirección en la que se mueve o mira el personaje, enganchan al enemigo más
+    alineado dentro del cono frontal de 120° (±60°) e impulsan al jugador hacia él frenando justo
+    en el punto dulce medio del alcance de ataque para conectar en el centro sin pasarse de largo.
+  - **Apuntado con ratón:** mantiene exactamente el mismo ritmo, impulso de aproximación, punto
+    dulce y bloqueo de objetivo que el modo clásico, pero toma la dirección proyectada desde el
+    cursor del ratón sobre el plano horizontal del personaje en lugar de la dirección de
+    movimiento. Incluye opciones para activar/desactivar la asistencia sobre el cursor, elegir si
+    el Dash sigue el movimiento (`WASD`, por defecto) o el cursor, y mostrar u ocultar el indicador
+    de mira en el suelo. Las habilidades de zona centradas en el jugador (como *Santuario*) siguen
+    lanzándose siempre a los pies del jugador para mantener paridad total entre plataformas.
+  - **Solo teclado:** pensado para jugar con ambas manos sin ratón (`WASD` movimiento, `Espacio`
+    salto, `J` ataque / ataque pesado, `K` bloqueo / parry, `L` o `Shift` dash, `U` / `I` / `O`
+    lanzamiento directo de las ranuras 1 / 2 / 3, `H` o `R` Sobrecarga, y `Q` / `E` / `F` libres
+    para las tarjetas 1-de-3), ocultando el puntero durante el combate activo hasta que se mueva el
+    ratón o se abra un menú.
+  - En táctil o mando, el apuntado usa siempre dirección de movimiento + asistencia de 120° incluso
+    si el jugador dejó activo *Apuntado con ratón* en PC.
 - **Bloqueo de objetivo y aturdimiento estilo Devil May Cry:** cada golpe aplicado a un enemigo lo
   hace retroceder brevemente, interrumpe su ataque en curso y lo deja progresivamente más incapacitado
   para atacar o moverse (`hitstun` + ralentización acumulativa tras el impacto). Mientras el jugador

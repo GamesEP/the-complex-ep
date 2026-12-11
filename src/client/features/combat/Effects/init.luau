@@ -22,6 +22,7 @@ local BarrierVfx = require(script.BarrierVfx)
 local BulwarkVfx = require(script.BulwarkVfx)
 local ComboVfx = require(script.ComboVfx)
 local Common = require(script.Common)
+local CursorAimIndicator = require(script.CursorAimIndicator)
 local HeavyVfx = require(script.HeavyVfx)
 local LockIndicator = require(script.LockIndicator)
 local MovementVfx = require(script.MovementVfx)
@@ -47,8 +48,9 @@ Effects.startCharge = HeavyVfx.startCharge
 Effects.stopCharge = HeavyVfx.stopCharge
 Effects.heavyAttack = HeavyVfx.heavyAttack
 
--- Lock-on.
+-- Lock-on & Mouse Aim reticle.
 Effects.updateLockIndicator = LockIndicator.update
+Effects.updateCursorAim = CursorAimIndicator.update
 
 -- The three original abilities.
 Effects.spin = OriginalAbilityVfx.spin

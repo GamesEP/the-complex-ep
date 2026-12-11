@@ -83,6 +83,7 @@ Attr.Player = group("Player", {
 	DashCharges = "DashCharges",
 	DashReadyAt = "DashReadyAt",
 	DebugDamageMult = "DebugDamageMult",
+	DebugFrameDump = "DebugFrameDump",
 	DebugGodMode = "DebugGodMode",
 	DebugNoCooldowns = "DebugNoCooldowns",
 	DefenseBuffUntil = "DefenseBuffUntil",

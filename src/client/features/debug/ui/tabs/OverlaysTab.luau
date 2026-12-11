@@ -68,6 +68,15 @@ local function buildOverlayButtons(overlays: DebugStore.OverlayFlags): { [string
 				DebugStore.toggleOverlay("hitboxes")
 			end,
 		}),
+		Recorder = React.createElement(DevPrimitives.ChipButton, {
+			text = `Recorder 60fps: {if overlays.recorder then "ON" else "OFF"}`,
+			active = overlays.recorder,
+			accent = ui.VITAL,
+			order = 5,
+			onActivated = function()
+				DebugStore.toggleOverlay("recorder")
+			end,
+		}),
 	}
 end
 

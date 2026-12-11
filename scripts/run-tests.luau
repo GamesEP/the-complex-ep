@@ -20,6 +20,7 @@ local luau = require("@lune/luau")
 local process = require("@lune/process")
 
 local Sandbox = require("./lib/sandbox")
+local CombatSim = require("./lib/combat-sim-harness")
 
 local LAYOUT_SOURCE = "src/client/ui/ScreenMetrics.luau"
 local FEATURES_DIR = "src/client/features"
@@ -806,6 +807,211 @@ local function attributesSuite(): string
 		.. `{#configNames} held by Config, no literals`
 end
 
+local function symmetrySuite(): string
+	-- Ensures client (`CombatInput`) and server (`CombatService`) action handlers both route their
+	-- status guards through `CombatState.canPerformAction` and `CombatState.blockCooldown`, so
+	-- OverDriveCharging / Grabbed / Blocking / DebugNoCooldowns rules cannot silently drift apart.
+	local checks: { { path: string, required: { string } } } = {
+		{
+			path = "src/client/features/combat/CombatInput/Status.luau",
+			required = { "CombatState.canPerformAction", "CombatState.blockCooldown" },
+		},
+		{
+			path = "src/client/features/combat/CombatInput/DefensiveInput.luau",
+			required = { 'canPerform("dash")', 'canPerform("blockStart")', "blockCooldown()" },
+		},
+		{
+			path = "src/client/features/combat/CombatInput/MeleeInput.luau",
+			required = { 'canPerform("heavyCharge")', 'canPerform("heavyAttack")' },
+		},
+		{
+			path = "src/server/features/combat/CombatService/CombatCommon.luau",
+			required = { "CombatState.canPerformAction" },
+		},
+		{
+			path = "src/server/features/combat/CombatService/init.luau",
+			required = {
+				'canPerform(player, "heavyCharge"',
+				'canPerform(player, "heavyAttack"',
+				'canPerform(player, "attack")',
+				'canPerform(player, "dash")',
+			},
+		},
+		{
+			path = "src/server/features/combat/CombatService/CombatDefense.luau",
+			required = { 'canPerform(player, "blockStart"', "CombatState.blockCooldown" },
+		},
+		{
+			path = "src/server/features/combat/CombatService/CombatAbilities.luau",
+			required = { 'canPerform(player, "ability")' },
+		},
+	}
+
+	local missing: { string } = {}
+	local verified = 0
+	for _, entry in checks do
+		local source = stripComments(fs.readFile(entry.path))
+		for _, needle in entry.required do
+			if not string.find(source, needle, 1, true) then
+				table.insert(missing, `{entry.path}: missing shared guard call {needle}`)
+			else
+				verified += 1
+			end
+		end
+	end
+
+	if #missing > 0 then
+		error(
+			`{#missing} client/server combat guard symmetry failure(s)\n      ` .. table.concat(missing, "\n      "),
+			0
+		)
+	end
+	return `{verified} shared guard/cooldown hooks verified across {#checks} client & server modules`
+end
+
+local function combatSimSuite(): string
+	local Vector3 = require("@lune/roblox").Vector3
+	local Config = shared("core/Config")
+	local Attr = shared("core/Attr")
+	local totalFrames = 0
+
+	-- 1. Buffered 3-hit combo + hitstop sync: holding sideways MoveDirection throughout 1->2->3
+	-- produces ZERO locomotion-leak frames and accepts every chained swing in PlayerAnimator.
+	do
+		local sim = CombatSim.new(shared)
+		sim:setEnemy({ pos = Vector3.new(0, 3, -5), radius = 1.5 })
+		sim:setMoveDirection(Vector3.new(1, 0, 0))
+
+		sim.CombatInput.beginAttack()
+		local f1 = sim:stepFrames(1)
+		sim.CombatInput.endAttack()
+		local f2 = sim:stepFrames(3)
+		sim:fireCombatVfx("hitConfirm", "light", Vector3.new(0, 3, -5), false, false)
+		local f3 = sim:stepFrames(8)
+		-- Buffer Attack 2 before hitstop-shifted cancelAt (0.24 + 0.035 = 0.275s -> ~17 frames).
+		sim.CombatInput.beginAttack()
+		local f4 = sim:stepFrames(1)
+		sim.CombatInput.endAttack()
+		local f5 = sim:stepFrames(12)
+		totalFrames += #f1 + #f2 + #f3 + #f4 + #f5
+
+		local reachedStep2 = false
+		for _, batch in ipairs({ f1, f2, f3, f4, f5 }) do
+			for _, f in ipairs(batch) do
+				assert(
+					f.walkSpeed == 0 and f.autoRotate == false,
+					`buffered combo leaked locomotion on frame {f.frame} (phase={f.phase}, spd={f.walkSpeed})`
+				)
+				if f.comboStep == 2 then
+					reachedStep2 = true
+					assert(f.anim == "attack2", `expected PlayerAnimator attack2 on chain, got {f.anim}`)
+				end
+			end
+		end
+		assert(reachedStep2, "buffered Attack 2 must chain on frame 1 of recovery after hitstop")
+	end
+
+	-- 2. Recovery -> Lunge cancel: chaining out of recovery toward an enemy outside sweet-spot
+	-- immediately clears prior activeAction, enters lunge with 1 velocity owner, then startup.
+	do
+		local sim = CombatSim.new(shared)
+		sim:setEnemy({ pos = Vector3.new(0, 3, -4), radius = 1.2 })
+		sim.CombatInput.beginAttack()
+		sim:stepFrames(1)
+		sim.CombatInput.endAttack()
+		sim:stepFrames(17) -- past whiff cancelAt (0.27s) into recovery
+
+		sim:clearEnemies()
+		sim:setEnemy({ pos = Vector3.new(0, 3, -11), radius = 1.2 })
+		sim:stepFrames(2) -- ensure Hit 1 is past whiff cancelAt (including Hit 1's 2-frame approach lunge)
+		sim.CombatInput.beginAttack()
+		local lungeFrames = sim:stepFrames(1)
+		sim.CombatInput.endAttack()
+		local afterLunge = sim:stepFrames(14)
+		totalFrames += 20 + #lungeFrames + #afterLunge
+
+		assert(lungeFrames[1].phase == "lunge", `expected lunge on recovery cancel, got {lungeFrames[1].phase}`)
+		assert(not lungeFrames[1].hasActiveAction, "prior activeAction must be cleared upon entering lunge")
+		assert(lungeFrames[1].velCount == 1, "lunge must own exactly 1 LinearVelocity")
+		assert(lungeFrames[1].walkSpeed == 0 and not lungeFrames[1].autoRotate, "lunge keeps movement locked")
+	end
+
+	-- 3. Dodge-Offset (CD-01) & Block-Cancel: Dash preserves comboStep; Block cancels recovery & pose.
+	do
+		local sim = CombatSim.new(shared)
+		sim.CombatInput.beginAttack()
+		sim:stepFrames(2)
+		sim.CombatInput.endAttack()
+		sim.CombatInput.dash()
+		local dashFrames = sim:stepFrames(15) -- 0.25s (> dash.cancelAt 0.22s, < COMBO_WINDOW 1.15s)
+		assert(dashFrames[1].phase == "dash" and dashFrames[1].velCount == 1, "dash owns single velocity")
+
+		sim.CombatInput.beginAttack()
+		sim:stepFrames(2)
+		sim.CombatInput.endAttack()
+		local blockStart = sim:stepFrames(1)
+		assert(blockStart[1].comboStep == 2, `Dodge Offset failed: expected comboStep 2, got {blockStart[1].comboStep}`)
+
+		sim.CombatInput.beginBlock()
+		sim.player:SetAttribute(Attr.Player.Blocking, true)
+		local blkFrames = sim:stepFrames(2)
+		totalFrames += 2 + #dashFrames + 3 + #blkFrames
+		assert(blkFrames[1].phase == "guard" and blkFrames[1].velCount == 0, "Block-cancel halts motion")
+		assert(blkFrames[1].anim == "-" and blkFrames[1].layer15 == "block", "Block-cancel clears Layer 2 pose")
+	end
+
+	-- 4. Recovery -> Heavy Charge on frame 1 of cancelAt (no 30ms polling stall, Layer 2 cleared).
+	do
+		local sim = CombatSim.new(shared)
+		sim.CombatInput.beginAttack()
+		local holdFrames = sim:stepFrames(20) -- > 0.22s delay and > 0.27s whiff cancelAt
+		totalFrames += #holdFrames
+		local enteredCharge = false
+		for _, f in ipairs(holdFrames) do
+			if f.phase == "charge" then
+				enteredCharge = true
+				assert(f.anim == "-", `Heavy Charge must clear prior swing anim, got {f.anim}`)
+				assert(
+					math.abs(f.walkSpeed - Config.MOVE_SPEED * Config.HEAVY_CHARGE_MOVE_MULTIPLIER) < 0.2,
+					`expected charge WalkSpeed, got {f.walkSpeed}`
+				)
+				assert(f.autoRotate == true, "Heavy Charge re-enables AutoRotate")
+				break
+			end
+		end
+		assert(enteredCharge, "holding Attack must cancel recovery straight into Heavy Charge")
+		sim.CombatInput.endAttack()
+	end
+
+	-- 5. Landing squash while Blocking: upper-body conflict stays 0 (asserted every frame in harness).
+	do
+		local sim = CombatSim.new(shared)
+		local Enum = require("@lune/roblox").Enum
+		sim.CombatInput.beginBlock()
+		sim.player:SetAttribute(Attr.Player.Blocking, true)
+		sim.humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+		sim:stepFrames(2)
+		sim.humanoid:ChangeState(Enum.HumanoidStateType.Landed)
+		local landFrames = sim:stepFrames(4)
+		totalFrames += 6
+		assert(landFrames[1].layer15 == "block" and not landFrames[1].poseConflict, "land under Block has 0 conflict")
+	end
+
+	-- 6. Wall-contact Dash guard halts horizontal velocity cleanly on Heartbeat.
+	do
+		local sim = CombatSim.new(shared)
+		sim.wallZ = -4
+		sim:setMoveDirection(Vector3.new(0, 0, -1))
+		sim.CombatInput.dash()
+		local wallFrames = sim:stepFrames(10)
+		totalFrames += #wallFrames
+		assert(wallFrames[#wallFrames].velCount == 0, "wall guard must destroy Dash LinearVelocity on wall contact")
+		assert(wallFrames[#wallFrames].pos.Z >= -4.5, "wall guard stops player before penetrating wall")
+	end
+
+	return `6 multi-frame scenarios passed ({totalFrames} simulated 60 Hz frames; 0 leaks, 0 velocity/pose conflicts)`
+end
+
 type Suite = {
 	name: string,
 	detail: string,
@@ -827,6 +1033,16 @@ local SUITES: { Suite } = {
 		name = "attributes",
 		detail = "every attribute name in src/ and Config comes from shared/core/Attr",
 		run = attributesSuite,
+	},
+	{
+		name = "symmetry",
+		detail = "client/server combat action guards and block cooldown share CombatState rules",
+		run = symmetrySuite,
+	},
+	{
+		name = "combat-sim",
+		detail = "deterministic 60 Hz multi-frame CombatInput + PlayerAnimator simulation",
+		run = combatSimSuite,
 	},
 }
 

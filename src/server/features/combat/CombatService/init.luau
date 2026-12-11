@@ -95,7 +95,7 @@ local healZones = ctx.healZones
 local now = CombatCommon.now
 local paused = CombatCommon.paused
 local rootOf = CombatCommon.rootOf
-local isStunned = CombatCommon.isStunned
+local canPerform = CombatCommon.canPerform
 local broadcastOthers = CombatCommon.broadcastOthers
 local broadcastAnimOthers = CombatCommon.broadcastAnimOthers
 local refreshWalkSpeed = CombatCommon.refreshWalkSpeed
@@ -627,12 +627,7 @@ function CombatService.heavyCharge(player: Player, active: boolean)
 		return
 	end
 	-- Paused here rather than in the contract for the same reason as `block`: the release above.
-	if
-		paused()
-		or player:GetAttribute(Attr.Player.Grabbed) == true
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or isStunned(player)
-	then
+	if not canPerform(player, "heavyCharge", true) then
 		return
 	end
 	if player:GetAttribute(Attr.Player.ChargingHeavy) == true then
@@ -661,12 +656,7 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 	-- Paused cancels the charge rather than refusing in the contract, which would leave it running
 	-- behind a result screen. A Downed player never gets here (contract) and has no charge anyway:
 	-- `onPlayerDowned` cancelled it and `heavyCharge` will not open one.
-	if
-		paused()
-		or player:GetAttribute(Attr.Player.Grabbed) == true
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or isStunned(player)
-	then
+	if not canPerform(player, "heavyAttack", true) then
 		cancelCharge(player)
 		return
 	end
@@ -726,11 +716,7 @@ end
 -- the server has is a physics update behind the remote that announced the swing. Paused and
 -- Downed are refused by the contract (`fighting`, `standing`) before this runs; the rest is ours.
 function CombatService.attack(player: Player, aim: Vector3)
-	if
-		player:GetAttribute(Attr.Player.Grabbed) == true
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or isStunned(player)
-	then
+	if not canPerform(player, "attack") then
 		return
 	end
 	local root = rootOf(player)
@@ -791,7 +777,7 @@ end
 -- Remote "Dash". The motion already happened on the client; this grants the invulnerability and
 -- meters the cooldown (1 charge normally, 2 charges back-to-back while Speed Buff is active).
 function CombatService.dash(player: Player)
-	if player:GetAttribute(Attr.Player.Grabbed) == true or isStunned(player) then
+	if not canPerform(player, "dash") then
 		return
 	end
 	local character = player.Character

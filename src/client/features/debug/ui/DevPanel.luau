@@ -27,10 +27,12 @@ local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
 local DebugStore = require(script.Parent.Parent.stores.DebugStore)
+local CombatRecorder = require(script.Parent.Parent.CombatRecorder)
 local EnemyInspector = require(script.Parent.Parent.EnemyInspector)
 local HitboxVisualizer = require(script.Parent.Parent.HitboxVisualizer)
 local CombatLogPanel = require(script.Parent.CombatLogPanel)
 local DebugMetrics = require(script.Parent.DebugMetrics)
+local RecorderStrip = require(script.Parent.RecorderStrip)
 local DevPrimitives = require(script.Parent.DevPrimitives)
 local RunTab = require(script.Parent.tabs.RunTab)
 local EnemiesTab = require(script.Parent.tabs.EnemiesTab)
@@ -54,6 +56,8 @@ local QUICK_PLAYER_ATTRS = { Attr.Player.IsAdmin, Attr.Player.DebugGodMode, Attr
 export type StartOptions = {
 	setArenaTheme: ((string?) -> ())?,
 	setTonemapper: ((string?) -> ())?,
+	writeCombatTelemetry: ((CombatRecorder.CombatTelemetryOut) -> ())?,
+	writeAnimTelemetry: ((CombatRecorder.AnimTelemetryOut) -> ())?,
 }
 
 local optionsRef: StartOptions = {}
@@ -395,9 +399,15 @@ local function DevPanelApp(props: { world: Instance, player: Player })
 			})
 			else nil,
 
+		RecorderOverlay = if overlays.recorder
+			then React.createElement(RecorderStrip, {
+				topY = Layout.inset() + (if overlays.metrics then 116 else 12),
+			})
+			else nil,
+
 		CombatLogOverlay = if overlays.combatLog
 			then React.createElement(CombatLogPanel, {
-				topY = Layout.inset() + (if overlays.metrics then 96 else 12),
+				topY = Layout.inset() + (if overlays.metrics then 116 else 12) + (if overlays.recorder then 110 else 0),
 			})
 			else nil,
 
@@ -454,6 +464,10 @@ function DevPanel.start(options: StartOptions?)
 		end
 	end)
 
+	CombatRecorder.start({
+		writeCombatTelemetry = optionsRef.writeCombatTelemetry,
+		writeAnimTelemetry = optionsRef.writeAnimTelemetry,
+	})
 	EnemyInspector.start()
 	HitboxVisualizer.start()
 
@@ -468,6 +482,17 @@ function DevPanel.start(options: StartOptions?)
 		end, { displayOrder = 90 })
 	end)
 	return nil
+end
+
+function DevPanel.handleRecorderCommand(command: string)
+	if command == "resetRecorder" then
+		CombatRecorder.setForceRecording(true)
+		CombatRecorder.reset()
+	elseif command == "dumpRecorder" then
+		CombatRecorder.dump(false)
+	elseif command == "stopRecorder" then
+		CombatRecorder.setForceRecording(false)
+	end
 end
 
 return DevPanel

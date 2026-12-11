@@ -141,6 +141,8 @@ $TargetHelp = [ordered]@{
     'fmt'             = "Reformat the project JSON to Rojo's canonical style"
     'test'            = 'Run every check that does not need Studio - the syntax sweep and the self tests'
     'test-list'       = "Name every suite '.\make.ps1 test ONLY=' accepts"
+    'audit'           = 'Static symbol-graph audit (cross-feature requires, Context writes/reads, Attr lifecycle; optional QUERY=...)'
+    'studio-probe'    = 'Run automated Studio MCP Play-mode combat feel & telemetry probes (needs open Studio + serve)'
     'style'           = 'Format every .luau file with stylua, per stylua.toml'
     'style-check'     = 'Report files stylua would reformat, changing nothing'
     'lsp-defs'        = 'Download the Roblox type definitions luau-lsp needs (once per machine)'
@@ -149,7 +151,7 @@ $TargetHelp = [ordered]@{
     'types'           = 'Fail when any file has more type errors than scripts/type-baseline.json allows'
     'models'          = 'Regenerate every .rbxmx in assets/models/ from the Lune generators'
     'models-check'    = 'Fail when assets/models/ no longer matches what its generators produce'
-    'check'           = 'What CI runs - suites pass, formatted, models match, no undefined globals, no new type errors, and it builds'
+    'check'           = 'What CI runs - suites pass, formatted, models match, no undefined globals, no new type errors, audit passes, and it builds'
     'clean'           = 'Remove build outputs and scratch places'
     'sync-assets'     = 'Upload anything in assets/ that Roblox does not have, and record its id'
     'check-assets'    = 'Report assets missing from src/shared/core/Assets/AssetIds.json (no upload)'
@@ -349,6 +351,24 @@ try {
 
         'test-list' { Invoke-Native lune @('run', 'scripts/run-tests.luau', '--list') }
 
+        'audit' {
+            Invoke-SourcemapTarget
+            $query = Get-MakeVar 'QUERY' $null
+            if ($query) {
+                Invoke-Native lune @('run', 'scripts/audit-luau.luau', '--query', $query)
+            }
+            else {
+                Invoke-Native lune @('run', 'scripts/audit-luau.luau', '--check')
+            }
+        }
+
+        'studio-probe' {
+            $extra = Get-MakeVar 'ARGS' $null
+            $probeArgs = @('scripts/studio-probes.mjs')
+            if ($extra) { $probeArgs += Split-ShellArgs $extra }
+            Invoke-Native node $probeArgs
+        }
+
         'style' { Invoke-Native stylua @('src', 'scripts') }
 
         'style-check' { Invoke-Native stylua @('--check', 'src', 'scripts') }
@@ -414,6 +434,8 @@ try {
             & $PSCommandPath 'globals'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'types'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'audit'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Invoke-BuildTarget
             Write-Host "OK - $Project builds."

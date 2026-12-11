@@ -38,6 +38,7 @@ local isDowned = Status.isDowned
 local isStunned = Status.isStunned
 local isInputGated = Status.isInputGated
 local isActionBlocked = Status.isActionBlocked
+local canPerform = Status.canPerform
 local syncMovementPolicy = Status.syncMovementPolicy
 local selectTarget = TargetLock.selectTarget
 local clearAllMotion = CombatMotion.clearAllMotion
@@ -357,14 +358,7 @@ local function releaseHeavyAttack()
 	ctx.chargeToken += 1
 	Effects.stopCharge()
 
-	if
-		isDowned()
-		or player:GetAttribute(Attr.Player.Grabbed) == true
-		or ctx.blocking
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or isStunned()
-		or os.clock() < ctx.knockbackEndsAt
-	then
+	if not canPerform("heavyAttack") then
 		Remotes.HeavyCharge:FireServer(false)
 		return
 	end
@@ -423,13 +417,7 @@ function MeleeInput.beginAttackHold()
 		return
 	end
 	attack()
-	if
-		player:GetAttribute(Attr.Player.Grabbed) == true
-		or ctx.blocking
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or isStunned()
-		or os.clock() < ctx.knockbackEndsAt
-	then
+	if not canPerform("heavyCharge") then
 		return
 	end
 	if not ready(ctx.heavyReadyAt, Attr.Player.HeavyReadyAt) then
@@ -451,14 +439,7 @@ function MeleeInput.beginAttackHold()
 		if ctx.chargeToken ~= myToken or not ctx.attackHeld then
 			return true
 		end
-		if
-			isDowned()
-			or player:GetAttribute(Attr.Player.Grabbed) == true
-			or ctx.blocking
-			or player:GetAttribute(Attr.Player.Blocking) == true
-			or isStunned()
-			or os.clock() < ctx.knockbackEndsAt
-		then
+		if not canPerform("heavyCharge") then
 			cancelHeavyCharge(false)
 			return true
 		end

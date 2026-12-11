@@ -62,14 +62,33 @@ function Status.isMovementLockedByRunState(): boolean
 end
 local isMovementLockedByRunState = Status.isMovementLockedByRunState
 
+local guardSnap: CombatState.GuardSnapshot = {
+	paused = false,
+	downed = false,
+	grabbed = false,
+	stunned = false,
+	knockback = false,
+	blocking = false,
+	overDriveCharging = false,
+}
+
+function Status.canPerform(action: CombatState.ActionKind): boolean
+	guardSnap.paused = false
+	guardSnap.downed = isDowned()
+	guardSnap.grabbed = player:GetAttribute(Attr.Player.Grabbed) == true
+	guardSnap.stunned = isStunned()
+	guardSnap.knockback = os.clock() < ctx.knockbackEndsAt
+	guardSnap.blocking = ctx.blocking or player:GetAttribute(Attr.Player.Blocking) == true
+	guardSnap.overDriveCharging = player:GetAttribute(Attr.Player.OverDriveCharging) == true
+	return CombatState.canPerformAction(action, guardSnap)
+end
+
 function Status.isActionBlocked(): boolean
-	return isDowned()
-		or player:GetAttribute(Attr.Player.Grabbed) == true
-		or player:GetAttribute(Attr.Player.OverDriveCharging) == true
-		or ctx.blocking
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or isStunned()
-		or os.clock() < ctx.knockbackEndsAt
+	return not Status.canPerform("attack")
+end
+
+function Status.blockCooldown(): number
+	return CombatState.blockCooldown(Config.BLOCK_COOLDOWN, player:GetAttribute(Attr.Player.DebugNoCooldowns) == true)
 end
 
 function Status.hasDoubleDash(): boolean

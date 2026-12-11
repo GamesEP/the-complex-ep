@@ -322,6 +322,38 @@ local function registerPresetHandler()
 		end
 		return true, `Preset "{preset.title}" applied`
 	end)
+	DebugService.register("dumpCombatTrace", function(player: Player, payload: { [string]: any })
+		if deps and deps.record then
+			deps.record(
+				"combat-trace",
+				"ring-dump",
+				string.format(
+					"n=%d p50=%.1f p95=%.1f p99=%.1f max=%.1fms leaks=%d vel=%d pose=%d rebound=%d",
+					payload.count,
+					payload.p50Ms,
+					payload.p95Ms,
+					payload.p99Ms,
+					payload.maxMs,
+					payload.locomotionLeakFrames,
+					payload.velConflictFrames,
+					payload.poseConflictFrames,
+					payload.reboundSpikeFrames
+				),
+				{
+					player = player.Name,
+					userId = player.UserId,
+					count = payload.count,
+					p95Ms = payload.p95Ms,
+					p99Ms = payload.p99Ms,
+					locomotionLeakFrames = payload.locomotionLeakFrames,
+					velConflictFrames = payload.velConflictFrames,
+					poseConflictFrames = payload.poseConflictFrames,
+					reboundSpikeFrames = payload.reboundSpikeFrames,
+				}
+			)
+		end
+		return true, `Recorded {payload.count}f trace (p95 {string.format("%.1f", payload.p95Ms)}ms)`
+	end)
 end
 
 function DebugService.start(dependencies: Dependencies)

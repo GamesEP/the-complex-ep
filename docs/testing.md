@@ -14,9 +14,11 @@ that half has its own traps.
 make test              # everything
 make test ONLY=ui      # one suite
 make test-list         # what suites exist — asked of the runner, so it cannot go stale
-make check             # suites, style, models, globals, type ratchet, a real build. What CI runs.
+make check             # suites, style, models, globals, type ratchet, symbol audit, a real build. What CI runs.
+make audit             # cross-feature require isolation, Context writes/reads, Attr lifecycle (or QUERY=...)
 make models-check      # every tracked .rbxmx is byte-identical to what its generator writes
 make types             # no file has more type errors than scripts/type-baseline.json allows
+make studio-probe      # automated Studio MCP Play-mode combat feel & telemetry probes (needs open Studio)
 ```
 
 `scripts/run-tests.luau` is one entry point rather than one script per check, so CI, the publish
@@ -32,6 +34,8 @@ added to `SUITES`.
 | `layout` | `ScreenMetrics.selfTest` — the scale thresholds |
 | `ui` | Runs `selfTest` on every store under `client/features/*/stores/` |
 | `attributes` | Every attribute name in `src/` comes from `shared/core/Attr`: no string literal in an attribute call or name list, no `Attr.<Group>.<Name>` the registry lacks, no unregistered name held in Config. See [net-contract.md](net-contract.md#attribute-names-come-from-the-registry) |
+| `symmetry` | Confirms client (`CombatInput/*`) and server (`CombatService/*`) combat gates call the shared `CombatState.canPerformAction` and `CombatState.blockCooldown` helpers instead of duplicating action guards |
+| `combat-sim` | Deterministic 60 Hz frame-by-frame harness (`scripts/lib/combat-sim-harness.luau`) driving the real `CombatInput/*` + `PlayerAnimator` across 6 scenarios (3-hit buffered combo, dodge offset, wall-guard rebound, hitstop clock sync, landing-vs-block Layer 1.5/2 arbitration, CC teardown) with `0` locomotion leaks, `velCount <= 1`, and `0` pose conflicts |
 
 Four of those discover their subjects by walking the tree. A new shared rule, a new piece of
 core vocabulary or a new store is tested by existing, with nothing to register.
@@ -158,6 +162,30 @@ counts unconditionally; it exists for a `luau-lsp` bump in `rokit.toml`, and the
 then the review.
 
 Needs `make lsp-defs` once per machine.
+
+## `make audit`
+
+`scripts/audit-luau.luau` pairs a line/column Luau lexer (`scripts/lib/luau-lexer.luau`) with
+`luau-lsp require-graph` (`scripts/lib/symbol-graph.luau`) to enforce architectural invariants that
+`luau-lsp` reference lookups alone miss (notably LHS writes like `ctx.activeAction = ...` and 1-hop
+local alias mutations):
+
+- `make audit` (`--check`, part of `make check`): verifies `0` cross-feature `require` edges across
+  `src/client/features/*` and `src/server/features/*` (respecting the documented
+  `HitboxVisualizer -> shared/features/enemies/EnemySpecs` exception), checks that every field in
+  `CombatInput/Context.luau` is both read and written, and traces `Attr.<Group>.<Key>` lifecycle
+  (`WRITE`/`READ`/`LISTEN`/`DATA`).
+- `make audit QUERY=ctx.activeAction` or `make audit QUERY=Attr.Player.OverDriveCharging`: prints
+  every writer, sub-field mutator, reader, and listener with file, line, and enclosing function.
+
+## `make studio-probe`
+
+`scripts/studio-probes.mjs` + `scripts/lib/studio-mcp-client.mjs` automate 6 Play-mode combat feel
+and frame-budget probes against a running Roblox Studio session (`local.rbxlx` synced by `make
+serve`), enforcing the Edit-DataModel sync protocol (`start_stop_play(false)` -> `script_grep` ->
+`start_stop_play(true)`), testing both real `HazardArc` GUI clicks and frame-exact
+`LocalPlayer.StudioProbeDriver` (`BindableEvent`, mounted only in Studio) sequences, and restoring
+Studio to Edit mode when done. Pass `ARGS="--only combo"` to run a single probe.
 
 ---
 

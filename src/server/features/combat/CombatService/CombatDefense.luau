@@ -30,9 +30,9 @@ local Types = require(script.Parent.Types)
 local STUN_RESTORE_GRACE = 0.05
 
 local now = CombatCommon.now
-local paused = CombatCommon.paused
 local rootOf = CombatCommon.rootOf
 local isStunned = CombatCommon.isStunned
+local canPerform = CombatCommon.canPerform
 local refreshWalkSpeed = CombatCommon.refreshWalkSpeed
 local cancelCharge = CombatCommon.cancelCharge
 local cancelOverDrive = CombatCommon.cancelOverDrive
@@ -393,9 +393,10 @@ function CombatDefense.block(player: Player, active: boolean)
 		if player:GetAttribute(Attr.Player.Blocking) == true then
 			player:SetAttribute(Attr.Player.Blocking, false)
 			player:SetAttribute(Attr.Player.ParryUntil, 0)
-			local blockCd = if player:GetAttribute(Attr.Player.DebugNoCooldowns) == true
-				then 0
-				else Config.BLOCK_COOLDOWN
+			local blockCd = CombatState.blockCooldown(
+				Config.BLOCK_COOLDOWN,
+				player:GetAttribute(Attr.Player.DebugNoCooldowns) == true
+			)
 			player:SetAttribute(Attr.Player.BlockReadyAt, t + blockCd)
 			refreshWalkSpeed(player)
 		end
@@ -404,12 +405,7 @@ function CombatDefense.block(player: Player, active: boolean)
 
 	-- `standing` is the contract's; `paused()` stays here because the release above must get
 	-- through a pause, and a phase in the contract would refuse both halves (docs/net-contract.md).
-	if
-		paused()
-		or player:GetAttribute(Attr.Player.Grabbed) == true
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or isStunned(player, t)
-	then
+	if not canPerform(player, "blockStart", true, t) then
 		return
 	end
 	if not rootOf(player) then

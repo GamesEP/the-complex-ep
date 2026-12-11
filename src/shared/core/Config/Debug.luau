@@ -25,6 +25,13 @@ Config.DEBUG_DUMMY_HEALTH = 9999
 Config.DEBUG_LOG_MAX_ENTRIES = 30
 Config.DEBUG_LOG_VISIBLE_ENTRIES = 12
 
+-- 60 FPS combat frame ring-buffer recorder (`FrameRingBuffer` / `CombatRecorder`).
+Config.DEBUG_RECORDER_CAPACITY = 180
+Config.DEBUG_RECORDER_FREEZE_KEY = Enum.KeyCode.F7
+Config.DEBUG_RECORDER_DUMP_KEY = Enum.KeyCode.F8
+Config.DEBUG_FRAME_BUDGET_P95_MS = 18.0
+Config.DEBUG_FRAME_BUDGET_P99_MS = 22.0
+
 -- Translucent wireframe colors for the client-side HitboxVisualizer overlay.
 Config.DEBUG_OVERLAY_COLORS = {
 	aimCone = Color3.fromRGB(56, 212, 255),

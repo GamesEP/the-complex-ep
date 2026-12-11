@@ -30,8 +30,9 @@ local ctx: Context.Context = nil :: any
 local body = Status.body
 local now = Status.now
 local ready = Status.ready
-local isStunned = Status.isStunned
 local isInputGated = Status.isInputGated
+local canPerform = Status.canPerform
+local blockCooldown = Status.blockCooldown
 local syncMovementPolicy = Status.syncMovementPolicy
 local recordAction = ActionState.recordAction
 local interruptCombatState = ActionState.interruptCombatState
@@ -41,12 +42,7 @@ function DefensiveInput.init(context: Context.Context)
 end
 
 function DefensiveInput.dash()
-	if
-		isInputGated()
-		or player:GetAttribute(Attr.Player.Grabbed) == true
-		or isStunned()
-		or os.clock() < ctx.knockbackEndsAt
-	then
+	if isInputGated() or not canPerform("dash") then
 		return
 	end
 	local root, humanoid = body()
@@ -108,14 +104,7 @@ end
 
 function DefensiveInput.setBlock(active: boolean)
 	if active then
-		if
-			isInputGated()
-			or ctx.blocking
-			or player:GetAttribute(Attr.Player.Grabbed) == true
-			or player:GetAttribute(Attr.Player.OverDriveCharging) == true
-			or isStunned()
-			or os.clock() < ctx.knockbackEndsAt
-		then
+		if isInputGated() or not canPerform("blockStart") then
 			return
 		end
 		local root, humanoid = body()
@@ -131,7 +120,7 @@ function DefensiveInput.setBlock(active: boolean)
 			return
 		end
 		ctx.blocking = false
-		ctx.blockReadyAt = now() + Config.BLOCK_COOLDOWN
+		ctx.blockReadyAt = now() + blockCooldown()
 		Remotes.Block:FireServer(false)
 	end
 end

@@ -21,16 +21,28 @@ local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
+local CombatRecorder = require(script.Parent.Parent.CombatRecorder)
+
 local function formatPerfLine(world: Instance, emaDt: number): string
-	local ms = emaDt * 1000
 	local fps = if emaDt > 1e-4 then 1 / emaDt else 0
+	local sum = CombatRecorder.summarize()
 	local enemiesFolder = world:FindFirstChild("Enemies")
 	local enemyCount = if enemiesFolder
 		then #enemiesFolder:GetChildren()
 		else (world:GetAttribute(Attr.World.EnemiesLeft) or 0)
+	if sum.count > 0 then
+		return string.format(
+			"FPS %3d · p95 %4.1f · p99 %4.1f ms · Enem %d/%d",
+			math.floor(fps + 0.5),
+			sum.p95Ms,
+			sum.p99Ms,
+			enemyCount,
+			Config.DEBUG_MAX_SPAWN_COUNT
+		)
+	end
+	local ms = emaDt * 1000
 	local dropsFolder = world:FindFirstChild("Drops")
 	local dropCount = if dropsFolder then #dropsFolder:GetChildren() else 0
-
 	return string.format(
 		"FPS %3d · %4.1f ms · Enem %d/%d · Drops %d",
 		math.floor(fps + 0.5),
@@ -119,6 +131,7 @@ local function DebugMetrics(props: { world: Instance, player: Player })
 	local perfText, setPerfText = React.useBinding("FPS -- · -- ms")
 	local worldText, setWorldText = React.useBinding("F1 R1/5 W1")
 	local playerText, setPlayerText = React.useBinding("HP --/--")
+	local combatText, setCombatText = React.useBinding("LOCOMOTION")
 	local flagsText, setFlagsText = React.useBinding("")
 
 	local emaDtRef = React.useRef(1 / 60)
@@ -135,12 +148,13 @@ local function DebugMetrics(props: { world: Instance, player: Player })
 		setPerfText(formatPerfLine(props.world, emaDtRef.current))
 		setWorldText(formatWorldLine(props.world))
 		setPlayerText(formatPlayerLine(props.player))
+		setCombatText(CombatRecorder.formatLiveLine())
 		setFlagsText(formatFlagsLine(props.world, props.player))
 	end)
 
 	return React.createElement(ui.Panel, {
 		name = "DebugMetricsBar",
-		width = math.min(324, metrics.room.X - 2 * ui.MARGIN),
+		width = math.min(340, metrics.room.X - 2 * ui.MARGIN),
 		padding = 8,
 		transparency = 0.12,
 		accentColor = ui.VITAL,
@@ -155,7 +169,8 @@ local function DebugMetrics(props: { world: Instance, player: Player })
 		Perf = metricRow(perfText, ui.MONO_FONT, 11, ui.VITAL, 1),
 		World = metricRow(worldText, ui.MONO_FONT, 11, ui.TEXT, 2),
 		Player = metricRow(playerText, ui.MONO_FONT, 11, ui.KINETIC, 3),
-		Flags = metricRow(flagsText, ui.DISPLAY_FONT, 10, ui.HAZARD, 4),
+		Combat = metricRow(combatText, ui.MONO_FONT, 10, ui.KINETIC, 4),
+		Flags = metricRow(flagsText, ui.DISPLAY_FONT, 10, ui.HAZARD, 5),
 	})
 end
 

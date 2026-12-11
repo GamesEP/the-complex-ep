@@ -460,10 +460,26 @@ local ACTION_VALIDATORS: { [string]: PayloadValidator } = {
 	end,
 	adjustHealth = validateAdjustHealth,
 
-	-- Phase 4: One-click playtest presets
+	-- Phase 4: One-click playtest presets & combat frame telemetry dumps
 	runPreset = function(payload)
 		if type(payload.presetId) ~= "string" or DebugCommands.PRESETS[payload.presetId] == nil then
 			return false, "unknown presetId"
+		end
+		return true, nil
+	end,
+	dumpCombatTrace = function(payload)
+		if not isIntegerInRange(payload.count, 0, Config.DEBUG_RECORDER_CAPACITY) then
+			return false, `count must be 0..{Config.DEBUG_RECORDER_CAPACITY}`
+		end
+		for _, k in ipairs({ "p50Ms", "p95Ms", "p99Ms", "maxMs" }) do
+			if not isFiniteNumber(payload[k]) or payload[k] < 0 or payload[k] > 5000 then
+				return false, `{k} must be a finite ms value in [0, 5000]`
+			end
+		end
+		for _, k in ipairs({ "velConflictFrames", "poseConflictFrames", "locomotionLeakFrames", "reboundSpikeFrames" }) do
+			if not isIntegerInRange(payload[k], 0, Config.DEBUG_RECORDER_CAPACITY) then
+				return false, `{k} must be an integer in 0..{Config.DEBUG_RECORDER_CAPACITY}`
+			end
 		end
 		return true, nil
 	end,

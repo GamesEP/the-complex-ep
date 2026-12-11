@@ -16,6 +16,26 @@ local Config = require(script.Parent.Parent.Parent.core.Config)
 
 local CombatAnim = {}
 
+-- Normalized animation time `u` (0..1) where each action's active visual impact/apex completes.
+-- Shared by the pose evaluators below and asserted against `Config.ANIMATIONS.*.cancelAt` in
+-- `CombatInvariants.selfTest()` so visual follow-through never lags recovery cancel windows.
+CombatAnim.IMPACT_PEAK_U = {
+	attack = 0.54,
+	attackHeavy = 0.55,
+	heavyAttack = 0.58,
+	spin = 0.58,
+	stinger = 0.55,
+	overdriveWave = 0.56,
+	parry = 0.45,
+	dash = 0.30,
+	taunt = 0.40,
+	bulwark = 0.54,
+	healPulse = 0.55,
+	protectField = 0.35,
+	shockwave = 0.55,
+} :: { [string]: number }
+local IMPACT_PEAK_U = CombatAnim.IMPACT_PEAK_U
+
 export type Pose = {
 	active: boolean,
 	weight: number,
@@ -120,7 +140,7 @@ local function evaluateAttack(step: number, u: number): { [string]: CFrame }
 		-- Step 3 (heavy finisher): coiled overhead windup (0..0.22) -> violent downward cleave
 		-- (0.22..0.55) -> grounded follow-through recovery (0.55..1.0, cancelable at cancelAt).
 		local windupEnd = 0.22
-		local impactEnd = 0.55
+		local impactEnd = IMPACT_PEAK_U.attackHeavy
 		local waistPitch: number
 		local waistYaw: number
 		local rootDrop: number
@@ -177,7 +197,7 @@ local function evaluateAttack(step: number, u: number): { [string]: CFrame }
 	-- Steps 1 and 2 alternate right-to-left and backhand left-to-right horizontal cleaves with a
 	-- visible follow-through recovery (`0.54..1.0`) ready to be cancelled into the next hit/skill.
 	local dir = if step % 2 == 1 then 1 else -1
-	local s, rec = threePhaseSwing(u, 0.18, 0.54)
+	local s, rec = threePhaseSwing(u, 0.18, IMPACT_PEAK_U.attack)
 	local sweepT = (s + 1) * 0.5
 	local waistYaw = dir * lerpNumber(-0.72, 0.88, sweepT)
 	local waistPitch = -0.14 - 0.14 * math.max(s, 0) * (1 - 0.35 * rec)
@@ -198,7 +218,7 @@ local function evaluateAttack(step: number, u: number): { [string]: CFrame }
 end
 
 local function evaluateDash(u: number): { [string]: CFrame }
-	local burst = easeOutCubic(math.min(u / 0.30, 1))
+	local burst = easeOutCubic(math.min(u / IMPACT_PEAK_U.dash, 1))
 	local settle = if u > 0.68 then easeInOutQuad((u - 0.68) / 0.32) else 0
 	local power = burst * (1 - 0.45 * settle)
 	local lean = -0.58 * power
@@ -223,8 +243,9 @@ end
 local function evaluateSpin(u: number): { [string]: CFrame }
 	-- Full 360-degree tornado rotation across the active phase (0..0.58), then holds the sweeping
 	-- deceleration stance through recovery (0.58..1.0) so it can be cancelled cleanly into a combo.
-	local spinU = clamp01(u / 0.58)
-	local rec = if u > 0.58 then easeInOutQuad((u - 0.58) / 0.42) else 0
+	local peak = IMPACT_PEAK_U.spin
+	local spinU = clamp01(u / peak)
+	local rec = if u > peak then easeInOutQuad((u - peak) / (1 - peak)) else 0
 	local angle = -math.pi * 2 * Config.ANIM_SPIN_TURNS * easeOutCubic(spinU) - 0.28 * rec
 	local crouch = lerpNumber(-0.30, -0.10, rec)
 	return {
@@ -262,7 +283,7 @@ end
 
 local function evaluateParry(u: number): { [string]: CFrame }
 	-- Crisp outward deflect sweep with the sword + firm stance.
-	local snap = easeOutCubic(math.min(u / 0.45, 1))
+	local snap = easeOutCubic(math.min(u / IMPACT_PEAK_U.parry, 1))
 	return {
 		Waist = CFrame.Angles(-0.14 * snap, 0.55 * snap, 0),
 		Neck = CFrame.Angles(0.1 * snap, -0.4 * snap, 0),
@@ -277,7 +298,7 @@ local function evaluateHeavyAttack(u: number): { [string]: CFrame }
 	-- Coiled overhead-right windup (0..0.22) erupting into a massive full-body diagonal slam
 	-- cleave across the entire front arc (0.22..0.58), followed by dramatic recovery (0.58..1.0).
 	local windupEnd = 0.22
-	local impactEnd = 0.58
+	local impactEnd = IMPACT_PEAK_U.heavyAttack
 	if u < windupEnd then
 		local p = easeInOutQuad(u / windupEnd)
 		return {
@@ -348,7 +369,8 @@ end
 -- (0.55..1.0) so players can cancel cleanly into combos or abilities.
 local function evaluateStinger(u: number): { [string]: CFrame }
 	local burst = easeOutCubic(math.min(u / 0.18, 1))
-	local settle = if u > 0.55 then easeInOutQuad((u - 0.55) / 0.45) else 0
+	local peak = IMPACT_PEAK_U.stinger
+	local settle = if u > peak then easeInOutQuad((u - peak) / (1 - peak)) else 0
 	local thrust = burst * (1 - 0.52 * settle)
 	return {
 		Root = CFrame.new(0, -0.48 * thrust, 0) * CFrame.Angles(-0.52 * thrust, 0.42 * thrust, 0),
@@ -370,7 +392,7 @@ end
 -- clean follow-through recovery tail.
 local function evaluateOverDriveWave(step: number, u: number): { [string]: CFrame }
 	if step >= 3 then
-		local s = threePhaseSwing(u, 0.20, 0.56)
+		local s = threePhaseSwing(u, 0.20, IMPACT_PEAK_U.overdriveWave)
 		local p = (s + 1) * 0.5
 		return {
 			Root = CFrame.new(0, lerpNumber(0.14, -0.34, p), 0)
@@ -388,7 +410,7 @@ local function evaluateOverDriveWave(step: number, u: number): { [string]: CFram
 		}
 	end
 	local dir = if step % 2 == 1 then 1 else -1
-	local s = threePhaseSwing(u, 0.18, 0.56)
+	local s = threePhaseSwing(u, 0.18, IMPACT_PEAK_U.overdriveWave)
 	local p = (s + 1) * 0.5
 	local waistYaw = dir * lerpNumber(-0.85, 1.05, p)
 	local armSweepY = dir * lerpNumber(-1.05, 1.35, p)
@@ -429,7 +451,7 @@ local function evaluateTaunt(u: number): { [string]: CFrame }
 			LeftKnee = CFrame.Angles(-0.78 * p, 0, 0),
 		}
 	elseif u < roarEnd then
-		local p = easeOutCubic(math.min((u - inhaleEnd) / 0.18, 1))
+		local p = easeOutCubic(math.min((u - inhaleEnd) / math.max(IMPACT_PEAK_U.taunt - inhaleEnd, 1e-3), 1))
 		local tremor = math.sin((u - inhaleEnd) * 58) * 0.06 * p
 		return {
 			Root = CFrame.new(0, lerpNumber(-0.32, 0.10, p), 0)
@@ -481,7 +503,7 @@ end
 -- Coraza: locks both arms crossed in front of the chest while planting into a deep reactive armor
 -- stomp, then snaps elbows outward as the 4 hexagonal plates lock into orbit.
 local function evaluateBulwark(u: number): { [string]: CFrame }
-	local split = 0.42
+	local split = 0.30
 	if u < split then
 		local p = easeOutCubic(u / split)
 		return {
@@ -498,7 +520,7 @@ local function evaluateBulwark(u: number): { [string]: CFrame }
 			LeftKnee = CFrame.Angles(-0.95 * p, 0, 0),
 		}
 	end
-	local p = easeOutCubic(math.min((u - split) / 0.36, 1))
+	local p = easeOutCubic(math.min((u - split) / math.max(IMPACT_PEAK_U.bulwark - split, 1e-3), 1))
 	return {
 		Root = CFrame.new(0, lerpNumber(-0.44, -0.14, p), 0) * CFrame.Angles(lerpNumber(-0.18, 0.14, p), 0, 0),
 		Waist = CFrame.Angles(lerpNumber(-0.22, 0.18, p), 0, 0),
@@ -532,7 +554,7 @@ local function evaluateHealPulse(u: number): { [string]: CFrame }
 			LeftElbow = CFrame.Angles(0.45 * p, 0, 0),
 		}
 	end
-	local p = easeOutCubic(math.min((u - split) / 0.36, 1))
+	local p = easeOutCubic(math.min((u - split) / math.max(IMPACT_PEAK_U.healPulse - split, 1e-3), 1))
 	return {
 		Root = CFrame.new(0, lerpNumber(0.14, -0.45, p), 0) * CFrame.Angles(-0.28 * p, 0, 0),
 		Waist = CFrame.Angles(lerpNumber(0.18, -0.45, p), 0, 0),
@@ -550,7 +572,7 @@ end
 
 -- Barrera: sweeps both arms upward and outward to project the squad barrier dome.
 local function evaluateProtectField(u: number): { [string]: CFrame }
-	local burst = easeOutCubic(math.min(u / 0.35, 1))
+	local burst = easeOutCubic(math.min(u / IMPACT_PEAK_U.protectField, 1))
 	local settle = if u > 0.68 then easeInOutQuad((u - 0.68) / 0.32) else 0
 	local p = burst * (1 - 0.35 * settle)
 	return {
@@ -578,7 +600,7 @@ local function evaluateShockwave(u: number): { [string]: CFrame }
 			LeftElbow = CFrame.Angles(1.15 * p, 0, 0),
 		}
 	end
-	local p = easeOutCubic(math.min((u - split) / 0.36, 1))
+	local p = easeOutCubic(math.min((u - split) / math.max(IMPACT_PEAK_U.shockwave - split, 1e-3), 1))
 	return {
 		Root = CFrame.new(0, lerpNumber(-0.42, 0.16, p), 0) * CFrame.Angles(lerpNumber(-0.22, 0.20, p), 0, 0),
 		Waist = CFrame.Angles(lerpNumber(-0.26, 0.24, p), 0, 0),

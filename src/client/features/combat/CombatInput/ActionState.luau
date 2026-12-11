@@ -189,11 +189,15 @@ function ActionState.onCombatVfx(kind: string, arg1: any, arg2: any, arg3: any, 
 		end
 		if activeAction then
 			activeAction.hitConfirmed = true
-			activeAction.cancelAt = CombatState.effectiveCancelAt(activeAction.baseCancelAt, true)
-			activeAction.moveCancelAt = activeAction.cancelAt + Config.ATTACK_MOVE_CANCEL_OFFSET
-			if firstImpact then
+			if firstImpact and duration > 0 then
+				-- Shift recovery timestamps by the hitstop freeze so CombatInput stays 1:1 with
+				-- PlayerAnimator (`rig.anim.startedAt += dt` during hitstop).
+				activeAction.baseCancelAt += duration
+				activeAction.endsAt += duration
 				activeAction.hitstopEndsAt = math.max(activeAction.hitstopEndsAt, os.clock() + duration)
 			end
+			activeAction.cancelAt = CombatState.effectiveCancelAt(activeAction.baseCancelAt, true)
+			activeAction.moveCancelAt = activeAction.cancelAt + Config.ATTACK_MOVE_CANCEL_OFFSET
 		end
 		local lockedTarget = ctx.lockedTarget
 		if anyKilled and (not lockedTarget or not lockedTarget:IsDescendantOf(workspace)) then

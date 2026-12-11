@@ -48,7 +48,10 @@ DropVisuals.start()
 EnemyAnimator.start()
 PlayerAnimator.start()
 SoundPlayer.start()
-CombatInput.start({ shake = IsoCamera.shake })
+CombatInput.start({
+	shake = IsoCamera.shake,
+	onRecorderCommand = if Environment.isStudio() then DevPanel.handleRecorderCommand else nil,
+})
 Knockback.start()
 ArenaTheme.start()
 DoorGuide.start()
@@ -64,6 +67,8 @@ if not Environment.isProduction() then
 	DevPanel.start({
 		setArenaTheme = ArenaTheme.setDebugOverride,
 		setTonemapper = TonemapperController.apply,
+		writeCombatTelemetry = CombatInput.writeTelemetry,
+		writeAnimTelemetry = PlayerAnimator.writeTelemetry,
 	})
 end
 

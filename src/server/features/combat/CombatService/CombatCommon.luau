@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
 local Rules = require(Shared.features.combat.CombatModifiers)
 
@@ -76,6 +77,25 @@ local function isStunned(player: Player, t: number?): boolean
 	return type(stunnedUntil) == "number" and (t or now()) < stunnedUntil
 end
 CombatCommon.isStunned = isStunned
+
+-- Evaluates the shared `CombatState.canPerformAction` guard against server-authoritative player
+-- attributes so client prediction and server validation never diverge.
+function CombatCommon.canPerform(
+	player: Player,
+	action: CombatState.ActionKind,
+	checkPaused: boolean?,
+	t: number?
+): boolean
+	return CombatState.canPerformAction(action, {
+		paused = checkPaused == true and CombatCommon.paused(),
+		downed = player:GetAttribute(Attr.Player.Downed) == true,
+		grabbed = player:GetAttribute(Attr.Player.Grabbed) == true,
+		stunned = isStunned(player, t),
+		knockback = false,
+		blocking = player:GetAttribute(Attr.Player.Blocking) == true,
+		overDriveCharging = player:GetAttribute(Attr.Player.OverDriveCharging) == true,
+	})
+end
 
 function CombatCommon.refreshWalkSpeed(player: Player, humanoid: Humanoid?)
 	local targetHumanoid = humanoid

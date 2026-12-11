@@ -30,6 +30,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local Environment = require(Shared.core.Environment)
 local Remotes = require(Shared.core.Net.Remotes)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 
@@ -43,6 +44,7 @@ local DefensiveInput = require(script.DefensiveInput)
 local AbilityInput = require(script.AbilityInput)
 local CombatFrame = require(script.CombatFrame)
 local InputBindings = require(script.InputBindings)
+local StudioDriver = require(script.StudioDriver)
 
 local AbilityStore = require(script.Parent.stores.AbilityStore)
 
@@ -146,7 +148,32 @@ function CombatInput.endKnockback()
 	ctx.knockbackEndsAt = 0
 end
 
-function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
+-- Zero-allocation per-frame telemetry snapshot for `CombatRecorder` and offline 60 Hz simulation.
+function CombatInput.writeTelemetry(out: {
+	phase: string,
+	comboStep: number,
+	velMask: number,
+	buffered: string,
+	hasActiveAction: boolean,
+})
+	local clock = os.clock()
+	out.phase = Status.currentPhase(clock)
+	out.comboStep = ctx.comboStep
+	local mask = (if ctx.activeLunge ~= nil then 1 else 0)
+		+ (if ctx.activeStep ~= nil then 2 else 0)
+		+ (if ctx.activeDash ~= nil then 4 else 0)
+		+ (if clock < ctx.knockbackEndsAt then 8 else 0)
+	out.velMask = mask
+	out.buffered = if ctx.bufferedAction then ctx.bufferedAction.kind else "-"
+	out.hasActiveAction = ctx.activeAction ~= nil
+end
+
+export type StartDependencies = {
+	shake: ((number, number) -> ())?,
+	onRecorderCommand: ((string) -> ())?,
+}
+
+function CombatInput.start(dependencies: StartDependencies?)
 	ctx.shakeCamera = if dependencies then dependencies.shake else nil
 
 	InputBindings.bindInputs()
@@ -155,6 +182,18 @@ function CombatInput.start(dependencies: { shake: ((number, number) -> ())? }?)
 	local trackCharacterJump = InputBindings.setupDoubleJump()
 	RunService.Heartbeat:Connect(CombatMotion.stepWallGuard)
 	RunService.RenderStepped:Connect(CombatFrame.step)
+
+	if Environment.isStudio() then
+		StudioDriver.mount({
+			beginAttack = CombatInput.beginAttack,
+			endAttack = CombatInput.endAttack,
+			dash = CombatInput.dash,
+			beginBlock = CombatInput.beginBlock,
+			endBlock = CombatInput.endBlock,
+			castSlot = CombatInput.castSlot,
+			onRecorderCommand = if dependencies then dependencies.onRecorderCommand else nil,
+		})
+	end
 
 	-- A fresh run or retry resets local predicted cooldowns & active slot even when the character
 	-- stays alive (e.g. RetryRun after Victory in Room 5 does not trigger CharacterAdded).

@@ -22,9 +22,10 @@ export type OverlayFlags = {
 	combatLog: boolean,
 	enemyInspector: boolean,
 	hitboxes: boolean,
+	recorder: boolean,
 }
 
-export type OverlayName = "metrics" | "combatLog" | "enemyInspector" | "hitboxes"
+export type OverlayName = "metrics" | "combatLog" | "enemyInspector" | "hitboxes" | "recorder"
 
 export type HitboxLayers = {
 	playerAim: boolean,
@@ -48,6 +49,7 @@ local function defaultOverlays(): OverlayFlags
 		combatLog = false,
 		enemyInspector = false,
 		hitboxes = false,
+		recorder = false,
 	}
 end
 

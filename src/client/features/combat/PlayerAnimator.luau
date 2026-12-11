@@ -20,6 +20,7 @@ local Remotes = require(Shared.core.Net.Remotes)
 local CombatAnim = require(Shared.features.combat.CombatAnim)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local Melee = require(Shared.features.combat.Melee)
+local RigLayers = require(Shared.features.combat.RigLayers)
 
 local PlayerAnimator = {}
 
@@ -33,10 +34,7 @@ type RigState = {
 	joints: { [string]: JointLike },
 	connections: { RBXScriptConnection },
 	airborne: boolean,
-	action: string?,
-	step: number?,
-	startedAt: number,
-	hitstopUntil: number,
+	anim: RigLayers.RigAnimState,
 }
 
 -- Maps classic R6 joint names onto the canonical R15 names CombatAnim outputs.
@@ -82,25 +80,7 @@ local function disconnectRig(player: Player, expectedToken: number?)
 end
 
 local function trigger(rig: RigState, action: string, step: number?)
-	local clock = os.clock()
-	local currentKey: string? = nil
-	local currentElapsed: number? = nil
-	if rig.action then
-		local key = CombatAnim.specKey(rig.action, rig.step)
-		local spec = Config.ANIMATIONS[key]
-		local elapsed = clock - rig.startedAt
-		if spec and elapsed < spec.duration then
-			currentKey = key
-			currentElapsed = elapsed
-		end
-	end
-	local nextKey = CombatAnim.specKey(action, step)
-	if not CombatAnim.canInterrupt(currentKey, nextKey, currentElapsed) then
-		return
-	end
-	rig.action = action
-	rig.step = step
-	rig.startedAt = clock
+	RigLayers.trigger(rig.anim, action, step, os.clock())
 end
 
 local function attachCharacter(player: Player, character: Model)
@@ -128,10 +108,7 @@ local function attachCharacter(player: Player, character: Model)
 		joints = {},
 		connections = {},
 		airborne = isAirState(humanoid:GetState()),
-		action = nil,
-		step = nil,
-		startedAt = 0,
-		hitstopUntil = 0,
+		anim = RigLayers.newState(),
 	}
 
 	for _, desc in ipairs(character:GetDescendants()) do
@@ -161,9 +138,8 @@ local function attachCharacter(player: Player, character: Model)
 				and (newState == Enum.HumanoidStateType.Landed or newState == Enum.HumanoidStateType.Running)
 			then
 				rig.airborne = false
-				if rig.action == "doubleJump" then
-					rig.action = nil
-					rig.step = nil
+				if rig.anim.action == "doubleJump" then
+					RigLayers.cancel(rig.anim)
 				end
 				trigger(rig, "land")
 			elseif not isAirState(oldState) and not isAirState(newState) then
@@ -213,30 +189,37 @@ local function applyPose(rig: RigState, pose: CombatAnim.Pose)
 	end
 end
 
+local layerInputScratch: RigLayers.LayerInput = {
+	airborne = false,
+	verticalSpeed = 0,
+	stunned = false,
+	blocking = false,
+	overDriveCharging = false,
+	overDriveProgress = 0,
+	chargingHeavy = false,
+	heavyChargeProgress = 0,
+}
+
 local function onStepped(_time: number, step: number)
 	local now = os.clock()
 	local dt = math.clamp(step or 0, 0, 0.05)
+	local serverNow = workspace:GetServerTimeNow()
 	for player, rig in pairs(rigs) do
 		if rig.humanoid.Health <= 0 then
-			rig.action = nil
-			rig.step = nil
+			RigLayers.cancel(rig.anim)
+			rig.anim.lastLayer15 = nil
+			rig.anim.lastPoseConflict = false
 			rig.airborne = false
-			rig.hitstopUntil = 0
 			continue
 		end
 
 		if player:GetAttribute(Attr.Player.Downed) == true then
-			rig.action = nil
-			rig.step = nil
+			RigLayers.cancel(rig.anim)
+			rig.anim.lastLayer15 = nil
+			rig.anim.lastPoseConflict = false
 			rig.airborne = false
-			rig.hitstopUntil = 0
 			applyPose(rig, CombatAnim.downedPose(now))
 			continue
-		end
-
-		-- Freeze the active action pose briefly during hitstop so impacts carry tactile weight.
-		if rig.action and now < rig.hitstopUntil then
-			rig.startedAt += dt
 		end
 
 		-- Keep airborne state accurate even if a state transition was missed on spawn.
@@ -247,48 +230,46 @@ local function onStepped(_time: number, step: number)
 			rig.airborne = false
 		end
 
-		-- Layer 1: airborne jump pose (upper-body attacks and guard layer cleanly on top of this).
-		if rig.airborne and rig.root then
-			applyPose(rig, CombatAnim.jumpPose(rig.root.AssemblyLinearVelocity.Y))
-		end
-
-		-- Layer 1.5: seismic stagger/stun, continuous sword guard, Over Drive power-channeling, or
-		-- coiled power-charge stance while holding Attack for the heavy attack.
-		local serverNow = workspace:GetServerTimeNow()
 		local stunnedUntil = player:GetAttribute(Attr.Player.StunnedUntil)
-		if type(stunnedUntil) == "number" and serverNow < stunnedUntil then
-			applyPose(rig, CombatAnim.staggerPose(now))
-		elseif player:GetAttribute(Attr.Player.Blocking) == true then
-			applyPose(rig, CombatAnim.blockPose())
-		elseif player:GetAttribute(Attr.Player.OverDriveCharging) == true then
-			local progress = Melee.chargeProgress(
+		local overDriveCharging = player:GetAttribute(Attr.Player.OverDriveCharging) == true
+		local chargingHeavy = player:GetAttribute(Attr.Player.ChargingHeavy) == true
+		local heavyMult = if chargingHeavy
+			then CombatModifiers.flooredMultiplier(
+				player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult),
+				Config.MIN_HEAVY_CHARGE_MULT or 0.45
+			)
+			else 1
+
+		layerInputScratch.airborne = rig.airborne and rig.root ~= nil
+		layerInputScratch.verticalSpeed = if rig.root then rig.root.AssemblyLinearVelocity.Y else 0
+		layerInputScratch.stunned = type(stunnedUntil) == "number" and serverNow < stunnedUntil
+		layerInputScratch.blocking = player:GetAttribute(Attr.Player.Blocking) == true
+		layerInputScratch.overDriveCharging = overDriveCharging
+		layerInputScratch.overDriveProgress = if overDriveCharging
+			then Melee.chargeProgress(
 				player:GetAttribute(Attr.Player.OverDriveChargeStart),
 				serverNow,
 				Config.OVERDRIVE_CHARGE_SECONDS
 			)
-			applyPose(rig, CombatAnim.overdriveChargePose(progress))
-		elseif player:GetAttribute(Attr.Player.ChargingHeavy) == true then
-			local heavyMult = CombatModifiers.flooredMultiplier(
-				player:GetAttribute(Attr.Player.UpgradeHeavyChargeMult),
-				Config.MIN_HEAVY_CHARGE_MULT or 0.45
-			)
-			local progress = Melee.chargeProgress(
+			else 0
+		layerInputScratch.chargingHeavy = chargingHeavy
+		layerInputScratch.heavyChargeProgress = if chargingHeavy
+			then Melee.chargeProgress(
 				player:GetAttribute(Attr.Player.HeavyChargeStart),
 				serverNow,
 				Config.HEAVY_CHARGE_SECONDS * heavyMult
 			)
-			applyPose(rig, CombatAnim.chargePose(progress))
-		end
+			else 0
 
-		-- Layer 2: one-shot combat or landing action.
-		if rig.action then
-			local pose = CombatAnim.evaluate(rig.action, rig.step, now - rig.startedAt)
-			if pose.active then
-				applyPose(rig, pose)
-			else
-				rig.action = nil
-				rig.step = nil
-			end
+		local result = RigLayers.step(rig.anim, layerInputScratch, now, dt)
+		if result.layer1 then
+			applyPose(rig, result.layer1)
+		end
+		if result.layer15 then
+			applyPose(rig, result.layer15)
+		end
+		if result.layer2 then
+			applyPose(rig, result.layer2)
 		end
 	end
 end
@@ -300,7 +281,7 @@ function PlayerAnimator.playLocal(action: string, step: number?)
 	if not rig then
 		return
 	end
-	rig.hitstopUntil = 0
+	rig.anim.hitstopUntil = 0
 	trigger(rig, action, step)
 end
 
@@ -311,13 +292,10 @@ function PlayerAnimator.hitstop(duration: number)
 	end
 	local player = Players.LocalPlayer
 	local rig = player and rigs[player]
-	if not rig or not rig.action then
+	if not rig then
 		return
 	end
-	local target = os.clock() + duration
-	if target > rig.hitstopUntil then
-		rig.hitstopUntil = target
-	end
+	RigLayers.hitstop(rig.anim, duration, os.clock())
 end
 
 -- Cancels a lingering recovery follow-through pose immediately on move-cancel so locomotion
@@ -328,9 +306,25 @@ function PlayerAnimator.cancelRecovery()
 	if not rig then
 		return
 	end
-	rig.action = nil
-	rig.step = nil
-	rig.hitstopUntil = 0
+	RigLayers.cancel(rig.anim)
+end
+
+-- Zero-allocation telemetry snapshot for `CombatRecorder` and headless simulation probes.
+function PlayerAnimator.writeTelemetry(out: { anim: string, layer15: string, hitstop: boolean, poseConflict: boolean })
+	local player = Players.LocalPlayer
+	local rig = player and rigs[player]
+	if not rig then
+		out.anim = "-"
+		out.layer15 = "-"
+		out.hitstop = false
+		out.poseConflict = false
+		return
+	end
+	local anim = rig.anim
+	out.anim = if anim.action then (if anim.step then `{anim.action}{anim.step}` else anim.action) else "-"
+	out.layer15 = anim.lastLayer15 or "-"
+	out.hitstop = anim.action ~= nil and os.clock() < anim.hitstopUntil
+	out.poseConflict = anim.lastPoseConflict
 end
 
 function PlayerAnimator.start()

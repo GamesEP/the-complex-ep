@@ -43,7 +43,7 @@ PREVIEW ?= 1
 DEV_PROJECT = $(if $(filter 0 false off,$(PREVIEW)),$(PROJECT),.dev.project.json)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup plugin plugin-win dev serve preview place build packages sourcemap watch-sourcemap fmt check test test-list globals types models models-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset syncback syncback-dry logs stamp
+.PHONY: help setup plugin plugin-win dev serve preview place build packages sourcemap watch-sourcemap fmt check test test-list audit studio-probe globals types models models-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset syncback syncback-dry logs stamp
 
 ## help: List available targets
 help:
@@ -151,6 +151,16 @@ test:
 test-list:
 	@lune run scripts/run-tests.luau --list
 
+## audit: Static symbol-graph audit (cross-feature requires, Context writes/reads, Attr lifecycle).
+##        Query one symbol: make audit QUERY=ctx.activeAction
+audit: sourcemap
+	lune run scripts/audit-luau.luau $(if $(QUERY),--query "$(QUERY)",--check)
+
+## studio-probe: Run automated Studio MCP Play-mode combat feel & telemetry probes (needs open Studio + make serve)
+##               Narrow it: make studio-probe ARGS="--only combo"
+studio-probe:
+	node scripts/studio-probes.mjs $(ARGS)
+
 ## style: Format every .luau file with stylua, per stylua.toml
 style:
 	stylua src scripts
@@ -206,8 +216,8 @@ models-check:
 	lune run scripts/build-models.luau --check
 
 ## check: What CI runs — the offline suites pass, every file is formatted, no undefined globals,
-##        no new type errors, the models match their generators, and the project builds
-check: test style-check models-check globals types build
+##        no new type errors, symbol-graph invariants hold, the models match their generators, and the project builds
+check: test style-check models-check globals types audit build
 	@echo "OK — $(PROJECT) builds."
 
 ## clean: Remove build outputs and scratch places

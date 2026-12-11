@@ -6,10 +6,12 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 
 | | |
 |---|---|
-| `shared/features/combat/CombatAnim` | Pure: procedural player poses (combo, block/parry, jump/land, dash, spin) and interrupt priorities. |
+| `shared/features/combat/CombatAnim` | Pure: procedural player poses (combo, block/parry, jump/land, dash, spin), exported `IMPACT_PEAK_U` peak ratios, and interrupt priorities. |
+| `shared/features/combat/CombatInvariants` | Pure: cross-config timing invariants (`startup + active <= cancelAt < duration`, `motionDuration <= cancelAt`, `IMPACT_PEAK_U` alignment within 16 ms, `Contract.remotes` rate headroom `>= 1.25x`, and the 128-state `CombatState.canPerformAction` hypercube). |
+| `shared/features/combat/RigLayers` | Pure: 3-layer player rig arbiter (`Layer 1` action > `Layer 1.5` guard/charge > `Layer 2` jump/land/fall) preventing landing/locomotion clips from clobbering active upper-body guard/charge joints. |
 | `shared/features/combat/CombatAudio` | Pure: combo, ability (`abilityCastCue`), boss-entry (`bossEntryCue`) and ranged-weapon (`rangedFireCue`) cue selection, uploaded-vs-fallback id resolution, pitch variation. |
 | `shared/features/combat/CombatModifiers` | Pure: what a run-upgrade attribute means once read — a missing or nonsense value is no bonus (a multiplier is 1, never 0), how far a cooldown multiplier may shrink, and how the dash and ability cooldowns combine their factors. The reads are `CombatService/CombatModifiers`. |
-| `shared/features/combat/CombatState` | Pure: player combat state machine & movement policy (`WalkSpeed=0`/`AutoRotate=false` during Startup/Active/Lunge/Hitstop/Ability, opposite-direction lunge abort, Startup ±35° micro-pivot, hitstop/whiff cancel timing, Recovery move-cancel, heavy-only HeavyCharge interruption). |
+| `shared/features/combat/CombatState` | Pure: player combat state machine, movement policy (`WalkSpeed=0`/`AutoRotate=false` during Startup/Active/Lunge/Hitstop/Ability, opposite-direction lunge abort, Startup ±35° micro-pivot, hitstop/whiff cancel timing, Recovery move-cancel, heavy-only HeavyCharge interruption), and shared client/server action gates (`canPerformAction`, `blockCooldown`). |
 | `shared/features/combat/Defense` | Pure: hit resolution priority (`invulnerable > parry > block > hit`), 50% defense buff stacking, and WalkSpeed calculation (including `attackLocked`). |
 | `shared/features/combat/Targeting` | Pure: the soft target lock — whether a lock is still alive, how big an enemy body is for targeting, and which enemy an attack snaps onto (scored by `Melee.pickTarget`). The client half that reads the bodies is `CombatInput/TargetLock`. |
 | `shared/features/combat/Melee` | Pure: the combo, the swing arc, the spin radius, forward target selection and attack lunge math. Both realms call it. `EnemyService` gets `Melee.inArc` through `start` for the boss heavy arc. |
@@ -35,7 +37,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `client/core/SoundPlayer` | Shared 3D spatial & 2D UI audio player, preloading, and `CombatSfx` listener (used by combat, UI screens, and revive visuals). |
 | `client/core/Vfx/` | Shared effect primitives `Effects`, `EnemyAnimator`, `ReviveVisuals`, and `DoorGuide` build on: smooth Beam rings (`ring`, `circle`), particle bursts (`burst`), pooled light flashes (`flash`), dynamic `lightning`/`pillar`/`tether`/`debris`, typed inert/smooth VFX parts (`part`, `smoothPart`, `spawnTweenedPart`), `silhouette`, `getModelTemplate`, shared easing curves (`ease`), and `resolveTexture`. `init` owns the single lazy Heartbeat; `Types`, `Parts`, `Rings`, and `Dynamic` are the parts. See [Effect primitives](#effect-primitives). |
 | `client/features/camera/IsoCamera` | The isometric camera. |
-| `client/features/combat/CombatInput/` | Attack, dash, block and the ability slots on every input device, predicted before the server confirms. `init` is the public API and the shared `Context`; `Status`, `TargetLock`, `CombatMotion`, `ActionState`, `MeleeInput`, `DefensiveInput`, `AbilityInput`, `CombatFrame` and `InputBindings` are the parts ([layout](#combatinput)). |
+| `client/features/combat/CombatInput/` | Attack, dash, block and the ability slots on every input device, predicted before the server confirms. `init` is the public API, telemetry snapshot (`writeTelemetry`), and shared `Context`; `Status`, `TargetLock`, `CombatMotion`, `ActionState`, `MeleeInput`, `DefensiveInput`, `AbilityInput`, `CombatFrame`, `InputBindings`, and Studio-only `StudioDriver` are the parts ([layout](#combatinput)). |
 | `client/features/combat/Effects/` | The local player's predicted combat visuals (combo, dash and double jump, heavy charge and cleave, lock ring, the three original abilities), the drafted abilities' broadcast visuals, local SFX and local animation triggers. `init` is the public surface and the `CombatVfx` listener; `ComboVfx`, `MovementVfx`, `HeavyVfx`, `LockIndicator`, `OriginalAbilityVfx`, `AbilityVfx`, `BulwarkVfx`, `BarrierVfx` and `Common` are the parts ([layout](#effects)). |
 | `client/features/combat/PlayerAnimator` | Procedural `Stepped` joint animator for every player's character (`AnimationConstraint` and `Motor6D`). |
 | `client/features/combat/ui/AbilityEmblems` | Geometric vector icon builders for each ability emblem rendered inside `CombatHud`'s actuators. |
@@ -472,6 +474,9 @@ scaled ~1.5x–2.4x) driven by the shared state machine in `shared/features/comb
   `CombatVfx("hitConfirm", tier, hitPos, anyKilled, allArmored)` back to the attacker, triggering a
   tactile `PlayerAnimator.hitstop` pose freeze (`35–75 ms`), impact sparks, subtle `IsoCamera.shake`,
   immediate dead-target lock clear, and faster `cancelAt` than a whiff (`ATTACK_WHIFF_CANCEL_PENALTY = 0.04 s`).
+  On the first confirmed hit of an action, `ActionState.onCombatVfx` also shifts `baseCancelAt`,
+  `cancelAt`, `moveCancelAt`, and `endsAt` forward by `+duration` so the `CombatInput` timeline stays
+  1:1 with `PlayerAnimator`'s `startedAt += dt` pose freeze (preventing premature cancel cutoffs).
 - **Recovery cancels & opposite-direction move-cancel:** Pressing **any attack or any of the 9
   drafted abilities** once `elapsed >= cancelAt` (or within `COMBO_INPUT_BUFFER = 0.18 s`) fires
   before `Recovery` can unlock locomotion, preventing any single-frame movement leak between attacks.

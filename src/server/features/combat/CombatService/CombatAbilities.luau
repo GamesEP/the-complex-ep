@@ -36,6 +36,7 @@ local BOOMERANG_WALL_MARGIN = 2
 local now = CombatCommon.now
 local rootOf = CombatCommon.rootOf
 local isStunned = CombatCommon.isStunned
+local canPerform = CombatCommon.canPerform
 local broadcastOthers = CombatCommon.broadcastOthers
 local broadcastAnimOthers = CombatCommon.broadcastAnimOthers
 local refreshWalkSpeed = CombatCommon.refreshWalkSpeed
@@ -83,12 +84,7 @@ local function tryBeginAbilityCast(
 	if not level then
 		return nil
 	end
-	if
-		player:GetAttribute(Attr.Player.Grabbed) == true
-		or player:GetAttribute(Attr.Player.Blocking) == true
-		or player:GetAttribute(Attr.Player.OverDriveCharging) == true
-		or isStunned(player)
-	then
+	if not canPerform(player, "ability") then
 		return nil
 	end
 	local root = rootOf(player)

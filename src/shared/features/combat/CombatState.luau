@@ -58,6 +58,45 @@ export type IncomingHit = {
 
 export type InterruptResult = "none" | "flinch" | "stunned" | "knockback" | "grabbed" | "dead"
 
+export type ActionKind = "attack" | "heavyCharge" | "heavyAttack" | "ability" | "dash" | "blockStart"
+
+export type GuardSnapshot = {
+	paused: boolean?,
+	downed: boolean?,
+	grabbed: boolean?,
+	stunned: boolean?,
+	knockback: boolean?,
+	blocking: boolean?,
+	overDriveCharging: boolean?,
+}
+
+-- Single source of truth for whether a player may start `action` given their current status flags.
+-- Shared by client (`CombatInput`) and server (`CombatService`) so guard rules can never drift.
+function CombatState.canPerformAction(action: ActionKind, snap: GuardSnapshot): boolean
+	if
+		snap.paused == true
+		or snap.downed == true
+		or snap.grabbed == true
+		or snap.stunned == true
+		or snap.knockback == true
+		or snap.overDriveCharging == true
+	then
+		return false
+	end
+	if snap.blocking == true then
+		return action == "dash"
+	end
+	return true
+end
+
+-- Effective Block release cooldown shared by client prediction and server authority.
+function CombatState.blockCooldown(baseCooldown: number, debugNoCooldowns: boolean?): number
+	if debugNoCooldowns == true then
+		return 0
+	end
+	return math.max(baseCooldown, 0)
+end
+
 -- Movement and rotation policy for each combat phase. During Startup, Active, Lunge, Hitstop,
 -- Ability, Dash, ParryCounter, CC, and Recovery (unless explicitly move-canceling via an opposite/
 -- break direction with no buffered action), directional MoveInput is completely removed so there

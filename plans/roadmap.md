@@ -52,11 +52,15 @@ an expanded single-room **Combat Slice** passing `make check`:
 Every task below follows [`CLAUDE.md`](../CLAUDE.md):
 - **Branch:** Work on `develop` (or short-lived feature branches merged into `develop`). Never touch `main`.
 - **Tunables:** Every number goes into `src/shared/core/Config/` and is named in `plans/gdd/`.
-- **Architecture:** Realm first (`shared/`, `server/`, `client/`), then feature. Bootstraps are
-  wiring only; features never require sibling features by path.
+- **Architecture:** Realm first (`shared/`, `server/`, `client/`), then feature. The bootstraps only
+  dispatch on the place, and the wiring modules (`src/{server,client}/places/<Place>.luau`) are
+  wiring only; features never require sibling features by path. The game is two places
+  ([`docs/places.md`](../docs/places.md)).
 - **Networking:** Every client→server remote gets a `src/shared/core/Net/Contract.luau` entry.
-- **3D Models:** Author as `.rbxmx` under `assets/models/` (via Lune `@lune/roblox` or `make syncback`)
-  with explicit `PrimaryPart` and pivot — never build runtime parts with `Instance.new`.
+- **3D Models:** Author as `.rbxmx` under `assets/models/` (via Lune `@lune/roblox`, or Blender for
+  the skinned rigs) with explicit `PrimaryPart` and pivot — never build runtime parts with
+  `Instance.new`. Worlds (the Lobby room, the arena maps) are Studio-owned under `places/` and come
+  back with `make pull`.
 - **Verification:** Run `make check` (`test` + `globals` + Rojo build) on every code task. When
   Studio verification is listed, confirm synced `.Source` in Edit before pressing Play and record
   measured numbers (not eyeballed screenshots).
@@ -187,7 +191,7 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
 
 - [x] **VS-11 · Build `server/features/run/RunService.luau` & integrate `WaveDirector`**
   - **Area:** Run / Server · **Depends on:** `VS-10`
-  - **Work:** Create `RunService.luau` injected into `Bootstrap.server.luau` (wiring only). Refactor
+  - **Work:** Create `RunService.luau` injected into the server wiring (wiring only; today `src/server/places/Run.luau`, originally `Bootstrap.server.luau`). Refactor
     `WaveDirector` so it executes waves for the *current room* provided by `RunService` instead of
     endlessly looping one room. Publish replicated attributes on `workspace.World`: `Floor`, `Room`,
     `RoomCount`, `RunState` (`preparing` | `fighting` | `transition` | `victory` | `defeat`),
@@ -199,7 +203,7 @@ verified on **PC, mobile, and gamepad** with real uploaded audio and stable FPS.
 - [x] **VS-12 · Room transition choreography (Blast Door, arena reset, pacing)**
   - **Area:** World / Run · **Depends on:** `VS-11`
   - **Work:** When a room is cleared, unlock/animate the North Blast Door (or central elevator pad)
-    in `ComplexArena.rbxmx` with clear visual/audio signposting so the player steps through (or
+    in `ComplexArena.rbxmx` (now the Studio-owned map `ComplexArena`) with clear visual/audio signposting so the player steps through (or
     auto-advances after a short countdown) into the next room. On transition: clear leftover
     projectiles/drops/corpses, reposition player to `pivot * Config.SPAWN_OFFSET`, transition
     `ArenaTheme` cleanly per room, and open the next room's waves without jarring freezes.
@@ -388,7 +392,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Area:** 3D / Assets · **Depends on:** `HS-01`
   - **Work:** Generate `assets/models/EnemyArea.rbxmx` via `scripts/generate-models.luau` (`@lune/roblox`)
     with anchored invisible `Body`, explicit `PrimaryPart`/pivot, and `Group`-tagged `Motor6D` rig.
-    Mount in `default.project.json`. Add procedural walk/cast/hitstun/death poses in `EnemyAnim.luau`
+    Mount in the project file (now `run.project.json`). Add procedural walk/cast/hitstun/death poses in `EnemyAnim.luau`
     + `EnemyAnimator.luau`.
   - **Verify:** `EnemyAnim.selfTest` and `make check` pass; Studio visual check confirms distinct
     silhouette readable from isometric camera. *(Generated `EnemyArea.rbxmx` + `EnemyAnim.areaWindupPose`.)*
@@ -405,7 +409,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
 - [x] **HS-07 · Author `.rbxmx` rigged model & animations for `Por contacto` enemy**
   - **Area:** 3D / Assets · **Depends on:** `HS-01`
   - **Work:** Generate `assets/models/EnemyContact.rbxmx` via Lune with anchored `Body`, explicit
-    `PrimaryPart`/pivot, and `Group`-tagged `Motor6D` rig. Mount in `default.project.json`. Add
+    `PrimaryPart`/pivot, and `Group`-tagged `Motor6D` rig. Mount in the project file (now `run.project.json`). Add
     procedural locomotion/active-aura/hitstun/death poses in `EnemyAnim.luau` + `EnemyAnimator.luau`.
   - **Verify:** `EnemyAnim.selfTest` and `make check` pass; distinct silhouette verified in Studio. *(Generated `EnemyContact.rbxmx` + `contactWindupPose`/`contactActivePose` + electric aura VFX.)*
 
@@ -435,7 +439,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
     different cover/pillar configurations, explicit `PrimaryPart` + `WorldPivot`, full-height
     anti-climb hulls on tall props, cutaway South/East walls for `IsoCamera`, and matching obstacle
     tables in `Config/World.luau`. Keep `StreamingEnabled = false` memory footprint lean.
-  - **Verify:** Every arena mounts cleanly via `default.project.json`; `Waves.selfTest` verifies
+  - **Verify:** Every arena mounts cleanly (then via `default.project.json`; now the maps are Studio-owned under `places/run/Workspace/Maps/`); `Waves.selfTest` verifies
     spawns/drops stay clear of obstacles on every layout; Studio check verifies zero camera
     obstruction and zero climb exploits. *(Generated all 5 arena `.rbxmx` layouts + `Config.ARENA_LAYOUTS` + `Waves.selfTest` checks.)*
 
@@ -536,11 +540,13 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
 
 ### 2E. Hub, Parties & Private Run Servers
 
-- [~] **HS-22 · Author Hub `.rbxmx` map (`assets/models/ComplexHub.rbxmx`)**
+- [~] **HS-22 · Author Hub map (originally `assets/models/ComplexHub.rbxmx`; now Studio-owned in the Lobby place)**
   - **Area:** 3D / World · **Depends on:** `HS-03`
   - **Work:** Generate `assets/models/ComplexHub.rbxmx` via Lune (industrial staging bay / elevator
     console with explicit `PrimaryPart`, `WorldPivot`, `SPAWN_OFFSET`, and anti-climb boundaries)
-    and mount via `default.project.json`.
+    and mount via `default.project.json`. **Superseded by `HS-34`:** the generator, the `.rbxmx` and
+    `default.project.json` are gone; the hub room is `places/lobby/Workspace/World/ComplexHub.rbxm`,
+    edited in Studio and pulled with `make pull PLACE=lobby`.
   - **Verify:** Loads cleanly in Studio with `IsoCamera` framing and zero falling/clipping bugs. *(Generated `assets/models/ComplexHub.rbxmx` via `scripts/generate-hub.luau`; visual Studio check pending.)*
 
 - [~] **HS-23 · Build isolated Hub service (`server/features/hub/HubService.luau` + client isolation)**
@@ -581,7 +587,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** `make test ONLY=ui` passes; Studio multi-client desktop & phone emulation confirm
     forming a 2-player party and launching works smoothly on mouse, touch, and gamepad. *(`PartyStore` offline `ui` test green; Studio layout check pending.)*
 
-- [~] **HS-27 · Multi-place / Private Run Server teleportation (`server/features/hub/RunTeleport.luau`)**
+- [~] **HS-27 · Multi-place / Private Run Server teleportation (originally `server/features/hub/RunTeleport.luau`; now `server/features/travel/Travel.luau`)**
   - **Area:** Networking / Server · **Depends on:** `HS-13`, `HS-25`
   - **Work:** Set up the two-place architecture (Hub place + Run place in the same universe, or
     place-role detection via `Config/Environments.luau`) so `StartRun` locks the party, calls
@@ -593,6 +599,28 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** Studio local fallback transitions Hub→Run→Hub cleanly; Staging published universe
     test confirms real `ReserveServer` teleport for 1 and 2+ players isolates each run to its own
     server. *(Implemented `RunTeleport.luau` + `ReturnToHub` on `RunResult`; Studio & staging test pending.)*
+    **Reworked by `HS-34`:** `RunTeleport` and its single-place "hub mode" fallback are gone; the Lobby
+    and the Run are separate places and `Travel` does the teleport. A one-player Lobby → Run → Lobby teleport was run in the
+    develop universe (`HS-34`); 2+ players sharing one reserved server is still unverified.
+
+- [~] **HS-34 · Split the game into a Lobby place and a Run place (`docs/places.md`)**
+  - **Area:** Architecture / Ops · **Depends on:** `HS-27`
+  - **Work:** One universe, two places over one `src/`: `lobby.project.json` and `run.project.json`,
+    a `Place` stamp read by `shared/core/Place`, per-place wiring modules
+    (`src/{server,client}/places/{Lobby,Run}.luau`), a place-aware net contract
+    (`place` field, `Dispatcher.seal()`), and `Travel` / `TravelPlan` / `RunPreloader` /
+    `TravelCurtain` for the trip. Worlds are Studio-owned under `places/` and come back with
+    `make pull`; the single-place hub mode (`ServerMode`, `RunTeleport`, the EditorPreview, the
+    Lune-generated hub and arenas, `syncback.project.json`) is retired.
+  - **Verify:** `make check`; Studio Play of each place from local files (Lobby boots and
+    answers `StartRun` with `launchFailed / unavailable`; Run boots with `Workspace.Maps` stashed in
+    `ServerStorage` and reaches `fighting`); a Studio → files `make pull` round trip lands exactly
+    the edited files and an unchanged save changes none. *(Studio Play per place and the `make pull`
+    round trip were verified; see `docs/places.md`, "What has been verified".)* *(Develop universe, 2026-12-12: the Run place exists
+    (`110709537241356`), both ids are in `Config.ENV_IDS`, and one real client went Lobby → Run →
+    Lobby: private server, run auto-started, `tripMs=3888`.)* **Still open:** the same for a party
+    of 2+, the launch from the party-screen button on a published server, production's Run place
+    and ids, and publishing both places from CI (`RP-22`). Lobby controls are not designed yet.
 
 ### 2F. Co-op Combat, Downed & Ally Revive (No Robux)
 
@@ -932,7 +960,7 @@ monetization pass.
   - **Work:** Audit every new client and server feature against [`docs/roblox-gotchas.md`](../docs/roblox-gotchas.md):
     (1) client end-of-life uses `AncestryChanged` / `IsDescendantOf(workspace)`, never `Destroying`;
     (2) respawn teardown uses generation tokens; (3) every server service holding per-player tables
-    is called in `Bootstrap.server.luau`'s `onPlayerRemoving`; (4) no per-frame `setState` in React
+    is called in the place wiring's `onPlayerRemoving` (`src/server/places/Run.luau`, `Lobby.luau`); (4) no per-frame `setState` in React
     (use bindings). Run a 30-minute soak test across repeated runs, deaths, respawns, and joins/leaves.
   - **Verify:** Lua heap, instance count, and active connections stay flat across repeated runs and
     respawns; zero errors in `LogSink`.
@@ -998,20 +1026,18 @@ monetization pass.
 
 ### 3F. Run Place Publishing, Localization & Analytics
 
-- [ ] **RP-22 · Publish the Run place from CI (`publish.yml`, `Makefile`, `make.ps1`)**
-  - **Area:** Ops / CI · **Depends on:** `RP-18`
-  - **Work:** `RunTeleport.isMultiPlaceLive()` only reserves a private server when `RUN_PLACE_ID`
-    is registered **and differs from the Hub's place id** — otherwise a published server falls back
-    to the single-server Studio path and the whole Hub server becomes the run. Today
-    `.github/workflows/publish.yml` uploads `default.project.json` to one place
-    (`vars.ROBLOX_PLACE_ID`), so the Run place never receives a build. Create the Run place in both
-    universes, add a `ROBLOX_RUN_PLACE_ID` variable to the `staging` and `main` GitHub environments
-    (and to the deployment-configuration check), and publish the **same stamped build** to both
-    places in one job — the server mode is resolved at runtime (`RunTeleport.currentServerMode`), so
-    one project file serves both. Publish the Run place first and fail the job if either upload
-    fails: a Hub that teleports into a Run place one commit behind is the failure to avoid. Mirror
-    the second place in `make upload` and `.\make.ps1 upload`, and document the setup in
-    `docs/environments.md` and `docs/hub-and-party.md`.
+- [ ] **RP-22 · Publish both places from CI (`publish.yml`, `Makefile`, `make.ps1`)**
+  - **Area:** Ops / CI · **Depends on:** `RP-18`, `HS-34`
+  - **Work:** The game is two places per universe ([`docs/places.md`](../docs/places.md)), each built
+    from its own project (`lobby.project.json`, `run.project.json`), and a teleport only works when
+    `Config.ENV_IDS` has `LOBBY_PLACE_ID` and `RUN_PLACE_ID` for the universe (set for develop, `0` for production).
+    Create production's second place, fill its ids, and make
+    `.github/workflows/publish.yml` publish each project to its own place id (it was written for a
+    single project and a single `vars.ROBLOX_PLACE_ID`) with the **same stamped build**. Publish the
+    Run place first and fail the job if either upload fails: a Lobby that teleports into a Run
+    place one commit behind is the failure to avoid. `make upload PLACE=lobby|run` already
+    publishes one place by hand; mirror it in `.\make.ps1 upload`, and keep `docs/environments.md`
+    and `docs/places.md` in step.
   - **Verify:** A push to `staging` publishes both places; a Hub server and a Run server report the
     same build stamp in `make logs`; a 2-player party launched from the staging Hub lands alone in
     a reserved Run server.
@@ -1024,7 +1050,7 @@ monetization pass.
     today they are Spanish literals in React components (`StartScreen`, `WipeReviveModal`,
     `RunResult`, `HubPartyUi`, `CombatHud`), in `Config` (ability, enemy, difficulty and upgrade
     card copy), and in sentences the **server** composes and pushes to a client (e.g. the
-    `Teletransporte fallido: …` notice wired in `Bootstrap.server.luau`). Introduce one string table
+    `Teletransporte fallido: …` notice wired in `src/server/places/Lobby.luau`). Introduce one string table
     keyed by stable ids with a single lookup in the UI kit; have the server send a code plus
     arguments instead of a finished sentence; and add an offline suite that fails on a string
     literal in a `Text` prop and on a key missing from any launch language. Re-run the phone layout
@@ -1039,7 +1065,7 @@ monetization pass.
     Hub → party → run start → floor → boss → victory funnel, which enemy and room kill them, which
     1-of-3 cards are picked or skipped, and how the permanent currency is earned and spent.
     `LogSink` answers "what broke"; nothing answers "what players do". Add a server feature that
-    takes those moments as dependencies from the bootstrap (no feature requires it by path) and
+    takes those moments as dependencies from the place wiring (no feature requires it by path) and
     reports them through Roblox's analytics events, name it so it does not shadow the engine's
     `AnalyticsService`, and keep event names and funnel steps in `Config` so the dashboard and the
     code cannot disagree. Analytics are universe-scoped like DataStores, so staging data never

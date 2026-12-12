@@ -97,9 +97,6 @@ local function isGuideActive(): boolean
 	if not activeWorld then
 		return false
 	end
-	if activeWorld:GetAttribute(Attr.World.ServerMode) == "hub" then
-		return false
-	end
 	return activeWorld:GetAttribute(Attr.World.DoorOpen) == true
 		and activeWorld:GetAttribute(Attr.World.RunState) == "transition"
 end
@@ -382,7 +379,6 @@ function DoorGuide.start()
 		activeWorld = world
 		world:GetAttributeChangedSignal(Attr.World.DoorOpen):Connect(refresh)
 		world:GetAttributeChangedSignal(Attr.World.RunState):Connect(refresh)
-		world:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refresh)
 		world:GetAttributeChangedSignal(Attr.World.Room):Connect(refresh)
 		refresh()
 	end)

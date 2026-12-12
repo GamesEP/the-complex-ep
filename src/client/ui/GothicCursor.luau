@@ -124,7 +124,7 @@ function GothicCursor.start()
 
 	local function isInActiveCombat(): boolean
 		local world = workspace:FindFirstChild("World")
-		if not world or world:GetAttribute(Attr.World.ServerMode) == "hub" then
+		if not world then
 			return false
 		end
 		if world:GetAttribute(Attr.World.WipeReviveActive) == true then

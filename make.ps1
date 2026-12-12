@@ -11,12 +11,19 @@
     Examples:
         .\make.ps1                  # list targets
         .\make.ps1 test ONLY=ui
+        .\make.ps1 dev PLACE=lobby
+        .\make.ps1 pull PLACE=run
         .\make.ps1 serve PORT=34873
         .\make.ps1 check
         .\make.ps1 upload-asset FILE=assets/click.ogg TYPE=Audio
 
     Variables resolve like make's '?=': KEY=VALUE on the command line first,
     then the environment, then the built-in default.
+
+    One universe, two places: lobby.project.json and run.project.json over the
+    same src/. Single-place targets take PLACE=lobby|run (default: run). Code
+    travels from git into Studio ('serve'); the world travels from Studio back
+    into places/<place>/ ('pull'). See docs/places.md.
 
     Packages/ is a build output, gitignored and rebuilt from wally.lock;
     'setup' installs it and every target that reads the project keeps it
@@ -130,15 +137,15 @@ $TargetHelp = [ordered]@{
     'setup'           = 'Install the toolchain pinned in rokit.toml, then the Wally packages'
     'plugin'          = 'Install the Rojo Studio plugin on Linux/Vinegar (once per machine)'
     'plugin-win'      = 'Install the Rojo Studio plugin on Windows or macOS (once per machine)'
-    'dev'             = 'Build your scratch place, then serve it - the normal way to start work'
-    'preview'         = 'Generate Workspace.EditorPreview (temp/EditorPreview.rbxmx + .dev.project.json) for Studio Edit mode'
-    'serve'           = 'Start the live-sync server (Studio pulls from disk)'
+    'dev'             = "Build this place's file, then serve the code into it - the normal way to start work"
+    'serve'           = "Live-sync the code into Studio (never the world - that travels through 'pull')"
     'packages'        = 'Download the Wally dependencies into Packages/ and patch their types'
-    'place'           = 'Rebuild the local scratch place from scratch, discarding its contents'
-    'build'           = 'Build the place the way CI does, to verify the project compiles'
+    'place'           = "Build this place's file for Studio from places/<place>/ and src/"
+    'places'          = "Build both places' files for Studio"
+    'build'           = 'Build both places the way CI does, to verify the projects compile'
     'sourcemap'       = 'Generate sourcemap.json for luau-lsp autocomplete'
     'watch-sourcemap' = 'Keep the sourcemap current as files are added or renamed'
-    'fmt'             = "Reformat the project JSON to Rojo's canonical style"
+    'fmt'             = "Reformat both project files to Rojo's canonical style"
     'test'            = 'Run every check that does not need Studio - the syntax sweep and the self tests'
     'test-list'       = "Name every suite '.\make.ps1 test ONLY=' accepts"
     'audit'           = 'Static symbol-graph audit (cross-feature requires, Context writes/reads, Attr lifecycle; optional QUERY=...)'
@@ -149,30 +156,33 @@ $TargetHelp = [ordered]@{
     'analyze'         = "Type-check against the Roblox API. Needs '.\make.ps1 lsp-defs' first."
     'globals'         = "Fail on any undefined global. Needs '.\make.ps1 lsp-defs' first."
     'types'           = 'Fail when any file has more type errors than scripts/type-baseline.json allows'
-    'models'          = 'Regenerate every .rbxmx in assets/models/ from the Lune generators'
+    'models'          = 'Regenerate every generator-owned .rbxmx in assets/models/ from the Lune generators'
     'models-check'    = 'Fail when assets/models/ no longer matches what its generators produce'
-    'check'           = 'What CI runs - suites pass, formatted, models match, no undefined globals, no new type errors, audit passes, and it builds'
-    'clean'           = 'Remove build outputs and scratch places'
+    'run-content'     = 'Rewrite the list of content the Lobby preloads for the Run'
+    'run-content-check' = "Fail when that list no longer matches the Run's models and maps"
+    'check'           = 'What CI runs - suites pass, formatted, models match, Run content list current, no undefined globals, no new type errors, audit passes, and both places build'
+    'clean'           = 'Remove build outputs'
     'sync-assets'     = 'Upload anything in assets/ that Roblox does not have, and record its id'
     'check-assets'    = 'Report assets missing from src/shared/core/Assets/AssetIds.json (no upload)'
     'upload-asset'    = 'Upload one file and print its id, without touching the manifest'
     'stamp'           = 'Write the current commit into the place, so a session says which build it is'
     'logs'            = "Read the published game's diagnostics ring buffer through Open Cloud"
-    'syncback-dry'    = 'Preview pulling geometry edited in Studio back to disk (writes nothing)'
-    'syncback'        = 'Pull geometry edited in Studio back into assets/, then review the diff'
-    'upload'          = 'Publish by hand. Prefer pushing to staging/main and letting CI do it.'
+    'pull-dry'        = "List what 'pull' would write, changing nothing"
+    'pull'            = 'Bring a place saved from Studio back into places/<place>/, then review the diff (CODE=1 pulls scripts too)'
+    'upload'          = 'Publish one place by hand. Prefer pushing to staging/main and letting CI do it.'
 }
 
 function Show-Help {
     Write-Host 'development commands (make.ps1)'
     Write-Host ''
     foreach ($entry in $TargetHelp.GetEnumerator()) {
-        Write-Host ('  .\make.ps1 {0,-16} {1}' -f $entry.Key, $entry.Value)
+        Write-Host ('  .\make.ps1 {0,-18} {1}' -f $entry.Key, $entry.Value)
     }
     Write-Host ''
     Write-Host 'Variables are passed like make:  .\make.ps1 test ONLY=layout   .\make.ps1 serve PORT=34873'
     Write-Host 'lsp-defs, sync-assets, check-assets, upload-asset, logs and stamp run scripts/*.sh through Git Bash.'
     Write-Host ''
+    Write-Host "Single-place targets take PLACE=lobby|run (default: $Place)."
     Write-Host 'First time?  .\make.ps1 setup; .\make.ps1 plugin-win; .\make.ps1 dev'
 }
 
@@ -180,16 +190,25 @@ function Show-Help {
 # Variables - same defaults as the Makefile. INPUT tracks LOCAL_PLACE.
 # ---------------------------------------------------------------------------
 
-$Project          = Get-MakeVar 'PROJECT'          'default.project.json'
-$LocalPlace       = Get-MakeVar 'LOCAL_PLACE'      'local.rbxlx'
-$SyncbackProject  = Get-MakeVar 'SYNCBACK_PROJECT' 'syncback.project.json'
+$Places           = @('lobby', 'run')
+$Place            = Get-MakeVar 'PLACE'            'run'
+if ($Places -notcontains $Place) {
+    Write-Host "error: PLACE must be one of: $($Places -join ', ') (got '$Place')"
+    exit 1
+}
+$Project          = "$Place.project.json"
+# The project the analysers read: the Run mounts every module the Lobby does, plus the models.
+$AnalysisProject  = 'run.project.json'
+# Where the place files Studio opens are built and read back from. See the Makefile.
+$PlaceDir         = Get-MakeVar 'PLACE_DIR'        '.'
+$LocalPlace       = Get-MakeVar 'LOCAL_PLACE'      (Join-Path $PlaceDir "$Place.rbxl")
 $InputPlace       = Get-MakeVar 'INPUT'            $LocalPlace
-$BuildPlace       = Get-MakeVar 'BUILD_PLACE'      'game.rbxl'
+# Code-only projection of the place project, written by scripts/serve-project.luau. Serving
+# the place project itself would push places/<place>/ over whatever is open in Studio.
+$ServeProject     = ".serve.$Place.project.json"
+$BuildDir         = Get-MakeVar 'BUILD_DIR'        'build'
 $Sourcemap        = Get-MakeVar 'SOURCEMAP'        'sourcemap.json'
 $Port             = Get-MakeVar 'PORT'             '34872'
-$Preview          = Get-MakeVar 'PREVIEW'          '1'
-$UsePreview       = @('0', 'false', 'off') -notcontains $Preview.ToLowerInvariant()
-$DevProject       = if ($UsePreview) { '.dev.project.json' } else { $Project }
 
 # Composite building blocks, so dev/check/analyze can reuse targets.
 
@@ -198,15 +217,15 @@ $DevProject       = if ($UsePreview) { '.dev.project.json' } else { $Project }
 # --include-non-scripts - see the Makefile for why.
 function Invoke-SourcemapCommand {
     param([switch]$Watch)
-    $argList = @('sourcemap', $Project, '--output', $Sourcemap)
+    $argList = @('sourcemap', $AnalysisProject, '--output', $Sourcemap)
     if ($Watch) { $argList += '--watch' }
     Invoke-Native rojo $argList
 }
 
 function Invoke-PackagesTarget {
     # Mirror of the Makefile's Packages file target: reinstall only when
-    # wally.toml or wally.lock is newer than Packages/. default.project.json
-    # mounts Packages at ReplicatedStorage.Packages, and rojo will not build
+    # wally.toml or wally.lock is newer than Packages/. Both place projects
+    # mount Packages at ReplicatedStorage.Packages, and rojo will not build
     # a project whose $path is missing.
     $stamp = Get-Item 'Packages' -ErrorAction SilentlyContinue
     if ($stamp) {
@@ -230,28 +249,28 @@ function Invoke-TestTarget {
     Invoke-Native lune $argList
 }
 
-function Invoke-PreviewTarget {
-    if ($UsePreview) {
-        Invoke-Native lune @('run', 'scripts/generate-editor-preview.luau', '--project', $Project)
-    }
-}
-
 function Invoke-PlaceTarget {
+    # Replaces the file. If it holds Studio work nobody pulled, 'pull' first.
+    param([string]$Name = $Place)
     Invoke-PackagesTarget
-    Invoke-PreviewTarget
-    Invoke-Native rojo @('build', $DevProject, '--output', $LocalPlace)
-    Write-Host "Built $LocalPlace - this file is disposable, rebuild it any time."
+    New-Item -ItemType Directory -Force -Path $PlaceDir | Out-Null
+    $output = if ($Name -eq $Place) { $LocalPlace } else { Join-Path $PlaceDir "$Name.rbxl" }
+    Invoke-Native rojo @('build', "$Name.project.json", '--output', $output)
+    Write-Host "Built $output from places/$Name/ and src/."
 }
 
 function Invoke-BuildTarget {
     Invoke-PackagesTarget
-    Invoke-Native rojo @('build', $Project, '--output', $BuildPlace)
+    New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
+    foreach ($name in $Places) {
+        Invoke-Native rojo @('build', "$name.project.json", '--output', (Join-Path $BuildDir "$name.rbxl"))
+    }
 }
 
 function Invoke-ServeTarget {
     Invoke-PackagesTarget
-    Invoke-PreviewTarget
-    Invoke-Native rojo @('serve', $DevProject, '--port', $Port)
+    Invoke-Native lune @('run', 'scripts/serve-project.luau', $Place)
+    Invoke-Native rojo @('serve', $ServeProject, '--port', $Port)
 }
 
 function Invoke-SourcemapTarget {
@@ -326,12 +345,11 @@ try {
             }
             Write-Host ''
             Write-Host "Open $LocalPlace in Studio, then connect the Rojo plugin to localhost:$Port."
-            Write-Host 'Leave this running; edits on disk sync into Studio live.'
+            Write-Host "Code edits on disk sync into Studio live. The world is Studio's: edit it there,"
+            Write-Host "save, and run '.\make.ps1 pull PLACE=$Place' to bring it back into places/$Place/."
             Write-Host ''
             Invoke-ServeTarget
         }
-
-        'preview' { Invoke-PreviewTarget }
 
         'serve' { Invoke-ServeTarget }
 
@@ -339,13 +357,15 @@ try {
 
         'place' { Invoke-PlaceTarget }
 
+        'places' { foreach ($name in $Places) { Invoke-PlaceTarget -Name $name } }
+
         'build' { Invoke-BuildTarget }
 
         'sourcemap' { Invoke-SourcemapTarget }
 
         'watch-sourcemap' { Invoke-SourcemapTarget -Watch }
 
-        'fmt' { Invoke-Native rojo @('fmt-project', $Project) }
+        'fmt' { foreach ($name in $Places) { Invoke-Native rojo @('fmt-project', "$name.project.json") } }
 
         'test' { Invoke-TestTarget }
 
@@ -420,16 +440,22 @@ try {
             Invoke-Native lune @('run', 'scripts/check-types.luau')
         }
 
-        # assets/models/ is generator-owned: a Studio edit is overwritten by the next run.
-        # See assets/README.md.
+        # The generator-owned half of assets/models/: a Studio edit is overwritten by the next
+        # run. See assets/README.md.
         'models' { Invoke-Native lune @('run', 'scripts/build-models.luau') }
         'models-check' { Invoke-Native lune @('run', 'scripts/build-models.luau', '--check') }
+
+        # From assets/models/ and places/run/. 'pull' runs it for you.
+        'run-content' { Invoke-Native lune @('run', 'scripts/build-run-content.luau') }
+        'run-content-check' { Invoke-Native lune @('run', 'scripts/build-run-content.luau', '--check') }
 
         'check' {
             Invoke-TestTarget
             & $PSCommandPath 'style-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'models-check'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'run-content-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'globals'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -438,13 +464,15 @@ try {
             & $PSCommandPath 'audit'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Invoke-BuildTarget
-            Write-Host "OK - $Project builds."
+            Write-Host 'OK - both places build.'
         }
 
         'clean' {
-            # Leaves Packages/ alone on purpose: everything else here is
-            # regenerated from the repo, and that one needs the network.
-            Remove-Item -Path $LocalPlace, $BuildPlace, $Sourcemap, '.dev.project.json', 'temp/EditorPreview.rbxmx' -Force -ErrorAction SilentlyContinue
+            # Leaves the place files alone: one may hold Studio work nobody has pulled yet.
+            # And leaves Packages/ alone on purpose: everything else here is regenerated
+            # from the repo, and that one needs the network.
+            Remove-Item -Path $BuildDir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path $Sourcemap, '.serve.*.project.json' -Force -ErrorAction SilentlyContinue
             Remove-Item -Path '*.rbxlx.lock', '*.rbxl.lock' -Force -ErrorAction SilentlyContinue
         }
 
@@ -473,24 +501,21 @@ try {
         #   git checkout src/shared/core/Build/BuildInfo.json
         'stamp' { Invoke-BashScript 'scripts/stamp-build.sh' }
 
-        'syncback-dry' {
-            if (-not (Test-Path $InputPlace)) {
-                Write-Host "error: $InputPlace does not exist - save the place from Studio first"
-                exit 1
-            }
-            Invoke-Native rojo @('syncback', $SyncbackProject, '--input', $InputPlace, '--list', '--dry-run')
+        'pull-dry' {
+            Invoke-Native lune @('run', 'scripts/pull.luau', $Place, $InputPlace, '--dry-run')
         }
 
-        'syncback' {
-            if (-not (Test-Path $InputPlace)) {
-                Write-Host "error: $InputPlace does not exist - save the place from Studio first"
-                exit 1
-            }
-            Invoke-Native rojo @('syncback', $SyncbackProject, '--input', $InputPlace)
-            Write-Host ''
-            Write-Host 'Review before committing:  git diff assets/'
+        # Stop Play and save in Studio first - an unsaved session is invisible to the CLI.
+        # Scripts are left alone (git owns code); CODE=1 pulls a script edited in Studio too.
+        'pull' {
+            $pullArgs = @('run', 'scripts/pull.luau', $Place, $InputPlace)
+            $code = Get-MakeVar 'CODE' '0'
+            if (@('1', 'true', 'on') -contains $code.ToLowerInvariant()) { $pullArgs += '--code' }
+            Invoke-Native lune $pullArgs
         }
 
+        # Replaces the published place with the repo's: if somebody edited that place in
+        # Studio and nobody pulled it, their work is gone. Pull first.
         'upload' {
             $apiKey     = Get-MakeVar 'ROBLOX_API_KEY' $null
             $universeId = Get-MakeVar 'ROBLOX_UNIVERSE_ID' $null
@@ -499,7 +524,7 @@ try {
             if (-not $universeId) { Write-Host 'error: ROBLOX_UNIVERSE_ID not set'; exit 1 }
             if (-not $placeId)    { Write-Host 'error: ROBLOX_PLACE_ID not set'; exit 1 }
             Invoke-PackagesTarget
-            Write-Host "About to publish LIVE to place $placeId. Ctrl-C within 5s to abort."
+            Write-Host "About to publish $Project LIVE to place $placeId. Ctrl-C within 5s to abort."
             Start-Sleep -Seconds 5
             Invoke-Native rojo @('upload', $Project,
                 '--api_key', $apiKey, '--universe_id', $universeId, '--asset_id', $placeId)

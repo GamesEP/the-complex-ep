@@ -73,9 +73,16 @@ api() {
 	printf '%s' "$body"
 }
 
+# Follows `nextPageCursor`: Open Cloud hands back a short first page and a cursor long before
+# `limit` is reached, so one request lists a fraction of the servers and says nothing about it.
 list_keys() {
-	api "$API/$ROBLOX_UNIVERSE_ID/standard-datastores/datastore/entries?datastoreName=$STORE&prefix=$PREFIX&limit=100" \
-		| python3 -c 'import json,sys; [print(k["key"]) for k in json.load(sys.stdin).get("keys",[])]'
+	local cursor="" page
+	while :; do
+		page="$(api "$API/$ROBLOX_UNIVERSE_ID/standard-datastores/datastore/entries?datastoreName=$STORE&prefix=$PREFIX&limit=100${cursor:+&cursor=$cursor}")" || exit 1
+		printf '%s' "$page" | python3 -c 'import json,sys; [print(k["key"]) for k in json.load(sys.stdin).get("keys",[])]'
+		cursor="$(printf '%s' "$page" | python3 -c 'import json,sys,urllib.parse; print(urllib.parse.quote(json.load(sys.stdin).get("nextPageCursor") or "", safe=""))')"
+		[ -z "$cursor" ] && break
+	done
 }
 
 get_key() {

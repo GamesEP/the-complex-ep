@@ -50,9 +50,6 @@ local function isRunActive(world: Instance?): boolean
 	if not world then
 		return false
 	end
-	if world:GetAttribute(Attr.World.ServerMode) == "hub" then
-		return false
-	end
 	if world:GetAttribute(Attr.World.WipeReviveActive) == true then
 		return false
 	end
@@ -302,7 +299,6 @@ local function UpgradeChoice(props: { world: Instance }): any
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
 	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
-	local serverMode = hooks.useAttribute(props.world, Attr.World.ServerMode)
 	local wipeActive = hooks.useAttribute(props.world, Attr.World.WipeReviveActive) == true
 	local offer = hooks.useAtom(UpgradeStore.offer)
 	local pending = hooks.useAtom(UpgradeStore.pending)
@@ -322,13 +318,7 @@ local function UpgradeChoice(props: { world: Instance }): any
 		setHoveredKey("")
 	end, { activeOfferId :: any, replacingIndex :: any })
 
-	if
-		serverMode == "hub"
-		or wipeActive
-		or (runState ~= "fighting" and runState ~= "transition")
-		or not offer
-		or #offer.cards == 0
-	then
+	if wipeActive or (runState ~= "fighting" and runState ~= "transition") or not offer or #offer.cards == 0 then
 		return nil
 	end
 

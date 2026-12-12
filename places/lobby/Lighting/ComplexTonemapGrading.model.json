@@ -1,0 +1,7 @@
+{
+  "className": "ColorGradingEffect",
+  "properties": {
+    "Enabled": true,
+    "TonemapperPreset": "Retro"
+  }
+}

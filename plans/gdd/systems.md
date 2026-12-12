@@ -8,6 +8,10 @@ Status: drafted
 
 **Qué hace:** es el mundo donde aparece el jugador al entrar al juego y desde donde arma su grupo.
 
+**Dónde vive:** el hub es el **place del Lobby**, un place distinto del **place del Run** dentro del
+mismo universo; el grupo viaja de uno a otro por teletransporte (ver Grupos). El mundo del Lobby
+se construye en Studio, no desde código. Ver [docs/places.md](../../docs/places.md).
+
 **Reglas:**
 
 - En el hub cada jugador está solo: no ve los avatares de los demás jugadores del servidor. Los
@@ -15,6 +19,8 @@ Status: drafted
   espacio propio, y el grupo es algo que elige formar, no gente que se le cruza.
 - La lista muestra a los jugadores conectados a ese mismo servidor de hub, nada más. Ver
   jugadores de otros servidores no está en la v1.
+- Los controles del Lobby **todavía no están diseñados**: de momento el Lobby usa los controles de
+  personaje por defecto de Roblox (más la pantalla de grupo) como marcador de posición.
 
 **Números:**
 
@@ -45,8 +51,10 @@ jugadores por servidor de hub para equilibrar población y legibilidad en móvil
   a nadie más, sea abierto o privado.
 - Cuando empieza la run, el grupo queda cerrado: nadie entra a mitad de una run. Quien quiera
   sumarse espera a que el grupo vuelva al hub.
-- Al iniciar la run, todo el grupo se teletransporta a un servidor privado reservado solo para
-  esa run, y vuelve al hub cuando la run termina. Cada run tiene el servidor entero para sus
+- Al iniciar la run, todo el grupo se teletransporta del place del Lobby al place del Run, a un
+  servidor privado reservado solo para esa run, y vuelve al Lobby cuando la run termina. La run
+  empieza sola al llegar el grupo, sin una segunda pantalla de inicio. *(Todavía no se ha probado
+  ningún teletransporte entre places: el segundo place aún no existe en ningún universo.)* Cada run tiene el servidor entero para sus
   hordas, que es lo que deja mantener la velocidad también en móvil.
 
 **Números:**

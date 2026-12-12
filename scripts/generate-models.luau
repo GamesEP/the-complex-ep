@@ -11,7 +11,7 @@
 	`make models-check` fails while a tracked file differs from what this produces. See
 	assets/README.md.
 
-	Models live as `.rbxmx` assets mounted by `default.project.json` and `:Clone()`d at runtime
+	Models live as `.rbxmx` assets mounted by `run.project.json` and `:Clone()`d at runtime
 	rather than constructed part-by-part with `Instance.new` (CLAUDE.md). Every model stamps an
 	explicit `PrimaryPart` and `WorldPivot` so placement and attachment are deterministic.
 ]]

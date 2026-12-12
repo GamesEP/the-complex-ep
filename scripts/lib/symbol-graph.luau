@@ -376,7 +376,7 @@ end
 -- same realm by path (`CLAUDE.md`).
 function SymbolGraph.checkFeatureBoundaries(): ({ BoundaryViolation }, number)
 	if not fs.isFile("sourcemap.json") then
-		process.exec("rojo", { "sourcemap", "default.project.json", "--output", "sourcemap.json" })
+		process.exec("rojo", { "sourcemap", "run.project.json", "--output", "sourcemap.json" })
 	end
 	local res = process.exec("luau-lsp", {
 		"require-graph",

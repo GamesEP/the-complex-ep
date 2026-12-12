@@ -38,7 +38,7 @@ jobs:
           restore-keys: wally-index-
 
       # Packages/ is gitignored — wally.lock pins it the way rokit.toml pins the toolchain.
-      # default.project.json mounts it at ReplicatedStorage.Packages, so this has to run
+      # Both place projects mount it at ReplicatedStorage.Packages, so this has to run
       # before anything reads the project: rojo will not build a missing $path.
       - name: Install packages
         run: |
@@ -68,10 +68,15 @@ jobs:
       - name: Run tests
         run: lune run scripts/run-tests.luau
 
-      # assets/models/ is generator-owned: a model edited by hand, or a generator changed without
+      # The generator-owned models: one edited by hand, or a generator changed without
       # regenerating, ships geometry nobody can reproduce. See assets/README.md.
       - name: Check models match their generators
         run: make models-check
+
+      # The list of content the Lobby preloads for the Run is derived from the Run's models and
+      # maps; a map pulled from Studio without it being rebuilt preloads the wrong set.
+      - name: Check the Run content list is current
+        run: make run-content-check
 
       # The one class of error the steps around this cannot see. `rojo build` packs source
       # without reading it and the syntax sweep compiles without resolving names, so a require
@@ -90,11 +95,12 @@ jobs:
       - name: Check type errors against the baseline
         run: make types
 
+      # Both places, into build/. See docs/places.md.
       - name: Build
-        run: rojo build --output game.rbxl
+        run: make build
 
       - uses: actions/upload-artifact@v4
         with:
-          name: place
-          path: game.rbxl
+          name: places
+          path: build/*.rbxl
           retention-days: 7

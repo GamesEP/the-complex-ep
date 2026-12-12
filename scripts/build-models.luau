@@ -23,8 +23,6 @@ local stdio = require("@lune/stdio")
 local TRACKED_DIR = "assets/models"
 local GENERATORS = {
 	"scripts/generate-models.luau",
-	"scripts/generate-arena.luau",
-	"scripts/generate-hub.luau",
 	"scripts/generate-projectiles.luau",
 	"scripts/generate-vfx-prefabs.luau",
 }

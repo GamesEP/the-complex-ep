@@ -21,9 +21,9 @@ How the admin playtesting and debugging panel works across all three realms, how
 
 ## Security boundary
 
-1. **Contract enforcement:** `AdminCommand` is declared with `admin = true` in [`Contract.luau`](../src/shared/core/Net/Contract.luau). [`Dispatcher.luau`](../src/server/core/Net/Dispatcher.luau) rejects non-admins silently before `DebugService` runs and counts rejections in `Telemetry`.
+1. **Contract enforcement:** `AdminCommand` is declared with `place = Place.RUN` and `admin = true` in [`Contract.luau`](../src/shared/core/Net/Contract.luau). [`Dispatcher.luau`](../src/server/core/Net/Dispatcher.luau) rejects non-admins silently before `DebugService` runs and counts rejections in `Telemetry`.
 2. **Production kill switch:** `DebugCommands.canUse(Environment.name(), isAdmin(player), Config.DEBUG_ALLOW_IN_PRODUCTION)` blocks every command in production while `DEBUG_ALLOW_IN_PRODUCTION` is `false` (asserted in `DebugCommands.selfTest()`).
-3. **Client mount gate:** [`Bootstrap.client.luau`](../src/client/Bootstrap.client.luau) mounts `DevPanel` only when `not Environment.isProduction()` (matching `BuildStamp`), and `DevPanelApp` additionally checks `LocalPlayer:GetAttribute("IsAdmin")` (or `Environment.isStudio()`).
+3. **Client mount gate:** The Run's client wiring ([`src/client/places/Run.luau`](../src/client/places/Run.luau)) mounts `DevPanel` (the Lobby does not) only when `not Environment.isProduction()` (matching `BuildStamp`), and `DevPanelApp` additionally checks `LocalPlayer:GetAttribute("IsAdmin")` (or `Environment.isStudio()`).
 
 ## Replicated attributes
 

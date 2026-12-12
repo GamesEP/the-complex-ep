@@ -1,0 +1,250 @@
+--[[
+	The Run place's server, as wiring: build the world, wire every remote through the Dispatcher's
+	contract, start the services, connect the player lifecycle. Everything with behaviour lives in
+	a feature.
+
+	Two rules keep this file readable as the game grows (CLAUDE.md):
+
+	  1. **No behaviour here.** If a line does something other than name a module, call its
+	     `start`, or connect a lifecycle event, it belongs in a feature.
+	  2. **Order is only load-bearing where a comment says so.** Anywhere a `start` has to
+	     come before another, say why on the line.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Place = require(Shared.core.Place)
+local SelfTests = require(Shared.core.SelfTests)
+local CombatAudio = require(Shared.features.combat.CombatAudio)
+local Melee = require(Shared.features.combat.Melee)
+local Waves = require(Shared.features.enemies.Waves)
+
+local Server = script.Parent.Parent
+
+local Admin = require(Server.core.Admin)
+local Dispatcher = require(Server.core.Net.Dispatcher)
+local VfxAssetResolver = require(Server.core.VfxAssetResolver)
+
+local CombatService = require(Server.features.combat.CombatService)
+local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
+local DebugService = require(Server.features.debug.DebugService)
+local DropService = require(Server.features.drops.DropService)
+local EnemyService = require(Server.features.enemies.EnemyService)
+local FlagService = require(Server.features.flags.FlagService)
+local LogSink = require(Server.features.telemetry.LogSink)
+local ReviveService = require(Server.features.revive.ReviveService)
+local RunDirector = require(Server.features.run.RunDirector)
+local StyleService = require(Server.features.style.StyleService)
+local Travel = require(Server.features.travel.Travel)
+local UpgradeService = require(Server.features.upgrades.UpgradeService)
+local WaveDirector = require(Server.features.enemies.WaveDirector)
+local ArenaDressing = require(Server.features.world.ArenaDressing)
+local WorldBuilder = require(Server.features.world.WorldBuilder)
+
+local Run = {}
+
+-- The split below is by subject, so no one function is the whole game; `start` reads top to
+-- bottom as the order things come up in.
+
+local function startCombat(world: Folder)
+	-- Pillar 1 (VS-01): everyone starts equal with the base sword and builds their kit from 1-of-3
+	-- run upgrades. `RunDirector` owns the 5-room floor loop, Difficulty, StartRun/RetryRun, and pause.
+	StyleService.start({ isInRun = RunDirector.isInRun, isPaused = RunDirector.isPaused })
+	UpgradeService.start({
+		onUpgradesChanged = CombatService.applyUpgrades,
+		getFloor = RunDirector.getFloor,
+	})
+	-- Each takes the other through its `start` rather than by path (CLAUDE.md): enemies hurt players
+	-- only through CombatService.hurt, so the dash's invulnerability and Co-op Downed cover every source.
+	CombatService.start({
+		enemies = EnemyService,
+		isPaused = RunDirector.isPaused,
+		onLethalDamage = ReviveService.onLethalDamage,
+		onStyle = StyleService.award,
+		onStyleHurt = StyleService.onHurt,
+		consumeOvercharge = StyleService.consumeOvercharge,
+		onBreakProps = function(player, origin, volume)
+			return ArenaDressing.tryBreakInVolume(world, player, origin, volume)
+		end,
+	})
+	CombatService.startCombatTick()
+	ReviveService.start({
+		world = world,
+		isInRun = RunDirector.isInRun,
+		onSquadWipe = RunDirector.triggerWipe,
+		onPlayerDowned = CombatService.onPlayerDowned,
+		onPlayerRevived = CombatService.onPlayerRevived,
+	})
+	DropService.start({ world = world, onPickup = CombatService.applyDrop, isPaused = RunDirector.isPaused })
+	EnemyService.start({
+		hurt = CombatService.hurt,
+		world = world,
+		onKill = function(pos: Vector3)
+			DropService.maybeSpawn(pos, StyleService.dropBonus(CombatService.currentAttacker()))
+			RunDirector.onEnemyKilled()
+			CombatService.onEnemyKilled()
+		end,
+		canGrab = CombatService.canGrab,
+		setGrabbed = CombatService.setGrabbed,
+		warnGrab = CombatService.warnGrab,
+		warnParry = CombatService.warnParry,
+		stun = CombatService.stun,
+		applyFrost = CombatService.applyFrost,
+		applySlow = CombatService.applySlow,
+		applyArmorShred = CombatService.applyArmorShred,
+		applyIceSlip = CombatService.applyIceSlip,
+		applySmokeBlind = CombatService.applySmokeBlind,
+		isPaused = RunDirector.isPaused,
+		inArc = Melee.inArc,
+		rangedFireCue = CombatAudio.rangedFireCue,
+	})
+end
+
+local function startRunLoop(world: Folder)
+	WaveDirector.start({
+		world = world,
+		getDifficulty = RunDirector.getDifficulty,
+		isPaused = RunDirector.isPaused,
+	})
+	RunDirector.start({
+		world = world,
+		worldBuilder = WorldBuilder,
+		waveDirector = WaveDirector,
+		combatService = CombatService,
+		dropService = DropService,
+		enemyService = EnemyService,
+		upgradeService = UpgradeService,
+		onReturnLobbyRequest = function(player: Player)
+			-- No Lobby to go to from a place file in Studio: back to this Run's own start screen.
+			if select(2, Travel.returnToLobby(player)) == "unavailable" then
+				RunDirector.resetToPreparing()
+			end
+		end,
+		getArrival = Travel.arrival,
+		isAnyoneStanding = ReviveService.isAnyoneStanding,
+		isWipeOfferActive = ReviveService.isWipeOfferActive,
+		onPlayerDied = ReviveService.onCharacterDied,
+		resetReviveAll = ReviveService.resetAll,
+		resetStyleAll = StyleService.resetAll,
+		reviveDownedAll = ReviveService.reviveDownedAll,
+		bossEntryCue = CombatAudio.bossEntryCue,
+	})
+end
+
+local function startSupport(world: Folder)
+	-- Before anybody joins, so a player never spends their first frames with no flags resolved.
+	FlagService.start({
+		isStaff = Admin.isAdmin,
+		record = LogSink.record,
+	})
+	ControlSettingsService.start({
+		record = LogSink.record,
+	})
+
+	DebugService.start({
+		world = world,
+		runDirector = RunDirector,
+		waveDirector = WaveDirector,
+		enemyService = EnemyService,
+		combatService = CombatService,
+		upgradeService = UpgradeService,
+		dropService = DropService,
+		spawnPoint = Waves.spawnPoint,
+		isAdmin = Admin.isAdmin,
+		record = LogSink.record,
+	})
+end
+
+local function wireRemotes()
+	-- Every client->server remote, through the contract. The Dispatcher refuses a remote with no
+	-- contract entry, so this list cannot quietly grow an unmetered channel.
+	--
+	-- `phases` answers the contract's `phase` field, one predicate per name in `Contract.PHASES`,
+	-- each from the feature that owns the answer. `init` errors when this set and the contract's
+	-- disagree, and `seal` when a remote the contract gives this place was left out.
+	Dispatcher.init({
+		place = Place.RUN,
+		phases = {
+			fighting = function(): boolean
+				return not RunDirector.isPaused()
+			end,
+			standing = function(player: Player): boolean
+				return not ReviveService.isDowned(player)
+			end,
+		},
+		isAdmin = Admin.isAdmin,
+	})
+
+	Dispatcher.connect("Attack", CombatService.attack)
+	Dispatcher.connect("HeavyCharge", CombatService.heavyCharge)
+	Dispatcher.connect("HeavyAttack", CombatService.heavyAttack)
+	Dispatcher.connect("Dash", CombatService.dash)
+	Dispatcher.connect("Spin", CombatService.spin)
+	Dispatcher.connect("Stinger", CombatService.stinger)
+	Dispatcher.connect("OverDrive", CombatService.overDrive)
+	Dispatcher.connect("Block", CombatService.block)
+	Dispatcher.connect("GrabEscape", EnemyService.onGrabEscape)
+	Dispatcher.connect("ChooseDifficulty", RunDirector.chooseDifficulty)
+	Dispatcher.connect("StartRun", RunDirector.startRun)
+	Dispatcher.connect("RetryRun", RunDirector.retryRun)
+	Dispatcher.connect("ReturnToHub", RunDirector.returnToHub)
+	Dispatcher.connect("SurrenderWipe", ReviveService.surrenderWipe)
+	Dispatcher.connect("PickUpgrade", UpgradeService.onPickUpgrade)
+	Dispatcher.connect("ReplaceAbility", UpgradeService.onReplaceAbility)
+	Dispatcher.connect("UseAbility", CombatService.useAbility)
+	Dispatcher.connect("Overcharge", CombatService.overcharge)
+	Dispatcher.connect("SetControlSettings", ControlSettingsService.setSettings)
+	Dispatcher.connect("Diagnostic", LogSink.onClientReport)
+	Dispatcher.connect("AdminCommand", DebugService.onCommand)
+	Dispatcher.seal()
+end
+
+local function onPlayerRemoving(player: Player)
+	-- Every feature holding per-player state forgets it here. One line per feature, in the
+	-- same file as the joins, so "what leaks when somebody leaves" is answerable by reading
+	-- rather than by grepping for PlayerRemoving.
+	CombatService.forget(player)
+	ControlSettingsService.forget(player)
+	DebugService.forget(player)
+	EnemyService.forget(player)
+	ReviveService.forget(player)
+	Travel.forget(player)
+	UpgradeService.forget(player)
+end
+
+function Run.start()
+	-- First, so everything below is inside the recording: a warning raised while the world is
+	-- still being built is exactly the one nobody is in the game to see. It announces the
+	-- environment and the build on the way up, which is the line every other line is read against.
+	LogSink.start()
+
+	-- Resolve uploaded greyscale VFX Decal IDs into full-res Image URIs on `ReplicatedStorage` once.
+	VfxAssetResolver.start()
+
+	-- Pure self tests, on the way up, in Studio only. They cost microseconds and they run at the
+	-- moment somebody is about to find out they broke something. The same assertions run offline
+	-- under `make test`, which is where they are cheap enough to run on every save. Discovered by
+	-- walking, by the offline runner's rules, so the two lists cannot drift apart.
+	if RunService:IsStudio() then
+		SelfTests.run(Shared)
+	end
+
+	-- Before any feature: it moves the Studio-authored maps out of Workspace, and every service
+	-- below takes the folder it returns.
+	local world = WorldBuilder.build()
+	Travel.start({ record = LogSink.record })
+
+	startCombat(world)
+	startRunLoop(world)
+	startSupport(world)
+	wireRemotes()
+
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+
+	print(`run ready: {world:GetFullName()}`)
+end
+
+return Run

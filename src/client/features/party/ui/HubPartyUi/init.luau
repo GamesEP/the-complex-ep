@@ -2,7 +2,8 @@
 --[[
 	Isolated Hub & Co-op Party screen (`plans/gdd/ui.md`, `plans/roadmap.md HS-26`).
 
-	Visible while `World.ServerMode == "hub"`:
+	The Lobby place's screen — only its client wiring starts it, so it is up for as long as the
+	player is there:
 	  - Left/Top panel: Squad Roster (1-4 slots), Open/Private privacy toggle, Leader Kick controls,
 	    Difficulty selector (`Fácil`, `Normal`, `Difícil`, `Zona Muerta`), and bold **INICIAR RUN**
 	    button (solo or leader).
@@ -46,20 +47,15 @@ local localPlayer = Players.LocalPlayer
 
 local function HubPartyUi(props): any
 	local metrics = Scaled.useLayout()
-	local serverMode = hooks.useAttribute(props.world, Attr.World.ServerMode)
 	local roster = HubState.useHubRoster()
 	local invites = hooks.useAtom(PartyStore.invites)
 	local notice = hooks.useAtom(PartyStore.notice)
 	local launching = hooks.useAtom(PartyStore.launching)
-	local clockNow = HubState.useHubClock(serverMode)
+	local clockNow = HubState.useHubClock()
 	local hoveredKey, setHoveredKey = React.useState("")
 
 	React.useEffect(function(): (() -> ())?
 		setHoveredKey("")
-		if serverMode ~= "hub" then
-			PartyStore.setLaunching(false)
-			return nil
-		end
 		if not launching then
 			return nil
 		end
@@ -72,11 +68,7 @@ local function HubPartyUi(props): any
 		return function()
 			active = false
 		end
-	end, { launching, serverMode })
-
-	if serverMode ~= "hub" then
-		return nil
-	end
+	end, { launching })
 
 	local view = HubState.resolveViewState(roster, localPlayer.UserId, launching)
 	local compact = metrics.compact
@@ -180,7 +172,8 @@ end
 local screen = {}
 
 function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (() -> ())? }?)
-	local world = workspace:WaitForChild("World")
+	-- Nothing here reads the room; waiting for it keeps the panels from mounting over a void.
+	workspace:WaitForChild("World")
 	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil
 	local onOpenControls = if deps then deps.onOpenControls else nil
 
@@ -216,9 +209,6 @@ function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (()
 	ContextActionService:BindActionAtPriority(
 		"HubStartRunConfirm",
 		function(_, inputState: Enum.UserInputState, inputObject: InputObject)
-			if world:GetAttribute(Attr.World.ServerMode) ~= "hub" then
-				return Enum.ContextActionResult.Pass
-			end
 			if inputObject.KeyCode == Enum.KeyCode.ButtonA and GuiService.SelectedObject ~= nil then
 				return Enum.ContextActionResult.Pass
 			end
@@ -247,7 +237,6 @@ function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (()
 
 	return UI.mount("HubPartyUi", function()
 		return React.createElement(HubPartyUi, {
-			world = world,
 			onLaunchFeedback = onLaunchFeedback,
 			onOpenControls = onOpenControls,
 		})

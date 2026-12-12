@@ -21,7 +21,7 @@ local definitions = root .. "/.lsp/globalTypes.d.luau"
 local documentation = root .. "/.lsp/api-docs.json"
 local luaurc = root .. "/.luaurc"
 local sourcemap = root .. "/sourcemap.json"
-local project = root .. "/default.project.json"
+local project = root .. "/run.project.json"
 
 --=============================================================================
 -- Sourcemap
@@ -91,7 +91,7 @@ vim.lsp.config("luau_lsp", {
 	},
 	-- Without this the server treats a .luau file 40 directories deep as its own
 	-- workspace and never finds the sourcemap.
-	root_markers = { "default.project.json", ".luaurc", ".git" },
+	root_markers = { "run.project.json", ".luaurc", ".git" },
 	settings = {
 		["luau-lsp"] = {
 			platform = { type = "roblox" },
@@ -101,7 +101,7 @@ vim.lsp.config("luau_lsp", {
 				-- client, not by the server, so in Neovim it does nothing. The
 				-- refresh above is the replacement.
 				autogenerate = false,
-				rojoProjectFile = "default.project.json",
+				rojoProjectFile = "run.project.json",
 			},
 			completion = {
 				imports = { enabled = true },

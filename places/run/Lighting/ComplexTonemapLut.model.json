@@ -1,0 +1,19 @@
+{
+  "className": "ColorCorrectionEffect",
+  "properties": {
+    "Saturation": 0.03999999910593033,
+    "ColorLutIntensity": {
+      "Float32": 1.0
+    },
+    "Contrast": 0.23999999463558197,
+    "Brightness": -0.009999999776482582,
+    "ColorLutContent": {
+      "Content": "None"
+    },
+    "TintColor": [
+      1.0,
+      0.9649999737739563,
+      0.925000011920929
+    ]
+  }
+}

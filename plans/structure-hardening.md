@@ -6,6 +6,10 @@ The feature work is tracked in [`roadmap.md`](roadmap.md). This file tracks the 
 repo scan found on `develop` at `265a5ef` (2026-11-28): things that are not features, that no
 roadmap task covers, and that get more expensive with every Phase 3 task landed on top of them.
 
+Written before the split into a Lobby place and a Run place ([`docs/places.md`](../docs/places.md)):
+the modules it names `RunTeleport` and `ServerMode`, and the single-place hub mode they served, no
+longer exist, and the work they describe is recorded here as it was.
+
 Every number below was measured on that commit. Re-measure before starting a task — several of
 them shrink as a side effect of an earlier one.
 

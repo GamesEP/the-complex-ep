@@ -5,7 +5,7 @@
   "language.autocomplete.imports.enabled": true,
   "language.sourcemap.enabled": true,
   "language.sourcemap.autogenerate": true,
-  "language.sourcemap.rojoProjectFile": "default.project.json",
+  "language.sourcemap.rojoProjectFile": "run.project.json",
   "language.sourcemap.sourcemapFile": "sourcemap.json",
   "language.diagnostics.libraryFiles": [],
   "language.diagnostics.globals": [

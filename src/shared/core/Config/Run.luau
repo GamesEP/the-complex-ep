@@ -7,7 +7,7 @@ Config.ROOMS_PER_FLOOR = 5
 -- Full 5-floor run (Floor 1 warm-up; Floors 2..5 ending with Oh, My, Gon, OhMyGon — HS-12/HS-13).
 Config.FLOORS_PER_RUN = 5
 
--- North Gothic Gate doorway trigger zone (arena-local coordinates in 180x180 ComplexArena*.rbxmx).
+-- North Gothic Gate doorway trigger zone (arena-local coordinates in the 180x180 ComplexArena* maps).
 Config.BLAST_DOOR_TRIGGER_Z = -80
 Config.BLAST_DOOR_TRIGGER_HALF_X = 13
 Config.BLAST_DOOR_SLIDE_DISTANCE = 9.4

@@ -189,7 +189,6 @@ end
 
 local function StartRunScreen(props)
 	local metrics = Scaled.useLayout()
-	local serverMode = hooks.useAttribute(props.world, Attr.World.ServerMode)
 	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
 	local diffAttr = hooks.useAttribute(props.world, Attr.World.Difficulty)
 	local currentDifficulty = if Difficulty.isValid(diffAttr) then diffAttr else Config.DEFAULT_DIFFICULTY
@@ -217,7 +216,7 @@ local function StartRunScreen(props)
 		end
 	end, { pending })
 
-	if serverMode == "hub" or (runState ~= nil and runState ~= "preparing") then
+	if runState ~= nil and runState ~= "preparing" then
 		return nil
 	end
 
@@ -321,9 +320,6 @@ function screen.start(deps: { onOpenControls: (() -> ())? }?)
 	local onOpenControls = if deps then deps.onOpenControls else nil
 
 	local function isStartScreenActive(): boolean
-		if world:GetAttribute(Attr.World.ServerMode) == "hub" then
-			return false
-		end
 		local rs = world:GetAttribute(Attr.World.RunState)
 		return rs == nil or rs == "preparing"
 	end

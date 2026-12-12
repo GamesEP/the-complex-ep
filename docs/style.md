@@ -14,7 +14,7 @@ Design and numbers: `plans/gdd/systems.md` "Rango de Estilo" (roadmap `CD-04`). 
 
 Nothing here has a remote: every event is something the server already decided, so
 `CombatService` reports it through the `onStyle(player, event, key)` / `onStyleHurt(player)`
-callbacks the bootstrap injects (`StyleService.award` / `StyleService.onHurt`). Combat never
+callbacks the Run's wiring injects (`StyleService.award` / `StyleService.onHurt`). Combat never
 requires the style feature by path.
 
 - **An action, once, on its first connect.** A hitbox or area hit carries `styleEvent` and
@@ -72,7 +72,7 @@ The same award that moves the letter fills `OverchargeMeter` for a player with t
 
 `EnemyService` reports a kill synchronously from inside `damage`, so `CombatHits.hitEnemy` sets
 `ctx.currentAttacker` around the damage call and `CombatService.currentAttacker()` names the
-killer while `onKill` runs. The bootstrap passes `StyleService.dropBonus(killer)` to
+killer while `onKill` runs. The Run's wiring passes `StyleService.dropBonus(killer)` to
 `DropService.maybeSpawn`. A kill nobody's hit caused (a Detonante's friendly fire, a hazard) has
 no killer and no bonus.
 

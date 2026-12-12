@@ -153,16 +153,12 @@ function HubState.useHubRoster(): { PlayerSnapshot }
 	return roster
 end
 
-function HubState.useHubClock(serverMode: any): number
+function HubState.useHubClock(): number
 	local clockNow, setClockNow = React.useState(function()
 		return workspace:GetServerTimeNow()
 	end)
 
 	React.useEffect(function()
-		if serverMode ~= "hub" then
-			PartyStore.setLaunching(false)
-			return
-		end
 		local acc = 0
 		local conn = RunService.Heartbeat:Connect(function(dt: number)
 			acc += dt
@@ -178,7 +174,7 @@ function HubState.useHubClock(serverMode: any): number
 		return function()
 			conn:Disconnect()
 		end
-	end, { serverMode })
+	end, {})
 
 	return clockNow
 end

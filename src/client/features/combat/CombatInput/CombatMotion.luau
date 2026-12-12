@@ -504,23 +504,20 @@ function CombatMotion.stepWallGuard(dt: number)
 		clearStep(true)
 	end
 
-	-- Arena/Hub bounds safety net: if a physics glitch ever pushes the character past the room
+	-- Arena bounds safety net: if a physics glitch ever pushes the character past the room
 	-- perimeter or above/below the floor shell, pull them cleanly back inside.
 	local world = workspace:FindFirstChild("World")
-	local inHub = world ~= nil and world:GetAttribute(Attr.World.ServerMode) == "hub"
-	local activeSize = if inHub then Config.HUB_ROOM_SIZE else Config.ROOM_SIZE
+	local activeSize = Config.ROOM_SIZE
 	local halfX = activeSize.X / 2 - 1.5
 	local halfZ = activeSize.Y / 2 - 1.5
 	local pos = root.Position
 	if math.abs(pos.X) > halfX or math.abs(pos.Z) > halfZ or pos.Y > 33 or pos.Y < -4 then
 		local clamped = Arena.clamp(pos, activeSize, 3.5)
-		local safe = if inHub
-			then clamped
-			else Arena.avoidObstacles(
-				clamped,
-				2.8,
-				Config.getArenaObstacles(world and world:GetAttribute(Attr.World.ArenaModel))
-			)
+		local safe = Arena.avoidObstacles(
+			clamped,
+			2.8,
+			Config.getArenaObstacles(world and world:GetAttribute(Attr.World.ArenaModel))
+		)
 		local safeY = math.clamp(pos.Y, 3.5, 22)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.CFrame = CFrame.new(safe.X, safeY, safe.Z) * root.CFrame.Rotation

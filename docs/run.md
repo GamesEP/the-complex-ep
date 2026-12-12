@@ -2,6 +2,8 @@
 
 How a 5-floor × 5-room run moves from the start screen through randomized encounters, dynamic arena swaps, Bosses **Oh / My / Gon / OhMyGon**, Victory/Defeat, and Retry — and which module owns each piece of state. Design rules live in [`plans/gdd/loop.md`](../plans/gdd/loop.md) and [`plans/gdd/overview.md`](../plans/gdd/overview.md).
 
+A run happens in the **Run place**, on a reserved server a party travels to from the Lobby ([places.md](places.md)). The modules below are started by `src/server/places/Run.luau`; nothing here runs in the Lobby.
+
 ## Modules
 
 | Module | Realm | Responsibility |
@@ -10,7 +12,7 @@ How a 5-floor × 5-room run moves from the start screen through randomized encou
 | [`Config/Floors.luau`](../src/shared/core/Config/Floors.luau) | Shared | `MAX_ACTIVE_ENEMIES = 25` and the 5-floor encounter pools (`Config.FLOORS[1..5]`): Floor 1 warm-up (no boss), Floors 2–5 randomized rooms + Room 5 Boss (**Oh**, **My**, **Gon**, **OhMyGon**). |
 | [`FloorGenerator.luau`](../src/shared/features/run/FloorGenerator.luau) | Shared (pure) | Generates randomized 5×5 `RunPlan` with zero back-to-back duplicate rooms/arenas. Tested offline by `make test`. |
 | [`RunFlow.luau`](../src/shared/features/run/RunFlow.luau) | Shared (pure) | Multi-floor immutable state machine (`preparing` -> `fighting` -> `transition` -> `victory` / `defeat`), `isFloorBoundary`, kill counter, summary metrics, and `inDoorZone(pos)`. Tested offline by `make test`. |
-| [`WorldBuilder.luau`](../src/server/features/world/WorldBuilder.luau) | Server | Mounts and swaps the 5 tracked `.rbxmx` arena layouts (`ComplexArena`, `ComplexArenaCross`, `ComplexArenaReactor`, `ComplexArenaCorridor`, `ComplexArenaVault`) safely via `swapArena` without dropping players. |
+| [`WorldBuilder.luau`](../src/server/features/world/WorldBuilder.luau) | Server | Moves the Studio-owned maps (`Workspace.Maps`: `ComplexArena`, `ComplexArenaCross`, `ComplexArenaReactor`, `ComplexArenaCorridor`, `ComplexArenaVault`) into `ServerStorage` at boot, then clones and swaps the room's arena safely via `swapArena` without dropping players ([places.md](places.md#the-run-world)). |
 | [`RunDirector.luau`](../src/server/features/run/RunDirector.luau) | Server | Owns active `RunFlow` + `RunPlan`, Difficulty, `StartRun` / `RetryRun`, arena swapping, floor-exit upgrade auto-resolve, generation tokens, wipe detection, North Blast Door tweens, and `workspace.World` attributes. |
 | [`WaveDirector.luau`](../src/server/features/enemies/WaveDirector.luau) | Server | Executes the waves for the current room (`runRoom(waves, onRoomCleared)`), enforces `MAX_ACTIVE_ENEMIES` (`Waves.capWave`), uses active arena obstacles, and aborts cleanly via generation tokens (`stop()`). |
 | [`StartScreen.luau`](../src/client/features/run/ui/StartScreen.luau) | Client UI | Pre-run Difficulty + Start Run screen (visible only when `World.RunState == "preparing"`). |
@@ -37,5 +39,5 @@ How a 5-floor × 5-room run moves from the start screen through randomized encou
 Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated in [`Contract.luau`](../src/shared/core/Net/Contract.luau):
 
 - `ChooseDifficulty(diffId: string)` — allowed while `RunState == "preparing"`.
-- `StartRun()` — transitions `preparing` -> Room 1 `fighting`.
+- `StartRun()` — transitions `preparing` -> Room 1 `fighting`. In a Run reached by teleport this happens on its own once the party has arrived (`RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), using the arrival data's difficulty; the start screen only shows when there is no arrival data (Studio, direct join). In the Lobby the same remote goes to the party instead ([hub-and-party.md](hub-and-party.md)).
 - `RetryRun()` — restarts from `victory` or `defeat` back to Room 1 `fighting`.

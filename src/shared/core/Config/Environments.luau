@@ -48,15 +48,17 @@ Config.ENV_DEFAULT = Config.ENV_PRODUCTION
 ]]
 Config.ENV_IDS = {
 	[Config.ENV_PRODUCTION] = {
-		HUB_PLACE_ID = 0,
+		-- The two places of the experience (docs/places.md). The Lobby is the start place; a Run
+		-- is only ever reached by teleport. 0 means "not published yet": nothing teleports.
+		LOBBY_PLACE_ID = 0,
 		RUN_PLACE_ID = 0,
 		-- GAMEPASS_VIP = 0,
 		-- PRODUCT_1000_COINS = 0,
 		-- BADGE_FIRST_WIN = 0,
 	},
 	[Config.ENV_DEVELOPMENT] = {
-		HUB_PLACE_ID = 0,
-		RUN_PLACE_ID = 0,
+		LOBBY_PLACE_ID = 87370482122621,
+		RUN_PLACE_ID = 110709537241356,
 		-- GAMEPASS_VIP = 0,
 	},
 } :: { [string]: { [string]: number } }

@@ -1,15 +1,23 @@
 --!strict
 --[[
-	Gothic loading curtain that covers the viewport on client boot until the active map (`ComplexHub`
-	or `ComplexArena`), pre-baked `Lighting` effects (`BloomEffect` + `Atmosphere`), and initial
-	theme settle — then smoothly fades out so players never see first-frame shader or glow pop-in.
+	Takes the Gothic loading curtain down once the room behind it is ready: the active map is
+	mounted in `workspace.World`, the pre-baked `Lighting` effects (`BloomEffect` + `Atmosphere`)
+	are live, and a few frames have settled — so players never see first-frame shader or glow
+	pop-in.
+
+	The curtain itself was put up by `ReplicatedFirst.First.Loader` on the first frame of the join
+	(or carried across a teleport), and is built by `First.Curtain`; this only finds it and fades
+	it. See docs/places.md.
 ]]
 
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+
+local Curtain = require(ReplicatedFirst:WaitForChild("First"):WaitForChild("Curtain"))
 
 local LoadingCurtain = {}
 
@@ -38,54 +46,19 @@ function LoadingCurtain.start()
 		return
 	end
 
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "ComplexLoadingCurtain"
-	gui.DisplayOrder = 950
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	local backdrop = Instance.new("Frame")
-	backdrop.Name = "Backdrop"
-	backdrop.Size = UDim2.fromScale(1, 1)
-	backdrop.BackgroundColor3 = Color3.fromRGB(10, 9, 14)
-	backdrop.BorderSizePixel = 0
-	backdrop.Parent = gui
-
-	local accentLine = Instance.new("Frame")
-	accentLine.Name = "AccentLine"
-	accentLine.AnchorPoint = Vector2.new(0.5, 0.5)
-	accentLine.Position = UDim2.new(0.5, 0, 0.5, 4)
-	accentLine.Size = UDim2.fromOffset(220, 2)
-	accentLine.BackgroundColor3 = Color3.fromRGB(185, 34, 46)
-	accentLine.BorderSizePixel = 0
-	accentLine.Parent = backdrop
-
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.AnchorPoint = Vector2.new(0.5, 1)
-	title.Position = UDim2.new(0.5, 0, 0.5, -6)
-	title.Size = UDim2.fromOffset(420, 42)
-	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.Merriweather
-	title.Text = "EL COMPLEJO"
-	title.TextSize = 32
-	title.TextColor3 = Color3.fromRGB(244, 238, 226)
-	title.Parent = backdrop
-
-	local subtitle = Instance.new("TextLabel")
-	subtitle.Name = "Subtitle"
-	subtitle.AnchorPoint = Vector2.new(0.5, 0)
-	subtitle.Position = UDim2.new(0.5, 0, 0.5, 14)
-	subtitle.Size = UDim2.fromOffset(360, 24)
-	subtitle.BackgroundTransparency = 1
-	subtitle.Font = Enum.Font.GothamBold
-	subtitle.Text = "DESPERTANDO EL SANTUARIO..."
-	subtitle.TextSize = 13
-	subtitle.TextColor3 = Color3.fromRGB(218, 174, 72)
-	subtitle.Parent = backdrop
-
+	-- Normally the Loader's. Built here only if something removed it first, so the fade below
+	-- always has a curtain to act on.
+	local existing = playerGui:FindFirstChild(Curtain.NAME)
+	local gui: ScreenGui = if existing and existing:IsA("ScreenGui") then existing else Curtain.build(Curtain.JOINING)
 	gui.Parent = playerGui
+	local backdrop = gui:FindFirstChild("Backdrop") :: Frame?
+	if not backdrop then
+		gui:Destroy()
+		return
+	end
+	local accentLine = backdrop:FindFirstChild("AccentLine") :: Frame?
+	local title = backdrop:FindFirstChild("Title") :: TextLabel?
+	local subtitle = backdrop:FindFirstChild("Subtitle") :: TextLabel?
 
 	task.spawn(function()
 		local deadline = os.clock() + MAX_WAIT_SECONDS
@@ -126,9 +99,15 @@ function LoadingCurtain.start()
 
 		local info = TweenInfo.new(FADE_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		TweenService:Create(backdrop, info, { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(accentLine, info, { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(title, info, { TextTransparency = 1 }):Play()
-		TweenService:Create(subtitle, info, { TextTransparency = 1 }):Play()
+		if accentLine then
+			TweenService:Create(accentLine, info, { BackgroundTransparency = 1 }):Play()
+		end
+		if title then
+			TweenService:Create(title, info, { TextTransparency = 1 }):Play()
+		end
+		if subtitle then
+			TweenService:Create(subtitle, info, { TextTransparency = 1 }):Play()
+		end
 		task.delay(FADE_SECONDS + 0.05, function()
 			if gui.Parent then
 				gui:Destroy()

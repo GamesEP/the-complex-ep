@@ -1,0 +1,84 @@
+--[[
+	The Lobby place's server, as wiring: the Hub room, parties, and the teleport into a Run.
+
+	The same two rules as every bootstrap (CLAUDE.md): no behaviour here — a line names a module,
+	calls its `start`, or connects a lifecycle event — and any ordering that matters is a comment
+	on the line that depends on it.
+
+	Nothing of combat is started. A Lobby server never runs a wave, so it never pays for one.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Place = require(Shared.core.Place)
+local SelfTests = require(Shared.core.SelfTests)
+
+local Server = script.Parent.Parent
+
+local Admin = require(Server.core.Admin)
+local Dispatcher = require(Server.core.Net.Dispatcher)
+
+local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
+local FlagService = require(Server.features.flags.FlagService)
+local HubService = require(Server.features.hub.HubService)
+local LogSink = require(Server.features.telemetry.LogSink)
+local PartyService = require(Server.features.party.PartyService)
+local Travel = require(Server.features.travel.Travel)
+
+local Lobby = {}
+
+function Lobby.start()
+	-- First, so everything below is inside the recording. It announces the environment and the
+	-- build on the way up, which is the line every other line is read against.
+	LogSink.start()
+
+	-- Pure self tests, on the way up, in Studio only; the same set `make test` runs offline.
+	if RunService:IsStudio() then
+		SelfTests.run(Shared)
+	end
+
+	local world = HubService.start({ record = LogSink.record })
+
+	Travel.start({
+		record = LogSink.record,
+		onLaunchFailed = function(player: Player, message: string)
+			PartyService.unlockPlayerParty(player, `Teletransporte fallido: {message}`)
+		end,
+	})
+	PartyService.start({ onLaunchRequest = Travel.launchParty })
+
+	-- Before anybody joins, so a player never spends their first frames with no flags resolved.
+	FlagService.start({ isStaff = Admin.isAdmin, record = LogSink.record })
+	ControlSettingsService.start({ record = LogSink.record })
+
+	-- Every client->server remote this place serves, through the contract. The Lobby has no run,
+	-- so it answers no phases; `seal` fails if a remote the contract gives it was left out.
+	Dispatcher.init({ place = Place.LOBBY, phases = {}, isAdmin = Admin.isAdmin })
+
+	Dispatcher.connect("ChooseDifficulty", PartyService.setDifficulty)
+	Dispatcher.connect("StartRun", PartyService.requestLaunch)
+	Dispatcher.connect("CreateParty", PartyService.createParty)
+	Dispatcher.connect("SetPartyPrivacy", PartyService.setPartyPrivacy)
+	Dispatcher.connect("JoinParty", PartyService.joinParty)
+	Dispatcher.connect("InvitePlayer", PartyService.invitePlayer)
+	Dispatcher.connect("RespondInvite", PartyService.respondInvite)
+	Dispatcher.connect("LeaveParty", PartyService.leaveParty)
+	Dispatcher.connect("KickMember", PartyService.kickMember)
+	Dispatcher.connect("SetControlSettings", ControlSettingsService.setSettings)
+	Dispatcher.connect("Diagnostic", LogSink.onClientReport)
+	Dispatcher.seal()
+
+	-- Every feature holding per-player state forgets it here, one line per feature.
+	Players.PlayerRemoving:Connect(function(player: Player)
+		ControlSettingsService.forget(player)
+		PartyService.forget(player)
+		Travel.forget(player)
+	end)
+
+	print(`lobby ready: {world:GetFullName()}`)
+end
+
+return Lobby

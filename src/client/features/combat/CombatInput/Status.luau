@@ -141,9 +141,6 @@ function Status.isInputGated(): boolean
 	if world and world:GetAttribute(Attr.World.WipeReviveActive) == true then
 		return true
 	end
-	if world and world:GetAttribute(Attr.World.ServerMode) == "hub" then
-		return true
-	end
 	local runState = world and world:GetAttribute(Attr.World.RunState)
 	if type(runState) == "string" then
 		return runState ~= "fighting" and runState ~= "transition"

@@ -28,7 +28,13 @@ local function group<T>(groupName: string, names: T): T
 	}) :: any
 end
 
--- `workspace.World`: the room, the run and the server mode, read by every client's HUD.
+-- `ReplicatedStorage`: what the place file says about itself. Stamped by the place's project
+-- (`lobby.project.json`, `run.project.json`), never written at runtime. See docs/places.md.
+Attr.Game = group("Game", {
+	Place = "Place",
+})
+
+-- `workspace.World`: the room and the run, read by every client's HUD.
 Attr.World = group("World", {
 	ArenaModel = "ArenaModel",
 	BossHealth = "BossHealth",
@@ -52,7 +58,6 @@ Attr.World = group("World", {
 	RunKills = "RunKills",
 	RunStartedAt = "RunStartedAt",
 	RunState = "RunState",
-	ServerMode = "ServerMode",
 	TotalRoomCount = "TotalRoomCount",
 	Wave = "Wave",
 	WaveCount = "WaveCount",
@@ -270,20 +275,13 @@ Attr.Weapon = group("Weapon", {
 	GripYaw = "GripYaw",
 })
 
--- The arena and hub models under `workspace.World`, telling them apart from everything else there,
+-- The arena model under `workspace.World`, telling it apart from everything else there,
 -- plus interactive Gothic prop tags mounted by `ArenaDressing`.
 Attr.Map = group("Map", {
 	ChestOpened = "ChestOpened",
 	Destructible = "Destructible",
 	DestructibleKind = "DestructibleKind",
 	IsArenaModel = "IsArenaModel",
-	IsHubModel = "IsHubModel",
-})
-
--- Client-local: what `HubIsolation` hid on a part or effect, so it can put it back.
-Attr.HubIsolation = group("HubIsolation", {
-	OrigEnabled = "_HubOrigEnabled",
-	OrigTrans = "_HubOrigTrans",
 })
 
 -- Per-slot names, indexed by slot. A slot outside the list is a bug, so it throws like a typo.
@@ -348,7 +346,7 @@ function Attr.selfTest()
 	assert(count > 0, "the registry is empty")
 
 	assert(Attr.World.RunState == "RunState", "a known key reads back its own name")
-	assert(Attr.HubIsolation.OrigTrans == "_HubOrigTrans", "a constant's name is the attribute's, not the key")
+	assert(Attr.Vfx.beamEnergy == "VfxImage_beamEnergy", "a constant's name is the attribute's, not the key")
 	assert(Attr.abilitySlot(2) == "AbilitySlot2" and Attr.abilityLevel(3) == "AbilityLevel3", "slot names")
 
 	local ok, err = pcall(function()

@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Server-authoritative Hub Party service (`plans/gdd/systems.md`, `plans/roadmap.md HS-25`).
+	Server-authoritative Party service of the Lobby place (`plans/gdd/systems.md`, `plans/roadmap.md HS-25`).
 
 	Owns `PartyRules` state and publishes each player's party membership cleanly onto `Player`
 	attributes (`PartyId`, `PartyRole`, `PartyPrivacy`, `PartyDifficulty`, `PartyLocked`,
@@ -22,7 +22,6 @@ local PartyService = {}
 
 local state: PartyRules.State = PartyRules.new()
 local soloDifficulty: { [Player]: string } = {}
-local isHubMode: (() -> boolean)? = nil
 local onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))? = nil
 
 local function now(): number
@@ -59,13 +58,6 @@ local function syncAllPlayers()
 	for _, player in ipairs(Players:GetPlayers()) do
 		syncPlayerAttributes(player)
 	end
-end
-
--- The party remotes are declared `hub` in the net contract, so their handlers below never see a
--- Run. `requestLaunch` is the exception: it is reached through `StartRun`, which carries no phase
--- because it means something in both places, so it keeps this check.
-local function canEditInHub(): boolean
-	return isHubMode == nil or isHubMode()
 end
 
 function PartyService.getDifficultyFor(player: Player): string
@@ -241,10 +233,8 @@ function PartyService.kickMember(player: Player, targetUserId: number)
 	end
 end
 
+-- Remote "StartRun()" as the Lobby serves it: lock the party and send it to a Run.
 function PartyService.requestLaunch(player: Player)
-	if not canEditInHub() then
-		return
-	end
 	local payload, err =
 		PartyRules.lockForRun(state, player.UserId, soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
 	if not payload then
@@ -263,7 +253,8 @@ function PartyService.requestLaunch(player: Player)
 			syncAllPlayers()
 			local msg = if reason == "teleport_cooldown"
 				then "Espera un par de segundos antes de volver a iniciar."
-				else "Error al reservar el servidor de la run. Intenta nuevamente."
+				elseif reason == "unavailable" then "Este lobby no tiene un place de Run publicado al que ir."
+				else "No se pudo iniciar el teletransporte a la run. Intenta nuevamente."
 			notify(player, "launchFailed", {
 				reason = reason or "error",
 				text = msg,
@@ -284,13 +275,6 @@ function PartyService.unlockPlayerParty(player: Player, errorText: string?)
 	})
 end
 
-function PartyService.unlockAll()
-	for id, _ in pairs(state.parties) do
-		PartyRules.unlockParty(state, id)
-	end
-	syncAllPlayers()
-end
-
 function PartyService.forget(player: Player)
 	soloDifficulty[player] = nil
 	local _, newLeaderId = PartyRules.removePlayer(state, player.UserId)
@@ -308,10 +292,8 @@ function PartyService.forget(player: Player)
 end
 
 function PartyService.start(deps: {
-	isHubMode: (() -> boolean)?,
 	onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))?,
 })
-	isHubMode = deps.isHubMode
 	onLaunchRequest = deps.onLaunchRequest
 
 	Players.PlayerAdded:Connect(function(player: Player)

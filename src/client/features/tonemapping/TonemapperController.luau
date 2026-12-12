@@ -320,7 +320,7 @@ function TonemapperController.start()
 		return
 	end
 	started = true
-	-- `default.project.json` pre-bakes `ExposureCompensation` for `agx-punchy` so frame 1 already
+	-- Each place project pre-bakes `ExposureCompensation` for `agx-punchy` so frame 1 already
 	-- has the final look; keep `baseExposureCompensation = 0` so applying the preset never doubles it.
 	baseExposureCompensation = 0
 	TonemapperController.apply(Config.TONEMAPPER_DEFAULT)

@@ -4,15 +4,21 @@
 
 **The repository is the game. A `.rbxl` file is a build output.**
 
-Studio is not where the project lives — it is a viewer and a physics sandbox attached to it.
-Rojo syncs files from disk *into* Studio, one direction, continuously. Nothing you type into
-Studio's script editor reaches the repo, and anything you build in the Workspace survives only
-if it is either a tracked model under `assets/` or something server code rebuilds on boot.
+For **code**, Studio is a viewer and a physics sandbox attached to the repo. Rojo syncs files
+from disk *into* Studio, one direction, continuously. Nothing you type into Studio's script editor
+reaches the repo.
+
+The **world** is the exception, and it travels the other way. The game is two places, the Lobby
+and the Run, and what a place keeps under a service — the Lobby room, the arena maps, lighting —
+is authored in Studio and lives in `places/<place>/`. You edit it in Studio, save, and
+`make pull` brings it back into those files. [docs/places.md](docs/places.md) is the full
+account of who owns what.
 
 Two consequences worth having in muscle memory:
 
-- `local.rbxlx` is disposable. Delete it and run `make place` any time it looks wrong.
-- If a change did not come from a file, it is not a change.
+- `lobby.rbxl` and `run.rbxl` are disposable *only when nothing in them is unpulled*. `make place`
+  replaces the file, so pull first if you built the world in it.
+- If a change to code did not come from a file, it is not a change.
 
 ## Before the first line of code
 
@@ -45,14 +51,27 @@ Vinegar install. Both install the same plugin from the same pinned rojo version.
 ## Daily loop
 
 ```bash
-make dev        # build the scratch place, then serve it
+make dev PLACE=run      # build run.rbxl, then serve the code into it (PLACE=lobby for the Lobby)
 ```
 
-Open `local.rbxlx` in Studio, connect the plugin to `localhost:34872`, and leave `make dev`
-running. Edit files; they appear in Studio within a frame. `make dev` also generates a Studio-only
-`Workspace.EditorPreview` gallery (maps, enemies, bosses, props) so you can inspect all models in
-Edit mode — `WorldBuilder` removes it automatically on Play (pass `PREVIEW=0` to disable; see
-[docs/editor-preview.md](docs/editor-preview.md)).
+Open the built file in Studio, connect the plugin to `localhost:34872`, and leave `make dev`
+running. Edit code files; they appear in Studio within a frame. The world does not sync from
+disk: edit it in Studio, stop Play, save, and bring it back:
+
+```bash
+make pull-dry PLACE=run     # what a pull would write
+make pull PLACE=run         # write it, then review: git status --short places/run
+```
+
+`PLACE` defaults to `run`; `make places` builds both files. The maps live in the Run place under
+`Workspace.Maps`, so they are visible and editable in Edit mode with no preview step.
+
+**Linux / Vinegar:** Studio only sees its own data directory, so set `PLACE_DIR` once and `make
+place` / `make pull` write and read there:
+
+```bash
+export PLACE_DIR=$HOME/.var/app/org.vinegarhq.Vinegar/data/the-complex
+```
 
 Before you push:
 
@@ -80,16 +99,19 @@ Studio verification steps that catch the rest.
 |---|---|---|
 | `develop` | nothing (active work branch) | day-to-day development; where agents and contributors work. CI builds and tests every push |
 | feature branches | nothing | CI builds and tests their pull requests |
-| `staging` | the develop place | what is being tested in Roblox |
-| `main` | the production place | what players are in |
+| `staging` | the develop experience | what is being tested in Roblox |
+| `main` | the production experience | what players are in |
 
-Two experiences, because a universe is the only thing Roblox isolates DataStores, passes and
+Two experiences, each with two places (the Lobby and the Run, [docs/places.md](docs/places.md)),
+because a universe is the only thing Roblox isolates DataStores, passes and
 badges by — there is no staging slot. **[docs/environments.md](docs/environments.md)** is why
 that is the shape, how a universe is registered, how to tell which build is live, and how the
 feature flags work.
 
 Publishing is automatic on push, through `.github/workflows/publish.yml`. Its header lists the
-per-environment secrets and vars to set. A publish from `main` also tags the commit
+per-environment secrets and vars to set. The develop universe has both places and their ids in `Config.ENV_IDS`, and both have been
+published by hand with `rojo upload`; production's Run place does not exist yet (its ids are `0`)
+and the workflow itself has not published two places; `make upload PLACE=…` publishes one place by hand. A publish from `main` also tags the commit
 `release/<date>-<sha>`, which is the only durable record of what is live: rolling back means
 publishing an older commit, and Roblox's own version history names no source. Assets are uploaded on the way to `staging` and the
 resulting ids are committed back, so adding a sound is: drop the file in `assets/`, commit,
@@ -99,25 +121,21 @@ Publishing by hand (`make upload`) exists for emergencies and prompts before it 
 
 ## Working on the world, not just code
 
-New 3D models (enemies, props, rooms, effects, weapons) are authored as **tracked `.rbxmx` models**
-under `assets/`, mounted by `default.project.json`, and cloned in code (`:Clone()`) — never built
-part-by-part at runtime. Generate them with Lune (`@lune/roblox`) or edit them in Studio and pull
-them back (never hand-edit raw XML). Only use `.fbx` for highly complex objects when explicitly
-requested.
+Three kinds of thing, three authorities ([docs/places.md](docs/places.md)):
 
-```bash
-# in Studio: stop Play, make your change, then File → Save (writes local.rbxlx)
-make syncback-dry     # see what it would change
-make syncback         # write it, then review: git diff assets/
-```
-
-`syncback.project.json` lists only what Studio is allowed to write back, and deliberately omits
-`src/` — a syncback run can never rewrite a script.
-
-**Legacy code-built geometry**, such as the combat slice's placeholder room in
-`features/world/WorldBuilder`: do not edit it in Studio while code rebuilds it on every server
-start, because any Studio move is wiped on Play. Replace it with a tracked `.rbxmx` model or
-change the builder.
+- **The world** — the Lobby room, the arena maps, lighting, anything under a service — is
+  **Studio-owned**, in `places/<place>/`. Edit it in Studio, save, `make pull PLACE=…`, review the
+  diff. Do not hand-edit files under `places/`: `make serve` never syncs them into a running
+  Studio, and the next pull overwrites them. `make pull` leaves `src/` alone (git owns code);
+  `make pull CODE=1` pulls a script that really was edited in Studio.
+- **New 3D models** (enemies, props, effects, weapons) are tracked `.rbxmx` files under
+  `assets/models/`, mounted at `ReplicatedStorage.Models` by `run.project.json` and cloned in
+  code (`:Clone()`) — never built part-by-part at runtime. Generate them with Lune
+  (`@lune/roblox`, `make models`) or author them in Blender; never hand-edit raw XML. Only use
+  `.fbx` for highly complex objects when explicitly requested.
+- **Code-built geometry**, such as the Run's `WorldBuilder` clones of `Workspace.Maps`: do not
+  edit the *clone* in Studio, because it is rebuilt on every server start and a move is wiped on
+  Play. Edit the map it clones.
 
 ### Media
 
@@ -136,7 +154,8 @@ fresh clone is silent rather than broken.
 ### Do not use Team Create
 
 Team Create edits a place, and the place is a build output. Anything two people do in one at the
-same time is lost on the next `make place`. Collaborate through branches.
+same time is lost on the next `make place`, and a save is only worth anything once somebody
+runs `make pull` on it. Collaborate through branches.
 
 ## Editor setup
 
@@ -251,10 +270,11 @@ everything else — human and agent — is working from.
 
 | | |
 |---|---|
-| `make dev` | build the scratch place and start live sync |
+| `make dev PLACE=lobby\|run` | build that place's file and start live sync (code only) |
+| `make pull PLACE=lobby\|run` | bring a Studio save of the world back into `places/<place>/` |
 | `make check` | what CI runs: suites, style, models, globals, type ratchet, a real build |
 | `make test ONLY=x` | one suite, in milliseconds |
 | `make style` | format |
 | `make logs` | read a published server's diagnostics buffer |
 | `make stamp` | write the current commit into the place, so a session says which build it is |
-| `make clean` | delete build outputs and scratch places |
+| `make clean` | delete build outputs |

@@ -14,6 +14,9 @@ local RateLimiter = require(script.Parent.RateLimiter)
 	refuses to connect at all** — a new remote cannot forget its rate limit, because this will not
 	wire one without it.
 
+	Each place wires only the remotes the contract says it serves, and `seal` fails when it wired
+	too few: the Lobby cannot connect a combat remote, and neither place can forget one of its own.
+
 	Refusals are silent to the sender and recorded by Telemetry. See docs/net-contract.md.
 ]]
 
@@ -21,25 +24,44 @@ local Dispatcher = {}
 
 type Phase = (Player) -> boolean
 
--- The features own the phases (is this the Hub, is the run live, is this player Downed), and the
--- admin list is the admin feature's. Injected, so the core does not require features.
+-- The features own the phases (is the run live, is this player Downed), and the admin list is
+-- the admin feature's. Injected, so the core does not require features.
 local deps = nil :: any
+local connected: { [string]: boolean } = {}
 
-function Dispatcher.init(dependencies: { phases: { [string]: Phase }, isAdmin: (Player) -> boolean })
+-- The phases some remote served by `place` names. The Lobby's set is empty: it has no run.
+local function phasesNeeded(place: string): { [string]: boolean }
+	local needed: { [string]: boolean } = {}
+	for _, entry in Contract.remotes do
+		if Contract.servedBy(entry, place) then
+			for _, phase in Contract.phasesOf(entry) do
+				needed[phase] = true
+			end
+		end
+	end
+	return needed
+end
+
+function Dispatcher.init(dependencies: {
+	place: string,
+	phases: { [string]: Phase },
+	isAdmin: (Player) -> boolean,
+})
 	-- The same assertions `make test` runs, here too: a misspelt field or phase on an entry that
 	-- is never connected would otherwise sit in the contract looking enforced.
 	Contract.selfTest()
-	-- Both directions, so this cannot start half-wired: a declared phase nobody answers would
-	-- refuse every remote naming it, and an injected one nobody declared is a predicate that
-	-- some entry was probably meant to name and does not.
-	for name in Contract.PHASES do
+	-- Both directions, so this cannot start half-wired: a phase this place's remotes name and
+	-- nobody answers would refuse every one of them, and an injected one no remote here names is
+	-- a predicate that some entry was probably meant to carry and does not.
+	local needed = phasesNeeded(dependencies.place)
+	for name in needed do
 		if type(dependencies.phases[name]) ~= "function" then
-			error(`phase {name} is declared in the net contract but Dispatcher.init was not given it`)
+			error(`phase {name} is named by a {dependencies.place} remote but Dispatcher.init was not given it`)
 		end
 	end
 	for name in dependencies.phases do
-		if not Contract.PHASES[name] then
-			error(`Dispatcher.init was given phase {name}, which the net contract does not declare`)
+		if not needed[name] then
+			error(`Dispatcher.init was given phase {name}, which no {dependencies.place} remote names`)
 		end
 	end
 	deps = dependencies
@@ -55,6 +77,10 @@ function Dispatcher.connect(name: string, handler: (Player, ...any) -> ())
 		error(`remote {name} does not exist in Remotes`)
 	end
 	assert(deps, "Dispatcher.init must run before anything connects")
+	if not Contract.servedBy(contract, deps.place) then
+		error(`remote {name} is declared for the {contract.place} place and cannot be connected in {deps.place}`)
+	end
+	connected[name] = true
 
 	-- Resolved once here rather than per event, and a name with no predicate is an error now
 	-- rather than a remote that silently refuses everything in play.
@@ -96,6 +122,17 @@ function Dispatcher.connect(name: string, handler: (Player, ...any) -> ())
 		end
 		handler(player, ...)
 	end)
+end
+
+-- Call once, after the last `connect`. A remote this place serves and never wired would otherwise
+-- be a button that does nothing, on one of the two places only, with no error anywhere.
+function Dispatcher.seal()
+	assert(deps, "Dispatcher.init must run before seal")
+	for name, entry in Contract.remotes do
+		if Contract.servedBy(entry, deps.place) and not connected[name] then
+			error(`remote {name} is served by the {deps.place} place but was never connected`)
+		end
+	end
 end
 
 return Dispatcher

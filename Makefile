@@ -1,25 +1,40 @@
-# Development commands for this place.
+# Development commands for this game.
 #
-# The repo is the source of truth: a place file is a build output, never a workspace.
-# Everything here runs against default.project.json unless PROJECT is overridden.
+# One universe, two places: the Lobby (the start place) and the Run (where a party fights).
+# Each is a Rojo project — lobby.project.json / run.project.json — over the same src/, and
+# every target that works on one place takes PLACE=lobby|run.
+#
+# Two authorities, and they travel in opposite directions (docs/places.md):
+#   code   src/, assets/models/   git owns it      `make serve` pushes it into Studio
+#   world  places/<place>/        Studio owns it   `make pull` brings a Studio save back
 #
 # Run `make` or `make help` to list targets.
 
-PROJECT ?= default.project.json
+# Which place a single-place target works on. The Run is the default because it is the one
+# that mounts everything — the sourcemap and the type checks are built from it.
+PLACE ?= run
+PLACES = lobby run
 
-# Scratch place each developer syncs into. Gitignored — safe to delete and rebuild.
-LOCAL_PLACE ?= local.rbxlx
+PROJECT = $(PLACE).project.json
 
-# Project listing only the Workspace models Studio is allowed to write back to. It
-# deliberately omits src/, so a syncback run can never rewrite a script.
-SYNCBACK_PROJECT ?= syncback.project.json
+# The project the analysers read: the Run mounts every module the Lobby does, plus the models.
+ANALYSIS_PROJECT = run.project.json
 
-# Place that syncback reads. Studio must have saved it to disk — an unsaved session
-# is invisible to the CLI.
+# Where the place files Studio opens are built and read back from. Override it when Studio
+# cannot see the repo — under Vinegar's Flatpak sandbox it only sees its own data directory:
+#   export PLACE_DIR=$$HOME/.var/app/org.vinegarhq.Vinegar/data/the-complex
+PLACE_DIR ?= .
+
+# The file Studio opens for this place, and the one `make pull` reads once Studio has saved it.
+LOCAL_PLACE ?= $(PLACE_DIR)/$(PLACE).rbxl
 INPUT ?= $(LOCAL_PLACE)
 
-# Artifact matching what CI builds, for checking a build without touching Studio.
-BUILD_PLACE ?= game.rbxl
+# Code-only projection of $(PROJECT), written by scripts/serve-project.luau. Serving the place
+# project itself would push places/<place>/ over whatever is open in Studio.
+SERVE_PROJECT = .serve.$(PLACE).project.json
+
+# Artifacts matching what CI builds, for checking a build without touching Studio.
+BUILD_DIR ?= build
 
 SOURCEMAP ?= sourcemap.json
 
@@ -30,20 +45,13 @@ SOURCEMAP ?= sourcemap.json
 # Deliberately *without* `--include-non-scripts`. That flag adds every part inside every model
 # under assets/, so `make watch-sourcemap` would rewrite half a megabyte of crate positions on
 # every save. The scripts are all present without it, which is what both consumers actually read.
-SOURCEMAP_CMD = rojo sourcemap $(PROJECT) --output $(SOURCEMAP)
+SOURCEMAP_CMD = rojo sourcemap $(ANALYSIS_PROJECT) --output $(SOURCEMAP)
 
 # Rojo's default. Override if you run two projects at once: make serve PORT=34873
 PORT ?= 34872
 
-# Studio Edit-mode showcase (Option A — see docs/editor-preview.md). `make dev`/`place`/`serve`
-# generate `temp/EditorPreview.rbxmx` + `.dev.project.json` so all maps and models are visible in
-# Studio Edit mode while `default.project.json` (`make build` / `make upload` / CI) stays clean.
-# Pass PREVIEW=0 to serve or build `default.project.json` directly with an empty Workspace.
-PREVIEW ?= 1
-DEV_PROJECT = $(if $(filter 0 false off,$(PREVIEW)),$(PROJECT),.dev.project.json)
-
 .DEFAULT_GOAL := help
-.PHONY: help setup plugin plugin-win dev serve preview place build packages sourcemap watch-sourcemap fmt check test test-list audit studio-probe globals types models models-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset syncback syncback-dry logs stamp
+.PHONY: help setup plugin plugin-win dev serve place places build packages sourcemap watch-sourcemap fmt check test test-list audit studio-probe globals types models models-check run-content run-content-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset pull pull-dry logs stamp
 
 ## help: List available targets
 help:
@@ -51,6 +59,7 @@ help:
 	@echo ""
 	@grep -E '^## [a-z-]+:' $(MAKEFILE_LIST) | sed 's/^## /  make /' | column -t -s ':'
 	@echo ""
+	@echo "Single-place targets take PLACE=lobby|run (default: $(PLACE))."
 	@echo "First time?  make setup && make plugin && make dev"
 	@echo "             (on Windows or macOS use 'make plugin-win')"
 
@@ -77,7 +86,7 @@ plugin:
 plugin-win:
 	rojo plugin install
 
-## dev: Build your scratch place, then serve it — the normal way to start work
+## dev: Build this place's file, then serve the code into it — the normal way to start work
 dev: place
 	@./scripts/sync-assets.sh --check >/dev/null 2>&1 || { \
 		echo ""; \
@@ -86,24 +95,20 @@ dev: place
 	}
 	@echo ""
 	@echo "Open $(LOCAL_PLACE) in Studio, then connect the Rojo plugin to localhost:$(PORT)."
-	@echo "Leave this running; edits on disk sync into Studio live."
+	@echo "Code edits on disk sync into Studio live. The world is Studio's: edit it there,"
+	@echo "save, and run 'make pull PLACE=$(PLACE)' to bring it back into places/$(PLACE)/."
 	@echo ""
 	@$(MAKE) --no-print-directory serve
 
-## preview: Generate Workspace.EditorPreview (`temp/EditorPreview.rbxmx` + `.dev.project.json`) for Studio Edit mode
-preview:
-	@if [ "$(PREVIEW)" != "0" ] && [ "$(PREVIEW)" != "false" ] && [ "$(PREVIEW)" != "off" ]; then \
-		lune run scripts/generate-editor-preview.luau --project $(PROJECT); \
-	fi
-
-## serve: Start the live-sync server (Studio pulls from disk)
-serve: Packages preview
-	rojo serve $(DEV_PROJECT) --port $(PORT)
+## serve: Live-sync the code into Studio (never the world — that travels through `make pull`)
+serve: Packages
+	lune run scripts/serve-project.luau $(PLACE)
+	rojo serve $(SERVE_PROJECT) --port $(PORT)
 
 ## packages: Download the Wally dependencies into Packages/ and patch their types
 ##           Packages/ is a build output, gitignored and rebuilt from wally.lock, the same
 ##           way rokit.toml pins the toolchain. Every target that reads the project depends
-##           on it: default.project.json mounts Packages at ReplicatedStorage.Packages, and
+##           on it: both place projects mount Packages at ReplicatedStorage.Packages, and
 ##           rojo will not build a project whose $path is missing.
 packages: Packages
 
@@ -120,14 +125,23 @@ Packages: wally.toml wally.lock
 	wally-package-types --sourcemap $(SOURCEMAP) Packages/
 	@touch Packages
 
-## place: Rebuild the local scratch place from scratch, discarding its contents
-place: Packages preview
-	rojo build $(DEV_PROJECT) --output $(LOCAL_PLACE)
-	@echo "Built $(LOCAL_PLACE) — this file is disposable, rebuild it any time."
+## place: Build this place's file for Studio from places/<place>/ and src/
+##        It replaces the file. If that file holds Studio work nobody pulled, `make pull` first.
+place: Packages
+	@mkdir -p "$(PLACE_DIR)"
+	rojo build $(PROJECT) --output "$(LOCAL_PLACE)"
+	@echo "Built $(LOCAL_PLACE) from places/$(PLACE)/ and src/."
 
-## build: Build the place the way CI does, to verify the project compiles
+## places: Build both places' files for Studio
+places:
+	@for place in $(PLACES); do $(MAKE) --no-print-directory place PLACE=$$place || exit 1; done
+
+## build: Build both places the way CI does, to verify the projects compile
 build: Packages
-	rojo build $(PROJECT) --output $(BUILD_PLACE)
+	@mkdir -p $(BUILD_DIR)
+	@for place in $(PLACES); do \
+		rojo build $$place.project.json --output $(BUILD_DIR)/$$place.rbxl || exit 1; \
+	done
 
 ## sourcemap: Generate sourcemap.json for luau-lsp autocomplete
 sourcemap: Packages
@@ -137,9 +151,9 @@ sourcemap: Packages
 watch-sourcemap: Packages
 	$(SOURCEMAP_CMD) --watch
 
-## fmt: Reformat the project JSON to Rojo's canonical style
+## fmt: Reformat both project files to Rojo's canonical style
 fmt:
-	rojo fmt-project $(PROJECT)
+	@for place in $(PLACES); do rojo fmt-project $$place.project.json || exit 1; done
 
 ## test: Run every check that does not need Studio — the syntax sweep and the self tests
 ##       Narrow it while iterating: make test ONLY=ui. `make test-list` names them all,
@@ -205,7 +219,7 @@ globals: sourcemap
 types: sourcemap
 	lune run scripts/check-types.luau
 
-## models: Regenerate every .rbxmx in assets/models/ from the Lune generators
+## models: Regenerate every generator-owned .rbxmx in assets/models/ from the Lune generators
 ##         Those models are generator-owned: an edit made in Studio is overwritten by the next
 ##         run. Change the generator, then run this. See assets/README.md.
 models:
@@ -215,16 +229,28 @@ models:
 models-check:
 	lune run scripts/build-models.luau --check
 
-## check: What CI runs — the offline suites pass, every file is formatted, no undefined globals,
-##        no new type errors, symbol-graph invariants hold, the models match their generators, and the project builds
-check: test style-check models-check globals types audit build
-	@echo "OK — $(PROJECT) builds."
+## run-content: Rewrite the list of content the Lobby preloads for the Run
+##              From assets/models/ and places/run/. `make pull` runs it for you.
+run-content:
+	lune run scripts/build-run-content.luau
 
-## clean: Remove build outputs and scratch places
-##        Leaves Packages/ alone on purpose: everything else here is regenerated from the
+## run-content-check: Fail when that list no longer matches the Run's models and maps
+run-content-check:
+	lune run scripts/build-run-content.luau --check
+
+## check: What CI runs — the offline suites pass, every file is formatted, no undefined globals,
+##        no new type errors, symbol-graph invariants hold, the models match their generators, the Run
+##        content list is current, and both places build
+check: test style-check models-check run-content-check globals types audit build
+	@echo "OK — both places build."
+
+## clean: Remove build outputs
+##        Leaves the place files alone: one may hold Studio work nobody has pulled yet. And
+##        leaves Packages/ alone on purpose: everything else here is regenerated from the
 ##        repo, and that one needs the network. Delete it by hand to force a reinstall.
 clean:
-	rm -f $(LOCAL_PLACE) $(BUILD_PLACE) $(SOURCEMAP) .dev.project.json temp/EditorPreview.rbxmx *.rbxlx.lock *.rbxl.lock
+	rm -rf $(BUILD_DIR)
+	rm -f $(SOURCEMAP) .serve.*.project.json *.rbxlx.lock *.rbxl.lock
 
 ## sync-assets: Upload anything in assets/ that Roblox does not have, and record its id
 ##              Needs ROBLOX_API_KEY with the assets:write scope. CI does this on push.
@@ -263,27 +289,27 @@ stamp:
 logs:
 	./scripts/fetch-logs.sh $(ARGS)
 
-## syncback-dry: Preview pulling geometry edited in Studio back to disk (writes nothing)
-##               Save the place in Studio first. Defaults to INPUT=$(LOCAL_PLACE).
-syncback-dry:
-	@test -f "$(INPUT)" || { echo "error: $(INPUT) does not exist — save the place from Studio first"; exit 1; }
-	rojo syncback $(SYNCBACK_PROJECT) --input $(INPUT) --list --dry-run
+## pull-dry: List what `make pull` would write, changing nothing
+pull-dry:
+	lune run scripts/pull.luau $(PLACE) "$(INPUT)" --dry-run
 
-## syncback: Pull geometry edited in Studio back into assets/, then review the diff
-##           Stop Play first, save the place, and expect a prompt before it writes.
-syncback:
-	@test -f "$(INPUT)" || { echo "error: $(INPUT) does not exist — save the place from Studio first"; exit 1; }
-	rojo syncback $(SYNCBACK_PROJECT) --input $(INPUT)
-	@echo ""
-	@echo "Review before committing:  git diff assets/"
+## pull: Bring a place saved from Studio back into places/<place>/, then review the diff
+##       Stop Play and save in Studio first — an unsaved session is invisible to the CLI.
+##       Scripts are left alone (git owns code); CODE=1 pulls a script edited in Studio too.
+##       Usage: make pull PLACE=lobby
+##              make pull PLACE=run INPUT=~/Downloads/run.rbxl
+pull:
+	lune run scripts/pull.luau $(PLACE) "$(INPUT)" $(if $(filter 1 true on,$(CODE)),--code)
 
-## upload: Publish by hand. Prefer pushing to staging/main and letting CI do it.
-##         Needs ROBLOX_API_KEY, ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID.
+## upload: Publish one place by hand. Prefer pushing to staging/main and letting CI do it.
+##         Needs ROBLOX_API_KEY, ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID — the id of *this* place.
+##         It replaces the published place with the repo's: if somebody edited that place in
+##         Studio and nobody pulled it, their work is gone. Pull first.
 upload: Packages
 	@test -n "$(ROBLOX_API_KEY)"     || { echo "error: ROBLOX_API_KEY not set";     exit 1; }
 	@test -n "$(ROBLOX_UNIVERSE_ID)" || { echo "error: ROBLOX_UNIVERSE_ID not set"; exit 1; }
 	@test -n "$(ROBLOX_PLACE_ID)"    || { echo "error: ROBLOX_PLACE_ID not set";    exit 1; }
-	@echo "About to publish LIVE to place $(ROBLOX_PLACE_ID). Ctrl-C within 5s to abort."
+	@echo "About to publish $(PROJECT) LIVE to place $(ROBLOX_PLACE_ID). Ctrl-C within 5s to abort."
 	@sleep 5
 	rojo upload $(PROJECT) \
 		--api_key "$(ROBLOX_API_KEY)" \

@@ -15,6 +15,7 @@ updates it. A plausible guess is worse than a question.
 | [docs/](docs/) | **How it is built.** One file per involved subsystem. |
 | [README.md](README.md) | Orientation, current state, and quickstart |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow: setup, branches, places, Windows |
+| [docs/places.md](docs/places.md) | **The two places** (Lobby and Run), who owns what, `make pull`, travel |
 
 The combat slice — `features/combat/` and `features/enemies/` across all three realms, described
 in [docs/combat.md](docs/combat.md) — is the worked reference for every convention below.
@@ -30,29 +31,39 @@ side of the network it runs on, and which feature it belongs to.
 
 ```
 src/
+  first/           ReplicatedFirst: the loader and the loading curtain, before anything else
   shared/          replicated to both; anything the server and client must agree on
-    core/          what every feature uses: Config, Net, Assets
+    core/          what every feature uses: Config, Net, Assets, Place
     features/      pure rules both realms call — the maths, the policies
   server/
-    Bootstrap.server.luau     wiring only
+    Bootstrap.server.luau     dispatches on the place, nothing else
+    places/        Lobby.luau, Run.luau — the wiring: what each place starts, and in what order
     core/          Net/Dispatcher, Net/RateLimiter, Net/Telemetry
     features/      one folder per feature; behaviour lives here
   client/
-    Bootstrap.client.luau     wiring only
+    Bootstrap.client.luau     dispatches on the place, nothing else
+    places/        Lobby.luau, Run.luau — the client wiring
     core/          what every client feature uses
     ui/            the UI kit: Mount, DesignScale, ScreenMetrics, hooks, theme/
     features/      one folder per feature
       <feature>/
         stores/    the Charm seams React reads from (discovered by the `ui` test suite)
         ui/        this feature's screens
+places/
+  lobby/, run/     Studio-owned: the world, lighting and anything else a place keeps under a service
 ```
+
+The game is **two places in one universe** — the Lobby and the Run — built from the one `src/`
+by `lobby.project.json` and `run.project.json`. What differs is which modules each place's
+wiring starts, and what is under `places/`. See **[docs/places.md](docs/places.md)**.
 
 Four rules hold this together:
 
-- **A bootstrap is wiring only.** If a line in `Bootstrap.*.luau` does something other than
-  name a module, call its `start`, or connect a lifecycle event, it belongs in a feature. That
-  file is the one place a reader sees the whole game's shape at once, and that is only true
-  while nothing hides in it.
+- **Wiring is wiring only.** The two bootstraps only read `Place.current()` and require
+  `places/Lobby.luau` or `places/Run.luau`; those wiring modules are where the rule lives now. If
+  a line in one does something other than name a module, call its `start`, or connect a lifecycle
+  event, it belongs in a feature. A place's wiring module is the one place a reader sees that
+  place's whole shape at once, and that is only true while nothing hides in it.
 - **A feature never requires another feature by path.** Take the dependency as an argument to
   `start` instead. Two features that require each other are a cycle, and the fix after the fact
   is always this refactor anyway — do it first and it costs nothing.
@@ -72,7 +83,7 @@ Four rules hold this together:
 - **Single source of truth for shared rules and client VFX.** Never duplicate cooldown, floor,
   charge-time, multiplier, targeting, or mode formulas across server, client input, animator, and
   HUD — put the pure rule once in `shared/features/<feature>/` (e.g., `CombatModifiers`,
-  `DropBuffs`, `Abilities`, `Targeting`, `ServerMode`, `ClientReport`) with a `selfTest` and call
+  `DropBuffs`, `Abilities`, `Targeting`, `TravelPlan`, `ClientReport`) with a `selfTest` and call
   it from every realm. Build client VFX (rings, circles, bursts, flashes, tweened parts, segments,
   and skinned-rig silhouettes) through `client/core/Vfx`, prefer typed spec tables (`RingSpec`,
   `BurstSpec`, `SilhouetteSpec`) over 5+ positional parameters, and keep purely cosmetic VFX
@@ -96,10 +107,12 @@ CombatHud`). To add `powerups`:
 3. **The server feature** — `src/server/features/powerups/PowerupService.luau`, exposing
    `start(dependencies)` and the remote handlers.
 4. **The remote** — one line in `shared/core/Net/Remotes.luau`, one in `Net/Contract.luau`, one
-   `Dispatcher.connect` in the server bootstrap. The Dispatcher *refuses* a remote with no
+   `Dispatcher.connect` in the server wiring of the place that serves it
+   (`src/server/places/Run.luau` or `Lobby.luau`). The Dispatcher *refuses* a remote with no
    contract entry, so this cannot be half done.
 5. **The client** — `src/client/features/powerups/stores/Kit.luau` for state React reads, and
-   `ui/PowerupRing.luau` for the screen, started from the client bootstrap.
+   `ui/PowerupRing.luau` for the screen, started from the client wiring of the place that shows
+   it (`src/client/places/Run.luau` or `Lobby.luau`).
 
 Not every feature needs all five. Something with no UI has no `stores/` or `ui/`; something the
 client never asks for has no remote.
@@ -118,11 +131,16 @@ invisible: a remote without a rate limit works perfectly in Studio, works perfec
 playtesting, and is the lever an exploiter pulls. Making the limit a precondition of connecting
 at all is what turns "we forgot" into "it does not start".
 
-- **A phase is a named predicate, declared once.** `Contract.PHASES` names them (`hub`, `run`,
-  `fighting`, `standing`); the server bootstrap injects one predicate per name from the feature
-  that owns the answer, and the Dispatcher refuses to start when the two sets differ or an entry
-  names an unknown one. A handler does not re-check its declared phases. A remote that carries a
+- **A phase is a named predicate, declared once.** `Contract.PHASES` names them (`fighting`,
+  `standing`); the Run's wiring injects one predicate per name from the feature that owns the
+  answer, and the Dispatcher refuses to start when the two sets differ or an entry names an
+  unknown one. A handler does not re-check its declared phases. A remote that carries a
   *release* (`Block(false)`, `HeavyCharge(false)`) cannot declare a phase that would refuse it.
+- **An entry may name its `place`.** `place = Place.RUN` or `Place.LOBBY` means only that place
+  serves it; no `place` means both do. "Is this the Lobby?" is not a phase — the place file
+  answers it. `Dispatcher.init` takes the place it serves and refuses to connect the other
+  place's remotes, and **`Dispatcher.seal()`**, the last call of each wiring module, errors if a
+  remote this place serves was never connected.
 - **`args` is a shape check and nothing more.** Whether a string names a real item, whether a
   number is in range, whether this player may do this right now — that is the handler's, because
   the handler is the only thing that knows what the value means.
@@ -253,7 +271,7 @@ instead of costing a sync, a Play and a look. Anything that needs a DataModel, a
 a frame cannot be, and pretending otherwise produces a test that stubs so much it is testing the
 stubs.
 
-**Never register `selfTest` calls by hand in `Bootstrap.server.luau`.** `shared/core/SelfTests`
+**Never register `selfTest` calls by hand in a wiring module.** `shared/core/SelfTests`
 walks `Shared` automatically; define `function Module.selfTest()` on non-`init` module files so
 Studio (`SelfTests.run`) and offline (`scripts/run-tests.luau`) discover the exact same set.
 Split long `selfTest` bodies into named topic helpers without dropping assertions.
@@ -291,7 +309,7 @@ inotify failure that looks like a Rojo bug: **[docs/testing.md](docs/testing.md)
 
 ---
 
-## Two kinds of world, and which rule applies
+## Three kinds of world, and which rule applies
 
 Getting these the wrong way round puts players in open air — and with a void-catcher returning
 anyone below a floor to that same spawn, they fall forever.
@@ -300,8 +318,8 @@ anyone below a floor to that same spawn, they fall forever.
 coordinates in `Config`, and the table that places a wall and the table that places a spawn are
 read from the same file. There is no model whose pivot they could hang off.
 
-**A tracked model** under `assets/`, mounted by `default.project.json`, is something somebody
-placed in Studio and exported. Every spawn on one of those is an **offset from the model's
+**A tracked model** under `assets/models/`, mounted into the Run by `run.project.json`, is
+something somebody placed in Studio (or a Lune generator, or Blender) and exported. Every spawn on one of those is an **offset from the model's
 pivot**, never a world position — a map that gets moved or yawed takes its spawns with it.
 Resolve through the pivot with `pivot * offset`, never `pivot.Position + offset`: the multiply
 carries rotation. And resolve **on use, not at require time** — a cached world position is a
@@ -318,18 +336,33 @@ Two things that only bite once spawns are hand-authored rather than sampled at r
   single session, which puts every spawn on that map underground. Stamp an explicit pivot in and
   commit it.
 
+**A Studio-owned place file** under `places/<place>/` is the third kind: the Lobby's room
+(`places/lobby/Workspace/World/`), the Run's maps (`places/run/Workspace/Maps/`), the lighting and
+anything else a place keeps under a service. **Studio is the authority for these, not the files.**
+Edit them in Studio and bring the save back with `make pull PLACE=…`; the files are the record,
+not the thing you author. `make serve` deliberately never syncs them into Studio, so a hand edit
+to a file under `places/` does not show up in the place you have open and is overwritten by the
+next pull. The Run's `WorldBuilder` moves `Workspace.Maps` into `ServerStorage` at boot and
+`:Clone()`s the room's arena from it, so a map edited in Studio is the map that is played. See
+[docs/places.md](docs/places.md).
+
 **Never hand-edit a model that code rebuilds.** If `WorldBuilder.build()` destroys and recreates
-it on server start, a wall you moved in Studio is gone the moment you press Play. Change the
-builder, not the model. `syncback.project.json` deliberately omits anything in that category.
+something on server start (the cloned `Workspace.World` in a Run), a wall you moved in *that* copy
+is gone the moment you press Play. Edit the source it clones — the map in `Workspace.Maps` — or
+change the builder. The same goes for the generator-owned models in `assets/models/`: change the
+generator, not the `.rbxmx`.
 
 **New 3D models are `.rbxmx` assets, not runtime geometry.** Author new models (enemies, props,
-rooms, effects, weapons) as `.rbxmx` files under `assets/` mounted by `default.project.json`, and
+effects, weapons) as `.rbxmx` files under `assets/models/`, which `run.project.json` mounts at
+`ReplicatedStorage.Models` (the Lobby does not mount it), and
 have game code `:Clone()` them instead of constructing parts with `Instance.new` at runtime.
 Generate `.rbxmx` files with Lune (`@lune/roblox`, `roblox.serializeModel`) — never hand-edit raw
 XML — and always stamp an explicit `PrimaryPart` and pivot. **`assets/models/` has two ownership
-groups enforced by `scripts/build-models.luau`**: 17 Lune generator-owned models (`scripts/models/*`,
-regenerated with `make models` and checked byte-for-byte by `make models-check`) and 12
-Blender-authored enemy rigs (`BLENDER_OWNED`, never overwritten by Lune generators). See
+groups enforced by `scripts/build-models.luau`**: 24 Lune generator-owned models (`scripts/models/*`,
+regenerated with `make models` and checked byte-for-byte by `make models-check`) and 20
+Blender-authored enemy rigs (`BLENDER_OWNED`, never overwritten by Lune generators); `make
+models-check` prints the current counts. The Lobby room and the arena maps are **not** in
+`assets/models/` any more — they are Studio-owned under `places/`. See
 [assets/README.md](assets/README.md). Only use `.fbx` for highly complex objects when the developer explicitly requests `.fbx`.
 
 ---
@@ -339,10 +372,13 @@ Blender-authored enemy rigs (`BLENDER_OWNED`, never overwritten by Lune generato
 **Roblox has no staging slot.** The only thing it isolates DataStores, passes, products and
 badges by is the *universe*, so an environment here is a universe: `staging` publishes to the
 develop experience, `main` to the production one, and places inside a universe share all of its
-data rather than separating it.
+data rather than separating it. **Each universe has two places** — the Lobby and the Run — whose
+ids are `LOBBY_PLACE_ID` and `RUN_PLACE_ID` in `Config.ENV_IDS`. The develop universe has both
+(a one-player Lobby → Run → Lobby teleport has been run there); production's are `0`. See
+[docs/places.md](docs/places.md).
 
 - **The environment is resolved from `game.GameId` at runtime**, by `shared/core/Environment`,
-  never baked in by the build. The same commit publishes to both places by merging up, so a
+  never baked in by the build. The same commit publishes to both universes by merging up, so a
   build-time constant would be right in one and quietly wrong in the other.
 - **An unregistered universe is treated as production**, and `Environment.selfTest` fails if
   that default is changed. Guessing "development" hands admin and every dev-only guard to a
@@ -494,10 +530,11 @@ than reimplementing it in PowerShell. One implementation, and CI calls it direct
   for code exploration in a project that has `.tokensave/`, not exploration agents.
 - **`make check` before you say it works.** "It should work" is not a result. If Studio is
   needed to be sure, say that it is and say what you did verify.
-- **Always rebuild the Studio editor preview before a commit.** Run `make preview`
-  (`.\make.ps1 preview` on Windows) before every commit so `temp/EditorPreview.rbxmx` and
-  `.dev.project.json` reflect the latest `assets/models/` and `default.project.json`, and confirm
-  the preview builds cleanly without errors (see [docs/editor-preview.md](docs/editor-preview.md)).
+- **World and lighting edits are made in Studio and pulled with `make pull`.** Maps, the Lobby
+  room, `Lighting` and anything else under `places/` are authored in Studio (`make dev
+  PLACE=…`, edit, save, `make pull PLACE=…`, review the diff). **Do not hand-edit files under
+  `places/`** — a `.rbxm` is binary, `make serve` never syncs them into a running Studio, and
+  the next pull overwrites the edit. See [docs/places.md](docs/places.md).
 - **Start new or refactored `src/` modules with `--!strict`**, keep `scripts/type-baseline.json`
   at `{}` (0 type errors), introduce 0 non-deprecation `luau-lsp` lints, and run `make style`.
 - **Keep files under ~1,000 lines and functions under ~100 lines.** Split large modules into
@@ -512,8 +549,8 @@ than reimplementing it in PowerShell. One implementation, and CI calls it direct
   what went wrong last time and what would break if the line changed — not what the line does. A
   comment restating the code is noise; a comment naming the failure it prevents is the most
   valuable thing in the file. Keep it short and link the argument.
-- **Create new 3D models as `.rbxmx` under `assets/`, never at runtime.** Mount them via
-  `default.project.json` and `:Clone()` them in code; generate them with Lune (`@lune/roblox`)
+- **Create new 3D models as `.rbxmx` under `assets/models/`, never at runtime.** `run.project.json`
+  mounts them; `:Clone()` them in code; generate them with Lune (`@lune/roblox`)
   rather than hand-editing XML, and set an explicit `PrimaryPart` and pivot. Only use `.fbx` for
   highly complex objects when the developer explicitly asks for it.
 - **Do not add a remote without its contract entry.** The Dispatcher will refuse it, and the

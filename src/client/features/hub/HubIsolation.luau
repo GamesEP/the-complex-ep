@@ -1,141 +1,70 @@
 --!strict
 --[[
-	Client-side visual Hub isolation (`plans/gdd/systems.md`, `plans/roadmap.md HS-23`).
+	Client-local visual isolation of the Hub (`plans/gdd/systems.md`, `plans/roadmap.md HS-23`).
 
-	While `workspace.World:GetAttribute("ServerMode") == "hub"`, every other player's avatar is
-	hidden locally (`LocalTransparencyModifier = 1` + visual emitters/billboards disabled) so each
-	player sees an empty, calm staging bay while still receiving every replicated `Player`
-	attribute (`PartyId`, `PartyPrivacy`, `PartyRole`, etc.) for the Hub player list. When entering
-	a Run (`ServerMode == "run"`), all teammate avatars are immediately restored.
+	In the Lobby every other player's avatar is hidden on this client — body, accessories,
+	particles, lights and the overhead nameplate — so the Hub reads as the player's own room. The
+	`Player` objects and their attributes still replicate, which is what the roster is built from.
+
+	Only the Lobby's client wiring starts this, so there is nothing to restore: a Run is another
+	place, with another client, where this module never runs. See docs/hub-and-party.md.
 ]]
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 
 local HubIsolation = {}
 
 local localPlayer = Players.LocalPlayer
-local world: Instance? = nil
-local connections: { [Player]: { RBXScriptConnection } } = {}
 
-local function isHubMode(): boolean
-	return world ~= nil and world:GetAttribute(Attr.World.ServerMode) == "hub"
-end
-
-local function applyDescendantHidden(inst: Instance, hidden: boolean)
+local function hide(inst: Instance)
 	if inst:IsA("BasePart") then
-		inst.LocalTransparencyModifier = if hidden then 1 else 0
+		inst.LocalTransparencyModifier = 1
 	elseif inst:IsA("Decal") then
-		-- Matches both Decal and Texture (Texture inherits from Decal).
-		-- Preserve original transparency via attribute on first hide.
-		if hidden then
-			if inst:GetAttribute(Attr.HubIsolation.OrigTrans) == nil then
-				inst:SetAttribute(Attr.HubIsolation.OrigTrans, inst.Transparency)
-			end
-			inst.Transparency = 1
-		else
-			local orig = inst:GetAttribute(Attr.HubIsolation.OrigTrans)
-			if type(orig) == "number" then
-				inst.Transparency = orig
-			end
-		end
+		-- Decal and Texture (Texture inherits from Decal): a face decal ignores its part's
+		-- LocalTransparencyModifier.
+		inst.Transparency = 1
 	elseif
-		inst:IsA("BillboardGui")
+		inst:IsA("ParticleEmitter")
+		or inst:IsA("BillboardGui")
 		or inst:IsA("SurfaceGui")
-		or inst:IsA("ParticleEmitter")
 		or inst:IsA("PointLight")
+		or inst:IsA("SpotLight")
+		or inst:IsA("SurfaceLight")
+		or inst:IsA("Highlight")
 		or inst:IsA("Beam")
 		or inst:IsA("Trail")
 	then
-		if hidden then
-			if inst:GetAttribute(Attr.HubIsolation.OrigEnabled) == nil then
-				inst:SetAttribute(Attr.HubIsolation.OrigEnabled, (inst :: any).Enabled)
-			end
-			(inst :: any).Enabled = false
-		else
-			local orig = inst:GetAttribute(Attr.HubIsolation.OrigEnabled)
-			if type(orig) == "boolean" then
-				(inst :: any).Enabled = orig
-			end
-		end
+		(inst :: any).Enabled = false
 	elseif inst:IsA("Humanoid") then
-		inst.DisplayDistanceType = if hidden
-			then Enum.HumanoidDisplayDistanceType.None
-			else Enum.HumanoidDisplayDistanceType.Viewer
+		inst.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	end
 end
 
-local function setCharacterHidden(character: Model, hidden: boolean)
+local function watchCharacter(character: Model)
 	for _, desc in ipairs(character:GetDescendants()) do
-		applyDescendantHidden(desc, hidden)
+		hide(desc)
 	end
-end
-
-local function refreshAll()
-	local hidden = isHubMode()
-	for _, player in ipairs(Players:GetPlayers()) do
-		if player ~= localPlayer and player.Character then
-			setCharacterHidden(player.Character, hidden)
-		end
-	end
-end
-
-local function watchCharacter(player: Player, character: Model)
-	if player == localPlayer then
-		return
-	end
-	if isHubMode() then
-		setCharacterHidden(character, true)
-	end
-	character.DescendantAdded:Connect(function(desc: Instance)
-		if isHubMode() then
-			applyDescendantHidden(desc, true)
-		end
-	end)
+	-- A character replicates before the parts inside it (docs/roblox-gotchas.md), so most of the
+	-- body arrives after this ran. The connection dies with the character.
+	character.DescendantAdded:Connect(hide)
 end
 
 local function watchPlayer(player: Player)
 	if player == localPlayer then
 		return
 	end
-	local list: { RBXScriptConnection } = {}
-	connections[player] = list
-	table.insert(
-		list,
-		player.CharacterAdded:Connect(function(character: Model)
-			watchCharacter(player, character)
-		end)
-	)
+	-- Connections on a Player are dropped when the Player is destroyed on leave.
+	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
-		watchCharacter(player, player.Character)
+		watchCharacter(player.Character)
 	end
 end
 
 function HubIsolation.start()
-	-- Wait for World asynchronously so HubIsolation never blocks early client bootstrap.
-	task.spawn(function()
-		local worldNode = workspace:WaitForChild("World")
-		world = worldNode
-		worldNode:GetAttributeChangedSignal(Attr.World.ServerMode):Connect(refreshAll)
-
-		Players.PlayerAdded:Connect(watchPlayer)
-		Players.PlayerRemoving:Connect(function(player: Player)
-			local list = connections[player]
-			if list then
-				for _, conn in ipairs(list) do
-					conn:Disconnect()
-				end
-				connections[player] = nil
-			end
-		end)
-
-		for _, player in ipairs(Players:GetPlayers()) do
-			watchPlayer(player)
-		end
-		refreshAll()
-	end)
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in ipairs(Players:GetPlayers()) do
+		watchPlayer(player)
+	end
 end
 
 return HubIsolation

@@ -1,0 +1,197 @@
+{
+  "name": "the-complex-lobby",
+  "tree": {
+    "$className": "DataModel",
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.18000000715255737,
+          0.14900000393390656,
+          0.13300000131130219
+        ],
+        "AmbientOcclusionIntensity": {
+          "Float32": 1.0
+        },
+        "Brightness": 1.5499999523162842,
+        "ClockTime": 16.799999237060547,
+        "ColorShift_Bottom": [
+          0.125,
+          0.09799999743700027,
+          0.09399999678134918
+        ],
+        "ColorShift_Top": [
+          0.9330000281333923,
+          0.7609999775886536,
+          0.5879999995231628
+        ],
+        "EnvironmentDiffuseScale": 0.7799999713897705,
+        "EnvironmentSpecularScale": 0.7200000286102295,
+        "ExposureCompensation": -0.10000000149011612,
+        "GeographicLatitude": 20.0,
+        "GlobalShadows": true,
+        "LightAttenuationMode": {
+          "Enum": 0
+        },
+        "OutdoorAmbient": [
+          0.25099998712539673,
+          0.20399999618530273,
+          0.17299999296665192
+        ],
+        "PrioritizeLightingQuality": true,
+        "ShadowSoftness": 0.36000001430511475,
+        "Technology": "ShadowMap",
+        "TimeOfDay": "16:47:59"
+      },
+      "$path": "places/lobby/Lighting"
+    },
+    "MaterialService": {
+      "$path": "places/lobby/MaterialService"
+    },
+    "ReplicatedFirst": {
+      "First": {
+        "$path": "src/first"
+      },
+      "$path": "places/lobby/ReplicatedFirst"
+    },
+    "ReplicatedStorage": {
+      "Packages": {
+        "$path": "Packages"
+      },
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "$attributes": {
+        "Place": "lobby"
+      },
+      "$path": "places/lobby/ReplicatedStorage"
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      },
+      "$path": "places/lobby/ServerScriptService"
+    },
+    "ServerStorage": {
+      "$path": "places/lobby/ServerStorage"
+    },
+    "SoundService": {
+      "$properties": {
+        "RespectFilteringEnabled": true
+      },
+      "$path": "places/lobby/SoundService"
+    },
+    "StarterGui": {
+      "$properties": {
+        "InteractionMode": {
+          "Enum": 0
+        }
+      },
+      "$path": "places/lobby/StarterGui"
+    },
+    "StarterPack": {
+      "$path": "places/lobby/StarterPack"
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      },
+      "$properties": {
+        "UseImprovedCharacterEvents": {
+          "Enum": 0
+        }
+      },
+      "$path": "places/lobby/StarterPlayer"
+    },
+    "Workspace": {
+      "$properties": {
+        "AutoSimulate": {
+          "Bool": true
+        },
+        "ExpandedTerrain": {
+          "Enum": 0
+        },
+        "FilteringEnabled": true,
+        "GravityDirection": {
+          "Vector3": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        },
+        "InputSinkEnabled": {
+          "Enum": 0
+        },
+        "MapTVRemoteToGamepadKeycodes": {
+          "Enum": 0
+        },
+        "NextGenerationPhysicsSolver": {
+          "Enum": 0
+        },
+        "ParticlesUseDynamicWind": {
+          "Enum": 0
+        },
+        "PredictiveStreamingMode": {
+          "Enum": 0
+        },
+        "ReplicationFrequency": {
+          "Enum": 0
+        },
+        "ReplicationThroughput": {
+          "Enum": 0
+        },
+        "SimulationRate": {
+          "Float32": 1.0
+        },
+        "SlimNormalizationData": {
+          "SharedString": ""
+        },
+        "StreamingAdaptiveRadius": {
+          "Bool": false
+        },
+        "UseNewLuauTypeSolver": "Disabled",
+        "Wind": {
+          "Float32": 0.0
+        },
+        "WindDirection": {
+          "Vector3": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "$path": "places/lobby/Workspace"
+    }
+  },
+  "syncbackRules": {
+    "ignoreTrees": [
+      "ReplicatedStorage/Packages",
+      "Workspace/Terrain"
+    ],
+    "ignoreProperties": {
+      "Instance": [
+        "SerializedOverrides",
+        "Capabilities",
+        "DefinesCapabilities",
+        "HistoryId",
+        "SourceAssetId",
+        "UniqueId",
+        "IconTint",
+        "ExplorerIconContent"
+      ],
+      "Model": [
+        "LevelOfDetail",
+        "ModelMeshCFrame",
+        "ModelMeshData",
+        "ModelMeshSize",
+        "ModelStreamingMode",
+        "ScaleFactor",
+        "SlimHash"
+      ]
+    },
+    "syncCurrentCamera": false,
+    "syncUnscriptable": true
+  }
+}

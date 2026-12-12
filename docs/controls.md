@@ -31,15 +31,16 @@ player list. Q/E/F stay free in `keyboardOnly` for the 1-of-3 upgrade cards.
 
 The four settings (`ControlScheme`, `MouseAimAssist`, `MouseDashToCursor`, `CursorReticle`) are
 `Attr.Player.*` attributes written by the server. The client sends a partial patch through
-`SetControlSettings` (rate 4, no phase — it is editable in the Hub, on the start screen and
-mid-run) and reads the result back from the attributes like every other replicated value. The
+`SetControlSettings` (rate 4, no `place` and no phase — both places serve it: it is editable in
+the Lobby, on the start screen and mid-run) and reads the result back from the attributes like every other replicated value. The
 server applies the patch with `ControlSchemes.merge`, field by field, so a malformed field keeps
 the player's current value. Sanitizing the merged table instead would reset it to the default —
 `{ scheme = "bogus" }` would quietly move a Mouse Aim player back to Movement.
 
 Persistence is a DataStore (`Config.SETTINGS_STORE`) keyed by `UserId`, written on a debounce
-(`SETTINGS_SAVE_DEBOUNCE`) and flushed on leave and `BindToClose`, so a choice made in the Hub is
-there in the run server after the teleport. Defaults are stamped on join before the read returns,
+(`SETTINGS_SAVE_DEBOUNCE`) and flushed on leave and `BindToClose`, so a choice made in the Lobby is
+meant to be there in the Run after the teleport (both places read the same DataStore; whether a
+setting survives the trip has not been checked, see [places.md](places.md#not-done)). Defaults are stamped on join before the read returns,
 and **a read that lands after the player already changed something is discarded** — otherwise the
 stored value from last session overwrites the click they just made. A Studio session without API
 access gets no store and keeps in-session switching only.

@@ -22,6 +22,9 @@ local RunFlow = require(Shared.features.run.RunFlow)
 
 local RunDirector = {}
 
+-- What a Run needs from an arriving player's teleport data (`TravelPlan.Arrival` satisfies it).
+type Arrival = { difficulty: string?, memberIds: { number }? }
+
 local world: Instance = nil :: any
 local worldBuilder: any = nil
 local waveDirector: any = nil
@@ -29,11 +32,8 @@ local combatService: any = nil
 local dropService: any = nil
 local enemyService: any = nil
 local upgradeService: any = nil
-local isHubMode: (() -> boolean)? = nil
-local onHubDifficulty: ((Player, string) -> ())? = nil
-local onHubStartRequest: ((Player) -> ())? = nil
-local onReturnHubRequest: ((Player) -> ())? = nil
-local getTeleportDifficulty: ((Player) -> (string?, { number }?))? = nil
+local onReturnLobbyRequest: ((Player) -> ())? = nil
+local getArrival: ((Player) -> Arrival)? = nil
 local autoStartScheduled = false
 local expectedTeleportMembers: { number }? = nil
 local isAnyoneStandingFn: (() -> boolean)? = nil
@@ -323,11 +323,11 @@ local function repositionPlayersToSpawn(fullHeal: boolean)
 				replacedCharacters[character] = true
 			end
 			task.spawn(function()
-				if not player.Parent or runGeneration ~= myGen or (isHubMode and isHubMode()) then
+				if not player.Parent or runGeneration ~= myGen then
 					return
 				end
 				player:LoadCharacterAsync()
-				if not player.Parent or runGeneration ~= myGen or (isHubMode and isHubMode()) then
+				if not player.Parent or runGeneration ~= myGen then
 					return
 				end
 				local freshChar = player.Character
@@ -459,9 +459,6 @@ local function stepDoorTrigger()
 end
 
 function RunDirector.isPaused(): boolean
-	if isHubMode and isHubMode() then
-		return true
-	end
 	if isWipeOfferActiveFn and isWipeOfferActiveFn() then
 		return true
 	end
@@ -472,7 +469,7 @@ function RunDirector.isInRun(): boolean
 	return flow.status == "fighting" or flow.status == "transition"
 end
 
--- The floor the run is on (1 in the Hub and before a run starts).
+-- The floor the run is on (1 before a run starts).
 function RunDirector.getFloor(): number
 	return flow.floor
 end
@@ -490,16 +487,10 @@ function RunDirector.onEnemyKilled()
 	end
 end
 
--- Remote "ChooseDifficulty(diffId)". In Hub mode delegates to PartyService; on the Run start
--- screen (`preparing`) sets the run's difficulty directly.
-function RunDirector.chooseDifficulty(player: Player, diffId: string)
+-- Remote "ChooseDifficulty(diffId)" as a Run serves it: on the start screen (`preparing`) it sets
+-- the run's difficulty. The Lobby wires the same remote to the party instead.
+function RunDirector.chooseDifficulty(_player: Player, diffId: string)
 	if not Difficulty.isValid(diffId) then
-		return
-	end
-	if isHubMode and isHubMode() then
-		if onHubDifficulty then
-			onHubDifficulty(player, diffId)
-		end
 		return
 	end
 	if flow.status ~= "preparing" then
@@ -551,16 +542,8 @@ local function launchFreshRun()
 	beginCurrentRoom(myGen, true)
 end
 
--- Called by Hub/Teleport local fallback (or reserved Run server auto-launch) to begin a run.
-function RunDirector.launchFromHub(diffId: string?)
-	if Difficulty.isValid(diffId) then
-		currentDifficulty = diffId :: string
-	end
-	launchFreshRun()
-end
-
--- Stops any active run cleanly and transitions back to `preparing` (used when returning to Hub
--- locally in Studio or cleaning up).
+-- Stops any active run cleanly and transitions back to `preparing`: where a Run with no Lobby to
+-- return to (a place file in Studio, an unregistered universe) puts the player instead.
 function RunDirector.resetToPreparing()
 	runGeneration += 1
 	waveDirector.stop()
@@ -619,23 +602,17 @@ function RunDirector.triggerWipe()
 	syncWorldAttributes()
 end
 
--- Remote "StartRun()". In Hub mode forwards to PartyService.requestLaunch; in Run mode starts
--- from the preparing screen.
-function RunDirector.startRun(player: Player)
-	if isHubMode and isHubMode() then
-		if onHubStartRequest then
-			onHubStartRequest(player)
-		end
-		return
-	end
+-- Remote "StartRun()" as a Run serves it: starts from the preparing screen. The Lobby wires the
+-- same remote to PartyService.requestLaunch instead.
+function RunDirector.startRun(_player: Player)
 	if flow.status ~= "preparing" then
 		return
 	end
 	launchFreshRun()
 end
 
--- Remote "RetryRun()". Restarts from Floor 1 Room 1 after Victory or Defeat. The contract's `run`
--- phase keeps it out of the Hub; which state the run is in is ours.
+-- Remote "RetryRun()". Restarts from Floor 1 Room 1 after Victory or Defeat. The contract serves
+-- it from the Run place only; which state the run is in is ours.
 function RunDirector.retryRun(_player: Player)
 	if flow.status ~= "victory" and flow.status ~= "defeat" then
 		return
@@ -643,11 +620,11 @@ function RunDirector.retryRun(_player: Player)
 	launchFreshRun()
 end
 
--- Remote "ReturnToHub()". Returns from RunResult (or active run) back to the Hub place/bay. Only
--- reachable in a Run: the contract declares it `run`.
+-- Remote "ReturnToHub()". Leaves the run for the Lobby place, from RunResult or mid-run. Only a
+-- Run serves it (the contract's `place`).
 function RunDirector.returnToHub(player: Player)
-	if onReturnHubRequest then
-		onReturnHubRequest(player)
+	if onReturnLobbyRequest then
+		onReturnLobbyRequest(player)
 	end
 end
 
@@ -814,14 +791,14 @@ local function watchCharacter(character: Model)
 		end
 		local player = Players:GetPlayerFromCharacter(character)
 		-- Auto-respawn is disabled (`Players.CharacterAutoLoads = false`) so fallen players stay
-		-- dead on the defeat screen; only respawn manually if someone dies in Hub or `preparing`.
-		if (isHubMode and isHubMode()) or flow.status == "preparing" then
+		-- dead on the defeat screen; only respawn manually if someone dies while `preparing`.
+		if flow.status == "preparing" then
 			if player then
 				task.delay(Config.RESPAWN_SECONDS, function()
 					if not player.Parent then
 						return
 					end
-					if not ((isHubMode and isHubMode()) or flow.status == "preparing") then
+					if flow.status ~= "preparing" then
 						return
 					end
 					local curChar = player.Character
@@ -855,6 +832,31 @@ local function allExpectedMembersArrived(expected: { number }?): boolean
 	return true
 end
 
+local function scheduleArrivalStart()
+	if autoStartScheduled then
+		return
+	end
+	autoStartScheduled = true
+	task.spawn(function()
+		local minStartAt = os.clock() + Config.RUN_ARRIVAL_MIN_SECONDS
+		local maxWaitAt = os.clock() + Config.RUN_ARRIVAL_MAX_SECONDS
+		while os.clock() < maxWaitAt do
+			if flow.status ~= "preparing" then
+				autoStartScheduled = false
+				return
+			end
+			if os.clock() >= minStartAt and allExpectedMembersArrived(expectedTeleportMembers) then
+				break
+			end
+			task.wait(0.2)
+		end
+		autoStartScheduled = false
+		if flow.status == "preparing" then
+			launchFreshRun()
+		end
+	end)
+end
+
 local function watchPlayer(player: Player)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
@@ -862,44 +864,24 @@ local function watchPlayer(player: Player)
 	end
 	-- Late-joining teammate arriving in an active run still gets their starter 1-of-3 ability offer.
 	if
-		(not isHubMode or not isHubMode())
-		and (flow.status == "fighting" or flow.status == "transition")
+		(flow.status == "fighting" or flow.status == "transition")
 		and upgradeService
 		and upgradeService.offerStarterFor
 	then
 		upgradeService.offerStarterFor(player)
 	end
-	-- In a live reserved Run server (`ServerMode == "run"`), read the party's teleport difficulty
-	-- and expected squad roster, then auto-start once everyone loads in (or after a grace timeout).
-	if (not isHubMode or not isHubMode()) and flow.status == "preparing" and getTeleportDifficulty then
-		local tpDiff, tpMembers = getTeleportDifficulty(player)
-		if tpMembers and #tpMembers > 0 and not expectedTeleportMembers then
-			expectedTeleportMembers = tpMembers
+	-- A party arriving from the Lobby carries its difficulty and roster: start on its own once
+	-- everyone has loaded in, or after the grace timeout. A player with no such data (the Run
+	-- place opened directly in Studio) gets the start screen instead.
+	if flow.status == "preparing" and getArrival then
+		local arrival = getArrival(player)
+		if arrival.memberIds and not expectedTeleportMembers then
+			expectedTeleportMembers = arrival.memberIds
 		end
-		if Difficulty.isValid(tpDiff) then
-			currentDifficulty = tpDiff :: string
+		if Difficulty.isValid(arrival.difficulty) then
+			currentDifficulty = arrival.difficulty :: string
 			syncWorldAttributes()
-			if not autoStartScheduled then
-				autoStartScheduled = true
-				task.spawn(function()
-					local minStartAt = os.clock() + 1.0
-					local maxWaitAt = os.clock() + 6.0
-					while os.clock() < maxWaitAt do
-						if flow.status ~= "preparing" or (isHubMode and isHubMode()) then
-							autoStartScheduled = false
-							return
-						end
-						if os.clock() >= minStartAt and allExpectedMembersArrived(expectedTeleportMembers) then
-							break
-						end
-						task.wait(0.2)
-					end
-					autoStartScheduled = false
-					if flow.status == "preparing" and (not isHubMode or not isHubMode()) then
-						launchFreshRun()
-					end
-				end)
-			end
+			scheduleArrivalStart()
 		end
 	end
 end
@@ -912,11 +894,8 @@ function RunDirector.start(dependencies: {
 	dropService: any,
 	enemyService: any,
 	upgradeService: any,
-	isHubMode: (() -> boolean)?,
-	onHubDifficulty: ((Player, string) -> ())?,
-	onHubStartRequest: ((Player) -> ())?,
-	onReturnHubRequest: ((Player) -> ())?,
-	getTeleportDifficulty: ((Player) -> (string?, { number }?))?,
+	onReturnLobbyRequest: ((Player) -> ())?,
+	getArrival: ((Player) -> Arrival)?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -932,11 +911,8 @@ function RunDirector.start(dependencies: {
 	dropService = dependencies.dropService
 	enemyService = dependencies.enemyService
 	upgradeService = dependencies.upgradeService
-	isHubMode = dependencies.isHubMode
-	onHubDifficulty = dependencies.onHubDifficulty
-	onHubStartRequest = dependencies.onHubStartRequest
-	onReturnHubRequest = dependencies.onReturnHubRequest
-	getTeleportDifficulty = dependencies.getTeleportDifficulty
+	onReturnLobbyRequest = dependencies.onReturnLobbyRequest
+	getArrival = dependencies.getArrival
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied

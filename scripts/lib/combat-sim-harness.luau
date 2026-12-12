@@ -282,7 +282,6 @@ function Harness.new(sharedLoader: (string) -> any): any
 	local workspaceNode = makeNode("Workspace", "Workspace")
 	local worldNode = makeNode("Folder", "World")
 	worldNode:SetAttribute("RunState", "fighting")
-	worldNode:SetAttribute("ServerMode", "run")
 	worldNode.Parent = workspaceNode
 	local enemiesFolder = makeNode("Folder", "Enemies")
 	enemiesFolder.Parent = worldNode

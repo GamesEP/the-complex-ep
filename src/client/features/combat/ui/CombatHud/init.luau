@@ -72,7 +72,6 @@ local ROOM_ATTRIBUTES = {
 	Attr.World.BossHealth,
 	Attr.World.BossMaxHealth,
 	Attr.World.BossPhase,
-	Attr.World.ServerMode,
 	Attr.World.WipeReviveActive,
 }
 
@@ -180,20 +179,11 @@ local function CombatHud(props: any): any
 		end
 		lastStyleRank.current = styleRank
 	end, { styleRank })
-	local inHubRef = React.useRef(room.ServerMode == "hub")
-	inHubRef.current = room.ServerMode == "hub"
 	hooks.useSignal(RunService.Heartbeat, function()
-		if inHubRef.current then
-			return
-		end
 		Clock.tick(player, sinks)
 		local since = os.clock() - (styleKickAt.current or -math.huge)
 		setStyleKick(if since < STYLE_KICK_SECONDS then 1 - since / STYLE_KICK_SECONDS else 0)
 	end)
-
-	if room.ServerMode == "hub" then
-		return nil
-	end
 
 	local topOffset = ui.MARGIN + Layout.inset()
 	local displayHealth = if downed then 0 else health

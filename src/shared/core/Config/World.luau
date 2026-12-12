@@ -1,5 +1,5 @@
--- The combat room: tracked 180x180 Medieval Gothic cathedral arena `.rbxmx` models
--- (`assets/models/ComplexArena*.rbxmx`, mounted at `ReplicatedStorage.Models.ComplexArena*`)
+-- The combat room: the 180x180 Medieval Gothic cathedral arena maps
+-- (`places/run/Workspace/Maps/ComplexArena*`, Studio-owned; `WorldBuilder` clones one per room)
 -- cloned by WorldBuilder on boot and swapped per room.
 --
 -- Spawns are offsets from the arena's pivot, never hardcoded world coordinates (CLAUDE.md,
@@ -8,7 +8,7 @@ local Config = {}
 
 Config.ARENA_MODEL = "ComplexArena"
 
--- The playable floor footprint in studs (must match ComplexArena*.rbxmx's Floor slab).
+-- The playable floor footprint in studs (must match each ComplexArena* map's Floor slab).
 Config.ROOM_SIZE = Vector2.new(180, 180)
 Config.ROOM_WALL_HEIGHT = 26
 Config.ROOM_FLOOR_COLOR = Color3.fromRGB(46, 43, 44)
@@ -154,23 +154,9 @@ function Config.getArenaObstacles(arenaName: any): { any }
 	return Config.ARENA_PILLARS
 end
 
--- Medieval Gothic cathedral torchlit dusk & atmospheric haze applied on server start so Studio
--- Play matches `default.project.json` even if Rojo patched Lighting late (CLAUDE.md).
-Config.LIGHTING_AMBIENT = Color3.fromRGB(60, 54, 52)
-Config.LIGHTING_OUTDOOR_AMBIENT = Color3.fromRGB(78, 70, 66)
-Config.LIGHTING_BRIGHTNESS = 1.55
-Config.LIGHTING_CLOCK_TIME = 16.8
-Config.LIGHTING_SHADOW_SOFTNESS = 0.36
-Config.LIGHTING_ENV_DIFFUSE = 0.78
-Config.LIGHTING_ENV_SPECULAR = 0.72
-Config.LIGHTING_COLOR_SHIFT_BOTTOM = Color3.fromRGB(32, 25, 24)
-
-Config.ATMOSPHERE_DENSITY = 0.25
-Config.ATMOSPHERE_OFFSET = 0.18
-Config.ATMOSPHERE_GLARE = 0.12
-Config.ATMOSPHERE_HAZE = 1.45
-Config.ATMOSPHERE_COLOR = Color3.fromRGB(68, 60, 58)
-Config.ATMOSPHERE_DECAY = Color3.fromRGB(28, 22, 22)
+-- The base lighting and atmosphere are not here: they are authored on `Lighting` in each place
+-- in Studio and pulled into the place's project (docs/places.md). What follows is the part code
+-- owns — the palettes `ArenaTheme` tweens over that base as a run moves through its floors.
 
 export type WaveTheme = {
 	primary: Color3,

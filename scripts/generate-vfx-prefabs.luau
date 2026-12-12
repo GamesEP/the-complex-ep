@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Generates tracked layered VFX prefab `.rbxmx` models under `assets/models/` using Lune
-	(`@lune/roblox`), mounted at `ReplicatedStorage.Models.*` via `default.project.json`.
+	(`@lune/roblox`), mounted at `ReplicatedStorage.Models.*` via `run.project.json`.
 
 	Run whenever VFX prefab structure changes:
 		lune run scripts/generate-vfx-prefabs.luau

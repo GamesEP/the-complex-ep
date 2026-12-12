@@ -24,14 +24,18 @@ hand a Windows contributor's agent the string "CLAUDE.md" as its entire instruct
 - **Check `plans/gdd/` first.** It is the design document, and it is what features are built
   from. If it does not describe what you have been asked to build, ask rather than guess — the
   `design-doc` skill interviews the user and writes it.
-- Structure is realm first, then feature: `src/<realm>/features/<feature>/`. Bootstraps are
-  wiring only; a feature never requires another feature by path.
-- **Create new 3D models as `.rbxmx` under `assets/`, never at runtime.** Mount them via
-  `default.project.json` and `:Clone()` them in code; generate them with Lune (`@lune/roblox`) or
-  pull Studio edits with `make syncback` (never hand-edit XML), with explicit `PrimaryPart` and
-  pivot. Only use `.fbx` for highly complex objects when the developer explicitly asks for `.fbx`.
+- Structure is realm first, then feature: `src/<realm>/features/<feature>/`. The game is two
+  places (Lobby and Run, `docs/places.md`); the bootstraps only dispatch on the place and the
+  wiring lives in `src/<realm>/places/<Place>.luau`. Wiring is wiring only; a feature never
+  requires another feature by path.
+- **Create new 3D models as `.rbxmx` under `assets/models/`, never at runtime.** `run.project.json`
+  mounts them; `:Clone()` them in code; generate them with Lune (`@lune/roblox`), never by
+  hand-editing XML, with explicit `PrimaryPart` and pivot. Only use `.fbx` for highly complex
+  objects when the developer explicitly asks for `.fbx`.
+- **The world and lighting are Studio-owned** (`places/lobby/`, `places/run/`): edit them in
+  Studio and bring the save back with `make pull PLACE=…`. Never hand-edit files under `places/`.
 - Every client→server remote needs a line in `shared/core/Net/Contract.luau` or the server
-  refuses to connect it.
+  refuses to connect it; connect it in the wiring of the place that serves it.
 - Tunables live in `src/shared/core/Config/`, never inline in logic.
 - **Typecheck & format cleanly:** New or edited `src/` modules use `--!strict` with 0 type errors
   (`scripts/type-baseline.json` stays `{}`), 0 non-deprecation `luau-lsp` lints, and pass
@@ -48,10 +52,6 @@ hand a Windows contributor's agent the string "CLAUDE.md" as its entire instruct
   keys/write-only attributes, and do not reintroduce the retired class system.
 - `make check` before claiming something works. If only Studio can confirm it, say so (use `[~]`
   in plans/roadmaps until Studio/CI checks finish).
-- **Always rebuild the Studio editor preview before a commit:** Run `make preview`
-  (`.\make.ps1 preview` on Windows) before every commit so `temp/EditorPreview.rbxmx` and
-  `.dev.project.json` stay current with `assets/models/` and `default.project.json` (see
-  `docs/editor-preview.md`).
 - **Three homes for a fact**: `plans/gdd/` for what the game is, `docs/` for how a subsystem
   works, a comment for why *this line* is the way it is. Docs change in the same commit as the
   feature; comments link to the docs rather than repeating them, so no thirty-line blocks.

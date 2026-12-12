@@ -1,11 +1,15 @@
-# Publishes the place to Roblox on every push to main (production) and staging (develop).
+# Publishes both places — the Lobby and the Run, docs/places.md — to Roblox on every push to main (production) and staging (develop).
 #
 # Two universes, because a universe is the only thing Roblox isolates DataStores, passes,
 # products and badges by — there is no staging slot. See docs/environments.md.
 #
 # Repository setup, under Settings > Environments, one environment per branch:
-#   main      secret ROBLOX_API_KEY   vars ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID  (production place)
-#   staging   secret ROBLOX_API_KEY   vars ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID  (develop place)
+#   main      secret ROBLOX_API_KEY   vars ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID, ROBLOX_RUN_PLACE_ID
+#   staging   secret ROBLOX_API_KEY   vars ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID, ROBLOX_RUN_PLACE_ID
+#
+# ROBLOX_PLACE_ID is the universe's start place and receives the Lobby; ROBLOX_RUN_PLACE_ID is
+# the second place and receives the Run. The same two ids must be in Config.ENV_IDS
+# (LOBBY_PLACE_ID / RUN_PLACE_ID) or the published Lobby has nowhere to send a party.
 #
 # The API key comes from create.roblox.com/dashboard/credentials with the
 # universe-places:write permission on that universe. No account cookie is involved.
@@ -52,7 +56,7 @@ jobs:
           restore-keys: wally-index-
 
       # Packages/ is gitignored — wally.lock pins it the way rokit.toml pins the toolchain.
-      # default.project.json mounts it at ReplicatedStorage.Packages, so this has to run
+      # Both place projects mount it at ReplicatedStorage.Packages, so this has to run
       # before the upload builds the project: rojo will not build a missing $path.
       - name: Install packages
         run: |
@@ -68,11 +72,15 @@ jobs:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
           ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+          ROBLOX_RUN_PLACE_ID: ${{ vars.ROBLOX_RUN_PLACE_ID }}
+        # The Run id is required, not optional: publishing the Lobby alone would put a start
+        # place live that cannot start a run.
         run: |
           missing=""
           [ -z "$ROBLOX_API_KEY" ] && missing="$missing ROBLOX_API_KEY(secret)"
           [ -z "$ROBLOX_UNIVERSE_ID" ] && missing="$missing ROBLOX_UNIVERSE_ID(var)"
           [ -z "$ROBLOX_PLACE_ID" ] && missing="$missing ROBLOX_PLACE_ID(var)"
+          [ -z "$ROBLOX_RUN_PLACE_ID" ] && missing="$missing ROBLOX_RUN_PLACE_ID(var)"
           if [ -n "$missing" ]; then
             echo "::error::Missing in environment '${{ github.ref_name }}':$missing"
             exit 1
@@ -153,25 +161,34 @@ jobs:
       # /universes/v1/{universe}/places/{place}/versions?versionType=Published,
       # so the new version goes live immediately. Roblox answers Conflict ("server is
       # busy") often enough that a single attempt is not a reliable deploy.
-      - name: Publish place
+      #
+      # The Run goes first, so a Lobby never goes live pointing at a Run older than itself.
+      # Each upload replaces the published place with the repo's: Studio edits made to a
+      # published place and never pulled (`make pull`) are gone after this step.
+      - name: Publish places
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
           ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+          ROBLOX_RUN_PLACE_ID: ${{ vars.ROBLOX_RUN_PLACE_ID }}
         run: |
-          for attempt in 1 2 3 4; do
-            if rojo upload default.project.json \
-              --api_key "$ROBLOX_API_KEY" \
-              --universe_id "$ROBLOX_UNIVERSE_ID" \
-              --asset_id "$ROBLOX_PLACE_ID"
-            then
-              exit 0
-            fi
-            echo "::warning::upload attempt $attempt failed, retrying in 45s"
-            sleep 45
-          done
-          echo "::error::Roblox rejected the upload after 4 attempts"
-          exit 1
+          publish() {
+            for attempt in 1 2 3 4; do
+              if rojo upload "$1" \
+                --api_key "$ROBLOX_API_KEY" \
+                --universe_id "$ROBLOX_UNIVERSE_ID" \
+                --asset_id "$2"
+              then
+                return 0
+              fi
+              echo "::warning::$1 upload attempt $attempt failed, retrying in 45s"
+              sleep 45
+            done
+            echo "::error::Roblox rejected the $1 upload after 4 attempts"
+            return 1
+          }
+          publish run.project.json "$ROBLOX_RUN_PLACE_ID"
+          publish lobby.project.json "$ROBLOX_PLACE_ID"
 
       # A tag per production release, so "what is live?" is answerable from git rather than from
       # memory. Roblox's own answer is a PlaceVersion number that names no commit, and rolling
@@ -192,14 +209,14 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "Published to place ${{ vars.ROBLOX_PLACE_ID }} (universe ${{ vars.ROBLOX_UNIVERSE_ID }})"
+          git tag -a "$TAG" -m "Published to places ${{ vars.ROBLOX_PLACE_ID }} (lobby) and ${{ vars.ROBLOX_RUN_PLACE_ID }} (run) (universe ${{ vars.ROBLOX_UNIVERSE_ID }})"
           git push origin "$TAG"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Summary
         run: |
           {
-            echo "Published \`${{ github.sha }}\` to place ${{ vars.ROBLOX_PLACE_ID }} (universe ${{ vars.ROBLOX_UNIVERSE_ID }})"
+            echo "Published \`${{ github.sha }}\` to places ${{ vars.ROBLOX_PLACE_ID }} (lobby) and ${{ vars.ROBLOX_RUN_PLACE_ID }} (run) (universe ${{ vars.ROBLOX_UNIVERSE_ID }})"
             echo ""
             echo "Build stamp: \`${{ github.ref_name }} $(echo "${{ github.sha }}" | cut -c1-7)\` — this is what \`make logs\` and the in-game label will say."
             if [ -n "${TAG:-}" ]; then

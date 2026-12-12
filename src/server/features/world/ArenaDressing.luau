@@ -1,11 +1,10 @@
 --!strict
 --[[
-	Dresses every mounted Medieval Gothic combat arena (`ComplexArena*`) and the Lobby (`ComplexHub`)
-	with the 42 Blender-authored modular Gothic props under `ReplicatedStorage.Models.GothicProps`
+	Dresses every mounted Medieval Gothic combat arena (`ComplexArena*`) with the 42 Blender-authored modular Gothic props under `ReplicatedStorage.Models.GothicProps`
 	(`assets/models/GothicProps/*.rbxmx`), and handles interactive shattering of destructible wooden
 	barrels, crates, clay amphorae, and hinged loot chests when struck by player attacks.
 
-	All props live inside a `GothicDressing` folder parented to the arena/hub Model itself, so
+	All props live inside a `GothicDressing` folder parented to the arena Model itself, so
 	swapping rooms in `WorldBuilder` cleans them up automatically with zero leaks. Tall backdrop
 	props (pointed arches, banners, chains, statues, wall niches, arched iron gates) are placed
 	exclusively along the North (-Z) and West (-X) hero walls so the isometric camera at (+X, +Z)
@@ -18,7 +17,6 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Remotes = require(Shared.core.Net.Remotes)
-local Assets = require(Shared.core.Assets)
 local Melee = require(Shared.features.combat.Melee)
 
 local ArenaDressing = {}
@@ -62,81 +60,6 @@ local BROKEN_REPLACEMENTS: { [string]: { broken: string, fragments: string, sfx:
 }
 
 local warnedMissingFolder = false
-
---=============================================================================
--- Hub (`ComplexHub`, 80x80, -40..+40) modular Gothic dressing
---=============================================================================
-local HUB_PROPS: { PropEntry } = {
-	-- Set 1: Ruined foreground corners & wrought-iron alcove dividers (pointed arches stay arena-only)
-	{ model = "Column_Broken_Square", x = 33.5, y = 0, z = 29.0, yaw = 18, collide = true },
-	{ model = "Column_Stone_Fragments", x = 30.2, y = 0, z = 32.5, yaw = 42, collide = false },
-	{ model = "Column_Broken_Octagonal", x = -28.0, y = 0, z = 32.0, yaw = -15, collide = true },
-	{ model = "Column_Fallen_Drums", x = -22.5, y = 0, z = 33.0, yaw = 24, collide = false },
-	{ model = "Iron_Fence_Corner", x = -32.2, y = 0, z = -32.2, yaw = 0, collide = true },
-	{ model = "Iron_Fence_Corner", x = 32.2, y = 0, z = -32.2, yaw = -90, collide = true },
-
-	-- Set 2: Hero North & West verticality (statues on pedestals, niches, barred gates, banners, chains)
-	{ model = "Pedestal_Gothic", x = -12.6, y = 0, z = -35.8, yaw = 0, collide = true },
-	{ model = "Statue_Gargoyle_Crouched", x = -12.6, y = PEDESTAL_TOP_Y, z = -35.8, yaw = 180, collide = false },
-	{ model = "Pedestal_Gothic", x = 12.6, y = 0, z = -35.8, yaw = 0, collide = true },
-	{ model = "Statue_Gargoyle_Crouched", x = 12.6, y = PEDESTAL_TOP_Y, z = -35.8, yaw = 180, collide = false },
-	{ model = "Pedestal_Gothic", x = -35.8, y = 0, z = -10.5, yaw = 90, collide = true },
-	{ model = "Statue_Headless_Knight", x = -35.8, y = PEDESTAL_TOP_Y, z = -10.5, yaw = -90, collide = false },
-	{ model = "Pedestal_Gothic", x = -35.8, y = 0, z = 6.5, yaw = 90, collide = true },
-	{ model = "Statue_Headless_Knight", x = -35.8, y = PEDESTAL_TOP_Y, z = 6.5, yaw = -90, collide = false },
-	{ model = "Wall_Niche_Ossuary", x = -19.2, y = 0, z = -38.4, yaw = 0, collide = false },
-	{ model = "Wall_Niche_Ossuary", x = 19.2, y = 0, z = -38.4, yaw = 0, collide = false },
-	{ model = "Wall_Niche_Ossuary", x = -38.4, y = 0, z = -26.5, yaw = 90, collide = false },
-	{ model = "Wall_Niche_Ossuary", x = -38.4, y = 0, z = 23.0, yaw = 90, collide = false },
-	{ model = "Wall_Gate_Arched_Bars", x = 31.2, y = 0, z = -38.4, yaw = 0, collide = false },
-	{ model = "Wall_Gate_Arched_Bars", x = -38.4, y = 0, z = 29.5, yaw = 90, collide = false },
-	{ model = "Banner_Gothic_Long", x = -12.6, y = 10.6, z = -38.1, yaw = 0, collide = false },
-	{ model = "Banner_Gothic_Long", x = 12.6, y = 10.6, z = -38.1, yaw = 0, collide = false },
-	{ model = "Banner_Gothic_Medium", x = -38.1, y = 12.0, z = -14.5, yaw = 90, collide = false },
-	{ model = "Banner_Gothic_Medium", x = -38.1, y = 12.0, z = 10.5, yaw = 90, collide = false },
-	{ model = "Chain_Hanging_Catenary", x = -22.0, y = 17.6, z = -37.2, yaw = 0, collide = false },
-	{ model = "Chain_Hanging_Catenary", x = 22.0, y = 17.6, z = -37.2, yaw = 0, collide = false },
-	{ model = "Chain_Hanging_Catenary", x = -37.2, y = 17.6, z = -20.0, yaw = 90, collide = false },
-	{ model = "Chain_Hanging_Catenary", x = -37.2, y = 17.6, z = 18.0, yaw = 90, collide = false },
-	{ model = "Chain_Hanging_Vertical", x = -16.0, y = 11.5, z = -37.2, yaw = 0, collide = false },
-	{ model = "Chain_Hanging_Vertical", x = 16.0, y = 11.5, z = -37.2, yaw = 0, collide = false },
-
-	-- Set 3: Ground details (ritual rugs, grates, cracked slabs, rubble, candles & candelabras)
-	{ model = "Rug_Ritual_Long", x = 0, y = 0.04, z = -18.5, yaw = 0, collide = false },
-	{ model = "Rug_Ritual_Long", x = -19.0, y = 0.04, z = 4.0, yaw = 90, collide = false },
-	{ model = "Rug_Ritual_Long", x = 19.0, y = 0.04, z = 4.0, yaw = 90, collide = false },
-	{ model = "Rug_Ritual_Wide", x = 0, y = 0.04, z = 22.5, yaw = 0, collide = false },
-	{ model = "Floor_Grate_Square", x = 19.5, y = 0.02, z = 20.5, yaw = 0, collide = false },
-	{ model = "Floor_Grate_Square", x = -19.5, y = 0.02, z = -15.5, yaw = 0, collide = false },
-	{ model = "Floor_Cracked_Slab", x = -14.0, y = 0.02, z = -24.0, yaw = 14, collide = false },
-	{ model = "Floor_Cracked_Slab", x = 15.0, y = 0.02, z = 29.0, yaw = -22, collide = false },
-	{ model = "Rubble_Brick_Mound", x = -29.0, y = 0, z = 25.0, yaw = 30, collide = false },
-	{ model = "Rubble_Brick_Mound", x = 28.0, y = 0, z = -29.0, yaw = -40, collide = false },
-	{ model = "Candelabra_Standing_3Arm", x = -15.2, y = 0, z = -9.5, yaw = 25, collide = false },
-	{ model = "Candelabra_Standing_3Arm", x = 15.2, y = 0, z = -9.5, yaw = -25, collide = false },
-	{ model = "Candelabra_Standing_3Arm", x = -15.2, y = 0, z = 17.5, yaw = -20, collide = false },
-	{ model = "Candelabra_Standing_3Arm", x = 15.2, y = 0, z = 17.5, yaw = 20, collide = false },
-	{ model = "Candles_Cluster_Large", x = -9.5, y = 0, z = -33.5, yaw = 15, collide = false },
-	{ model = "Candles_Cluster_Large", x = 9.5, y = 0, z = -33.5, yaw = -15, collide = false },
-	{ model = "Candles_Cluster_Small", x = -33.5, y = 0, z = -7.0, yaw = 80, collide = false },
-	{ model = "Candles_Cluster_Small", x = -33.5, y = 0, z = 3.0, yaw = 100, collide = false },
-
-	-- Set 4: Braziers, articulated loot chests, and destructible supply clusters
-	{ model = "Brazier_Stone_Square", x = -14.5, y = 0, z = -15.0, yaw = 0, collide = true },
-	{ model = "Brazier_Stone_Square", x = 14.5, y = 0, z = -15.0, yaw = 0, collide = true },
-	{ model = "Loot_Chest_Complete", x = 20.0, y = 0, z = -33.5, yaw = 0, collide = true, destructible = "chest" },
-	{ model = "Loot_Chest_Complete", x = 26.2, y = 0, z = -33.5, yaw = 0, collide = true, destructible = "chest" },
-	-- SW destructible stash
-	{ model = "Barrel_Wood_Intact", x = -31.0, y = 0, z = 19.0, yaw = 12, collide = true, destructible = "barrel" },
-	{ model = "Barrel_Wood_Intact", x = -33.5, y = 0, z = 22.0, yaw = 48, collide = true, destructible = "barrel" },
-	{ model = "Amphora_Clay_Tall", x = -28.5, y = 0, z = 21.0, yaw = -15, collide = true, destructible = "amphora" },
-	{ model = "Amphora_Clay_Round", x = -30.5, y = 0, z = 24.0, yaw = 30, collide = true, destructible = "amphora" },
-	-- East destructible stash
-	{ model = "Crate_Wood_Intact", x = 31.5, y = 0, z = -4.0, yaw = 8, collide = true, destructible = "crate" },
-	{ model = "Crate_Wood_Intact", x = 32.0, y = 0, z = 0.0, yaw = -14, collide = true, destructible = "crate" },
-	{ model = "Barrel_Wood_Intact", x = 31.0, y = 0, z = 4.2, yaw = 22, collide = true, destructible = "barrel" },
-	{ model = "Amphora_Clay_Tall", x = 28.8, y = 0, z = 2.0, yaw = 50, collide = true, destructible = "amphora" },
-}
 
 --=============================================================================
 -- Shared Combat Arena (`ComplexArena*`, 180x180, -90..+90) Gothic dressing
@@ -617,10 +540,7 @@ end
 
 local function findActiveDressing(world: Instance): (Folder?, Folder?)
 	for _, child in ipairs(world:GetChildren()) do
-		if
-			child:IsA("Model")
-			and (child:GetAttribute(Attr.Map.IsArenaModel) == true or child:GetAttribute(Attr.Map.IsHubModel) == true)
-		then
+		if child:IsA("Model") and child:GetAttribute(Attr.Map.IsArenaModel) == true then
 			local dressing = child:FindFirstChild(DRESSING_FOLDER)
 			if dressing and dressing:IsA("Folder") then
 				local destructibles = dressing:FindFirstChild(DESTRUCTIBLES_FOLDER)
@@ -636,26 +556,6 @@ end
 --=============================================================================
 -- Public API
 --=============================================================================
-
--- The Lobby emblem (assets/lobby-emblem.png, made in VectorCraft) on the generator-owned
--- `LobbyEmblem` plate. Until `make sync-assets` (or the staging publish) uploads the PNG its id is 0
--- and the decal stays blank, leaving the dais's carved sigils showing.
-local LOBBY_EMBLEM_FILE = "lobby-emblem.png"
-
-local function applyLobbyEmblem(hub: Model)
-	local id = Assets.id(LOBBY_EMBLEM_FILE)
-	local plate = hub:FindFirstChild("LobbyEmblem", true)
-	local decal = plate and plate:FindFirstChild("Emblem")
-	if id > 0 and decal and decal:IsA("Decal") then
-		decal.Texture = `rbxassetid://{id}`
-	end
-end
-
-function ArenaDressing.dressHub(hub: Model)
-	local dressing, destructibles = ensureFolders(hub)
-	mountPropList(hub, HUB_PROPS, dressing, destructibles)
-	applyLobbyEmblem(hub)
-end
 
 -- Legacy `ComplexArena` perimeter braziers replaced by NW Crypt / NE Reliquary Chests, plus the
 -- old black `GothicPinnacle` pillar blocks replaced by `Mourner_Statue` & crouched Gargoyles.

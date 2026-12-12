@@ -45,7 +45,7 @@ planta y volviendo más fuertes después de cada run.
 | content | agreed | 6 arquetipos de enemigo (`HS-01`), 4 jefes Oh/My/Gon/OhMyGon (`HS-02`), estructura de salas y dificultad cerrados |
 | ui | agreed | CombatHud (+ Squad Vitals & BossPhase), UpgradeChoice, RunResult (+ Volver al hub) y HubPartyUi implementados; pantalla de Árbol pendiente de Fase 3 |
 | technical | agreed | 25 enemigos simultáneos, 30 FPS móvil / 60 FPS PC, Streaming OFF, `Config.HUB_MAX_PLAYERS = 24` (`HS-03`), entrada unificada y descartes técnicos cerrados |
-| scope | agreed | Corte jugable, Una planta, Run en solitario (5 plantas + Oh/My/Gon/OhMyGon) y Grupos (Hub aislado, Parties, Teleport y Revivir) implementados en `develop` con `make check` en verde |
+| scope | agreed | Corte jugable, Una planta, Run en solitario (5 plantas + Oh/My/Gon/OhMyGon) y Grupos (Hub aislado, Parties, Teleport y Revivir) implementados en `develop` con `make check` en verde; el teletransporte entre el place del Lobby y el del Run aún no se ha ejecutado |
 
 ## Preguntas abiertas
 
@@ -62,4 +62,5 @@ planta y volviendo más fuertes después de cada run.
 
 ### Hitos posteriores (Run completa, Grupos y v1)
 - **Resuelto (`HS-01`–`HS-04`):** Definidos **Artillero** (`area`) y **Voltaico** (`contact`), ataques de **My**, **Gon** y **OhMyGon** (2 fases) en [content.md](content.md); `HUB_MAX_PLAYERS = 24`, `PARTY_INVITE_SECONDS = 20`, privado solo por invitación, traspaso automático de líder, re-escalado por abandono y reglas de revivir (`8` studs, `5 s`, sin reinicio por daño normal, `50%` HP) en [systems.md](systems.md), [loop.md](loop.md) y [technical.md](technical.md).
+- **Open:** controles del Lobby. El Lobby usa los controles de personaje por defecto de Roblox como marcador de posición; no hay un diseño de cómo se mueve el jugador por el hub ([technical.md](technical.md), [docs/places.md](../../docs/places.md)).
 - **Open:** nombre y cantidades de moneda permanente, ramas del árbol y tipo de duplicador/buffos de Robux ([progression.md](progression.md)). Bloquea el hito de v1.

@@ -23,6 +23,12 @@ environments.
 
 Two universes is the community's answer to a platform gap, not an accident of this repo.
 
+This game uses places for exactly that purpose: **each universe holds two places**, the Lobby
+(the start place) and the Run (where a party fights), reached by teleport. The ids are per
+universe, in `Config.ENV_IDS` as `LOBBY_PLACE_ID` and `RUN_PLACE_ID`. The develop universe has both; production's are `0` —
+its second place has not been created — and `0` means "nothing to teleport to".
+See [places.md](places.md).
+
 ## The promotion path
 
 | Branch | Publishes to | Meaning |
@@ -58,7 +64,7 @@ experience's Creator Hub page, or print `game.GameId` from a published server.
 `shared/core/Environment.luau` resolves it. Three rules are load-bearing:
 
 - **Resolved from `game.GameId` at runtime, never baked in by the build.** The same commit
-  publishes to both places by merging up, so a constant written at build time would be right in
+  publishes to both universes by merging up, so a constant written at build time would be right in
   one universe and quietly wrong in the other — and `git diff main..staging` would show config
   drift on top of the work that has not shipped. One artifact, one lookup.
 - **Studio wins over the table.** Studio is not a universe; it runs against whatever place file
@@ -73,8 +79,10 @@ experience's Creator Hub page, or print `game.GameId` from a published server.
 
 ### What must be environment-scoped
 
-**Every monetization and badge id.** Roblox scopes passes, developer products and badges to a
-universe, so the same source has two sets of them. A number written next to the code that spends
+**Every monetization and badge id — and the place ids.** Roblox scopes passes, developer products
+and badges to a universe, so the same source has two sets of them. So are the places: the Lobby
+and the Run of the development universe are different places from the production ones, which is
+why `LOBBY_PLACE_ID` and `RUN_PLACE_ID` are `ENV_IDS` rows and not constants in `Travel`. A number written next to the code that spends
 it is correct in one universe and wrong in the other, and nothing offline can tell.
 
 ```lua
@@ -91,10 +99,11 @@ borrows development's row, because purchases in Studio are simulated and free.
 **Anything gated on being a developer.** Write the guard against the environment, not against
 `RunService:IsStudio()`. They are the same test today and stop being the same the moment somebody
 wants a universe where the team has admin; written this way, that change is one row in `Config`
-rather than a grep. The server bootstrap has the only copy:
+rather than a grep. [`server/core/Admin`](../src/server/core/Admin.luau) has the only copy, and
+both places' wiring pass it to the Dispatcher and the flag service:
 
 ```lua
-local function isAdmin(player: Player): boolean
+function Admin.isAdmin(player: Player): boolean
 	return Environment.isStudio() or table.find(Config.ADMIN_USER_IDS, player.UserId) ~= nil
 end
 ```
@@ -124,7 +133,7 @@ alongside the `PlaceVersion`, and `make logs` prints them. That is what ties a f
 the commit in the corner of every **non-production** client. The two experiences look identical
 from the inside; without it, "the fix did nothing" and "you were in the other universe" are the
 same screenshot, and a bug report from the dev experience gets triaged as a production incident.
-The client bootstrap is what decides it is not mounted in production — a watermark that can
+Each place's client wiring is what decides it is not mounted in production — a watermark that can
 decide that for itself is one bad boolean away from being visible to players.
 
 ### Release tags
@@ -224,8 +233,11 @@ month is a branch nothing exercises the other side of.
 
 ## What the repo does not own
 
-Place-level properties are in `default.project.json` and are identical in both universes by
-construction. **Universe and place *settings* are not.** They live only in the Creator Hub
+Place-level properties — lighting, and the other properties of a service — are Studio-owned: they
+live in each place project's `$properties` (`lobby.project.json`, `run.project.json`) and under
+`places/<place>/`, and `make pull` brings a Studio edit back ([places.md](places.md)). They are
+identical in both universes by construction, since the same files build both. **Universe and place
+*settings* are not.** They live only in the Creator Hub
 dashboard, per universe, and nothing here can see them — so they drift, and a test passes in a
 configuration production does not have.
 

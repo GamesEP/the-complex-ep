@@ -21,12 +21,13 @@ this that survives a year of new features.
 Entries live in `Contract.remotes`:
 
 ```lua
-Attack = { rate = Config.ACTION_RATE, phase = { "fighting", "standing" }, args = { Validate.vector3 } },
+Attack = { place = RUN, rate = Config.ACTION_RATE, phase = { "fighting", "standing" }, args = { Validate.vector3 } },
 ```
 
 | Field | Meaning |
 |---|---|
 | `rate` | Calls per second through the shared meter, or `"custom"` when the handler meters itself |
+| `place` | `Place.RUN` or `Place.LOBBY` when only that place serves it; absent when both do (see below) |
 | `phase` | One name from `Contract.PHASES`, or a list of them; every one must hold for the sender |
 | `admin` | Studio, or a user id in `Config.ADMIN_USER_IDS` |
 | `args` | Positional guards from `Validate` — extra arguments ignored, bad ones drop the call |
@@ -35,27 +36,46 @@ The Dispatcher checks them in that order — admin, rate, phase, args — and th
 refuses the call. Any other field is an error (`Contract.selfTest`), so a typo such as `phases`
 cannot sit in the file looking enforced.
 
-## Phases
+## Places and phases
+
+The game is two places in one universe ([places.md](places.md)), and the contract knows it. An
+entry with `place = Place.RUN` or `Place.LOBBY` is served by that place only; an entry with no
+`place` is served by both. "Is this the Lobby?" is therefore not a phase — which place file is
+running answers it, through `Place.current()`.
+
+Each place's wiring module (`src/server/places/Run.luau`, `Lobby.luau`) calls
+`Dispatcher.init({ place, phases, isAdmin })`, then one `Dispatcher.connect` per remote it serves,
+then `Dispatcher.seal()`:
+
+- `init` takes the place it serves, the phase predicates and the admin test (`Admin.isAdmin`,
+  [`server/core/Admin`](../src/server/core/Admin.luau)). The Lobby passes `phases = {}`.
+- `connect` errors on a remote declared for the *other* place, so the Lobby cannot wire a combat
+  remote.
+- `seal()` is the last call of each wiring module and errors on any remote this place serves that
+  was never connected — otherwise it would be a button that does nothing, in one place only, with
+  no error anywhere.
 
 A phase is a named question about the sender and the server, answered by the feature that owns
-it. `Contract.PHASES` lists the names; the server bootstrap hands `Dispatcher.init` one
+it. `Contract.PHASES` lists the names; the Run's wiring hands `Dispatcher.init` one
 `(Player) -> boolean` per name:
 
 | Phase | Holds when | Answered by |
 |---|---|---|
-| `hub` | This server is the Hub | `HubService.isHub` |
-| `run` | This server is a Run, in any run state | `not HubService.isHub()` |
-| `fighting` | A run is live and not paused — not the Hub, `preparing`, `victory`, `defeat` or a wipe offer | `not RunDirector.isPaused()` |
+| `fighting` | A run is live and not paused — not `preparing`, `victory`, `defeat` or a wipe offer | `not RunDirector.isPaused()` |
 | `standing` | The sender is not `Downed` | `not ReviveService.isDowned(player)` |
+
+Phases are about a run in progress, so they only exist in the Run: a remote that names a phase
+must be `place = Place.RUN`, and `Contract.selfTest` asserts it.
 
 Three things make a mistake here fail at start-up rather than in play:
 
-- `Dispatcher.init` errors when the injected names and `Contract.PHASES` differ in either
-  direction, and runs `Contract.selfTest` before anything connects.
+- `Dispatcher.init` errors when the injected names and the phases this place's remotes name
+  differ in either direction (the Lobby's set is empty), and `Contract.selfTest` runs before
+  anything connects.
 - `Dispatcher.connect` errors on an entry naming a phase that was not injected — the same "it
   does not start" property a missing entry has.
 - `Contract.selfTest` (the `core` suite, `make test ONLY=core`) fails on an unknown phase, a
-  repeated one, or `hub` alongside `run`/`fighting`, which nothing could ever send.
+  repeated one, an unknown `place`, or a phase on an entry that is not a Run remote.
 
 A declared phase is **not re-checked in the handler**. What stays in the handler is the game's
 own state: cooldowns, `Grabbed`, `Blocking`, stun, charge state, ownership, which run state a
@@ -64,16 +84,16 @@ are about *what this player may do there*.
 
 ### Which remotes declare what
 
-| Remotes | Phase | Why |
-|---|---|---|
-| `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility`, `Overcharge` | `fighting`, `standing` | `Overcharge` (rate 2): whether the player owns the passive and the meter is full is the handler's |
-| `Block`, `HeavyCharge`, `HeavyAttack` | `standing` | Each carries a release; see below |
-| `RetryRun`, `ReturnToHub` | `run` | |
-| `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | `hub` | |
-| `ChooseDifficulty`, `StartRun` | — | Mean something in both: the Hub forwards them to the party |
-| `SurrenderWipe`, `PickUpgrade`, `ReplaceAbility`, `GrabEscape` | — | Gated by the feature's own state (wipe offer, open offer, being grabbed) |
-| `SetControlSettings` | — | Editable in the Hub, on the start screen and mid-run; see [controls.md](controls.md) |
-| `Diagnostic`, `AdminCommand` | — | |
+| Remotes | Place | Phase | Why |
+|---|---|---|---|
+| `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility`, `Overcharge` | Run | `fighting`, `standing` | `Overcharge` (rate 2): whether the player owns the passive and the meter is full is the handler's |
+| `Block`, `HeavyCharge`, `HeavyAttack` | Run | `standing` | Each carries a release; see below |
+| `RetryRun`, `ReturnToHub` | Run | — | Which run state allows a retry is `RunDirector`'s |
+| `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | Lobby | — | |
+| `ChooseDifficulty`, `StartRun` | both | — | Mean something in both: the Lobby wires them to the party, a Run to its start screen |
+| `SurrenderWipe`, `PickUpgrade`, `ReplaceAbility`, `GrabEscape` | Run | — | Gated by the feature's own state (wipe offer, open offer, being grabbed) |
+| `SetControlSettings`, `Diagnostic` | both | — | Settings are editable in the Lobby, on the start screen and mid-run; see [controls.md](controls.md) |
+| `AdminCommand` | Run | — | `admin = true` |
 
 **A remote that carries a release cannot take a phase that would refuse the release.**
 `Block(false)` lowers a guard and `HeavyCharge(false)` / `HeavyAttack` end a charge, and nothing
@@ -169,10 +189,12 @@ allowed to send.
 
 1. A line in `shared/core/Net/Remotes.luau` — the name, created by the server, waited for by the
    client.
-2. A line in `shared/core/Net/Contract.luau` — rate, its phases, and whatever else applies. A
-   phase the game does not have yet is a name in `Contract.PHASES` plus its predicate in the
-   bootstrap's `Dispatcher.init`, both in the same change.
-3. A `Dispatcher.connect("Name", Handler.fn)` in the server bootstrap.
+2. A line in `shared/core/Net/Contract.luau` — rate, its `place` (leave it out only if both
+   places really serve it), its phases, and whatever else applies. A phase the game does not
+   have yet is a name in `Contract.PHASES` plus its predicate in the Run's `Dispatcher.init`
+   (`src/server/places/Run.luau`), both in the same change.
+3. A `Dispatcher.connect("Name", Handler.fn)` in the wiring module of each place that serves it
+   (`src/server/places/Run.luau`, `Lobby.luau`), before that module's `Dispatcher.seal()`.
 
 Miss the second and the third throws at boot, by design.
 

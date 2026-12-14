@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Bollard</string>
-      <BinaryString name="AttributesSerialize">AgAAAAgAAABLaXRBc3NldAIRAAAAQ2F0aGVkcmFsL0JvbGxhcmQKAAAAS2l0VmVyc2lvbgIMAAAAODMyNTA3MDU4OGM1</BinaryString>
+      <BinaryString name="AttributesSerialize">AgAAAAgAAABLaXRBc3NldAIRAAAAQ2F0aGVkcmFsL0JvbGxhcmQKAAAAS2l0VmVyc2lvbgIMAAAAMTk0MjA4NGExMTY0</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
       <CoordinateFrame name="WorldPivot">
         <X>0</X>
@@ -88,7 +88,7 @@
         <token name="Material">800</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
-          <uri>rbxassetid://99015145944219</uri>
+          <uri>rbxassetid://128969930802644</uri>
         </Content>
         <SharedString name="PhysicalConfigData">lCdBoLlPnarh6OuE2ndUsg==</SharedString>
         <BinaryString name="PhysicsData">
@@ -139,21 +139,21 @@
         <token name="TopSurfaceInput">0</token>
         <float name="Transparency">0</float>
         <Vector3 name="UnscaledCofm">
-          <X>0.000000000000000009427738</X>
-          <Y>0.000000000000007624855</Y>
-          <Z>-0.000000013821418</Z>
+          <X>0.000000000000000015544974</X>
+          <Y>0.19402422</Y>
+          <Z>0.000000014469805</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaDiags">
-          <X>3.8517964</X>
-          <Y>2.5122669</Y>
-          <Z>3.8517964</Z>
+          <X>2.6972258</X>
+          <Y>2.2238214</Y>
+          <Z>2.6972258</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaOffDiags">
-          <X>-0.000000000000000014802971</X>
-          <Y>-0.000000000000000007401486</Y>
-          <Z>-0.00000012283377</Z>
+          <X>0.000000000000000031356627</X>
+          <Y>0.0000000000000000000000008531217</Y>
+          <Z>0.0000000023963294</Z>
         </Vector3>
-        <float name="UnscaledVolume">5.888067</float>
+        <float name="UnscaledVolume">4.7613373</float>
         <Vector3 name="Velocity">
           <X>0</X>
           <Y>0</Y>
@@ -231,7 +231,7 @@
         <token name="Material">800</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
-          <uri>rbxassetid://119236556441008</uri>
+          <uri>rbxassetid://94635349831236</uri>
         </Content>
         <SharedString name="PhysicalConfigData">dvgKYOlpMCcz5RkyDAC/mw==</SharedString>
         <BinaryString name="PhysicsData">
@@ -282,8 +282,8 @@
         <token name="TopSurfaceInput">0</token>
         <float name="Transparency">1</float>
         <Vector3 name="UnscaledCofm">
-          <X>0.0000000000000000074014856</X>
-          <Y>0.00000000000000062822374</Y>
+          <X>0.000000013241106</X>
+          <Y>0.0000000000000010369302</Y>
           <Z>-0.000000006613542</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaDiags">
@@ -292,8 +292,8 @@
           <Z>21386.67</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaOffDiags">
-          <X>0.000000000000007579123</X>
-          <Y>-0.0000000000000018947807</Y>
+          <X>-0.000000000000015158246</X>
+          <Y>0.0000000000000105657035</Y>
           <Z>-0.0035349617</Z>
         </Vector3>
         <float name="UnscaledVolume">160.00002</float>

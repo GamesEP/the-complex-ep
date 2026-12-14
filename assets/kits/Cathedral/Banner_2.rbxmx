@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">Banner_2</string>
-      <BinaryString name="AttributesSerialize">AgAAAAgAAABLaXRBc3NldAISAAAAQ2F0aGVkcmFsL0Jhbm5lcl8yCgAAAEtpdFZlcnNpb24CDAAAAGYyNDk3NGJkMzBjYw==</BinaryString>
+      <BinaryString name="AttributesSerialize">AgAAAAgAAABLaXRBc3NldAISAAAAQ2F0aGVkcmFsL0Jhbm5lcl8yCgAAAEtpdFZlcnNpb24CDAAAAGVjODlkMTU0NzJkNg==</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
       <CoordinateFrame name="WorldPivot">
         <X>0</X>
@@ -36,8 +36,8 @@
         <token name="BottomSurfaceInput">0</token>
         <CoordinateFrame name="CFrame">
           <X>0.0000076293945</X>
-          <Y>5.3662057</Y>
-          <Z>-0.04998692</Z>
+          <Y>5.3262086</Y>
+          <Z>-0.04998693</Z>
           <R00>1</R00>
           <R01>0</R01>
           <R02>0</R02>
@@ -71,8 +71,8 @@
         <bool name="InertiaMigrated">false</bool>
         <Vector3 name="InitialSize">
           <X>3.5</X>
-          <Y>10.732411</Y>
-          <Z>0.17999443</Z>
+          <Y>10.652417</Y>
+          <Z>0.1799944</Z>
         </Vector3>
         <Vector3 name="JointOffset">
           <X>0</X>
@@ -88,14 +88,14 @@
         <token name="Material">1312</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
-          <uri>rbxassetid://128911739517251</uri>
+          <uri>rbxassetid://125885819388540</uri>
         </Content>
-        <SharedString name="PhysicalConfigData">WJqJai9UFD2JCl9Rm58sOQ==</SharedString>
+        <SharedString name="PhysicalConfigData">T7YH3FKLjocrq4+inKvhKg==</SharedString>
         <BinaryString name="PhysicsData">
         </BinaryString>
         <CoordinateFrame name="PivotOffset">
           <X>-0.000015258789</X>
-          <Y>-5.366211</Y>
+          <Y>-5.3262024</Y>
           <Z>0.049987793</Z>
           <R00>1</R00>
           <R01>0</R01>
@@ -124,8 +124,8 @@
         </BinaryString>
         <Vector3 name="size">
           <X>3.5</X>
-          <Y>10.732411</Y>
-          <Z>0.17999443</Z>
+          <Y>10.652417</Y>
+          <Z>0.1799944</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
@@ -139,21 +139,21 @@
         <token name="TopSurfaceInput">0</token>
         <float name="Transparency">0</float>
         <Vector3 name="UnscaledCofm">
-          <X>-0.0000000000000000068530508</X>
-          <Y>0.14595395</Y>
-          <Z>0.000000026259599</Z>
+          <X>-0.000000000000000063368156</X>
+          <Y>-0.39715937</Y>
+          <Z>0.0025590046</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaDiags">
-          <X>57.206074</X>
-          <Y>6.3465414</Y>
-          <Z>63.516167</Z>
+          <X>30.52438</X>
+          <Y>5.1150084</Y>
+          <Z>35.61404</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaOffDiags">
-          <X>0.0000000000000003089122</X>
-          <Y>0.000000000000000003700743</Y>
-          <Z>-0.000009303213</Z>
+          <X>0.00000000000000049302844</X>
+          <Y>0.0000000000000000033888144</Y>
+          <Z>-0.010681105</Z>
         </Vector3>
-        <float name="UnscaledVolume">6.750175</float>
+        <float name="UnscaledVolume">4.7908816</float>
         <Vector3 name="Velocity">
           <X>0</X>
           <Y>0</Y>
@@ -180,7 +180,7 @@
         <CoordinateFrame name="CFrame">
           <X>0.0000076293945</X>
           <Y>6.4824114</Y>
-          <Z>-0.019987956</Z>
+          <Z>0.06501113</Z>
           <R00>1</R00>
           <R01>0</R01>
           <R02>0</R02>
@@ -215,7 +215,7 @@
         <Vector3 name="InitialSize">
           <X>2.100006</X>
           <Y>6.199997</Y>
-          <Z>0.22000223</Z>
+          <Z>0.05000407</Z>
         </Vector3>
         <Vector3 name="JointOffset">
           <X>0</X>
@@ -231,9 +231,9 @@
         <token name="Material">1312</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
-          <uri>rbxassetid://131618585102774</uri>
+          <uri>rbxassetid://92903743526826</uri>
         </Content>
-        <SharedString name="PhysicalConfigData">OLH6yahN5jOYYu8tATMccw==</SharedString>
+        <SharedString name="PhysicalConfigData">bsSX0BmxAZmerYgEIV8PVA==</SharedString>
         <BinaryString name="PhysicsData">
         </BinaryString>
         <CoordinateFrame name="PivotOffset">
@@ -268,7 +268,7 @@
         <Vector3 name="size">
           <X>2.100006</X>
           <Y>6.199997</Y>
-          <Z>0.22000223</Z>
+          <Z>0.05000407</Z>
         </Vector3>
         <int64 name="SourceAssetId">-1</int64>
         <BinaryString name="Tags"></BinaryString>
@@ -282,21 +282,21 @@
         <token name="TopSurfaceInput">0</token>
         <float name="Transparency">0</float>
         <Vector3 name="UnscaledCofm">
-          <X>0.000000000000000008444566</X>
-          <Y>0.30361447</Y>
-          <Z>0.000000049012378</Z>
+          <X>-0.000000000000000007031267</X>
+          <Y>0.25251082</Y>
+          <Z>0.005912607</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaDiags">
-          <X>2.1966524</X>
-          <Y>0.09007576</Y>
-          <Z>2.2800999</Z>
+          <X>0.40112904</X>
+          <Y>0.016029377</Y>
+          <Z>0.4171216</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaOffDiags">
-          <X>-0.0000000000000000028462648</X>
-          <Y>-0.00000000000000000017347214</Y>
-          <Z>-0.00000035796361</Z>
+          <X>0.000000000000000002773057</X>
+          <Y>-0.000000000000000000003832039</Y>
+          <Z>0.0000003787226</Z>
         </Vector3>
-        <float name="UnscaledVolume">0.82169926</float>
+        <float name="UnscaledVolume">0.12335782</float>
         <Vector3 name="Velocity">
           <X>0</X>
           <Y>0</Y>
@@ -323,7 +323,7 @@
         <CoordinateFrame name="CFrame">
           <X>0</X>
           <Y>10.8324175</Y>
-          <Z>0.000001758337</Z>
+          <Z>0.0000017732382</Z>
           <R00>1</R00>
           <R01>0</R01>
           <R02>0</R02>
@@ -374,9 +374,9 @@
         <token name="Material">1088</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
-          <uri>rbxassetid://128388996548115</uri>
+          <uri>rbxassetid://108731574829263</uri>
         </Content>
-        <SharedString name="PhysicalConfigData">YWV1VOiNhZrc5eeJjQ5sMQ==</SharedString>
+        <SharedString name="PhysicalConfigData">eF6IodIhzrH3sjbkIx+Qlg==</SharedString>
         <BinaryString name="PhysicsData">
         </BinaryString>
         <CoordinateFrame name="PivotOffset">
@@ -425,21 +425,21 @@
         <token name="TopSurfaceInput">0</token>
         <float name="Transparency">0</float>
         <Vector3 name="UnscaledCofm">
-          <X>0.0000000005234564</X>
-          <Y>-0.00000000042271656</Y>
-          <Z>0.000000006411816</Z>
+          <X>0.00000008170613</X>
+          <Y>0.0000000003037538</Y>
+          <Z>-0.0000000078758875</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaDiags">
-          <X>0.004753744</X>
-          <Y>0.906653</Y>
-          <Z>0.90671283</Z>
+          <X>0.0057191993</X>
+          <Y>1.234194</Y>
+          <Z>1.2343682</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaOffDiags">
-          <X>-0.0000000000062016724</X>
-          <Y>-0.00000000018013736</Y>
-          <Z>-0.0000000004370644</Z>
+          <X>-0.0000000001896675</X>
+          <Y>-0.00000000034984235</Y>
+          <Z>-0.00000000040139445</Z>
         </Vector3>
-        <float name="UnscaledVolume">0.16332462</float>
+        <float name="UnscaledVolume">0.31057787</float>
         <Vector3 name="Velocity">
           <X>0</X>
           <Y>0</Y>
@@ -517,9 +517,9 @@
         <token name="Material">512</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
-          <uri>rbxassetid://120465053463138</uri>
+          <uri>rbxassetid://115097871589515</uri>
         </Content>
-        <SharedString name="PhysicalConfigData">YwH/QnSh5E+4x6vuuPTuYg==</SharedString>
+        <SharedString name="PhysicalConfigData">xmfN2Htw9d8xH4U5ecovyQ==</SharedString>
         <BinaryString name="PhysicsData">
         </BinaryString>
         <CoordinateFrame name="PivotOffset">
@@ -568,21 +568,21 @@
         <token name="TopSurfaceInput">0</token>
         <float name="Transparency">0</float>
         <Vector3 name="UnscaledCofm">
-          <X>0</X>
-          <Y>0</Y>
-          <Z>0.0000000000000000026882352</Z>
+          <X>-0.000008531723</X>
+          <Y>0.0125143025</Y>
+          <Z>0.0031278112</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaDiags">
-          <X>0.012877161</X>
-          <Y>1.0576751</Y>
-          <Z>1.0576751</Z>
+          <X>0.009018939</X>
+          <Y>0.35148495</Y>
+          <Z>0.35078582</Z>
         </Vector3>
         <Vector3 name="UnscaledVolInertiaOffDiags">
-          <X>-0</X>
-          <Y>-0</Y>
-          <Z>-0.0000000010660239</Z>
+          <X>-0.00000003456897</X>
+          <Y>-0.000000008668383</Y>
+          <Z>0.00019845356</Z>
         </Vector3>
-        <float name="UnscaledVolume">0.5961628</float>
+        <float name="UnscaledVolume">0.34147072</float>
         <Vector3 name="Velocity">
           <X>0</X>
           <Y>0</Y>
@@ -593,10 +593,10 @@
     </Item>
   </Item>
   <SharedStrings>
-    <SharedString md5="OLH6yahN5jOYYu8tATMccw==">Q1NHUEhTCAAAAAIAKLUv/WDIA90MAPQKCgAAAF6UDBQeAQAAJGgEAACAZoa/YGZGwENI4b0/QERI4T1RbrcoTxTcbqF4z1YUf2tqCuWuW8rrtqWUu8ottyi3W7dblBv/ZWa+xj/eR+G9+jw+lDyAZgY/QGa2P1Uxhh6AmXk/6kfTPOE9fmS2P9eqfSLIzJSbRJuZP+ajPBpGP+5HpZd5hTHhPeY93GgyYcY8tgFmZj1mZj5oYb6/jTG/hQBmvjOytP9H4T21+YCbqLGm0qi0sx1wTEBkpTqRKIcQTgpsLHOf4orzp/M1/ozT+QqeIr+Rh35bfP175k1Czxm+l29+kGGcktfKLBJRjl8qvinPAn91lHDF0yQOC+CfLqz87Kbnwhd8P7xXzl6P7PxCYNK7y6wFLzleaV3uTLGMVNy+cBdaf6zPkvP3YS7sNI/D2v8r/iX92li3wOwRvNkIs9qPO3/WfvPXolfYT5zkqD65ovMD72/5ejH3P4dX5AmPjYiNr+bTCoeJZ8q1qB7Q4Cu/84sCu7C+D3hu/zt2kileZ6cLPMIDna8O5IUqP9jcuG1VUw==</SharedString>
-    <SharedString md5="WJqJai9UFD2JCl9Rm58sOQ==">Q1NHUEhTCAAAAAIAKLUv/WBwCI0cAPQaEwAAAL4wAQAADhgATQIAAEzoCAAAAQDgv+G2q8B0ULi9P6izq0B2ULg9UW63KK1C3W5bWpS3nUXxlp0U3jptUdxun6V42XZLi3LbKhfq3UIVyouC13Upf11WW+o9S7XaKsoml0J5bkFx9wrlrtrd1aqzbwkAAAAAwAk6ADlHw0ZwMzkAgAm536azq78chz24PZ0FYD+0JbG/4k/OtSvAOqVGuD1l+t8z/fS3q7/BPV8/Grqrv+/kAgBgP/Gz2b9qPffJAMAsAICzONDHAMAwVeM9YAPAaHzjPQnLAMDWld9dP/b9kLM4XPS3K8j0Xz9mSwxvKxa/36AzuTSYiVivieQ0v/S3cLO46JJRvwAAYMb0X7/cJcq/AGCzuAvUADTgtivAl0YBZPpfv9+/nVeROAtgQrz+/1+/nvwPP/KlVsCJDUessMZKPwJzShtHe/jJgMBYUP+QaG8OnrhJepwuPji9oLSr2hTQPlMiSg4USIyKRgAAILUMy4DAN/O3qz+oLz1As7jQPQBANLvOU972RAC/vFpZC/B09d5430ZOkZwFYE+OVxnouTL93++1q7+BR6ihEhlNkuzsG8E44hSFVB5xXKSIWkGz7N8B+OhepJK3eD1H+SedWuyz+mjhlzfpPwFUF4KAur16T+cI8zxqb3xE3Wz+H03b0/wqDTZnXRy69B8uIIAHWJ9lG05SYUjTHTsC60Ox60hE1gv4YuWX8ks6W4YF8W16ah/z/8HrZHCZY8PXFDkpmHtH48K2gDr3UoU+n3RO+IMnGrWdtFL+aFxH7hp+/+FCX/RDdERcxcOd8Ez3VnUR9IXUA/MaBk/mSL/QV98ny/PPQ1ltXI0A/o+NqecwnHiLZLoj8IOMU7Yv+xopmfkc3CcGVcLEB6m7bXkpnj/AVnvwup026tdc33a2aPqZxob76jBd6Gn6Wb3r3rgolAE/5OvJTBMDX9C3wvuoHbPrXRdHPfe1OpOO4JKswnAQDvx0qlLek03/vkZ1xHpmQXohFu5SlnxgEPGFiyPtQy8K7e2PdulxAjIfbHa74+Cy1JbjKADl/zNi4vtyvCedLx6NpGf60WM8/8nqEZ7hubMXULKn/zIahVudyrPbZd7yB6HbijviODr69j++vnF8J19v/9pM7570aX2YPADVHWbfvFW1OCdsN8lMZyC69+w3Dp0Izt6/h/WtnRm9GYV16lYuFK0/vACxsj4=</SharedString>
-    <SharedString md5="YWV1VOiNhZrc5eeJjQ5sMQ==">Q1NHUEhTCAAAAAIAKLUv/WBcCgUbAAQTAgAAAOTAAQAAcuB+AwAAcLAKAAAe/yfA8sWMvkA+FlqoAoUWRZVVaaGlpaVFS1ratqXaVilaoKWlWidaqlqLagGfLS1tS9K2tKosrbfU29K26t62rVMttFAFCy2KKqrSQktLS4uWtLRtS7StUrRAS0u1T7RUtRbVAj5bWtqWpW1pVVlab6m2pW3Vb9vWKWBmFkBrZ9e9eQ2CPiWrD4wuEDVDcD5c6ApG4Dc+1vUJoghHPZshHTSeHCkpG0C+l6MR45oN1rcMIVmYPS1iB72F+sY9sSQGPvLFDD4+ZOQh6tYi3TEfCfoYt9ITTOokPc0EQD0+k2olD6gmvb29vT4+vr6+vr69Pr29vb29vb29vb49vr49wMDAwMA9wMDAwD3AvcA9wMDAPj4+wL2+Pb6+PYG2qAFrmBQy7XfBncAYoxzyMYgloKfwqxvw/UKU32nkI04L4Zd9nrsvwY4n2vb5by3zj/zuuG7CzcfofPw4G3D7wrQJinbs/GucAT+lvNnwIfNWinfK/33c/kI9Mc4YY9E7yijB5QC+r6iLfBLYDMc8g7H/5BqQ36p6HJ6frhQzl8b7ROP+C5F/cRNQzOrBcsOVydm93EqP2s108XgQkP+wPsY4YafZIpQhoazEOnnS7v4+JkcOlLwJtcBUrflzNGtWgEHAxyN8TnFjOz6xzL8VFidB9yHMLdm26bgJH4mDbm6lXuMI1dePOzA+3ifbcQEQ3S/0JdCDW9HvSATPa5CzVTXR6w47/rzJFMLEQfU/9jO2mmMcNsnOI7AO50dECwvF0TyfXs6eV7D2uZZuZB+puUOS5J6Pnf+f4FV/a52A3Ol5f/ItzyBGMiX5d715Lf5Nx/k/Z/Y0GZZLxuKv9X3r9kvQvpF69zNjUzjmDcb9t8ZtMsUtXnfO84SVjhsmP7v7eXR+7cWAXpCFE/hd2u+y9pypdfg7Pu+R2+QXicFjc4w1RtFUsHO2R2UIUVd2PQl5d3xvbIhH/rBl3qaLYh/n13esNXP+xMHgHfkpJg8FhQDfnoXb0TWuXUYwhuChgYXOkHyelh4uDC8SXdj4F25dPrcFY/+Aj+8AMkNBKb5OAanLI+CBosWC6Kv4V5M/PoCCoCahR9hYOC3K6jkerCUWfG6o6gx+AvoAUkCSBg==</SharedString>
-    <SharedString md5="YwH/QnSh5E+4x6vuuPTuYg==">Q1NHUEhTCAAAAAIAKLUv/SCgnQIAFAMBAAAACAAAAAwXBGBAMxPAAFI4vgJSOL5AMxNAAFI4PgJSOD63WxQAxUg4vsC+xUhADiDgLBjzSwLy7XZuQxbcS1hid9EJI+GBE2ACKYAGPAI=</SharedString>
+    <SharedString md5="T7YH3FKLjocrq4+inKvhKg==">Q1NHUEhTCAAAAAIAKLUv/WDQATUMAKQQBAAAADUAAABaAAAADwAAABoAsBh8AgAAAQDgv01wqsB0ULi9AQDgP01wqkB0ULg9+lQuKLIUFN7KW7frt9VWFW0pLYV32QAApLynvwAAAAC0R7g9AADgvwCoiDok3qS9vOTnvmTVpL2kvKc/PgAA4D8Av3RQPz8BKsBT3aS9x/TfPwAAgDQAUFTekz2/KsCna4DDRrg/pbynPwCAiLkAUL+/JTtNPwhsKsA6ULi/AAAAAAI17r/9Rri9ZPrfP/UDZsCN3aTavd03R5F0Kl5GTT9McCrAN0fGT7g9iUa4PRrekz1Ca9E/kXS/jL/ha4C9OEe4mwC1v0xwyE+4PUJr0YxGXkZNv3jFY79AqHHFUifSwtTIsBuQUEBTtgFATtHYJpUD50G5vIzYoSwAXN37bNrMDUw37YlytWFFNE4hHPkkMRNQTKNaXb+45fKjnY8NvTeYs266ZUvTDtFgZATo01m+cJ5gvnysDruNTNnb/sXFSOtIgN9CJsyp2Zl7aFNfwGfdPw==</SharedString>
+    <SharedString md5="bsSX0BmxAZmerYgEIV8PVA==">Q1NHUEhTCAAAAAIAKLUv/WBMAz0MAGQKCgAAAFSAEPYg8ANmhr9gZkbAEtHMvD9AENHMPFFutyh6UtxuqSeKt+VuKe+i3G0pRblb3O6Wcru3WxQA/2VmvsY/fM/MvMzGPjjFgGYGP0Bmtj8nu3zQzDyAmXk/rs/1u8w8fmS2P0KqfYbIzJSGQsXQZL6ll3k/IsZm3GhGfMCAHgBmZj5oYUY/QzI0/8W/A9Awx0++v76+/Bo3vrK/tP7PusXOxoCPqLGmIkkl7W9gjBAdtwGhRMIILKlpDn/wxblZd/06g53fXM/m5BCAP6Plu+AkqznYknHu+IlMLa7tBRU7tRd3Th3lrnQjENuZ/MVMaAnXzPQIcTL/u8YXfomzsNTc9LS/D03fyufj/Ktzty/0FM6N/i2fzRfqckzppPJmvT8c78cRiEWqGe+/8knL+2/Eofl683SqX5zru5g7V+9j0MSWo1r4JUfsiJ93v8JZxJuxVp75idWXGBFOVxwf3vx6SHzT3+o/p86bQTpa6jp/WCWvbYZg+vJ/qRrHZ3JdMP0=</SharedString>
+    <SharedString md5="eF6IodIhzrH3sjbkIx+Qlg==">Q1NHUEhTCAAAAAIAKLUv/WDwAh0MADINMjRQT9MBgL2tBPIkm0QNWZpgUkaRuUMP5XFu4QR2sUoU2n0BT91OniVgoByfbpKIpX26YrQp//9/d7+Qu/bf3wND2m40sdXdnTxp9///P3YfDGnU5Elb96kecldE8v+TJ2lM+Sg4rCjEiIo8eNBotLIid2mBAcgrK8poYkohYAJDmm3LhCzTyooeCxCHHHARkdjQiOlgH9nEC2jODUrEpwUhwynJaOhcLHMDc8Ih6MDw0K37JGV/676lAhbsjOQK2wy2Q2xf2AYIa6ixZcFNkn22A3CIDFHRDSBOkbqFB19wx1B6SEZIs6XeyxdggQelcbpbyguTeDmAfogSFd7N5+sTHzILSwfsWOVtZ6Q/RAsM0zx30MsRuF+v7x5Lur2MrHLQP1To8uzL0JHJP6M1ummVdFzsPdEF5bfyefaxoPYI4xCFFbnxRFxFmQ98Et3ABq+dCcP3f4Y6Jvg7yQbh45w9WDGj4R3kg0QunrOYKwdKVqo3IvywAv9/BW1Zi687NQ==</SharedString>
     <SharedString md5="rxNJufX5oaagQE3qNtzJSQ=="></SharedString>
+    <SharedString md5="xmfN2Htw9d8xH4U5ecovyQ==">Q1NHUEhTCAAAAAIAKLUv/SDULQMAdAMBAAAADAAAABQnCJBAMxPAAFI4vgJSOL5AMxNAAFI4PgJSOD5WWy0ob0B8ojfAfKI3xUi+xUhAFCCwUDCzGz/BBfCQhvi6HQCwwOyEiSz4IbAMeHvQu8GNNMRc4AAYIAygIY4=</SharedString>
   </SharedStrings>
 </roblox>

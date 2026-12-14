@@ -237,6 +237,11 @@ configured in the repo:
   | `design-doc` | Interviews you and writes `plans/gdd/` |
   | `doc-drift` | Checks `docs/` and `plans/gdd/` against the code |
 
+  The 32 vendored `blender-*` skills ([EL4CTEO/blender-skills](https://github.com/EL4CTEO/blender-skills),
+  start from `blender-core`) are also in `.claude/skills/`, and mirrored into `.agents/skills/`,
+  the folder Antigravity and Codex read. Update both copies together; see
+  `.claude/skills/README.md`.
+
 If you change the structure rules, change `CLAUDE.md` in the same commit. It is the file
 everything else — human and agent — is working from.
 

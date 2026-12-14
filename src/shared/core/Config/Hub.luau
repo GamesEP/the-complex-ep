@@ -19,4 +19,12 @@ Config.TELEPORT_RETRY_COOLDOWN = 2
 Config.RUN_ARRIVAL_MIN_SECONDS = 1.0
 Config.RUN_ARRIVAL_MAX_SECONDS = 6.0
 
+-- The dev-only teleport smoke test (docs/places.md#the-smoke-test). Seconds after a player joins
+-- the Lobby with the smoke launch data before their party is launched, and seconds after they
+-- arrive in the Run before it sends them back. The first is long enough for the client to load
+-- in and the party state to settle; the second is long enough for the run to start and be seen
+-- fighting, so the return leg is a return from a live run rather than from a loading screen.
+Config.SMOKE_LAUNCH_DELAY = 12
+Config.SMOKE_RETURN_DELAY = 20
+
 return Config

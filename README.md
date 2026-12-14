@@ -41,12 +41,15 @@ Structural clean-up that is not a feature is tracked in
 | **GitHub Actions** | Build + test on every PR and every push to `develop`, `staging` and `main`; publish to Roblox on push to `staging`/`main`. |
 | **Studio MCP** | Lets agents inspect Studio, run Luau, and capture screenshots. |
 
-Plus two operational safeguards built in from day one:
+Plus three operational safeguards built in from day one:
 
 - **Offline verification.** `make test` runs every pure rule in milliseconds without Studio;
   `make globals` catches undefined globals that build cleanly and crash on the first server frame.
 - **Readable published servers.** Roblox provides no server log file. `features/telemetry/LogSink`
   keeps a ring buffer in a DataStore and `make logs` reads it from the terminal.
+- **A repeatable teleport check.** `make publish-dev` then `make smoke-teleport` drive a real
+  client Lobby -> Run -> Lobby on the develop universe and report the trip time
+  ([`docs/places.md`](docs/places.md#the-smoke-test)).
 
 ## Getting started
 
@@ -66,10 +69,13 @@ not — edit it in Studio, save, and bring it back with `make pull PLACE=…`. U
 Flatpak sandbox Studio only sees its own data directory, so set `PLACE_DIR` first; see
 [`docs/places.md`](docs/places.md#where-studio-can-see-the-files).
 
+Props and map pieces made in Blender are **kits** (`blender/kits/*.blend`): save in Blender and
+run `make kits`, or keep `make kits-watch` running. See [`docs/kits.md`](docs/kits.md).
+
 Before pushing, run:
 
 ```bash
-make check      # offline tests, style, models, globals gate, type ratchet, and a full Rojo build
+make check      # offline tests, style, models, kits, globals gate, type ratchet, and a full Rojo build
 ```
 
 Run `make` on its own to list every target. On Windows, `.\make.ps1 <target>` exposes the same
@@ -85,6 +91,8 @@ src/first/      ReplicatedFirst: the loader and the loading curtain
 places/         Studio-owned files per place (world, lighting), brought back with `make pull`
 lobby.project.json, run.project.json    the two places, built from the one src/
 assets/         audio (.ogg) and .rbxmx 3D models; the Run mounts them via run.project.json
+assets/kits/    Blender kit assets written by `make kits`, mounted in both places
+blender/        Blender sources: kits/ (props and map pieces), plus the rig and prop build scripts
 plans/gdd/      game design document (what The Complex is)
 docs/           subsystem architecture docs (how it is built)
 scripts/        test runner, sandbox, type ratchet, model generators, asset sync, logs, Studio MCP helpers

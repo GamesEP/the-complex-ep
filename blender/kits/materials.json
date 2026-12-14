@@ -1,0 +1,12 @@
+{
+  "Mat_AgedBronze": { "material": "Metal", "color": "#7a6332" },
+  "Mat_BoneIvory": { "material": "SmoothPlastic", "color": "#d9ceb2" },
+  "Mat_CandleWax": { "material": "SmoothPlastic", "color": "#e8dcc0" },
+  "Mat_CrimsonCloth": { "material": "Fabric", "color": "#7a1e22" },
+  "Mat_DarkStone": { "material": "Slate", "color": "#4a4744" },
+  "Mat_EmberGlow": { "material": "Neon", "color": "#ff6a1a" },
+  "Mat_RustedIron": { "material": "CorrodedMetal", "color": "#5a4a3e" },
+  "Mat_StoneTrim": { "material": "Cobblestone", "color": "#6b6560" },
+  "Mat_TerracottaClay": { "material": "Sandstone", "color": "#9c5a3c" },
+  "Mat_WornWood": { "material": "WoodPlanks", "color": "#6c4a2e" }
+}

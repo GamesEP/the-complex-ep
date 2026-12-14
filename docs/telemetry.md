@@ -14,11 +14,24 @@ story that raises itself. The half that costs you weeks is the faults that do no
 key can read it. `make logs` pulls it into a terminal:
 
 ```
-make logs                  # newest server
-make logs ARGS="--list"    # every server key
-make logs ARGS="--all"     # every server's buffer
-make logs ARGS="--raw"     # JSON, for jq
+make logs                          # newest server
+make logs ARGS="--list"            # every server key, newest first, with when it last wrote
+make logs ARGS="--all"             # every server's buffer, newest first
+make logs ARGS="--raw"             # JSON, for jq
+make logs ARGS="--since 30"        # only servers that wrote in the last 30 minutes
+make logs ARGS="--area travel"     # only servers with a travel/* record, and only those records
+make logs ARGS="--key server_<JobId>"   # one server, e.g. a job id from the smoke test
 ```
+
+**"Newest" is by when each server last wrote its buffer.** The key list carries no timestamps (it
+used to be taken in whatever order Open Cloud listed it, so "newest" was an arbitrary server), so
+the script fetches every server's entry, eight at a time, and orders them by the entry's own
+`wrote` stamp (the entry's version-created header when it has none). That is one request per
+server under the key prefix, which is fine for a develop universe and worth knowing for a busy one:
+`--since` and `--area` narrow the set *before* "newest" is chosen, so they pick the newest server
+that matches, not the newest server filtered down to nothing. `--area` shows only `fault` entries
+of that area: the warnings and errors mirrored from the console carry no area and are hidden.
+`ENV_FILE=<path>` names a credentials file other than `.env`.
 
 Needs `ROBLOX_API_KEY` with `universe-datastores:read` and `ROBLOX_UNIVERSE_ID`, in the
 environment or in `.env`. The publish key is `places:write` only, so it will 403 until the scope
@@ -44,6 +57,11 @@ Two things feed it:
   to be ported to be captured.
 - **`LogSink.record`** — a fault that wants structure: an area, a code, a count, and the fields
   that say which thing in whose session, rather than a sentence to grep later.
+
+`travel/*` is the area the place split reports in: `arrived` (with `tripMs`), `launch-failed`,
+`return-failed`, `init-failed`, and the dev smoke test's `smoke-*` codes
+([places.md](places.md#the-smoke-test)). `make logs ARGS="--area travel --since 10"` is the
+read-back for a trip you just made.
 
 The buffer is bounded twice: distinct causes are counted rather than repeated, and the tail is
 capped. What survives a storm is the first of each kind and the most recent lines — which is what

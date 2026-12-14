@@ -29,6 +29,10 @@
     'setup' installs it and every target that reads the project keeps it
     current, the same way the Makefile's Packages prerequisite does.
 
+    publish-dev, place-version and the guard inside pull/upload are node scripts
+    (scripts/*.mjs), the same ones the Makefile runs. smoke-teleport drives Sober,
+    which exists for Linux only, so here it only says so.
+
     The targets backed by shell scripts (lsp-defs, sync-assets, check-assets,
     upload-asset, logs, stamp) run the same scripts/*.sh through Git Bash, so the
     logic stays in one place and CI calls those scripts directly. sync-assets
@@ -117,6 +121,31 @@ function Invoke-BashScript {
     if ($LASTEXITCODE -ne 0) { throw "$Script exited with code $LASTEXITCODE" }
 }
 
+function Invoke-Python {
+    # The py launcher first: on a stock Windows install 'python' and 'python3' can be the
+    # Microsoft Store alias stubs, which open the Store instead of running anything.
+    param([string[]]$ArgList)
+    if (Get-Command py -ErrorAction SilentlyContinue) { $exe = 'py'; $ArgList = @('-3') + $ArgList }
+    elseif (Get-Command python -ErrorAction SilentlyContinue) { $exe = 'python' }
+    else { throw 'Python 3 not found - install it from python.org (the py launcher comes with it)' }
+    & $exe @ArgList
+    if ($LASTEXITCODE -ne 0) { throw "python exited with code $LASTEXITCODE" }
+}
+
+function Get-KitArgs {
+    # The Makefile's KIT=, FORCE=, REASSEMBLE= and FETCH= overrides, as scripts/kits.py flags.
+    param([switch]$Watch)
+    $kitArgs = @('scripts/kits.py')
+    if ($Watch) { $kitArgs += '--watch' }
+    $kit = Get-MakeVar 'KIT' $null
+    if ($kit) { $kitArgs += @('--kit', $kit) }
+    if (-not $Watch -and (Get-MakeVar 'FORCE' $null)) { $kitArgs += '--force' }
+    if (-not $Watch -and (Get-MakeVar 'REASSEMBLE' $null)) { $kitArgs += '--reassemble' }
+    $fetch = Get-MakeVar 'FETCH' $null
+    if ($fetch) { $kitArgs += @('--fetch', $fetch) }
+    return $kitArgs
+}
+
 function Split-ShellArgs {
     # Quote-aware split for ARGS, mirroring the shell that expands $(ARGS) in
     # the Makefile: --root 'My Map' stays two tokens, quotes stripped.
@@ -160,16 +189,25 @@ $TargetHelp = [ordered]@{
     'models-check'    = 'Fail when assets/models/ no longer matches what its generators produce'
     'run-content'     = 'Rewrite the list of content the Lobby preloads for the Run'
     'run-content-check' = "Fail when that list no longer matches the Run's models and maps"
-    'check'           = 'What CI runs - suites pass, formatted, models match, Run content list current, no undefined globals, no new type errors, audit passes, and both places build'
+    'check'           = 'What CI runs - suites pass, formatted, models match, kits match their locks, Run content list current, no undefined globals, no new type errors, audit passes, and both places build'
     'clean'           = 'Remove build outputs'
     'sync-assets'     = 'Upload anything in assets/ that Roblox does not have, and record its id'
     'check-assets'    = 'Report assets missing from src/shared/core/Assets/AssetIds.json (no upload)'
     'upload-asset'    = 'Upload one file and print its id, without touching the manifest'
     'stamp'           = 'Write the current commit into the place, so a session says which build it is'
-    'logs'            = "Read the published game's diagnostics ring buffer through Open Cloud"
+    'logs'            = "Read the published game's diagnostics ring buffer through Open Cloud (ARGS=--list|--all|--raw|--since N|--area X)"
+    'publish-dev'     = 'Publish the Run, then the Lobby, to the develop universe like CI does; refuses to overwrite unpulled Studio edits (FORCE=1 overrides)'
+    'smoke-teleport'  = 'Linux only: drive a real client Lobby -> Run -> Lobby on the develop universe and report (publish-dev first)'
+    'place-version'   = 'The Studio-edit guard behind publish-dev, by hand: ARGS="show" or ARGS="record --place run"'
     'pull-dry'        = "List what 'pull' would write, changing nothing"
     'pull'            = 'Bring a place saved from Studio back into places/<place>/, then review the diff (CODE=1 pulls scripts too)'
-    'upload'          = 'Publish one place by hand. Prefer pushing to staging/main and letting CI do it.'
+    'upload'          = 'Publish one place by hand, refusing to overwrite unpulled Studio edits (FORCE=1). Prefer CI.'
+    'kits'            = 'Export Blender kits, upload what changed, write assets/kits/ (KIT=, FORCE=1, REASSEMBLE=1, FETCH=studio)'
+    'kits-watch'      = 'Rebuild a kit every time its .blend is saved in Blender (Ctrl+C to stop)'
+    'kits-check'      = 'Fail when assets/kits/ no longer matches its lock files (offline, no Blender)'
+    'kits-lint'       = 'Fail on coplanar faces inside a kit asset, the z-fighting kind (needs Blender, no upload; KIT=)'
+    'kit-refresh'     = 'Swap stale kit copies in the place open in Studio for the current ones (needs serve)'
+    'studio'          = 'Call one Studio MCP tool from the shell: TOOL=<tool> ARGS=<json> (TOOL=tools lists them)'
 }
 
 function Show-Help {
@@ -181,6 +219,7 @@ function Show-Help {
     Write-Host ''
     Write-Host 'Variables are passed like make:  .\make.ps1 test ONLY=layout   .\make.ps1 serve PORT=34873'
     Write-Host 'lsp-defs, sync-assets, check-assets, upload-asset, logs and stamp run scripts/*.sh through Git Bash.'
+    Write-Host 'publish-dev, place-version, pull and upload run scripts/*.mjs with node (publish-dev stamps the build through Git Bash).'
     Write-Host ''
     Write-Host "Single-place targets take PLACE=lobby|run (default: $Place)."
     Write-Host 'First time?  .\make.ps1 setup; .\make.ps1 plugin-win; .\make.ps1 dev'
@@ -445,15 +484,38 @@ try {
         'models' { Invoke-Native lune @('run', 'scripts/build-models.luau') }
         'models-check' { Invoke-Native lune @('run', 'scripts/build-models.luau', '--check') }
 
-        # From assets/models/ and places/run/. 'pull' runs it for you.
+        # From assets/models/, assets/kits/ and places/run/. 'pull' and 'kits' run it for you.
         'run-content' { Invoke-Native lune @('run', 'scripts/build-run-content.luau') }
         'run-content-check' { Invoke-Native lune @('run', 'scripts/build-run-content.luau', '--check') }
+
+        # Blender owns the kits (docs/kits.md); the same script the Makefile runs.
+        'kits' { Invoke-Python (Get-KitArgs) }
+        'kits-watch' { Invoke-Python (Get-KitArgs -Watch) }
+        'kits-check' { Invoke-Native lune @('run', 'scripts/build-kit.luau', 'check') }
+        'kits-lint' {
+            $lintArgs = @('scripts/kits.py', '--lint')
+            $kit = Get-MakeVar 'KIT' $null
+            if ($kit) { $lintArgs += @('--kit', $kit) }
+            Invoke-Python $lintArgs
+        }
+        'kit-refresh' { Invoke-Native node @('scripts/kit-studio.mjs', 'refresh') }
+
+        'studio' {
+            $tool = Get-MakeVar 'TOOL' $null
+            if (-not $tool) { Write-Host 'error: set TOOL=<tool> (TOOL=tools lists them)'; exit 1 }
+            $studioArgs = @('scripts/studio.mjs', $tool)
+            $json = Get-MakeVar 'ARGS' $null
+            if ($json) { $studioArgs += $json }
+            Invoke-Native node $studioArgs
+        }
 
         'check' {
             Invoke-TestTarget
             & $PSCommandPath 'style-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'models-check'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'kits-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'run-content-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -512,6 +574,35 @@ try {
             $code = Get-MakeVar 'CODE' '0'
             if (@('1', 'true', 'on') -contains $code.ToLowerInvariant()) { $pullArgs += '--code' }
             Invoke-Native lune $pullArgs
+            # Records the live version as seen (the guard publish-dev and upload read). The
+            # Makefile's `|| true`: a key that cannot read it must not fail a pull that worked.
+            & node scripts/place-version.mjs record --place $Place --via pull
+        }
+
+        # What CI does on staging, by hand. The Run then the Lobby, the stamp put back after,
+        # and a refusal when the live place holds Studio edits nobody pulled (FORCE=1 overrides).
+        'publish-dev' {
+            Invoke-PackagesTarget
+            if (Get-MakeVar 'FORCE' $null) { $env:FORCE = Get-MakeVar 'FORCE' $null }
+            # The stamp is a bash script; node must be told which bash is Git's, not WSL's.
+            $env:BASH_EXE = Find-Bash
+            Invoke-Native node @('scripts/publish-dev.mjs')
+        }
+
+        # Sober, the Roblox client this drives, exists for Linux only.
+        'smoke-teleport' {
+            Write-Host 'error: smoke-teleport is Linux only - it launches Sober, the Roblox client for Linux, and reads its stdout.'
+            Write-Host 'On Windows: make publish-dev, join the dev Lobby with launchData=smoke-teleport in the deep link'
+            Write-Host '(roblox://experiences/start?placeId=<lobby>&launchData=smoke-teleport), then read the result with'
+            Write-Host '  .\make.ps1 logs "ARGS=--area travel --since 10"'
+            exit 1
+        }
+
+        'place-version' {
+            $extra = Get-MakeVar 'ARGS' $null
+            $pvArgs = @('scripts/place-version.mjs')
+            if ($extra) { $pvArgs += Split-ShellArgs $extra }
+            Invoke-Native node $pvArgs
         }
 
         # Replaces the published place with the repo's: if somebody edited that place in
@@ -524,10 +615,15 @@ try {
             if (-not $universeId) { Write-Host 'error: ROBLOX_UNIVERSE_ID not set'; exit 1 }
             if (-not $placeId)    { Write-Host 'error: ROBLOX_PLACE_ID not set'; exit 1 }
             Invoke-PackagesTarget
+            if (Get-MakeVar 'FORCE' $null) { $env:FORCE = Get-MakeVar 'FORCE' $null }
+            # Exit 3 is the guard refusing: the live place has Studio work this clone never pulled.
+            $guard = @('--place', $Place, '--place-id', $placeId, '--universe', $universeId)
+            Invoke-Native node (@('scripts/place-version.mjs', 'check') + $guard)
             Write-Host "About to publish $Project LIVE to place $placeId. Ctrl-C within 5s to abort."
             Start-Sleep -Seconds 5
             Invoke-Native rojo @('upload', $Project,
                 '--api_key', $apiKey, '--universe_id', $universeId, '--asset_id', $placeId)
+            Invoke-Native node (@('scripts/place-version.mjs', 'record') + $guard + @('--via', 'publish'))
         }
 
         default {

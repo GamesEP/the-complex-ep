@@ -51,6 +51,7 @@ contract's `selfTest` asserts a phased remote is a Run remote. See [net-contract
 |---|---|---|---|
 | Code | `src/`, `Packages/` | git | `make serve` pushes it into Studio |
 | Models that code clones | `assets/models/` | their generators / Blender ([assets/README.md](../assets/README.md)) | built into the Run place |
+| Blender kit assets | `blender/kits/*.blend` → `assets/kits/` | **Blender** ([kits.md](kits.md)) | `make kits`; built into both places at `ReplicatedStorage.Kits` |
 | The world, lighting, anything else under a service | `places/<place>/` and the `$properties` in the project file | **Studio** | `make pull` brings a Studio save back |
 
 A place project mounts every service from `places/<place>/<Service>/` and then the code on top
@@ -95,7 +96,10 @@ the plugin connected.
 `syncbackRules` in each project file:
 
 - `ignoreTrees`: `ReplicatedStorage/Packages` (a build output), `ReplicatedStorage/Models` in the
-  Run (generator- and Blender-owned), `Workspace/Terrain` (a value type Rojo 7.7 cannot write).
+  Run (generator- and Blender-owned), `ReplicatedStorage/Kits` in both (Blender-owned,
+  [kits.md](kits.md)), `Workspace/Terrain` (a value type Rojo 7.7 cannot write). A kit asset
+  *copied into a map* is the map's and is pulled like any other part of it; the server swaps a
+  stale copy for the current asset on boot.
 - `ignoreProperties`: the properties Studio adds on every save that mean nothing in a repo
   (`UniqueId`, `HistoryId`, `SerializedOverrides`, `Capabilities`, …). Without these a pull of an
   untouched place writes a `.meta.json` next to nearly every script.
@@ -134,9 +138,49 @@ and open `Z:\home\<you>\.var\app\org.vinegarhq.Vinegar\data\the-complex\lobby.rb
 
 ### Publishing replaces the place
 
-CI builds each place from the repo and uploads it. If somebody edited the *published* place in
-Studio and nobody pulled it, the next publish removes their work — save it to a file
-(File → Save to File) and `make pull INPUT=…` first. Nothing guards this yet; see "Not done".
+A publish (`rojo upload`) replaces the published place with the repo's. If somebody saved or
+published that place from Studio and nobody pulled it, the next publish removes their work, with
+nothing in the way. So a by-hand publish is guarded:
+
+- **Each clone remembers the live version of each place it has pulled or published.** The "live
+  version" is the place asset's `revisionId` from Open Cloud (`GET /assets/v1/assets/{placeId}`,
+  key scope `asset:read`): the newest revision *including unpublished saves*, which is what
+  Studio's "Save to Roblox" leaves behind. `make pull` records it afterwards; `make publish-dev`
+  and `make upload` record it right after the upload.
+- **Before publishing, the live version is compared with the recorded one.** Newer live version:
+  the publish **refuses** and says which place, which revision, and how to bring the work in
+  (`make pull PLACE=…`). `FORCE=1` turns the refusal into a warning. `publish-dev` checks both
+  places before it stamps or uploads anything, so a refusal never leaves one place new and the
+  other old.
+- **It degrades instead of blocking** where it cannot judge: no recorded version yet (the first
+  publish from a clone: it warns, publishes, and records), or a key that cannot read the version
+  (it warns and publishes unguarded). A guard that fails closed on a missing scope would just get
+  switched off.
+- **`make place-version ARGS="show"`** prints recorded against live for both places;
+  `ARGS="record --place run"` says "I have looked at what is live" without `FORCE=1`.
+
+Where the record lives: in the clone's git directory (`<git-common-dir>/the-complex-place-versions.json`,
+shared by every worktree of the clone, keyed `universe/place`; `PLACE_STATE_FILE=` overrides). Not
+tracked: it is a fact about the remote place as *this developer* last saw it, so committing it
+would be wrong the moment anybody else published, and it would conflict on every publish. Not in
+the working tree either, so `git clean` cannot lose it.
+
+What it cannot do, honestly:
+
+- **It cannot tell Studio from CI.** Open Cloud names the group, not the author, so a CI publish
+  of a commit you already have also trips it. `make place-version ARGS="record --place run"` (or
+  `FORCE=1`) is the answer once you know the new version is not Studio work.
+- **`make pull` records the live version at pull time, not the version of the file you pulled.**
+  Pulling a stale save while a newer one exists marks the place as seen. Pull from a fresh save.
+- **A save by somebody else in the seconds between your upload and the record** is absorbed into
+  your baseline.
+
+**CI is not guarded, on purpose.** `publish.yml` publishes from git on `staging` and `main`: the
+repo is the authority for those universes, the runner has no clone state to compare with, and a
+guard there would either always pass (nothing recorded) or block every push after a Studio save.
+Studio edits to a CI-published place are meant to arrive through `make pull` and a commit before
+the next push; that is the discipline the guard enforces for hand publishes, not a thing CI can
+check for you.
 
 ## The Lobby world
 
@@ -205,8 +249,65 @@ shows. Only the second is ours:
 - **The run starts on arrival**, without a second confirmation.
 
 `Travel` records `travel/arrived` with the trip time (`tripMs`, from a stamp in the teleport
-data) through the log sink, so the number can be read with `make logs ARGS="--all"`. The one
-sample so far is 3.9 s (below).
+data) through the log sink, so the number can be read with `make logs ARGS="--area travel"`.
+Every `make smoke-teleport` run measures one (3.7-3.9 s so far, below).
+
+### The smoke test
+
+Studio cannot teleport, so the only proof the place split still works is a real client on a
+published server. `make smoke-teleport` makes that one command (Linux only: it drives Sober, the
+Roblox client for Linux, see `scripts/smoke-teleport.mjs`):
+
+```sh
+make publish-dev        # the Run, then the Lobby, to the develop universe (below)
+make smoke-teleport     # Lobby -> Run -> Lobby with one real client, then PASS/FAIL
+```
+
+How it works, and why it is safe to have in the game:
+
+- **A launch-data hook, not a code patch.** The deep link carries
+  `&launchData=smoke-teleport`. The Lobby reads it with `player:GetJoinData().LaunchData`
+  (the documented field; launch data is capped at 200 bytes and is user-editable, so it is only
+  ever matched exactly), waits `Config.SMOKE_LAUNCH_DELAY` and calls `PartyService.requestLaunch`:
+  the real launch path, solo party included. `Travel.launchParty` puts `smoke = true` in the
+  teleport data. The Run reads it from the arrival and, `Config.SMOKE_RETURN_DELAY` seconds after
+  the player arrives, calls `RunDirector.returnToHub`: the same path as the result screen's
+  button.
+- **Production refuses, in both places, independently.** The rule is
+  `shared/features/travel/SmokePlan` (with a `selfTest` asserting the refusal): the Lobby half
+  because a join link is editable by anyone, the Run half because teleport data passes through
+  the client. A refusal is recorded as `travel/smoke-refused`. In the develop universe a forged
+  flag costs somebody a ride back to the Lobby.
+- **Wiring only.** `server/features/travel/SmokeService` reads the live values and sets the two
+  timers; the wiring modules name it in one line each. It records `travel/smoke-armed`,
+  `smoke-launch`, `smoke-run-armed` and `smoke-return` through `LogSink`, beside `Travel`'s own
+  `arrived` (with `tripMs`) and the `*-failed` codes.
+- **The script** launches Sober at the dev Lobby, reads its stdout for the five events (Lobby
+  join, teleport, Run join, teleport, Lobby join) with a timeout per stage, kills Sober
+  (always, Ctrl+C included), then reads the `travel/*` records of exactly those server job ids
+  back from the diagnostics DataStore (`scripts/fetch-logs.sh --key`), ignoring records older than
+  the run (Lobby servers are reused). It exits non-zero on any failed check or timeout.
+  `SMOKE_TIMEOUT_SCALE=0.1` shrinks the timeouts to watch the failure path.
+- **It tests what is published.** Run `make publish-dev` first; a Lobby without `SmokeService`
+  fails the "launched the party" check with that hint.
+- **Needs** `ROBLOX_API_KEY` with `universe-datastores:read` (to read the records) and a graphical
+  session. If Sober raises an OS permission prompt (KDE "Remote Control") nobody is there to approve
+  it: the first stage times out and says so. A person has to approve it once.
+- **Windows:** `make.ps1 smoke-teleport` only says it is Linux only. To do it by hand, publish,
+  open the deep link with `launchData=smoke-teleport`, and read
+  `make logs ARGS="--area travel --since 10"`.
+
+### Publishing to the develop universe by hand
+
+`make publish-dev` does what `publish.yml` does on `staging`, for when a change has to be on a
+real server now: both places' Studio-edit guard first, then `scripts/stamp-build.sh`, `rojo
+upload` of the Run and then the Lobby (four attempts, 45 s apart, as in CI), the stamped
+`BuildInfo.json` written back byte for byte afterwards, and each place's new live version recorded.
+It refuses anything but the development row of `Config.ENV_IDS` (a production id left in the shell
+cannot reach it; `make upload` is the tool for other universes) and reads the ids from the
+environment (`ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` for the Lobby, `ROBLOX_RUN_PLACE_ID`) or, when
+absent, from that row. The key needs `universe-places:write` to publish and `asset:read` for the
+guard. `ENV_FILE=<path>` names a credentials file other than `.env` (a worktree has none).
 
 ## What has been verified
 
@@ -234,6 +335,13 @@ In the develop universe, published, with one real client (2026-12-12):
 Both launches were fired by a temporary server hook rather than the button (no input device was
 available to the test), so `StartRun` arriving from the party screen was not part of it.
 
+That hook is now permanent and dev-only ([the smoke test](#the-smoke-test)), and
+`make smoke-teleport` repeats the trip with a real client (Sober), reading both servers' records
+back. Two consecutive passes on 2026-12-12, each Lobby -> Run -> Lobby with every check green:
+`tripMs` 3671 and 3652 (Lobby send to Run join, cold reserved server); the Run sent the player back
+20.8 s after arrival and the client was in a Lobby again right after. Still one player, and
+still the button was not pressed.
+
 ## Not done
 
 - **The teleport is verified for one player only.** A party of 2+ landing on the same reserved
@@ -243,7 +351,9 @@ available to the test), so `StartRun` arriving from the party screen was not par
   across the trip, and no trip was timed without them.
 - **Production has no Run place.** `RUN_PLACE_ID` and `LOBBY_PLACE_ID` are `0` there.
 - **CI publishes two places only once their ids are configured** (`.github/workflows/publish.yml`).
-- **Nothing stops a publish from overwriting unpulled Studio edits** to a published place.
+- **The Studio-edit guard has limits** ([above](#publishing-replaces-the-place)): it cannot tell
+  a CI publish from a Studio save, CI itself is unguarded by design, and it has only been
+  exercised against the develop universe's two places.
 - **Lobby controls are a placeholder.** The GDD does not describe them; the Lobby uses Roblox's
   default character controls and a plain avatar (no sword, no combat animator).
 - **Terrain is not round-tripped**, and `ARENA_LAYOUTS` / `ArenaDressing` are still code (above).

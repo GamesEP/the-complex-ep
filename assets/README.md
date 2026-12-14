@@ -20,6 +20,17 @@ deterministically with `python scripts/generate-sfx.py` (groups `player`, `enemi
 `flow`, and `depth` — the last one staged for features not built yet; using `scripts/lib/audio_dsp.py` +
 FFmpeg `libvorbis`).
 
+## Blender kits (`assets/kits/`)
+
+Props, map pieces and other static objects authored in Blender are **kits**, and do not live in
+`assets/models/`. `make kits` exports `blender/kits/<Kit>.blend`, uploads what changed, and writes
+`assets/kits/<Kit>/<Asset>.rbxmx` plus `assets/kits/<Kit>.lock.json`. Both places mount the folder
+at `ReplicatedStorage.Kits`. The files are pipeline output: change the `.blend` and rerun, never
+edit them (`make kits-check` fails on a hand edit). See [docs/kits.md](../docs/kits.md).
+
+`Cathedral` is the props of the arenas and the Lobby (banners, torches, windows, merlons, pillars,
+braziers…), converted from the generated parts so every copy in a map is a clone of one asset.
+
 ## 3D models (`.rbxmx`)
 
 New 3D models belong here as `.rbxmx` files, which `run.project.json` mounts at

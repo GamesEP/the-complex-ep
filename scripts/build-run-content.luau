@@ -6,7 +6,7 @@
 	  lune run scripts/build-run-content.luau           # `make run-content`: rewrite the manifest
 	  lune run scripts/build-run-content.luau --check   # `make run-content-check`: fail on drift
 
-	Reads the models the Run mounts (`assets/models/`) and its Studio-authored maps
+	Reads the models the Run mounts (`assets/models/`, `assets/kits/`) and its Studio-authored maps
 	(`places/run/`), and writes the sorted asset ids, grouped by kind, to
 	`src/shared/core/Assets/RunContent.json`. Sounds and images uploaded from `assets/` are not
 	listed: the client already has those ids in `AssetIds.json`.
@@ -20,7 +20,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local stdio = require("@lune/stdio")
 
-local SOURCES = { "assets/models", "places/run" }
+local SOURCES = { "assets/models", "assets/kits", "places/run" }
 local OUT = "src/shared/core/Assets/RunContent.json"
 
 -- A bare id says nothing about what it is, and `ContentProvider:PreloadAsync` given a string

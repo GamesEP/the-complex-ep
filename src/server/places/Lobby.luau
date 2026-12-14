@@ -24,8 +24,10 @@ local Dispatcher = require(Server.core.Net.Dispatcher)
 local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
 local FlagService = require(Server.features.flags.FlagService)
 local HubService = require(Server.features.hub.HubService)
+local KitResolver = require(Server.features.kits.KitResolver)
 local LogSink = require(Server.features.telemetry.LogSink)
 local PartyService = require(Server.features.party.PartyService)
+local SmokeService = require(Server.features.travel.SmokeService)
 local Travel = require(Server.features.travel.Travel)
 
 local Lobby = {}
@@ -40,6 +42,8 @@ function Lobby.start()
 		SelfTests.run(Shared)
 	end
 
+	-- Before the room is read: a Blender kit asset placed in it may be older than its template.
+	KitResolver.start({ record = LogSink.record })
 	local world = HubService.start({ record = LogSink.record })
 
 	Travel.start({
@@ -47,8 +51,11 @@ function Lobby.start()
 		onLaunchFailed = function(player: Player, message: string)
 			PartyService.unlockPlayerParty(player, `Teletransporte fallido: {message}`)
 		end,
+		isSmokeLaunch = SmokeService.isSmokeLaunch,
 	})
 	PartyService.start({ onLaunchRequest = Travel.launchParty })
+	-- After the party service, whose launch it calls. Dev-only: it refuses in production.
+	SmokeService.startLobby({ requestLaunch = PartyService.requestLaunch, record = LogSink.record })
 
 	-- Before anybody joins, so a player never spends their first frames with no flags resolved.
 	FlagService.start({ isStaff = Admin.isAdmin, record = LogSink.record })
@@ -75,6 +82,7 @@ function Lobby.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		ControlSettingsService.forget(player)
 		PartyService.forget(player)
+		SmokeService.forget(player)
 		Travel.forget(player)
 	end)
 

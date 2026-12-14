@@ -54,6 +54,9 @@
       "$path": "places/run/ReplicatedFirst"
     },
     "ReplicatedStorage": {
+      "Kits": {
+        "$path": "assets/kits"
+      },
       "Models": {
         "$path": "assets/models"
       },
@@ -170,6 +173,7 @@
   },
   "syncbackRules": {
     "ignoreTrees": [
+      "ReplicatedStorage/Kits",
       "ReplicatedStorage/Models",
       "ReplicatedStorage/Packages",
       "Workspace/Terrain"

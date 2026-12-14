@@ -12,6 +12,8 @@ thirty-line comment block at the top of a module.
 | [run.md](run.md) | 5-floor 25-room randomized run loop, 5 arena layouts, North Blast Door transitions, victory/defeat, and Retry |
 | [upgrades.md](upgrades.md) | Zero-pause 1-of-3 run upgrades, queue, 3-slot replacement, Lv. 1–4 ranks, rarities, synergies, and movement passives |
 | [style.md](style.md) | The Style Rank: where its points come from, live/reset/decay, attributes, and the drop bonus |
+| [kits.md](kits.md) | Blender kits: one `make kits` from a saved `.blend` to game assets, and how copies placed in Studio maps stay current |
+| [kit-fit.md](kit-fit.md) | Making kit assets fit together: the faults to look for (floating parts, posts poking through, glass edges, crossed bars), how to fix them by hand or as a `part_passes.py` rule, and how to check |
 | [places.md](places.md) | The two places (Lobby and Run) of one universe: how a place knows which it is, Studio-owned worlds and `make pull`, and travel between them |
 | [hub-and-party.md](hub-and-party.md) | The Lobby's Hub room, open/private 1–4 player parties, `HubPartyUi`, and the party's hand-off to a Run |
 | [revive.md](revive.md) | Co-op Downed state, 5 s proximity ally revive, Squad Vitals HUD, and 1–4 player wave/boss scaling |

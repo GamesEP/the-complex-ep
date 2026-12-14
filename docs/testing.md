@@ -14,9 +14,10 @@ that half has its own traps.
 make test              # everything
 make test ONLY=ui      # one suite
 make test-list         # what suites exist — asked of the runner, so it cannot go stale
-make check             # suites, style, models, Run content list, globals, type ratchet, symbol audit, a build of both places. What CI runs.
+make check             # suites, style, models, kits, Run content list, globals, type ratchet, symbol audit, a build of both places. What CI runs.
 make audit             # cross-feature require isolation, Context writes/reads, Attr lifecycle (or QUERY=...)
 make models-check      # every generator-owned .rbxmx is byte-identical to what its generator writes
+make kits-check        # every Blender kit .rbxmx matches its lock file and has its pivot at the origin
 make run-content-check # the Lobby's preload list still matches the Run's models and maps
 make types             # no file has more type errors than scripts/type-baseline.json allows
 make studio-probe      # automated Studio MCP Play-mode combat feel & telemetry probes (needs open Studio)
@@ -123,6 +124,15 @@ tracked, and any tracked model nothing generates. The fix is always the generato
 
 ---
 
+## `make kits-check`
+
+Every Blender kit asset in `assets/kits/` matches the hash its lock file recorded, is a single
+Model with a `PrimaryPart` and its pivot at the origin, and names its kit and version. Offline,
+no Blender. A failure means a kit `.rbxmx` was edited by hand, or `make kits` was interrupted.
+See [kits.md](kits.md#checks).
+
+---
+
 ## `make run-content-check`
 
 `src/shared/core/Assets/RunContent.json` lists every mesh and texture id in the Run's models and
@@ -191,6 +201,15 @@ local alias mutations):
 - `make audit QUERY=ctx.activeAction` or `make audit QUERY=Attr.Player.OverDriveCharging`: prints
   every writer, sub-field mutator, reader, and listener with file, line, and enclosing function.
 
+## `make smoke-teleport`
+
+Not part of `make check`: it needs a published develop universe and a real client. It is the one
+check that exercises the Lobby -> Run -> Lobby teleport, which Studio cannot. See
+[places.md](places.md#the-smoke-test); the rule it triggers through,
+`shared/features/travel/SmokePlan`, *is* offline (`make test ONLY=shared`) and asserts that
+production refuses it. The Studio-edit guard's rule has its own check:
+`node scripts/place-version.mjs --self-test` (not in `make check`, which has no Node step).
+
 ## `make studio-probe`
 
 `scripts/studio-probes.mjs` + `scripts/lib/studio-mcp-client.mjs` automate 6 Play-mode combat feel
@@ -199,6 +218,10 @@ place` and synced by `make serve`), enforcing the Edit-DataModel sync protocol (
 `start_stop_play(true)`), testing both real `HazardArc` GUI clicks and frame-exact
 `LocalPlayer.StudioProbeDriver` (`BindableEvent`, mounted only in Studio) sequences, and restoring
 Studio to Edit mode when done. Pass `ARGS="--only combo"` to run a single probe.
+
+`make studio TOOL=<tool> ARGS='<json>'` calls any single Studio MCP tool through the same client,
+for example `TOOL=execute_luau ARGS='{"datamodel_type":"Edit","code":"return 1"}'`, or
+`TOOL=tools` to list them. An agent whose own Studio MCP connection fails can use it too.
 
 ---
 

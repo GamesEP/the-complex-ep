@@ -24,6 +24,9 @@ export type Arrival = {
 	memberIds: { number }?,
 	partyId: string?,
 	sentAtMs: number?,
+	-- Set only when the Lobby tagged the launch as the dev smoke test. A hint like the rest: the
+	-- Run still asks `SmokePlan` whether this universe may act on it.
+	smoke: boolean?,
 }
 
 -- A trip slower than this is a stale or forged timestamp, not a measurement.
@@ -42,8 +45,9 @@ function TravelPlan.canTeleport(targetPlaceId: number, currentPlaceId: number, g
 	return gameId ~= 0 and targetPlaceId > 0 and targetPlaceId ~= currentPlaceId
 end
 
-function TravelPlan.launchData(launch: Launch, sentAtMs: number): { [string]: any }
+function TravelPlan.launchData(launch: Launch, sentAtMs: number, smoke: boolean?): { [string]: any }
 	return {
+		smoke = if smoke then true else nil,
 		partyId = launch.partyId,
 		leaderId = launch.leaderId,
 		difficulty = launch.difficulty,
@@ -66,6 +70,9 @@ function TravelPlan.parseArrival(teleportData: any): Arrival
 	end
 	if type(data.sentAtMs) == "number" and data.sentAtMs == data.sentAtMs then
 		arrival.sentAtMs = data.sentAtMs
+	end
+	if data.smoke == true then
+		arrival.smoke = true
 	end
 	if type(data.memberIds) == "table" then
 		local ids: { number } = {}
@@ -112,6 +119,9 @@ local function testArrival()
 	assert(arrival.difficulty == "hard" and arrival.partyId == "p1", "a launch survives the round trip")
 	assert(arrival.memberIds and #arrival.memberIds == 2 and arrival.memberIds[2] == 6, "the roster survives")
 	assert(arrival.sentAtMs == 1000, "the send stamp survives")
+	assert(arrival.smoke == nil, "an ordinary launch carries no smoke flag")
+	assert(TravelPlan.parseArrival(TravelPlan.launchData(launch, 1000, true)).smoke == true, "the smoke flag travels")
+	assert(TravelPlan.parseArrival({ smoke = "yes" }).smoke == nil, "only a real true arms the smoke flag")
 
 	-- Teleport data passes through the client, so nothing in it may be trusted to have a shape.
 	assert(next(TravelPlan.parseArrival(nil)) == nil, "no teleport data is an empty arrival")

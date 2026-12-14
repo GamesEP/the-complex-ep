@@ -7,6 +7,7 @@
 # Two authorities, and they travel in opposite directions (docs/places.md):
 #   code   src/, assets/models/   git owns it      `make serve` pushes it into Studio
 #   world  places/<place>/        Studio owns it   `make pull` brings a Studio save back
+#   kits   blender/kits/*.blend   Blender owns it  `make kits` exports, uploads, writes assets/kits/
 #
 # Run `make` or `make help` to list targets.
 
@@ -51,7 +52,7 @@ SOURCEMAP_CMD = rojo sourcemap $(ANALYSIS_PROJECT) --output $(SOURCEMAP)
 PORT ?= 34872
 
 .DEFAULT_GOAL := help
-.PHONY: help setup plugin plugin-win dev serve place places build packages sourcemap watch-sourcemap fmt check test test-list audit studio-probe globals types models models-check run-content run-content-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset pull pull-dry logs stamp
+.PHONY: help publish-dev smoke-teleport place-version setup plugin plugin-win dev serve place places build packages sourcemap watch-sourcemap fmt check test test-list audit studio-probe globals types models models-check run-content run-content-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset pull pull-dry logs stamp kits kits-check kits-lint kits-watch kit-refresh studio
 
 ## help: List available targets
 help:
@@ -230,7 +231,7 @@ models-check:
 	lune run scripts/build-models.luau --check
 
 ## run-content: Rewrite the list of content the Lobby preloads for the Run
-##              From assets/models/ and places/run/. `make pull` runs it for you.
+##              From assets/models/, assets/kits/ and places/run/. `make pull` and `make kits` run it.
 run-content:
 	lune run scripts/build-run-content.luau
 
@@ -238,10 +239,46 @@ run-content:
 run-content-check:
 	lune run scripts/build-run-content.luau --check
 
+## kits: Export Blender kits, upload what changed, write assets/kits/ (docs/kits.md)
+##       Needs Blender, and ROBLOX_API_KEY (assets:read + assets:write) in the environment or .env.
+##       Downloads with the key's legacy-asset:manage scope, or else through an open Studio.
+##       Usage: make kits                 every kit
+##              make kits KIT=Crypt       one kit
+##              make kits FORCE=1         re-upload even what has not changed
+##              make kits REASSEMBLE=1    rewrite every .rbxmx, no upload (after build-kit.luau changes)
+##              make kits FETCH=studio    download through Studio, never Open Cloud
+kits:
+	python3 scripts/kits.py $(if $(KIT),--kit "$(KIT)") $(if $(FORCE),--force) $(if $(REASSEMBLE),--reassemble) $(if $(FETCH),--fetch $(FETCH))
+
+## kits-watch: Rebuild a kit every time its .blend is saved in Blender (Ctrl+C to stop)
+kits-watch:
+	python3 scripts/kits.py --watch $(if $(KIT),--kit "$(KIT)") $(if $(FETCH),--fetch $(FETCH))
+
+## kits-check: Fail when assets/kits/ no longer matches its lock files (offline, no Blender)
+kits-check:
+	lune run scripts/build-kit.luau check
+
+## kits-lint: Fail on coplanar faces inside a kit asset, the z-fighting kind (needs Blender, no upload)
+##            Usage: make kits-lint [KIT=Cathedral]
+kits-lint:
+	python3 scripts/kits.py --lint $(if $(KIT),--kit "$(KIT)")
+
+## kit-refresh: Swap stale kit copies in the place open in Studio for the current ones
+##              Needs `make serve` connected. Save in Studio and `make pull` afterwards.
+kit-refresh:
+	node scripts/kit-studio.mjs refresh
+
+## studio: Call one Studio MCP tool from the shell (needs an open Studio)
+##         Usage: make studio TOOL=tools
+##                make studio TOOL=execute_luau ARGS='{"datamodel_type":"Edit","code":"return 1"}'
+studio:
+	@test -n "$(TOOL)" || { echo "error: set TOOL=<tool> (TOOL=tools lists them)"; exit 1; }
+	node scripts/studio.mjs "$(TOOL)" $(if $(ARGS),'$(ARGS)')
+
 ## check: What CI runs — the offline suites pass, every file is formatted, no undefined globals,
-##        no new type errors, symbol-graph invariants hold, the models match their generators, the Run
-##        content list is current, and both places build
-check: test style-check models-check run-content-check globals types audit build
+##        no new type errors, symbol-graph invariants hold, the models match their generators, the
+##        kits match their locks, the Run content list is current, and both places build
+check: test style-check models-check kits-check run-content-check globals types audit build
 	@echo "OK — both places build."
 
 ## clean: Remove build outputs
@@ -276,16 +313,44 @@ upload-asset:
 stamp:
 	./scripts/stamp-build.sh
 
+## publish-dev: Publish the Run, then the Lobby, to the develop universe — what CI does on staging
+##              Stamps the build, uploads with CI's retries, puts the stamped file back, and
+##              records each place's new live version. Refuses to overwrite a place somebody saved
+##              or published to since this clone last pulled or published it (unpulled Studio
+##              edits): pull first, or FORCE=1. Never touches any universe but the development
+##              row of Config.ENV_IDS. Needs ROBLOX_API_KEY (universe-places:write, and asset:read
+##              for the guard) in the environment or .env.
+##              Usage: make publish-dev
+##                     make publish-dev FORCE=1
+publish-dev: Packages
+	node scripts/publish-dev.mjs
+
+## smoke-teleport: Drive a real client Lobby -> Run -> Lobby on the develop universe and report
+##                 Publishes nothing: run `make publish-dev` first. Launches Sober (Linux) at the
+##                 dev Lobby with the smoke launch data, follows its stdout through both teleports,
+##                 closes it, then reads the servers' travel/* records back (ROBLOX_API_KEY with
+##                 universe-datastores:read). Prints PASS/FAIL per check and the trip time; exits
+##                 non-zero on any failure or timeout. docs/places.md#the-smoke-test.
+smoke-teleport:
+	node scripts/smoke-teleport.mjs
+
+## place-version: The Studio-edit guard behind publish-dev, by hand - what this clone last saw vs live
+##                Usage: make place-version ARGS="show"
+##                       make place-version ARGS="record --place run"   adopt the live version
+place-version:
+	node scripts/place-version.mjs $(ARGS)
+
 ## logs: Read the published game's diagnostics ring buffer through Open Cloud
 ##       Roblox keeps no server log file — a published server's warnings never reach any
 ##       player's log and F9 only shows what is happening while you are standing in it. The
 ##       server writes its own buffer to a DataStore (features/telemetry/LogSink) and this
 ##       reads it back. Needs ROBLOX_API_KEY (with universe-datastores:read) and
 ##       ROBLOX_UNIVERSE_ID in the environment or in .env.
-##       Usage: make logs                  newest server
-##              make logs ARGS="--list"    every server key
+##       Usage: make logs                  newest server (by when it last wrote)
+##              make logs ARGS="--list"    every server key, newest first
 ##              make logs ARGS="--all"     every server's buffer
 ##              make logs ARGS="--raw"     the JSON, for jq
+##              make logs ARGS="--since 30 --area travel"   last 30 min, travel/* records only
 logs:
 	./scripts/fetch-logs.sh $(ARGS)
 
@@ -298,20 +363,26 @@ pull-dry:
 ##       Scripts are left alone (git owns code); CODE=1 pulls a script edited in Studio too.
 ##       Usage: make pull PLACE=lobby
 ##              make pull PLACE=run INPUT=~/Downloads/run.rbxl
+##       Afterwards it records the place's live version as seen (the guard `make publish-dev`
+##       and `make upload` read), when the credentials can read it; otherwise it says so.
 pull:
 	lune run scripts/pull.luau $(PLACE) "$(INPUT)" $(if $(filter 1 true on,$(CODE)),--code)
+	@node scripts/place-version.mjs record --place $(PLACE) --via pull || true
 
 ## upload: Publish one place by hand. Prefer pushing to staging/main and letting CI do it.
 ##         Needs ROBLOX_API_KEY, ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID — the id of *this* place.
-##         It replaces the published place with the repo's: if somebody edited that place in
-##         Studio and nobody pulled it, their work is gone. Pull first.
+##         It replaces the published place with the repo's, so it refuses when the live place has
+##         a newer version than this clone last pulled or published (Studio edits nobody pulled):
+##         pull first, or FORCE=1.
 upload: Packages
 	@test -n "$(ROBLOX_API_KEY)"     || { echo "error: ROBLOX_API_KEY not set";     exit 1; }
 	@test -n "$(ROBLOX_UNIVERSE_ID)" || { echo "error: ROBLOX_UNIVERSE_ID not set"; exit 1; }
 	@test -n "$(ROBLOX_PLACE_ID)"    || { echo "error: ROBLOX_PLACE_ID not set";    exit 1; }
+	@node scripts/place-version.mjs check --place $(PLACE) --place-id "$(ROBLOX_PLACE_ID)" --universe "$(ROBLOX_UNIVERSE_ID)"
 	@echo "About to publish $(PROJECT) LIVE to place $(ROBLOX_PLACE_ID). Ctrl-C within 5s to abort."
 	@sleep 5
 	rojo upload $(PROJECT) \
 		--api_key "$(ROBLOX_API_KEY)" \
 		--universe_id "$(ROBLOX_UNIVERSE_ID)" \
 		--asset_id "$(ROBLOX_PLACE_ID)"
+	@node scripts/place-version.mjs record --place $(PLACE) --place-id "$(ROBLOX_PLACE_ID)" --universe "$(ROBLOX_UNIVERSE_ID)" --via publish

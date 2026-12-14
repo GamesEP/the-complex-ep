@@ -95,6 +95,12 @@ jobs:
       - name: Check type errors against the baseline
         run: make types
 
+      # The last gate `make check` runs that this file did not: cross-feature requires and
+      # Context/Attr lifecycle invariants (docs/testing.md). Without it a Windows or Linux
+      # `make check` is stricter than CI's green run.
+      - name: Check symbol-graph invariants
+        run: make audit
+
       # Both places, into build/. See docs/places.md.
       - name: Build
         run: make build

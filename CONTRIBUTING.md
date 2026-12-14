@@ -118,6 +118,11 @@ resulting ids are committed back, so adding a sound is: drop the file in `assets
 push. `main` only checks that no id is missing — merge up rather than publishing across.
 
 Publishing by hand (`make upload`) exists for emergencies and prompts before it fires.
+`make publish-dev` publishes the Run then the Lobby to the develop universe the way CI does, for
+when a change has to be on a real server now (the teleport smoke test needs one). Both refuse when
+the live place was saved or published since this clone last pulled or published it — Studio edits
+nobody pulled — unless `FORCE=1`; see [docs/places.md](docs/places.md#publishing-replaces-the-place).
+CI does not take that guard: it publishes from git, and the repo is the authority there.
 
 ## Working on the world, not just code
 
@@ -133,6 +138,10 @@ Three kinds of thing, three authorities ([docs/places.md](docs/places.md)):
   code (`:Clone()`) — never built part-by-part at runtime. Generate them with Lune
   (`@lune/roblox`, `make models`) or author them in Blender; never hand-edit raw XML. Only use
   `.fbx` for highly complex objects when explicitly requested.
+- **Props, map pieces and other static objects from Blender** are **kits**: a `.blend` under
+  `blender/kits/`. Save it and run `make kits` (or leave `make kits-watch` running), and commit the
+  `.blend` with `assets/kits/`. Place copies in a map from `ReplicatedStorage.Kits` in Studio. See
+  [docs/kits.md](docs/kits.md).
 - **Code-built geometry**, such as the Run's `WorldBuilder` clones of `Workspace.Maps`: do not
   edit the *clone* in Studio, because it is rebuilt on every server start and a move is wiped on
   Play. Edit the map it clones.
@@ -275,6 +284,8 @@ everything else — human and agent — is working from.
 | `make check` | what CI runs: suites, style, models, globals, type ratchet, a real build |
 | `make test ONLY=x` | one suite, in milliseconds |
 | `make style` | format |
-| `make logs` | read a published server's diagnostics buffer |
+| `make logs` | read a published server's diagnostics buffer (`ARGS="--since 30 --area travel"` to narrow it) |
+| `make publish-dev` | publish the Run then the Lobby to the develop universe, refusing to overwrite unpulled Studio edits |
+| `make smoke-teleport` | after `publish-dev`: a real client goes Lobby -> Run -> Lobby, then PASS/FAIL with the trip time (Linux, needs Sober) |
 | `make stamp` | write the current commit into the place, so a session says which build it is |
 | `make clean` | delete build outputs |

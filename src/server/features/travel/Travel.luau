@@ -23,6 +23,7 @@ local Travel = {}
 type Record = (string, string, string, { [string]: any }?) -> ()
 
 local onLaunchFailed: ((Player, string) -> ())? = nil
+local isSmokeLaunch: ((TravelPlan.Launch) -> boolean)? = nil
 local record: Record? = nil
 local lastAttemptAt: { [number]: number } = {}
 local arrivals: { [Player]: TravelPlan.Arrival } = {}
@@ -75,7 +76,10 @@ function Travel.launchParty(launch: TravelPlan.Launch): (boolean, string?)
 	-- `globalTypes.d.luau` predates the property.
 	local routed: any = options
 	routed.ReservedServerId = HttpService:GenerateGUID(false)
-	options:SetTeleportData(TravelPlan.launchData(launch, nowMs()))
+	-- The smoke flag rides the teleport data so the Run knows to send the party back; the Run
+	-- asks `SmokePlan` before believing it. See docs/places.md#the-smoke-test.
+	local smoke = isSmokeLaunch ~= nil and isSmokeLaunch(launch)
+	options:SetTeleportData(TravelPlan.launchData(launch, nowMs(), smoke))
 
 	local ok, err = teleport(runPlaceId, players, options)
 	if not ok then
@@ -130,9 +134,11 @@ end
 function Travel.start(deps: {
 	record: Record?,
 	onLaunchFailed: ((Player, string) -> ())?,
+	isSmokeLaunch: ((TravelPlan.Launch) -> boolean)?,
 })
 	record = deps.record
 	onLaunchFailed = deps.onLaunchFailed
+	isSmokeLaunch = deps.isSmokeLaunch
 
 	TeleportService.TeleportInitFailed:Connect(
 		function(player: Player, result: Enum.TeleportResult, errorMessage: string)

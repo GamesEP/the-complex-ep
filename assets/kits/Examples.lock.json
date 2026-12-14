@@ -1,0 +1,18 @@
+{
+  "assets": {
+    "Arch": {
+      "assetId": "98290528226076",
+      "revision": 2,
+      "hash": "448719872a3dfb52cc6251c7a81995dc424494bd47bfe7ffaa822cf27c75568f",
+      "geometry": "0fe2b9aacbb0701d7a681c56f537ccb87f4c1026501a0bd438821da3e3c390de",
+      "rbxmx": "21fe224fcccb35f48b64973d19f37e157084582f074cc1c7489b1fafb7211bba"
+    },
+    "Crate": {
+      "assetId": "104965811185679",
+      "revision": 1,
+      "hash": "8b0b248ea07f0fc7248b57b5805e5888e1b27fea658853b171b81ca34a109f0a",
+      "geometry": "3dd33cf5bc5c72709d7d767254a85c32175133d030860a84e8c8f2b669944e4f",
+      "rbxmx": "a2593d562fb9308daf86cf645a1d423805d1cc00b34bc140afbdc4d5f21cb809"
+    }
+  }
+}

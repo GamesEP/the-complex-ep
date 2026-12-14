@@ -35,6 +35,9 @@ sourcemap.json
 # scripts, so a stray `git add .` would bloat history permanently for nothing.
 /blender/**/*.blend
 /blender/**/*.blend[0-9]*
+# Except kits: a kit's .blend is the source an artist edits, not a script's output, so it is the
+# only copy there is. `make kits` exports from it (docs/kits.md).
+!/blender/kits/*.blend
 /blender/**/*.fbx
 /blender/**/*.glb
 /blender/**/*.gltf

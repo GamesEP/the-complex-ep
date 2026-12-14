@@ -32,6 +32,10 @@ hand a Windows contributor's agent the string "CLAUDE.md" as its entire instruct
   mounts them; `:Clone()` them in code; generate them with Lune (`@lune/roblox`), never by
   hand-editing XML, with explicit `PrimaryPart` and pivot. Only use `.fbx` for highly complex
   objects when the developer explicitly asks for `.fbx`.
+- **Props and map pieces from Blender are kits** (`blender/kits/<Kit>.blend`, `docs/kits.md`):
+  after a save, `make kits-lint KIT=<Kit>` then `make kits KIT=<Kit>` writes `assets/kits/`. Never hand-edit `assets/kits/`.
+- **A repeated prop is one kit asset placed many times**, never copied parts: the maps' props are
+  the `Cathedral` kit. Split an asset's parts only where material, colour or collision differ.
 - **The world and lighting are Studio-owned** (`places/lobby/`, `places/run/`): edit them in
   Studio and bring the save back with `make pull PLACE=…`. Never hand-edit files under `places/`.
 - Every client→server remote needs a line in `shared/core/Net/Contract.luau` or the server

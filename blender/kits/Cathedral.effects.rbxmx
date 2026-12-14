@@ -1,0 +1,616 @@
+<roblox version="4">
+  <Item class="Folder" referent="0">
+    <Properties>
+      <string name="Name">Effects</string>
+    </Properties>
+    <Item class="Folder" referent="1">
+      <Properties>
+        <string name="Name">WallTorch</string>
+      </Properties>
+      <Item class="Folder" referent="2">
+        <Properties>
+          <string name="Name">FxFlame</string>
+        </Properties>
+        <Item class="PointLight" referent="3">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">1.15</float>
+            <Color3 name="Color">
+              <R>0.9882353</R>
+              <G>0.57254905</G>
+              <B>0.1882353</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">34</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+        <Item class="ParticleEmitter" referent="4">
+          <Properties>
+            <string name="Name">GothicFire</string>
+            <Vector3 name="Acceleration">
+              <X>0</X>
+              <Y>0</Y>
+              <Z>0</Z>
+            </Vector3>
+            <NumberSequence name="AlphaErosion">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <NumberSequence name="BaseWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Brightness">1</float>
+            <ColorSequence name="Color">0 1 0.8784314 0.5019608 0 0.45 0.9607843 0.44705883 0.13333334 0 1 0.4392157 0.09411765 0.07058824 0 </ColorSequence>
+            <Content name="DetailContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="DetailEnabled">false</bool>
+            <NumberRange name="DetailRotSpeed">0 0 </NumberRange>
+            <NumberRange name="DetailRotation">0 0 </NumberRange>
+            <NumberSequence name="DetailScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSquash">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Drag">0</float>
+            <token name="EmissionDirection">1</token>
+            <bool name="Enabled">true</bool>
+            <bool name="FlipbookBlendFrames">true</bool>
+            <NumberRange name="FlipbookFramerate">1 1 </NumberRange>
+            <string name="FlipbookIncompatible">Particle texture must be 1024 by 1024 to use flipbooks.</string>
+            <token name="FlipbookLayout">0</token>
+            <token name="FlipbookMode">0</token>
+            <int name="FlipbookSizeX">1</int>
+            <int name="FlipbookSizeY">1</int>
+            <bool name="FlipbookStartRandom">false</bool>
+            <NumberRange name="Lifetime">0.55 1.15 </NumberRange>
+            <float name="LightEmission">0.85</float>
+            <float name="LightInfluence">0</float>
+            <bool name="LockedToPart">false</bool>
+            <token name="Orientation">0</token>
+            <float name="Rate">10</float>
+            <NumberRange name="RotSpeed">-40 40 </NumberRange>
+            <NumberRange name="Rotation">0 0 </NumberRange>
+            <bool name="DefinesCapabilities">false</bool>
+            <token name="Shape">0</token>
+            <token name="ShapeInOut">0</token>
+            <float name="ShapePartial">1</float>
+            <token name="ShapeStyle">0</token>
+            <NumberSequence name="Size">0 0.3952 0 0.42 0.6032 0 1 0.052 0 </NumberSequence>
+            <NumberRange name="Speed">1.3 2.704 </NumberRange>
+            <Vector2 name="SpreadAngle">
+              <X>16</X>
+              <Y>16</Y>
+            </Vector2>
+            <NumberSequence name="Squash">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="Tags"></BinaryString>
+            <Content name="TextureContent">
+              <uri>rbxasset://textures/particles/sparkles_main.dds</uri>
+            </Content>
+            <float name="TimeScale">1</float>
+            <NumberSequence name="Transparency">0 0.28 0 0.62 0.52 0 1 1 0 </NumberSequence>
+            <float name="VelocityInheritance">0</float>
+            <Content name="WarpContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="WarpEnabled">false</bool>
+            <NumberRange name="WarpRotSpeed">0 0 </NumberRange>
+            <NumberRange name="WarpRotation">0 0 </NumberRange>
+            <NumberSequence name="WarpScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSquash">0 0 0 1 0 0 </NumberSequence>
+            <bool name="WindAffectsDrag">false</bool>
+            <float name="ZOffset">0</float>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="5">
+      <Properties>
+        <string name="Name">LancetWindow</string>
+      </Properties>
+      <Item class="Folder" referent="6">
+        <Properties>
+          <string name="Name">FxGlass</string>
+        </Properties>
+        <Item class="PointLight" referent="7">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">0.58</float>
+            <Color3 name="Color">
+              <R>0.5568628</R>
+              <G>0.61960787</G>
+              <B>0.69803923</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">30</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="8">
+      <Properties>
+        <string name="Name">ElevatorGate</string>
+      </Properties>
+      <Item class="Folder" referent="9">
+        <Properties>
+          <string name="Name">FxElevatorStatusBar</string>
+        </Properties>
+        <Item class="PointLight" referent="10">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">0.95</float>
+            <Color3 name="Color">
+              <R>0.5568628</R>
+              <G>0.61960787</G>
+              <B>0.69803923</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">38</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="11">
+      <Properties>
+        <string name="Name">ApseBayHub</string>
+      </Properties>
+      <Item class="Folder" referent="12">
+        <Properties>
+          <string name="Name">FxWestRoseCore</string>
+        </Properties>
+        <Item class="PointLight" referent="13">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">0.95</float>
+            <Color3 name="Color">
+              <R>0.9882353</R>
+              <G>0.57254905</G>
+              <B>0.1882353</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">38</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="14">
+      <Properties>
+        <string name="Name">CandleTrio</string>
+      </Properties>
+      <Item class="Folder" referent="15">
+        <Properties>
+          <string name="Name">FxFlame</string>
+        </Properties>
+        <Item class="PointLight" referent="16">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">0.9</float>
+            <Color3 name="Color">
+              <R>0.9882353</R>
+              <G>0.57254905</G>
+              <B>0.1882353</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">24</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="17">
+      <Properties>
+        <string name="Name">Brazier</string>
+      </Properties>
+      <Item class="Folder" referent="18">
+        <Properties>
+          <string name="Name">FxFireCore</string>
+        </Properties>
+        <Item class="PointLight" referent="19">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">1.35</float>
+            <Color3 name="Color">
+              <R>0.9882353</R>
+              <G>0.57254905</G>
+              <B>0.1882353</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">36</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+        <Item class="ParticleEmitter" referent="20">
+          <Properties>
+            <string name="Name">GothicFire</string>
+            <Vector3 name="Acceleration">
+              <X>0</X>
+              <Y>0</Y>
+              <Z>0</Z>
+            </Vector3>
+            <NumberSequence name="AlphaErosion">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <NumberSequence name="BaseWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Brightness">1</float>
+            <ColorSequence name="Color">0 1 0.8784314 0.5019608 0 0.45 0.9607843 0.44705883 0.13333334 0 1 0.4392157 0.09411765 0.07058824 0 </ColorSequence>
+            <Content name="DetailContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="DetailEnabled">false</bool>
+            <NumberRange name="DetailRotSpeed">0 0 </NumberRange>
+            <NumberRange name="DetailRotation">0 0 </NumberRange>
+            <NumberSequence name="DetailScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSquash">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Drag">0</float>
+            <token name="EmissionDirection">1</token>
+            <bool name="Enabled">true</bool>
+            <bool name="FlipbookBlendFrames">true</bool>
+            <NumberRange name="FlipbookFramerate">1 1 </NumberRange>
+            <string name="FlipbookIncompatible">Particle texture must be 1024 by 1024 to use flipbooks.</string>
+            <token name="FlipbookLayout">0</token>
+            <token name="FlipbookMode">0</token>
+            <int name="FlipbookSizeX">1</int>
+            <int name="FlipbookSizeY">1</int>
+            <bool name="FlipbookStartRandom">false</bool>
+            <NumberRange name="Lifetime">0.55 1.15 </NumberRange>
+            <float name="LightEmission">0.85</float>
+            <float name="LightInfluence">0</float>
+            <bool name="LockedToPart">false</bool>
+            <token name="Orientation">0</token>
+            <float name="Rate">14</float>
+            <NumberRange name="RotSpeed">-40 40 </NumberRange>
+            <NumberRange name="Rotation">0 0 </NumberRange>
+            <bool name="DefinesCapabilities">false</bool>
+            <token name="Shape">0</token>
+            <token name="ShapeInOut">0</token>
+            <float name="ShapePartial">1</float>
+            <token name="ShapeStyle">0</token>
+            <NumberSequence name="Size">0 0.684 0 0.42 1.044 0 1 0.09 0 </NumberSequence>
+            <NumberRange name="Speed">2.25 4.68 </NumberRange>
+            <Vector2 name="SpreadAngle">
+              <X>16</X>
+              <Y>16</Y>
+            </Vector2>
+            <NumberSequence name="Squash">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="Tags"></BinaryString>
+            <Content name="TextureContent">
+              <uri>rbxasset://textures/particles/sparkles_main.dds</uri>
+            </Content>
+            <float name="TimeScale">1</float>
+            <NumberSequence name="Transparency">0 0.28 0 0.62 0.52 0 1 1 0 </NumberSequence>
+            <float name="VelocityInheritance">0</float>
+            <Content name="WarpContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="WarpEnabled">false</bool>
+            <NumberRange name="WarpRotSpeed">0 0 </NumberRange>
+            <NumberRange name="WarpRotation">0 0 </NumberRange>
+            <NumberSequence name="WarpScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSquash">0 0 0 1 0 0 </NumberSequence>
+            <bool name="WindAffectsDrag">false</bool>
+            <float name="ZOffset">0</float>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="21">
+      <Properties>
+        <string name="Name">WallTorch_2</string>
+      </Properties>
+      <Item class="Folder" referent="22">
+        <Properties>
+          <string name="Name">FxFlame</string>
+        </Properties>
+        <Item class="PointLight" referent="23">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">1.15</float>
+            <Color3 name="Color">
+              <R>0.9647059</R>
+              <G>0.59607846</G>
+              <B>0.21960784</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">38</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+        <Item class="ParticleEmitter" referent="24">
+          <Properties>
+            <string name="Name">GothicFire</string>
+            <Vector3 name="Acceleration">
+              <X>0</X>
+              <Y>0</Y>
+              <Z>0</Z>
+            </Vector3>
+            <NumberSequence name="AlphaErosion">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <NumberSequence name="BaseWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Brightness">1</float>
+            <ColorSequence name="Color">0 1 0.8784314 0.5019608 0 0.45 0.9607843 0.44705883 0.13333334 0 1 0.4392157 0.09411765 0.07058824 0 </ColorSequence>
+            <Content name="DetailContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="DetailEnabled">false</bool>
+            <NumberRange name="DetailRotSpeed">0 0 </NumberRange>
+            <NumberRange name="DetailRotation">0 0 </NumberRange>
+            <NumberSequence name="DetailScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSquash">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Drag">0</float>
+            <token name="EmissionDirection">1</token>
+            <bool name="Enabled">true</bool>
+            <bool name="FlipbookBlendFrames">true</bool>
+            <NumberRange name="FlipbookFramerate">1 1 </NumberRange>
+            <string name="FlipbookIncompatible">Particle texture must be 1024 by 1024 to use flipbooks.</string>
+            <token name="FlipbookLayout">0</token>
+            <token name="FlipbookMode">0</token>
+            <int name="FlipbookSizeX">1</int>
+            <int name="FlipbookSizeY">1</int>
+            <bool name="FlipbookStartRandom">false</bool>
+            <NumberRange name="Lifetime">0.55 1.15 </NumberRange>
+            <float name="LightEmission">0.85</float>
+            <float name="LightInfluence">0</float>
+            <bool name="LockedToPart">false</bool>
+            <token name="Orientation">0</token>
+            <float name="Rate">10</float>
+            <NumberRange name="RotSpeed">-40 40 </NumberRange>
+            <NumberRange name="Rotation">0 0 </NumberRange>
+            <bool name="DefinesCapabilities">false</bool>
+            <token name="Shape">0</token>
+            <token name="ShapeInOut">0</token>
+            <float name="ShapePartial">1</float>
+            <token name="ShapeStyle">0</token>
+            <NumberSequence name="Size">0 0.429 0 0.42 0.649 0 1 0.055 0 </NumberSequence>
+            <NumberRange name="Speed">1.43 2.97 </NumberRange>
+            <Vector2 name="SpreadAngle">
+              <X>16</X>
+              <Y>16</Y>
+            </Vector2>
+            <NumberSequence name="Squash">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="Tags"></BinaryString>
+            <Content name="TextureContent">
+              <uri>rbxasset://textures/particles/sparkles_main.dds</uri>
+            </Content>
+            <float name="TimeScale">1</float>
+            <NumberSequence name="Transparency">0 0.28 0 0.62 0.52 0 1 1 0 </NumberSequence>
+            <float name="VelocityInheritance">0</float>
+            <Content name="WarpContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="WarpEnabled">false</bool>
+            <NumberRange name="WarpRotSpeed">0 0 </NumberRange>
+            <NumberRange name="WarpRotation">0 0 </NumberRange>
+            <NumberSequence name="WarpScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSquash">0 0 0 1 0 0 </NumberSequence>
+            <bool name="WindAffectsDrag">false</bool>
+            <float name="ZOffset">0</float>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="25">
+      <Properties>
+        <string name="Name">LancetWindow_2</string>
+      </Properties>
+      <Item class="Folder" referent="26">
+        <Properties>
+          <string name="Name">FxGlass</string>
+        </Properties>
+        <Item class="PointLight" referent="27">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">0.55</float>
+            <Color3 name="Color">
+              <R>0.69803923</R>
+              <G>0.7529412</G>
+              <B>0.83137256</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">32</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="28">
+      <Properties>
+        <string name="Name">ApseBay</string>
+      </Properties>
+      <Item class="Folder" referent="29">
+        <Properties>
+          <string name="Name">FxRoseWindowCore</string>
+        </Properties>
+        <Item class="PointLight" referent="30">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">0.95</float>
+            <Color3 name="Color">
+              <R>0.9647059</R>
+              <G>0.59607846</G>
+              <B>0.21960784</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">44</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="31">
+      <Properties>
+        <string name="Name">Brazier_2</string>
+      </Properties>
+      <Item class="Folder" referent="32">
+        <Properties>
+          <string name="Name">FxFireCore</string>
+        </Properties>
+        <Item class="PointLight" referent="33">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">1.35</float>
+            <Color3 name="Color">
+              <R>0.9647059</R>
+              <G>0.59607846</G>
+              <B>0.21960784</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">38</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+        <Item class="ParticleEmitter" referent="34">
+          <Properties>
+            <string name="Name">GothicFire</string>
+            <Vector3 name="Acceleration">
+              <X>0</X>
+              <Y>0</Y>
+              <Z>0</Z>
+            </Vector3>
+            <NumberSequence name="AlphaErosion">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <NumberSequence name="BaseWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Brightness">1</float>
+            <ColorSequence name="Color">0 1 0.8784314 0.5019608 0 0.45 0.9607843 0.44705883 0.13333334 0 1 0.4392157 0.09411765 0.07058824 0 </ColorSequence>
+            <Content name="DetailContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="DetailEnabled">false</bool>
+            <NumberRange name="DetailRotSpeed">0 0 </NumberRange>
+            <NumberRange name="DetailRotation">0 0 </NumberRange>
+            <NumberSequence name="DetailScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailSquash">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="DetailWarpStrength">0 0 0 1 0 0 </NumberSequence>
+            <float name="Drag">0</float>
+            <token name="EmissionDirection">1</token>
+            <bool name="Enabled">true</bool>
+            <bool name="FlipbookBlendFrames">true</bool>
+            <NumberRange name="FlipbookFramerate">1 1 </NumberRange>
+            <string name="FlipbookIncompatible">Particle texture must be 1024 by 1024 to use flipbooks.</string>
+            <token name="FlipbookLayout">0</token>
+            <token name="FlipbookMode">0</token>
+            <int name="FlipbookSizeX">1</int>
+            <int name="FlipbookSizeY">1</int>
+            <bool name="FlipbookStartRandom">false</bool>
+            <NumberRange name="Lifetime">0.55 1.15 </NumberRange>
+            <float name="LightEmission">0.85</float>
+            <float name="LightInfluence">0</float>
+            <bool name="LockedToPart">false</bool>
+            <token name="Orientation">0</token>
+            <float name="Rate">14</float>
+            <NumberRange name="RotSpeed">-40 40 </NumberRange>
+            <NumberRange name="Rotation">0 0 </NumberRange>
+            <bool name="DefinesCapabilities">false</bool>
+            <token name="Shape">0</token>
+            <token name="ShapeInOut">0</token>
+            <float name="ShapePartial">1</float>
+            <token name="ShapeStyle">0</token>
+            <NumberSequence name="Size">0 0.741 0 0.42 1.121 0 1 0.095 0 </NumberSequence>
+            <NumberRange name="Speed">2.47 5.13 </NumberRange>
+            <Vector2 name="SpreadAngle">
+              <X>16</X>
+              <Y>16</Y>
+            </Vector2>
+            <NumberSequence name="Squash">0 0 0 1 0 0 </NumberSequence>
+            <BinaryString name="Tags"></BinaryString>
+            <Content name="TextureContent">
+              <uri>rbxasset://textures/particles/sparkles_main.dds</uri>
+            </Content>
+            <float name="TimeScale">1</float>
+            <NumberSequence name="Transparency">0 0.28 0 0.62 0.52 0 1 1 0 </NumberSequence>
+            <float name="VelocityInheritance">0</float>
+            <Content name="WarpContent">
+              <null>
+              </null>
+            </Content>
+            <bool name="WarpEnabled">false</bool>
+            <NumberRange name="WarpRotSpeed">0 0 </NumberRange>
+            <NumberRange name="WarpRotation">0 0 </NumberRange>
+            <NumberSequence name="WarpScrollSpeedX">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpScrollSpeedY">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSize">0 0 0 1 0 0 </NumberSequence>
+            <NumberSequence name="WarpSquash">0 0 0 1 0 0 </NumberSequence>
+            <bool name="WindAffectsDrag">false</bool>
+            <float name="ZOffset">0</float>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="35">
+      <Properties>
+        <string name="Name">CandleAltar</string>
+      </Properties>
+      <Item class="Folder" referent="36">
+        <Properties>
+          <string name="Name">FxCandlesLFlame</string>
+        </Properties>
+        <Item class="PointLight" referent="37">
+          <Properties>
+            <string name="Name">PointLight</string>
+            <BinaryString name="AttributesSerialize"></BinaryString>
+            <float name="Brightness">0.85</float>
+            <Color3 name="Color">
+              <R>0.9647059</R>
+              <G>0.59607846</G>
+              <B>0.21960784</B>
+            </Color3>
+            <bool name="Enabled">true</bool>
+            <float name="Range">24</float>
+            <bool name="DefinesCapabilities">false</bool>
+            <bool name="Shadows">false</bool>
+            <BinaryString name="Tags"></BinaryString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

@@ -112,6 +112,19 @@ export class StudioMcpClient {
     return studios[0];
   }
 
+  // Studio's MCP bridge takes a few seconds to accept a client after Studio (re)starts or a place
+  // opens; the first attempt failing says nothing about the second.
+  async connectWithRetry(attempts = 20) {
+    for (let i = 1; ; i++) {
+      try {
+        return await this.connect();
+      } catch (error) {
+        if (i >= attempts) throw error;
+        await sleep(1000);
+      }
+    }
+  }
+
   async callRaw(name, args, timeoutMs = this.timeoutMs) {
     const res = await this.rpc("tools/call", { name, arguments: args }, timeoutMs);
     if (res?.isError) {

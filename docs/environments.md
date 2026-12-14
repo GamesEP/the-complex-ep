@@ -42,6 +42,11 @@ See [places.md](places.md).
 rather than publishing across: only `staging` uploads assets, and `main` checks that no asset id
 is missing, so a change that skipped `staging` fails rather than shipping with silent media.
 
+To put a change on the develop universe without a push (the teleport smoke test needs one),
+`make publish-dev` does the same stamp-and-upload by hand, to the development row of `Config.ENV_IDS`
+only, and refuses to overwrite Studio edits nobody pulled. See
+[places.md](places.md#publishing-to-the-develop-universe-by-hand).
+
 **Tier zero is `make dev`.** Rojo into Studio absorbs most iterations and costs nothing. The dev
 universe is for what Studio genuinely cannot show you: replication timing across real clients,
 mobile, several players at once, real DataStore behaviour. Publishing to check something Play
@@ -280,7 +285,8 @@ A fourth (a soak universe, a per-team sandbox) is a name and a row:
    it does not name, and that reads as off — a new environment must not inherit a feature by
    accident.
 3. A GitHub environment named after the branch that publishes to it, with its own
-   `ROBLOX_UNIVERSE_ID` and `ROBLOX_PLACE_ID`, and the branch added to `publish.yml`'s trigger.
+   `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` (the Lobby) and `ROBLOX_RUN_PLACE_ID`, and the branch
+   added to `publish.yml`'s trigger.
 
 Worth waiting for. Two environments is right until `staging` is permanently occupied by somebody
 else's half-finished work.

@@ -1,0 +1,484 @@
+{
+  "assets": {
+    "ApseBay": {
+      "assetId": "83617340676021",
+      "revision": 2,
+      "hash": "37c44b712277e338d07bfef4d5ec03768228b00db02834ae7d4962070366da32",
+      "geometry": "3f604a5a6717745e25f94c1de0c27cccd17dbacbfd83739641b82f4e96c175f4",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "69eb5a6e6ff57bf39e67f6eee7646e59325f1e3a239ae65760d7795540c832da"
+    },
+    "ApseBayHub": {
+      "assetId": "97641724096624",
+      "revision": 1,
+      "hash": "452d8772d316216a81c35cabe5443ae407fb6b97787b251f9c52b70edd4a8807",
+      "geometry": "0a23e49135415ef85c58bdb064b08950efbbd7392bc7ff20e8849440c581f12b",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "f894aa8044ed3d70a2dc1ee14ef8e56dedba811360ce1a3f49ac53d1ca3ab422"
+    },
+    "ApseBayHub_2": {
+      "assetId": "84118803185552",
+      "revision": 1,
+      "hash": "a53004daf33a055eab248d1090c57a444d63512f9786b3ebcc5f2864d0ac30d6",
+      "geometry": "675bfe2d8c5aac82116835ac4d3ac3a5425369900a418af65164cb25115e16e6",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "414bc072af96dcdeca5f7aa436ac3f66b40e0bf1aa13cbbf3468d450598173ce"
+    },
+    "Banner": {
+      "assetId": "83801062206349",
+      "revision": 1,
+      "hash": "118f4da180be4cb87b4a5aa1cb5606b31fef5df6262cc03cf9a4e4cdbdc197ef",
+      "geometry": "5c050b569a610b672cad7eb90365627aca1ac3ea714666526edd66fb953b05ef",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "d0d2a2575e2b3076266df5f5f066646ca2bc0619d99d2fe0e4f7a1ef46aeac02"
+    },
+    "Banner_2": {
+      "assetId": "70459432888898",
+      "revision": 1,
+      "hash": "f24974bd30cc56a325a0031f17a0d8bb614dd5aa135ea4e2e382623d52c19711",
+      "geometry": "97c63c9c9caa5b14723f3256fbabb1e378a54d91adfc8209c79c40216a1ed841",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "7f2e24664169c92cf93d8a819a3e085179ea89bb6b7755e62578c5ef7eb32f29"
+    },
+    "Belfry": {
+      "assetId": "118195682031258",
+      "revision": 1,
+      "hash": "fd974a7172f8b7b793fc7e79c508272a1f3db5332a5f8a5f0920ef3b54e51be7",
+      "geometry": "a6d0fbc4794de2c1ceade141b2f20406b30b9f9ee1cf88b24398810b9242221e",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "980a8c708732ba84006baf069511b856b957fa5cc80b97d900d267ba38a87a15"
+    },
+    "Belfry_2": {
+      "assetId": "74093726087444",
+      "revision": 1,
+      "hash": "5054a56c6fcdb826b4ea49d65cc2936f56f01513f519ef4a30380cc8b13c2051",
+      "geometry": "da41a38b676481a2b3bb33faf3bb288976b29ad15aa68cfeec985c167eb54d34",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "a78d179f620942947367806d56be602e8c90604145e66fa66629dd8e5eae529e"
+    },
+    "Belfry_3": {
+      "assetId": "117675286586651",
+      "revision": 1,
+      "hash": "652ac41b85f5a87f66c2b531995d41808ef1e506b3a9114cbd8e74e16faf751c",
+      "geometry": "2f15e7e42f42b4f60712b43ed783a0a635981a85cc3c25a4524c8182507dc57d",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "ab18f4c51431eca7bb2fdb438229f858accac5e80d142963bbe90f11dcf7c7b8"
+    },
+    "Bollard": {
+      "assetId": "82263036138823",
+      "revision": 1,
+      "hash": "8325070588c579e3f5e140d0d6d9b82d13664f125a48332925b77dcf766e9706",
+      "geometry": "d822dc6c7a57c1881c2c93b93d49e2ec68107881e56bb7ad4621017e02737268",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "5635900a8c4acf7c817e65cbb31e0b5e4cf6cdb2bf082bdf1d72b2107bc28180"
+    },
+    "Brazier": {
+      "assetId": "100347454267673",
+      "revision": 1,
+      "hash": "8486109f5e7d4c190a9c904fc87751340792f71894726c7e2188b582eb8cf550",
+      "geometry": "f3c5e3c9a09138418e36d8755b0884670b15ae610bd37e21cdff9fd26f82168a",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "f1a184e8348cb48ee4d53eac4c30b8257530e5327950ed8ae1b15e40f2836eef"
+    },
+    "Brazier_2": {
+      "assetId": "131028200025209",
+      "revision": 3,
+      "hash": "d2ad703dc20f120e3b464ef070094186077f9c175aa964d4395f30f228f83fa5",
+      "geometry": "00e7385337c79ac729f0c257dff6952e0be0337d64e5eb0b07be36795ad71090",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "139e1f9e72f0740eddc8aca9aecfa16103b35e48f2132cc29a21f08fc8421732"
+    },
+    "Buttress": {
+      "assetId": "97006758165597",
+      "revision": 1,
+      "hash": "a14803449ab47645f588d9f47aad51d022aa2ba48d00dbd730ba3e0089377216",
+      "geometry": "ca01ab0c1aea87b142f2c0957c15184d22ea90c5f036ff6988677b565074d122",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "51a02b9b91dcf1107b29a1f303ccecb81ddafad81bfa76b40387597df7513e6d"
+    },
+    "CandleAltar": {
+      "assetId": "133096536334589",
+      "revision": 1,
+      "hash": "dc520b02cc800d4a08dea3ea8b2bcd03299340f2b16344e6b60df93dc00b1d8c",
+      "geometry": "65f09efe3019c86fb15f7abe9a92fb3a19ba48fe568548f2b6d43b63f89756d2",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "7253d887c495044f20bb4ac52bb0eb91dc49e40440095b2921777299815d25fc"
+    },
+    "CandleAltarHub": {
+      "assetId": "83564226410753",
+      "revision": 1,
+      "hash": "2729e95bf765e2b75cbf93d5438ba4bf8cc58b4b2424dbd621de056924deb386",
+      "geometry": "3fd133257d5480c5375605a804b12938fc6183d70299f2026c59f5d31b374cf0",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "f8639a9421d2d62114fad0dbaffb43634ad0f0250999d8b74d6255d6a375c2d2"
+    },
+    "CandleTrio": {
+      "assetId": "88086240190580",
+      "revision": 1,
+      "hash": "7f17263b704146a21f49c4b59c6b2de1e304a494f7f244e536d1635f6e1cad1e",
+      "geometry": "8b84c25791a261d20eb7d4ff24d7bf4dddf95470480299169c28f51504e7d927",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "703a3f98d9fa9bd76f871ad4e8d75af434e948f0d60c783d8e93df6950a5bf7b"
+    },
+    "CandleTrio_2": {
+      "assetId": "110221776851510",
+      "revision": 1,
+      "hash": "16a83ba7e592dfe3bc6816210decd7c59f1b75234191e8781dfb5ebfc367ab15",
+      "geometry": "43b362d389d3f2ab9b64687226f1d75d7c278f10326e0dfc697ab2c21ee4b8e6",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "10751e2eb3ad4180561382a6b219780823522f3d0673bae775efdeaccb7ac734"
+    },
+    "CathedralPillar": {
+      "assetId": "97326248134619",
+      "revision": 1,
+      "hash": "6a7bdc35ab6761fcbb96ed0086b77942c6dcf7e01f8470bf10f31ed9c95850de",
+      "geometry": "f414d258754ac722870924bb091372a1e77ca334e4139e546410f75e910373d4",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "7398dbafefbfb854f12d7771f26c0b42b7ccccc8917fb59958de50729cbad1f5"
+    },
+    "CathedralPillar_10": {
+      "assetId": "135001774468695",
+      "revision": 1,
+      "hash": "37eef4bad89368a07331797120dd17fe7c5b1edcd50a57c6539c35f1fcab8985",
+      "geometry": "5bed9f26a422315f90916b60c8f0f6fa3e898f70b14c124dad30e5ee04b91dcf",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "2294857f280b08ede6da85a12cf3aa9adaf412f7aece62a9fbd982868f8cda05"
+    },
+    "CathedralPillar_11": {
+      "assetId": "89748233344676",
+      "revision": 1,
+      "hash": "75c93b6d6561a2dbced48aa673c874b0453817b053255de07307122e92a892b4",
+      "geometry": "fd77346cc982ad3c77c7ab8a0e5c582820719a8619d0db0cb492cfaa72c429f4",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "76414e7ddfeee36c8e197997589975f713b0d3dd6411f8adc3fd0482f168a43b"
+    },
+    "CathedralPillar_12": {
+      "assetId": "75028752372213",
+      "revision": 1,
+      "hash": "f512bbe919913f2e46f6db043a5bf2de49286c1cdbabd0e295b9c885ccf2f744",
+      "geometry": "ab6ab0d6b0d2b7327e41453488a0ffde6962337aa689d47d153818d972c9542a",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "308560eed61efdf3dd233f7972561d0eb3282cba2164915cbe50a8a9bca68335"
+    },
+    "CathedralPillar_13": {
+      "assetId": "82229411337606",
+      "revision": 1,
+      "hash": "909778bbbb0ee63fe02606ae57effd510c23e416652d913fd57848768be4ad62",
+      "geometry": "49a4f0cd09cd87fb5732d14a8a3653435aa7c4eda8820ceb2e1fe8b18ee337d1",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "0fd14bf7ce0c1c91f702c257bc8c710dae412a6ad202975614edd8b7bcfc4fea"
+    },
+    "CathedralPillar_14": {
+      "assetId": "106798506613047",
+      "revision": 1,
+      "hash": "2272a5881aac8f1d46c00308eb17b576bdc6b033aeb35457b0e187905586fecb",
+      "geometry": "94162d48715f5f2cfc8376c7ac23a36b273d6c619b478da430e944b9dfb4957d",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "65ce089896eb213adb720713420e2c930df66f6afaeb56af84114b4197b20cc6"
+    },
+    "CathedralPillar_15": {
+      "assetId": "118557038094632",
+      "revision": 1,
+      "hash": "b45fe42654aa33c4ee3c749ea792f2a3f8297fc23b6af21940da443d698af1f4",
+      "geometry": "6dc17d220c292768458321369592732a715aaaca300093a781c7a49f1ee64685",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "c688a886875b1bd04e361d19e6652029c98621d0f040f5a372a31212b4e99e34"
+    },
+    "CathedralPillar_16": {
+      "assetId": "99188048931288",
+      "revision": 1,
+      "hash": "d17b52f2a1a1181d0c6caac2f7ef47a9718afd2062752ecb26d0ac430f2b57b6",
+      "geometry": "055ad659339347eb94e0a9c178b1c4e8cb0d73dcaa0d9560663ef1aeb836a963",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "14d05e1a2a612574275d14366c9e069d4408f0d8b3cca082d513fa3919e9dede"
+    },
+    "CathedralPillar_2": {
+      "assetId": "114596413953951",
+      "revision": 1,
+      "hash": "59d0fc2b2a05480b73ba4f83f7f52e3ed79de569f8aec7da36f4d6b1eac1ae1d",
+      "geometry": "9df8b59d35e9924874cda5a56ad3a586bc42a01f1432853512fd41d2df580580",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "618a40f359f499292fc1fa3aae935733c7eb988f5afc18133b06fe1d0ca5069c"
+    },
+    "CathedralPillar_3": {
+      "assetId": "87891426321833",
+      "revision": 1,
+      "hash": "59b3658a596f481d88905821c100114f0554c82007e0539eb20643d0ffadfc9a",
+      "geometry": "701505932332723f4977ecc5381a766c1f81576aeca433a6b3267a56415fbfb4",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "daeaaeedd16881ca4b3387dce3278930b854dc2ad547ddc699bf76036cdd0cd7"
+    },
+    "CathedralPillar_4": {
+      "assetId": "96178455811329",
+      "revision": 1,
+      "hash": "db84e27dd5718ee6807eca46b75d135abf77059bf425c571e728627f3846e6a3",
+      "geometry": "1f5c56d4a5416daa8ab842c0da6274daa0b0f45872c5002e045a44e5ff392ec2",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "d4c90b016860100abe3dcd47d2dbee9b26e24cfa6f131b027be659b8863038d2"
+    },
+    "CathedralPillar_5": {
+      "assetId": "129454005767685",
+      "revision": 1,
+      "hash": "8b7dbc403abb3ff076f09e73db70de31eb45afc8f3dc9b935f07425ca81c8cb9",
+      "geometry": "f9330fc4b63af96d488e8f7e5e350cea05f73e50340866b303fa364e772174f1",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "d39384ddec43ca5f387475df2feed069773a6fc5e3f070ffeab3eeec1510eb89"
+    },
+    "CathedralPillar_6": {
+      "assetId": "120769503906925",
+      "revision": 1,
+      "hash": "e7e443e4a40e0a016d106910f819330cae072f92b8b93b2e36d6c73ae58e7752",
+      "geometry": "72e8327b2415e7e08b0465c75a31b03440dbbdb4d51552dd24135d61226884df",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "166659e0724d4875b1b42a5af671f2cfc8731e189cb21f98698d6e912403faa8"
+    },
+    "CathedralPillar_7": {
+      "assetId": "111493209377946",
+      "revision": 1,
+      "hash": "1f9b9d9030243fed89044252b9135cd4635bc1f6c663ef11e44bc8f893cd9f74",
+      "geometry": "cb24fe802dce8f195c1d570d60e5d1ccef8cab1f9f951dbd89caa52960bd9eed",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "232f72b7f43dafce9206b2425ec07e6dc251945dfff05d1a8ec09fa39c5a7ab2"
+    },
+    "CathedralPillar_8": {
+      "assetId": "137401482208516",
+      "revision": 1,
+      "hash": "2f8bf2ec05c5e4c75267fe062d0b00f874530c12919a312479076949e396916a",
+      "geometry": "1a2cea580c8f2403a242c7d80ed3873fead9fcda555ac0692eefdf2e521e7761",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "83f41c720669935e7cd143de1fa87090ecc69876bab28e21fbbbbf1bc3e6e151"
+    },
+    "CathedralPillar_9": {
+      "assetId": "139021048175355",
+      "revision": 1,
+      "hash": "c6d9190968aa68c367ef84cd6cdc82f2c2b0fc92b30d1787eb881b171fc48402",
+      "geometry": "fc88c24125307adc63343c153d59d7a886f0ffe7e86d3eb0cf15be1a720dacd9",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "b94757fa956c832adba3e8ee80db29d000af91af1f0a0f572f2fb466516f533a"
+    },
+    "CenterDais": {
+      "assetId": "113334055077064",
+      "revision": 1,
+      "hash": "9ad5415f75b536b6a972c1b13ece7f098ce5802f7c8ea290b9f4a6cc0ac29f7c",
+      "geometry": "1be7498298c01ff5617301ccb08733107cdbdda1f0a120a3806b2d233b098231",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "84e3153086df312b86bd69aefeb9b63bc0a2ca5b1c070cedf22c5672d876bd78"
+    },
+    "Chest": {
+      "assetId": "74601886561980",
+      "revision": 1,
+      "hash": "dafa9149651078dcaf232052d460f67991fd9aa349bf071d16aa4bb4c9551232",
+      "geometry": "b24cc42233a66ffac8d0f89bb131b74cdae35ac39be68a6e1ea2260af7e2a1bb",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "e49837f8801d9e455551dde18d37842c17010ebea9c24a2640aec29a012b364c"
+    },
+    "Chest_2": {
+      "assetId": "76174820220559",
+      "revision": 1,
+      "hash": "25ddca23403079ac63180730009f5705844010cc2369a70cd7f0df4991a8a91e",
+      "geometry": "3ab07af3ac81b972b0c12ad0db691096cbaddf7c3f3a0e1c96fc1ae4425c2474",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "6df920f0afe12d77b4bfeaf2a52676ce0e8ec116bb6fe2fbca7c04027de46e1b"
+    },
+    "Chest_3": {
+      "assetId": "126372485942391",
+      "revision": 1,
+      "hash": "f3a5aa1ed900ab67d10bfded9ce8aa190fd3b39c7f3aff81c086a662d7f56a4a",
+      "geometry": "8ce131498dd3516f4542882d5fa5164d17350b9c05064b4c6d212c342305b7bc",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "eb98a30819687ed68767f746fc7f0388c507dc6ce7b0615ddba88e6b2b382d9f"
+    },
+    "Chest_4": {
+      "assetId": "119805559837329",
+      "revision": 1,
+      "hash": "64a31a14c3e2138b108ddd31ba3c2abe469285a8d39fcf0206b96719bb6fae32",
+      "geometry": "3d4fc3e512f8203aba6a65d45ccff6aba7db704b633ac959f2a805adf3520bc7",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "af9594a7434ecf1f915feb3360476d03f1d27fc448526b45595c70e02b49ba3e"
+    },
+    "Chest_5": {
+      "assetId": "126829911064826",
+      "revision": 1,
+      "hash": "3202d33c8160851bcfd927ad8592f0cd6566a45c9383bbbd51938b1c022f659f",
+      "geometry": "4aa6a2da46da3394f30dbff263dbdc6c4a1a6f739436c25070554998715e647c",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "639c5f3062c8deeb960b48be9d0b6c7a7b6bf43f67c5475e5edec6d1dab9af99"
+    },
+    "Chest_6": {
+      "assetId": "134774044424420",
+      "revision": 1,
+      "hash": "144af6fc84f1c2bd167908c78d8b038ca6e63896367543eaaa35aa95cfd02bb8",
+      "geometry": "73c4cebcb1b6e9aaa6e1c70e169c3562331d0c6914e1d517dbac00819de4e61b",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "be9f380a0d39da4f996956a5976fd5b903bc88734f0d2e53cd9199670e52a342"
+    },
+    "CoverBunker": {
+      "assetId": "118553401319395",
+      "revision": 1,
+      "hash": "e4bb7a4bea107548095d83b4b4a88bbd00ebd6c2eddcb403622bde9a746fe138",
+      "geometry": "b28b878443d90e1427d55ee88c4de8b1ee42787cf1467996826fbaa9fe150092",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "d427eefac8ab92dd71794ca984f74f15219e2c0d8006ecab5d7ded6763dcd813"
+    },
+    "CoverBunker_2": {
+      "assetId": "80502197570970",
+      "revision": 1,
+      "hash": "577663dd5f79372c49db60408cf276193cb17d4f225692168be865dd9f11f264",
+      "geometry": "06f9c3cc3033d0bbc83d4acae9c2aaa05be3407cd0245d4820c11d16ed73930f",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "aeaa2ba32a12d271df783e083ca8cfeecb413974f8b178f0c6bec585f8d8d476"
+    },
+    "CoverBunker_3": {
+      "assetId": "103686341788363",
+      "revision": 1,
+      "hash": "d7293025f5bd35ec56ffb682999f46fbe484987348962be6ab1686bac6a877a6",
+      "geometry": "8be32bb1d60ed08f699a56d608f2e69e85e61254de7652998cba79e59815599c",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "68b9ab7a58c9aa740fcaff9b7e3897ae389179f6b4b55f00fbd36a51153f57b2"
+    },
+    "CoverBunker_4": {
+      "assetId": "97693233856508",
+      "revision": 1,
+      "hash": "8d61215d800c8c62edf6d603ee485a0388ce99d60eb8d79f3e8710b7882e4db4",
+      "geometry": "551a10036d40581914035ec350b232fab9071174d0accbedfd278d63b4e94c5c",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "839a33d38d961d0ef66d95916f9d76d29d75aff428b1cd5cde41a3fc6280323c"
+    },
+    "CryptGrate": {
+      "assetId": "132324325027833",
+      "revision": 1,
+      "hash": "32cb0b5491f12be3a893a56a9a82eddc2f3f82585f63b36e0eb1be372a4a72ec",
+      "geometry": "764055b76eb056bdae257ed227ade3b6df98af1cef83e0bfb9838b999aaafc89",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "94955c9db7783cb092ec82142d41c098aee778327e4004fd2d1c63216606cadf"
+    },
+    "CryptShrine": {
+      "assetId": "97127487143127",
+      "revision": 1,
+      "hash": "624fd28ff926827dcca2ce7a5ada4a0e37a2942f6f0ddbc7e0780c68815a7365",
+      "geometry": "c6b17088300d615b656b4fe12b6afa7c6662c0e4d71e2399b07281c7ed8843b8",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "0902b2f7c0392fb7134ad1214a7e93229e78098f33c59ca38a8f7b25481de0b0"
+    },
+    "ElevatorGate": {
+      "assetId": "73985492024499",
+      "revision": 1,
+      "hash": "7ecdd4540fcfd91ee5f7f9a4be9d00bc3ef87b46c16ccd257f5ed95e93549d35",
+      "geometry": "856578826051cebb87d6067526e7d9e428f96d153a506e91c677a2b0ce42add7",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "47f44cfd601a40a755f2794484ab92f7e6912387122dfc8eeef55789fbbfcda2"
+    },
+    "HubChest": {
+      "assetId": "104577902764474",
+      "revision": 1,
+      "hash": "38d6934ae6740aa88597bf7ad38790ee506597273a5f7beb80c430f63bb5110b",
+      "geometry": "f4bde6184af03381703d491e927d3f97c6c79540e114f0f33aeb58ac7a1b4c52",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "3c2eff115796f28d55831b5974e0696f0aa5ae77d31adfc83cff1a9b5c2751cf"
+    },
+    "HubColumn": {
+      "assetId": "118228092215560",
+      "revision": 1,
+      "hash": "e8a0f54b070fc27cc3da0c3ac46fa09fc1917a03f2388497c6b53d060a8362f6",
+      "geometry": "2e920acf77397bf3ae05da26a212f5cfa40e48391f955bf9b5e0e71d8b8b0940",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "1bf0e4772a311738664f28621e2c929e1776bbdba5599bfe84596e7d67ea0c8f"
+    },
+    "LancetWindow": {
+      "assetId": "115351182090060",
+      "revision": 1,
+      "hash": "537174e124f129dbffcfa3238ea86c2c41f07c4b8fc0b59a521d3703d5901089",
+      "geometry": "89c799497acb527b30454e40d182e61f19ac56079004f00fffea8599a7ab49ad",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "9c26ea4f58829e4859f27ac18542f751b6708fcf72bfa645e686d319dde6d9d2"
+    },
+    "LancetWindow_2": {
+      "assetId": "130758062077540",
+      "revision": 2,
+      "hash": "ce45c3f6ee077da99ff507f87c244af08db98fa5fdcaa15bec32148e5fc4caf9",
+      "geometry": "2aeeaeb787fc034120a424dd293b4f0d629d0b1ea4be6dfcdce6bc1d718d2140",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "bb9423b90a6c8fc70e185244829b2714747680ad97c3ab77fc643af2f5dab27f"
+    },
+    "Merlon": {
+      "assetId": "100669614065576",
+      "revision": 1,
+      "hash": "80a36e2d4d186c0274d1b0f9c5ec0a1c0ebcf575ae54a7dd1b6e727462adf6b3",
+      "geometry": "020da24d177671be478b35bf159990c1caae2642c13b7cf72fee95b90f0a99a6",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "b91a16a70d8c738515928926882166ca998442dc514b1c6355e256b53639bda2"
+    },
+    "Merlon_2": {
+      "assetId": "112383085223381",
+      "revision": 1,
+      "hash": "ce0a6ed4097b22e4f9afbddf49d5f5dc9775d31510caa39d773a390d8c89d5c1",
+      "geometry": "0ff6639c9771d77560d55b032fecac5e3907f0e294165ef66ec23ef83195e675",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "12b3b66f7e8bd926cac5c00ed9e2d442724fad30be7b7c821a134e9407eb6662"
+    },
+    "PostFinial": {
+      "assetId": "138327127085622",
+      "revision": 1,
+      "hash": "b9e0f6e012d2b68c3003ee96e344d87d15b542c73cd7a317340db170d4efda0f",
+      "geometry": "e866ff3319d39b88cf8a937c54afb37565e6213d10ad9c45684ee02cf3fbdfb2",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "3798694d228d83ce63e9488527b7bb21c19afe0bf4ffd4e9ec878c410bfbc966"
+    },
+    "PostFinial_2": {
+      "assetId": "89173418529969",
+      "revision": 1,
+      "hash": "16c8f82e8a80046a1e2f1ac1bd46022ac5294434ff63d2700f5ea63bbee2f344",
+      "geometry": "2d8247a5502fcea41558e0298ee853c9ae67e69ad648c00fe07baadd56ef6c5e",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "41a30f95bb5a310abb6134f40ccfe40feff645a6e1b43a93cbc5aaf6f3a38bb2"
+    },
+    "QuadInlay": {
+      "assetId": "111353352626347",
+      "revision": 1,
+      "hash": "4c4d5f4c7848103bafc430c1dc78fc3aaff786b2a7d780f0c186d10a7a31f00a",
+      "geometry": "a667f1088577fbcaa471e875a610c114f9ef69b48af791f009808f3e21e3df78",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "cb92a849569d36a9aedf876031a3523dc00d4337b6487880da5aef9ed18a3b2f"
+    },
+    "StagingDais": {
+      "assetId": "82186650516548",
+      "revision": 1,
+      "hash": "7c6b5d1a84ce1ea8fc10d1456a491b7aa45b488e079c92df8bfd3d3b669d4aa8",
+      "geometry": "fd9f904a6795dac7b216bb4158540c1f4d43232b474ceb6cc9a8d780fe4894be",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "ae448db94758cccdd6bf7a23e0f4c6dc2adace167521d2b3c5733e4cda3925ae"
+    },
+    "Tomb": {
+      "assetId": "122777363538266",
+      "revision": 1,
+      "hash": "21cc95d8dfbe020a4f5f24f76240b59cd19cc8ea5949b3e9a1919f555b496907",
+      "geometry": "4ae2015030a0d9b96fc6a47fb45b0fdd4d2aeac5e5e5a25bea2443a7f76f0ec4",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "6377c0dd987475aec70cd4ebfe8eaf5e6de8193fc8cd861e575125a153ba60ab"
+    },
+    "WallTorch": {
+      "assetId": "95294553279611",
+      "revision": 1,
+      "hash": "761e791718d83f4bf808ccd5dcfc0498ab50277d0c80dfdc10371fed8437b815",
+      "geometry": "3ca21e73d19f11e53c6cf0f3dcd4f0124dee4beb1b18a336f2a2132b2b2dc68a",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "50a3504101efd524f3471f4fb0199e2d99d370bbb0bd20ee5830f83512396780"
+    },
+    "WallTorch_2": {
+      "assetId": "79988523996163",
+      "revision": 3,
+      "hash": "8ada51fcc76451019907815914b22751974575fa967ea5485a0d50865eb38f0b",
+      "geometry": "9dc1946fdf081aa0fcd3a9180cd1d6cff411e130815d712d8790d7949a470416",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "3bec5115189d046d6fefd95882f9ce28045703a6e15141c8282ed0d7b02e0c52"
+    },
+    "WeaponRack": {
+      "assetId": "88774982153676",
+      "revision": 1,
+      "hash": "5a8f45d7476742c7cb89d2d49bc51ab5db9ccce6f79710d1517f730fe32b9821",
+      "geometry": "6c8a8efaf3f4dfe66078f175af78b00ae7a395fcc0512f0b595eb16130e09eb9",
+      "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
+      "rbxmx": "64c0dff9ad3a21b21d80d8c95c43000360b85805990ce03f4d89e8a1fe0e39a6"
+    }
+  }
+}

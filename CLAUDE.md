@@ -16,6 +16,8 @@ updates it. A plausible guess is worse than a question.
 | [README.md](README.md) | Orientation, current state, and quickstart |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow: setup, branches, places, Windows |
 | [docs/places.md](docs/places.md) | **The two places** (Lobby and Run), who owns what, `make pull`, travel |
+| [docs/kits.md](docs/kits.md) | **Blender kits**: props and map pieces from a saved `.blend` to the game with `make kits` |
+| [docs/kit-fit.md](docs/kit-fit.md) | **Making kit assets fit together**: what to fix in a model, by hand or as a rule, and how to check |
 
 The combat slice — `features/combat/` and `features/enemies/` across all three realms, described
 in [docs/combat.md](docs/combat.md) — is the worked reference for every convention below.
@@ -239,7 +241,7 @@ See [docs/ui-architecture.md#scaling](docs/ui-architecture.md#scaling).
 the real module under the sandbox in `scripts/lib/sandbox.luau`. Narrow it while iterating with
 `make test ONLY=ui`; **`make test-list` names the suites** — it asks the runner, so it cannot go
 stale the way a list written down here does. `make check` is that, plus `make style-check`,
-`make models-check`, `make globals`, `make types`, and the build.
+`make models-check`, `make kits-check`, `make globals`, `make types`, and the build.
 
 **`make globals` is the one gate that reads names rather than shapes.** The syntax pass
 compiles, so it does not resolve `require`s and knows none of Roblox's globals, and `rojo build`
@@ -364,6 +366,21 @@ Blender-authored enemy rigs (`BLENDER_OWNED`, never overwritten by Lune generato
 models-check` prints the current counts. The Lobby room and the arena maps are **not** in
 `assets/models/` any more — they are Studio-owned under `places/`. See
 [assets/README.md](assets/README.md). Only use `.fbx` for highly complex objects when the developer explicitly requests `.fbx`.
+
+**Props, map pieces and other static objects authored in Blender are kits**, the fourth kind:
+`blender/kits/<Kit>.blend` is the source, and `make kits` exports it, uploads what changed through
+Open Cloud, and writes `assets/kits/<Kit>/<Asset>.rbxmx` (mounted at `ReplicatedStorage.Kits` in
+both places). Blender owns the asset; Studio owns where its copies stand in a map, and
+`KitResolver` swaps a stale copy for the current asset on boot. The `.rbxmx` keeps Roblox's own
+MeshParts because only Roblox's importer computes their collision geometry. Never edit a kit
+`.rbxmx` or its lock (`make kits-check` fails); change the `.blend`. See
+[docs/kits.md](docs/kits.md).
+
+**A prop that appears more than once is one kit asset placed many times**, never parts copied
+around a map: the maps' banners, torches, windows, merlons, pillars and the rest are the
+`Cathedral` kit, so editing one asset changes every copy. Inside an asset, parts are split only
+where the material, colour, transparency or collision differs. Props still built from parts are
+converted with `scripts/kitify-maps.luau` (docs/kits.md, "Converting part-built props").
 
 ---
 
@@ -553,6 +570,11 @@ than reimplementing it in PowerShell. One implementation, and CI calls it direct
   mounts them; `:Clone()` them in code; generate them with Lune (`@lune/roblox`)
   rather than hand-editing XML, and set an explicit `PrimaryPart` and pivot. Only use `.fbx` for
   highly complex objects when the developer explicitly asks for it.
+- **"I saved the X kit in Blender" means `make kits-lint KIT=X`, then `make kits KIT=X`.** The
+  lint fails on faces sharing a plane (z-fighting) before anything is uploaded. Then read what it printed, run
+  `make kits-check`, and review the diff (`assets/kits/`, the lock, `RunContent.json`). A
+  `Place is not open` failure means the key cannot download and Studio needs a place open (see
+  [docs/kits.md](docs/kits.md#when-it-fails)). Never hand-edit `assets/kits/`.
 - **Do not add a remote without its contract entry.** The Dispatcher will refuse it, and the
   refusal will look like a bug in something else.
 - **Do not write a universe-scoped id into a module.** Passes, products and badges differ per

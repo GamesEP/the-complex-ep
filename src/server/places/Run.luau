@@ -37,11 +37,13 @@ local FlagService = require(Server.features.flags.FlagService)
 local LogSink = require(Server.features.telemetry.LogSink)
 local ReviveService = require(Server.features.revive.ReviveService)
 local RunDirector = require(Server.features.run.RunDirector)
+local SmokeService = require(Server.features.travel.SmokeService)
 local StyleService = require(Server.features.style.StyleService)
 local Travel = require(Server.features.travel.Travel)
 local UpgradeService = require(Server.features.upgrades.UpgradeService)
 local WaveDirector = require(Server.features.enemies.WaveDirector)
 local ArenaDressing = require(Server.features.world.ArenaDressing)
+local KitResolver = require(Server.features.kits.KitResolver)
 local WorldBuilder = require(Server.features.world.WorldBuilder)
 
 local Run = {}
@@ -232,6 +234,10 @@ function Run.start()
 		SelfTests.run(Shared)
 	end
 
+	-- Before the maps move: a stale Blender kit asset in Workspace.Maps would be cloned stale
+	-- into every room.
+	KitResolver.start({ record = LogSink.record })
+
 	-- Before any feature: it moves the Studio-authored maps out of Workspace, and every service
 	-- below takes the folder it returns.
 	local world = WorldBuilder.build()
@@ -241,6 +247,13 @@ function Run.start()
 	startRunLoop(world)
 	startSupport(world)
 	wireRemotes()
+	-- Last: it sends an arrival back through the same path as the result screen's button.
+	-- Dev-only; it refuses in production.
+	SmokeService.startRun({
+		getArrival = Travel.arrival,
+		returnToLobby = RunDirector.returnToHub,
+		record = LogSink.record,
+	})
 
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 

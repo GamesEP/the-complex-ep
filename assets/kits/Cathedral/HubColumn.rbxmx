@@ -2,7 +2,7 @@
   <Item class="Model" referent="0">
     <Properties>
       <string name="Name">HubColumn</string>
-      <BinaryString name="AttributesSerialize">AgAAAAgAAABLaXRBc3NldAITAAAAQ2F0aGVkcmFsL0h1YkNvbHVtbgoAAABLaXRWZXJzaW9uAgwAAAA3ODdmNzVhZGFmN2Y=</BinaryString>
+      <BinaryString name="AttributesSerialize">AgAAAAgAAABLaXRBc3NldAITAAAAQ2F0aGVkcmFsL0h1YkNvbHVtbgoAAABLaXRWZXJzaW9uAgwAAAAyNGFkYWUyM2Y5YjM=</BinaryString>
       <Ref name="PrimaryPart">1</Ref>
       <CoordinateFrame name="WorldPivot">
         <X>0</X>
@@ -943,7 +943,7 @@
         <token name="LeftSurfaceInput">0</token>
         <bool name="Locked">false</bool>
         <bool name="Massless">false</bool>
-        <token name="Material">1040</token>
+        <token name="Material">880</token>
         <string name="MaterialVariantSerialized"></string>
         <Content name="MeshContent">
           <uri>rbxassetid://116907707258994</uri>

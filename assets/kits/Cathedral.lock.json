@@ -362,11 +362,11 @@
     },
     "ElevatorGate": {
       "assetId": "73985492024499",
-      "revision": 2,
-      "hash": "2a2abaaa84b3fd36e59e24d2e9f25b375a1874f064c40d64d65fe25883a6c80a",
-      "geometry": "cb1489386cdd299cc3a02d139e8300aa48388c1e4efff83ce69346c6285de223",
+      "revision": 7,
+      "hash": "7408faed2a22ac369ea2ebaa5c5b0ab960ebd609b3362b57ff0d2e5b5787ee66",
+      "geometry": "55bf148b26e320e00bf28d57eb31e8a033e0c70c80ae740a3e92ebb2b8ab93a9",
       "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
-      "rbxmx": "d17754d2dd25199d412829a335e955f0b61f2987a10be7dc3cce85279d474152"
+      "rbxmx": "86ae687f3a989228a3ba5abd870c0185eb4541c8c479cf20bf49ef025624c5b8"
     },
     "HubChest": {
       "assetId": "104577902764474",
@@ -379,10 +379,10 @@
     "HubColumn": {
       "assetId": "118228092215560",
       "revision": 2,
-      "hash": "787f75adaf7fd39bc9a1bbb3c4e390b6246abfd8b2062eb24d7ae15455716350",
+      "hash": "24adae23f9b36cdf6af33d2d62abe680cf936a3f3cc0f8306af4d5e66dba2cea",
       "geometry": "72b2b4ea4554a0ecee87d7fe45cc66649d4b6d8c2ca3869c92097d8e2a78e4ea",
       "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
-      "rbxmx": "d62a351a50e6b443f15f7748ef0937728e17d2948af506c34aa7e964ac057ef0"
+      "rbxmx": "1d6c94b34623c73f1194f144cdd5943241cbed448b2a41d9fa2da46ab79281fc"
     },
     "LancetWindow": {
       "assetId": "115351182090060",
@@ -458,11 +458,11 @@
     },
     "WallTorch": {
       "assetId": "95294553279611",
-      "revision": 2,
-      "hash": "655187086f7e8df9a961e582394bdc16f80c66f168310abf93141189dcc24e4c",
-      "geometry": "7af353a22cf2282bc16c6c7646c1cf33bcc8dca199d8f3b15383a94b1347cdfc",
+      "revision": 3,
+      "hash": "0aaa82a0a260a711b4cb0c7a650b5bde2e1d8a34bd56462e2486601bfc699508",
+      "geometry": "717801c711318e187d780b5d28fc19ab1a7d049d06f0054bf9f7b2f4f3261137",
       "effects": "21ecdc739e90c7c2c08ad8b8d1cde76faac4dd15ba613a90788ce249ab98d40e",
-      "rbxmx": "2dcde48850c163523a4f943e70fc3f3a33cc6bd4ba2a509d161dc0b4b5b9aff5"
+      "rbxmx": "29e5b8ed6174e0a0689eeba4dddce1865410cb36339b27a0dc495cd0a915e5e8"
     },
     "WallTorch_2": {
       "assetId": "79988523996163",

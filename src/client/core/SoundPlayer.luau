@@ -15,6 +15,7 @@
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
@@ -26,7 +27,13 @@ local CombatAudio = require(Shared.features.combat.CombatAudio)
 
 local SoundPlayer = {}
 
+local BGM_FADE_IN_SECONDS = 2.0
+local BGM_FADE_OUT_SECONDS = 2.5
+
 local bgmSound: Sound? = nil
+local bgmLoopConn: RBXScriptConnection? = nil
+local bgmBaseVolume = 0.28
+local bgmVolumeScale = 1.0
 local templateFolder: Folder? = nil
 local sfxTemplates: { [string]: Sound } = {}
 
@@ -75,24 +82,59 @@ local function getOrCreateTemplate(cue: string, spec: CombatAudio.SfxSpec): Soun
 	return tmpl
 end
 
+local function computeBgmFade(sound: Sound): number
+	local len = sound.TimeLength
+	if len <= 0 then
+		return 1
+	end
+	local pos = sound.TimePosition
+	local fadeIn = math.clamp(pos / BGM_FADE_IN_SECONDS, 0, 1)
+	local fadeOut = math.clamp((len - pos) / BGM_FADE_OUT_SECONDS, 0, 1)
+	return math.min(fadeIn, fadeOut)
+end
+
+local function applyBgmVolume()
+	if bgmSound and bgmSound.Parent then
+		bgmSound.Volume = bgmBaseVolume * bgmVolumeScale * computeBgmFade(bgmSound)
+	end
+end
+
+function SoundPlayer.setBgmVolumeScale(scale: number)
+	bgmVolumeScale = math.clamp(scale, 0, 1)
+	applyBgmVolume()
+end
+
+function SoundPlayer.getBgmVolumeScale(): number
+	return bgmVolumeScale
+end
+
 local function startBgm()
 	local spec = Config.BGM
 	if not spec then
 		return
 	end
-	local assetId = resolveAssetId(spec)
+	local assetId = CombatAudio.resolveId(spec, Assets.id(spec.file))
+	if assetId == 0 and spec.fallbackId and spec.fallbackId > 0 then
+		assetId = spec.fallbackId
+	end
 	if assetId == 0 then
 		return
+	end
+	if bgmLoopConn then
+		bgmLoopConn:Disconnect()
+		bgmLoopConn = nil
 	end
 	if bgmSound and bgmSound.Parent then
 		bgmSound:Destroy()
 	end
+	bgmBaseVolume = spec.volume
 	local sound = Instance.new("Sound")
 	sound.Name = "ComplexBgm"
 	sound.SoundId = `rbxassetid://{assetId}`
-	sound.Volume = spec.volume
+	sound.Volume = 0
 	sound.PlaybackSpeed = spec.pitch or 1
-	sound.Looped = true
+	-- Looped is handled manually so every loop gets a smooth fade-out and fade-in.
+	sound.Looped = false
 	sound.Parent = SoundService
 	bgmSound = sound
 	ContentProvider:PreloadAsync({ sound })
@@ -108,9 +150,25 @@ local function startBgm()
 		sound.SoundId = `rbxassetid://{spec.fallbackId}`
 		ContentProvider:PreloadAsync({ sound })
 	end
-	if sound.Parent then
-		sound:Play()
+	if not sound.Parent then
+		return
 	end
+	sound:Play()
+	bgmLoopConn = RunService.Heartbeat:Connect(function()
+		if not sound.Parent then
+			if bgmLoopConn then
+				bgmLoopConn:Disconnect()
+				bgmLoopConn = nil
+			end
+			return
+		end
+		local len = sound.TimeLength
+		if len > 0 and (sound.TimePosition >= len - 0.05 or not sound.IsPlaying) then
+			sound.TimePosition = 0
+			sound:Play()
+		end
+		applyBgmVolume()
+	end)
 end
 
 local function preloadAll()

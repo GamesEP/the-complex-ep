@@ -29,6 +29,7 @@ export type NoticeItem = {
 PartyStore.invites = Charm.atom({} :: { InviteItem })
 PartyStore.notice = Charm.atom(nil :: NoticeItem?)
 PartyStore.launching = Charm.atom(false)
+PartyStore.menuOpen = Charm.atom(false)
 
 function PartyStore.addInvite(item: InviteItem)
 	local current = PartyStore.invites()
@@ -102,10 +103,19 @@ function PartyStore.setLaunching(active: boolean)
 	PartyStore.launching(active)
 end
 
+function PartyStore.setMenuOpen(open: boolean)
+	PartyStore.menuOpen(open)
+end
+
+function PartyStore.toggleMenu()
+	PartyStore.menuOpen(not PartyStore.menuOpen())
+end
+
 function PartyStore.reset()
 	PartyStore.invites({})
 	PartyStore.notice(nil)
 	PartyStore.launching(false)
+	PartyStore.menuOpen(false)
 end
 
 function PartyStore.selfTest()
@@ -113,6 +123,7 @@ function PartyStore.selfTest()
 	assert(#PartyStore.invites() == 0, "starts with no invites")
 	assert(PartyStore.notice() == nil, "starts with no notice")
 	assert(PartyStore.launching() == false, "starts not launching")
+	assert(PartyStore.menuOpen() == false, "starts with party menu closed")
 
 	PartyStore.addInvite({
 		partyId = "party_1",
@@ -155,8 +166,11 @@ function PartyStore.selfTest()
 
 	PartyStore.setLaunching(true)
 	assert(PartyStore.launching() == true, "tracks launching state")
+	PartyStore.toggleMenu()
+	assert(PartyStore.menuOpen() == true, "toggles party menu open")
 	PartyStore.reset()
 	assert(PartyStore.launching() == false, "reset clears launching state")
+	assert(PartyStore.menuOpen() == false, "reset closes party menu")
 end
 
 return PartyStore

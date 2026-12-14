@@ -34,11 +34,13 @@ local PARTS = {
 	"Revive",
 	"Run",
 	"Screen",
+	"Shop",
 	"Style",
 	"Telegraphs",
 	"Tonemapping",
 	"Upgrades",
 	"Vfx",
+	"WeaponShop",
 	"World",
 }
 
@@ -60,7 +62,9 @@ local Difficulty = require(script.Difficulty)
 local Drops = require(script.Drops)
 local Floors = require(script.Floors)
 local Infusions = require(script.Infusions)
+local Shop = require(script.Shop)
 local Upgrades = require(script.Upgrades)
+local WeaponShop = require(script.WeaponShop)
 local World = require(script.World)
 
 export type DifficultyDef = Difficulty.DifficultyDef
@@ -72,6 +76,10 @@ export type PassiveUpgradeDef = Upgrades.PassiveUpgradeDef
 export type RarityDef = Upgrades.RarityDef
 export type InfusionDef = Infusions.InfusionDef
 export type DuoDef = Infusions.DuoDef
+export type ShopCategory = Shop.ShopCategory
+export type ShopItemDef = Shop.ShopItemDef
+export type WeaponCategory = WeaponShop.WeaponCategory
+export type WeaponItemDef = WeaponShop.WeaponItemDef
 export type WaveTheme = World.WaveTheme
 
 return Config

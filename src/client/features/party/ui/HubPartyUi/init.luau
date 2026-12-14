@@ -51,6 +51,7 @@ local function HubPartyUi(props): any
 	local invites = hooks.useAtom(PartyStore.invites)
 	local notice = hooks.useAtom(PartyStore.notice)
 	local launching = hooks.useAtom(PartyStore.launching)
+	local menuOpen = hooks.useAtom(PartyStore.menuOpen)
 	local clockNow = HubState.useHubClock()
 	local hoveredKey, setHoveredKey = React.useState("")
 
@@ -86,6 +87,14 @@ local function HubPartyUi(props): any
 		setHoveredKey(key or "")
 	end
 
+	local function closeMenu()
+		if props.onDismissMenu then
+			props.onDismissMenu()
+		else
+			PartyStore.setMenuOpen(false)
+		end
+	end
+
 	local bodyChildren = {
 		Layout = React.createElement("UIListLayout", {
 			FillDirection = if twoColumn then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
@@ -110,6 +119,7 @@ local function HubPartyUi(props): any
 			roster = roster,
 			localUserId = localPlayer.UserId,
 			view = view,
+			onClose = if twoColumn then closeMenu else nil,
 		}),
 	}
 
@@ -123,6 +133,31 @@ local function HubPartyUi(props): any
 			notice = notice,
 			clockNow = clockNow,
 		}),
+		-- Compact X button in the top-right corner of the menu on single-column layouts.
+		CloseMenuButton = if menuOpen and not twoColumn
+			then React.createElement("TextButton", {
+				Name = "HubCloseMenuButton",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(0.5, math.floor(leftW * 0.5) - 10, 0, topOffset + headerClear + 10),
+				Size = UDim2.fromOffset(24, 24),
+				BackgroundColor3 = ui.BLOOD,
+				BackgroundTransparency = 0.08,
+				BorderSizePixel = 0,
+				AutoButtonColor = false,
+				Font = ui.MONO_FONT,
+				TextSize = 12,
+				TextColor3 = ui.TEXT,
+				Text = "X",
+				ZIndex = 10,
+				[React.Event.Activated] = function()
+					SoundPlayer.play("uiClick")
+					closeMenu()
+				end,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+			})
+			else nil,
 		-- Desktop-only shortcut to the shared Controls overlay; the callback is injected by the
 		-- bootstrap so this feature never requires `controls` by path.
 		ControlsButton = if not metrics.touch and props.onOpenControls
@@ -145,8 +180,9 @@ local function HubPartyUi(props): any
 				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
 			})
 			else nil,
-		Body = if twoColumn
-			then React.createElement("Frame", {
+		Body = if not menuOpen
+			then nil
+			elseif twoColumn then React.createElement("Frame", {
 				Name = "HubBody",
 				AnchorPoint = Vector2.new(0.5, 0),
 				Position = UDim2.new(0.5, 0, 0, topOffset + headerClear),
@@ -171,11 +207,12 @@ end
 
 local screen = {}
 
-function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (() -> ())? }?)
+function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (() -> ())?, onDismissMenu: (() -> ())? }?)
 	-- Nothing here reads the room; waiting for it keeps the panels from mounting over a void.
 	workspace:WaitForChild("World")
 	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil
 	local onOpenControls = if deps then deps.onOpenControls else nil
+	local onDismissMenu = if deps then deps.onDismissMenu else nil
 
 	Remotes.PartyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		local t = workspace:GetServerTimeNow()
@@ -209,6 +246,9 @@ function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (()
 	ContextActionService:BindActionAtPriority(
 		"HubStartRunConfirm",
 		function(_, inputState: Enum.UserInputState, inputObject: InputObject)
+			if not PartyStore.menuOpen() then
+				return Enum.ContextActionResult.Pass
+			end
 			if inputObject.KeyCode == Enum.KeyCode.ButtonA and GuiService.SelectedObject ~= nil then
 				return Enum.ContextActionResult.Pass
 			end
@@ -239,6 +279,7 @@ function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (()
 		return React.createElement(HubPartyUi, {
 			onLaunchFeedback = onLaunchFeedback,
 			onOpenControls = onOpenControls,
+			onDismissMenu = onDismissMenu,
 		})
 	end, { displayOrder = 48 })
 end

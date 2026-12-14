@@ -69,9 +69,9 @@
     "sha256": "4fb39d078431b3b59f0bff2c06f150ae2653efc1fa97e7d3a1801f2ec8146c4a",
     "type": "Audio"
   },
-  "bgm-complex.ogg": {
-    "assetId": "102241260626227",
-    "sha256": "a2aa3f6b21ac3e37aeeeed37daf687d05a9b45bc6d0b39dc3e2a260608cd64c6",
+  "bgm-complex.mp3": {
+    "assetId": "82684433015233",
+    "sha256": "748f19f20253d7a86ded3b54dbbefba67871fb2a938ddca2bf02438b54dd0faf",
     "type": "Audio"
   },
   "boss-gon-entry.ogg": {

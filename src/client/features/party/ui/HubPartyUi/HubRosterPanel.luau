@@ -174,6 +174,7 @@ export type HubRosterPanelProps = {
 	roster: { PlayerSnapshot },
 	localUserId: number,
 	view: HubViewState,
+	onClose: (() -> ())?,
 }
 
 local function HubRosterPanel(props: HubRosterPanelProps)
@@ -228,6 +229,32 @@ local function HubRosterPanel(props: HubRosterPanelProps)
 			zIndex = 8,
 		}),
 		Watermark = React.createElement(Gothic.HeraldicWatermark, { zIndex = 2 }),
+		CloseButton = if props.onClose
+			then React.createElement("TextButton", {
+				Name = "HubCloseMenuButton",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -10, 0, 10),
+				Size = UDim2.fromOffset(24, 24),
+				BackgroundColor3 = ui.BLOOD,
+				BackgroundTransparency = 0.08,
+				BorderSizePixel = 0,
+				AutoButtonColor = false,
+				Font = ui.MONO_FONT,
+				TextSize = 12,
+				TextColor3 = ui.TEXT,
+				Text = "X",
+				ZIndex = 10,
+				[React.Event.Activated] = function()
+					SoundPlayer.play("uiClick")
+					if props.onClose then
+						props.onClose()
+					end
+				end,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = 2 }),
+				Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+			})
+			else nil,
 		Body = React.createElement("Frame", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,

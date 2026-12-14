@@ -19,6 +19,7 @@ local Client = script.Parent.Parent
 
 local Layout = require(Client.ui.ScreenMetrics)
 local GothicCursor = require(Client.ui.GothicCursor)
+local MusicVolumeButton = require(Client.ui.MusicVolumeButton)
 local SoundPlayer = require(Client.core.SoundPlayer)
 
 local BuildStamp = require(Client.features.environment.ui.BuildStamp)
@@ -26,11 +27,17 @@ local ControlsModal = require(Client.features.controls.ui.ControlsModal)
 local HubAmbience = require(Client.features.hub.HubAmbience)
 local HubIsolation = require(Client.features.hub.HubIsolation)
 local HubPartyUi = require(Client.features.party.ui.HubPartyUi)
+local HubShopUi = require(Client.features.shop.ui.HubShopUi)
+local HubWeaponShopUi = require(Client.features.weapons.ui.HubWeaponShopUi)
+local HubZones = require(Client.features.hub.HubZones)
 local IsoCamera = require(Client.features.camera.IsoCamera)
 local LoadingCurtain = require(Client.features.world.LoadingCurtain)
+local PartyStore = require(Client.features.party.stores.PartyStore)
 local RunPreloader = require(Client.features.travel.RunPreloader)
+local ShopStore = require(Client.features.shop.stores.ShopStore)
 local TonemapperController = require(Client.features.tonemapping.TonemapperController)
 local TravelCurtain = require(Client.features.travel.TravelCurtain)
+local WeaponShopStore = require(Client.features.weapons.stores.WeaponShopStore)
 
 local Lobby = {}
 
@@ -57,11 +64,43 @@ function Lobby.start()
 	end
 
 	ControlsModal.start()
+	MusicVolumeButton.start()
+	HubZones.start({
+		onEnterElevator = function()
+			ShopStore.setOpen(false)
+			WeaponShopStore.setOpen(false)
+			PartyStore.setMenuOpen(true)
+		end,
+		onLeaveElevator = function()
+			PartyStore.setMenuOpen(false)
+		end,
+		onEnterShop = function()
+			PartyStore.setMenuOpen(false)
+			WeaponShopStore.setOpen(false)
+			ShopStore.setOpen(true)
+		end,
+		onLeaveShop = function()
+			ShopStore.setOpen(false)
+		end,
+		onInteractWeaponRack = function()
+			PartyStore.setMenuOpen(false)
+			ShopStore.setOpen(false)
+			WeaponShopStore.setOpen(true)
+		end,
+		onLeaveWeaponRack = function()
+			WeaponShopStore.setOpen(false)
+		end,
+	})
+	HubShopUi.start({
+		onDismiss = HubZones.dismissShop,
+	})
+	HubWeaponShopUi.start()
 	HubPartyUi.start({
 		onLaunchFeedback = function()
 			IsoCamera.shake(0.36, 0.16)
 		end,
 		onOpenControls = ControlsModal.toggle,
+		onDismissMenu = HubZones.dismissElevator,
 	})
 end
 

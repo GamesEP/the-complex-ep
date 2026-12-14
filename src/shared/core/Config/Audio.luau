@@ -877,7 +877,7 @@ Config.PLAYER_HURT_SFX_COOLDOWN = 0.22
 -- once uploaded into `Assets/AssetIds.json`, falling back to a public Creator Store combat track
 -- in unpublished local Studio sessions.
 Config.BGM = {
-	file = "bgm-complex.ogg",
+	file = "bgm-complex.mp3",
 	fallbackId = 1839300971,
 	volume = 0.28,
 	pitch = 1.0,

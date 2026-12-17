@@ -45,7 +45,13 @@ local SquadPanel = require(script.SquadPanel)
 
 local localPlayer = Players.LocalPlayer
 
-local function HubPartyUi(props): any
+type Props = {
+	onLaunchFeedback: (() -> ())?,
+	onOpenControls: (() -> ())?,
+	onDismissMenu: (() -> ())?,
+}
+
+local function HubPartyUi(props: Props): any
 	local metrics = Scaled.useLayout()
 	local roster = HubState.useHubRoster()
 	local invites = hooks.useAtom(PartyStore.invites)
@@ -207,7 +213,7 @@ end
 
 local screen = {}
 
-function screen.start(deps: { onLaunchFeedback: (() -> ())?, onOpenControls: (() -> ())?, onDismissMenu: (() -> ())? }?)
+function screen.start(deps: Props?)
 	-- Nothing here reads the room; waiting for it keeps the panels from mounting over a void.
 	workspace:WaitForChild("World")
 	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil

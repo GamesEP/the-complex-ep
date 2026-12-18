@@ -181,7 +181,9 @@ local function DifficultySelector(props: DifficultySelectorProps)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
-	local diffBtnW = math.floor((props.panelWidth - 52) / math.max(#Config.DIFFICULTY_ORDER, 1))
+	local diffCount = math.max(#Config.DIFFICULTY_ORDER, 1)
+	local padH = if props.compact then 28 else 36
+	local diffBtnW = math.max(math.floor((props.panelWidth - padH - 7 * (diffCount - 1) - 6) / diffCount), 56)
 	local diffBtnH = if props.compact then 38 else 36
 	for idx, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local d = Config.DIFFICULTIES[diffId]
@@ -614,40 +616,37 @@ export type SquadPanelProps = {
 local function SquadPanel(props: SquadPanelProps)
 	local view = props.view
 	local diffDef = Difficulty.get(view.myDifficulty)
-	local panelH = if props.compact then 352 else 390
+	local padX = if props.compact then 12 else 14
+	local padY = if props.compact then 10 else 12
 
 	return React.createElement("Frame", {
 		Name = "SquadPanel",
 		LayoutOrder = 1,
-		Size = UDim2.fromOffset(props.width, panelH),
-		BackgroundTransparency = 1,
-		ZIndex = 4,
+		Size = UDim2.new(0, props.width, 1, 0),
+		BackgroundColor3 = ui.OBSIDIAN,
+		BackgroundTransparency = 0.42,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 3,
 	}, {
-		Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.BRONZE, zIndex = 1 }),
-		OuterIron = React.createElement(ui.Outline, { color = ui.IRON_LIGHT, thickness = 2.4, transparency = 0.2 }),
-		Corners = React.createElement(Gothic.CornerSpikes, {
-			size = 11,
-			spiky = true,
-			wingedTop = true,
-			zIndex = 8,
-		}),
-		Crest = React.createElement(Gothic.SkullCrest, {
-			scale = if props.compact then 0.85 else 1.05,
-			accentColor = ui.GOLD_OLD,
-			eyeColor = ui.EMBER_CORE,
-			zIndex = 9,
-		}),
-		Body = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Edge = React.createElement(ui.Outline, { color = ui.IRON_DARK, thickness = 1.4 }),
+		Body = React.createElement("ScrollingFrame", {
+			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Active = true,
+			ScrollBarThickness = 4,
+			ScrollBarImageColor3 = ui.BRONZE,
+			CanvasSize = UDim2.fromScale(0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ZIndex = 4,
 		}, {
 			Pad = React.createElement(ui.Pad, {
-				top = if props.compact then 16 else 20,
-				bottom = if props.compact then 14 else 16,
-				left = if props.compact then 14 else 18,
-				right = if props.compact then 14 else 18,
+				top = padY,
+				bottom = padY,
+				left = padX,
+				right = padX,
 			}),
 			Stack = React.createElement("UIListLayout", {
 				Padding = UDim.new(0, if props.compact then 8 else 10),

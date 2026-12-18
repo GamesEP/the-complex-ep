@@ -20,6 +20,7 @@ local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
+local DebugStore = require(script.Parent.Parent.stores.DebugStore)
 local CombatRecorder = require(script.Parent.Parent.CombatRecorder)
 local DevPrimitives = require(script.Parent.DevPrimitives)
 
@@ -128,15 +129,40 @@ local function RecorderStrip(props: { topY: number })
 			Padding = UDim.new(0, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Header = React.createElement("TextLabel", {
-			Size = UDim2.new(1, 0, 0, 14),
+		Header = React.createElement("Frame", {
+			Size = UDim2.new(1, 0, 0, 20),
 			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = 11,
-			TextColor3 = ui.KINETIC,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = headerText,
+			BorderSizePixel = 0,
 			LayoutOrder = 1,
+		}, {
+			Title = React.createElement("TextLabel", {
+				Size = UDim2.new(1, -26, 1, 0),
+				BackgroundTransparency = 1,
+				Font = ui.MONO_FONT,
+				TextSize = 11,
+				TextColor3 = ui.KINETIC,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Text = headerText,
+			}),
+			CloseWrap = React.createElement("Frame", {
+				Size = UDim2.fromOffset(22, 20),
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+			}, {
+				CloseBtn = React.createElement(DevPrimitives.ChipButton, {
+					text = "×",
+					width = 22,
+					height = 20,
+					padX = 0,
+					accent = ui.STRIKE,
+					onActivated = function()
+						DebugStore.setOverlay("recorder", false)
+					end,
+				}),
+			}),
 		}),
 		Strip = React.createElement("Frame", {
 			ref = stripRef,

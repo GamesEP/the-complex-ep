@@ -394,22 +394,24 @@ local function ControlsModal(): any
 			Inner = React.createElement("Frame", {
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
+				ClipsDescendants = true,
 				ZIndex = CONTENT_Z,
 			}, {
 				Pad = React.createElement(ui.Pad, { amount = 14 }),
 				Header = React.createElement("Frame", {
 					ZIndex = CONTENT_Z,
-					Size = UDim2.new(1, 0, 0, 30),
+					Size = UDim2.new(1, 0, 0, 32),
 					BackgroundTransparency = 1,
 				}, {
 					Title = React.createElement("TextLabel", {
 						ZIndex = CONTENT_Z,
-						Size = UDim2.new(1, -92, 1, 0),
+						Size = UDim2.new(1, -94, 1, 0),
 						BackgroundTransparency = 1,
 						Font = ui.TITLE_FONT,
 						TextSize = if metrics.compact then 17 else 20,
 						TextColor3 = ui.GOLD_OLD,
 						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
 						Text = "ESQUEMAS DE CONTROL",
 					}),
 					CloseBtn = React.createElement("TextButton", {
@@ -417,7 +419,7 @@ local function ControlsModal(): any
 						Name = "CloseControls",
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.fromScale(1, 0.5),
-						Size = UDim2.fromOffset(82, 26),
+						Size = UDim2.fromOffset(86, 28),
 						BackgroundColor3 = ui.BLOOD,
 						BorderSizePixel = 0,
 						Font = ui.DISPLAY_FONT,
@@ -429,14 +431,14 @@ local function ControlsModal(): any
 							ControlStore.close()
 						end,
 					}, {
-						Corner = React.createElement(ui.Round, { radius = 2 }),
+						Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 						Stroke = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
 					}),
 				}),
 				Body = React.createElement("ScrollingFrame", {
 					ZIndex = CONTENT_Z,
-					Position = UDim2.fromOffset(0, 38),
-					Size = UDim2.new(1, 0, 1, -38),
+					Position = UDim2.fromOffset(0, 40),
+					Size = UDim2.new(1, 0, 1, -40),
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
 					Active = true,

@@ -1,8 +1,9 @@
+--!strict
 --[[
 	The start screen (plans/gdd/ui.md, plans/roadmap.md VS-01 / VS-13):
 	Difficulty selector (Fácil, Normal, Difícil, Zona Muerta) paired with the universal Pillar 1
-	loadout summary and a bold INICIAR RUN button. Everyone starts identical with the base sword
-	and drafts their build from 1-of-3 upgrades during the run.
+	loadout summary and a bold INICIAR RUN button, all contained inside one centered Gothic panel.
+	Everyone starts identical with the base sword and drafts their build from 1-of-3 upgrades during the run.
 
 	Visible only while `World.RunState == "preparing"`.
 ]]
@@ -27,18 +28,27 @@ local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
-local function DifficultyBar(props)
+local Gothic = ui.Gothic
+local CONTENT_Z = 5
+
+type DifficultyBarProps = {
+	currentId: string,
+	compact: boolean,
+}
+
+local function DifficultyBar(props: DifficultyBarProps)
 	local currentId = props.currentId
 	local currentDef = Difficulty.get(currentId)
+	local count = math.max(#Config.DIFFICULTY_ORDER, 1)
+	local gap = 6
 	local buttons: { [string]: any } = {
 		List = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 8),
+			Padding = UDim.new(0, gap),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
-	local btnWidth = if props.compact then 90 else 132
 	for idx, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local def = Config.DIFFICULTIES[diffId]
 		if def then
@@ -46,14 +56,16 @@ local function DifficultyBar(props)
 			buttons[diffId] = React.createElement("TextButton", {
 				Name = `Diff_{diffId}`,
 				LayoutOrder = idx,
-				Size = UDim2.fromOffset(btnWidth, 36),
+				Size = UDim2.new(1 / count, -math.ceil(gap * (count - 1) / count), 1, 0),
 				BackgroundColor3 = if selected then def.color else ui.STEEL,
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 				Font = ui.DISPLAY_FONT,
 				TextSize = if props.compact then 11 else 13,
 				TextColor3 = if selected then ui.INK else ui.TEXT,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				Text = def.shortName,
+				ZIndex = CONTENT_Z + 1,
 				[React.Event.Activated] = function()
 					SoundPlayer.play("uiClick")
 					Remotes.ChooseDifficulty:FireServer(diffId)
@@ -77,15 +89,19 @@ local function DifficultyBar(props)
 		currentDef.healthMultiplier
 	)
 
-	return React.createElement(ui.Panel, {
-		name = "DifficultySelector",
-		order = 3,
-		size = UDim2.new(0, math.min(props.maxWidth, 620), 0, 0),
-		padding = 12,
-		accentColor = currentDef.color,
-		accent = "left",
-		strokeColor = currentDef.color,
+	return React.createElement("Frame", {
+		Name = "DifficultySelector",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = ui.OBSIDIAN,
+		BackgroundTransparency = 0.14,
+		BorderSizePixel = 0,
+		ZIndex = CONTENT_Z,
 	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Stroke = React.createElement(ui.Outline, { color = currentDef.color, thickness = 1.4 }),
+		Pad = React.createElement(ui.Pad, { amount = 12 }),
 		List = React.createElement("UIListLayout", {
 			Padding = UDim.new(0, 8),
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -99,11 +115,13 @@ local function DifficultyBar(props)
 			TextSize = 12,
 			TextColor3 = ui.MUTED,
 			Text = `DIFICULTAD DEL SECTOR ({Config.FLOORS_PER_RUN} PISOS · {Config.ROOMS_PER_FLOOR} SALAS/PISO)`,
+			ZIndex = CONTENT_Z + 1,
 		}),
 		Row = React.createElement("Frame", {
 			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 38),
+			Size = UDim2.new(1, 0, 0, 36),
 			BackgroundTransparency = 1,
+			ZIndex = CONTENT_Z + 1,
 		}, buttons),
 		Summary = React.createElement("TextLabel", {
 			LayoutOrder = 3,
@@ -115,19 +133,25 @@ local function DifficultyBar(props)
 			TextColor3 = currentDef.color,
 			TextWrapped = true,
 			Text = summary,
+			ZIndex = CONTENT_Z + 1,
 		}),
 	})
 end
 
-local function BaseLoadoutPanel(props)
-	return React.createElement(ui.Panel, {
-		name = "BaseLoadout",
-		order = 4,
-		size = UDim2.new(0, props.width, 0, 0),
-		padding = 14,
-		accentColor = ui.HAZARD,
-		accent = "left",
+local function BaseLoadoutPanel()
+	return React.createElement("Frame", {
+		Name = "BaseLoadout",
+		LayoutOrder = 4,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = ui.OBSIDIAN,
+		BackgroundTransparency = 0.14,
+		BorderSizePixel = 0,
+		ZIndex = CONTENT_Z,
 	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+		Pad = React.createElement(ui.Pad, { amount = 12 }),
 		Stack = React.createElement("UIListLayout", {
 			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -141,6 +165,7 @@ local function BaseLoadoutPanel(props)
 			TextColor3 = ui.HAZARD,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = `EQUIPO INICIAL UNIVERSAL  //  {Config.FLOORS_PER_RUN} PISOS ({Config.ROOMS_PER_FLOOR} SALAS C/U)`,
+			ZIndex = CONTENT_Z + 1,
 		}),
 		Stats = React.createElement("TextLabel", {
 			LayoutOrder = 2,
@@ -153,6 +178,7 @@ local function BaseLoadoutPanel(props)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
 			Text = `Vida {Config.PLAYER_MAX_HEALTH}  ·  Velocidad {Config.MOVE_SPEED}  ·  Espada Base (Combo 3 golpes + Ataque Pesado)  ·  Dash  ·  Bloqueo / Parry`,
+			ZIndex = CONTENT_Z + 1,
 		}),
 		Progression = React.createElement("TextLabel", {
 			LayoutOrder = 3,
@@ -165,29 +191,85 @@ local function BaseLoadoutPanel(props)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
 			Text = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte para derrotar al jefe de cada piso.",
+			ZIndex = CONTENT_Z + 1,
 		}),
 	})
 end
 
-local function StartRunButton(props)
-	return React.createElement("TextButton", {
-		Name = "StartRunButton",
-		LayoutOrder = 5,
-		Size = UDim2.fromOffset(math.min(props.cardWidth, 320), 48),
-		BackgroundColor3 = props.color,
-		BorderSizePixel = 0,
-		Font = ui.DISPLAY_FONT,
-		TextSize = 18,
-		TextColor3 = ui.INK,
-		Text = if props.pending then "INICIANDO..." else "INICIAR RUN",
-		[React.Event.Activated] = props.onActivate,
+type StartFooterProps = {
+	compact: boolean,
+	showControls: boolean,
+	color: Color3,
+	pending: boolean,
+	onActivate: () -> (),
+	onOpenControls: (() -> ())?,
+}
+
+local function StartFooter(props: StartFooterProps)
+	local stacked = props.compact and props.showControls
+	local footerH = if stacked then 88 else 48
+	local showControls = props.showControls and props.onOpenControls ~= nil
+
+	return React.createElement("Frame", {
+		Name = "StartFooter",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, footerH),
+		BackgroundTransparency = 1,
+		ZIndex = CONTENT_Z,
 	}, {
-		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
+		Layout = React.createElement("UIListLayout", {
+			FillDirection = if stacked then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		Controls = if showControls
+			then React.createElement("TextButton", {
+				Name = "StartControlsButton",
+				LayoutOrder = 1,
+				Size = if stacked then UDim2.new(1, 0, 0, 34) else UDim2.new(0.42, -4, 1, 0),
+				BackgroundColor3 = ui.OBSIDIAN,
+				BorderSizePixel = 0,
+				AutoButtonColor = false,
+				Font = ui.MONO_FONT,
+				TextSize = 12,
+				TextColor3 = ui.GOLD_OLD,
+				Text = "ESQUEMA DE CONTROL  [T]",
+				ZIndex = CONTENT_Z + 1,
+				[React.Event.Activated] = props.onOpenControls,
+			}, {
+				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+			})
+			else nil,
+		StartButton = React.createElement("TextButton", {
+			Name = "StartRunButton",
+			LayoutOrder = 2,
+			Size = if showControls and not stacked then UDim2.new(0.58, -4, 1, 0) else UDim2.new(1, 0, 0, 46),
+			BackgroundColor3 = props.color,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Font = ui.DISPLAY_FONT,
+			TextSize = 18,
+			TextColor3 = ui.INK,
+			Text = if props.pending then "INICIANDO..." else "INICIAR RUN",
+			ZIndex = CONTENT_Z + 1,
+			[React.Event.Activated] = props.onActivate,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+			Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
+		}),
 	})
 end
 
-local function StartRunScreen(props)
+type StartRunScreenProps = {
+	world: Instance,
+	onOpenControls: (() -> ())?,
+}
+
+local function StartRunScreen(props: StartRunScreenProps): any
 	local metrics = Scaled.useLayout()
 	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
 	local diffAttr = hooks.useAttribute(props.world, Attr.World.Difficulty)
@@ -201,7 +283,7 @@ local function StartRunScreen(props)
 		end
 	end, { runState })
 
-	React.useEffect(function()
+	React.useEffect(function(): (() -> ())?
 		if not pending then
 			return nil
 		end
@@ -220,8 +302,12 @@ local function StartRunScreen(props)
 		return nil
 	end
 
-	local available = metrics.room.X - 2 * ui.MARGIN
-	local cardWidth = math.min(available, 620)
+	local panelW = math.min(metrics.room.X - 2 * ui.MARGIN, 660)
+	local maxH = math.max(metrics.room.Y - Layout.inset() - 2 * ui.MARGIN, 280)
+	local panelH = math.min(maxH, if metrics.compact then 456 else 520)
+	local showControls = not metrics.touch and props.onOpenControls ~= nil
+	local footerH = if metrics.compact and showControls then 88 else 48
+	local footerClear = footerH + 18
 
 	local function startRun()
 		if pending then
@@ -237,78 +323,94 @@ local function StartRunScreen(props)
 		Backdrop = React.createElement("TextButton", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = ui.INK,
-			BackgroundTransparency = 0.14,
+			BackgroundTransparency = 0.24,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Text = "",
 			Active = true,
 		}),
-		Content = React.createElement("ScrollingFrame", {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, ui.MARGIN + Layout.inset()),
-			Size = UDim2.new(1, -2 * ui.MARGIN, 1, -(2 * ui.MARGIN + Layout.inset())),
+		Panel = React.createElement("Frame", {
+			Name = "StartPanel",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, math.floor(Layout.inset() * 0.5)),
+			Size = UDim2.fromOffset(panelW, panelH),
 			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
 			Active = true,
-			ScrollBarThickness = 4,
-			CanvasSize = UDim2.fromScale(0, 0),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ZIndex = 2,
 		}, {
-			List = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, 14),
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-			Heading = React.createElement("TextLabel", {
-				LayoutOrder = 1,
-				Size = UDim2.new(1, 0, 0, 34),
+			Glow = React.createElement(Gothic.GlowAura, { color = ui.EMBER, transparency = 0.68, zIndex = 0 }),
+			Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.GOLD_OLD, zIndex = 1 }),
+			Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 2 }),
+			Corners = React.createElement(Gothic.CornerSpikes, { size = 9, zIndex = 8 }),
+			Inner = React.createElement("Frame", {
+				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
-				Font = ui.TITLE_FONT,
-				TextSize = if metrics.compact then 24 else 30,
-				TextColor3 = ui.TEXT,
-				Text = "EL COMPLEJO  //  SECTOR 01",
-			}),
-			Subheading = React.createElement("TextLabel", {
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				Font = ui.BODY_FONT,
-				TextSize = 14,
-				TextColor3 = ui.MUTED,
-				TextWrapped = true,
-				Text = "Todos inician iguales con la Espada Base. Al entrar elegirás tu primera habilidad y mejorarás tu build tras cada sala.",
-			}),
-			Difficulty = React.createElement(DifficultyBar, {
-				currentId = currentDifficulty,
-				compact = metrics.compact,
-				maxWidth = available,
-			}),
-			Loadout = React.createElement(BaseLoadoutPanel, { width = cardWidth }),
-			StartButton = React.createElement(StartRunButton, {
-				cardWidth = cardWidth,
-				color = currentDef.color,
-				pending = pending,
-				onActivate = startRun,
-			}),
-			Controls = if not metrics.touch and props.onOpenControls
-				then React.createElement("TextButton", {
-					Name = "StartControlsButton",
-					LayoutOrder = 6,
-					Size = UDim2.fromOffset(math.min(cardWidth, 320), 32),
-					BackgroundColor3 = ui.OBSIDIAN,
+				ClipsDescendants = true,
+				ZIndex = CONTENT_Z,
+			}, {
+				Pad = React.createElement(ui.Pad, { amount = if metrics.compact then 14 else 18 }),
+				Body = React.createElement("ScrollingFrame", {
+					Size = UDim2.new(1, 0, 1, -footerClear),
+					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					AutoButtonColor = false,
-					Font = ui.MONO_FONT,
-					TextSize = 12,
-					TextColor3 = ui.GOLD_OLD,
-					Text = "ESQUEMA DE CONTROL  [T]",
-					[React.Event.Activated] = props.onOpenControls,
+					Active = true,
+					ScrollBarThickness = 4,
+					ScrollBarImageColor3 = ui.BRONZE,
+					CanvasSize = UDim2.fromScale(0, 0),
+					AutomaticCanvasSize = Enum.AutomaticSize.Y,
+					ZIndex = CONTENT_Z,
 				}, {
-					Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-					Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
-				})
-				else nil,
+					List = React.createElement("UIListLayout", {
+						Padding = UDim.new(0, 12),
+						HorizontalAlignment = Enum.HorizontalAlignment.Center,
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Heading = React.createElement("TextLabel", {
+						LayoutOrder = 1,
+						Size = UDim2.new(1, 0, 0, 32),
+						BackgroundTransparency = 1,
+						Font = ui.DISPLAY_FONT,
+						TextSize = if metrics.compact then 22 else 28,
+						TextColor3 = ui.GOLD_OLD,
+						Text = "EL COMPLEJO  //  SECTOR 01",
+						ZIndex = CONTENT_Z + 1,
+					}),
+					Subheading = React.createElement("TextLabel", {
+						LayoutOrder = 2,
+						Size = UDim2.new(1, 0, 0, 0),
+						AutomaticSize = Enum.AutomaticSize.Y,
+						BackgroundTransparency = 1,
+						Font = ui.BODY_FONT,
+						TextSize = 14,
+						TextColor3 = ui.PARCHMENT,
+						TextWrapped = true,
+						Text = "Todos inician iguales con la Espada Base. Al entrar elegirás tu primera habilidad y mejorarás tu build tras cada sala.",
+						ZIndex = CONTENT_Z + 1,
+					}),
+					Difficulty = React.createElement(DifficultyBar, {
+						currentId = currentDifficulty,
+						compact = metrics.compact,
+					}),
+					Loadout = React.createElement(BaseLoadoutPanel),
+				}),
+				FooterDivider = React.createElement("Frame", {
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.new(0, 0, 1, -(footerH + 10)),
+					Size = UDim2.new(1, 0, 0, 1),
+					BackgroundColor3 = ui.BRONZE,
+					BackgroundTransparency = 0.4,
+					BorderSizePixel = 0,
+					ZIndex = CONTENT_Z,
+				}),
+				Footer = React.createElement(StartFooter, {
+					compact = metrics.compact,
+					showControls = showControls,
+					color = currentDef.color,
+					pending = pending,
+					onActivate = startRun,
+					onOpenControls = props.onOpenControls,
+				}),
+			}),
 		}),
 	})
 end

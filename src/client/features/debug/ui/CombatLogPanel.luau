@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Rolling combat-math & debug event log overlay (bottom-right).
 	Reads the immutable `DebugStore.combatLog` atom populated by `Remotes.DebugEvent`.
@@ -90,21 +91,39 @@ local function CombatLogPanel(props: { topY: number? })
 				font = ui.DISPLAY_FONT,
 				textSize = 11,
 				color = ui.KINETIC,
-				size = UDim2.new(1, -64, 1, 0),
+				size = UDim2.new(1, -90, 1, 0),
 				automaticSize = Enum.AutomaticSize.None,
 			}),
-			ClearWrap = React.createElement("Frame", {
-				Size = UDim2.fromOffset(60, 22),
+			ActionsWrap = React.createElement("Frame", {
+				Size = UDim2.fromOffset(86, 22),
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.fromScale(1, 0),
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 			}, {
+				Row = React.createElement("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					HorizontalAlignment = Enum.HorizontalAlignment.Right,
+					Padding = UDim.new(0, 4),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
 				ClearBtn = React.createElement(DevPrimitives.ChipButton, {
 					text = "Limpiar",
-					width = 60,
+					width = 58,
 					height = 20,
+					order = 1,
 					onActivated = DebugStore.clearLog,
+				}),
+				CloseBtn = React.createElement(DevPrimitives.ChipButton, {
+					text = "×",
+					width = 22,
+					height = 20,
+					padX = 0,
+					accent = ui.STRIKE,
+					order = 2,
+					onActivated = function()
+						DebugStore.setOverlay("combatLog", false)
+					end,
 				}),
 			}),
 		}),

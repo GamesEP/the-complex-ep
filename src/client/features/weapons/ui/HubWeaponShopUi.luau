@@ -14,6 +14,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
+local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
@@ -200,12 +201,14 @@ local function HubWeaponShopUi(): any
 
 	local compact = metrics.compact
 	local panelW = math.min(metrics.room.X - 2 * ui.MARGIN, if compact then 520 else 680)
-	local panelH = math.min(metrics.room.Y - 2 * ui.MARGIN, if compact then 430 else 500)
+	local panelH = math.min(metrics.room.Y - Layout.inset() - 2 * ui.MARGIN, if compact then 430 else 500)
+	local tabCount = math.max(#Config.WEAPON_SHOP_CATEGORIES, 1)
+	local tabGap = 6
 
 	local tabChildren: { [string]: any } = {
 		Row = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 6),
+			Padding = UDim.new(0, tabGap),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
@@ -213,14 +216,15 @@ local function HubWeaponShopUi(): any
 		local active = selectedCategory == cat.id
 		tabChildren[`Tab_{cat.id}`] = React.createElement("TextButton", {
 			LayoutOrder = idx,
-			Size = UDim2.fromOffset(if compact then 96 else 116, 26),
+			Size = UDim2.new(1 / tabCount, -math.ceil(tabGap * (tabCount - 1) / tabCount), 1, 0),
 			BackgroundColor3 = if active then Color3.fromRGB(58, 44, 24) else ui.INK,
 			BackgroundTransparency = 0.08,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Font = ui.MONO_FONT,
-			TextSize = if compact then 9 else 10,
+			TextSize = if compact then 10 else 11,
 			TextColor3 = if active then ui.GOLD_OLD else ui.TEXT,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			Text = cat.label,
 			ZIndex = 7,
 			[React.Event.Activated] = function()
@@ -261,9 +265,10 @@ local function HubWeaponShopUi(): any
 		Panel = React.createElement("Frame", {
 			Name = "HubWeaponShopPanel",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, math.floor(Layout.inset() * 0.5)),
 			Size = UDim2.fromOffset(panelW, panelH),
 			BackgroundTransparency = 1,
+			Active = true,
 		}, {
 			Glow = React.createElement(Gothic.GlowAura, { color = ui.EMBER, transparency = 0.65, zIndex = 0 }),
 			Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.GOLD_OLD, zIndex = 1 }),
@@ -272,6 +277,7 @@ local function HubWeaponShopUi(): any
 			Content = React.createElement("Frame", {
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
+				ClipsDescendants = true,
 				ZIndex = 5,
 			}, {
 				Pad = React.createElement(ui.Pad, { amount = 16 }),
@@ -281,19 +287,20 @@ local function HubWeaponShopUi(): any
 					ZIndex = 6,
 				}, {
 					Title = React.createElement("TextLabel", {
-						Size = UDim2.new(1, -162, 1, 0),
+						Size = UDim2.new(1, -170, 1, 0),
 						BackgroundTransparency = 1,
 						Font = ui.DISPLAY_FONT,
 						TextSize = if compact then 15 else 18,
 						TextColor3 = ui.GOLD_OLD,
 						TextXAlignment = Enum.TextXAlignment.Left,
+						TextTruncate = Enum.TextTruncate.AtEnd,
 						Text = "ARMERÍA DEL SANTUARIO",
 						ZIndex = 7,
 					}),
 					Purse = React.createElement("TextLabel", {
 						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, -34, 0.5, 0),
-						Size = UDim2.fromOffset(118, 26),
+						Position = UDim2.new(1, -44, 0.5, 0),
+						Size = UDim2.fromOffset(118, 28),
 						BackgroundColor3 = ui.INK,
 						BackgroundTransparency = 0.15,
 						BorderSizePixel = 0,
@@ -309,13 +316,13 @@ local function HubWeaponShopUi(): any
 					CloseButton = React.createElement("TextButton", {
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, 0, 0.5, 0),
-						Size = UDim2.fromOffset(26, 26),
+						Size = UDim2.fromOffset(36, 30),
 						BackgroundColor3 = ui.BLOOD,
 						BackgroundTransparency = 0.08,
 						BorderSizePixel = 0,
 						AutoButtonColor = false,
 						Font = ui.MONO_FONT,
-						TextSize = 13,
+						TextSize = 14,
 						TextColor3 = ui.TEXT,
 						Text = "X",
 						ZIndex = 8,
@@ -324,7 +331,7 @@ local function HubWeaponShopUi(): any
 							WeaponShopStore.setOpen(false)
 						end,
 					}, {
-						Corner = React.createElement(ui.Round, { radius = 2 }),
+						Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 						Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
 					}),
 				}),

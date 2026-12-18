@@ -44,12 +44,237 @@ local HubState = require(script.HubState)
 local SquadPanel = require(script.SquadPanel)
 
 local localPlayer = Players.LocalPlayer
+local Gothic = ui.Gothic
+
+type PartyTab = "squad" | "roster"
 
 type Props = {
 	onLaunchFeedback: (() -> ())?,
 	onOpenControls: (() -> ())?,
 	onDismissMenu: (() -> ())?,
 }
+
+type PartyTabsBarProps = {
+	activeTab: PartyTab,
+	squadCount: number,
+	rosterCount: number,
+	onSelect: (PartyTab) -> (),
+}
+
+local function PartyTabsBar(props: PartyTabsBarProps)
+	local tabs: { { id: PartyTab, label: string } } = {
+		{ id = "squad", label = `ESCUADRÓN ({props.squadCount}/{Config.PARTY_MAX_PLAYERS})` },
+		{ id = "roster", label = `AGENTES ({props.rosterCount}/{Config.HUB_MAX_PLAYERS})` },
+	}
+	local children: { [string]: any } = {
+		Row = React.createElement("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	}
+	for idx, tab in ipairs(tabs) do
+		local active = props.activeTab == tab.id
+		children[`Tab_{tab.id}`] = React.createElement("TextButton", {
+			Name = `HubPartyTab_{tab.id}`,
+			LayoutOrder = idx,
+			Size = UDim2.new(0.5, -4, 1, 0),
+			BackgroundColor3 = if active then ui.BRONZE_DARK else ui.OBSIDIAN,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = if active then ui.GOLD_OLD else ui.TEXT,
+			Text = tab.label,
+			ZIndex = 6,
+			[React.Event.Activated] = function()
+				SoundPlayer.play("uiClick")
+				props.onSelect(tab.id)
+			end,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+			Edge = React.createElement(ui.Outline, {
+				color = if active then ui.GOLD_OLD else ui.BRONZE,
+				thickness = 1.4,
+			}),
+		})
+	end
+	return React.createElement("Frame", {
+		Name = "HubPartyTabs",
+		Position = UDim2.fromOffset(0, 46),
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, children)
+end
+
+type HubPartyWindowProps = {
+	compact: boolean,
+	twoColumn: boolean,
+	panelW: number,
+	panelH: number,
+	centerY: number,
+	activeTab: PartyTab,
+	onSelectTab: (PartyTab) -> (),
+	roster: { HubState.PlayerSnapshot },
+	view: HubState.HubViewState,
+	hoveredKey: string?,
+	onHover: (string?) -> (),
+	onLaunchFeedback: (() -> ())?,
+	onClose: () -> (),
+}
+
+local function HubPartyHeader(props: { compact: boolean, onClose: () -> () })
+	return React.createElement("Frame", {
+		Name = "HubPartyHeader",
+		Size = UDim2.new(1, 0, 0, 32),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, {
+		Title = React.createElement("TextLabel", {
+			Size = UDim2.new(1, -46, 1, 0),
+			BackgroundTransparency = 1,
+			Font = ui.DISPLAY_FONT,
+			TextSize = if props.compact then 16 else 20,
+			TextColor3 = ui.GOLD_OLD,
+			TextStrokeColor3 = ui.INK,
+			TextStrokeTransparency = 0.25,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = "PORTAL DEL SANTUARIO  ·  ESCUADRÓN",
+			ZIndex = 6,
+		}),
+		CloseButton = React.createElement("TextButton", {
+			Name = "HubCloseMenuButton",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.fromOffset(36, 32),
+			BackgroundColor3 = ui.BLOOD,
+			BackgroundTransparency = 0.08,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Font = ui.MONO_FONT,
+			TextSize = 14,
+			TextColor3 = ui.TEXT,
+			Text = "X",
+			ZIndex = 8,
+			[React.Event.Activated] = function()
+				SoundPlayer.play("uiClick")
+				props.onClose()
+			end,
+		}, {
+			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+			Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.4 }),
+		}),
+	})
+end
+
+local function HubPartyWindow(props: HubPartyWindowProps)
+	local padX = if props.compact then 12 else 16
+	local padTop = if props.compact then 14 else 16
+	local padBottom = if props.compact then 12 else 14
+	local innerW = props.panelW - 2 * padX
+	local paneGap = 12
+	local leftW = if props.twoColumn then math.floor((innerW - paneGap) * 0.58) else innerW
+	local rightW = if props.twoColumn then innerW - paneGap - leftW else innerW
+	local bodyTop = if props.twoColumn then 46 else 86
+
+	local bodyChildren: { [string]: any } = {}
+	if props.twoColumn then
+		bodyChildren.Layout = React.createElement("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, paneGap),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		})
+	end
+	if props.twoColumn or props.activeTab == "squad" then
+		bodyChildren.Squad = React.createElement(SquadPanel, {
+			width = leftW,
+			compact = props.compact,
+			localUserId = localPlayer.UserId,
+			view = props.view,
+			hoveredKey = props.hoveredKey,
+			onHover = props.onHover,
+			onLaunchFeedback = props.onLaunchFeedback,
+		})
+	end
+	if props.twoColumn or props.activeTab == "roster" then
+		bodyChildren.Players = React.createElement(HubRosterPanel, {
+			width = rightW,
+			compact = props.compact,
+			roster = props.roster,
+			localUserId = localPlayer.UserId,
+			view = props.view,
+		})
+	end
+
+	return React.createElement("Frame", {
+		Name = "HubPartyPanel",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, props.centerY),
+		Size = UDim2.fromOffset(props.panelW, props.panelH),
+		BackgroundTransparency = 1,
+		Active = true,
+		ZIndex = 3,
+	}, {
+		Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.BRONZE, zIndex = 1 }),
+		OuterIron = React.createElement(ui.Outline, { color = ui.IRON_LIGHT, thickness = 2.2, transparency = 0.2 }),
+		Corners = React.createElement(Gothic.CornerSpikes, {
+			size = 10,
+			spiky = true,
+			wingedTop = true,
+			zIndex = 10,
+		}),
+		Crest = React.createElement(Gothic.SkullCrest, {
+			scale = if props.compact then 0.8 else 0.95,
+			accentColor = ui.GOLD_OLD,
+			eyeColor = ui.EMBER_CORE,
+			zIndex = 11,
+		}),
+		Content = React.createElement("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			ZIndex = 3,
+		}, {
+			Pad = React.createElement(ui.Pad, {
+				top = padTop,
+				bottom = padBottom,
+				left = padX,
+				right = padX,
+			}),
+			Header = React.createElement(HubPartyHeader, {
+				compact = props.compact,
+				onClose = props.onClose,
+			}),
+			Divider = React.createElement("Frame", {
+				Position = UDim2.fromOffset(0, 38),
+				Size = UDim2.new(1, 0, 0, 1),
+				BackgroundColor3 = ui.BRONZE,
+				BackgroundTransparency = 0.4,
+				BorderSizePixel = 0,
+				ZIndex = 5,
+			}),
+			Tabs = if not props.twoColumn
+				then React.createElement(PartyTabsBar, {
+					activeTab = props.activeTab,
+					squadCount = #props.view.squadMembers,
+					rosterCount = #props.roster,
+					onSelect = props.onSelectTab,
+				})
+				else nil,
+			Body = React.createElement("Frame", {
+				Name = "HubBody",
+				Position = UDim2.fromOffset(0, bodyTop),
+				Size = UDim2.new(1, 0, 1, -bodyTop),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, bodyChildren),
+		}),
+	})
+end
 
 local function HubPartyUi(props: Props): any
 	local metrics = Scaled.useLayout()
@@ -60,6 +285,7 @@ local function HubPartyUi(props: Props): any
 	local menuOpen = hooks.useAtom(PartyStore.menuOpen)
 	local clockNow = HubState.useHubClock()
 	local hoveredKey, setHoveredKey = React.useState("")
+	local activeTab, setActiveTab = React.useState("squad" :: PartyTab)
 
 	React.useEffect(function(): (() -> ())?
 		setHoveredKey("")
@@ -77,17 +303,27 @@ local function HubPartyUi(props: Props): any
 		end
 	end, { launching })
 
+	React.useEffect(function()
+		if menuOpen then
+			setActiveTab("squad")
+		end
+	end, { menuOpen })
+
 	local view = HubState.resolveViewState(roster, localPlayer.UserId, launching)
 	local compact = metrics.compact
 	local topOffset = ui.MARGIN + Layout.inset()
 	local availableW = metrics.room.X - 2 * ui.MARGIN
-	-- Landscape phones have >= 900 design units of room at UI_MIN_SCALE, so side-by-side panels
-	-- keep both Squad + Start Run and Hub Roster visible without vertical scrolling or clipping.
-	local twoColumn = availableW >= 780
-	local leftW = if twoColumn then math.min(math.floor(availableW * 0.56), 540) else math.min(availableW, 560)
-	local rightW = if twoColumn then math.min(availableW - leftW - 6, 380) else leftW
-	local headerClear = (if compact then 52 else 72) + (if #invites > 0 then 64 else 0)
-	local bodySize = UDim2.new(1, -2 * ui.MARGIN, 1, -(topOffset + headerClear + ui.MARGIN))
+	local twoColumn = not compact and availableW >= 780
+	local headerClear = (if compact then 48 else 64) + (if #invites > 0 then 64 else 0)
+	local areaTop = topOffset + headerClear
+	local areaH = math.max(metrics.room.Y - areaTop - ui.MARGIN, 260)
+	local panelW = math.min(availableW, if twoColumn then 940 else 580)
+	local panelH = math.min(areaH, if twoColumn then 480 else 440)
+	local centerY: number = areaTop + math.floor(areaH * 0.5)
+
+	local function onSelectTab(tab: PartyTab)
+		setActiveTab(tab)
+	end
 
 	local function onHover(key: string?)
 		setHoveredKey(key or "")
@@ -101,36 +337,8 @@ local function HubPartyUi(props: Props): any
 		end
 	end
 
-	local bodyChildren = {
-		Layout = React.createElement("UIListLayout", {
-			FillDirection = if twoColumn then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = if twoColumn then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
-			Padding = UDim.new(0, if twoColumn then 4 else 14),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Squad = React.createElement(SquadPanel, {
-			width = leftW,
-			compact = compact,
-			localUserId = localPlayer.UserId,
-			view = view,
-			hoveredKey = if hoveredKey ~= "" then hoveredKey else nil,
-			onHover = onHover,
-			onLaunchFeedback = props.onLaunchFeedback,
-		}),
-		Players = React.createElement(HubRosterPanel, {
-			width = rightW,
-			twoColumn = twoColumn,
-			compact = compact,
-			roster = roster,
-			localUserId = localPlayer.UserId,
-			view = view,
-			onClose = if twoColumn then closeMenu else nil,
-		}),
-	}
-
 	return React.createElement(Scaled.Frame, nil, {
-		-- Subtle dark top header banner leaving the 3D Hub visible behind the side/bottom cards.
+		-- Subtle dark top header banner leaving the 3D Hub visible behind the open panel.
 		TopBanner = React.createElement(HubHeader, {
 			topOffset = topOffset,
 			compact = compact,
@@ -139,31 +347,6 @@ local function HubPartyUi(props: Props): any
 			notice = notice,
 			clockNow = clockNow,
 		}),
-		-- Compact X button in the top-right corner of the menu on single-column layouts.
-		CloseMenuButton = if menuOpen and not twoColumn
-			then React.createElement("TextButton", {
-				Name = "HubCloseMenuButton",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(0.5, math.floor(leftW * 0.5) - 10, 0, topOffset + headerClear + 10),
-				Size = UDim2.fromOffset(24, 24),
-				BackgroundColor3 = ui.BLOOD,
-				BackgroundTransparency = 0.08,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Font = ui.MONO_FONT,
-				TextSize = 12,
-				TextColor3 = ui.TEXT,
-				Text = "X",
-				ZIndex = 10,
-				[React.Event.Activated] = function()
-					SoundPlayer.play("uiClick")
-					closeMenu()
-				end,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = 2 }),
-				Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
-			})
-			else nil,
 		-- Desktop-only shortcut to the shared Controls overlay; the callback is injected by the
 		-- bootstrap so this feature never requires `controls` by path.
 		ControlsButton = if not metrics.touch and props.onOpenControls
@@ -186,28 +369,23 @@ local function HubPartyUi(props: Props): any
 				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
 			})
 			else nil,
-		Body = if not menuOpen
-			then nil
-			elseif twoColumn then React.createElement("Frame", {
-				Name = "HubBody",
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, topOffset + headerClear),
-				Size = bodySize,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-			}, bodyChildren)
-			else React.createElement("ScrollingFrame", {
-				Name = "HubBody",
-				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, 0, 1, -ui.MARGIN),
-				Size = bodySize,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Active = true,
-				ScrollBarThickness = 4,
-				CanvasSize = UDim2.fromScale(0, 0),
-				AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			}, bodyChildren),
+		Window = if menuOpen
+			then React.createElement(HubPartyWindow, {
+				compact = compact,
+				twoColumn = twoColumn,
+				panelW = panelW,
+				panelH = panelH,
+				centerY = centerY,
+				activeTab = (if activeTab == "roster" then "roster" else "squad") :: PartyTab,
+				onSelectTab = onSelectTab,
+				roster = roster,
+				view = view,
+				hoveredKey = if hoveredKey ~= "" then hoveredKey else nil,
+				onHover = onHover,
+				onLaunchFeedback = props.onLaunchFeedback,
+				onClose = closeMenu,
+			})
+			else nil,
 	})
 end
 

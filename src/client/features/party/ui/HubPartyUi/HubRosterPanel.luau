@@ -169,12 +169,10 @@ end
 
 export type HubRosterPanelProps = {
 	width: number,
-	twoColumn: boolean,
 	compact: boolean,
 	roster: { PlayerSnapshot },
 	localUserId: number,
 	view: HubViewState,
-	onClose: (() -> ())?,
 }
 
 local function HubRosterPanel(props: HubRosterPanelProps)
@@ -210,79 +208,44 @@ local function HubRosterPanel(props: HubRosterPanelProps)
 		})
 	end
 
-	local panelH = if props.twoColumn then (if props.compact then 334 else 366) else 258
-	local scrollH = panelH - 64
+	local pad = if props.compact then 12 else 14
 
 	return React.createElement("Frame", {
 		Name = "HubPlayersPanel",
 		LayoutOrder = 2,
-		Size = UDim2.fromOffset(props.width, panelH),
-		BackgroundTransparency = 1,
+		Size = UDim2.new(0, props.width, 1, 0),
+		BackgroundColor3 = ui.OBSIDIAN,
+		BackgroundTransparency = 0.42,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = 3,
 	}, {
-		Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.IRON_DARK, zIndex = 1 }),
-		OuterIron = React.createElement(ui.Outline, { color = ui.IRON_LIGHT, thickness = 2.2, transparency = 0.25 }),
-		Corners = React.createElement(Gothic.CornerSpikes, {
-			size = 9,
-			spiky = true,
-			rivetColor = ui.IRON_LIGHT,
-			zIndex = 8,
-		}),
-		Watermark = React.createElement(Gothic.HeraldicWatermark, { zIndex = 2 }),
-		CloseButton = if props.onClose
-			then React.createElement("TextButton", {
-				Name = "HubCloseMenuButton",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -10, 0, 10),
-				Size = UDim2.fromOffset(24, 24),
-				BackgroundColor3 = ui.BLOOD,
-				BackgroundTransparency = 0.08,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Font = ui.MONO_FONT,
-				TextSize = 12,
-				TextColor3 = ui.TEXT,
-				Text = "X",
-				ZIndex = 10,
-				[React.Event.Activated] = function()
-					SoundPlayer.play("uiClick")
-					if props.onClose then
-						props.onClose()
-					end
-				end,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = 2 }),
-				Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
-			})
-			else nil,
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Edge = React.createElement(ui.Outline, { color = ui.IRON_DARK, thickness = 1.4 }),
+		Watermark = React.createElement(Gothic.HeraldicWatermark, { zIndex = 4 }),
 		Body = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			ZIndex = 4,
 		}, {
-			Pad = React.createElement(ui.Pad, { amount = 16 }),
-			Stack = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
+			Pad = React.createElement(ui.Pad, { amount = pad }),
 			Header = React.createElement("TextLabel", {
-				LayoutOrder = 1,
 				Size = UDim2.new(1, 0, 0, 22),
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
-				TextSize = 16,
+				TextSize = 15,
 				TextColor3 = ui.ARCANE_CYAN,
 				TextStrokeColor3 = ui.INK,
 				TextStrokeTransparency = 0.3,
 				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				Text = `AGENTES EN EL HUB ({#props.roster}/{Config.HUB_MAX_PLAYERS})`,
 				ZIndex = 5,
 			}),
 			-- Active = true sinks touch/mouse scroll input instead of handing drags to the camera.
 			Scroll = React.createElement("ScrollingFrame", {
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, scrollH),
+				Position = UDim2.fromOffset(0, 30),
+				Size = UDim2.new(1, 0, 1, -30),
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				Active = true,

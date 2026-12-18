@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Compact live performance & combat-state telemetry strip (top-right).
 
@@ -21,7 +22,9 @@ local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
+local DebugStore = require(script.Parent.Parent.stores.DebugStore)
 local CombatRecorder = require(script.Parent.Parent.CombatRecorder)
+local DevPrimitives = require(script.Parent.DevPrimitives)
 
 local function formatPerfLine(world: Instance, emaDt: number): string
 	local fps = if emaDt > 1e-4 then 1 / emaDt else 0
@@ -29,7 +32,7 @@ local function formatPerfLine(world: Instance, emaDt: number): string
 	local enemiesFolder = world:FindFirstChild("Enemies")
 	local enemyCount = if enemiesFolder
 		then #enemiesFolder:GetChildren()
-		else (world:GetAttribute(Attr.World.EnemiesLeft) or 0)
+		else (tonumber(world:GetAttribute(Attr.World.EnemiesLeft)) or 0)
 	if sum.count > 0 then
 		return string.format(
 			"FPS %3d · p95 %4.1f · p99 %4.1f ms · Enem %d/%d",
@@ -54,10 +57,10 @@ local function formatPerfLine(world: Instance, emaDt: number): string
 end
 
 local function formatWorldLine(world: Instance): string
-	local floor = world:GetAttribute(Attr.World.Floor) or 1
-	local room = world:GetAttribute(Attr.World.Room) or 1
-	local roomCount = world:GetAttribute(Attr.World.RoomCount) or 5
-	local wave = world:GetAttribute(Attr.World.Wave) or 1
+	local floor = tonumber(world:GetAttribute(Attr.World.Floor)) or 1
+	local room = tonumber(world:GetAttribute(Attr.World.Room)) or 1
+	local roomCount = tonumber(world:GetAttribute(Attr.World.RoomCount)) or 5
+	local wave = tonumber(world:GetAttribute(Attr.World.Wave)) or 1
 	local runState = tostring(world:GetAttribute(Attr.World.RunState) or "?")
 	local diff = tostring(world:GetAttribute(Attr.World.Difficulty) or "normal")
 	return string.format("F%d R%d/%d W%d · %s · %s", floor, room, roomCount, wave, runState:upper(), diff:upper())
@@ -166,7 +169,41 @@ local function DebugMetrics(props: { world: Instance, player: Player })
 			Padding = UDim.new(0, 2),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Perf = metricRow(perfText, ui.MONO_FONT, 11, ui.VITAL, 1),
+		Perf = React.createElement("Frame", {
+			Size = UDim2.new(1, 0, 0, 20),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			LayoutOrder = 1,
+		}, {
+			Label = React.createElement("TextLabel", {
+				Size = UDim2.new(1, -26, 1, 0),
+				BackgroundTransparency = 1,
+				Font = ui.MONO_FONT,
+				TextSize = 11,
+				TextColor3 = ui.VITAL,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Text = perfText,
+			}),
+			CloseWrap = React.createElement("Frame", {
+				Size = UDim2.fromOffset(22, 20),
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+			}, {
+				CloseBtn = React.createElement(DevPrimitives.ChipButton, {
+					text = "×",
+					width = 22,
+					height = 20,
+					padX = 0,
+					accent = ui.STRIKE,
+					onActivated = function()
+						DebugStore.setOverlay("metrics", false)
+					end,
+				}),
+			}),
+		}),
 		World = metricRow(worldText, ui.MONO_FONT, 11, ui.TEXT, 2),
 		Player = metricRow(playerText, ui.MONO_FONT, 11, ui.KINETIC, 3),
 		Combat = metricRow(combatText, ui.MONO_FONT, 10, ui.KINETIC, 4),

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	In-game Admin Dev Panel (Hazard Arc styled collapsible drawer + quick-action strip).
 
@@ -83,8 +84,12 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 		anchorPoint = Vector2.new(0.5, 1),
 		position = UDim2.fromOffset(math.floor(props.room.X * 0.5), props.room.Y - ui.MARGIN),
 	}, {
+		MaxWidth = React.createElement("UISizeConstraint", {
+			MaxSize = Vector2.new(math.max(props.room.X - 2 * ui.MARGIN, 220), math.huge),
+		}),
 		Layout = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
+			Wraps = true,
 			Padding = UDim.new(0, 5),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
@@ -154,15 +159,25 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 				DevPrimitives.send("setSandbox", { enabled = not sandbox })
 			end,
 		}),
+		CloseBtn = React.createElement(DevPrimitives.ChipButton, {
+			text = "×",
+			width = 24,
+			height = 24,
+			padX = 0,
+			accent = ui.STRIKE,
+			order = 8,
+			onActivated = function()
+				DebugStore.setQuickBarVisible(false)
+			end,
+		}),
 	})
 end
 
 local function buildTabButtons(activeTab: string): { [string]: any }
 	local tabButtons: { [string]: any } = {
-		Layout = React.createElement("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			Wraps = true,
-			Padding = UDim.new(0, 3),
+		Grid = React.createElement("UIGridLayout", {
+			CellSize = UDim2.new(1 / 3, -3, 0, 24),
+			CellPadding = UDim2.fromOffset(4, 4),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
@@ -173,7 +188,7 @@ local function buildTabButtons(activeTab: string): { [string]: any }
 			accent = ui.HAZARD,
 			height = 24,
 			textSize = 11,
-			padX = 5,
+			padX = 4,
 			order = i,
 			onActivated = function()
 				DebugStore.setTab(meta.id)
@@ -228,7 +243,7 @@ local function TogglePills(props: { isOpen: boolean, quickVisible: boolean, metr
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		DevPill = React.createElement(DevPrimitives.ChipButton, {
-			text = if props.isOpen then "DEV [F4] ×" else "DEV [F4]",
+			text = "DEV [F4]",
 			active = props.isOpen,
 			accent = ui.HAZARD,
 			height = 28,
@@ -326,21 +341,22 @@ local function DevDrawer(props: { world: Instance, player: Player, activeTab: st
 	}, {
 		Header = React.createElement(DrawerHeader),
 		Tabs = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 26),
+			Size = UDim2.new(1, 0, 0, 52),
 			Position = UDim2.fromOffset(0, 28),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
+			ClipsDescendants = true,
 		}, buildTabButtons(props.activeTab)),
 		Divider = React.createElement("Frame", {
 			Size = UDim2.new(1, 0, 0, 1),
-			Position = UDim2.fromOffset(0, 58),
+			Position = UDim2.fromOffset(0, 84),
 			BackgroundColor3 = ui.BORDER,
 			BorderSizePixel = 0,
 		}),
 		-- Active = true sinks pointer/touch drags so scrolling the Dev Panel never rotates IsoCamera.
 		Body = React.createElement("ScrollingFrame", {
-			Size = UDim2.new(1, 0, 1, -90),
-			Position = UDim2.fromOffset(0, 64),
+			Size = UDim2.new(1, 0, 1, -116),
+			Position = UDim2.fromOffset(0, 90),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Active = true,
@@ -363,7 +379,7 @@ local function DevDrawer(props: { world: Instance, player: Player, activeTab: st
 	})
 end
 
-local function DevPanelApp(props: { world: Instance, player: Player })
+local function DevPanelApp(props: { world: Instance, player: Player }): any
 	local metrics = Scaled.useLayout()
 	local isOpen = hooks.useAtom(DebugStore.isOpen)
 	local activeTab = hooks.useAtom(DebugStore.activeTab)

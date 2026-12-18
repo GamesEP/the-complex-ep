@@ -200,19 +200,12 @@ local function UpgradeHeaderRow(props: {
 })
 	return React.createElement("Frame", {
 		LayoutOrder = 1,
-		Size = UDim2.fromOffset(0, 24),
+		Size = UDim2.fromOffset(0, 28),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
 	}, {
-		RowLayout = React.createElement("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
 		TitlePlaque = React.createElement("Frame", {
-			LayoutOrder = 1,
-			Size = UDim2.fromOffset(0, 26),
+			Size = UDim2.fromOffset(0, 28),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 			BackgroundTransparency = 0.04,
@@ -223,7 +216,7 @@ local function UpgradeHeaderRow(props: {
 			Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.6 }),
 			CapL = React.createElement("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0, -18, 0.5, 0),
+				Position = UDim2.new(0, -16, 0.5, 0),
 				Size = UDim2.fromOffset(7, 7),
 				Rotation = 45,
 				BackgroundColor3 = ui.GOLD_OLD,
@@ -232,66 +225,79 @@ local function UpgradeHeaderRow(props: {
 			}),
 			CapR = React.createElement("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(1, 18, 0.5, 0),
+				Position = UDim2.new(1, 16, 0.5, 0),
 				Size = UDim2.fromOffset(7, 7),
 				Rotation = 45,
 				BackgroundColor3 = ui.GOLD_OLD,
 				BorderSizePixel = 0,
 				ZIndex = 4,
 			}),
-			Pad = React.createElement(ui.Pad, { left = 18, right = 18 }),
-			Text = React.createElement("TextLabel", {
-				Size = UDim2.fromOffset(0, 26),
+			Pad = React.createElement(ui.Pad, { left = 16, right = 16 }),
+			Row = React.createElement("Frame", {
+				Size = UDim2.fromOffset(0, 28),
 				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
-				Font = ui.DISPLAY_FONT,
-				TextSize = if props.compact then 12 else 14,
-				TextColor3 = props.accent,
-				TextStrokeColor3 = ui.INK,
-				TextStrokeTransparency = 0.2,
-				Text = if not props.touch then `{props.title}  [Q / E / F]` else props.title,
-			}),
-		}),
-		QueueChip = if props.pending > 0
-			then React.createElement("Frame", {
-				LayoutOrder = 2,
-				Size = UDim2.fromOffset(0, 22),
-				AutomaticSize = Enum.AutomaticSize.X,
-				BackgroundColor3 = ui.BLOOD,
-				BorderSizePixel = 0,
 			}, {
-				Corner = React.createElement(ui.Round, { radius = 2 }),
-				Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
-				Pad = React.createElement(ui.Pad, { left = 7, right = 7 }),
+				RowLayout = React.createElement("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
 				Text = React.createElement("TextLabel", {
-					Size = UDim2.fromOffset(0, 22),
+					LayoutOrder = 1,
+					Size = UDim2.fromOffset(0, 26),
 					AutomaticSize = Enum.AutomaticSize.X,
 					BackgroundTransparency = 1,
 					Font = ui.DISPLAY_FONT,
-					TextSize = 12,
-					TextColor3 = ui.GOLD_OLD,
-					Text = `+{props.pending}`,
+					TextSize = if props.compact then 12 else 14,
+					TextColor3 = props.accent,
+					TextStrokeColor3 = ui.INK,
+					TextStrokeTransparency = 0.2,
+					Text = if not props.touch then `{props.title}  [Q / E / F]` else props.title,
 				}),
-			})
-			else nil,
-		CancelReplace = if props.replacing
-			then React.createElement("TextButton", {
-				LayoutOrder = 3,
-				Size = UDim2.fromOffset(68, 22),
-				BackgroundColor3 = ui.STEEL,
-				BorderSizePixel = 0,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 11,
-				TextColor3 = ui.TEXT,
-				Text = "VOLVER",
-				[React.Event.Activated] = function()
-					UpgradeStore.cancelReplace()
-				end,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = 2 }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
-			})
-			else nil,
+				QueueChip = if props.pending > 0
+					then React.createElement("Frame", {
+						LayoutOrder = 2,
+						Size = UDim2.fromOffset(0, 20),
+						AutomaticSize = Enum.AutomaticSize.X,
+						BackgroundColor3 = ui.BLOOD,
+						BorderSizePixel = 0,
+					}, {
+						Corner = React.createElement(ui.Round, { radius = 2 }),
+						Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
+						Pad = React.createElement(ui.Pad, { left = 6, right = 6 }),
+						Text = React.createElement("TextLabel", {
+							Size = UDim2.fromOffset(0, 20),
+							AutomaticSize = Enum.AutomaticSize.X,
+							BackgroundTransparency = 1,
+							Font = ui.DISPLAY_FONT,
+							TextSize = 11,
+							TextColor3 = ui.GOLD_OLD,
+							Text = `+{props.pending}`,
+						}),
+					})
+					else nil,
+				CancelReplace = if props.replacing
+					then React.createElement("TextButton", {
+						LayoutOrder = 3,
+						Size = UDim2.fromOffset(66, 20),
+						BackgroundColor3 = ui.STEEL,
+						BorderSizePixel = 0,
+						Font = ui.DISPLAY_FONT,
+						TextSize = 11,
+						TextColor3 = ui.TEXT,
+						Text = "VOLVER",
+						[React.Event.Activated] = function()
+							UpgradeStore.cancelReplace()
+						end,
+					}, {
+						Corner = React.createElement(ui.Round, { radius = 2 }),
+						Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+					})
+					else nil,
+			}),
+		}),
 	})
 end
 

@@ -21,6 +21,8 @@ se construye en Studio, no desde código. Ver [docs/places.md](../../docs/places
   jugadores de otros servidores no está en la v1.
 - Los controles del Lobby **todavía no están diseñados**: de momento el Lobby usa los controles de
   personaje por defecto de Roblox (más la pantalla de grupo) como marcador de posición.
+- Las mejoras permanentes se compran en un puesto propio, en la pared este (ver
+  [unlocks.md](unlocks.md)).
 
 **Números:**
 
@@ -84,9 +86,12 @@ quedan retiradas del arranque. Antes de empezar la run, la pantalla inicial perm
 **Dificultad** (`Fácil`, `Normal`, `Difícil` o `Zona Muerta`) y pulsar **Iniciar Run**. Todos los
 jugadores arrancan con la misma espada (`TestSword`), estadísticas base (`100` HP, velocidad `26`)
 y **0 habilidades equipadas**; al instante reciben su primera oferta **1-de-3** sin pausar para
-empezar a construir su build a partir del pool común de **9 habilidades activas** (`Torbellino`,
-`Rugido`, `Coraza`, `Estocada`, `Vórtice`, `Corte Final`, `Santuario`, `Barrera`, `Repulsión`),
-mejoras de estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
+empezar a construir su build a partir de **sus habilidades activas desbloqueadas**, mejoras de
+estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
+
+**Cambia VS-01 (2026-12-22):** el pool ya no son las 9 habilidades para todos. Cada jugador empieza
+con 3 (`Torbellino`, `Estocada`, `Santuario`) y desbloquea las demás ([unlocks.md](unlocks.md)).
+*(Sin construir: hoy siguen saliendo las 9, hasta `RP-06`.)*
 
 ---
 
@@ -493,6 +498,8 @@ enemigo y se replican solas; los golpes sobre blindaje llegan al atacante como g
   en paralelo al resto del grupo para no frenar el ritmo.
 - Las mejoras de run se pierden al terminar la run, se gane o se pierda. Lo único que se conserva
   es la moneda permanente (ver [progression.md](progression.md)).
+- Las habilidades activas nuevas salen solo de las que ese jugador tiene desbloqueadas
+  ([unlocks.md](unlocks.md)); en grupo, cada uno tira de su propio pool.
 - Entre las 3 opciones puede haber habilidades nuevas (activas o pasivas de movimiento) o mejoras
   de estadísticas. Si el jugador ya tiene llenos los 3 huecos de habilidad activa
   (`Config.ABILITY_SLOTS`), una opción de habilidad activa nueva se convierte al azar en una de

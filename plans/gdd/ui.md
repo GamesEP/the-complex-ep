@@ -173,5 +173,9 @@ está abierta, los enemigos esperan.
 - **Cartel de revivir del grupo** (`client/features/revive/ui/WipeReviveModal.luau`): ya muestra la
   cuenta atrás de `Config.WIPE_REVIVE_SECONDS` y el botón **RENDIRSE**; la oferta de 10 Robux sigue
   siendo un hueco reservado. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
-- **Árbol de progresión permanente y tienda** (`client/features/progression/ui/`): se diseñará en
-  el hito de **v1**.
+- **Árbol de progresión permanente** (`client/features/progression/ui/`, `RP-08`): se abre en el
+  puesto de la pared este del Lobby ([unlocks.md](unlocks.md)). Una ventana con tres pestañas,
+  **Árbol**, **Habilidades** y **Ventajas**, y el saldo de Cenizas siempre a la vista. El árbol
+  muestra **una rama a la vez**, con un selector de las 6: 42 nodos juntos no se leen en un
+  teléfono. El aspecto de cada nodo está en
+  [docs/ui-design-system.md](../../docs/ui-design-system.md#tree-node).

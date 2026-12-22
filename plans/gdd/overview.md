@@ -28,7 +28,8 @@ planta y volviendo más fuertes después de cada run.
 | [pillars.md](pillars.md) | Las tres o cuatro cosas de las que trata el juego, y lo que descartan |
 | [loop.md](loop.md) | Qué hace el jugador segundo a segundo, en una run y entre runs |
 | [systems.md](systems.md) | Cada sistema: sus reglas, sus números, la carpeta de la feature que lo implementa |
-| [progression.md](progression.md) | Economía, mejoras permanentes y qué hace volver al jugador mañana |
+| [progression.md](progression.md) | Economía: la moneda permanente, qué la da, Robux y qué se guarda |
+| [unlocks.md](unlocks.md) | Lo que compra: el árbol, las habilidades, las ventajas de run y su puesto en el Lobby |
 | [content.md](content.md) | Los datos: mapas, armas, personajes, enemigos |
 | [ui.md](ui.md) | Cada pantalla y lo que muestra |
 | [technical.md](technical.md) | Jugadores por servidor, plataformas, persistencia, presupuesto de rendimiento |
@@ -41,7 +42,8 @@ planta y volviendo más fuertes después de cada run.
 | pillars | agreed | 3 pilares con descartes y fantasía definidos |
 | loop | agreed | run de 5 plantas × 5 salas (15–20 min), momento, run, abandono (`HS-03`) y motivos de sesión cerrados |
 | systems | agreed | Combate, Mejoras de run, Hub, Grupos (`HS-03`) y Abatido/Revivir (`HS-04`) cerrados. **Combate profundo** (2026-12-03): Dodge offset, Esquiva perfecta, Golpe de Gracia, legibilidad, Rango de Estilo, Élites, Rarezas, Sobrecarga e Infusiones `agreed` con números propuestos (todo `CD-01`–`CD-09` implementado). Falta el pago de 10 Robux |
-| progression | drafted | fuentes de moneda, árbol, habilidades, ventajas y Robux decididos; faltan cantidades y detalle de nodos (hito v1) |
+| progression | drafted | Cenizas: cantidades y reparto en grupo cerrados. Falta el tipo de duplicador y los demás productos de Robux |
+| unlocks | drafted | puesto en la pared este, 42 nodos, 3 habilidades libres + 15 por desbloquear y 4 ventajas, con precios. Nodos aprobados; falta revisar las 9 habilidades nuevas |
 | content | agreed | 6 arquetipos de enemigo (`HS-01`), 4 jefes Oh/My/Gon/OhMyGon (`HS-02`), estructura de salas y dificultad cerrados |
 | ui | agreed | CombatHud (+ Squad Vitals & BossPhase), UpgradeChoice, RunResult (+ Volver al hub) y HubPartyUi implementados; pantalla de Árbol pendiente de Fase 3 |
 | technical | agreed | 25 enemigos simultáneos, 30 FPS móvil / 60 FPS PC, Streaming OFF, `Config.HUB_MAX_PLAYERS = 24` (`HS-03`), entrada unificada y descartes técnicos cerrados |
@@ -63,4 +65,7 @@ planta y volviendo más fuertes después de cada run.
 ### Hitos posteriores (Run completa, Grupos y v1)
 - **Resuelto (`HS-01`–`HS-04`):** Definidos **Artillero** (`area`) y **Voltaico** (`contact`), ataques de **My**, **Gon** y **OhMyGon** (2 fases) en [content.md](content.md); `HUB_MAX_PLAYERS = 24`, `PARTY_INVITE_SECONDS = 20`, privado solo por invitación, traspaso automático de líder, re-escalado por abandono y reglas de revivir (`8` studs, `5 s`, sin reinicio por daño normal, `50%` HP) en [systems.md](systems.md), [loop.md](loop.md) y [technical.md](technical.md).
 - **Open:** controles del Lobby. El Lobby usa los controles de personaje por defecto de Roblox como marcador de posición; no hay un diseño de cómo se mueve el jugador por el hub ([technical.md](technical.md), [docs/places.md](../../docs/places.md)).
-- **Open:** nombre y cantidades de moneda permanente, ramas del árbol y tipo de duplicador/buffos de Robux ([progression.md](progression.md)). Bloquea el hito de v1.
+- **Resuelto (2026-12-22):** la moneda es **Cenizas**, con cantidades y pago completo por jugador; se compra en un puesto en la pared este del Lobby; 3 habilidades libres y el resto por desbloquear, lo que cambia el pool de 9 para todos de `VS-01` ([progression.md](progression.md), [unlocks.md](unlocks.md)).
+- **Open:** revisar las 9 habilidades nuevas y cuántas entran en la v1 ([unlocks.md](unlocks.md)). Bloquea `RP-26`.
+- **Open:** botones para volver a tirar una oferta y para la cuarta tarjeta ([unlocks.md](unlocks.md)). Bloquea esas dos ventajas.
+- **Open:** tipo de duplicador/buffos de Robux ([progression.md](progression.md)). Bloquea la fase de monetización.

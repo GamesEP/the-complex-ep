@@ -20,11 +20,12 @@ el ataque, no una habilidad: está siempre disponible desde el primer segundo.
    run.
 3. La run recorre The Complex planta a planta. En cada planta el grupo limpia 5 salas de combate
    (`Config.ROOMS_PER_FLOOR`). Al limpiar una sala, cada jugador elige 1 de 3 mejoras al azar (ver
-   Mejoras de run en [systems.md](systems.md)). Todos empiezan la run iguales: la variedad sale de
-   esas elecciones.
+   Mejoras de run en [systems.md](systems.md)). Todos empiezan la run con el mismo kit: la variedad
+   sale de esas elecciones.
    - Al empezar la run, cada jugador elige 1 de 3 habilidades al azar
-     (`Config.START_ABILITY_CHOICES`). Es la primera decisión de la run y la que hace que dos
-     runs no empiecen igual.
+     (`Config.START_ABILITY_CHOICES`) entre las que tiene desbloqueadas
+     ([unlocks.md](unlocks.md)). Es la primera decisión de la run. Un jugador nuevo solo tiene
+     tres, así que ve siempre las mismas hasta que desbloquea la cuarta.
    - Una run tiene 5 plantas (`Config.FLOORS_PER_RUN`). Es un valor de prueba, pensado para
      testear la run completa rápido; no es el tamaño definitivo.
    - El juego nunca se pausa para elegir: ni al empezar ni al limpiar una sala. Los enemigos
@@ -39,7 +40,7 @@ el ataque, no una habilidad: está siempre disponible desde el primer segundo.
    - **Duración objetivo de una run completa:** 15–20 minutos (aprox. 3–4 minutos por planta).
 4. La run termina con **victoria** al derrotar a OhMyGon en la planta 5, o con **derrota** cuando
    todo el grupo ha caído y nadie paga el revivir del grupo en 20 segundos.
-5. El grupo vuelve al hub con la moneda permanente ganada.
+5. El grupo vuelve al hub con las Cenizas ganadas (la moneda permanente).
 
 La moneda permanente se gana por lo avanzado, se gane o se pierda la run. Lo que importa es que
 siempre haya progresión: una run fallida nunca es tiempo tirado.

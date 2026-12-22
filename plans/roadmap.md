@@ -12,7 +12,7 @@ sequential milestones, divided into small, independently verifiable tasks for th
    remaining **2 enemy types** (completing all 6), **5 floors × 5 randomized rooms**, Bosses **My**,
    **Gon**, and 2-phase **OhMyGon**, plus **1–4 player Co-op** (isolated Hub, Open/Private Parties,
    reserved private Run servers, and Downed / 5 s Ally Revive).
-3. **Phase 3 — Almost Ready-to-Publish (`RP-01`–`RP-24`):** Add **permanent meta-progression &
+3. **Phase 3 — Almost Ready-to-Publish (`RP-01`–`RP-26`):** Add **permanent meta-progression &
    DataStore persistence** (permanent currency, Skill Tree, unlockable abilities, run perks), full
    asset upload & audio/UX polish, settings, exploit/memory/FPS hardening, and staging deployment
    readiness — **explicitly excluding monetization, Robux dev products/passes, and cosmetics** for
@@ -807,7 +807,7 @@ monetization pass.
 
 ### 3A. Permanent Progression Design Lock (Non-Monetized)
 
-- [ ] **RP-01 · Lock Permanent Currency name, reward table & co-op payout rule**
+- [x] **RP-01 · Lock Permanent Currency name, reward table & co-op payout rule**
   - **Area:** Design / GDD · **Depends on:** `HS-32`
   - **Work:** Finalize in `plans/gdd/progression.md`: player-facing currency name, exact reward
     values (`CURRENCY_PER_ENEMY < CURRENCY_PER_ROOM < CURRENCY_PER_FLOOR < CURRENCY_PER_BOSS`),
@@ -816,7 +816,7 @@ monetization pass.
   - **Verify:** Currency table in `plans/gdd/progression.md` has concrete numbers and zero `Open:`
     placeholders for non-Robux progression.
 
-- [ ] **RP-02 · Lock Skill Tree branches, Unlockable Abilities & Run Perks**
+- [~] **RP-02 · Lock Skill Tree branches, Unlockable Abilities & Run Perks**
   - **Area:** Design / GDD · **Depends on:** `RP-01`
   - **Work:** Define in `plans/gdd/progression.md` the exact v1 meta-progression catalog:
     - **Skill Tree branches & nodes:** e.g., Vitality (+HP), Offense (+Damage), Mobility (+Speed /
@@ -827,7 +827,11 @@ monetization pass.
       offer), Faster Ally Revive (5 s → 3.5 s).
     - Verify **100% of functional nodes/abilities/perks are earnable with permanent currency alone**
       (GDD rule: nothing functional is paywalled).
-  - **Verify:** Complete node graph, costs, and perk rules agreed in `plans/gdd/progression.md`.
+  - **Verify:** Complete node graph, costs, and perk rules agreed in `plans/gdd/unlocks.md`.
+  - **Status (2026-12-22):** the catalogue is written in [`plans/gdd/unlocks.md`](gdd/unlocks.md): 42
+    nodes, 3 free abilities + 15 unlockable (9 of them new), 4 perks. The nodes
+    are approved. Pending: review of the 9 new abilities, and the inputs for reroll and the fourth
+    card.
 
 ### 3B. DataStore Persistence & Permanent Meta-Progression
 
@@ -836,7 +840,7 @@ monetization pass.
   - **Work:** Create `Config/Progression.luau` (registered in `Config/init.luau`) containing currency
     rates, the Skill Tree node DAG (id, branch, cost, prerequisite ids, bonus), unlockable ability
     ids, and run perks. Create pure `shared/features/progression/Progression.luau` with `selfTest`:
-    run payout calculation, cycle-free DAG check, prerequisite/affordability validation, and
+    run payout calculation (summoned enemies pay nothing), cycle-free DAG check, prerequisite/affordability validation, and
     computing aggregate player meta-bonuses from a saved profile.
   - **Verify:** `Progression.selfTest` asserts DAG integrity, cost math, prerequisite gating, and
     payout monotonicity (`enemy < room < floor < boss`); `make test` green.
@@ -885,7 +889,8 @@ monetization pass.
 - [ ] **RP-08 · Build Hub `SkillTree` & Unlocks screen (`client/features/progression/ui/SkillTree.luau`)**
   - **Area:** UI / Progression · **Depends on:** `RP-05`
   - **Work:** Build Charm store (`ProgressionStore.luau` + offline `ui` test) and React screen
-    accessible from the Hub following `docs/ui-design-system.md`: orthogonal blueprint connector
+    opened from the tree stand (`RP-25`) following `docs/ui-design-system.md`, one branch of the
+    tree at a time: orthogonal blueprint connector
     traces linking circular `ui.Actuator` nodes (`BORDER` locked → pulsing `HAZARD` affordable → lit
     `KINETIC` unlocked), clear node detail/buy drawer, tabs for **Árbol**, **Habilidades**, and
     **Ventajas**, and full desktop/mobile/gamepad navigation (`Active = true` on scroll panels).
@@ -1074,6 +1079,25 @@ monetization pass.
   - **Verify:** A full staging run produces every funnel step once, in order, on the Creator Hub
     analytics dashboard; the pure event-mapping rules pass `selfTest`; `make check` passes.
 
+### 3G. Permanent Progression Content
+
+- [ ] **RP-25 · Build the tree stand in the Lobby (`LobbyTreeZone`)**
+  - **Area:** World / Hub · **Depends on:** `RP-02`
+  - **Work:** In Studio, add a stand to `ComplexHub` at the middle of the east wall (about `X = 36`,
+    `Z = 0`, facing west), built like `LobbyShopZone` with a `Trigger` part and a prompt, then
+    `make pull PLACE=lobby`. Wire it in `client/features/hub/HubZones.luau` (walk in opens, walk away
+    closes) to the `RP-08` screen.
+  - **Verify:** Studio test on desktop and phone emulation: the stand opens and closes the screen,
+    does not block the spawn or the merchant, and reads clearly from the Lobby camera.
+
+- [ ] **RP-26 · Build the 9 new unlockable abilities, in batches of 3**
+  - **Area:** Combat / Content · **Depends on:** `RP-06`
+  - **Work:** Implement the new abilities in [`plans/gdd/unlocks.md`](gdd/unlocks.md), cheapest three
+    first: config entry, handler in `CombatAbilities`, animation, VFX through `client/core/Vfx`, cast
+    audio and HUD emblem. An ability is only listed for sale once it is built.
+  - **Verify:** Each ability's damage, cooldown and level scaling measured in Studio, playable on
+    touch and gamepad; `make check` passes.
+
 ---
 
 ## Summary of Milestone Exit Gates
@@ -1082,7 +1106,7 @@ monetization pass.
 |---|---|---|
 | **1. Polished Vertical Slice** | 25 (`VS-01`–`VS-25`) | 1 complete floor (5 fixed rooms + zero-pause 1-of-3 upgrades + Boss Oh + `RunResult` + Retry) verified on PC, mobile, and gamepad with uploaded `.ogg` audio, polished class VFX, and ≥30 FPS mobile / ≥60 FPS PC. |
 | **2. Polished Horizontal Slice** | 32 (`HS-01`–`HS-32`) | Full 5 floors × 5 randomized rooms (~15–20 min), all 6 enemy types, all 4 bosses (Oh, My, Gon, 2-phase OhMyGon), and 1–4 player Co-op (isolated Hub, Open/Private Parties, reserved private Run servers, 5 s Ally Revive). |
-| **3. Almost Ready-to-Publish** | 24 (`RP-01`–`RP-24`) | Permanent currency, Skill Tree, unlockable abilities, Run Perks, resilient DataStore persistence, Settings, dynamic PC/Gamepad/Touch prompts, exploit/leak/FPS sign-off, live Staging smoke test, and zero monetization/dev items (with clean Phase 4 hook points) — plus both places published from CI, localized strings, and funnel analytics. |
+| **3. Almost Ready-to-Publish** | 26 (`RP-01`–`RP-26`) | Permanent currency, Skill Tree, unlockable abilities, Run Perks, resilient DataStore persistence, Settings, dynamic PC/Gamepad/Touch prompts, exploit/leak/FPS sign-off, live Staging smoke test, and zero monetization/dev items (with clean Phase 4 hook points) — plus both places published from CI, localized strings, and funnel analytics. |
 
 ---
 

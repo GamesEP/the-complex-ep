@@ -16,6 +16,11 @@ inicio y sus 9 habilidades activas pasan al pool común de elecciones 1-de-3. To
 misma espada básica, estadísticas iguales y sin habilidades equipadas, construyendo su rol en vivo
 con cada tarjeta 1-de-3.
 
+**Matizado (2026-12-22):** el árbol permanente ([unlocks.md](unlocks.md)) sí da estadísticas y
+abre habilidades, así que un veterano no empieza idéntico a un novato. Lo que sigue sin excepciones
+es que nadie elige clase, arma ni habilidades antes de la run. El límite: una estadística del árbol
+al máximo no supera a una sola tarjeta Común de run, para que la build siga naciendo en la run.
+
 ## 2. Acción cooperativa legible en PC, móvil y consola
 
 El combate rápido de 1 a 4 jugadores contra hordas y jefes tiene que sentirse igual de cómodo y

@@ -60,7 +60,8 @@ Lo que se publica:
 - Elección de 1 de 3 al empezar y al limpiar salas, con cola.
 - Jefe OhMyGon: Oh, My y Gon por separado, y la fusión de dos fases en la planta 5.
 - Revivir entre compañeros y revivir del grupo por 10 Robux.
-- Moneda permanente, árbol de estadísticas, habilidades desbloqueables y ventajas de run.
+- Moneda permanente (Cenizas), árbol de estadísticas de 42 nodos, habilidades desbloqueables y
+  ventajas de run ([unlocks.md](unlocks.md)).
 - Venta de moneda y del duplicador (y otros "buffos").
 - PC, móvil y consola.
 
@@ -80,4 +81,4 @@ pero sin verificar todavía en Studio, `[ ]` sin hacer.
 | Una planta | 5 salas seguidas en orden fijo con elección de 1 de 3 sin pausa y el jefe Oh en la sala 5 (`RunFlow`, `RunDirector`, `UpgradePool`, `UpgradeService`, `UpgradeChoice`, `RunResult`). *(Hecho en la fase 1 del roadmap y verificado en Studio con teclado y ratón y con móvil emulado, con todo el audio subido (`VS-07`); falta la prueba con un mando físico, `VS-09`)* |
 | Run en solitario | 5 plantas × 5 salas aleatorias, 5 arenas `.rbxmx`, los 6 arquetipos de enemigo y los 4 jefes (Oh, My, Gon y OhMyGon de 2 fases). La planta 1 es de calentamiento y no tiene jefe, así que Oh pasa a la sala 5 de la planta 2. *(Completado, con el ritmo y el balance revisados en Studio en `HS-21`)* |
 | Grupos | Hub aislado (`ComplexHub`), lista en vivo, grupos abiertos/privados (1–4), dos places (Lobby y Run) con teletransporte a un servidor privado reservado, y Run abierto solo en Studio jugable por sí mismo, Abatido y revivir aliado de 5 s con escalado cooperativo. *(Implementado y con `make check` en verde; falta la prueba con varios clientes en Studio: las filas `[~]` de `HS-22` a `HS-30` y el pase final `HS-32`. El teletransporte entre places no se ha ejecutado nunca: el segundo place aún no existe en ningún universo, ver [docs/places.md](../../docs/places.md))* |
-| v1 | Progresión permanente, guardado y productos de Robux. *(Sin empezar: es la fase 3 del roadmap, `RP-01`–`RP-24`, que de momento deja fuera los productos de Robux)* |
+| v1 | Progresión permanente, guardado y productos de Robux. *(Sin empezar: es la fase 3 del roadmap, `RP-01`–`RP-26`, que de momento deja fuera los productos de Robux)* |

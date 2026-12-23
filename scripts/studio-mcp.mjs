@@ -3,6 +3,14 @@ import { spawn } from "node:child_process";
 import { accessSync, constants, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { createBridge, selfTest } from "./lib/studio-mcp-bridge.mjs";
+
+if (process.argv[2] === "--self-test") {
+  selfTest();
+  console.log("studio-mcp: self test passed");
+  process.exit(0);
+}
 
 const EXE = "StudioMCP.exe";
 
@@ -68,10 +76,28 @@ const [cmd, args, env] = process.platform === "win32"
       WINEDLLOVERRIDES: process.env.WINEDLLOVERRIDES ?? "mscoree,mshtml=",
     }];
 
-const child = spawn(cmd, args, { stdio: "inherit", env });
+// Piped rather than inherited so the bridge can work around two faults in Roblox's server.
+const child = spawn(cmd, args, { stdio: ["pipe", "pipe", "inherit"], env });
+const bridge = createBridge({
+  toClient: (line) => process.stdout.write(`${line}\n`),
+  toServer: (line) => child.stdin.write(`${line}\n`),
+});
+createInterface({ input: process.stdin })
+  .on("line", bridge.fromClient)
+  .on("close", () => child.stdin.end());
+createInterface({ input: child.stdout }).on("line", bridge.fromServer);
+// Either end can vanish mid-write. The exit handler below reports it; an EPIPE stack would not help.
+child.stdin.on("error", () => {});
+process.stdout.on("error", () => child.kill());
+
 child.on("error", (e) => {
   console.error(`failed to launch ${cmd}: ${e.message}`);
   process.exit(1);
 });
-child.on("exit", (code, signal) => process.exit(signal ? 1 : (code ?? 0)));
+// "close", not "exit": the server's last reply may still be in the pipe when it exits.
+child.on("close", (code, signal) => {
+  bridge.close();
+  process.exitCode = signal ? 1 : (code ?? 0);
+  process.stdin.destroy();
+});
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => child.kill(sig));

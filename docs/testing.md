@@ -223,6 +223,29 @@ Studio to Edit mode when done. Pass `ARGS="--only combo"` to run a single probe.
 for example `TOOL=execute_luau ARGS='{"datamodel_type":"Edit","code":"return 1"}'`, or
 `TOOL=tools` to list them. An agent whose own Studio MCP connection fails can use it too.
 
+### When the Studio MCP will not connect
+
+Every agent starts the server through `scripts/studio-mcp.mjs`, which passes messages through
+`scripts/lib/studio-mcp-bridge.mjs`. The bridge changes two things, each for a fault in Roblox's
+`StudioMCP.exe`:
+
+- **"Server's protocol version is not supported: 2026-07-28".** Newer clients send a
+  `server/discover` probe first and fall back to `initialize` if it is not answered in time, which a
+  cold Wine start is slow enough to cause. Once the server has seen the probe it answers
+  `initialize` with 2026-07-28 whatever was asked for, and the client gives up. The bridge refuses
+  the probe itself, so the server only ever sees `initialize`.
+- **"Request timed out" with Studio closed.** The server holds `tools/list` for 10 s when no Studio
+  is open; clients wait 5 to 10 s. The bridge answers with an empty list after 4 s and sends
+  `tools/list_changed` if tools arrive later.
+
+So **connected with no tools means the server cannot see a Studio**. Either no place is open, or the
+server is switched off in Studio, which is the default on a new machine: the status bar at the bottom
+right says "MCP off". Click it and turn on **Enable Studio as MCP server**. It is saved per machine,
+and agents already connected pick the tools up without a restart.
+
+`node scripts/studio-mcp.mjs --self-test` checks those rules without Studio (not in `make check`,
+which has no Node step).
+
 ---
 
 ## In Studio

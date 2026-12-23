@@ -11,6 +11,14 @@
         "node",
         "scripts/studio-mcp.mjs"
       ]
+    },
+    "blender": {
+      "type": "local",
+      "enabled": true,
+      "command": [
+        "uvx",
+        "mcp-for-blender"
+      ]
     }
   },
   "skills": {

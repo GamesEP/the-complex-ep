@@ -251,8 +251,24 @@ configured in the repo:
   points Gemini agents at `CLAUDE.md` (and imports it for Gemini CLI), `AGENTS.md` points
   opencode, Codex, Cursor, and other agents at the same file, and `opencode.json` also lists it
   under `instructions`. **One file, so agent instructions cannot drift.**
-- `.mcp.json` and `opencode.json` both start the Studio MCP server through
-  `scripts/studio-mcp.mjs`, which finds Studio on Windows and on Linux/Vinegar.
+- Two MCP servers are configured here for every agent, so do not add them to your machine-wide agent
+  config. Each tool reads its own file; change them together:
+
+  | | |
+  |---|---|
+  | Claude Code, Copilot | `.mcp.json` |
+  | opencode | `opencode.json` |
+  | Antigravity | `.agents/mcp_config.json` |
+  | Codex | `.codex/config.toml` (only once you trust the project) |
+  | Cursor | `.cursor/mcp.json` |
+  | Gemini CLI | `.gemini/settings.json` |
+
+  - **RobloxStudio** starts through `scripts/studio-mcp.mjs`, which finds Studio on Windows and on
+    Linux/Vinegar and works around two faults in Roblox's server
+    ([docs/testing.md](docs/testing.md#when-the-studio-mcp-will-not-connect)).
+  - **blender** is [mcp-for-blender](https://github.com/ahujasid/mcp-for-blender). It needs `uvx`
+    ([uv](https://docs.astral.sh/uv/)) on `PATH` and the server's add-on running in an open Blender.
+    Its tools run Python inside Blender, so no config here pre-allows them.
 - `.claude/settings.json` pre-allows every Studio MCP tool (`mcp__RobloxStudio`) and the
   build, upload and read-only git commands, with no `ask` list, so a Studio verification
   loop runs without a prompt per call. `opencode.json` still carries the older split:

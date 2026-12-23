@@ -4,6 +4,10 @@
       "enabled": true,
       "command": "node",
       "args": ["scripts/studio-mcp.mjs"]
+    },
+    "blender": {
+      "command": "uvx",
+      "args": ["mcp-for-blender"]
     }
   }
 }

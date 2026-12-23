@@ -1,0 +1,7 @@
+[mcp_servers.RobloxStudio]
+command = "node"
+args = ["scripts/studio-mcp.mjs"]
+
+[mcp_servers.blender]
+command = "uvx"
+args = ["mcp-for-blender"]

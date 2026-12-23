@@ -40,6 +40,7 @@ Structural clean-up that is not a feature is tracked in
 | **SignalPlus** | Signals, for events that have no current value to store. |
 | **GitHub Actions** | Build + test on every PR and every push to `develop`, `staging` and `main`; publish to Roblox on push to `staging`/`main`. |
 | **Studio MCP** | Lets agents inspect Studio, run Luau, and capture screenshots. |
+| **Blender MCP** | Lets agents inspect and edit the scene open in Blender. Needs `uv` and the add-on. |
 
 Plus three operational safeguards built in from day one:
 

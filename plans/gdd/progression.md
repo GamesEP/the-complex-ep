@@ -1,6 +1,6 @@
 # Progresión
 
-Status: drafted
+Status: agreed
 
 ## Moneda permanente
 
@@ -26,6 +26,21 @@ haya progresión.
 - **En grupo cada jugador gana la cantidad completa**, para que jugar acompañado nunca salga peor
   que jugar solo.
 - El Rango de Estilo no la multiplica (ver Rango de Estilo en [systems.md](systems.md)).
+- Se paga una vez por run, al ganar o al perder. Quien se va antes cobra lo avanzado hasta ese
+  momento.
+
+**Lo que suma Cenizas extra.** Los extras se suman entre sí, nunca se multiplican uno por otro:
+
+`total = base × (1 + protocolos + bendición de grupo + impulso personal)`, redondeado hacia abajo.
+
+| Extra | Máximo | De dónde sale |
+|---|---|---|
+| Protocolos de Contención | +50% | Jugando ([systems.md](systems.md)) |
+| Bendición de la Fortuna, para todo el grupo | +50% | Robux |
+| Impulso de Cenizas, solo quien lo compra | +100% | Robux |
+
+Con todo a la vez una run paga ×3 como mucho. Las Hazañas y el Reto semanal pagan cantidades fijas
+que ningún extra multiplica. *(Sin construir: los números irán en `Config/Progression.luau`.)*
 
 Lo que sale de esos números en Normal, calculado con las tablas de salas, sin probar jugando:
 
@@ -48,30 +63,98 @@ está en [unlocks.md](unlocks.md):
   que pueden salir en las elecciones de 1 de 3 durante la run.
 - **Ventajas de run:** volver a tirar una oferta, revivir más rápido y una cuarta tarjeta.
 
+## Hazañas
+
+*(Sin construir: `RP-32`.)* 12 metas que se cumplen una sola vez y pagan Cenizas, para que siempre
+haya un siguiente objetivo. Seis son para hacer con otros. Se ven en una pestaña del puesto del árbol.
+
+| Hazaña | Qué pide | Cenizas |
+|---|---|---|
+| Primer Descenso | Superar la planta 1 | 50 |
+| Caída de Oh | Derrotar a Oh | 75 |
+| Caída de My | Derrotar a My | 100 |
+| Caída de Gon | Derrotar a Gon | 125 |
+| Fortaleza Purgada (insignia) | Derrotar a OhMyGon | 200 |
+| Zona Muerta (insignia) | Completar una run en Zona Muerta | 300 |
+| Mano Amiga | Revivir a un compañero | 50 |
+| Nadie se Queda Atrás | Revivir a 25 compañeros en total | 100 |
+| Otra Vez Juntos | Jugar 3 runs seguidas con el mismo grupo | 100 |
+| Filo Unido | Vencer a un jefe en grupo sin que nadie caiga | 100 |
+| Compañía Completa (insignia) | Completar una run en grupo de 4 | 150 |
+| Juramento Inquebrantable (insignia) | Completar una run en grupo sin que nadie caiga | 150 |
+
+Entre las 12 pagan 1.500, menos de una run completa en solitario. Las cuatro marcadas dan además una
+insignia de Roblox.
+
+**Open:** la lista es una propuesta de Claude. Hay que revisarla antes de construir `RP-32`.
+
+## Reto semanal
+
+*(Sin construir: `RP-33`.)* Cada semana hay una pareja fija de Protocolos, la misma para todos, que
+sale del número de semana en UTC. No hace falta haberlos desbloqueado y cuenta en Normal o más. La
+primera vez en la semana que un jugador supera la planta 3 con ella gana **300 Cenizas**, además de lo
+que ya pagan esos dos protocolos. Saltarse una semana no quita nada.
+
+**No hay rachas diarias ni premios que se pierdan por no entrar.** Se vuelve por ganas, no por miedo a
+perder algo.
+
 ## Robux
 
-Los cosméticos se consiguen **solo con Robux**; la moneda permanente nunca compra cosméticos.
+**Decidido (2026-12-23). Con Robux nunca se compra una habilidad, un nodo del árbol, una ventaja de
+run ni Cenizas.** Vender Cenizas sería vender todo eso por otro camino. Solo se venden efectos que se
+acaban:
 
-| Producto | Tipo |
-|---|---|
-| Revivir al grupo entero cuando cae todo | 10 Robux, sin límite y sin subir el precio (ver Muerte y revivir en [systems.md](systems.md)) |
-| Cosméticos | <pase o producto por cosmético> |
-| Moneda permanente | Producto de desarrollador, en paquetes |
-| Duplicador de moneda permanente y otros "buffos" parecidos | <pase de juego permanente, o producto con duración> |
+| Producto | Qué hace | Precio inicial |
+|---|---|---|
+| Revivir al grupo | Levanta a todo el grupo (ver Muerte y revivir en [systems.md](systems.md)) | 10 Robux, sin límite y sin subir |
+| Bendición del Filo | +20% de daño a todo el grupo, una run | 15 |
+| Bendición del Baluarte | +25 de vida máxima a todo el grupo, una run | 15 |
+| Bendición del Viento | +12% de velocidad a todo el grupo, una run | 15 |
+| Bendición de la Fortuna | +50% de Cenizas a todo el grupo, una run | 25 |
+| Impulso de Cenizas | +100% de Cenizas a quien lo compra, 60 minutos | 49 |
 
-Todos los ids de estos productos van en `Config.ENV_IDS`, nunca escritos en el código: son
-distintos en la experiencia de pruebas y en la de producción.
+*(Sin construir: `RP-34`–`RP-38`.)* Todos son productos de desarrollador. Sus ids van en
+`Config.ENV_IDS`, nunca en el código, porque son distintos en pruebas y en producción. El precio que se
+muestra se lee de Roblox, porque puede cambiar según el país.
 
-Comprar moneda y el duplicador son ventajas que se pagan. Se aceptan porque el juego es
-cooperativo: nadie pierde contra quien pagó, y lo que se compra es velocidad de progresión, no
-contenido exclusivo. Lo que no debe pasar es que algo del árbol solo se pueda conseguir pagando.
+**Reglas:**
 
-**Open:** ¿el duplicador es permanente (pase de juego) o dura un tiempo (producto)? ¿Qué otros
-"buffos" hay? Bloquea la tabla de productos.
+- **La fuerza en combate que se paga siempre es para todo el grupo.** Pagar ayuda a los amigos; nadie
+  queda por detrás de quien pagó. Lo personal solo toca las Cenizas.
+- Cada bendición de combate vale lo mismo que una sola tarjeta Común.
+- No se vende nada al azar.
+- Nada se ofrece en mitad del combate, al entrar al juego ni en una ventana que salta sola. La única
+  oferta dentro de una run es la de revivir al grupo.
+
+**Bendiciones de grupo:**
+
+- Se guardan como cargas y no caducan. Una carga dura una run.
+- El grupo tiene **dos huecos** por run: uno de combate (Filo, Baluarte o Viento) y uno para la
+  Fortuna. Cualquiera puede llenar un hueco. Si ya está ocupado, la carga del segundo no se gasta. Si
+  dos la prepararon a la vez, cuenta la del líder y, si no, la del miembro más antiguo.
+- Se preparan en el Lobby, o en la pantalla de resultado antes de jugar otra vez.
+- La carga se gasta **al limpiar la primera sala**. Un viaje fallido, un corte o una salida antes de
+  eso no cuestan nada. Si el dueño se va antes de ese punto, la bendición termina y no se cobra.
+- El HUD y el resultado dicen quién la trajo: *Bendición del Filo, de Ana*.
+
+**Impulso personal:**
+
+- El reloj empieza al comprar y corre también sin estar conectado; la pantalla lo avisa antes de
+  pagar. Comprar otro suma 60 minutos.
+- La run que empieza con el impulso activo lo conserva hasta el final, dure lo que dure.
+
+**Dónde se compra:** en la pestaña **Bendiciones** del panel de grupo, en el ascensor del Lobby.
+
+Los cosméticos quedan para la fase 4. Cuando existan se conseguirán solo con Robux; las Cenizas nunca
+los compran.
 
 ## Persistencia
 
-Se guarda: la moneda permanente, los nodos del árbol comprados, las habilidades desbloqueadas,
-las ventajas de run compradas y los cosméticos.
+Se guarda: las Cenizas, los nodos del árbol, las habilidades desbloqueadas, las ventajas de run, las
+cargas de bendición y cuáles están preparadas, cuándo termina el impulso, los revivir de grupo
+guardados, las Hazañas, el último Reto semanal cobrado y las compras ya entregadas.
+
+Si el guardado no se puede leer al entrar, el jugador juega sin sus mejoras, se le avisa de que esa
+sesión no se guardará y no se escribe encima de lo que tenía.
 
 No se guarda: nada de lo conseguido dentro de una run (habilidades elegidas, mejoras de run).

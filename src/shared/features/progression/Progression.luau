@@ -1,0 +1,383 @@
+--!strict
+--[[
+	Pure rules for permanent progression (plans/gdd/progression.md, plans/gdd/unlocks.md, roadmap
+	RP-03): what a run pays, whether a purchase is allowed, which abilities a player can be offered,
+	and what everything they own adds up to. The catalogue is `Config/Progression`; saving and
+	spending are the server's.
+]]
+
+local Config = require(script.Parent.Parent.Parent.core.Config)
+
+local Progression = {}
+
+-- What a player keeps between runs. The three sets hold ids; an id the catalogue no longer has is
+-- kept and ignored.
+export type Profile = {
+	currency: number,
+	nodes: { [string]: boolean },
+	abilities: { [string]: boolean },
+	perks: { [string]: boolean },
+}
+
+export type RunTotals = {
+	-- Defeated enemies that a wave sent. Summoned ones are the caller's to leave out.
+	kills: number,
+	roomsCleared: number,
+	floorsCleared: number,
+	bossesDefeated: number,
+	difficulty: string,
+}
+
+export type Payout = { enemies: number, rooms: number, floors: number, bosses: number, total: number }
+
+export type PurchaseKind = "node" | "ability" | "perk"
+export type Refusal = "unknown" | "owned" | "locked" | "poor"
+
+function Progression.emptyProfile(): Profile
+	return { currency = 0, nodes = {}, abilities = {}, perks = {} }
+end
+
+-- What one player earns, in the lines the result screen shows. Every player in the party gets the
+-- full amount. Lines are whole numbers and the total is their sum, so the screen always adds up.
+function Progression.payout(totals: RunTotals): Payout
+	local mult = Config.CURRENCY_DIFFICULTY_MULT[totals.difficulty] or 1
+	local enemies = totals.kills * Config.CURRENCY_PER_ENEMY
+	local rooms = math.round(totals.roomsCleared * Config.CURRENCY_PER_ROOM * mult)
+	local floors = math.round(totals.floorsCleared * Config.CURRENCY_PER_FLOOR * mult)
+	local bosses = math.round(totals.bossesDefeated * Config.CURRENCY_PER_BOSS * mult)
+	return {
+		enemies = enemies,
+		rooms = rooms,
+		floors = floors,
+		bosses = bosses,
+		total = enemies + rooms + floors + bosses,
+	}
+end
+
+-- What is wrong with a tree, or nil: a repeated id, a requirement that does not exist, or a cycle.
+function Progression.catalogueFault(nodes: { Config.TreeNodeDef }): string?
+	local ids: { [string]: boolean } = {}
+	for _, def in ipairs(nodes) do
+		if ids[def.id] then
+			return `{def.id} is defined twice`
+		end
+		ids[def.id] = true
+	end
+	for _, def in ipairs(nodes) do
+		for _, required in ipairs(def.requiresAny) do
+			if not ids[required] then
+				return `{def.id} requires {required}, which does not exist`
+			end
+		end
+	end
+
+	-- Place every node whose requirements are all placed, until a pass places none. What is left
+	-- waits on itself.
+	local placed: { [string]: boolean } = {}
+	local progressed = true
+	while progressed do
+		progressed = false
+		for _, def in ipairs(nodes) do
+			local ready = not placed[def.id]
+			for _, required in ipairs(def.requiresAny) do
+				ready = ready and placed[required] == true
+			end
+			if ready then
+				placed[def.id] = true
+				progressed = true
+			end
+		end
+	end
+	for _, def in ipairs(nodes) do
+		if not placed[def.id] then
+			return `{def.id} is in a cycle`
+		end
+	end
+	return nil
+end
+
+type Listing = { cost: number, requiresAny: { string } }
+
+local function listing(kind: PurchaseKind, id: string): Listing?
+	if kind == "node" then
+		for _, def in ipairs(Config.TREE_NODES) do
+			if def.id == id then
+				return { cost = def.cost, requiresAny = def.requiresAny }
+			end
+		end
+	elseif kind == "ability" then
+		for _, def in ipairs(Config.ABILITY_UNLOCKS) do
+			if def.id == id then
+				return { cost = def.cost, requiresAny = {} }
+			end
+		end
+	elseif kind == "perk" then
+		for _, def in ipairs(Config.RUN_PERKS) do
+			if def.id == id then
+				return { cost = def.cost, requiresAny = def.requiresAny }
+			end
+		end
+	end
+	return nil
+end
+
+local function ownedSet(profile: Profile, kind: PurchaseKind): { [string]: boolean }
+	if kind == "node" then
+		return profile.nodes
+	elseif kind == "ability" then
+		return profile.abilities
+	end
+	return profile.perks
+end
+
+-- Why `profile` cannot buy `id`, or nil when it can. "locked" comes before "poor": the screen shows
+-- a price only on what can be bought next.
+function Progression.refusal(profile: Profile, kind: PurchaseKind, id: string): Refusal?
+	local item = listing(kind, id)
+	if not item then
+		return "unknown"
+	end
+	local owned = ownedSet(profile, kind)
+	if owned[id] then
+		return "owned"
+	end
+	local open = #item.requiresAny == 0
+	for _, required in ipairs(item.requiresAny) do
+		open = open or owned[required] == true
+	end
+	if not open then
+		return "locked"
+	end
+	return if profile.currency < item.cost then "poor" else nil
+end
+
+-- The profile after buying `id`, or nil and why not. `profile` itself is never changed, so a caller
+-- can retry a save from the state it started with.
+function Progression.buy(profile: Profile, kind: PurchaseKind, id: string): (Profile?, Refusal?)
+	local why: Refusal? = Progression.refusal(profile, kind, id)
+	local item = listing(kind, id)
+	if why ~= nil or not item then
+		return nil, why :: Refusal?
+	end
+	local after: Profile = {
+		currency = profile.currency - item.cost,
+		nodes = table.clone(profile.nodes),
+		abilities = table.clone(profile.abilities),
+		perks = table.clone(profile.perks),
+	}
+	ownedSet(after, kind)[id] = true
+	return after, nil
+end
+
+-- The abilities this player's 1-of-3 offers can draw, in `UPGRADE_ABILITY_ORDER`.
+function Progression.abilityPool(profile: Profile): { string }
+	local pool: { string } = {}
+	for _, id in ipairs(Config.UPGRADE_ABILITY_ORDER) do
+		if profile.abilities[id] or table.find(Config.FREE_ABILITIES, id) then
+			table.insert(pool, id)
+		end
+	end
+	return pool
+end
+
+-- Reading a stat no node or perk has is a typo, and nil would only surface as a bad sum later.
+local STRICT_STATS = {
+	__index = function(_: any, stat: string)
+		error(`{stat} is not a permanent stat (Config/Progression)`)
+	end,
+}
+
+-- Everything the player's nodes and perks add, per stat. Every stat in the catalogue is present, at
+-- 0 when nothing owned touches it.
+function Progression.bonuses(profile: Profile): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, def in ipairs(Config.TREE_NODES) do
+		out[def.stat] = (out[def.stat] or 0) + (if profile.nodes[def.id] then def.amount else 0)
+	end
+	for _, def in ipairs(Config.RUN_PERKS) do
+		out[def.stat] = (out[def.stat] or 0) + (if profile.perks[def.id] then def.amount else 0)
+	end
+	return setmetatable(out, STRICT_STATS) :: any
+end
+
+--=============================================================================
+-- Self test
+--=============================================================================
+
+local function near(a: number, b: number): boolean
+	return math.abs(a - b) < 1e-9
+end
+
+local function totals(kills: number, rooms: number, floors: number, bosses: number, difficulty: string): RunTotals
+	return {
+		kills = kills,
+		roomsCleared = rooms,
+		floorsCleared = floors,
+		bossesDefeated = bosses,
+		difficulty = difficulty,
+	}
+end
+
+local function testPayout()
+	local function pays(kills: number, rooms: number, floors: number, bosses: number): number
+		return Progression.payout(totals(kills, rooms, floors, bosses, "normal")).total
+	end
+	assert(pays(0, 0, 0, 0) == 0, "a run that did nothing pays nothing")
+	assert(pays(1, 0, 0, 0) > 0, "an enemy pays")
+	assert(pays(1, 0, 0, 0) < pays(0, 1, 0, 0), "a room pays more than an enemy")
+	assert(pays(0, 1, 0, 0) < pays(0, 0, 1, 0), "a floor pays more than a room")
+	assert(pays(0, 0, 1, 0) < pays(0, 0, 0, 1), "a boss pays more than a floor")
+
+	local full = Progression.payout(totals(536, 25, 5, 4, "normal"))
+	assert(full.enemies == 536 and full.rooms == 375 and full.floors == 250, "each source pays its rate")
+	assert(full.bosses == 400 and full.total == 1561, "the total is the sum of the lines")
+
+	-- 15 * 0.75 is 11.25: the lines round, and the total is what the lines show.
+	local easy = Progression.payout(totals(10, 1, 0, 0, "easy"))
+	assert(easy.enemies == 10, "difficulty leaves enemies alone")
+	assert(easy.rooms == 11 and easy.total == 21, "a fractional line rounds before it is added")
+	assert(Progression.payout(totals(0, 0, 0, 1, "deadzone")).bosses == 175, "Zona Muerta pays bosses ×1.75")
+	assert(Progression.payout(totals(0, 1, 0, 0, "bogus")).rooms == 15, "an unknown difficulty pays as Normal")
+	for id in pairs(Config.DIFFICULTIES) do
+		assert(Config.CURRENCY_DIFFICULTY_MULT[id] ~= nil, `difficulty {id} has a payout multiplier`)
+	end
+end
+
+local function testCatalogue()
+	local fault = Progression.catalogueFault(Config.TREE_NODES)
+	assert(fault == nil, `the tree is sound: {fault}`)
+
+	local function node(id: string, requiresAny: { string }): Config.TreeNodeDef
+		local copy = table.clone(Config.TREE_NODES[1])
+		copy.id = id
+		copy.requiresAny = requiresAny
+		return copy
+	end
+	assert(Progression.catalogueFault({ node("a", {}), node("b", { "a" }) }) == nil, "a chain is sound")
+	assert(Progression.catalogueFault({ node("a", {}), node("a", {}) }) ~= nil, "a repeated id is a fault")
+	assert(Progression.catalogueFault({ node("a", { "ghost" }) }) ~= nil, "an unknown requirement is a fault")
+	assert(Progression.catalogueFault({ node("a", { "b" }), node("b", { "a" }) }) ~= nil, "a cycle is a fault")
+	assert(
+		Progression.catalogueFault({ node("r", {}), node("a", { "r", "b" }), node("b", { "a" }) }) ~= nil,
+		"a cycle is a fault even when another requirement opens it"
+	)
+
+	-- Every ability in the run pool is either free or for sale, never both and never neither.
+	local seen: { [string]: boolean } = {}
+	for _, id in ipairs(Config.FREE_ABILITIES) do
+		seen[id] = true
+	end
+	for _, def in ipairs(Config.ABILITY_UNLOCKS) do
+		assert(not seen[def.id], `{def.id} is listed once`)
+		assert(def.cost > 0, `{def.id} has a price`)
+		seen[def.id] = true
+	end
+	for _, id in ipairs(Config.UPGRADE_ABILITY_ORDER) do
+		assert(seen[id], `{id} can be obtained`)
+		seen[id] = nil
+	end
+	assert(next(seen) == nil, `{next(seen)} is an ability that can be drafted`)
+	assert(#Config.FREE_ABILITIES >= Config.START_ABILITY_CHOICES, "a new player's first offer is full")
+end
+
+local function testPurchases()
+	local broke = Progression.emptyProfile()
+	assert(Progression.refusal(broke, "node", "vitality_1") == "poor", "no Cenizas, no node")
+	local rich = Progression.emptyProfile()
+	rich.currency = 100000
+	assert(Progression.refusal(rich, "node", "vitality_1") == nil, "a root is open to anyone who can pay")
+	assert(Progression.refusal(rich, "node", "vitality_2") == "locked", "a node needs the one before it")
+	assert(Progression.refusal(rich, "node", "nope") == "unknown", "an id outside the catalogue is refused")
+	assert(Progression.refusal(rich, "ability", "vitality_1") == "unknown", "an id is only good for its own kind")
+	assert(Progression.refusal(rich, "ability", "spin") == "unknown", "a free ability is not for sale")
+	assert(Progression.refusal(rich, "perk", "reroll_2") == "locked", "the second reroll needs the first")
+	assert(Progression.refusal(broke, "node", "vitality_2") == "locked", "locked is said before poor")
+
+	broke.currency = 60
+	local bought = Progression.buy(broke, "node", "vitality_1")
+	assert(bought and bought.currency == 0 and bought.nodes.vitality_1, "an exact price is enough")
+	assert(broke.currency == 60 and next(broke.nodes) == nil, "buying does not touch the profile it was given")
+	assert(Progression.refusal(bought, "node", "vitality_1") == "owned", "nothing is bought twice")
+	local again, why = Progression.buy(bought, "node", "vitality_1")
+	assert(again == nil and why == "owned", "a refused purchase says why and returns no profile")
+
+	-- Either path opens the top.
+	for _, path in ipairs({ "a", "b" }) do
+		local profile: Profile = rich
+		for _, slot in ipairs({ "1", "2", `{path}1`, `{path}2`, "top" }) do
+			local after = Progression.buy(profile, "node", `guard_{slot}`)
+			assert(after, `path {path} opens guard_{slot}`)
+			profile = after
+		end
+		assert(rich.currency - profile.currency == 60 + 120 + 220 + 380 + 750, "a path costs the sum of its nodes")
+	end
+	local withPerk = Progression.buy(rich, "perk", "reroll_1")
+	assert(withPerk and withPerk.perks.reroll_1 and next(withPerk.nodes) == nil, "a perk is saved as a perk")
+end
+
+local function testAbilityPool()
+	local profile = Progression.emptyProfile()
+	assert(
+		table.concat(Progression.abilityPool(profile), ",") == "spin,stinger,healPulse",
+		"a new player has the free 3"
+	)
+	profile.abilities.taunt = true
+	profile.abilities.retired = true
+	assert(
+		table.concat(Progression.abilityPool(profile), ",") == "spin,taunt,stinger,healPulse",
+		"a bought ability joins in pool order, and one that no longer exists is left out"
+	)
+end
+
+local function testBonuses()
+	local empty = Progression.bonuses(Progression.emptyProfile())
+	assert(empty.maxHealth == 0 and empty.rerolls == 0, "owning nothing adds nothing")
+	local read = pcall(function()
+		return empty.maxHelth
+	end)
+	assert(not read, "a misspelt stat is an error, not a missing bonus")
+
+	local some = Progression.emptyProfile()
+	some.nodes = { vitality_1 = true, vitality_a1 = true, offense_2 = true, retired = true }
+	some.perks = { reroll_1 = true, reroll_2 = true, fast_revive = true }
+	local bonus = Progression.bonuses(some)
+	assert(bonus.maxHealth == 10, "nodes of the same stat add up")
+	assert(near(bonus.crit, 0.03) and bonus.damage == 0, "each node adds only to its stat")
+	assert(bonus.rerolls == 2, "the second reroll adds to the first")
+	assert(Config.ALLY_REVIVE_SECONDS - bonus.reviveSeconds == 3.5, "Aliento del Santuario revives in 3.5 s")
+
+	-- Pillar 1: a maxed stat never beats one Común run card.
+	local maxed = Progression.emptyProfile()
+	for _, def in ipairs(Config.TREE_NODES) do
+		maxed.nodes[def.id] = true
+	end
+	local all = Progression.bonuses(maxed)
+	local fromTree: { [string]: number } = {
+		maxHealth = all.maxHealth,
+		-- Sentencia multiplies the hits it applies to on top of the branch's damage.
+		damage = (1 + all.damage) * (1 + all.heavyFinisherDamage) - 1,
+		speed = all.speed,
+		cooldown = all.abilityCooldown,
+		crit = all.crit,
+		lifeOnKill = all.lifeOnKill,
+		heavyHaste = all.heavyCharge,
+		-- Any parry bonus switches on the Represalia Sagrada wave, so the tree has no such stat.
+		parryBonus = 0,
+	}
+	for _, card in ipairs(Config.STAT_UPGRADES) do
+		local amount = fromTree[card.stat]
+		assert(amount, `{card.stat} is compared with the tree`)
+		assert(amount <= card.amount + 1e-9, `the tree's {card.stat} ({amount}) beats a Común card ({card.amount})`)
+	end
+	assert(all.dashDistance <= Config.DASH_BOOST_DISTANCE_MULT - 1, "the tree's dash distance beats Zancada Sombría")
+end
+
+function Progression.selfTest()
+	testPayout()
+	testCatalogue()
+	testPurchases()
+	testAbilityPool()
+	testBonuses()
+end
+
+return Progression

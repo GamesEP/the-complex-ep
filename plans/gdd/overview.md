@@ -41,13 +41,13 @@ planta y volviendo más fuertes después de cada run.
 |---|---|---|
 | pillars | agreed | 3 pilares con descartes y fantasía definidos |
 | loop | agreed | run de 5 plantas × 5 salas (15–20 min), momento, run, abandono (`HS-03`) y motivos de sesión cerrados |
-| systems | agreed | Combate, Mejoras de run, Hub, Grupos (`HS-03`) y Abatido/Revivir (`HS-04`) cerrados. **Combate profundo** (2026-12-03): Dodge offset, Esquiva perfecta, Golpe de Gracia, legibilidad, Rango de Estilo, Élites, Rarezas, Sobrecarga e Infusiones `agreed` con números propuestos (todo `CD-01`–`CD-09` implementado). Falta el pago de 10 Robux |
-| progression | drafted | Cenizas: cantidades y reparto en grupo cerrados. Falta el tipo de duplicador y los demás productos de Robux |
-| unlocks | drafted | puesto en la pared este, 42 nodos, 3 habilidades libres + 15 por desbloquear y 4 ventajas, con precios. Nodos aprobados; falta revisar las 9 habilidades nuevas |
+| systems | agreed | Combate, Mejoras de run, Hub, Grupos (`HS-03`) y Abatido/Revivir (`HS-04`) cerrados. **Combate profundo** (2026-12-03): Dodge offset, Esquiva perfecta, Golpe de Gracia, legibilidad, Rango de Estilo, Élites, Rarezas, Sobrecarga e Infusiones `agreed` con números propuestos (todo `CD-01`–`CD-09` implementado). **Fase 3** (2026-12-23): Lobby con todos a la vista, Seguir juntos, Protocolos de Contención y revivir pagado cerrados, sin construir |
+| progression | agreed | Cenizas, extras (×3 como máximo), Reto semanal y productos de Robux cerrados. Falta revisar la lista de 12 Hazañas |
+| unlocks | drafted | puesto en la pared este, 42 nodos, 3 habilidades libres + 15 por desbloquear y 4 ventajas, con precios. Nodos, 3 primeras habilidades nuevas y botones aprobados; las otras 6 quedan para después de la v1 |
 | content | agreed | 6 arquetipos de enemigo (`HS-01`), 4 jefes Oh/My/Gon/OhMyGon (`HS-02`), estructura de salas y dificultad cerrados |
-| ui | agreed | CombatHud (+ Squad Vitals & BossPhase), UpgradeChoice, RunResult (+ Volver al hub) y HubPartyUi implementados; pantalla de Árbol pendiente de Fase 3 |
+| ui | agreed | CombatHud (+ Squad Vitals & BossPhase), UpgradeChoice, RunResult (+ Volver al hub) y HubPartyUi implementados; pendientes de Fase 3: Árbol, Bendiciones, Protocolos y el resultado en grupo |
 | technical | agreed | 25 enemigos simultáneos, 30 FPS móvil / 60 FPS PC, Streaming OFF, `Config.HUB_MAX_PLAYERS = 24` (`HS-03`), entrada unificada y descartes técnicos cerrados |
-| scope | agreed | Corte jugable, Una planta, Run en solitario (5 plantas + Oh/My/Gon/OhMyGon) y Grupos (Hub aislado, Parties, Teleport y Revivir) implementados en `develop` con `make check` en verde; el teletransporte entre el place del Lobby y el del Run aún no se ha ejecutado |
+| scope | agreed | Corte jugable, Una planta, Run en solitario (5 plantas + Oh/My/Gon/OhMyGon) y Grupos (Hub, Parties, Teleport y Revivir) implementados en `develop` con `make check` en verde; el viaje entre places está probado con un jugador |
 
 ## Preguntas abiertas
 
@@ -66,6 +66,11 @@ planta y volviendo más fuertes después de cada run.
 - **Resuelto (`HS-01`–`HS-04`):** Definidos **Artillero** (`area`) y **Voltaico** (`contact`), ataques de **My**, **Gon** y **OhMyGon** (2 fases) en [content.md](content.md); `HUB_MAX_PLAYERS = 24`, `PARTY_INVITE_SECONDS = 20`, privado solo por invitación, traspaso automático de líder, re-escalado por abandono y reglas de revivir (`8` studs, `5 s`, sin reinicio por daño normal, `50%` HP) en [systems.md](systems.md), [loop.md](loop.md) y [technical.md](technical.md).
 - **Open:** controles del Lobby. El Lobby usa los controles de personaje por defecto de Roblox como marcador de posición; no hay un diseño de cómo se mueve el jugador por el hub ([technical.md](technical.md), [docs/places.md](../../docs/places.md)).
 - **Resuelto (2026-12-22):** la moneda es **Cenizas**, con cantidades y pago completo por jugador; se compra en un puesto en la pared este del Lobby; 3 habilidades libres y el resto por desbloquear, lo que cambia el pool de 9 para todos de `VS-01` ([progression.md](progression.md), [unlocks.md](unlocks.md)).
-- **Open:** revisar las 9 habilidades nuevas y cuántas entran en la v1 ([unlocks.md](unlocks.md)). Bloquea `RP-26`.
-- **Open:** botones para volver a tirar una oferta y para la cuarta tarjeta ([unlocks.md](unlocks.md)). Bloquea esas dos ventajas.
-- **Open:** tipo de duplicador/buffos de Robux ([progression.md](progression.md)). Bloquea la fase de monetización.
+- **Resuelto (2026-12-23), plan de la fase 3** ([diseño completo](../../docs/superpowers/specs/2026-12-23-phase-3-design.md)):
+  - Con Robux solo se compran efectos que se acaban: revivir del grupo, bendiciones de grupo e impulso personal. Nunca Cenizas ni nada permanente.
+  - En el Lobby se ven todos, y las dos tiendas quedan cerradas hasta la fase 4.
+  - El grupo no se deshace al terminar una run y puede jugar otra vez junto.
+  - Entran Hazañas, Protocolos de Contención y Reto semanal.
+  - Se construyen Lanza de Luz, Sello de Escarcha y Guadaña de Peste, y quedan fijados los botones de la cuarta tarjeta y de volver a tirar.
+- **Open:** revisar la lista de 12 Hazañas ([progression.md](progression.md)). Bloquea `RP-32`.
+- **Open:** si los objetos para llevar a la run caben en el pilar 1 ([scope.md](scope.md)). Bloquea parte de la fase 4.

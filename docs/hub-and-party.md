@@ -8,7 +8,7 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 
 - **World:** the Hub room is Studio-owned: `places/lobby/Workspace/World/` (`ComplexHub` and `Spawn`), authored in Studio and brought back with `make pull PLACE=lobby` ([places.md](places.md#the-lobby-world)). It is no longer a Lune-generated model in `assets/models/`, and the Lobby does not mount `assets/models/`. Lighting and atmosphere are the place's own properties.
 - **Config:** [`src/shared/core/Config/Hub.luau`](../src/shared/core/Config/Hub.luau) (`HUB_MAX_PLAYERS = 24`, `PARTY_MAX_PLAYERS = 4`, `PARTY_INVITE_SECONDS = 20`, `TELEPORT_RETRY_COOLDOWN`, `RUN_ARRIVAL_MIN_SECONDS`, `RUN_ARRIVAL_MAX_SECONDS`).
-- **Place IDs:** `LOBBY_PLACE_ID` and `RUN_PLACE_ID` live per universe under `Config.ENV_IDS` in [`src/shared/core/Config/Environments.luau`](../src/shared/core/Config/Environments.luau) and resolve via `Environment.id(...)`. Both are `0` today: the second place has not been created in either universe.
+- **Place IDs:** `LOBBY_PLACE_ID` and `RUN_PLACE_ID` live per universe under `Config.ENV_IDS` in [`src/shared/core/Config/Environments.luau`](../src/shared/core/Config/Environments.luau) and resolve via `Environment.id(...)`. Both are set for the develop universe and `0` for production.
 
 ## Visual Hub Isolation
 
@@ -33,6 +33,6 @@ Teleporting is [`Travel`](../src/server/features/travel/Travel.luau) (pure half:
 
 ## Not Yet Verified
 
-- **No teleport between the places has been run.** Studio Play was checked for each place separately only ([places.md](places.md#what-has-been-verified)): the Lobby answers `StartRun` with `launchFailed / unavailable`.
+- **The teleport between the places has only been run with one player** ([places.md](places.md#what-has-been-verified)). A party of 2+ landing on the same reserved server is not recorded.
 - Multi-client Studio Play (2–4 clients) confirming visual avatar isolation in the Lobby, private invite acceptance, kick, and leader disconnect transfer.
 - A published two-place staging test confirming real reserved-server isolation across concurrent squads.

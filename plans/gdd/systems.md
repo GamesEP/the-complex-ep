@@ -14,15 +14,19 @@ se construye en Studio, no desde código. Ver [docs/places.md](../../docs/places
 
 **Reglas:**
 
-- En el hub cada jugador está solo: no ve los avatares de los demás jugadores del servidor. Los
-  demás existen para él únicamente en la lista de jugadores. Así el hub se siente como su
-  espacio propio, y el grupo es algo que elige formar, no gente que se le cruza.
+- **Todos los jugadores del servidor se ven entre sí.** Cambia (2026-12-23) la regla anterior, en la
+  que cada uno veía el hub vacío: un juego para jugar con amigos necesita un sitio donde se vean.
+  *(Sin construir: hoy los demás siguen ocultos, hasta `RP-27`.)*
+- Los jugadores no chocan entre sí en el Lobby, para que nadie pueda tapar un puesto.
 - La lista muestra a los jugadores conectados a ese mismo servidor de hub, nada más. Ver
   jugadores de otros servidores no está en la v1.
 - Los controles del Lobby **todavía no están diseñados**: de momento el Lobby usa los controles de
   personaje por defecto de Roblox (más la pantalla de grupo) como marcador de posición.
 - Las mejoras permanentes se compran en un puesto propio, en la pared este (ver
   [unlocks.md](unlocks.md)).
+- **El mercader y la armería están cerrados** durante la fase 3: se ven, pero no se abren. Solo
+  funcionan en Studio, en la experiencia de pruebas y para administradores. En la fase 4 venderán
+  cosméticos y objetos para llevar a la run. *(Sin construir: hoy abren para todos, hasta `RP-28`.)*
 
 **Números:**
 
@@ -32,7 +36,8 @@ se construye en Studio, no desde código. Ver [docs/places.md](../../docs/places
 
 **Habla con el cliente mediante:** la lista se arma con los jugadores del servidor; el estado de
 grupo de cada uno se publica como atributos del jugador (ver Grupos). *(Cerrado en `HS-03`: 24
-jugadores por servidor de hub para equilibrar población y legibilidad en móvil.)*
+jugadores por servidor de hub para equilibrar población y legibilidad en móvil. Si con todos a la vista
+un móvil baja de 30 FPS, se baja este número.)*
 
 ---
 
@@ -55,8 +60,8 @@ jugadores por servidor de hub para equilibrar población y legibilidad en móvil
   sumarse espera a que el grupo vuelva al hub.
 - Al iniciar la run, todo el grupo se teletransporta del place del Lobby al place del Run, a un
   servidor privado reservado solo para esa run, y vuelve al Lobby cuando la run termina. La run
-  empieza sola al llegar el grupo, sin una segunda pantalla de inicio. *(Todavía no se ha probado
-  ningún teletransporte entre places: el segundo place aún no existe en ningún universo.)* Cada run tiene el servidor entero para sus
+  empieza sola al llegar el grupo, sin una segunda pantalla de inicio. *(El viaje solo está probado con
+  un jugador: ver [docs/places.md](../../docs/places.md).)* Cada run tiene el servidor entero para sus
   hordas, que es lo que deja mantener la velocidad también en móvil.
 
 **Números:**
@@ -74,6 +79,62 @@ salir, expulsar e iniciar la run son remotos declarados en el contrato.
 - **Grupo privado:** solo por invitación del líder (sin botón de "pedir unirse" para evitar spam en móvil).
 - **Expulsión y traspaso de líder:** el líder puede expulsar miembros mientras están en el Hub; si el líder se desconecta, el liderazgo pasa automáticamente al miembro más antiguo del grupo.
 - **Desconexión en run:** no hay reconexión a mitad de una run en v1 (coherente con el cierre del grupo al iniciar). Si un jugador abandona la run, las **salas siguientes** re-escalan la dificultad al número de jugadores activos restantes.
+
+### Seguir juntos después de la run
+
+*(Sin construir: `RP-29`–`RP-31`. Hoy cada jugador vuelve por su cuenta a un Lobby cualquiera, y uno
+solo que pulse Reintentar reinicia la run para todos.)*
+
+- **Otra vez juntos.** Al terminar, ganando o perdiendo, cada miembro tiene 30 segundos
+  (`Config.REPLAY_VOTE_SECONDS`) para elegir entre jugar otra vez y volver al Lobby. Se resuelve antes
+  si todos ya eligieron.
+  - Quienes eligen seguir empiezan otra run en el mismo servidor, con la misma dificultad y ajustada a
+    los que quedan.
+  - Los demás, incluido quien no contestó, vuelven juntos al Lobby. Pulsar *Volver al Lobby* por segunda
+    vez sale al momento, en solitario.
+  - Jugando solo, los dos botones actúan al instante.
+- **La vuelta es en grupo.** Vuelven al mismo servidor del Lobby del que salieron y siguen siendo un
+  grupo. Si ese servidor se cerró o está lleno, viajan juntos a otro. Quien vuelve más tarde y solo
+  puede acabar en un servidor distinto en ese caso.
+- **Si parte del grupo sigue en una run**, el grupo del Lobby son los que están allí, y es un grupo
+  normal: puede invitar, cambiar la dificultad y salir. Lo lidera el líder original si está y, si no,
+  el miembro más antiguo; el liderazgo no vuelve a saltar después. Quien llega más tarde se une solo si
+  hay sitio, el grupo no se ha ido y no lo habían expulsado ni se había salido. No se guardan plazas.
+- **Resultado del grupo.** Cada jugador recibe un título por lo que mejor hizo (más compañeros
+  revividos, más parries, mejor estilo, más daño...). Todos reciben uno, no es una clasificación y no
+  paga nada.
+
+---
+
+## Protocolos de Contención
+
+`server/features/run/`, `shared/features/run/`
+
+*(Sin construir: `RP-33`.)*
+
+**Qué hace:** da a quien ya venció a OhMyGon una forma de hacer la run más difícil a cambio de más
+Cenizas.
+
+**Reglas:**
+
+- Se desbloquean al completar la primera run. El líder los activa en el panel de grupo, y todos los
+  miembros tienen que tenerlos desbloqueados.
+- Se suman a la dificultad elegida; no la sustituyen.
+- Ninguno añade una mecánica que el juego no haya enseñado antes (pilar 3).
+
+**Números:**
+
+| Protocolo | Qué cambia | Cenizas |
+|---|---|---|
+| Horda | 25% más enemigos por oleada, sin pasar de `Config.MAX_ACTIVE_ENEMIES` a la vez | +10% |
+| Acero | Un élite más por oleada, desde la planta 1 | +10% |
+| Prisa | Los enemigos se mueven un 15% más rápido | +10% |
+| Sangre Cara | Los enemigos hacen un 25% más de daño | +10% |
+| Sequía | Los drops de curación curan la mitad | +5% |
+| Lazo Frágil | Revivir a un compañero cuesta 3 segundos más | +5% |
+
+Los seis juntos dan +50%. Los números se ajustan jugando. El Reto semanal usa dos de ellos
+([progression.md](progression.md)).
 
 ---
 
@@ -555,7 +616,8 @@ corresponde reemplazar). Ver pantalla `UpgradeChoice` en [ui.md](ui.md).
   - Cualquier jugador del grupo puede pagar. Un solo pago revive a todo el grupo.
   - Se puede pagar cada vez que el grupo entero cae, y el precio nunca sube.
   - Si alguien paga, el grupo revive y la run continúa.
-  - Si nadie paga en 20 segundos, o todos se rinden, la run se pierde y el grupo vuelve al hub.
+  - Si nadie paga en 20 segundos, o todos se rinden, la run se pierde y el grupo elige si
+    juega otra vez o vuelve al Lobby (ver Seguir juntos en Grupos).
 
 **Números:**
 
@@ -575,4 +637,11 @@ en cada `Player`, consumidos por el anillo diegético de revivir y el HUD de esc
 - **Vida al revivir:** el compañero vuelve al combate con el **50%** de su vida máxima y una breve inmunidad al levantarse.
 - **Derrota total en Fase 2 (sin monetización aún):** cuando todo el grupo cae, `ReviveRules` invoca un hook de extensión (`onWipeOffer`) que en Fase 2 lleva directamente a la derrota (`RunResult`), dejando el punto exacto preparado para el cartel de `10 Robux` cuando se implemente monetización.
 
-**Open (fase de monetización):** ¿hay un máximo de pagos de 10 Robux por run, y con cuánta vida / estado de enemigos vuelve el grupo al revivir pagando? Bloquea únicamente el producto de desarrollador.
+**Decidido (2026-12-23), el revivir pagado** *(sin construir: `RP-35`)*:
+
+- No hay máximo de pagos por run.
+- El grupo vuelve con toda la vida y 3 segundos de invulnerabilidad. Los enemigos conservan la suya.
+- La cuenta atrás se detiene mientras un miembro tiene abierta la ventana de compra, 30 segundos como
+  mucho.
+- Un pago que llega tarde, o el segundo por la misma caída, no se pierde: queda guardado y quien lo hizo
+  puede usarlo gratis en otra caída.

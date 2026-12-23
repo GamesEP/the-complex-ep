@@ -3,7 +3,7 @@
 Status: drafted
 
 This roadmap breaks down the full Game Design Document ([`plans/gdd/`](gdd/overview.md)) into three
-sequential milestones, divided into small, independently verifiable tasks for the team:
+sequential milestones and a fourth list for later, divided into small, independently verifiable tasks for the team:
 
 1. **Phase 1 — Polished Vertical Slice (`VS-01`–`VS-25`):** Polish and verify the existing combat
    slice on PC, mobile, and gamepad, then complete the **1-floor run loop** (5 authored rooms,
@@ -12,12 +12,12 @@ sequential milestones, divided into small, independently verifiable tasks for th
    remaining **2 enemy types** (completing all 6), **5 floors × 5 randomized rooms**, Bosses **My**,
    **Gon**, and 2-phase **OhMyGon**, plus **1–4 player Co-op** (isolated Hub, Open/Private Parties,
    reserved private Run servers, and Downed / 5 s Ally Revive).
-3. **Phase 3 — Almost Ready-to-Publish (`RP-01`–`RP-26`):** Add **permanent meta-progression &
-   DataStore persistence** (permanent currency, Skill Tree, unlockable abilities, run perks), full
-   asset upload & audio/UX polish, settings, exploit/memory/FPS hardening, and staging deployment
-   readiness — **explicitly excluding monetization, Robux dev products/passes, and cosmetics** for
-   now, while leaving clean hook points for them. It closes with the Run place publish pipeline,
-   localization, and analytics (`RP-22`–`RP-24`).
+3. **Phase 3 — Almost Ready-to-Publish (`RP-01`–`RP-38`):** Fun with friends first: progress that is
+   saved, a party that stays together between runs, reasons to come back, and a few simple Robux
+   products that never sell anything permanent. It closes with audio/UX polish, hardening, both places
+   published from CI, localization and analytics.
+4. **Phase 4 — Shops & Reach (`P4-01`–`P4-04`):** cosmetics and the two Lobby shops, items to take
+   into runs, invites from outside the Lobby server, and more abilities. Listed, not designed.
 
 Structural clean-up that is not a feature — module splits, quality gates, dead code — is tracked
 separately in [`plans/structure-hardening.md`](structure-hardening.md).
@@ -557,6 +557,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
     (`plans/gdd/systems.md`). Disable combat inputs/waves while in Hub mode.
   - **Verify:** Multi-client Studio test (2+ players in Hub) confirms Player A cannot see Player B's
     avatar in 3D space, yet both see each other live in the player list. *(Implemented `Config/Hub.luau`, `HubService.luau`, `HubIsolation.luau`; multi-client Studio check pending.)*
+  - **Replaced 2026-12-23:** hiding other players is dropped; `RP-27` removes it.
 
 - [x] **HS-24 · Build pure Party rules module (`shared/features/party/PartyRules.luau`)**
   - **Area:** Party / Shared · **Depends on:** `HS-03`
@@ -670,6 +671,9 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
     5 Floors (all 6 enemies + Oh, My, Gon, OhMyGon) → ally revive test → Victory/Defeat → Return to
     Hub. Write `docs/hub-and-party.md`, `docs/revive.md`, and update `docs/combat.md`,
     `plans/gdd/overview.md`, and `plans/gdd/scope.md` (marking *Run en solitario* and *Grupos* done).
+  - **Status (2026-12-23):** the developer tested co-op and is happy with it, so Phase 3 goes ahead.
+    Which of the checks below that test covered was not recorded, so the box stays open. `RP-29`
+    starts by checking the published trip with two players.
   - **Verify:** `make check` passes; full co-op run completes with zero soft-locks, zero orphaned
     instances, and docs matching code. *(Docs `docs/hub-and-party.md`, `docs/revive.md`, `docs/README.md`, `plans/gdd/overview.md`, `plans/gdd/scope.md` synced & `make check` green; live 2–4 player Studio QA playthrough pending.)*
 
@@ -797,15 +801,34 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
 
 ---
 
-## Phase 3 — Almost Ready-to-Publish (No Monetization / No Dev Items)
+## Phase 3 — Almost Ready-to-Publish
 
-**Goal:** Bring *The Complex* to a true release-candidate standard ready for public playtesting and
-launch — adding **permanent meta-progression & DataStore persistence**, full audio/UI/onboarding
-polish, settings, security/stability/FPS hardening, and staging ops — while **deliberately leaving
-out Robux dev products, GamePasses, currency packs, Robux wipe-revive, and cosmetics** until a final
-monetization pass.
+**Goal:** Turn a run that is fun into a game people come back to with friends, ready for public
+playtesting. Fun in combat and playing together come first; progression gives every run a lasting
+result; Robux only speeds that up or helps the group.
 
-### 3A. Permanent Progression Design Lock (Non-Monetized)
+Design, reasons and rejected options:
+[`docs/superpowers/specs/2026-12-23-phase-3-design.md`](../docs/superpowers/specs/2026-12-23-phase-3-design.md)
+(approved 2026-12-23). What the player gets is in the GDD, which wins if the two disagree.
+
+**Rules for every task below:** Robux never buys Cenizas, an ability, a tree node or a perk; combat
+strength bought with Robux is always shared by the party; nothing random is sold; nothing is lost by
+not playing.
+
+**Order of work.** The sections below are grouped by subject; build them in this order:
+
+| Stage | Tasks | Ends when |
+|---|---|---|
+| 0. Quick decisions | `RP-27`, `RP-28` | Players see each other in the Lobby; the shops are closed to normal players |
+| A. Progress that stays | `RP-04`, `RP-05`, `RP-06`, `RP-07`, `RP-25`, `RP-08` | Earn, spend, rejoin, and feel the change in a run |
+| B. Friends stay together | `RP-29`, `RP-30`, `RP-31` | A party plays three runs without re-forming |
+| C. Reasons to return | `RP-26`, `RP-32`, `RP-33` | A player who beat OhMyGon has a new goal |
+| D. Simple Robux | `RP-34`, `RP-35`, `RP-36`, `RP-37`, `RP-38` | Each product is bought and delivered in the develop experience |
+| E. Release checks | `RP-09`–`RP-24` | The staging test passes on real devices |
+
+If time runs short, cut from C in this order: weekly trial, protocols, feats. Never cut B.
+
+### 3A. Permanent Progression Design Lock
 
 - [x] **RP-01 · Lock Permanent Currency name, reward table & co-op payout rule**
   - **Area:** Design / GDD · **Depends on:** `HS-32`
@@ -816,7 +839,7 @@ monetization pass.
   - **Verify:** Currency table in `plans/gdd/progression.md` has concrete numbers and zero `Open:`
     placeholders for non-Robux progression.
 
-- [~] **RP-02 · Lock Skill Tree branches, Unlockable Abilities & Run Perks**
+- [x] **RP-02 · Lock Skill Tree branches, Unlockable Abilities & Run Perks**
   - **Area:** Design / GDD · **Depends on:** `RP-01`
   - **Work:** Define in `plans/gdd/progression.md` the exact v1 meta-progression catalog:
     - **Skill Tree branches & nodes:** e.g., Vitality (+HP), Offense (+Damage), Mobility (+Speed /
@@ -828,22 +851,24 @@ monetization pass.
     - Verify **100% of functional nodes/abilities/perks are earnable with permanent currency alone**
       (GDD rule: nothing functional is paywalled).
   - **Verify:** Complete node graph, costs, and perk rules agreed in `plans/gdd/unlocks.md`.
-  - **Status (2026-12-22):** the catalogue is written in [`plans/gdd/unlocks.md`](gdd/unlocks.md): 42
-    nodes, 3 free abilities + 15 unlockable (9 of them new), 4 perks. The nodes
-    are approved. Pending: review of the 9 new abilities, and the inputs for reroll and the fourth
-    card.
+  - **Status (2026-12-23):** agreed in [`plans/gdd/unlocks.md`](gdd/unlocks.md): 42 nodes, 3 free
+    abilities, 6 existing and 3 new ones to unlock, 4 perks, and the buttons for reroll and the fourth
+    card. The other 6 new abilities move to `P4-04`.
 
 ### 3B. DataStore Persistence & Permanent Meta-Progression
 
-- [ ] **RP-03 · Define `Config/Progression.luau` & pure `Progression.luau` rules**
+- [x] **RP-03 · Define `Config/Progression.luau` & pure `Progression.luau` rules**
   - **Area:** Progression / Shared · **Depends on:** `RP-02`
   - **Work:** Create `Config/Progression.luau` (registered in `Config/init.luau`) containing currency
     rates, the Skill Tree node DAG (id, branch, cost, prerequisite ids, bonus), unlockable ability
     ids, and run perks. Create pure `shared/features/progression/Progression.luau` with `selfTest`:
-    run payout calculation (summoned enemies pay nothing), cycle-free DAG check, prerequisite/affordability validation, and
+    run payout calculation, cycle-free DAG check, prerequisite/affordability validation, and
     computing aggregate player meta-bonuses from a saved profile.
   - **Verify:** `Progression.selfTest` asserts DAG integrity, cost math, prerequisite gating, and
     payout monotonicity (`enemy < room < floor < boss`); `make test` green.
+  - **Left to the callers:** `Progression.payout` takes the kill count it is given, so `RP-05` must
+    leave out summoned enemies (`RunFlow` counts them today) and track floors cleared and bosses
+    defeated, which `RunFlow` does not.
 
 - [ ] **RP-04 · Build resilient DataStore profile service (`server/features/persistence/ProfileStore.luau`)**
   - **Area:** Persistence / Server · **Depends on:** `RP-03`
@@ -856,6 +881,11 @@ monetization pass.
   - **Verify:** Pure migration/schema logic verified in `selfTest`; Studio API-services-enabled test
     confirms save/rejoin persistence, `BindToClose` flush, and degraded-mode protection when
     simulated DataStore fails.
+  - **Added 2026-12-23:** the profile also holds blessing charges and which are armed, the boost end
+    time, saved group revives, feats, the last weekly trial paid, and processed purchase ids. It
+    crosses two places: the Lobby saves and releases it on leaving, and the Run waits for that release
+    before loading, never starting combat on a profile that is still loading. Also verify Lobby → Run →
+    Lobby with a purchase in between, on a published server.
 
 - [ ] **RP-05 · Build `server/features/progression/ProgressionService.luau` & contracted remotes**
   - **Area:** Progression / Server · **Depends on:** `RP-04`
@@ -866,6 +896,10 @@ monetization pass.
     active run or without prerequisites/funds). Clean up in `onPlayerRemoving`.
   - **Verify:** Invalid node IDs, missing prerequisites, insufficient currency, and mid-run purchase
     attempts are all silently refused and counted by `Net/Telemetry`; `make check` passes.
+  - **Added 2026-12-23:** extras add up instead of multiplying: `floor(base × (1 + protocols + group
+    blessing + personal boost))`, at most ×3, as a pure rule in `Progression.luau` with `selfTest`.
+    Pay once per run, for players still in it; someone who leaves early is paid for what was reached.
+    `RunFlow` must track floors cleared and bosses defeated and leave out summoned enemies.
 
 - [ ] **RP-06 · Wire permanent meta-bonuses & Run Perks into Run Start, Upgrades & Revive**
   - **Area:** Progression / Combat · **Depends on:** `RP-05`
@@ -877,6 +911,8 @@ monetization pass.
   - **Verify:** Studio test confirms buying a +HP node, an unlockable ability, and a Reroll perk in
     Hub visibly and measurably takes effect in the next run, while mid-run upgrades still reset on
     run end.
+  - **Added 2026-12-23:** fourth card on `G` / D-pad down (only while a fourth card is shown; `B` still
+    closes), reroll on `C` / right stick click / a button in the offer panel on touch.
 
 - [ ] **RP-07 · Update `RunResult` with permanent currency breakdown**
   - **Area:** UI / Progression · **Depends on:** `RP-05`
@@ -893,7 +929,7 @@ monetization pass.
     tree at a time: orthogonal blueprint connector
     traces linking circular `ui.Actuator` nodes (`BORDER` locked → pulsing `HAZARD` affordable → lit
     `KINETIC` unlocked), clear node detail/buy drawer, tabs for **Árbol**, **Habilidades**, and
-    **Ventajas**, and full desktop/mobile/gamepad navigation (`Active = true` on scroll panels).
+    **Ventajas** (**Hazañas** arrives with `RP-32`), and full desktop/mobile/gamepad navigation (`Active = true` on scroll panels).
   - **Verify:** `make test ONLY=ui` passes; Studio test on desktop, phone emulation, and gamepad
     buys nodes across branches, updates wallet live, and persists across rejoin.
 
@@ -950,7 +986,7 @@ monetization pass.
 ### 3D. Security, Stability & Performance Hardening
 
 - [ ] **RP-14 · Security & Net Contract exploit audit**
-  - **Area:** Security / Net · **Depends on:** `RP-06`, `RP-10`
+  - **Area:** Security / Net · **Depends on:** `RP-06`, `RP-10`, `RP-30`, `RP-33`, `RP-38`
   - **Work:** Audit every remote in `src/shared/core/Net/Contract.luau` and every server handler:
     confirm strict rate limits, NaN/Inf/magnitude checks on `Vector3`/numbers, server-side ownership
     & phase checks (the `hub` / `run` / `fighting` / `standing` phases each entry declares in
@@ -988,7 +1024,7 @@ monetization pass.
   - **Verify:** `make check` (`test` + `globals` + `build`) passes cleanly on Linux/macOS and
     `.\make.ps1 check` passes on Windows; zero GDD/doc discrepancies remain.
 
-### 3E. Staging Ops, Release Readiness & Monetization Extension Boundary
+### 3E. Staging Ops & Release Readiness
 
 - [ ] **RP-18 · Register Staging & Production Universe/Place IDs (`Config/Environments.luau`)**
   - **Area:** Ops / Config · **Depends on:** `HS-27`
@@ -1001,33 +1037,32 @@ monetization pass.
 - [ ] **RP-19 · Configure operational Feature Flags (`Config/Flags.luau`)**
   - **Area:** Ops / Flags · **Depends on:** `RP-05`, `RP-18`
   - **Work:** Define kill-switch flags in `Config/Flags.luau` for high-risk release subsystems (e.g.,
-    `PERSISTENCE_WRITES`, `PARTY_TELEPORT`, `PROGRESSION_PURCHASES`) with safe defaults and staff
+    `PERSISTENCE_WRITES`, `PARTY_TELEPORT`, `PROGRESSION_PURCHASES`) next to `LOBBY_SHOPS` (`RP-28`) and
+    `ROBUX_PRODUCTS` (`RP-34`), with safe defaults and staff
     overrides, verifying override beats staff (`Flags.selfTest`).
   - **Verify:** `Flags.selfTest` passes; toggling a flag override in Staging DataStore disables the
     gated behavior within `FLAG_REFRESH_SECONDS` (60 s) without republishing.
 
 - [ ] **RP-20 · Live Staging publish & end-to-end multi-device smoke test**
-  - **Area:** Ops / QA · **Depends on:** `RP-17`, `RP-18`, `RP-19`, `RP-22` (the real
+  - **Area:** Ops / QA · **Depends on:** `RP-17`, `RP-18`, `RP-19`, `RP-38`, `RP-22` (the real
     `ReserveServer` teleport below needs the Run place published)
   - **Work:** Publish the release candidate to the `staging` universe and run a real multi-device
-    playtest (PC + real mobile phone + console/gamepad): Hub isolation → Party invite → real
+    playtest (PC + real mobile phone + console/gamepad): players visible in the Lobby → Party invite → real
     `ReserveServer` teleport → full 5-floor co-op run → Downed & Ally Revive → OhMyGon victory →
-    Return to Hub → buy Skill Tree nodes & Perks → rejoin server to verify DataStore persistence.
+    play again together → return to the Lobby as a party → buy Skill Tree nodes & Perks → rejoin server
+    to verify DataStore persistence. Buy every Robux product once, and interrupt one purchase by
+    leaving. Only after this passes may `ROBUX_PRODUCTS` be turned on in production.
     Inspect server telemetry via `make logs`.
   - **Verify:** Complete live Staging run succeeds across real devices with zero server errors and
     clean `make logs` output.
 
-- [ ] **RP-21 · Document the Monetization & Dev Items integration boundary (Phase 4 prep)**
-  - **Area:** Architecture / Docs · **Depends on:** `RP-20`
-  - **Work:** Write a short architecture note (`docs/monetization-hooks.md`) documenting the exact
-    clean seams left ready for Phase 4 (when Robux & dev items are added):
-    - `ReviveService.onWipeOffer` → 20 s `WIPE_REVIVE_SECONDS` 10-Robux group revive prompt (`MarketplaceService.ProcessReceipt` + `Config.ENV_IDS.PRODUCT_WIPE_REVIVE`).
-    - `ProgressionService` → currency packs & permanent/timed currency multiplier (`Config.ENV_IDS`).
-    - Cosmetics hook in Hub / `ProfileStore` schema (empty `cosmetics = {}` reserved field).
-    - Confirm zero Robux prompts, zero unconfigured product IDs, and zero dead shop buttons exist in
-      the Phase 3 build.
-  - **Verify:** Reviewed by team; Phase 3 build is 100% shippable as a non-monetized public beta /
-    release candidate, and Phase 4 can plug in without refactoring core systems.
+- [ ] **RP-21 · Document monetization (`docs/monetization.md`)**
+  - **Area:** Docs · **Depends on:** `RP-38`
+  - **Work:** How a purchase is delivered, refused, recovered and never granted twice; which place
+    handles receipts and why both must; how to add a product and its id per universe; how to switch
+    every offer off. Add the row in `docs/README.md`.
+  - **Verify:** Someone who did not build it adds a test product in the develop experience by following
+    the document alone.
 
 ### 3F. Run Place Publishing, Localization & Analytics
 
@@ -1068,7 +1103,8 @@ monetization pass.
   - **Work:** Analytics is not in `plans/gdd/` yet — lock the questions first (in
     `progression.md`, next to what brings a player back): where players leave the
     Hub → party → run start → floor → boss → victory funnel, which enemy and room kill them, which
-    1-of-3 cards are picked or skipped, and how the permanent currency is earned and spent.
+    1-of-3 cards are picked or skipped, how the permanent currency is earned and spent, whether groups
+    play a second run together, and which products are bought and whether the buyer's group keeps playing.
     `LogSink` answers "what broke"; nothing answers "what players do". Add a server feature that
     takes those moments as dependencies from the place wiring (no feature requires it by path) and
     reports them through Roblox's analytics events, name it so it does not shadow the engine's
@@ -1090,13 +1126,139 @@ monetization pass.
   - **Verify:** Studio test on desktop and phone emulation: the stand opens and closes the screen,
     does not block the spawn or the merchant, and reads clearly from the Lobby camera.
 
-- [ ] **RP-26 · Build the 9 new unlockable abilities, in batches of 3**
+- [ ] **RP-26 · Build the first 3 new unlockable abilities**
   - **Area:** Combat / Content · **Depends on:** `RP-06`
-  - **Work:** Implement the new abilities in [`plans/gdd/unlocks.md`](gdd/unlocks.md), cheapest three
-    first: config entry, handler in `CombatAbilities`, animation, VFX through `client/core/Vfx`, cast
-    audio and HUD emblem. An ability is only listed for sale once it is built.
+  - **Work:** Lanza de Luz, Sello de Escarcha and Guadaña de Peste, as written in
+    [`plans/gdd/unlocks.md`](gdd/unlocks.md): config entry, handler in `CombatAbilities`, animation, VFX
+    through `client/core/Vfx`, cast audio and HUD emblem. An ability is only listed for sale once it is
+    built.
   - **Verify:** Each ability's damage, cooldown and level scaling measured in Studio, playable on
     touch and gamepad; `make check` passes.
+
+### 3H. Lobby Decisions
+
+- [ ] **RP-27 · Show every player in the Lobby**
+  - **Area:** Hub / Client · **Depends on:** None
+  - **Work:** Delete `client/features/hub/HubIsolation.luau` and its start line in
+    `src/client/places/Lobby.luau`, make players not collide with each other in the Lobby, and update
+    `docs/hub-and-party.md` and `docs/places.md`.
+  - **Verify:** Two clients see each other's avatar and name in the Lobby and walk through each other;
+    a phone holds 30 FPS with a full server, or `Config.HUB_MAX_PLAYERS` goes down until it does.
+
+- [ ] **RP-28 · Close the two Lobby shops behind `LOBBY_SHOPS`**
+  - **Area:** Hub / Flags · **Depends on:** None
+  - **Work:** Add the flag to `Config/Flags.luau`: on in Studio and the develop experience, off in
+    production, on for staff. While off, the merchant and the weapon rack show no prompt and open
+    nothing. Production staff need their user ids in `Config.ADMIN_USER_IDS`, which is empty today.
+  - **Verify:** With the flag overridden off, neither shop opens by prompt or by walking in; with it
+    on, both work as today; `make check` passes.
+
+### 3I. Friends Stay Together
+
+- [ ] **RP-29 · Return to the same Lobby server as a party**
+  - **Area:** Travel / Party · **Depends on:** `RP-27`
+  - **Work:** First check the published Lobby → Run trip with two accounts; only one player has been
+    recorded (`docs/places.md`). Then: carry the Lobby's server id in the launch, send returning
+    players to it in one teleport, and fall back to one group teleport to a public Lobby when it is
+    full or gone. Rebuild the party from the return data, joining only players whose data names the
+    same party **and** who list each other (teleport data can be read by the client). Rules for a group
+    that is half in a run are in `plans/gdd/systems.md`. Pure rules go in `TravelPlan` and `PartyRules`.
+  - **Verify:** `selfTest` covers a forged party id, a missing member, a full party and a kicked
+    member. Published test with 2+ accounts: same server and same party after a run, both when the
+    original Lobby is alive and when it has closed.
+
+- [ ] **RP-30 · Play again together**
+  - **Area:** Run / UI · **Depends on:** `RP-29`
+  - **Work:** Today one player's `RetryRun` restarts the run for everybody. Make it a choice per player
+    with `Config.REPLAY_VOTE_SECONDS` (30): those who stay restart scaled to their number, the rest
+    return together. The vote is a pure module in `shared/features/run/` with `selfTest`; solo stays
+    instant. Reward for the finished run is saved before the next one starts.
+  - **Verify:** `selfTest` covers everyone staying, a split, nobody answering and a member leaving
+    mid-vote. With 2+ clients, nobody is pulled into a run they did not choose.
+
+- [ ] **RP-31 · Group result titles**
+  - **Area:** Run / UI · **Depends on:** `RP-30`
+  - **Work:** One title per player for what they did best, from counters the server already has or adds
+    cheaply. Pure picker with `selfTest`: everybody gets one, no repeats, no ranking, no reward.
+  - **Verify:** `selfTest` with 1–4 players and ties; readable at 667×375.
+
+### 3J. Reasons to Return
+
+- [ ] **RP-32 · Feats (*Hazañas*)**
+  - **Area:** Progression · **Depends on:** `RP-08`, `RP-30`, and the review of the list in
+    [`plans/gdd/progression.md`](gdd/progression.md)
+  - **Work:** 12 one-time goals in `Config`, a pure progress rule with `selfTest`, saved progress, the
+    **Hazañas** tab, and a Roblox badge for four of them (ids in `Config.ENV_IDS`).
+  - **Verify:** Each feat pays once and never again after rejoining; badges awarded on a published
+    server.
+
+- [ ] **RP-33 · Containment protocols & weekly trial**
+  - **Area:** Run / Balance · **Depends on:** `RP-05`, `RP-30`
+  - **Work:** The six protocols of `plans/gdd/systems.md`, chosen by the leader in the party panel and
+    checked by the server against every member's profile, never against teleport data. The weekly pair
+    is a pure function of the UTC week number, and its 300 Cenizas are paid once per week.
+  - **Verify:** `selfTest` for the bonus sum, the unlock rule and the week change; each protocol
+    measured in Studio; `Config.MAX_ACTIVE_ENEMIES` is never exceeded with Horda.
+
+### 3K. Simple Robux
+
+Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
+
+- [ ] **RP-34 · Purchases that are never lost or granted twice**
+  - **Area:** Monetization / Server · **Depends on:** `RP-04`
+  - **Work:** One server feature that handles receipts, started by **both** places: Roblox can deliver
+    an unfinished purchase in any server of the experience, and a server without a handler accepts it
+    without granting anything. Confirm a purchase only after the profile that holds it, with its
+    purchase id, is saved. `ROBUX_PRODUCTS` hides offers but receipts are still handled. Product ids
+    in `Config.ENV_IDS`; an id of `0` hides that product; prices are read from Roblox.
+  - **Verify:** `selfTest` for repeated ids, failed saves and an unknown product. In the develop
+    experience: buy, leave before it is confirmed, rejoin, and receive it exactly once.
+
+- [ ] **RP-35 · Paid group revive**
+  - **Area:** Revive / Monetization · **Depends on:** `RP-34`
+  - **Work:** Fill the `onWipeOffer` hook as in *Muerte y revivir* (`plans/gdd/systems.md`): any member
+    pays, countdown paused up to 30 s while a purchase window is open, full health and 3 s of
+    invulnerability, and late or double payments saved as a free revive. Replace
+    `Config.WIPE_REVIVE_ROBUX` with the price read from Roblox. Update `docs/revive.md`.
+  - **Verify:** `selfTest` for the pause limit and for late and double payments; 2-client test where
+    one pays and both return.
+
+- [ ] **RP-36 · Group blessings**
+  - **Area:** Monetization / Combat · **Depends on:** `RP-34`, `RP-30`
+  - **Work:** Four blessings, saved charges and two slots per party. Read what is armed from the owner's
+    profile, not teleport data; spend the charge when the first room is cleared. Effects go through the
+    shared modifiers, and the HUD and result say who brought it.
+  - **Verify:** `selfTest` for slot conflicts, the owner leaving early and a run that never starts, and
+    that no combat blessing beats one Común card; 2-client test where both get the effect and only the
+    owner's charge is spent.
+
+- [ ] **RP-37 · Personal Cenizas boost**
+  - **Area:** Monetization / Progression · **Depends on:** `RP-34`, `RP-05`
+  - **Work:** 60 minutes of +100% Cenizas for the buyer; buying again adds time; a run that starts with
+    it active keeps it to the end.
+  - **Verify:** `selfTest` for adding time, expiry in mid-run and the ×3 limit.
+
+- [ ] **RP-38 · Blessings tab in the party panel**
+  - **Area:** UI · **Depends on:** `RP-36`, `RP-37`
+  - **Work:** Third tab in `HubPartyUi`, following `docs/ui-design-system.md`: charges owned, the two
+    slots and who filled them, boost time left, products with their live price. Says before buying that
+    the boost also runs while offline. No popups anywhere.
+  - **Verify:** `make test ONLY=ui` passes; readable and usable at 667×375, with touch and gamepad;
+    empty when `ROBUX_PRODUCTS` is off.
+
+---
+
+## Phase 4 — Shops & Reach (Listed, Not Designed)
+
+Each one needs its design in `plans/gdd/` before work starts.
+
+- [ ] **P4-01 · Cosmetics and opening the two Lobby shops** — replaces the mock catalogues and their
+  separate coins.
+- [ ] **P4-02 · Items to buy and take into runs** — first decide how they fit Pillar 1, which rules out
+  depending on equipment brought from outside.
+- [ ] **P4-03 · Invite people from outside the Lobby server** — the friend who accepts lands in the
+  party.
+- [ ] **P4-04 · The other 6 new abilities**, in batches of 3.
 
 ---
 
@@ -1106,7 +1268,8 @@ monetization pass.
 |---|---|---|
 | **1. Polished Vertical Slice** | 25 (`VS-01`–`VS-25`) | 1 complete floor (5 fixed rooms + zero-pause 1-of-3 upgrades + Boss Oh + `RunResult` + Retry) verified on PC, mobile, and gamepad with uploaded `.ogg` audio, polished class VFX, and ≥30 FPS mobile / ≥60 FPS PC. |
 | **2. Polished Horizontal Slice** | 32 (`HS-01`–`HS-32`) | Full 5 floors × 5 randomized rooms (~15–20 min), all 6 enemy types, all 4 bosses (Oh, My, Gon, 2-phase OhMyGon), and 1–4 player Co-op (isolated Hub, Open/Private Parties, reserved private Run servers, 5 s Ally Revive). |
-| **3. Almost Ready-to-Publish** | 26 (`RP-01`–`RP-26`) | Permanent currency, Skill Tree, unlockable abilities, Run Perks, resilient DataStore persistence, Settings, dynamic PC/Gamepad/Touch prompts, exploit/leak/FPS sign-off, live Staging smoke test, and zero monetization/dev items (with clean Phase 4 hook points) — plus both places published from CI, localized strings, and funnel analytics. |
+| **3. Almost Ready-to-Publish** | 38 (`RP-01`–`RP-38`) | Progress saved across both places, Skill Tree, unlockable abilities and perks; a party that returns and plays again together; feats, protocols and weekly trial; every Robux product bought and delivered once, with nothing permanent for sale; settings, dynamic prompts, exploit/leak/FPS sign-off, live staging test, both places published from CI, localized strings, and funnel analytics. |
+| **4. Shops & Reach** | 4 (`P4-01`–`P4-04`) | Not defined yet. |
 
 ---
 

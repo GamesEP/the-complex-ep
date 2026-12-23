@@ -19,8 +19,8 @@ Lobby → Run → Lobby teleport has been run (3.9 s out); production has no Run
 
 Not done yet: several Phase 2 rows are implemented but not yet verified in Studio (`[~]` in the
 roadmap), including the multi-client co-op QA pass (`HS-32`) and a physical gamepad check
-(`VS-09`); Phase 3 (permanent progression and DataStore saves, settings, hardening and release
-readiness) has not begun. The roadmap is the authoritative list; the design is in
+(`VS-09`); Phase 3 (saved progression, playing again together, reasons to return, simple Robux and
+release readiness) has its design agreed and its pure progression rules written, and nothing in game yet. The roadmap is the authoritative list; the design is in
 [`plans/gdd/`](plans/gdd/scope.md), and how each subsystem is built is in [`docs/`](docs/README.md).
 Structural clean-up that is not a feature is tracked in
 [`plans/structure-hardening.md`](plans/structure-hardening.md).

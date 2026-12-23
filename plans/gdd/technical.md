@@ -6,13 +6,13 @@ Status: agreed
 |---|---|
 | Jugadores por grupo | 1 a 4 (`Config.PARTY_MAX_PLAYERS`). Se puede jugar solo. |
 | Lugares | Un universo con **dos places**: el **Lobby** (el hub; place de inicio) y el **Run** (donde el grupo pelea). Cada place tiene su propio cableado, su propio mundo y sus propios controles sobre un único `src/`. Ver [docs/places.md](../../docs/places.md). |
-| Jugadores por servidor | Dos tipos de servidor, uno por place. **Lobby (hub)**: 24 jugadores (`Config.HUB_MAX_PLAYERS`), cada uno sin ver a los demás. **Run**: un servidor privado reservado por run, con solo ese grupo (1 a 4). |
+| Jugadores por servidor | Dos tipos de servidor, uno por place. **Lobby (hub)**: 24 jugadores (`Config.HUB_MAX_PLAYERS`), todos a la vista (`RP-27`). **Run**: un servidor privado reservado por run, con solo ese grupo (1 a 4). |
 | Plataformas | PC, móvil y consola. Las tres tienen que poder jugar una run completa. |
 | Entrada | Teclado y ratón (dirección de movimiento o apuntado opcional con cursor), solo teclado (`WASD` + `J/K/L` + `U/I/O`), táctil y mando. Ninguna mecánica de juego ni ventaja de alcance puede existir en una sola plataforma; en táctil y mando se usa siempre dirección de movimiento + asistencia en cono de 120°. |
 | Cámara | Isométrica, desde arriba, fija en diagonal. Se ve a todo el grupo y a la horda a la vez. |
 | Streaming | **Off** (`StreamingEnabled = false`). Las salas son cerradas y acotadas, así que la planta cabe en memoria y se evita que paredes, obstáculos o spawns desaparezcan durante el movimiento rápido. |
 | Controles del Lobby | **Sin diseñar todavía.** El Lobby usa los controles de personaje por defecto de Roblox como marcador de posición; los esquemas de control de combate (fila Entrada) solo existen en el Run. |
-| Persistencia | La moneda permanente, las mejoras compradas con ella y las preferencias de esquema de control del jugador. Nada de lo ganado dentro de una run se guarda. |
+| Persistencia | Las Cenizas, lo comprado con ellas, lo comprado con Robux que aún no se gastó y las preferencias de control. Nada de lo ganado dentro de una run se guarda. Lista completa en [progression.md](progression.md). El perfil cruza dos places: el Lobby lo guarda y lo suelta antes de que el Run lo cargue. |
 
 ## Presupuesto de rendimiento
 

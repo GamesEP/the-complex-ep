@@ -62,13 +62,23 @@ Lo que se publica:
 - Revivir entre compañeros y revivir del grupo por 10 Robux.
 - Moneda permanente (Cenizas), árbol de estadísticas de 42 nodos, habilidades desbloqueables y
   ventajas de run ([unlocks.md](unlocks.md)).
-- Venta de moneda y del duplicador (y otros "buffos").
+- Seguir juntos: jugar otra vez con el mismo grupo y volver juntos al Lobby.
+- Hazañas, Protocolos de Contención y Reto semanal.
+- Robux sencillo: revivir del grupo, bendiciones de grupo para una run e impulso personal de Cenizas
+  ([progression.md](progression.md)). Nunca se venden Cenizas ni nada permanente.
 - PC, móvil y consola.
 
 ## Fuera de la v1, a propósito
 
+Va a la fase 4:
+
 - Cosméticos: se venderán cuando el juego tenga jugadores que los quieran; antes es trabajo de
   arte que no prueba si el juego funciona.
+- Las dos tiendas del Lobby, que hasta entonces están cerradas, y los objetos para llevar a la run.
+  **Open:** esos objetos chocan con el pilar 1, que descarta depender de equipo traído de fuera. Hay
+  que decidirlo antes de diseñarlos.
+- Invitar a gente que no está en el mismo servidor del Lobby.
+- Las otras seis habilidades nuevas, de tres en tres.
 
 ## Hitos
 
@@ -80,5 +90,5 @@ pero sin verificar todavía en Studio, `[ ]` sin hacer.
 | Corte jugable | Un jugador limpia una sala contra 2-3 tipos de enemigo en PC, móvil y mando. *(Completado)* |
 | Una planta | 5 salas seguidas en orden fijo con elección de 1 de 3 sin pausa y el jefe Oh en la sala 5 (`RunFlow`, `RunDirector`, `UpgradePool`, `UpgradeService`, `UpgradeChoice`, `RunResult`). *(Hecho en la fase 1 del roadmap y verificado en Studio con teclado y ratón y con móvil emulado, con todo el audio subido (`VS-07`); falta la prueba con un mando físico, `VS-09`)* |
 | Run en solitario | 5 plantas × 5 salas aleatorias, 5 arenas `.rbxmx`, los 6 arquetipos de enemigo y los 4 jefes (Oh, My, Gon y OhMyGon de 2 fases). La planta 1 es de calentamiento y no tiene jefe, así que Oh pasa a la sala 5 de la planta 2. *(Completado, con el ritmo y el balance revisados en Studio en `HS-21`)* |
-| Grupos | Hub aislado (`ComplexHub`), lista en vivo, grupos abiertos/privados (1–4), dos places (Lobby y Run) con teletransporte a un servidor privado reservado, y Run abierto solo en Studio jugable por sí mismo, Abatido y revivir aliado de 5 s con escalado cooperativo. *(Implementado y con `make check` en verde; falta la prueba con varios clientes en Studio: las filas `[~]` de `HS-22` a `HS-30` y el pase final `HS-32`. El teletransporte entre places no se ha ejecutado nunca: el segundo place aún no existe en ningún universo, ver [docs/places.md](../../docs/places.md))* |
-| v1 | Progresión permanente, guardado y productos de Robux. *(Sin empezar: es la fase 3 del roadmap, `RP-01`–`RP-26`, que de momento deja fuera los productos de Robux)* |
+| Grupos | Hub (`ComplexHub`), lista en vivo, grupos abiertos/privados (1–4), dos places (Lobby y Run) con teletransporte a un servidor privado reservado, y Run abierto solo en Studio jugable por sí mismo, Abatido y revivir aliado de 5 s con escalado cooperativo. *(Implementado y con `make check` en verde; falta la prueba con varios clientes en Studio: las filas `[~]` de `HS-22` a `HS-30` y el pase final `HS-32`. El viaje entre places está probado con un jugador en la experiencia de pruebas; falta con dos o más, ver [docs/places.md](../../docs/places.md))* |
+| v1 | Progresión permanente y guardado, seguir juntos, motivos para volver y Robux sencillo. *(En marcha: es la fase 3 del roadmap, `RP-01`–`RP-38`. Hechos el diseño y las reglas puras de progresión)* |

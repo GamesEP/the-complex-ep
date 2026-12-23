@@ -13,7 +13,7 @@ el ataque, no una habilidad: está siempre disponible desde el primer segundo.
 
 ## La run
 
-1. Hub: el jugador aparece solo, sin grupo. Desde la lista de jugadores del servidor entra a un
+1. Hub: el jugador aparece sin grupo, junto a los demás jugadores del servidor. Desde la lista de jugadores del servidor entra a un
    grupo abierto, invita a otros o acepta una invitación (ver Grupos en
    [systems.md](systems.md)). También puede salir solo.
 2. El líder inicia la run. El grupo se cierra y se teletransporta a un servidor privado para la
@@ -40,7 +40,9 @@ el ataque, no una habilidad: está siempre disponible desde el primer segundo.
    - **Duración objetivo de una run completa:** 15–20 minutos (aprox. 3–4 minutos por planta).
 4. La run termina con **victoria** al derrotar a OhMyGon en la planta 5, o con **derrota** cuando
    todo el grupo ha caído y nadie paga el revivir del grupo en 20 segundos.
-5. El grupo vuelve al hub con las Cenizas ganadas (la moneda permanente).
+5. Cada jugador cobra sus Cenizas (la moneda permanente) y el grupo elige: **otra vez juntos**, en el
+   mismo servidor, o volver al Lobby sin deshacer el grupo (ver Seguir juntos en
+   [systems.md](systems.md)).
 
 La moneda permanente se gana por lo avanzado, se gane o se pierda la run. Lo que importa es que
 siempre haya progresión: una run fallida nunca es tiempo tirado.
@@ -54,7 +56,10 @@ re-escalan la dificultad cooperativa al número de jugadores activos restantes (
 
 ## La sesión
 
-El jugador vuelve a una segunda y quinta run por tres motivos:
+**Lo primero es que la run sea divertida y que se juegue con amigos.** Lo demás la acompaña: la
+progresión hace que cada run deje algo, y los Robux solo la aceleran o ayudan al grupo.
+
+El jugador vuelve a una segunda y quinta run por estos motivos:
 
 - **Probar otra build:** empezar todos iguales y recibir elecciones distintas de 1 de 3 hace que
   cada intento combine habilidades activas y pasivas de movimiento de forma diferente.
@@ -63,3 +68,6 @@ El jugador vuelve a una segunda y quinta run por tres motivos:
   ([progression.md](progression.md)).
 - **Superar al jefe en grupo:** aprender los patrones de Oh, My y Gon en cada intento hasta
   derrotar juntos a OhMyGon.
+- **El grupo sigue armado:** terminar una run no separa a nadie, y repetir es un botón.
+- **Algo nuevo después de ganar:** Hazañas, Protocolos de Contención y el Reto semanal
+  ([progression.md](progression.md), [systems.md](systems.md)).

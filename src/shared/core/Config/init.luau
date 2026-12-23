@@ -31,6 +31,7 @@ local PARTS = {
 	"Hub",
 	"Infusions",
 	"Net",
+	"Progression",
 	"Revive",
 	"Run",
 	"Screen",
@@ -62,6 +63,7 @@ local Difficulty = require(script.Difficulty)
 local Drops = require(script.Drops)
 local Floors = require(script.Floors)
 local Infusions = require(script.Infusions)
+local Progression = require(script.Progression)
 local Shop = require(script.Shop)
 local Upgrades = require(script.Upgrades)
 local WeaponShop = require(script.WeaponShop)
@@ -76,6 +78,11 @@ export type PassiveUpgradeDef = Upgrades.PassiveUpgradeDef
 export type RarityDef = Upgrades.RarityDef
 export type InfusionDef = Infusions.InfusionDef
 export type DuoDef = Infusions.DuoDef
+export type MetaStat = Progression.MetaStat
+export type TreeNodeDef = Progression.TreeNodeDef
+export type TreeBranchDef = Progression.TreeBranchDef
+export type AbilityUnlockDef = Progression.AbilityUnlockDef
+export type RunPerkDef = Progression.RunPerkDef
 export type ShopCategory = Shop.ShopCategory
 export type ShopItemDef = Shop.ShopItemDef
 export type WeaponCategory = WeaponShop.WeaponCategory

@@ -99,6 +99,9 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
   Nv.2`) y el atajo de selección (**`Q` / `E` / `F`** en PC, clic/toque directo o cruceta/botón en
   mando). Mientras el banner está visible, `Q` / `E` / `F` eligen tarjeta sin activar Dash,
   Habilidad ni Bloqueo (`Shift` y ratón siguen activos para pelear sin cortes).
+- Con la ventaja *Visión Amplia* hay una cuarta tarjeta (`G`, o cruceta abajo), y con *Mano del
+  Destino* un botón para volver a tirar la oferta (`C`, o pulsar el stick derecho). *(Sin construir:
+  `RP-06`.)*
 - Un indicador de cola (`+N`) junto al banner cuando hay más elecciones pendientes detrás de la
   actual.
 - El **marco de cada tarjeta lleva el color de su rareza** (azul Rara, violeta Épica, dorado
@@ -134,7 +137,14 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
 - Estado claro (**Planta completada** o **Derrota**).
 - Resumen breve de la run: salas superadas, tiempo y enemigos derrotados.
 - La **nota de estilo** del jugador: letra media y mejor letra alcanzada (`CD-04`).
-- Botón principal **Reintentar** (y, a partir del hito de Hub, botón **Volver al hub**).
+- Botón principal **Reintentar** y botón **Volver al hub**.
+
+**Con la fase 3** *(sin construir: `RP-07`, `RP-30`, `RP-31`)* muestra también:
+- Las Cenizas ganadas, desglosadas, y el saldo nuevo.
+- El título de cada jugador del grupo.
+- En grupo, qué eligió cada miembro y la cuenta atrás, con dos botones: **Otra vez juntos** y **Volver
+  al Lobby** (ver Seguir juntos en [systems.md](systems.md)). Quien tenga una bendición puede
+  prepararla aquí para la siguiente run; comprar, solo en el Lobby.
 
 **El jugador puede:**
 - Reiniciar la run/planta inmediatamente con un toque o botón de confirmación, sin pasos extra.
@@ -172,10 +182,16 @@ está abierta, los enemigos esperan.
   hecha, en [docs/hub-and-party.md](../../docs/hub-and-party.md).
 - **Cartel de revivir del grupo** (`client/features/revive/ui/WipeReviveModal.luau`): ya muestra la
   cuenta atrás de `Config.WIPE_REVIVE_SECONDS` y el botón **RENDIRSE**; la oferta de 10 Robux sigue
-  siendo un hueco reservado. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
+  siendo un hueco reservado hasta `RP-35`. Con ella muestra el precio leído de Roblox y, si el jugador
+  tiene un revivir guardado, lo ofrece gratis. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
 - **Árbol de progresión permanente** (`client/features/progression/ui/`, `RP-08`): se abre en el
-  puesto de la pared este del Lobby ([unlocks.md](unlocks.md)). Una ventana con tres pestañas,
-  **Árbol**, **Habilidades** y **Ventajas**, y el saldo de Cenizas siempre a la vista. El árbol
+  puesto de la pared este del Lobby ([unlocks.md](unlocks.md)). Una ventana con cuatro pestañas,
+  **Árbol**, **Habilidades**, **Ventajas** y **Hazañas**, y el saldo de Cenizas siempre a la vista. El árbol
   muestra **una rama a la vez**, con un selector de las 6: 42 nodos juntos no se leen en un
   teléfono. El aspecto de cada nodo está en
   [docs/ui-design-system.md](../../docs/ui-design-system.md#tree-node).
+- **Bendiciones** (`RP-38`): tercera pestaña del panel de grupo del ascensor. Muestra las cargas que
+  tiene el jugador, los dos huecos del grupo y quién llenó cada uno, el tiempo que queda del impulso y
+  los productos con su precio. Las reglas están en Robux, en [progression.md](progression.md).
+- **Protocolos** (`RP-33`): los activa el líder en el panel de grupo, junto a la dificultad. Los demás
+  ven cuáles están activos y cuántas Cenizas suman.

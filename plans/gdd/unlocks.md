@@ -10,7 +10,8 @@ Lo que se compra con **Cenizas** (la moneda permanente, ver [progression.md](pro
 ## Reglas comunes
 
 - Se compra **solo en el Lobby**, en el puesto del árbol. Durante una run no se compra nada.
-- Todo se puede conseguir jugando. Nada de aquí es exclusivo de quien paga.
+- **Solo se consigue jugando.** Nada de aquí se compra con Robux, ni directamente ni comprando Cenizas
+  ([progression.md](progression.md)).
 - Una compra es para siempre y no se devuelve.
 - Las mejoras son de cada jugador, no del grupo: cada uno lleva su árbol y su pool de habilidades.
 - **Una estadística al máximo nunca supera a una sola tarjeta Común de run.** Es lo que mantiene el
@@ -23,6 +24,7 @@ Lo que se compra con **Cenizas** (la moneda permanente, ver [progression.md](pro
   quedan enfrentados en espejo.
 - Se usa igual que la tienda: al entrar en su zona se abre la pantalla, al alejarse se cierra, y
   también tiene un aviso para abrirla a mano.
+- Tiene cuatro pestañas: **Árbol**, **Habilidades**, **Ventajas** y **Hazañas**.
 - En `ComplexHub` es el modelo `LobbyTreeZone`, con un `Trigger` dentro, como `LobbyShopZone`. Se
   construye en Studio.
 
@@ -100,7 +102,7 @@ Una rama completa cuesta 2.130; el árbol, 12.780 (`Config.TREE_NODES`).
 Cada jugador empieza con **3 habilidades libres** y desbloquea el resto. Una habilidad desbloqueada
 entra en su pool del 1-de-3; no se equipa antes de la run.
 
-**Libres:** Torbellino (`spin`), Estocada (`stinger`) y Santuario (`healPulse`). Una de área, una
+**Libres** (`Config.FREE_ABILITIES`): Torbellino (`spin`), Estocada (`stinger`) y Santuario (`healPulse`). Una de área, una
 de un objetivo y movilidad, y una de apoyo, para que con las tres ya se pueda jugar a algo distinto.
 
 **Desbloqueables que ya existen (6):**
@@ -128,7 +130,8 @@ de un objetivo y movilidad, y una de apoyo, para que con las tres ya se pueda ju
 | Lluvia de Cenizas (`ashRain`) | 1.100 | 5 impactos sobre el objetivo en 2,5 s: 18 de daño cada uno. Recarga 10 s |
 | Juicio (`judgement`) | 1.400 | Una espada cae sobre el objetivo: 90 de daño, el doble contra blindaje. Recarga 14 s |
 
-Las 15 cuestan 9.900 (`Config.ABILITY_UNLOCKS`): 2.400 las que ya existen y 7.500 las nuevas.
+Las 15 cuestan 9.900: 2.400 las que ya existen y 7.500 las nuevas. `Config.ABILITY_UNLOCKS` lista solo
+las construidas, para que nadie compre una habilidad que no existe.
 
 **Consecuencias de empezar con 3:**
 
@@ -139,10 +142,11 @@ Las 15 cuestan 9.900 (`Config.ABILITY_UNLOCKS`): 2.400 las que ya existen y 7.50
 - Desbloquear mucho no diluye las ofertas: una sala mete como máximo 3 habilidades nuevas en el
   bote de candidatas, haya 4 o 18 en el pool.
 
-**Open:** las 9 nuevas (nombres, efectos y números) son una propuesta de Claude. Bloquean `RP-26`.
+**Decidido (2026-12-23):** la fase 3 construye las tres más baratas (`RP-26`): **Lanza de Luz**,
+**Sello de Escarcha** y **Guadaña de Peste**. Las otras seis salen después, de tres en tres, como
+novedades.
 
-**Open:** cuántas de las 9 nuevas entran en la v1. Cada una necesita animación, efectos, sonido y
-emblema. Propuesta: hacerlas de tres en tres, empezando por las tres más baratas.
+**Open:** las otras seis (nombres, efectos y números) son una propuesta de Claude. No bloquean la v1.
 
 ## Ventajas de run
 
@@ -156,10 +160,15 @@ emblema. Propuesta: hacerlas de tres en tres, empezando por las tres más barata
 Las cuatro cuestan 3.000 (`Config.RUN_PERKS`). Volver a tirar y la cuarta tarjeta no afectan a la
 oferta inicial.
 
-**Open:** los botones de volver a tirar y de la cuarta tarjeta. `Q` / `E` / `F` ya están ocupados
-por las tres primeras. Bloquea esas dos ventajas, no las demás.
+**Decidido (2026-12-23), los botones:**
+
+| | Teclado | Mando | Táctil |
+|---|---|---|---|
+| Cuarta tarjeta | `G` | Cruceta abajo, solo cuando hay cuarta tarjeta (`B` sigue cerrando) | Tocar la tarjeta |
+| Volver a tirar | `C` | Pulsar el stick derecho | Botón dentro del panel de la oferta |
 
 ## Cuánto dura
 
 Todo junto cuesta **25.680 Cenizas**: unas 16 runs completas en solitario y Normal, o unas 45 que
-acaben en la planta 3. Sin las 9 habilidades nuevas son 18.180, unas 12 runs completas.
+acaben en la planta 3. En la v1, con las tres primeras habilidades nuevas, son **19.780**: unas 13 runs
+completas.

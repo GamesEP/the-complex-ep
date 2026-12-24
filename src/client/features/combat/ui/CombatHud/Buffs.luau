@@ -23,7 +23,8 @@ export type BuffSpec = {
 	key: string,
 	attribute: string,
 	duration: number,
-	-- A drop's buff, which the player's "buffDuration" (`PermanentStats`) makes longer.
+	-- A drop gives it, so "buffDuration" (`PermanentStats`) makes it longer. Rugido and the relic
+	-- infusion write the same attributes for less time: their bar just starts partly full.
 	fromDrop: boolean?,
 	order: number,
 	color: Color3,

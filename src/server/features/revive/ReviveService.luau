@@ -308,10 +308,9 @@ function ReviveService.forget(player: Player)
 	end
 end
 
--- How many of `players` are reviving `player`, and the best each perk gives among them: the seconds
--- it takes off the channel and the seconds of immunity it adds. They do not add up.
+-- How many of `players` are reviving `player`, and what their perks give (`ReviveRules.bestPerks`).
 local function rescuersOf(player: Player, downedPos: Vector3, players: { Player }, t: number): (number, number, number)
-	local helpers, secondsOff, immunityBonus = 0, 0, 0
+	local rescuers: { ReviveRules.RescuerPerks } = {}
 	for _, candidate in ipairs(players) do
 		local pos = if candidate ~= player and isPlayerStanding(candidate) then rootPositionOf(candidate) else nil
 		if pos then
@@ -320,13 +319,14 @@ local function rescuersOf(player: Player, downedPos: Vector3, players: { Player 
 			local grabbed = candidate:GetAttribute(Attr.Player.Grabbed) == true
 			if ReviveRules.isValidRescuer(pos, downedPos, false, stunned, grabbed) then
 				local stats = PermanentStats.of(candidate)
-				helpers += 1
-				secondsOff = math.max(secondsOff, stats.reviveSeconds)
-				immunityBonus = math.max(immunityBonus, stats.reviveImmunitySeconds)
+				table.insert(rescuers, {
+					reviveSeconds = stats.reviveSeconds,
+					reviveImmunitySeconds = stats.reviveImmunitySeconds,
+				})
 			end
 		end
 	end
-	return helpers, secondsOff, immunityBonus
+	return #rescuers, ReviveRules.bestPerks(rescuers)
 end
 
 local function step(dt: number)

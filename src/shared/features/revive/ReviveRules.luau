@@ -59,6 +59,19 @@ function ReviveRules.isValidRescuer(
 	return ReviveRules.inReviveRadius(rescuerPos, downedPos, radius)
 end
 
+export type RescuerPerks = { reviveSeconds: number, reviveImmunitySeconds: number }
+
+-- The best each perk gives among the rescuers: seconds off the channel, seconds of immunity added.
+-- They do not add up: more hands are already worth `ALLY_REVIVE_EXTRA_HELPER_BONUS`.
+function ReviveRules.bestPerks(rescuers: { RescuerPerks }): (number, number)
+	local secondsOff, immunityBonus = 0, 0
+	for _, perks in ipairs(rescuers) do
+		secondsOff = math.max(secondsOff, perks.reviveSeconds)
+		immunityBonus = math.max(immunityBonus, perks.reviveImmunitySeconds)
+	end
+	return secondsOff, immunityBonus
+end
+
 -- How long a whole channel takes with `validHelperCount` rescuers (at least one), the extra-helper
 -- bonus included. The downed player's ring counts down from it.
 function ReviveRules.channelSeconds(validHelperCount: number, reviveSeconds: number?, extraHelperBonus: number?): number
@@ -169,6 +182,11 @@ function ReviveRules.selfTest()
 
 	local perkProg, perkDone = ReviveRules.stepChannel(0, 3.5, 1, 3.5)
 	assert(perkProg == 1 and perkDone, "a 3.5 s channel completes in 3.5 s")
+	local secondsOff, immunityBonus = ReviveRules.bestPerks({
+		{ reviveSeconds = 1.5, reviveImmunitySeconds = 0 },
+		{ reviveSeconds = 1.5, reviveImmunitySeconds = 0.5 },
+	})
+	assert(secondsOff == 1.5 and immunityBonus == 0.5, "the best perk counts among rescuers, not the sum")
 	assert(ReviveRules.channelSeconds(1, 3.5) == 3.5, "one helper takes the channel's own time")
 	local duoSeconds = ReviveRules.channelSeconds(2, 3.5)
 	assert(math.abs(duoSeconds - 3.5 / (1 + Config.ALLY_REVIVE_EXTRA_HELPER_BONUS)) < 1e-9, "a second shortens it")

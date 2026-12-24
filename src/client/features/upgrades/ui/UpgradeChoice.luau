@@ -249,7 +249,7 @@ local function UpgradeHeaderRow(props: {
 	replacing: boolean,
 })
 	local height = ui.upgradeBanner(props.compact, 0).header
-	local keyHint = if props.cardCount > Config.UPGRADE_CHOICES then "[Q / E / F / G]" else "[Q / E / F]"
+	local keyHint = `[{table.concat(CARD_KEYS, " / ", 1, math.clamp(props.cardCount, 1, #CARD_KEYS))}]`
 	return React.createElement("Frame", {
 		LayoutOrder = 1,
 		Size = UDim2.fromOffset(0, height),

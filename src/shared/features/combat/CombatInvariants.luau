@@ -9,6 +9,8 @@ local Config = require(script.Parent.Parent.Parent.core.Config)
 local Contract = require(script.Parent.Parent.Parent.core.Net.Contract)
 local CombatAnim = require(script.Parent.CombatAnim)
 local CombatState = require(script.Parent.CombatState)
+local PermanentStats = require(script.Parent.Parent.progression.PermanentStats)
+local Progression = require(script.Parent.Parent.progression.Progression)
 
 local CombatInvariants = {}
 
@@ -102,13 +104,11 @@ end
 
 -- What owning every node of the tree adds to `stat`.
 local function fullTree(stat: string): number
-	local total = 0
+	local ids: { [string]: boolean } = {}
 	for _, node in ipairs(Config.TREE_NODES) do
-		if node.stat == stat then
-			total += node.amount
-		end
+		ids[node.id] = true
 	end
-	return total
+	return PermanentStats.from(Progression.encodeIds(ids), nil)[stat]
 end
 
 local function checkContractRateHeadroom()

@@ -26,8 +26,9 @@ haya progresión.
 - **En grupo cada jugador gana la cantidad completa**, para que jugar acompañado nunca salga peor
   que jugar solo.
 - El Rango de Estilo no la multiplica (ver Rango de Estilo en [systems.md](systems.md)).
-- Se paga una vez por run, al ganar o al perder. Quien se va antes cobra lo avanzado hasta ese
-  momento.
+- Se cobra al limpiar cada sala y al ganar o perder, y nada se paga dos veces. Quien vuelve al Hub
+  a mitad cobra lo avanzado hasta ese momento; quien cierra el juego conserva lo cobrado hasta la
+  última sala limpiada.
 
 **Lo que suma Cenizas extra.** Los extras se suman entre sí, nunca se multiplican uno por otro:
 
@@ -40,7 +41,8 @@ haya progresión.
 | Impulso de Cenizas, solo quien lo compra | +100% | Robux |
 
 Con todo a la vez una run paga ×3 como mucho. Las Hazañas y el Reto semanal pagan cantidades fijas
-que ningún extra multiplica. *(Sin construir: los números irán en `Config/Progression.luau`.)*
+que ningún extra multiplica. Los máximos están en `Config.CURRENCY_EXTRA_MAX`.
+*(Sin construir: de dónde salen los extras. Hoy todas las runs pagan la base.)*
 
 Lo que sale de esos números en Normal, calculado con las tablas de salas, sin probar jugando:
 

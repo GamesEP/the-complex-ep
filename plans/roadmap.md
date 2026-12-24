@@ -898,7 +898,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     refused; it was fixed, and the last run repeated that case and passed.
   - **Remaining:** a server closing with a player still inside: make an unsaved change, shut down all
     servers, rejoin, confirm the change loaded. Nothing in the game lets a player make one yet, so do
-    it with `RP-05`. And set the erasure template in Creator Hub, once per universe
+    it with `RP-08`. And set the erasure template in Creator Hub, once per universe
     ([persistence.md](../docs/persistence.md#erasure-requests)).
   - **Not covered by the check above:** the loading text was never seen on a natural join (only by
     setting the status from the client), `make.ps1` was not run, and the published test used one
@@ -913,7 +913,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     - After a crash and a quick rejoin to the same Lobby, the old connection's late removal can drop
       the player from their party: `PartyService.forget` goes by `UserId`. Read in the code, not seen.
 
-- [ ] **RP-05 · Build `server/features/progression/ProgressionService.luau` & contracted remotes**
+- [~] **RP-05 · Build `server/features/progression/ProgressionService.luau` & contracted remotes**
   - **Area:** Progression / Server · **Depends on:** `RP-04`
   - **Work:** Wire `ProgressionService.luau` on top of `ProfileService`: expose server-authoritative
     `grantRunReward(player, summary)` on run end (Victory or Defeat), replicate currency balance and
@@ -929,13 +929,22 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     ([persistence.md](../docs/persistence.md#the-api)).
     `RunFlow` must track floors cleared and bosses defeated and leave out summoned enemies.
   - **Known limits (from `RP-04`):**
-    - `src/server/features/run/RunDirector.luau` is at about 983 lines: split it before adding payouts.
     - An account that rejoins the same server takes the profile over, so a payment to its old
       connection is refused.
     - The smoke test expects `revision` to rise by exactly 1 per leg, so calling `saveAsync` during
       that trip breaks it.
   - **Also verify (from `RP-04`):** on a published server, buy a node in the Lobby, play a run and come
     back: the node and the balance are still there.
+  - **Checked 2026-12-24:** written, with `make check` green. How it works: `docs/progression.md`. In
+    unpublished Studio copies, one player, profiles in memory:
+    - Paying: a cleared room, two floors, a real boss, 17 real kills (5 summoned skeletons paid
+      nothing), victory, defeat, a retry and `ReturnToHub` mid-run each paid the exact amount, and
+      clearing the same room twice paid once.
+    - Buying: two orders for one node in the same frame charged once. A locked node, an unknown id,
+      bad arguments and too few Cenizas were refused and changed nothing.
+  - **Remaining:** the published trip above, and the server closing with a player inside (from
+    `RP-04`). Both wait for `RP-08`, which gives the player something to press. Two real players
+    earning in one run was not tried.
 
 - [ ] **RP-06 · Wire permanent meta-bonuses & Run Perks into Run Start, Upgrades & Revive**
   - **Area:** Progression / Combat · **Depends on:** `RP-05`
@@ -952,13 +961,19 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Known limit (from `RP-04`):** read bonuses when `Attr.Player.ProfileStatus` turns `ready`;
     someone joining a run in progress can still be loading.
 
-- [ ] **RP-07 · Update `RunResult` with permanent currency breakdown**
+- [~] **RP-07 · Update `RunResult` with permanent currency breakdown**
   - **Area:** UI / Progression · **Depends on:** `RP-05`
   - **Work:** Add a clean Hazard Arc currency breakdown section to `RunResult` (Enemies + Rooms +
     Floors + Bosses = Total Earned, plus updated permanent wallet balance) for both Victory and
     Defeat runs so players always feel progress (`plans/gdd/loop.md`).
   - **Verify:** Victory and Defeat screens display exact server-granted totals matching the saved
     profile balance in Hub.
+  - **Checked 2026-12-24:** in Studio, victory and defeat at six sizes from 667×375 to 1920×1080, with
+    the longest names and seven-digit amounts: everything fits, nothing overlaps or scrolls, the lines
+    add up to the total and `SALDO` equals the profile's balance. The notice for a run that could not
+    be saved shows too.
+  - **Remaining:** comparing it with the balance back in the Hub needs a published server, with
+    `RP-05`. Phone sizes were emulated, not seen on a phone.
 
 - [ ] **RP-08 · Build Hub `SkillTree` & Unlocks screen (`client/features/progression/ui/SkillTree.luau`)**
   - **Area:** UI / Progression · **Depends on:** `RP-05`

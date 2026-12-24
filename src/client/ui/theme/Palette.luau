@@ -86,6 +86,11 @@ function Theme.upgradeBanner(compact: boolean, inset: number)
 	}
 end
 
+-- Width of the top-left vitals column, which the upgrade cards keep clear of.
+function Theme.vitalsWidth(compact: boolean, roomWidth: number): number
+	return math.min(if compact then 176 else 214, math.floor(roomWidth * 0.34))
+end
+
 function Theme.outline(instance: GuiObject, thickness: number?, color: Color3?): UIStroke
 	local edge = Instance.new("UIStroke")
 	edge.Color = color or Theme.BORDER

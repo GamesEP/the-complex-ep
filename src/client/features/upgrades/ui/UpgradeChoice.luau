@@ -36,6 +36,8 @@ local HOTKEY_PRIORITY = Enum.ContextActionPriority.High.Value + 50
 local CARD_KEYS = { "Q", "E", "F", "G" }
 local REROLL_KEY = "C"
 local MIN_CARD_WIDTH = 104
+-- What three cards get on a phone: a fourth never makes them narrower than that.
+local MIN_FOUR_CARD_WIDTH = 136
 -- Brief grace delay when a brand-new offer opens so a mid-combat reflex press of E (Ability) or
 -- F (Block) never picks card 2 or 3 accidentally. Clicking or tapping a card works immediately.
 local OFFER_INPUT_GRACE_SECONDS = 0.35
@@ -117,15 +119,28 @@ local function triggerReroll()
 	Remotes.RerollUpgrade:FireServer(offer.offerId)
 end
 
--- Three cards or fewer keep the row they were designed with; a fourth gets a wider one.
-local function cardWidthFor(cardCount: number, gap: number, compact: boolean, roomWidth: number): number
+type CardLayout = { width: number, columns: number, shift: number }
+
+-- Three cards or fewer keep the centred row they were designed with. A fourth needs a wider one,
+-- which moves right as far as the vitals column asks; a portrait phone stacks them two by two.
+local function cardLayout(cardCount: number, gap: number, compact: boolean, roomWidth: number): CardLayout
 	local available = roomWidth - 2 * ui.MARGIN
+	local narrowRow = math.min(if compact then 430 else 756, available)
 	if cardCount > Config.UPGRADE_CHOICES then
-		local row = math.min(if compact then 600 else 1000, available)
-		return math.floor((row - gap * (cardCount - 1)) / cardCount)
+		local left = ui.MARGIN + ui.vitalsWidth(compact, roomWidth) + gap
+		local row = math.min(if compact then 760 else 1000, roomWidth - ui.MARGIN - left)
+		local width = math.floor((row - gap * (cardCount - 1)) / cardCount)
+		if width >= MIN_FOUR_CARD_WIDTH then
+			return { width = width, columns = cardCount, shift = math.max(0, left - (roomWidth - row) / 2) }
+		end
+		return { width = math.floor((narrowRow - gap) / 2), columns = 2, shift = 0 }
 	end
-	local row = math.min(if compact then 430 else 756, available)
-	return math.max(math.floor((row - gap * math.max(cardCount - 1, 0)) / math.max(cardCount, 1)), MIN_CARD_WIDTH)
+	local count = math.max(cardCount, 1)
+	return {
+		width = math.max(math.floor((narrowRow - gap * (count - 1)) / count), MIN_CARD_WIDTH),
+		columns = count,
+		shift = 0,
+	}
 end
 
 local function buildReplaceCards(
@@ -375,13 +390,15 @@ local function UpgradeChoice(props: { world: Instance }): any
 	local stack = ui.upgradeBanner(metrics.compact, Layout.inset())
 	local gap = if metrics.compact then 10 else 22
 	local cardCount = if replacingIndex then Config.ABILITY_SLOTS else #offer.cards
-	local cardWidth = cardWidthFor(cardCount, gap, metrics.compact, metrics.room.X)
+	local layout = cardLayout(cardCount, gap, metrics.compact, metrics.room.X)
+	local cardWidth = layout.width
+	local rows = math.ceil(cardCount / layout.columns)
 
 	local cards: { [string]: any } = {
-		List = React.createElement("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, gap),
+		Grid = React.createElement("UIGridLayout", {
+			CellSize = UDim2.fromOffset(cardWidth, stack.card),
+			CellPadding = UDim2.fromOffset(gap, gap),
+			FillDirectionMaxCells = layout.columns,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
@@ -419,7 +436,7 @@ local function UpgradeChoice(props: { world: Instance }): any
 		Banner = React.createElement("Frame", {
 			Name = "UpgradeBanner",
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, stack.top),
+			Position = UDim2.new(0.5, layout.shift, 0, stack.top),
 			Size = UDim2.fromOffset(0, 0),
 			AutomaticSize = Enum.AutomaticSize.XY,
 			BackgroundTransparency = 1,
@@ -443,8 +460,10 @@ local function UpgradeChoice(props: { world: Instance }): any
 			}),
 			CardsRow = React.createElement("Frame", {
 				LayoutOrder = 2,
-				Size = UDim2.fromOffset(0, 0),
-				AutomaticSize = Enum.AutomaticSize.XY,
+				Size = UDim2.fromOffset(
+					layout.columns * cardWidth + (layout.columns - 1) * gap,
+					rows * stack.card + (rows - 1) * gap
+				),
 				BackgroundTransparency = 1,
 			}, cards),
 		}),

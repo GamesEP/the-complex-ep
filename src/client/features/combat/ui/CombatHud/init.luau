@@ -191,7 +191,7 @@ local function CombatHud(props: any): any
 	local hpTone = Common.healthColor(hpRatio)
 	local sectorText, sectorAccent = SectorHeader.roomLabel(room, metrics.compact)
 
-	local vitalsWidth = math.min(if metrics.compact then 176 else 214, math.floor(metrics.room.X * 0.34))
+	local vitalsWidth = ui.vitalsWidth(metrics.compact, metrics.room.X)
 	local urgentWidth = math.min(if metrics.touch then 250 else 340, metrics.room.X - 2 * ui.MARGIN)
 	local urgentBottom = if metrics.touch then -(ui.MARGIN + 12) else -(ui.MARGIN + 10)
 

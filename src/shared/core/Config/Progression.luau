@@ -84,6 +84,13 @@ Config.CURRENCY_DIFFICULTY_MULT = {
 	deadzone = 1.75,
 } :: { [string]: number }
 
+-- The most each extra adds, as a fraction of the base payout. They add up and never multiply.
+Config.CURRENCY_EXTRA_MAX = {
+	protocols = 0.5,
+	blessing = 0.5,
+	boost = 1,
+}
+
 -- Every branch has this shape: a trunk of two, a fork into two paths of two, and a top that either
 -- path opens.
 local SHAPE: { { slot: TreeSlot, cost: number, requiresAny: { TreeSlot } } } = {

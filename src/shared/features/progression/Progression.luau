@@ -28,7 +28,17 @@ export type RunTotals = {
 	difficulty: string,
 }
 
-export type Payout = { enemies: number, rooms: number, floors: number, bosses: number, total: number }
+-- Fractions of the base payout.
+export type Extras = { protocols: number?, blessing: number?, boost: number? }
+
+export type Payout = {
+	enemies: number,
+	rooms: number,
+	floors: number,
+	bosses: number,
+	extra: number,
+	total: number,
+}
 
 export type PurchaseKind = "node" | "ability" | "perk"
 export type Refusal = "unknown" | "owned" | "locked" | "poor"
@@ -39,19 +49,55 @@ end
 
 -- What one player earns, in the lines the result screen shows. Every player in the party gets the
 -- full amount. Lines are whole numbers and the total is their sum, so the screen always adds up.
-function Progression.payout(totals: RunTotals): Payout
+function Progression.payout(totals: RunTotals, extras: Extras?): Payout
 	local mult = Config.CURRENCY_DIFFICULTY_MULT[totals.difficulty] or 1
 	local enemies = totals.kills * Config.CURRENCY_PER_ENEMY
 	local rooms = math.round(totals.roomsCleared * Config.CURRENCY_PER_ROOM * mult)
 	local floors = math.round(totals.floorsCleared * Config.CURRENCY_PER_FLOOR * mult)
 	local bosses = math.round(totals.bossesDefeated * Config.CURRENCY_PER_BOSS * mult)
+	local base = enemies + rooms + floors + bosses
+	local given: Extras = extras or {}
+	local max = Config.CURRENCY_EXTRA_MAX
+	local sum = math.clamp(given.protocols or 0, 0, max.protocols)
+		+ math.clamp(given.blessing or 0, 0, max.blessing)
+		+ math.clamp(given.boost or 0, 0, max.boost)
+	-- The epsilon keeps 100 * 1.15 from flooring to 114.
+	local total = math.floor(base * (1 + sum) + 1e-6)
 	return {
 		enemies = enemies,
 		rooms = rooms,
 		floors = floors,
 		bosses = bosses,
-		total = enemies + rooms + floors + bosses,
+		extra = total - base,
+		total = total,
 	}
+end
+
+-- A run is paid cumulatively: what is still due once `paid` has gone out.
+function Progression.owed(total: number, paid: number): number
+	return math.max(total - paid, 0)
+end
+
+-- A set of ids as a text attribute. Sorted, so an unchanged set writes the same value.
+function Progression.encodeIds(ids: { [string]: boolean }): string
+	local list: { string } = {}
+	for id, owned in pairs(ids) do
+		if owned then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list)
+	return table.concat(list, ",")
+end
+
+function Progression.decodeIds(text: any): { [string]: boolean }
+	local ids: { [string]: boolean } = {}
+	if type(text) == "string" then
+		for id in string.gmatch(text, "[^,]+") do
+			ids[id] = true
+		end
+	end
+	return ids
 end
 
 -- What is wrong with a tree, or nil: a repeated id, a requirement that does not exist, or a cycle.
@@ -372,12 +418,36 @@ local function testBonuses()
 	assert(all.dashDistance <= Config.DASH_BOOST_DISTANCE_MULT - 1, "the tree's dash distance beats Zancada Sombría")
 end
 
+local function testExtras()
+	local run = totals(100, 0, 0, 0, "normal")
+	assert(Progression.payout(run).extra == 0, "no extras, no extra line")
+	local all = Progression.payout(run, { protocols = 0.5, blessing = 0.5, boost = 1 })
+	assert(all.total == 300 and all.extra == 200, "extras add up: x3, not x4.5")
+	assert(Progression.payout(run, { protocols = 9, blessing = 9, boost = 9 }).total == 300, "each extra has its cap")
+	assert(Progression.payout(run, { protocols = -1 }).total == 100, "an extra never takes away")
+	assert(Progression.payout(run, { protocols = 0.15 }).total == 115, "float error does not cost one")
+	assert(Progression.payout(totals(7, 0, 0, 0, "normal"), { protocols = 0.1 }).total == 7, "the total rounds down")
+
+	assert(Progression.owed(570, 0) == 570, "nothing paid yet: all of it")
+	assert(Progression.owed(570, 85) == 485, "a second payment covers only the difference")
+	assert(Progression.owed(570, 570) == 0 and Progression.owed(60, 85) == 0, "never twice, never back")
+end
+
+local function testIds()
+	assert(Progression.encodeIds({ b = true, a = true }) == "a,b", "sorted, so an unchanged set does not replicate")
+	local ids = Progression.decodeIds("a,b")
+	assert(ids.a and ids.b and next(Progression.decodeIds("")) == nil, "and read back")
+	assert(next(Progression.decodeIds(nil)) == nil, "an attribute that has not arrived is an empty set")
+end
+
 function Progression.selfTest()
 	testPayout()
 	testCatalogue()
 	testPurchases()
 	testAbilityPool()
 	testBonuses()
+	testExtras()
+	testIds()
 end
 
 return Progression

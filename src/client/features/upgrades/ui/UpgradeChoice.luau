@@ -1,8 +1,9 @@
 --!strict
 --[[
-	Zero-pause top-center 1-of-3 UpgradeChoice banner (plans/gdd/ui.md, plans/roadmap.md VS-21),
+	Zero-pause top-center UpgradeChoice banner (plans/gdd/ui.md, plans/roadmap.md VS-21),
 	styled in Dark Fantasy Gothic: recessed antique-bronze sub-plaque underneath `SectorBar` and
-	3 carved stone/iron reliquary cards (`UpgradeCard.luau`) with Q/E/F wax/rune/iron seals.
+	3 carved stone/iron reliquary cards (`UpgradeCard.luau`) with Q/E/F wax/rune/iron seals, or 4
+	(G) with the fourth-card bonus. The header holds the queue chip and the reroll button.
 
 	Never dims the arena or blocks movement, camera, or attacks. Selecting a card by hotkey or
 	click triggers a crisp tactile camera kick (`onPickFeedback`).
@@ -28,10 +29,13 @@ local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
 local UpgradeStore = require(script.Parent.Parent.stores.UpgradeStore)
+local RerollButton = require(script.Parent.RerollButton)
 local UpgradeCard = require(script.Parent.UpgradeCard)
 
 local HOTKEY_PRIORITY = Enum.ContextActionPriority.High.Value + 50
-local CARD_KEYS = { "Q", "E", "F" }
+local CARD_KEYS = { "Q", "E", "F", "G" }
+local REROLL_KEY = "C"
+local MIN_CARD_WIDTH = 104
 -- Brief grace delay when a brand-new offer opens so a mid-combat reflex press of E (Ability) or
 -- F (Block) never picks card 2 or 3 accidentally. Clicking or tapping a card works immediately.
 local OFFER_INPUT_GRACE_SECONDS = 0.35
@@ -102,6 +106,26 @@ local function triggerCard(cardIndex: number)
 		onPickFeedback()
 	end
 	Remotes.PickUpgrade:FireServer(offer.offerId, cardIndex)
+end
+
+local function triggerReroll()
+	local offer = UpgradeStore.offer()
+	if not offer or not UpgradeStore.canReroll() then
+		return
+	end
+	SoundPlayer.play("uiClick")
+	Remotes.RerollUpgrade:FireServer(offer.offerId)
+end
+
+-- Three cards or fewer keep the row they were designed with; a fourth gets a wider one.
+local function cardWidthFor(cardCount: number, gap: number, compact: boolean, roomWidth: number): number
+	local available = roomWidth - 2 * ui.MARGIN
+	if cardCount > Config.UPGRADE_CHOICES then
+		local row = math.min(if compact then 600 else 1000, available)
+		return math.floor((row - gap * (cardCount - 1)) / cardCount)
+	end
+	local row = math.min(if compact then 430 else 756, available)
+	return math.max(math.floor((row - gap * math.max(cardCount - 1, 0)) / math.max(cardCount, 1)), MIN_CARD_WIDTH)
 end
 
 local function buildReplaceCards(
@@ -190,15 +214,42 @@ local function buildOfferCards(
 	return title, accent
 end
 
+local function QueueChip(props: { order: number, pending: number })
+	return React.createElement("Frame", {
+		LayoutOrder = props.order,
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = ui.BLOOD,
+		BorderSizePixel = 0,
+	}, {
+		Corner = React.createElement(ui.Round, { radius = 2 }),
+		Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
+		Pad = React.createElement(ui.Pad, { left = 6, right = 6 }),
+		Text = React.createElement("TextLabel", {
+			Size = UDim2.fromOffset(0, 20),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundTransparency = 1,
+			Font = ui.DISPLAY_FONT,
+			TextSize = 11,
+			TextColor3 = ui.GOLD_OLD,
+			Text = `+{props.pending}`,
+		}),
+	})
+end
+
 local function UpgradeHeaderRow(props: {
 	title: string,
 	accent: Color3,
 	compact: boolean,
 	touch: boolean,
 	pending: number,
+	rerolls: number,
+	canReroll: boolean,
+	cardCount: number,
 	replacing: boolean,
 })
 	local height = ui.upgradeBanner(props.compact, 0).header
+	local keyHint = if props.cardCount > Config.UPGRADE_CHOICES then "[Q / E / F / G]" else "[Q / E / F]"
 	return React.createElement("Frame", {
 		LayoutOrder = 1,
 		Size = UDim2.fromOffset(0, height),
@@ -255,33 +306,23 @@ local function UpgradeHeaderRow(props: {
 					TextColor3 = props.accent,
 					TextStrokeColor3 = ui.INK,
 					TextStrokeTransparency = 0.2,
-					Text = if not props.touch then `{props.title}  [Q / E / F]` else props.title,
+					Text = if not props.touch then `{props.title}  {keyHint}` else props.title,
 				}),
 				QueueChip = if props.pending > 0
-					then React.createElement("Frame", {
-						LayoutOrder = 2,
-						Size = UDim2.fromOffset(0, 20),
-						AutomaticSize = Enum.AutomaticSize.X,
-						BackgroundColor3 = ui.BLOOD,
-						BorderSizePixel = 0,
-					}, {
-						Corner = React.createElement(ui.Round, { radius = 2 }),
-						Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
-						Pad = React.createElement(ui.Pad, { left = 6, right = 6 }),
-						Text = React.createElement("TextLabel", {
-							Size = UDim2.fromOffset(0, 20),
-							AutomaticSize = Enum.AutomaticSize.X,
-							BackgroundTransparency = 1,
-							Font = ui.DISPLAY_FONT,
-							TextSize = 11,
-							TextColor3 = ui.GOLD_OLD,
-							Text = `+{props.pending}`,
-						}),
+					then React.createElement(QueueChip, { order = 2, pending = props.pending })
+					else nil,
+				Reroll = if props.canReroll
+					then React.createElement(RerollButton, {
+						order = 3,
+						rerolls = props.rerolls,
+						keycap = REROLL_KEY,
+						touch = props.touch,
+						onActivate = triggerReroll,
 					})
 					else nil,
 				CancelReplace = if props.replacing
 					then React.createElement("TextButton", {
-						LayoutOrder = 3,
+						LayoutOrder = 4,
 						Size = UDim2.fromOffset(66, 20),
 						BackgroundColor3 = ui.STEEL,
 						BorderSizePixel = 0,
@@ -309,6 +350,8 @@ local function UpgradeChoice(props: { world: Instance }): any
 	local wipeActive = hooks.useAttribute(props.world, Attr.World.WipeReviveActive) == true
 	local offer = hooks.useAtom(UpgradeStore.offer)
 	local pending = hooks.useAtom(UpgradeStore.pending)
+	local rerolls = hooks.useAtom(UpgradeStore.rerolls)
+	local canReroll = hooks.useAtom(UpgradeStore.canReroll)
 	local replacingIndex = hooks.useAtom(UpgradeStore.replacingCardIndex)
 
 	-- Subscribe to slot attributes so replace-mode labels always reflect the live build.
@@ -331,10 +374,8 @@ local function UpgradeChoice(props: { world: Instance }): any
 
 	local stack = ui.upgradeBanner(metrics.compact, Layout.inset())
 	local gap = if metrics.compact then 10 else 22
-	local maxRowWidth = math.min(if metrics.compact then 430 else 756, metrics.room.X - 2 * ui.MARGIN)
 	local cardCount = if replacingIndex then Config.ABILITY_SLOTS else #offer.cards
-	local cardWidth =
-		math.max(math.floor((maxRowWidth - gap * math.max(cardCount - 1, 0)) / math.max(cardCount, 1)), 104)
+	local cardWidth = cardWidthFor(cardCount, gap, metrics.compact, metrics.room.X)
 
 	local cards: { [string]: any } = {
 		List = React.createElement("UIListLayout", {
@@ -395,6 +436,9 @@ local function UpgradeChoice(props: { world: Instance }): any
 				compact = metrics.compact,
 				touch = metrics.touch,
 				pending = pending,
+				rerolls = rerolls,
+				canReroll = canReroll,
+				cardCount = cardCount,
 				replacing = replacingIndex ~= nil,
 			}),
 			CardsRow = React.createElement("Frame", {
@@ -405,6 +449,52 @@ local function UpgradeChoice(props: { world: Instance }): any
 			}, cards),
 		}),
 	})
+end
+
+-- Bound above CombatInput for the whole run. Each key passes through unless it has something to do
+-- right now, and during the initial 0.35 s grace window so a mid-combat reflex press of E or F never
+-- picks a card accidentally.
+local function bindHotkeys(world: Instance)
+	local function bind(actionName: string, isAvailable: () -> boolean, act: () -> (), ...: Enum.KeyCode)
+		ContextActionService:BindActionAtPriority(actionName, function(_, state: Enum.UserInputState)
+			if not isRunActive(world) or not isAvailable() then
+				return Enum.ContextActionResult.Pass
+			end
+			if os.clock() - offerOpenedAt < OFFER_INPUT_GRACE_SECONDS then
+				return Enum.ContextActionResult.Pass
+			end
+			if state ~= Enum.UserInputState.Begin then
+				return Enum.ContextActionResult.Pass
+			end
+			act()
+			return Enum.ContextActionResult.Sink
+		end, false, HOTKEY_PRIORITY, ...)
+	end
+	local function bindPick(index: number, ...: Enum.KeyCode)
+		bind(`UpgradePick{index}`, function()
+			return UpgradeStore.isCardShown(index)
+		end, function()
+			triggerCard(index)
+		end, ...)
+	end
+
+	bindPick(1, Enum.KeyCode.Q, Enum.KeyCode.DPadLeft)
+	bindPick(2, Enum.KeyCode.E, Enum.KeyCode.DPadUp)
+	bindPick(3, Enum.KeyCode.F, Enum.KeyCode.DPadRight)
+	-- D-pad down is also "leave the replace view" below; `isCardShown(4)` is false in that view.
+	bindPick(4, Enum.KeyCode.G, Enum.KeyCode.DPadDown)
+	bind("UpgradeReroll", UpgradeStore.canReroll, triggerReroll, Enum.KeyCode.C, Enum.KeyCode.ButtonR3)
+
+	ContextActionService:BindActionAtPriority("UpgradeCancelReplace", function(_, state: Enum.UserInputState)
+		if not isRunActive(world) or not UpgradeStore.replacingCardIndex() then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			SoundPlayer.play("uiClick")
+			UpgradeStore.cancelReplace()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, HOTKEY_PRIORITY, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB, Enum.KeyCode.DPadDown)
 end
 
 local screen = {}
@@ -430,42 +520,14 @@ function screen.start(deps: { onPickFeedback: (() -> ())? }?)
 				SoundPlayer.play("uiOfferOpen")
 			end
 		end
-		UpgradeStore.setServerState(nextOffer, if type(payload.pending) == "number" then payload.pending else 0)
+		UpgradeStore.setServerState(
+			nextOffer,
+			if type(payload.pending) == "number" then payload.pending else 0,
+			if type(payload.rerolls) == "number" then payload.rerolls else 0
+		)
 	end)
 
-	-- Bind PC Q / E / F and Gamepad DPad Left / Up / Right above CombatInput while an offer is
-	-- open during an active run; passes through during the initial 0.35 s grace window so a
-	-- mid-combat reflex press of E or F never picks a card accidentally.
-	local function bindHotkey(actionName: string, index: number, ...: Enum.KeyCode)
-		ContextActionService:BindActionAtPriority(actionName, function(_, state: Enum.UserInputState)
-			if not isRunActive(world) or not UpgradeStore.hasOffer() then
-				return Enum.ContextActionResult.Pass
-			end
-			if os.clock() - offerOpenedAt < OFFER_INPUT_GRACE_SECONDS then
-				return Enum.ContextActionResult.Pass
-			end
-			if state ~= Enum.UserInputState.Begin then
-				return Enum.ContextActionResult.Pass
-			end
-			triggerCard(index)
-			return Enum.ContextActionResult.Sink
-		end, false, HOTKEY_PRIORITY, ...)
-	end
-
-	bindHotkey("UpgradePick1", 1, Enum.KeyCode.Q, Enum.KeyCode.DPadLeft)
-	bindHotkey("UpgradePick2", 2, Enum.KeyCode.E, Enum.KeyCode.DPadUp)
-	bindHotkey("UpgradePick3", 3, Enum.KeyCode.F, Enum.KeyCode.DPadRight)
-
-	ContextActionService:BindActionAtPriority("UpgradeCancelReplace", function(_, state: Enum.UserInputState)
-		if not isRunActive(world) or not UpgradeStore.replacingCardIndex() then
-			return Enum.ContextActionResult.Pass
-		end
-		if state == Enum.UserInputState.Begin then
-			SoundPlayer.play("uiClick")
-			UpgradeStore.cancelReplace()
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, HOTKEY_PRIORITY, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB, Enum.KeyCode.DPadDown)
+	bindHotkeys(world)
 
 	return UI.mount("UpgradeChoice", function()
 		return React.createElement(UpgradeChoice, { world = world })

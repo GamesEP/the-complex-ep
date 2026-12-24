@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Client-owned reactive store for the zero-pause 1-of-3 UpgradeChoice banner (plans/roadmap.md VS-20).
+	Client-owned reactive store for the zero-pause UpgradeChoice banner (plans/roadmap.md VS-20).
 
 	Pure Luau Charm atoms — no Roblox services or remotes — so `make test ONLY=ui` exercises offer
 	updates, queue depth tracking, 3-slot replace mode transitions, and resets offline.
@@ -37,21 +37,33 @@ export type OfferData = {
 
 UpgradeStore.offer = Charm.atom(nil :: OfferData?)
 UpgradeStore.pending = Charm.atom(0)
--- When non-nil (1..UPGRADE_CHOICES), the banner switches to the 3-slot replacement picker for that card.
+UpgradeStore.rerolls = Charm.atom(0)
+-- When non-nil (an index into the offer's cards), the banner switches to the 3-slot replacement picker for that card.
 UpgradeStore.replacingCardIndex = Charm.atom(nil :: number?)
 
-function UpgradeStore.hasOffer(): boolean
+-- Whether a pick hotkey has something to pick: a slot in the replace view, a card otherwise.
+function UpgradeStore.isCardShown(index: number): boolean
 	local cur = UpgradeStore.offer()
-	return cur ~= nil and #cur.cards > 0
+	if not cur then
+		return false
+	end
+	local shown = if UpgradeStore.replacingCardIndex() then Config.ABILITY_SLOTS else #cur.cards
+	return index >= 1 and index <= shown
 end
 
-function UpgradeStore.setServerState(offer: OfferData?, pending: number)
+function UpgradeStore.canReroll(): boolean
+	local cur = UpgradeStore.offer()
+	return cur ~= nil and not cur.isStarter and UpgradeStore.rerolls() > 0 and UpgradeStore.replacingCardIndex() == nil
+end
+
+function UpgradeStore.setServerState(offer: OfferData?, pending: number, rerolls: number)
 	local prev = UpgradeStore.offer()
 	local prevId = if prev then prev.offerId else nil
 	local nextId = if offer then offer.offerId else nil
 
 	UpgradeStore.offer(offer)
 	UpgradeStore.pending(math.max(math.floor(pending or 0), 0))
+	UpgradeStore.rerolls(math.max(math.floor(rerolls or 0), 0))
 	if prevId ~= nextId or offer == nil then
 		UpgradeStore.replacingCardIndex(nil)
 	end
@@ -77,6 +89,7 @@ end
 function UpgradeStore.reset()
 	UpgradeStore.offer(nil)
 	UpgradeStore.pending(0)
+	UpgradeStore.rerolls(0)
 	UpgradeStore.replacingCardIndex(nil)
 end
 
@@ -244,7 +257,7 @@ end
 
 local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardData, cardReplace: CardData)
 	UpgradeStore.reset()
-	assert(not UpgradeStore.hasOffer(), "starts with no active offer")
+	assert(not UpgradeStore.isCardShown(1), "starts with no active offer")
 	assert(UpgradeStore.pending() == 0, "starts with 0 pending offers")
 	assert(UpgradeStore.replacingCardIndex() == nil, "starts outside replace mode")
 
@@ -254,8 +267,8 @@ local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardDat
 		cards = { cardNew, cardUpgrade, cardReplace },
 	}
 
-	UpgradeStore.setServerState(sampleOffer, 2)
-	assert(UpgradeStore.hasOffer(), "hasOffer is true when offer has cards")
+	UpgradeStore.setServerState(sampleOffer, 2, 0)
+	assert(UpgradeStore.isCardShown(1), "an offer with cards shows the first")
 	assert(UpgradeStore.pending() == 2, "tracks queued offers behind active offer")
 
 	assert(UpgradeStore.beginReplace(3), "enters replace mode for valid card index")
@@ -263,7 +276,7 @@ local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardDat
 	assert(not UpgradeStore.beginReplace(99), "rejects out-of-range card index")
 
 	-- Same offerId update preserves replace mode; new offerId clears replace mode.
-	UpgradeStore.setServerState(sampleOffer, 1)
+	UpgradeStore.setServerState(sampleOffer, 1, 0)
 	assert(UpgradeStore.replacingCardIndex() == 3, "same offerId preserves replace mode")
 
 	local nextOffer: OfferData = {
@@ -271,19 +284,54 @@ local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardDat
 		isStarter = false,
 		cards = sampleOffer.cards,
 	}
-	UpgradeStore.setServerState(nextOffer, 0)
+	UpgradeStore.setServerState(nextOffer, 0, 0)
 	assert(UpgradeStore.replacingCardIndex() == nil, "advancing to a new offer clears replace mode")
 	assert(UpgradeStore.pending() == 0, "pending updates to 0")
 
 	assert(Config.UPGRADE_CHOICES == 3, "config keeps 3 upgrade choices")
 	UpgradeStore.reset()
-	assert(not UpgradeStore.hasOffer(), "reset clears offer")
+	assert(not UpgradeStore.isCardShown(1), "reset clears offer")
+end
+
+local function testRerollAndFourthCard(
+	cardNew: CardData,
+	cardUpgrade: CardData,
+	cardReplace: CardData,
+	cardStat: CardData
+)
+	local three = { cardNew, cardUpgrade, cardReplace }
+	local four = { cardNew, cardUpgrade, cardReplace, cardStat }
+
+	UpgradeStore.reset()
+	assert(not UpgradeStore.canReroll() and not UpgradeStore.isCardShown(1), "no offer: every hotkey passes")
+
+	UpgradeStore.setServerState({ offerId = 1, isStarter = true, cards = three }, 0, 2)
+	assert(not UpgradeStore.canReroll(), "a starter offer cannot be rerolled")
+	UpgradeStore.setServerState({ offerId = 2, isStarter = false, cards = three }, 0, 0)
+	assert(not UpgradeStore.canReroll(), "no rerolls left")
+	assert(UpgradeStore.isCardShown(3) and not UpgradeStore.isCardShown(4), "three cards show no fourth")
+
+	UpgradeStore.setServerState({ offerId = 3, isStarter = false, cards = four }, 1, 2)
+	assert(UpgradeStore.canReroll() and UpgradeStore.rerolls() == 2, "a room offer with rerolls left")
+	assert(UpgradeStore.isCardShown(4) and not UpgradeStore.isCardShown(5), "the fourth card is shown")
+
+	UpgradeStore.beginReplace(4)
+	assert(not UpgradeStore.canReroll(), "no reroll while choosing a slot")
+	assert(UpgradeStore.isCardShown(3) and not UpgradeStore.isCardShown(4), "the replace view shows the slots only")
+
+	UpgradeStore.setServerState({ offerId = 4, isStarter = false, cards = four }, 1, 1)
+	assert(UpgradeStore.replacingCardIndex() == nil, "a rerolled offer closes the replace view")
+	assert(UpgradeStore.canReroll(), "and can be rerolled again")
+
+	UpgradeStore.reset()
+	assert(UpgradeStore.rerolls() == 0, "reset clears the rerolls")
 end
 
 function UpgradeStore.selfTest()
 	local cardNew, cardUpgrade, cardReplace, cardStat, cardPassive = makeSampleCards()
 	testSlotRulesAndLabels(cardNew, cardUpgrade, cardReplace, cardStat, cardPassive)
 	testOfferStateTransitions(cardNew, cardUpgrade, cardReplace)
+	testRerollAndFourthCard(cardNew, cardUpgrade, cardReplace, cardStat)
 end
 
 return UpgradeStore

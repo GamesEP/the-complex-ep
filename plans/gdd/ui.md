@@ -171,7 +171,7 @@ las cartas.
 
 **En pantalla pequeña (móvil):**
 - Panel centrado compacto con el resumen, las Cenizas y el botón **Reintentar** grande en la parte
-  inferior del panel. En horizontal, el resumen y las Cenizas van en dos columnas; en vertical, uno
+  inferior del panel. El resumen y las Cenizas van en dos columnas si el ancho alcanza; si no, uno
   debajo del otro. Si no cabe todo, se desplaza el centro y los botones siguen a la vista.
 
 ---

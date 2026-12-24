@@ -34,31 +34,28 @@ export type Props = {
 	-- nil when the run was not saved, which is not the same as having earned 0.
 	earned: Earned?,
 	wallet: number,
-	rowHeight: number,
-	rowGap: number,
 }
 
 local RunEarnings = {}
 
 -- The block's height in design units, so the plate knows whether it fits before drawing it.
-function RunEarnings.height(earned: Earned?, rowHeight: number, rowGap: number): number
+function RunEarnings.height(earned: Earned?): number
 	if not earned then
-		return rowHeight + rowGap + NOTICE_HEIGHT
+		return StatRow.HEIGHT + StatRow.GAP + NOTICE_HEIGHT
 	end
 	-- The heading and six rows, the divider, and the gaps between those eight.
-	return 7 * rowHeight + 1 + 7 * rowGap
+	return 7 * StatRow.HEIGHT + 1 + 7 * StatRow.GAP
 end
 
 function RunEarnings.Panel(props: Props): any
-	local rowHeight = props.rowHeight
 	local children: { [string]: any } = {
 		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, props.rowGap),
+			Padding = UDim.new(0, StatRow.GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Heading = React.createElement("TextLabel", {
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, rowHeight),
+			Size = UDim2.new(1, 0, 0, StatRow.HEIGHT),
 			BackgroundTransparency = 1,
 			Font = ui.TITLE_FONT,
 			TextSize = 15,
@@ -69,9 +66,8 @@ function RunEarnings.Panel(props: Props): any
 	}
 
 	local function row(order: number, label: string, value: string, color: Color3?)
-		return React.createElement(StatRow, {
+		return React.createElement(StatRow.Row, {
 			order = order,
-			height = rowHeight,
 			label = label,
 			value = value,
 			color = color,
@@ -109,7 +105,7 @@ function RunEarnings.Panel(props: Props): any
 
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, RunEarnings.height(earned, rowHeight, props.rowGap)),
+		Size = UDim2.new(1, 0, 0, RunEarnings.height(earned)),
 		BackgroundTransparency = 1,
 	}, children)
 end

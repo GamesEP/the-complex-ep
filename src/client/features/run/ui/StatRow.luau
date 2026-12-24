@@ -11,16 +11,20 @@ local ui = require(Client.ui.theme.Widgets)
 
 export type Props = {
 	order: number,
-	height: number,
 	label: string,
 	value: string,
 	color: Color3?,
 }
 
-local function StatRow(props: Props): any
+local StatRow = {
+	HEIGHT = 24,
+	GAP = 4,
+}
+
+function StatRow.Row(props: Props): any
 	return React.createElement("Frame", {
 		LayoutOrder = props.order,
-		Size = UDim2.new(1, 0, 0, props.height),
+		Size = UDim2.new(1, 0, 0, StatRow.HEIGHT),
 		BackgroundTransparency = 1,
 	}, {
 		Label = React.createElement("TextLabel", {
@@ -37,7 +41,7 @@ local function StatRow(props: Props): any
 			Position = UDim2.fromScale(1, 0),
 			Size = UDim2.fromScale(0.42, 1),
 			BackgroundTransparency = 1,
-			Font = ui.DISPLAY_FONT,
+			Font = ui.MONO_FONT,
 			TextSize = 15,
 			TextColor3 = props.color or ui.TEXT,
 			TextXAlignment = Enum.TextXAlignment.Right,

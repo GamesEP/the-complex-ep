@@ -75,20 +75,14 @@ type Sizes = {
 	heading: number,
 	headingText: number,
 	subtitle: number,
-	rowHeight: number,
-	rowGap: number,
 }
 
-local ROOMY: Sizes = { pad = 20, gap = 10, heading = 34, headingText = 32, subtitle = 18, rowHeight = 24, rowGap = 4 }
-local STACKED: Sizes = { pad = 14, gap = 7, heading = 28, headingText = 24, subtitle = 34, rowHeight = 24, rowGap = 4 }
--- A phone on its side: the floor tag shares the heading's line and the subtitle is left out, so
--- the total and the balance show without scrolling.
-local SHORT: Sizes = { pad = 14, gap = 6, heading = 28, headingText = 24, subtitle = 0, rowHeight = 19, rowGap = 0 }
+local SIDE_BY_SIDE: Sizes = { pad = 20, gap = 10, heading = 34, headingText = 32, subtitle = 18 }
+local STACKED: Sizes = { pad = 14, gap = 7, heading = 28, headingText = 24, subtitle = 34 }
 
 type PlateLayout = {
 	sizes: Sizes,
 	wide: boolean,
-	short: boolean,
 	width: number,
 	height: number,
 	-- The scrolling middle: what is shown of it, and all of it.
@@ -121,42 +115,31 @@ type PlateProps = {
 	onReturnHub: () -> (),
 }
 
-local function statsHeight(sizes: Sizes): number
-	return STAT_ROWS * sizes.rowHeight + (STAT_ROWS - 1) * sizes.rowGap
-end
+local STATS_HEIGHT = STAT_ROWS * StatRow.HEIGHT + (STAT_ROWS - 1) * StatRow.GAP
 
-local function contentHeight(sizes: Sizes, wide: boolean, earned: RunEarnings.Earned?): number
-	local stats = statsHeight(sizes)
-	local earnings = RunEarnings.height(earned, sizes.rowHeight, sizes.rowGap)
-	return if wide then math.max(stats, earnings) else stats + STACK_GAP + earnings
+local function contentHeight(wide: boolean, earned: RunEarnings.Earned?): number
+	local earnings = RunEarnings.height(earned)
+	return if wide then math.max(STATS_HEIGHT, earnings) else STATS_HEIGHT + STACK_GAP + earnings
 end
 
 -- Everything on the plate that never scrolls, padding and gaps included.
-local function fixedHeight(sizes: Sizes, wide: boolean, short: boolean): number
+local function fixedHeight(sizes: Sizes, wide: boolean): number
 	local buttons = if wide then RETRY_HEIGHT else RETRY_HEIGHT + BUTTON_GAP + HUB_HEIGHT
-	if short then
-		return 2 * sizes.pad + sizes.heading + buttons + 2 * sizes.gap
-	end
 	return 2 * sizes.pad + BADGE_HEIGHT + sizes.heading + sizes.subtitle + DIVIDER_HEIGHT + buttons + 5 * sizes.gap
 end
 
--- Every height on the plate is fixed, so whether it fits is known before it is drawn. When even the
--- short plate is too tall, the middle scrolls and the buttons stay. `available` is `Layout.safe().Y`.
+-- Every height on the plate is fixed, so whether it fits is known before it is drawn. When it does
+-- not, the middle scrolls and the buttons stay.
 local function plateLayout(roomWidth: number, available: number, earned: RunEarnings.Earned?): PlateLayout
 	local maxWidth = roomWidth - 2 * ui.MARGIN
 	local wide = maxWidth >= WIDE_MIN
-	local sizes = if wide then ROOMY else STACKED
-	local short = wide and fixedHeight(ROOMY, true, false) + contentHeight(ROOMY, true, earned) > available
-	if short then
-		sizes = SHORT
-	end
-	local fixed = fixedHeight(sizes, wide, short)
-	local content = contentHeight(sizes, wide, earned)
-	local middle = math.min(content, math.max(available - fixed, sizes.rowHeight))
+	local sizes = if wide then SIDE_BY_SIDE else STACKED
+	local fixed = fixedHeight(sizes, wide)
+	local content = contentHeight(wide, earned)
+	local middle = math.min(content, math.max(available - fixed, StatRow.HEIGHT))
 	return {
 		sizes = sizes,
 		wide = wide,
-		short = short,
 		width = math.min(maxWidth, if wide then WIDE_MAX else STACKED_MAX),
 		height = fixed + middle,
 		middle = middle,
@@ -208,12 +191,11 @@ local function readEarned(player: { [string]: any }): RunEarnings.Earned?
 	}
 end
 
-local function ResultStats(props: { stats: ResultMetrics, accent: Color3, sizes: Sizes }): any
+local function ResultStats(props: { stats: ResultMetrics, accent: Color3 }): any
 	local stats = props.stats
 	local function row(order: number, label: string, value: string, color: Color3?)
-		return React.createElement(StatRow, {
+		return React.createElement(StatRow.Row, {
 			order = order,
-			height = props.sizes.rowHeight,
 			label = label,
 			value = value,
 			color = color,
@@ -221,11 +203,11 @@ local function ResultStats(props: { stats: ResultMetrics, accent: Color3, sizes:
 	end
 	return React.createElement("Frame", {
 		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, statsHeight(props.sizes)),
+		Size = UDim2.new(1, 0, 0, STATS_HEIGHT),
 		BackgroundTransparency = 1,
 	}, {
 		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, props.sizes.rowGap),
+			Padding = UDim.new(0, StatRow.GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Rooms = row(1, "CÁMARAS PURGADAS", `{stats.roomsCleared} / {stats.totalRoomCount}`, props.accent),
@@ -244,35 +226,27 @@ end
 local function plateHeader(props: PlateProps): { [string]: any }
 	local stats = props.stats
 	local sizes = props.layout.sizes
-	local short = props.layout.short
 	local floorTag = string.format("PISO %02d/%02d", stats.floor, stats.floorCount)
-	local badge = React.createElement("TextLabel", {
-		LayoutOrder = 1,
-		Size = if short then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 0, BADGE_HEIGHT),
-		BackgroundTransparency = 1,
-		Font = ui.MONO_FONT,
-		TextSize = 12,
-		TextColor3 = props.accent,
-		TextXAlignment = if short then Enum.TextXAlignment.Right else Enum.TextXAlignment.Center,
-		Text = if props.isVictory then `{floorTag}  ·  SANTUARIO PURGADO` else `{floorTag}  ·  COMPAÑÍA CAÍDA`,
-	})
-	local heading = React.createElement("TextLabel", {
-		LayoutOrder = 2,
-		Size = UDim2.new(1, 0, 0, sizes.heading),
-		BackgroundTransparency = 1,
-		Font = ui.TITLE_FONT,
-		TextSize = sizes.headingText,
-		TextColor3 = ui.TEXT,
-		TextXAlignment = if short then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
-		Text = if props.isVictory then "FORTALEZA PURGADA" else "CAÍDA EN COMBATE",
-	}, if short then { Badge = badge } else nil)
-	if short then
-		return { Heading = heading }
-	end
 
 	return {
-		Badge = badge,
-		Heading = heading,
+		Badge = React.createElement("TextLabel", {
+			LayoutOrder = 1,
+			Size = UDim2.new(1, 0, 0, BADGE_HEIGHT),
+			BackgroundTransparency = 1,
+			Font = ui.MONO_FONT,
+			TextSize = 12,
+			TextColor3 = props.accent,
+			Text = if props.isVictory then `{floorTag}  ·  SANTUARIO PURGADO` else `{floorTag}  ·  COMPAÑÍA CAÍDA`,
+		}),
+		Heading = React.createElement("TextLabel", {
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 0, sizes.heading),
+			BackgroundTransparency = 1,
+			Font = ui.TITLE_FONT,
+			TextSize = sizes.headingText,
+			TextColor3 = ui.TEXT,
+			Text = if props.isVictory then "FORTALEZA PURGADA" else "CAÍDA EN COMBATE",
+		}),
 		Subtitle = React.createElement("TextLabel", {
 			LayoutOrder = 3,
 			Size = UDim2.new(1, 0, 0, sizes.subtitle),
@@ -298,16 +272,13 @@ end
 
 local function PlateMiddle(props: PlateProps): any
 	local layout = props.layout
-	local sizes = layout.sizes
 	local overflows = layout.content > layout.middle
-	local stats = React.createElement(ResultStats, { stats = props.stats, accent = props.accent, sizes = sizes })
+	local stats = React.createElement(ResultStats, { stats = props.stats, accent = props.accent })
 	local earnings = React.createElement(RunEarnings.Panel, {
 		layoutOrder = 2,
 		accent = props.accent,
 		earned = props.earned,
 		wallet = props.wallet,
-		rowHeight = sizes.rowHeight,
-		rowGap = sizes.rowGap,
 	})
 
 	local children: { [string]: any }
@@ -457,7 +428,8 @@ local function RunResult(props: { world: Instance }): any
 	local isVictory = runState == "victory"
 	local accent = if isVictory then ui.VITAL else ui.STRIKE
 	local earned = readEarned(player)
-	local available = Layout.safe().Y
+	-- The backdrop covers the touch controls, so the thumbstick band is free: only the top bar is out.
+	local available = metrics.room.Y - Layout.inset()
 
 	local function onRetry()
 		if pendingAction ~= nil then

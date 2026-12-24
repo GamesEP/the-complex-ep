@@ -98,16 +98,17 @@ The breakdown shows only when `ProfileStatus` is `ready` and `RunEarnedTotal` is
 Otherwise one line says the run was not saved, and it gives way to the breakdown if the profile turns
 `ready` while the screen is open. Amounts are written by `Progression.formatAmount`.
 
-Every height on the plate is fixed, so `plateLayout` knows what fits in `Layout.safe()` before drawing:
+Every height on the plate is fixed, so `plateLayout` knows what fits before drawing. It has
+the whole screen under the top bar: the backdrop covers the touch controls, so their band is not kept
+free.
 
 | Layout | When | Shape |
 |---|---|---|
-| Side by side | The plate can be 560 units wide | Stats left, Cenizas right, buttons in one row |
-| Short | Side by side does not fit in height: a phone on its side with touch controls | The same with tighter rows, the floor tag on the heading's line and no subtitle |
-| Stacked | Narrower than that: a phone held upright | Stats, Cenizas, then the buttons one above the other |
+| Side by side | The plate can be 560 or more units wide | Stats left, Cenizas right, buttons in one row |
+| Stacked | Narrower than that | Stats, Cenizas, then the buttons one above the other |
 
-If the chosen one still does not fit, its middle scrolls and the buttons stay put. A new row changes
-`RunEarnings.height` or `STAT_ROWS`.
+If the plate is taller than that space, its middle scrolls and the buttons stay put. A new row changes
+`RunEarnings.height` or `RunResult`'s `STAT_ROWS`.
 
 ## Reading what happened
 

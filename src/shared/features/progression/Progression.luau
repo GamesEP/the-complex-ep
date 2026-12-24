@@ -159,25 +159,25 @@ function Progression.catalogueFault(nodes: { Config.TreeNodeDef }): string?
 	return nil
 end
 
-type Listing = { cost: number, requiresAny: { string } }
+type Listing = { title: string, cost: number, requiresAny: { string } }
 
 local function listing(kind: PurchaseKind, id: string): Listing?
 	if kind == "node" then
 		for _, def in ipairs(Config.TREE_NODES) do
 			if def.id == id then
-				return { cost = def.cost, requiresAny = def.requiresAny }
+				return { title = def.title, cost = def.cost, requiresAny = def.requiresAny }
 			end
 		end
 	elseif kind == "ability" then
 		for _, def in ipairs(Config.ABILITY_UNLOCKS) do
 			if def.id == id then
-				return { cost = def.cost, requiresAny = {} }
+				return { title = def.id, cost = def.cost, requiresAny = {} }
 			end
 		end
 	elseif kind == "perk" then
 		for _, def in ipairs(Config.RUN_PERKS) do
 			if def.id == id then
-				return { cost = def.cost, requiresAny = def.requiresAny }
+				return { title = def.title, cost = def.cost, requiresAny = def.requiresAny }
 			end
 		end
 	end
@@ -214,23 +214,6 @@ function Progression.refusal(profile: Profile, kind: PurchaseKind, id: string): 
 	return if profile.currency < item.cost then "poor" else nil
 end
 
-local function titleOf(kind: PurchaseKind, id: string): string
-	if kind == "node" then
-		for _, def in ipairs(Config.TREE_NODES) do
-			if def.id == id then
-				return def.title
-			end
-		end
-	elseif kind == "perk" then
-		for _, def in ipairs(Config.RUN_PERKS) do
-			if def.id == id then
-				return def.title
-			end
-		end
-	end
-	return id
-end
-
 -- The titles of what would open a locked `id`; owning any one of them is enough. Empty when it is
 -- not locked.
 function Progression.missing(kind: PurchaseKind, id: string, profile: Profile): { string }
@@ -238,7 +221,8 @@ function Progression.missing(kind: PurchaseKind, id: string, profile: Profile): 
 	local item = listing(kind, id)
 	if item and Progression.refusal(profile, kind, id) == "locked" then
 		for _, required in ipairs(item.requiresAny) do
-			table.insert(titles, titleOf(kind, required))
+			local needed = listing(kind, required)
+			table.insert(titles, if needed then needed.title else required)
 		end
 	end
 	return titles

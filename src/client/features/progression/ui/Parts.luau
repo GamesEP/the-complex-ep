@@ -148,7 +148,6 @@ function Parts.label(
 		wrapped: boolean?,
 		-- For a bright colour on stone.
 		outlined: boolean?,
-		zIndex: number?,
 	}
 )
 	local wrapped = props.wrapped == true or props.grows == true
@@ -169,12 +168,12 @@ function Parts.label(
 		TextWrapped = wrapped,
 		TextTruncate = if wrapped then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd,
 		Text = props.text,
-		ZIndex = props.zIndex or 9,
+		ZIndex = 9,
 	})
 end
 
 -- Centred on `position`. `visible` may be a binding.
-function Parts.emblem(props: { item: Items.Item, diameter: number, position: UDim2, visible: any?, zIndex: number? })
+function Parts.emblem(props: { item: Items.Item, diameter: number, position: UDim2, visible: any? })
 	local item = props.item
 	local dim = item.state == "locked" or item.state == "unknown"
 	return React.createElement("Frame", {
@@ -191,7 +190,7 @@ function Parts.emblem(props: { item: Items.Item, diameter: number, position: UDi
 			anchorPoint = Vector2.new(0.5, 0.5),
 			position = UDim2.fromScale(0.5, 0.5),
 			scale = props.diameter / 56,
-			zIndex = props.zIndex or 9,
+			zIndex = 9,
 		}),
 	})
 end

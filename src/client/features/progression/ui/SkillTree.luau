@@ -44,6 +44,7 @@ local ACTION_PRIORITY = Enum.ContextActionPriority.High.Value + 55
 local PULSE_SECONDS = 2.4
 local SETTLE_SECONDS = 0.2
 local CLOSE_VISUAL = 36
+local preferredInputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput")
 
 local TAB_LABELS = {
 	tree = "ÁRBOL",
@@ -338,13 +339,20 @@ local function SkillTree(props: { onDismiss: () -> () }): any
 		return if isOpen then closeOnDeath() else nil
 	end, { isOpen })
 
-	React.useEffect(function()
-		setScroll(0)
+	local focusFirst = React.useCallback(function()
 		-- `start` releases it when the store closes.
 		if ProgressionStore.open() and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 			GuiService.SelectedObject = firstItemRef.current
 		end
+	end, {})
+
+	React.useEffect(function()
+		setScroll(0)
+		focusFirst()
 	end, { isOpen :: any, tab })
+
+	-- A gamepad picked up with the screen already open.
+	hooks.useSignal(preferredInputChanged, focusFirst)
 
 	-- Again on every change of what is owned, so a purchase that went through settles at once.
 	React.useEffect(function(): (() -> ())?

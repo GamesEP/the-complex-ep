@@ -81,7 +81,8 @@ end
 local function dismiss(name: string)
 	local zone = zones[name]
 	if zone then
-		zone.dismissed = true
+		-- Closed from outside, there is nothing to step out of: the next walk in opens it.
+		zone.dismissed = zone.inside
 		zone.leaveBeyond = nil
 		call(zone.onLeave)
 	end

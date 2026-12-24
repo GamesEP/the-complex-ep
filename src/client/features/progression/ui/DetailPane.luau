@@ -124,7 +124,8 @@ local function itemText(item: Items.Item, balance: number, showsEmblem: boolean,
 				Seal = Parts.emblem({
 					item = item,
 					diameter = EMBLEM,
-					position = UDim2.new(0, EMBLEM / 2, 0.5, 0),
+					-- Its rim is drawn outside its edge, where this pane would clip it.
+					position = UDim2.new(0, EMBLEM / 2 + 2, 0.5, 0),
 				}),
 			})
 			else nil,

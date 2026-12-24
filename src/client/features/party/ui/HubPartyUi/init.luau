@@ -20,6 +20,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
@@ -394,6 +395,9 @@ local screen = {}
 function screen.start(deps: Props?)
 	-- Nothing here reads the room; waiting for it keeps the panels from mounting over a void.
 	workspace:WaitForChild("World")
+	-- The AGENTES tab is this place's player list. Roblox's own sits over CONTROLES and over the
+	-- close button of every window here, and takes their clicks.
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil
 	local onOpenControls = if deps then deps.onOpenControls else nil
 	local onDismissMenu = if deps then deps.onDismissMenu else nil

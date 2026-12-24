@@ -11,7 +11,7 @@ hitboxes, cooldowns or any server rule. Touch and gamepad are unaffected by it.
 | `keyboardOnly` | Same as `movement` | J attack/heavy, K block, L/Shift dash, U/I/O cast slot 1/2/3, H/R Overcharge |
 
 `T` toggles the Controls overlay in every scheme. **`Tab` is never bound** — it is Roblox's
-player list. Q/E/F stay free in `keyboardOnly` for the 1-of-3 upgrade cards.
+player list (hidden in the Lobby, [hub-and-party.md](hub-and-party.md#the-shared-lobby)). Q/E/F stay free in `keyboardOnly` for the 1-of-3 upgrade cards.
 
 ## Where things live
 

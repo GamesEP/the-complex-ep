@@ -47,7 +47,7 @@ Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated 
 ## Paying for the run
 
 `RunDirector` decides when a run pays and knows nothing about how. Three functions reach it through
-`start(deps)`, both from `ProgressionService` ([progression.md](progression.md)):
+`start(deps)`, all from `ProgressionService` ([progression.md](progression.md)):
 
 - `beginRun()`, from `launchFreshRun` and when a run is abandoned for the start screen: nobody has
   been paid for this run yet.

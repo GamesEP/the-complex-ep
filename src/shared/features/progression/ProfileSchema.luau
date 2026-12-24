@@ -11,7 +11,7 @@ local ProfileSchema = {}
 export type ProfileData = {
 	version: number,
 	revision: number, -- raised by saveAsync and the smoke test; proves which copy a server loaded
-	progression: Progression.Profile, -- nested, so Progression.buy can replace it whole
+	progression: Progression.Profile, -- nested: what Progression.buy takes and returns
 	blessings: { charges: { [string]: number }, armed: { [string]: string } }, -- armed: slot -> blessing id
 	boostEndsAt: number, -- os.time(), 0 = none
 	groupRevives: number,

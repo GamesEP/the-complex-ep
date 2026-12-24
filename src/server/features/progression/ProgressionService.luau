@@ -95,17 +95,18 @@ local function pay(player: Player, totals: Progression.RunTotals, final: boolean
 	end
 end
 
--- Pays everyone for the run so far.
+-- Pays everyone for the run so far. Each in its own thread: an error paying one player must not
+-- cost the others, nor leave the run stuck in a cleared room.
 function ProgressionService.payRun(totals: Progression.RunTotals, final: boolean)
 	latest = { totals = totals, final = final }
 	for _, player in Players:GetPlayers() do
-		pay(player, totals, final)
+		task.spawn(pay, player, totals, final)
 	end
 end
 
 -- Pays one player who is leaving. Not `latest`: the run goes on for the others.
 function ProgressionService.payLeaver(player: Player, totals: Progression.RunTotals)
-	pay(player, totals, true)
+	task.spawn(pay, player, totals, true)
 end
 
 local function purchase(player: Player, remote: string, kind: Progression.PurchaseKind, id: string)
@@ -126,7 +127,10 @@ local function purchase(player: Player, remote: string, kind: Progression.Purcha
 		local after = Progression.buy(data.progression, kind, id)
 		if after then
 			cost = data.progression.currency - after.currency
-			data.progression = after
+			-- Field by field: replacing the table would drop what a newer build added to it.
+			for key, value in after :: any do
+				(data.progression :: any)[key] = value
+			end
 		end
 	end)
 	if not applied or not cost then

@@ -90,6 +90,7 @@ are about *what this player may do there*.
 | `Block`, `HeavyCharge`, `HeavyAttack` | Run | `standing` | Each carries a release; see below |
 | `RetryRun`, `ReturnToHub` | Run | — | Which run state allows a retry is `RunDirector`'s |
 | `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | Lobby | — | |
+| `BuyTreeNode`, `BuyUnlockable`, `BuyPerk` | Lobby | — | Which ids exist, are open and can be afforded is `ProgressionService`'s ([progression.md](progression.md)) |
 | `ChooseDifficulty`, `StartRun` | both | — | Mean something in both: the Lobby wires them to the party, a Run to its start screen |
 | `SurrenderWipe`, `PickUpgrade`, `ReplaceAbility`, `GrabEscape` | Run | — | Gated by the feature's own state (wipe offer, open offer, being grabbed) |
 | `SetControlSettings`, `Diagnostic` | both | — | Settings are editable in the Lobby, on the start screen and mid-run; see [controls.md](controls.md) |

@@ -92,6 +92,11 @@ Contract.remotes = {
 	RespondInvite = { place = LOBBY, rate = 4, args = { Validate.string, Validate.boolean } },
 	LeaveParty = { place = LOBBY, rate = 4 },
 	KickMember = { place = LOBBY, rate = 4, args = { Validate.number } },
+	-- Permanent unlocks by catalogue id (docs/progression.md). Whether the id exists, is open and can be
+	-- afforded is ProgressionService's.
+	BuyTreeNode = { place = LOBBY, rate = 4, args = { Validate.string } },
+	BuyUnlockable = { place = LOBBY, rate = 4, args = { Validate.string } },
+	BuyPerk = { place = LOBBY, rate = 4, args = { Validate.string } },
 	-- Zero-pause 1-of-3 upgrade picks (offerId, cardIndex [, slotIndex]). No phase: an open offer
 	-- is the gate, and UpgradeService is what knows whether one is open.
 	PickUpgrade = { place = RUN, rate = 6, args = { Validate.number, Validate.number } },

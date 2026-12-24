@@ -17,6 +17,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
 local FloorGenerator = require(Shared.features.run.FloorGenerator)
+local Progression = require(Shared.features.progression.Progression)
 local Remotes = require(Shared.core.Net.Remotes)
 local RunFlow = require(Shared.features.run.RunFlow)
 
@@ -26,6 +27,8 @@ local RunDirector = {}
 
 -- What a Run needs from an arriving player's teleport data (`TravelPlan.Arrival` satisfies it).
 type Arrival = { difficulty: string?, memberIds: { number }? }
+-- The last argument: the run is over for this player.
+type GrantRunReward = (Player, Progression.RunTotals, boolean) -> ()
 
 local world: Instance = nil :: any
 local worldBuilder: any = nil
@@ -38,6 +41,8 @@ local onReturnLobbyRequest: ((Player) -> ())? = nil
 local getArrival: ((Player) -> Arrival)? = nil
 -- False while the player's saved profile is loading. Absent means settled.
 local isProfileSettled: ((Player) -> boolean)? = nil
+local beginRunFn: (() -> ())? = nil
+local grantRunRewardFn: GrantRunReward? = nil
 local autoStartScheduled = false
 local launchWaiting = false
 local expectedTeleportMembers: { number }? = nil
@@ -133,6 +138,21 @@ local function syncWorldAttributes()
 	world:SetAttribute(Attr.World.Difficulty, currentDifficulty)
 end
 
+local function payPlayer(player: Player, final: boolean)
+	if grantRunRewardFn then
+		grantRunRewardFn(player, RunFlow.totals(flow, currentDifficulty), final)
+	end
+end
+
+-- Pays everyone for the run so far; repeating it is safe (docs/progression.md). Called before
+-- `syncWorldAttributes`, so the result screen never opens on a payment that has not arrived.
+local function payEveryone()
+	local final = flow.status == "victory" or flow.status == "defeat"
+	for _, player in ipairs(Players:GetPlayers()) do
+		payPlayer(player, final)
+	end
+end
+
 local function repositionPlayersToSpawn(fullHeal: boolean)
 	local spawnCF = getArenaPivot() * Config.SPAWN_OFFSET
 	local myGen = runGeneration
@@ -219,6 +239,7 @@ local function beginCurrentRoom(myGen: number, arenaAlreadySwapped: boolean?)
 		end
 		local nextFlow = RunFlow.onRoomCleared(flow, now())
 		flow = nextFlow
+		payEveryone()
 		syncWorldAttributes()
 
 		if nextFlow.status == "victory" then
@@ -364,6 +385,9 @@ local function launchFreshRun()
 	local myGen = runGeneration
 	stopBoard()
 	resetRunState()
+	if beginRunFn then
+		beginRunFn()
+	end
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.start(RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN), now())
 	local firstDef = currentRoomPlan()
@@ -443,6 +467,7 @@ function RunDirector.triggerWipe()
 	resetRunState()
 	BlastDoor.setOpen(false, false)
 	flow = RunFlow.onWipe(flow, now())
+	payEveryone()
 	Remotes.CombatSfx:FireAllClients("runDefeat", Vector3.new(0, 4, 0))
 	syncWorldAttributes()
 end
@@ -468,6 +493,11 @@ end
 -- Remote "ReturnToHub()". Leaves the run for the Lobby place, from RunResult or mid-run. Only a
 -- Run serves it (the contract's `place`).
 function RunDirector.returnToHub(player: Player)
+	-- Before the teleport: once it starts, the next server may already hold the profile
+	-- (docs/persistence.md).
+	if flow.status ~= "preparing" then
+		payPlayer(player, true)
+	end
 	if onReturnLobbyRequest then
 		onReturnLobbyRequest(player)
 	end
@@ -516,6 +546,7 @@ function RunDirector.debugClearRoom(): (boolean, string?)
 	if flow.status == "fighting" then
 		local nextFlow = RunFlow.onRoomCleared(flow, now())
 		flow = nextFlow
+		payEveryone()
 		syncWorldAttributes()
 		if nextFlow.status == "victory" then
 			if upgradeService then
@@ -563,6 +594,9 @@ function RunDirector.debugForceState(status: "preparing" | "victory" | "defeat")
 	stopBoard()
 	BlastDoor.setOpen(false, true)
 	flow = RunFlow.forceStatus(flow, status, now())
+	if status ~= "preparing" then
+		payEveryone()
+	end
 	if status == "victory" and upgradeService then
 		upgradeService.autoResolveAll()
 		Remotes.CombatSfx:FireAllClients("bossOhVictory", Vector3.new(0, 4, 0))
@@ -724,6 +758,8 @@ function RunDirector.start(dependencies: {
 	onReturnLobbyRequest: ((Player) -> ())?,
 	getArrival: ((Player) -> Arrival)?,
 	isProfileSettled: ((Player) -> boolean)?,
+	beginRun: (() -> ())?,
+	grantRunReward: GrantRunReward?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -742,6 +778,8 @@ function RunDirector.start(dependencies: {
 	onReturnLobbyRequest = dependencies.onReturnLobbyRequest
 	getArrival = dependencies.getArrival
 	isProfileSettled = dependencies.isProfileSettled
+	beginRunFn = dependencies.beginRun
+	grantRunRewardFn = dependencies.grantRunReward
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied

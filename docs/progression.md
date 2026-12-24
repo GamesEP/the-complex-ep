@@ -1,0 +1,117 @@
+# Progression: earning and spending Cenizas
+
+A run pays Cenizas into the saved profile, and the Lobby sells permanent unlocks for them. What a
+run is worth and what things cost is design: [`plans/gdd/progression.md`](../plans/gdd/progression.md)
+and [`plans/gdd/unlocks.md`](../plans/gdd/unlocks.md).
+
+| Piece | Does |
+|---|---|
+| `shared/core/Config/Progression.luau` | The amounts, the difficulty multipliers and the catalogue |
+| `shared/features/progression/Progression.luau` | The rules: `payout`, `owed`, `refusal`, `buy`, `encodeIds`. Pure, with a `selfTest` |
+| `shared/features/run/RunFlow.luau` | Counts what a run is paid for; `totals` hands it over |
+| `server/features/progression/ProgressionService.luau` | Pays, sells, and publishes the attributes. Started in both places |
+| `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun` and `grantRunReward` through `start(deps)` |
+
+The profile itself, and what `update` promises, is in [persistence.md](persistence.md).
+
+## When a run pays
+
+| Moment | Who | Final |
+|---|---|---|
+| A room is cleared | Everyone in the server | Only if it wins the run |
+| Defeat | Everyone in the server | Yes |
+| `ReturnToHub`, unless the run has not started | The player leaving, before the teleport starts | Yes |
+
+- **Payment comes before `RunState` changes**, so the result screen never opens on a payment that
+  has not arrived.
+- **A teleport is paid before it starts.** Afterwards the next server may hold the profile, and
+  `update` refuses. For the same reason nothing is paid from a `forget`.
+- "Final" only decides whether `run-paid` is recorded. A player whose teleport fails keeps playing
+  and keeps being paid.
+- The admin commands that clear a room or force a victory or defeat pay like the real thing, into
+  the real profile.
+
+## The ledger
+
+Every payment is for the whole run so far. `ProgressionService` remembers what the run already paid
+each user id and adds only the difference (`Progression.owed`), so paying twice for the same
+progress adds nothing.
+
+- It goes up only when `ProfileService.update` answered `true`. A payment that was refused is still
+  owed, and the next one covers it. A profile that turns `ready` late, or after its player
+  reconnects, is paid for everything the run has reached at once.
+- It is keyed by user id, not by `Player`: someone who drops and reconnects to the same run is not
+  paid again. That is why the service has no `forget`.
+- `beginRun` empties it, and clears the last run's breakdown. `RunDirector` calls it on every fresh
+  start and retry.
+
+## Purchases
+
+| Remote (Lobby only) | Buys |
+|---|---|
+| `BuyTreeNode(id)` | A node of the skill tree |
+| `BuyUnlockable(id)` | An ability for the run's upgrade pool |
+| `BuyPerk(id)` | A run perk |
+
+The server decides everything from the saved profile; the client only names an id. A refusal is
+silent to the client, changes nothing, and is counted by `core/Net/Telemetry` under the remote's
+name:
+
+| Reason | Means |
+|---|---|
+| `unknown` | The catalogue has no such id |
+| `owned` | Already bought. The second press of a double click ends here |
+| `locked` | None of the nodes or perks that open it is owned |
+| `poor` | Not enough Cenizas |
+| `unsaved` | No ready profile, or its session is ending |
+
+The refusal is checked before `update`, not inside it: an error in there is recorded as
+`persistence/update-failed`, which means a bug.
+
+A purchase is not a confirmed save. It goes out with the next autosave or when the player leaves,
+together with the Cenizas it cost, so the two can never be saved apart.
+
+## Attributes
+
+On the `Player`, registered in `Attr.Player`:
+
+| Attribute | Holds |
+|---|---|
+| `Currency` | The balance |
+| `OwnedNodes`, `OwnedAbilities`, `OwnedPerks` | Owned ids as text; read them with `Progression.decodeIds` |
+| `RunEarnedEnemies`, `RunEarnedRooms`, `RunEarnedFloors`, `RunEarnedBosses` | The lines of this run's payment |
+| `RunEarnedTotal` | What this run has paid |
+
+The first four are written when `ProfileStatus` turns `ready`, after a payment and after a purchase.
+Without a ready profile nothing is written, so an absent `Currency` means "not known", not 0.
+
+The `RunEarned…` ones are absent until the run has paid this player. A run worth nothing writes
+zeros; a run that could not be saved writes nothing, and that is how the two are told apart. If the
+profile stops being `ready` during the run they keep the last payment, so read them together with
+`ProfileStatus`.
+
+## Reading what happened
+
+```
+make logs ARGS="--area progression"
+```
+
+| Code | Fields | Means |
+|---|---|---|
+| `run-paid` | `userId`, `amount`, `total` | A run ended for this player. `total` is what the whole run paid, `amount` the part added by this last payment |
+| `bought` | `userId`, `kind`, `id`, `cost` | A purchase went through. `kind` is `node`, `ability` or `perk` |
+
+Rooms cleared along the way are not recorded. Leaving from the result screen does not record the
+run a second time.
+
+## Known limits
+
+- **A dropped connection loses the enemies of the room in progress.** Everything up to the last
+  cleared room is already paid.
+- **A player who joins mid-run is paid for the whole run**, from its first room.
+- The extras (protocols, blessing, boost) are not passed to `Progression.payout` yet: `RP-33`,
+  `RP-36` and `RP-37` add them.
+
+## Verifying
+
+`make test ONLY=shared` covers the rules. The service, its wiring and the attributes need Studio.

@@ -29,6 +29,7 @@ local LobbyCollisions = require(Server.features.hub.LobbyCollisions)
 local LogSink = require(Server.features.telemetry.LogSink)
 local PartyService = require(Server.features.party.PartyService)
 local ProfileService = require(Server.features.persistence.ProfileService)
+local ProgressionService = require(Server.features.progression.ProgressionService)
 local SmokeService = require(Server.features.travel.SmokeService)
 local Travel = require(Server.features.travel.Travel)
 
@@ -46,6 +47,12 @@ function Lobby.start()
 
 	-- Early, so a profile is loading while the rest comes up.
 	ProfileService.start({ record = LogSink.record })
+	-- After the profiles, which it reads and watches.
+	ProgressionService.start({
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
+		record = LogSink.record,
+	})
 
 	-- Before the room is read: a Blender kit asset placed in it may be older than its template.
 	KitResolver.start({ record = LogSink.record })
@@ -85,6 +92,9 @@ function Lobby.start()
 	Dispatcher.connect("RespondInvite", PartyService.respondInvite)
 	Dispatcher.connect("LeaveParty", PartyService.leaveParty)
 	Dispatcher.connect("KickMember", PartyService.kickMember)
+	Dispatcher.connect("BuyTreeNode", ProgressionService.buyTreeNode)
+	Dispatcher.connect("BuyUnlockable", ProgressionService.buyUnlockable)
+	Dispatcher.connect("BuyPerk", ProgressionService.buyPerk)
 	Dispatcher.connect("SetControlSettings", ControlSettingsService.setSettings)
 	Dispatcher.connect("Diagnostic", LogSink.onClientReport)
 	Dispatcher.seal()

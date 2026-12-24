@@ -57,6 +57,12 @@ return {
 	-- Server -> one client push for private party invites, expirations, and launch/party notices.
 	-- No Contract entry: server -> client only (docs/net-contract.md).
 	PartyEvent = remote("PartyEvent"),
+
+	-- Permanent unlocks, bought in the Lobby (docs/progression.md).
+	BuyTreeNode = remote("BuyTreeNode"),
+	BuyUnlockable = remote("BuyUnlockable"),
+	BuyPerk = remote("BuyPerk"),
+
 	-- Zero-pause 1-of-3 run upgrades: client picks card 1..3 (or replaces slot 1..3); server
 	-- pushes active offer + queue depth to the owning player via `UpgradeOffer`.
 	PickUpgrade = remote("PickUpgrade"),

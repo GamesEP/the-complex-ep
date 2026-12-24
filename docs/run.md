@@ -42,6 +42,18 @@ Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated 
 - `StartRun()` — transitions `preparing` -> Room 1 `fighting`, once every profile has settled (below). In a Run reached by teleport this happens on its own once the party has arrived (`RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), using the arrival data's difficulty; the start button is only needed when there is no arrival data (Studio, direct join). The start screen itself shows whenever `RunState` is `preparing`, so a teleported party can see it during that wait, and for longer if a profile is slow to load. In the Lobby the same remote goes to the party instead ([hub-and-party.md](hub-and-party.md)).
 - `RetryRun()` — restarts from `victory` or `defeat` back to Room 1 `fighting`, with the same wait.
 
+- `ReturnToHub()` — takes the sender to the Lobby, mid-run or from the result screen. They are paid first (below).
+
+## Paying for the run
+
+`RunDirector` decides when a run pays and knows nothing about how. Two functions reach it through
+`start(deps)`, both from `ProgressionService` ([progression.md](progression.md)):
+
+- `beginRun()`, from `launchFreshRun`: nobody has been paid for this run yet.
+- `grantRunReward(player, totals, final)`, with `RunFlow.totals`: for everyone after a cleared room
+  and at the end of the run, always before `RunState` changes; and for one player before
+  `ReturnToHub` teleports them. `final` is `true` when the run is over for that player.
+
 ## Waiting for saved profiles
 
 A run never starts combat while someone's saved profile is still loading. `StartRun`, `RetryRun`

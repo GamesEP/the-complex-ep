@@ -36,6 +36,7 @@ local EnemyService = require(Server.features.enemies.EnemyService)
 local FlagService = require(Server.features.flags.FlagService)
 local LogSink = require(Server.features.telemetry.LogSink)
 local ProfileService = require(Server.features.persistence.ProfileService)
+local ProgressionService = require(Server.features.progression.ProgressionService)
 local ReviveService = require(Server.features.revive.ReviveService)
 local RunDirector = require(Server.features.run.RunDirector)
 local SmokeService = require(Server.features.travel.SmokeService)
@@ -128,6 +129,8 @@ local function startRunLoop(world: Folder)
 		end,
 		getArrival = Travel.arrival,
 		isProfileSettled = ProfileService.isSettled,
+		beginRun = ProgressionService.beginRun,
+		grantRunReward = ProgressionService.grantRunReward,
 		isAnyoneStanding = ReviveService.isAnyoneStanding,
 		isWipeOfferActive = ReviveService.isWipeOfferActive,
 		onPlayerDied = ReviveService.onCharacterDied,
@@ -243,6 +246,12 @@ function Run.start()
 
 	-- Early, so a profile is loading while the rest comes up.
 	ProfileService.start({ record = LogSink.record })
+	-- After the profiles, which it reads and watches.
+	ProgressionService.start({
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
+		record = LogSink.record,
+	})
 
 	-- Before the maps move: a stale Blender kit asset in Workspace.Maps would be cloned stale
 	-- into every room.

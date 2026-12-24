@@ -86,6 +86,8 @@ Attr.Player = group("Player", {
 	ChargingHeavy = "ChargingHeavy",
 	-- Desktop control scheme preferences persisted by ControlSettingsService (docs/controls.md).
 	ControlScheme = "ControlScheme",
+	-- The saved Cenizas balance; absent without a ready profile (docs/progression.md).
+	Currency = "Currency",
 	CursorReticle = "CursorReticle",
 	DamageBuffUntil = "DamageBuffUntil",
 	DashCharges = "DashCharges",
@@ -133,6 +135,10 @@ Attr.Player = group("Player", {
 	OverchargeBonus = "OverchargeBonus",
 	OverchargeMeter = "OverchargeMeter",
 	OverchargeUntil = "OverchargeUntil",
+	-- What the saved profile owns, as `Progression.encodeIds` text; read by the unlock screen (RP-08).
+	OwnedAbilities = "OwnedAbilities",
+	OwnedNodes = "OwnedNodes",
+	OwnedPerks = "OwnedPerks",
 	ParryUntil = "ParryUntil",
 	ParryWarningUntil = "ParryWarningUntil",
 	PartyDifficulty = "PartyDifficulty",
@@ -148,6 +154,12 @@ Attr.Player = group("Player", {
 	ProtectShieldHP = "ProtectShieldHP",
 	ProtectShieldMaxHP = "ProtectShieldMaxHP",
 	ReviveProgress = "ReviveProgress",
+	-- What this run has paid, for RunResult; absent until it has paid (docs/progression.md).
+	RunEarnedBosses = "RunEarnedBosses",
+	RunEarnedEnemies = "RunEarnedEnemies",
+	RunEarnedFloors = "RunEarnedFloors",
+	RunEarnedRooms = "RunEarnedRooms",
+	RunEarnedTotal = "RunEarnedTotal",
 	ShockwaveReadyAt = "ShockwaveReadyAt",
 	SlowFactor = "SlowFactor",
 	SlowUntil = "SlowUntil",

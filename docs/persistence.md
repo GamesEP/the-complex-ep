@@ -10,6 +10,8 @@ that outlives a run. It follows them Lobby → Run → Lobby. Nothing earned ins
 | ProfileStore (`lm-loleris/profilestore`, `ServerScriptService.ServerPackages`) | The lock, retries, autosave every 5 minutes, and the save at shutdown |
 | `shared/core/Config/Persistence.luau` | The store's name and the time limits |
 
+What puts Cenizas and unlocks in it is `ProgressionService` ([progression.md](progression.md)).
+
 Desktop control settings are not in it: they have their own store ([controls.md](controls.md)).
 
 ## The API

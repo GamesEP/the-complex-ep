@@ -236,6 +236,15 @@ local function track(player: Player)
 			onOwnedChanged(player)
 		end)
 	end
+	-- Someone joining a run in progress is offered a starter at once, from the free abilities only.
+	player:GetAttributeChangedSignal(Attr.Player.OwnedAbilities):Connect(function()
+		local build = builds[player]
+		local offer = if build then UpgradePool.currentOffer(build) else nil
+		if build and offer and offer.isStarter then
+			build.queue[1] = UpgradePool.rollStarter(build, rollOptions(player))
+			pushOffer(player, build)
+		end
+	end)
 end
 
 function UpgradeService.forget(player: Player)

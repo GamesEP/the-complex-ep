@@ -210,7 +210,7 @@ by 0.01 studs, a finial floating 0.03 studs above its cap. Two stages:
 
 What stays as parts, and why:
 
-- **`BlastDoor`**: `RunDirector` finds `DoorLeft`, `DoorRight` and `PortcullisTooth_*` by name
+- **`BlastDoor`**: `RunDirector/BlastDoor` finds `DoorLeft`, `DoorRight` and `PortcullisTooth_*` by name
   and animates them. **`Bounds`**: invisible walls. **`GothicDressing`**: already one mesh per
   prop.
 - **Pieces of the building**: walls, slabs, cornices, carpets and beams. Each is one part used

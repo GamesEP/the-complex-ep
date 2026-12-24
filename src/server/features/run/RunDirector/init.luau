@@ -20,6 +20,8 @@ local FloorGenerator = require(Shared.features.run.FloorGenerator)
 local Remotes = require(Shared.core.Net.Remotes)
 local RunFlow = require(Shared.features.run.RunFlow)
 
+local BlastDoor = require(script.BlastDoor)
+
 local RunDirector = {}
 
 -- What a Run needs from an arriving player's teleport data (`TravelPlan.Arrival` satisfies it).
@@ -54,21 +56,6 @@ local runGeneration = 0
 -- Bodies swapped out on purpose by `LoadCharacterAsync`. The old humanoid still fires `Died` as it is
 -- removed, which mid-run read as a real death: a lone player in god mode lost the run to a respawn.
 local replacedCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-
--- Cached closed CFrames & hardware offsets for the active arena's `BlastDoor` (cleared on swap).
-type TrimOffset = { part: BasePart, offset: CFrame }
-type PortcullisSpike = { part: BasePart, closed: CFrame }
-
-local doorArenaRef: Instance? = nil
-local doorLeftClosed: CFrame? = nil
-local doorRightClosed: CFrame? = nil
-local doorLeftTrims: { TrimOffset } = {}
-local doorRightTrims: { TrimOffset } = {}
-local doorPortcullis: { PortcullisSpike } = {}
-local doorAnimConn: RBXScriptConnection? = nil
-local doorOpenAlpha = 0
-local doorStatusBaseColor: Color3? = nil
-local doorOpenedAt = 0
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -111,179 +98,18 @@ local function getArenaPivot(): CFrame
 	return CFrame.identity
 end
 
+BlastDoor.init({
+	getActiveArena = getActiveArena,
+	setAttribute = function(open: boolean)
+		if world then
+			world:SetAttribute(Attr.World.DoorOpen, open)
+		end
+	end,
+})
+
 local function currentRoomPlan(): FloorGenerator.RoomPlan?
 	local floorRooms = runPlan[flow.floor]
 	return if floorRooms then floorRooms[flow.room] else nil
-end
-
-local function cancelDoorAnim()
-	if doorAnimConn then
-		doorAnimConn:Disconnect()
-		doorAnimConn = nil
-	end
-end
-
-local function collectTrimOffsets(leaf: BasePart, closedCF: CFrame): { TrimOffset }
-	local out: { TrimOffset } = {}
-	for _, child in ipairs(leaf:GetChildren()) do
-		if child:IsA("BasePart") then
-			table.insert(out, {
-				part = child,
-				offset = closedCF:ToObjectSpace(child.CFrame),
-			})
-		end
-	end
-	return out
-end
-
-local function swingLeafCFrame(closedCF: CFrame, size: Vector3, side: number, swingRad: number): CFrame
-	-- Rotate around the outer stone-jamb hinge (`X = ±size.X/2, Z = -size.Z/2`) inward into the
-	-- recessed northern cathedral passage (`side = -1` -> `+swingRad`, `side = +1` -> `-swingRad`).
-	local hingeLocal = Vector3.new(side * (size.X * 0.5), 0, -size.Z * 0.5)
-	local hingeWorld = closedCF * CFrame.new(hingeLocal)
-	return hingeWorld * CFrame.Angles(0, -side * swingRad, 0) * CFrame.new(-hingeLocal)
-end
-
-local function applyBlastDoorPose(blastDoor: Instance, alpha: number)
-	local clamped = math.clamp(alpha, 0, 1)
-	doorOpenAlpha = clamped
-
-	-- Stage 1 (0.00..0.45): heavy iron portcullis spikes rise cleanly into the stone header.
-	local portT = math.clamp(clamped / 0.45, 0, 1)
-	local portEase = 1 - (1 - portT) ^ 3
-	local lift = (Config.BLAST_DOOR_PORTCULLIS_LIFT or 4.4) * portEase
-	for _, spike in ipairs(doorPortcullis) do
-		if spike.part.Parent then
-			spike.part.CFrame = spike.closed + Vector3.new(0, lift, 0)
-		end
-	end
-
-	-- Stage 2 (0.12..1.00): heavy oak double doors swing inward on their outer stone hinges.
-	local leafT = math.clamp((clamped - 0.12) / 0.88, 0, 1)
-	local leafEase = if leafT < 0.5 then 4 * leafT * leafT * leafT else 1 - ((-2 * leafT + 2) ^ 3) / 2
-	local swingRad = math.rad(Config.BLAST_DOOR_SWING_DEG or 98) * leafEase
-	local isBlocked = clamped < 0.25
-
-	local left = blastDoor:FindFirstChild("DoorLeft")
-	if left and left:IsA("BasePart") and doorLeftClosed then
-		local cf = swingLeafCFrame(doorLeftClosed, left.Size, -1, swingRad)
-		left.CFrame = cf
-		left.CanCollide = isBlocked
-		for _, trim in ipairs(doorLeftTrims) do
-			if trim.part.Parent then
-				trim.part.CFrame = cf * trim.offset
-			end
-		end
-	end
-
-	local right = blastDoor:FindFirstChild("DoorRight")
-	if right and right:IsA("BasePart") and doorRightClosed then
-		local cf = swingLeafCFrame(doorRightClosed, right.Size, 1, swingRad)
-		right.CFrame = cf
-		right.CanCollide = isBlocked
-		for _, trim in ipairs(doorRightTrims) do
-			if trim.part.Parent then
-				trim.part.CFrame = cf * trim.offset
-			end
-		end
-	end
-
-	-- Stage 3 (0.18..1.00): reveal the glowing emerald sanctum portal veil & floor threshold.
-	local glowT = math.clamp((clamped - 0.18) / 0.82, 0, 1)
-	local portalGlow = blastDoor:FindFirstChild("DoorPortalGlow")
-	if portalGlow and portalGlow:IsA("BasePart") then
-		portalGlow.Transparency = 1 - 0.76 * glowT
-		local portalLight = portalGlow:FindFirstChildOfClass("PointLight")
-		if portalLight then
-			portalLight.Brightness = 3.6 * glowT
-		end
-	end
-	local portalFloor = blastDoor:FindFirstChild("DoorPortalFloor")
-	if portalFloor and portalFloor:IsA("BasePart") then
-		portalFloor.Transparency = 1 - 0.72 * glowT
-	end
-
-	local statusBar = blastDoor:FindFirstChild("DoorStatusBar")
-	if statusBar and statusBar:IsA("BasePart") then
-		local closedColor = doorStatusBaseColor or Color3.fromRGB(224, 174, 82)
-		local openColor = Color3.fromRGB(84, 232, 148)
-		local color = closedColor:Lerp(openColor, clamped)
-		statusBar.Color = color
-		local light = statusBar:FindFirstChildOfClass("PointLight")
-		if light then
-			light.Color = color
-			light.Brightness = 1.05 + 1.35 * clamped
-		end
-	end
-end
-
-local function setBlastDoorOpen(open: boolean, instant: boolean?)
-	doorOpenedAt = if open then now() else 0
-	if world then
-		world:SetAttribute(Attr.World.DoorOpen, open)
-	end
-	cancelDoorAnim()
-	local arena = getActiveArena()
-	if arena ~= doorArenaRef then
-		doorArenaRef = arena
-		doorLeftClosed = nil
-		doorRightClosed = nil
-		doorLeftTrims = {}
-		doorRightTrims = {}
-		doorPortcullis = {}
-		doorStatusBaseColor = nil
-		doorOpenAlpha = 0
-	end
-	local blastDoor = arena and arena:FindFirstChild("BlastDoor")
-	if not blastDoor then
-		return
-	end
-	local left = blastDoor:FindFirstChild("DoorLeft")
-	local right = blastDoor:FindFirstChild("DoorRight")
-	local statusBar = blastDoor:FindFirstChild("DoorStatusBar")
-
-	if left and left:IsA("BasePart") and not doorLeftClosed then
-		doorLeftClosed = left.CFrame
-		doorLeftTrims = collectTrimOffsets(left, left.CFrame)
-	end
-	if right and right:IsA("BasePart") and not doorRightClosed then
-		doorRightClosed = right.CFrame
-		doorRightTrims = collectTrimOffsets(right, right.CFrame)
-	end
-	if #doorPortcullis == 0 then
-		for _, child in ipairs(blastDoor:GetChildren()) do
-			if child:IsA("BasePart") and string.sub(child.Name, 1, 16) == "PortcullisTooth_" then
-				table.insert(doorPortcullis, { part = child, closed = child.CFrame })
-			end
-		end
-	end
-	if statusBar and statusBar:IsA("BasePart") and not doorStatusBaseColor then
-		doorStatusBaseColor = statusBar.Color
-	end
-
-	local targetAlpha = if open then 1 else 0
-	local dur = if instant then 0 else (Config.BLAST_DOOR_ANIM_SECONDS or 1.15)
-	if dur <= 0 or math.abs(doorOpenAlpha - targetAlpha) < 0.001 then
-		applyBlastDoorPose(blastDoor, targetAlpha)
-		return
-	end
-
-	local startAlpha = doorOpenAlpha
-	local elapsed = 0
-	local capturedArena = arena
-	doorAnimConn = RunService.Heartbeat:Connect(function(dt: number)
-		if capturedArena ~= doorArenaRef or not blastDoor.Parent then
-			cancelDoorAnim()
-			return
-		end
-		elapsed += dt
-		local t = math.clamp(elapsed / dur, 0, 1)
-		local alpha = startAlpha + (targetAlpha - startAlpha) * t
-		applyBlastDoorPose(blastDoor, alpha)
-		if t >= 1 then
-			cancelDoorAnim()
-		end
-	end)
 end
 
 local function syncWorldAttributes()
@@ -375,7 +201,7 @@ local function beginCurrentRoom(myGen: number, arenaAlreadySwapped: boolean?)
 	if not arenaAlreadySwapped and worldBuilder and worldBuilder.swapArena then
 		worldBuilder.swapArena(world, roomDef.arena)
 	end
-	setBlastDoorOpen(false, true)
+	BlastDoor.setOpen(false, true)
 
 	if roomDef.isBossRoom then
 		local entryCue = if bossEntryCueFn then bossEntryCueFn(roomDef.bossKind) else "bossOhEntry"
@@ -405,7 +231,7 @@ local function beginCurrentRoom(myGen: number, arenaAlreadySwapped: boolean?)
 			if upgradeService then
 				upgradeService.offerRoomClearAll()
 			end
-			setBlastDoorOpen(true, false)
+			BlastDoor.setOpen(true, false)
 			Remotes.CombatSfx:FireAllClients("doorOpen", Vector3.new(0, 6, -65))
 		end
 	end)
@@ -417,7 +243,7 @@ local function stepDoorTrigger()
 	end
 	-- Wait for the Blast Door slide animation so clearing the final enemy near the North wall
 	-- never teleports the player out on frame 1 before they can see the door open or grab drops.
-	if now() - doorOpenedAt < (Config.BLAST_DOOR_ANIM_SECONDS or 0.7) then
+	if now() - BlastDoor.openedAt() < (Config.BLAST_DOOR_ANIM_SECONDS or 0.7) then
 		return
 	end
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -505,10 +331,8 @@ function RunDirector.chooseDifficulty(_player: Player, diffId: string)
 	end
 end
 
--- Starts or restarts a full 5-floor randomized run from Floor 1 Room 1 with fresh starter offers.
-local function launchFreshRun()
-	runGeneration += 1
-	local myGen = runGeneration
+-- Empties the arena: the running waves, then every enemy, drop and combat effect.
+local function stopBoard()
 	waveDirector.stop()
 	if enemyService then
 		enemyService.clear()
@@ -519,6 +343,9 @@ local function launchFreshRun()
 	if combatService then
 		combatService.clear()
 	end
+end
+
+local function resetRunState()
 	if upgradeService then
 		upgradeService.resetAll()
 	end
@@ -528,13 +355,21 @@ local function launchFreshRun()
 	if resetStyleAll then
 		resetStyleAll()
 	end
+end
+
+-- Starts or restarts a full 5-floor randomized run from Floor 1 Room 1 with fresh starter offers.
+local function launchFreshRun()
+	runGeneration += 1
+	local myGen = runGeneration
+	stopBoard()
+	resetRunState()
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.start(RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN), now())
 	local firstDef = currentRoomPlan()
 	if firstDef and worldBuilder and worldBuilder.swapArena then
 		worldBuilder.swapArena(world, firstDef.arena)
 	end
-	setBlastDoorOpen(false, true)
+	BlastDoor.setOpen(false, true)
 	repositionPlayersToSpawn(true)
 	syncWorldAttributes()
 
@@ -589,27 +424,10 @@ end
 -- return to (a place file in Studio, an unregistered universe) puts the player instead.
 function RunDirector.resetToPreparing()
 	runGeneration += 1
-	waveDirector.stop()
-	if enemyService then
-		enemyService.clear()
-	end
-	if dropService then
-		dropService.clear()
-	end
-	if combatService then
-		combatService.clear()
-	end
-	if upgradeService then
-		upgradeService.resetAll()
-	end
-	if resetReviveAll then
-		resetReviveAll()
-	end
-	if resetStyleAll then
-		resetStyleAll()
-	end
+	stopBoard()
+	resetRunState()
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
-	setBlastDoorOpen(false, true)
+	BlastDoor.setOpen(false, true)
 	syncWorldAttributes()
 end
 
@@ -620,26 +438,9 @@ function RunDirector.triggerWipe()
 		return
 	end
 	runGeneration += 1
-	waveDirector.stop()
-	if enemyService then
-		enemyService.clear()
-	end
-	if dropService then
-		dropService.clear()
-	end
-	if combatService then
-		combatService.clear()
-	end
-	if upgradeService then
-		upgradeService.resetAll()
-	end
-	if resetReviveAll then
-		resetReviveAll()
-	end
-	if resetStyleAll then
-		resetStyleAll()
-	end
-	setBlastDoorOpen(false, false)
+	stopBoard()
+	resetRunState()
+	BlastDoor.setOpen(false, false)
 	flow = RunFlow.onWipe(flow, now())
 	Remotes.CombatSfx:FireAllClients("runDefeat", Vector3.new(0, 4, 0))
 	syncWorldAttributes()
@@ -684,17 +485,8 @@ function RunDirector.debugJumpRoom(roomIndex: number, floorIndex: number?): (boo
 	end
 	runGeneration += 1
 	local myGen = runGeneration
-	waveDirector.stop()
-	if enemyService then
-		enemyService.clear()
-	end
-	if dropService then
-		dropService.clear()
-	end
-	if combatService then
-		combatService.clear()
-	end
-	setBlastDoorOpen(false, true)
+	stopBoard()
+	BlastDoor.setOpen(false, true)
 	repositionPlayersToSpawn(false)
 
 	flow = RunFlow.jumpToRoom(flow, roomIndex, now(), floorIndex)
@@ -734,12 +526,12 @@ function RunDirector.debugClearRoom(): (boolean, string?)
 			if upgradeService then
 				upgradeService.offerRoomClearAll()
 			end
-			setBlastDoorOpen(true, false)
+			BlastDoor.setOpen(true, false)
 			Remotes.CombatSfx:FireAllClients("doorOpen", Vector3.new(0, 6, -65))
 			return true, `Room {nextFlow.room} cleared (Door open)`
 		end
 	elseif flow.status == "transition" then
-		setBlastDoorOpen(true, false)
+		BlastDoor.setOpen(true, false)
 		return true, "Door opened"
 	end
 	return true, "Room cleared"
@@ -749,7 +541,7 @@ function RunDirector.debugOpenDoor(): (boolean, string?)
 	if flow.status == "fighting" and (flow.room < flow.roomCount or flow.floor < flow.floorCount) then
 		return RunDirector.debugClearRoom()
 	end
-	setBlastDoorOpen(true, false)
+	BlastDoor.setOpen(true, false)
 	Remotes.CombatSfx:FireAllClients("doorOpen", Vector3.new(0, 6, -65))
 	return true, "Blast door opened"
 end
@@ -767,17 +559,8 @@ end
 
 function RunDirector.debugForceState(status: "preparing" | "victory" | "defeat"): (boolean, string?)
 	runGeneration += 1
-	waveDirector.stop()
-	if enemyService then
-		enemyService.clear()
-	end
-	if dropService then
-		dropService.clear()
-	end
-	if combatService then
-		combatService.clear()
-	end
-	setBlastDoorOpen(false, true)
+	stopBoard()
+	BlastDoor.setOpen(false, true)
 	flow = RunFlow.forceStatus(flow, status, now())
 	if status == "victory" and upgradeService then
 		upgradeService.autoResolveAll()
@@ -797,7 +580,7 @@ function RunDirector.debugSetSandbox(enabled: boolean): (boolean, string?)
 	-- combat & spawner tests work immediately without remaining paused.
 	if enabled and flow.status ~= "fighting" then
 		flow = RunFlow.jumpToRoom(flow, math.max(flow.room, 1), now())
-		setBlastDoorOpen(false, true)
+		BlastDoor.setOpen(false, true)
 		repositionPlayersToSpawn(true)
 		syncWorldAttributes()
 	end
@@ -969,7 +752,7 @@ function RunDirector.start(dependencies: {
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
 	currentDifficulty = Config.DEFAULT_DIFFICULTY
-	setBlastDoorOpen(false, true)
+	BlastDoor.setOpen(false, true)
 	syncWorldAttributes()
 
 	Players.PlayerAdded:Connect(watchPlayer)

@@ -194,7 +194,7 @@ local function kill(enemy: Enemy)
 	ExpandedActions.onKill(enemy, position, liveTargets, tNow)
 	local onKill = ctx.onKill
 	if onKill then
-		onKill(position)
+		onKill(position, { summoned = enemy.summoner ~= nil, isBoss = enemy.spec.isBoss == true })
 	end
 end
 
@@ -598,7 +598,7 @@ end
 function EnemyService.start(dependencies: {
 	hurt: Types.HurtFn,
 	world: Instance,
-	onKill: ((Vector3) -> ())?,
+	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean }) -> ())?,
 	canGrab: ((Player) -> boolean)?,
 	setGrabbed: ((Player, boolean, number?, number?) -> ())?,
 	warnGrab: ((Player, number) -> ())?,

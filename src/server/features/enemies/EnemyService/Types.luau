@@ -280,7 +280,7 @@ export type Context = {
 	api: Api,
 	-- Dependencies handed to `start`.
 	hurt: HurtFn,
-	onKill: ((Vector3) -> ())?,
+	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean }) -> ())?,
 	canGrab: ((Player) -> boolean)?,
 	setGrabbed: ((Player, boolean, number?, number?) -> ())?,
 	warnGrab: ((Player, number) -> ())?,

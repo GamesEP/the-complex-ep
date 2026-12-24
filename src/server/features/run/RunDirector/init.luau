@@ -307,9 +307,10 @@ function RunDirector.getDifficulty(): string
 	return currentDifficulty
 end
 
-function RunDirector.onEnemyKilled()
-	if flow.status == "fighting" then
-		flow = RunFlow.recordKill(flow)
+-- Summoned enemies are left out: a summoner kept alive would otherwise pay without end.
+function RunDirector.onEnemyKilled(kill: { summoned: boolean, isBoss: boolean })
+	if flow.status == "fighting" and not kill.summoned then
+		flow = RunFlow.recordKill(flow, kill.isBoss)
 		if world then
 			world:SetAttribute(Attr.World.RunKills, flow.kills)
 		end

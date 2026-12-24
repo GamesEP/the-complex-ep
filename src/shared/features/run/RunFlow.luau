@@ -21,6 +21,8 @@ export type State = {
 	roomCount: number,
 	roomsCleared: number,
 	kills: number,
+	floorsCleared: number,
+	bossesDefeated: number,
 	startedAt: number,
 	endedAt: number?,
 }
@@ -47,6 +49,8 @@ function RunFlow.initial(roomCount: number?, floorCount: number?): State
 		roomCount = count,
 		roomsCleared = 0,
 		kills = 0,
+		floorsCleared = 0,
+		bossesDefeated = 0,
 		startedAt = 0,
 		endedAt = nil,
 	}
@@ -59,17 +63,22 @@ function RunFlow.start(state: State, now: number): State
 	nextState.room = 1
 	nextState.roomsCleared = 0
 	nextState.kills = 0
+	nextState.floorsCleared = 0
+	nextState.bossesDefeated = 0
 	nextState.startedAt = now
 	nextState.endedAt = nil
 	return nextState
 end
 
-function RunFlow.recordKill(state: State): State
+function RunFlow.recordKill(state: State, isBoss: boolean?): State
 	if state.status ~= "fighting" then
 		return state
 	end
 	local nextState = table.clone(state)
 	nextState.kills += 1
+	if isBoss then
+		nextState.bossesDefeated += 1
+	end
 	return nextState
 end
 
@@ -87,6 +96,9 @@ function RunFlow.onRoomCleared(state: State, now: number): State
 	end
 	local nextState = table.clone(state)
 	nextState.roomsCleared += 1
+	if state.room >= state.roomCount then
+		nextState.floorsCleared += 1
+	end
 	if state.room >= state.roomCount and state.floor >= state.floorCount then
 		nextState.status = "victory"
 		nextState.endedAt = now
@@ -135,6 +147,7 @@ function RunFlow.jumpToRoom(state: State, roomIndex: number, now: number, floorI
 	nextState.floor = nextFloor
 	nextState.room = clampedRoom
 	nextState.roomsCleared = (nextFloor - 1) * state.roomCount + math.max(clampedRoom - 1, 0)
+	nextState.floorsCleared = nextFloor - 1
 	if nextState.startedAt <= 0 then
 		nextState.startedAt = now
 	end
@@ -157,6 +170,7 @@ function RunFlow.forceStatus(state: State, status: "preparing" | "victory" | "de
 		nextState.floor = state.floorCount
 		nextState.room = state.roomCount
 		nextState.roomsCleared = state.roomCount * state.floorCount
+		nextState.floorsCleared = state.floorCount
 	end
 	return nextState
 end
@@ -173,6 +187,26 @@ function RunFlow.summary(state: State, now: number): Summary
 		totalRoomCount = state.roomCount * state.floorCount,
 		kills = state.kills,
 		elapsedSeconds = elapsed,
+	}
+end
+
+-- What the run is paid for, in the shape of `Progression.RunTotals`.
+function RunFlow.totals(
+	state: State,
+	difficulty: string
+): {
+	kills: number,
+	roomsCleared: number,
+	floorsCleared: number,
+	bossesDefeated: number,
+	difficulty: string,
+}
+	return {
+		kills = state.kills,
+		roomsCleared = state.roomsCleared,
+		floorsCleared = state.floorsCleared,
+		bossesDefeated = state.bossesDefeated,
+		difficulty = difficulty,
 	}
 end
 
@@ -224,7 +258,7 @@ function RunFlow.selfTest()
 	local mf = RunFlow.start(RunFlow.initial(5, 5), 0)
 	for f = 1, 5 do
 		for r = 1, 5 do
-			mf = RunFlow.recordKill(mf)
+			mf = RunFlow.recordKill(mf, r == 5 and f >= 2)
 			mf = RunFlow.onRoomCleared(mf, (f - 1) * 100 + r * 10)
 			if f < 5 or r < 5 then
 				assert(is(mf.status, "transition"), `Floor {f} Room {r} opens transition`)
@@ -235,6 +269,18 @@ function RunFlow.selfTest()
 			end
 		end
 	end
+
+	local paid = RunFlow.totals(mf, "hard")
+	assert(paid.kills == 25 and paid.roomsCleared == 25, "every kill and room counts")
+	assert(paid.floorsCleared == 5 and paid.bossesDefeated == 4, "a full run clears 5 floors and 4 bosses")
+	assert(paid.difficulty == "hard", "the difficulty travels with the totals")
+
+	-- Falling in room 2 of floor 3 has cleared two floors.
+	local partial = RunFlow.onWipe(RunFlow.jumpToRoom(RunFlow.initial(5, 5), 2, 0, 3), 10)
+	assert(RunFlow.totals(partial, "normal").floorsCleared == 2, "an unfinished floor does not count")
+
+	local again = RunFlow.start(mf, 500)
+	assert(again.floorsCleared == 0 and again.bossesDefeated == 0, "a new run starts at zero")
 
 	-- Defeat on Room 2 + clean retry reset.
 	local d = RunFlow.start(RunFlow.initial(5, 5), 50)
@@ -296,6 +342,7 @@ function RunFlow.selfTest()
 			and forcedWin.endedAt == 40,
 		"forceStatus victory completes run"
 	)
+	assert(forcedWin.floorsCleared == forcedWin.floorCount, "a forced win clears every floor")
 	local forcedLoss = RunFlow.forceStatus(jumped, "defeat", 45)
 	assert(is(forcedLoss.status, "defeat") and forcedLoss.endedAt == 45, "forceStatus defeat ends run")
 	local forcedPrep = RunFlow.forceStatus(forcedLoss, "preparing", 50)

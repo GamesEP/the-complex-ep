@@ -78,6 +78,13 @@ function Progression.owed(total: number, paid: number): number
 	return math.max(total - paid, 0)
 end
 
+-- Cenizas as the player reads them: 1.561.
+function Progression.formatAmount(amount: number): string
+	local reversed = string.reverse(string.format("%d", amount))
+	local grouped = string.gsub(reversed, "(%d%d%d)", "%1.")
+	return (string.gsub(string.reverse(grouped), "^%.", ""))
+end
+
 -- A set of ids as a text attribute. Sorted, so an unchanged set writes the same value.
 function Progression.encodeIds(ids: { [string]: boolean }): string
 	local list: { string } = {}
@@ -444,7 +451,13 @@ local function testIds()
 	assert(next(Progression.decodeIds(nil)) == nil, "an attribute that has not arrived is an empty set")
 end
 
+local function testAmounts()
+	assert(Progression.formatAmount(1561) == "1.561" and Progression.formatAmount(1234567) == "1.234.567", "thousands")
+	assert(Progression.formatAmount(0) == "0" and Progression.formatAmount(100) == "100", "no stray point")
+end
+
 function Progression.selfTest()
+	testAmounts()
 	testPayout()
 	testCatalogue()
 	testPurchases()

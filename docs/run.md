@@ -16,7 +16,7 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 | [`RunDirector/`](../src/server/features/run/RunDirector/init.luau) | Server | Owns active `RunFlow` + `RunPlan`, Difficulty, `StartRun` / `RetryRun`, arena swapping, floor-exit upgrade auto-resolve, generation tokens, wipe detection, and `workspace.World` attributes. Its [`BlastDoor`](../src/server/features/run/RunDirector/BlastDoor.luau) sibling tweens the North Blast Door and remembers when it opened. |
 | [`WaveDirector.luau`](../src/server/features/enemies/WaveDirector.luau) | Server | Executes the waves for the current room (`runRoom(waves, onRoomCleared)`), enforces `MAX_ACTIVE_ENEMIES` (`Waves.capWave`), uses active arena obstacles, and aborts cleanly via generation tokens (`stop()`). |
 | [`StartScreen.luau`](../src/client/features/run/ui/StartScreen.luau) | Client UI | Pre-run Difficulty + Start Run screen (visible only when `World.RunState == "preparing"`). |
-| [`RunResult.luau`](../src/client/features/run/ui/RunResult.luau) | Client UI | End-of-run Victory / Defeat summary plate displaying floor progress (`PISO 01..05`), total rooms (`0..25`), time, kills, and `REINTENTAR RUN`. |
+| [`RunResult.luau`](../src/client/features/run/ui/RunResult.luau) | Client UI | End-of-run Victory / Defeat summary plate displaying floor progress (`PISO 01..05`), total rooms (`0..25`), time, kills, the Cenizas earned ([progression.md](progression.md#the-result-screen)), and `REINTENTAR RUN`. |
 | [`ArenaTheme.luau`](../src/client/features/world/ArenaTheme.luau) | Client | Rebinds automatically on arena swaps and tweens lighting/neons across `Config.FLOOR_THEMES[1..5]` (with boss-room intensification and emerald cleared state). |
 
 ## Replicated `workspace.World` attributes

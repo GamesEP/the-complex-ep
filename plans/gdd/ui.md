@@ -155,10 +155,12 @@ las cartas.
 - Estado claro (**Planta completada** o **Derrota**).
 - Resumen breve de la run: salas superadas, tiempo y enemigos derrotados.
 - La **nota de estilo** del jugador: letra media y mejor letra alcanzada (`CD-04`).
+- Las **Cenizas** ganadas, desglosadas en enemigos, salas, plantas y jefes, con el total y el saldo
+  nuevo. Si la partida no se pudo guardar, una sola línea lo dice en su lugar: `Esta partida no se pudo
+  guardar: no suma Cenizas.`
 - Botón principal **Reintentar** y botón **Volver al hub**.
 
-**Con la fase 3** *(sin construir: `RP-07`, `RP-30`, `RP-31`)* muestra también:
-- Las Cenizas ganadas, desglosadas, y el saldo nuevo.
+**Con la fase 3** *(sin construir: `RP-30`, `RP-31`)* muestra también:
 - El título de cada jugador del grupo.
 - En grupo, qué eligió cada miembro y la cuenta atrás, con dos botones: **Otra vez juntos** y **Volver
   al Lobby** (ver Seguir juntos en [systems.md](systems.md)). Quien tenga una bendición puede
@@ -168,8 +170,9 @@ las cartas.
 - Reiniciar la run/planta inmediatamente con un toque o botón de confirmación, sin pasos extra.
 
 **En pantalla pequeña (móvil):**
-- Panel centrado compacto con el resumen en 3 datos clave y botón **Reintentar** grande en la
-  parte inferior del panel.
+- Panel centrado compacto con el resumen, las Cenizas y el botón **Reintentar** grande en la parte
+  inferior del panel. En horizontal, el resumen y las Cenizas van en dos columnas; en vertical, uno
+  debajo del otro. Si no cabe todo, se desplaza el centro y los botones siguen a la vista.
 
 ---
 

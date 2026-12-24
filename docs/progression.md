@@ -90,6 +90,24 @@ zeros; a run that could not be saved writes nothing, and that is how the two are
 profile stops being `ready` during the run they keep the last payment, so read them together with
 `ProfileStatus`.
 
+## The result screen
+
+`RunResult` reads the attributes and draws them with `RunEarnings` (both in `client/features/run/ui/`).
+The breakdown shows only when `ProfileStatus` is `ready` and `RunEarnedTotal` is set, zeros included.
+Otherwise one line says the run was not saved, and it gives way to the breakdown if the profile turns
+`ready` while the screen is open. Amounts are written by `Progression.formatAmount`.
+
+Every height on the plate is fixed, so `plateLayout` knows what fits in `Layout.safe()` before drawing:
+
+| Layout | When | Shape |
+|---|---|---|
+| Side by side | The plate can be 560 units wide | Stats left, Cenizas right, buttons in one row |
+| Short | Side by side does not fit in height: a phone on its side with touch controls | The same with tighter rows, the floor tag on the heading's line and no subtitle |
+| Stacked | Narrower than that: a phone held upright | Stats, Cenizas, then the buttons one above the other |
+
+If the chosen one still does not fit, its middle scrolls and the buttons stay put. A new row changes
+`RunEarnings.height` or `STAT_ROWS`.
+
 ## Reading what happened
 
 ```
@@ -114,4 +132,5 @@ run a second time.
 
 ## Verifying
 
-`make test ONLY=shared` covers the rules. The service, its wiring and the attributes need Studio.
+`make test ONLY=shared` covers the rules. The service, its wiring, the attributes and the result
+screen need Studio.

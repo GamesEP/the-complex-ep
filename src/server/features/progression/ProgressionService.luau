@@ -32,7 +32,7 @@ local deps: Deps
 local ledger: { [number]: number } = {}
 -- The run total `run-paid` last recorded, so leaving from the result screen does not repeat it.
 local recorded: { [number]: number } = {}
--- The run's newest payment, for a player whose profile turns ready after it was made.
+-- The newest payment made to everyone, for a player whose profile turns ready after it was made.
 local latest: { totals: Progression.RunTotals, final: boolean }? = nil
 
 -- Writes nothing without a ready profile: an absent balance must not read as 0.
@@ -68,8 +68,7 @@ end
 
 -- Pays what `totals`, the whole run so far, is worth beyond what the run already paid. Safe to
 -- repeat. `final` says the run is over for this player, which is when it is recorded.
-function ProgressionService.grantRunReward(player: Player, totals: Progression.RunTotals, final: boolean)
-	latest = { totals = totals, final = final }
+local function pay(player: Player, totals: Progression.RunTotals, final: boolean)
 	if not deps.readProfile(player) then
 		return
 	end
@@ -94,6 +93,19 @@ function ProgressionService.grantRunReward(player: Player, totals: Progression.R
 		recorded[userId] = total
 		deps.record("progression", "run-paid", "a run was paid", { userId = userId, amount = owed, total = total })
 	end
+end
+
+-- Pays everyone for the run so far.
+function ProgressionService.payRun(totals: Progression.RunTotals, final: boolean)
+	latest = { totals = totals, final = final }
+	for _, player in Players:GetPlayers() do
+		pay(player, totals, final)
+	end
+end
+
+-- Pays one player who is leaving. Not `latest`: the run goes on for the others.
+function ProgressionService.payLeaver(player: Player, totals: Progression.RunTotals)
+	pay(player, totals, true)
 end
 
 local function purchase(player: Player, remote: string, kind: Progression.PurchaseKind, id: string)
@@ -150,7 +162,7 @@ end
 local function onStatus(player: Player)
 	publishProfile(player)
 	if latest then
-		ProgressionService.grantRunReward(player, latest.totals, latest.final)
+		pay(player, latest.totals, latest.final)
 	end
 end
 

@@ -10,7 +10,7 @@ and [`plans/gdd/unlocks.md`](../plans/gdd/unlocks.md).
 | `shared/features/progression/Progression.luau` | The rules: `payout`, `owed`, `refusal`, `buy`, `encodeIds`. Pure, with a `selfTest` |
 | `shared/features/run/RunFlow.luau` | Counts what a run is paid for; `totals` hands it over |
 | `server/features/progression/ProgressionService.luau` | Pays, sells, and publishes the attributes. Started in both places |
-| `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun` and `grantRunReward` through `start(deps)` |
+| `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun`, `payRun` and `payLeaver` through `start(deps)` |
 
 The profile itself, and what `update` promises, is in [persistence.md](persistence.md).
 
@@ -21,6 +21,7 @@ The profile itself, and what `update` promises, is in [persistence.md](persisten
 | A room is cleared | Everyone in the server | Only if it wins the run |
 | Defeat | Everyone in the server | Yes |
 | `ReturnToHub`, unless the run has not started | The player leaving, before the teleport starts | Yes |
+| A profile turns `ready` after one of these | That player, with the totals of the last payment made to everyone | Same as that payment |
 
 - **Payment comes before `RunState` changes**, so the result screen never opens on a payment that
   has not arrived.
@@ -39,11 +40,11 @@ progress adds nothing.
 
 - It goes up only when `ProfileService.update` answered `true`. A payment that was refused is still
   owed, and the next one covers it. A profile that turns `ready` late, or after its player
-  reconnects, is paid for everything the run has reached at once.
+  reconnects, is paid at once for what the last payment to everyone covered.
 - It is keyed by user id, not by `Player`: someone who drops and reconnects to the same run is not
   paid again. That is why the service has no `forget`.
 - `beginRun` empties it, and clears the last run's breakdown. `RunDirector` calls it on every fresh
-  start and retry.
+  start and retry, and when a run is abandoned for the start screen.
 
 ## Purchases
 
@@ -126,7 +127,8 @@ run a second time.
 
 - **A dropped connection loses the enemies of the room in progress.** Everything up to the last
   cleared room is already paid.
-- **A player who joins mid-run is paid for the whole run**, from its first room.
+- **A player who joins mid-run, or on the result screen, is paid for the whole run**, from its first
+  room. Only the party that travelled together can join.
 - The extras (protocols, blessing, boost) are not passed to `Progression.payout` yet: `RP-33`,
   `RP-36` and `RP-37` add them.
 

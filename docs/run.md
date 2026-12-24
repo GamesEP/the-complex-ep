@@ -46,13 +46,14 @@ Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated 
 
 ## Paying for the run
 
-`RunDirector` decides when a run pays and knows nothing about how. Two functions reach it through
+`RunDirector` decides when a run pays and knows nothing about how. Three functions reach it through
 `start(deps)`, both from `ProgressionService` ([progression.md](progression.md)):
 
-- `beginRun()`, from `launchFreshRun`: nobody has been paid for this run yet.
-- `grantRunReward(player, totals, final)`, with `RunFlow.totals`: for everyone after a cleared room
-  and at the end of the run, always before `RunState` changes; and for one player before
-  `ReturnToHub` teleports them. `final` is `true` when the run is over for that player.
+- `beginRun()`, from `launchFreshRun` and when a run is abandoned for the start screen: nobody has
+  been paid for this run yet.
+- `payRun(totals, final)`, with `RunFlow.totals`: everyone, after a cleared room and at the end of the
+  run, always before `RunState` changes. `final` is `true` when the run is over.
+- `payLeaver(player, totals)`: one player, before `ReturnToHub` teleports them.
 
 ## Waiting for saved profiles
 

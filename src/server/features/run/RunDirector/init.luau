@@ -27,8 +27,6 @@ local RunDirector = {}
 
 -- What a Run needs from an arriving player's teleport data (`TravelPlan.Arrival` satisfies it).
 type Arrival = { difficulty: string?, memberIds: { number }? }
--- The last argument: the run is over for this player.
-type GrantRunReward = (Player, Progression.RunTotals, boolean) -> ()
 
 local world: Instance = nil :: any
 local worldBuilder: any = nil
@@ -42,7 +40,9 @@ local getArrival: ((Player) -> Arrival)? = nil
 -- False while the player's saved profile is loading. Absent means settled.
 local isProfileSettled: ((Player) -> boolean)? = nil
 local beginRunFn: (() -> ())? = nil
-local grantRunRewardFn: GrantRunReward? = nil
+-- The boolean: the run is over.
+local payRunFn: ((Progression.RunTotals, boolean) -> ())? = nil
+local payLeaverFn: ((Player, Progression.RunTotals) -> ())? = nil
 local autoStartScheduled = false
 local launchWaiting = false
 local expectedTeleportMembers: { number }? = nil
@@ -138,18 +138,18 @@ local function syncWorldAttributes()
 	world:SetAttribute(Attr.World.Difficulty, currentDifficulty)
 end
 
-local function payPlayer(player: Player, final: boolean)
-	if grantRunRewardFn then
-		grantRunRewardFn(player, RunFlow.totals(flow, currentDifficulty), final)
-	end
-end
-
 -- Pays everyone for the run so far; repeating it is safe (docs/progression.md). Called before
 -- `syncWorldAttributes`, so the result screen never opens on a payment that has not arrived.
 local function payEveryone()
-	local final = flow.status == "victory" or flow.status == "defeat"
-	for _, player in ipairs(Players:GetPlayers()) do
-		payPlayer(player, final)
+	if payRunFn then
+		payRunFn(RunFlow.totals(flow, currentDifficulty), flow.status == "victory" or flow.status == "defeat")
+	end
+end
+
+-- Whatever the last run paid says nothing about the next one.
+local function beginPayments()
+	if beginRunFn then
+		beginRunFn()
 	end
 end
 
@@ -385,9 +385,7 @@ local function launchFreshRun()
 	local myGen = runGeneration
 	stopBoard()
 	resetRunState()
-	if beginRunFn then
-		beginRunFn()
-	end
+	beginPayments()
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.start(RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN), now())
 	local firstDef = currentRoomPlan()
@@ -451,6 +449,7 @@ function RunDirector.resetToPreparing()
 	runGeneration += 1
 	stopBoard()
 	resetRunState()
+	beginPayments()
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
 	BlastDoor.setOpen(false, true)
 	syncWorldAttributes()
@@ -495,8 +494,8 @@ end
 function RunDirector.returnToHub(player: Player)
 	-- Before the teleport: once it starts, the next server may already hold the profile
 	-- (docs/persistence.md).
-	if flow.status ~= "preparing" then
-		payPlayer(player, true)
+	if payLeaverFn and flow.status ~= "preparing" then
+		payLeaverFn(player, RunFlow.totals(flow, currentDifficulty))
 	end
 	if onReturnLobbyRequest then
 		onReturnLobbyRequest(player)
@@ -594,7 +593,9 @@ function RunDirector.debugForceState(status: "preparing" | "victory" | "defeat")
 	stopBoard()
 	BlastDoor.setOpen(false, true)
 	flow = RunFlow.forceStatus(flow, status, now())
-	if status ~= "preparing" then
+	if status == "preparing" then
+		beginPayments()
+	else
 		payEveryone()
 	end
 	if status == "victory" and upgradeService then
@@ -759,7 +760,8 @@ function RunDirector.start(dependencies: {
 	getArrival: ((Player) -> Arrival)?,
 	isProfileSettled: ((Player) -> boolean)?,
 	beginRun: (() -> ())?,
-	grantRunReward: GrantRunReward?,
+	payRun: ((Progression.RunTotals, boolean) -> ())?,
+	payLeaver: ((Player, Progression.RunTotals) -> ())?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -779,7 +781,8 @@ function RunDirector.start(dependencies: {
 	getArrival = dependencies.getArrival
 	isProfileSettled = dependencies.isProfileSettled
 	beginRunFn = dependencies.beginRun
-	grantRunRewardFn = dependencies.grantRunReward
+	payRunFn = dependencies.payRun
+	payLeaverFn = dependencies.payLeaver
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied

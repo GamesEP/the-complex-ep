@@ -19,6 +19,7 @@ local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 local Facing = require(Shared.features.enemies.Facing)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 local Hitbox = require(Shared.features.enemies.Hitbox)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 local Axe = require(script.Parent.Axe)
 local Common = require(script.Parent.Common)
 local SynergyDirector = require(script.Parent.SynergyDirector)
@@ -363,13 +364,15 @@ local function reflectDirection(origin: Vector3, currentVelocity: Vector3, shoot
 	return if currentVelocity.Magnitude > 1e-3 then -currentVelocity.Unit else Vector3.new(0, 0, -1)
 end
 
-local function applyProjectileParry(shot: Projectile, position: Vector3, t: number): Vector3
+local function applyProjectileParry(shot: Projectile, player: Player, position: Vector3, t: number): Vector3
 	-- Deflect the shot back toward the shooter (or nearest enemy) at boosted speed.
 	local dir = reflectDirection(position, shot.velocity, shot.shooter)
 	local speed = shot.velocity.Magnitude * Config.PARRY_PROJECTILE_SPEED_MULTIPLIER
 	shot.reflected = true
 	shot.velocity = dir * speed
-	shot.damage = Config.PARRY_PROJECTILE_DAMAGE
+	local stats = PermanentStats.of(player)
+	shot.damage = Config.PARRY_PROJECTILE_DAMAGE * (1 + stats.parryProjectileDamage)
+	shot.armorMult = 1 + stats.eliteArmorDamage
 	shot.expiresAt = t + Config.PARRY_PROJECTILE_LIFE
 	if shot.model then
 		for _, desc in ipairs(shot.model:GetDescendants()) do
@@ -468,7 +471,11 @@ local function hitReflectedProjectile(shot: Projectile, position: Vector3): bool
 			local dz = enemy.body.Position.Z - position.Z
 			local hitRange = Config.PROJECTILE_HIT_RADIUS + enemy.radius
 			if dx * dx + dz * dz <= hitRange * hitRange then
-				ctx.api.damage(enemy, shot.damage, { tier = "medium", sourcePos = position })
+				ctx.api.damage(
+					enemy,
+					shot.damage,
+					{ tier = "medium", sourcePos = position, armorMult = shot.armorMult }
+				)
 				Remotes.CombatSfx:FireAllClients("playerHit", enemy.body.Position)
 				return true
 			end
@@ -501,7 +508,7 @@ local function hitPlayerProjectile(
 			local landed, outcome =
 				ctx.hurt(target.player, shot.damage, { canBlock = true, canParry = shot.canParry, origin = position })
 			if outcome == "parry" then
-				return false, applyProjectileParry(shot, position, t)
+				return false, applyProjectileParry(shot, target.player, position, t)
 			elseif landed then
 				if shot.isChainHook and not barrierUp then
 					local stunDur = (shot.chainStun or 0.65) * (if outcome == "block" then 0.45 else 1)

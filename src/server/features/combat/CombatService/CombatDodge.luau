@@ -16,6 +16,7 @@ local Remotes = require(Shared.core.Net.Remotes)
 local Defense = require(Shared.features.combat.Defense)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local CombatCommon = require(script.Parent.CombatCommon)
 local CombatModifiers = require(script.Parent.CombatModifiers)
@@ -56,14 +57,16 @@ end
 -- A hit the Dash's i-frames swallowed at `t`. `origin` is where the attack came from, when the
 -- attack said; otherwise the slow centres on the player.
 function CombatDodge.onDodged(player: Player, t: number, origin: Vector3?)
-	if not Defense.isPerfectDodge(ctx.dashStartedAt[player], t, ctx.perfectDodged[player] == true) then
+	local stats = PermanentStats.of(player)
+	local alreadyAwarded = ctx.perfectDodged[player] == true
+	if not Defense.isPerfectDodge(ctx.dashStartedAt[player], t, alreadyAwarded, stats.perfectDodgeWindow) then
 		return
 	end
 	ctx.perfectDodged[player] = true
 	local root = rootOf(player)
 	local center = origin or (if root then root.Position else nil)
 	if center then
-		local slowUntil = t + Config.PERFECT_DODGE_SLOW_SECONDS
+		local slowUntil = t + Config.PERFECT_DODGE_SLOW_SECONDS + stats.perfectDodgeSlowSeconds
 		for _, enemy in ipairs(ctx.enemies.list()) do
 			if
 				not enemy.dead

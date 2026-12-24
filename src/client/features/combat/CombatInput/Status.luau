@@ -16,6 +16,7 @@ local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
 local Abilities = require(Shared.features.combat.Abilities)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local Context = require(script.Parent.Context)
 
@@ -88,7 +89,11 @@ function Status.isActionBlocked(): boolean
 end
 
 function Status.blockCooldown(): number
-	return CombatState.blockCooldown(Config.BLOCK_COOLDOWN, player:GetAttribute(Attr.Player.DebugNoCooldowns) == true)
+	return CombatState.blockCooldown(
+		Config.BLOCK_COOLDOWN,
+		PermanentStats.of(player).blockCooldown,
+		player:GetAttribute(Attr.Player.DebugNoCooldowns) == true
+	)
 end
 
 function Status.hasDoubleDash(): boolean
@@ -127,7 +132,13 @@ function Status.effectiveCooldown(baseCooldown: number, level: number): number
 	end
 	local _, lvCd = Abilities.levelMultipliers(math.max(level, 1))
 	-- The same floor CombatService applies, so the predicted cooldown cannot run ahead of the server's.
-	return CombatModifiers.abilityCooldown(baseCooldown, lvCd, cooldownMult(), Config.ABILITY_MIN_COOLDOWN)
+	return CombatModifiers.abilityCooldown(
+		baseCooldown,
+		lvCd,
+		cooldownMult(),
+		PermanentStats.of(player).abilityCooldown,
+		Config.ABILITY_MIN_COOLDOWN
+	)
 end
 
 -- The combat input gate. Matches RunDirector.isPaused(): blocks combat inputs while in the Hub,

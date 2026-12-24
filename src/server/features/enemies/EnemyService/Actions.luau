@@ -225,7 +225,7 @@ local function phantomFinisher(ctx: StepContext)
 		heavy = true,
 	})
 	if outcome == "parry" then
-		board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+		Common.stunParried(enemy, target.player)
 	end
 end
 
@@ -266,7 +266,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 				})
 				if outcome == "parry" then
 					-- Parrying a melee strike hard-stuns the attacker in place with dazed visuals.
-					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+					Common.stunParried(enemy, target.player)
 				elseif landed and enemy.kind == "jailer" and board.applySlow then
 					-- Carcelero de Cadenas: Grillete de Lastre applies 2.5 s -25% slow on melee hit.
 					board.applySlow(target.player, Config.JAILER_SHACKLE_SLOW, Config.JAILER_SHACKLE_DURATION)
@@ -314,7 +314,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 				local _, outcome =
 					board.hurt(candidate.player, tickDamage, { canBlock = true, canParry = true, origin = position })
 				if outcome == "parry" then
-					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+					Common.stunParried(enemy, candidate.player)
 					break
 				end
 			end
@@ -589,7 +589,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 					{ canBlock = true, canParry = true, heavy = true, origin = position }
 				)
 				if outcome == "parry" then
-					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+					Common.stunParried(enemy, candidate.player)
 					break
 				end
 			end
@@ -718,7 +718,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			if target.root.Parent and Hitbox.inEllipsoid(pos, target.root.Position, radius, height) then
 				local _, outcome = board.hurt(target.player, damage, { canBlock = true, canParry = true, origin = pos })
 				if outcome == "parry" then
-					board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+					Common.stunParried(enemy, target.player)
 				end
 			end
 		end
@@ -764,7 +764,7 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 		if Hitbox.inEllipsoid(nextPos, target.root.Position, reach, height) then
 			local _, outcome = board.hurt(target.player, damage, { canBlock = true, canParry = true, origin = nextPos })
 			if outcome == "parry" then
-				board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+				Common.stunParried(enemy, target.player)
 			end
 		end
 		return nil

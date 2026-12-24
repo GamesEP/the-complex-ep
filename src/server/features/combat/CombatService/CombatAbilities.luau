@@ -19,6 +19,7 @@ local CombatAudio = require(Shared.features.combat.CombatAudio)
 local CombatState = require(Shared.features.combat.CombatState)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local CombatCommon = require(script.Parent.CombatCommon)
 local CombatHits = require(script.Parent.CombatHits)
@@ -352,9 +353,10 @@ local function buffed(player: Player, base: number, t: number): number
 		* DropBuffs.damageMultiplier(player:GetAttribute(Attr.Player.DamageBuffUntil), t, Config.BUFF_DAMAGE_MULTIPLIER)
 end
 
--- How long a duration buff (Coraza, Barrera) lasts at `level`.
-local function levelledDuration(base: number, level: number): number
-	return base * (1 + (level - 1) * Config.ABILITY_DURATION_LEVEL_STEP)
+-- How long what `player` casts at `level` lasts, their skill tree included.
+local function abilityDuration(player: Player, base: number, level: number): number
+	local levelled = base * (1 + (level - 1) * Config.ABILITY_DURATION_LEVEL_STEP)
+	return levelled * (1 + PermanentStats.of(player).abilityDuration)
 end
 
 -- Plays a shared ability's cast cue for observing clients only: the caster already predicted the
@@ -372,7 +374,7 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 	-- Rugido: primal war cry that stuns every enemy in radius (canceling windups/grabs) and grants
 	-- the caster a +50% damage buff (`DamageBuffUntil`, scaled by ability level).
 	taunt = function(player, root, facing, t, level)
-		local buffUntil = t + levelledDuration(Config.TAUNT_DAMAGE_BUFF_DURATION, level)
+		local buffUntil = t + abilityDuration(player, Config.TAUNT_DAMAGE_BUFF_DURATION, level)
 		local currentBuff = player:GetAttribute(Attr.Player.DamageBuffUntil)
 		if type(currentBuff) ~= "number" or buffUntil > currentBuff then
 			player:SetAttribute(Attr.Player.DamageBuffUntil, buffUntil)
@@ -403,7 +405,7 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 
 	-- Coraza: personal armored self-buff cutting ALL incoming damage by 50% (see `buffReduction`).
 	bulwark = function(player, root, _facing, t, level)
-		local duration = levelledDuration(Config.BULWARK_DURATION, level)
+		local duration = abilityDuration(player, Config.BULWARK_DURATION, level)
 		player:SetAttribute(Attr.Player.BulwarkUntil, t + duration)
 		broadcastAnimOthers(player, "bulwark")
 		broadcastAbilityCastSfx(player, "bulwark", root.Position)
@@ -436,6 +438,8 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 	-- Santuario: drops a persistent 10 s healing zone on the floor that steadily heals every player passing through.
 	healPulse = function(player, root, _facing, t, level)
 		local scale = abilityDamageScale(level)
+		-- Levels make Santuario heal more, not last longer, so its duration is always level 1's.
+		local duration = abilityDuration(player, Config.HEAL_ZONE_DURATION, 1)
 		local floorPoint = Vector3.new(root.Position.X, 0, root.Position.Z)
 		for _, entry in ipairs(playersNear(floorPoint, Config.HEAL_ZONE_RADIUS)) do
 			heal(entry.humanoid, Config.HEAL_ZONE_INITIAL_BURST * scale)
@@ -443,19 +447,19 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 		table.insert(healZones, {
 			position = floorPoint,
 			radius = Config.HEAL_ZONE_RADIUS,
-			untilAt = t + Config.HEAL_ZONE_DURATION,
+			untilAt = t + duration,
 			nextTickAt = t + Config.HEAL_ZONE_TICK_SECONDS,
 			healScale = scale,
 		})
 		broadcastAnimOthers(player, "healPulse")
 		broadcastAbilityCastSfx(player, "healPulse", root.Position)
-		Remotes.CombatVfx:FireAllClients("healZone", floorPoint, Config.HEAL_ZONE_RADIUS, Config.HEAL_ZONE_DURATION)
+		Remotes.CombatVfx:FireAllClients("healZone", floorPoint, Config.HEAL_ZONE_RADIUS, duration)
 	end,
 
 	-- Barrera: wraps every living player in a 100%-absorbing stained-glass barrier with its own
 	-- HP pool (scaled by ability level) that blocks enemies outside `PROTECT_BARRIER_RADIUS`.
 	protectField = function(player, root, _facing, t, level)
-		local duration = levelledDuration(Config.PROTECT_BUFF_DURATION, level)
+		local duration = abilityDuration(player, Config.PROTECT_BUFF_DURATION, level)
 		local untilAt = t + duration
 		local maxShield = math.round(Config.PROTECT_BARRIER_HP * abilityDamageScale(level))
 		for _, other in ipairs(Players:GetPlayers()) do

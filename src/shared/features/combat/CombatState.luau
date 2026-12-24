@@ -89,12 +89,13 @@ function CombatState.canPerformAction(action: ActionKind, snap: GuardSnapshot): 
 	return true
 end
 
--- Effective Block release cooldown shared by client prediction and server authority.
-function CombatState.blockCooldown(baseCooldown: number, debugNoCooldowns: boolean?): number
+-- Effective Block release cooldown shared by client prediction, HUD and server authority.
+-- `reduction` is the fraction the skill tree takes off (`PermanentStats` "blockCooldown").
+function CombatState.blockCooldown(baseCooldown: number, reduction: number, debugNoCooldowns: boolean?): number
 	if debugNoCooldowns == true then
 		return 0
 	end
-	return math.max(baseCooldown, 0)
+	return math.max(baseCooldown * (1 - reduction), 0)
 end
 
 -- Movement and rotation policy for each combat phase. During Startup, Active, Lunge, Hitstop,

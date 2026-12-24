@@ -13,6 +13,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local Context = require(script.Parent.Context)
 local Status = require(script.Parent.Status)
@@ -83,12 +84,10 @@ function DefensiveInput.dash()
 	-- contact so slamming into an obstacle never flings the player upward or out of the room.
 	ctx.dashToken += 1
 	local myDashToken = ctx.dashToken
-	local dashDist = Config.DASH_DISTANCE
-		* (
-			if player:GetAttribute(Attr.Player.HasDashBoost) == true
-				then (Config.DASH_BOOST_DISTANCE_MULT or 1.25)
-				else 1
-		)
+	local boostMult = if player:GetAttribute(Attr.Player.HasDashBoost) == true
+		then (Config.DASH_BOOST_DISTANCE_MULT or 1.25)
+		else 1
+	local dashDist = Config.DASH_DISTANCE * (boostMult + PermanentStats.of(player).dashDistance)
 	ctx.activeDash = CombatMotion.startSafeVelocity(root, direction, dashDist / Config.DASH_DURATION)
 	task.delay(Config.DASH_DURATION, function()
 		if ctx.dashToken == myDashToken then

@@ -12,6 +12,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Abilities = require(Shared.features.combat.Abilities)
 local Rules = require(Shared.features.combat.CombatModifiers)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local CombatModifiers = {}
 
@@ -74,7 +75,13 @@ function CombatModifiers.abilityCooldown(player: Player, baseCooldown: number, l
 		return 0
 	end
 	local _, cdMult = Abilities.levelMultipliers(level)
-	return Rules.abilityCooldown(baseCooldown, cdMult, upgradeCooldownMult(player), Config.ABILITY_MIN_COOLDOWN)
+	return Rules.abilityCooldown(
+		baseCooldown,
+		cdMult,
+		upgradeCooldownMult(player),
+		PermanentStats.of(player).abilityCooldown,
+		Config.ABILITY_MIN_COOLDOWN
+	)
 end
 
 function CombatModifiers.debugDamageMult(player: Player): number

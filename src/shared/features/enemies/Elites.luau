@@ -115,12 +115,13 @@ function Elites.armorMax(health: number, affix: string): number
 	return math.max(1, math.round(health * Config.ELITE_ARMOR_FRACTION * mult))
 end
 
--- A damaging hit of `tier` landing on `state`.
-function Elites.hit(state: ArmorState, damage: number, tier: string): ArmorHit
+-- A damaging hit of `tier` landing on `state`. `armorMult` is the attacker's own bonus against
+-- armour (Quiebre in the skill tree); the health the hit takes never sees it.
+function Elites.hit(state: ArmorState, damage: number, tier: string, armorMult: number?): ArmorHit
 	if state.armor <= 0 then
 		return { armor = 0, held = false, broke = false }
 	end
-	local mult = Config.ELITE_ARMOR_DAMAGE_MULT[tier] or 1
+	local mult = (Config.ELITE_ARMOR_DAMAGE_MULT[tier] or 1) * (armorMult or 1)
 	local left = math.max(state.armor - damage * mult, 0)
 	return { armor = left, held = true, broke = left <= 0 }
 end
@@ -205,6 +206,8 @@ local function testArmor()
 	assert(light.held and not light.broke and light.armor == 20, "a light hit chips and holds")
 	local heavy = Elites.hit({ armor = 20, armorMax = 30, lastHitAt = 0 }, 10, "heavy")
 	assert(heavy.held and heavy.broke and heavy.armor == 0, "a heavy hit breaks it, and the breaking hit held")
+	local quiebre = Elites.hit(state, 10, "light", 1.15)
+	assert(math.abs(quiebre.armor - 18.5) < 1e-9, "an armour bonus of 15% takes 15% more armour")
 	local after = Elites.hit({ armor = 0, armorMax = 30, lastHitAt = 0 }, 10, "light")
 	assert(not after.held and not after.broke, "broken armour no longer holds hitstun off")
 	local stun = Elites.stunHit(state)

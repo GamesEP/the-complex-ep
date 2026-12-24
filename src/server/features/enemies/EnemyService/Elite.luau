@@ -112,11 +112,18 @@ end
 
 -- A damaging hit. Returns true while the armour held it, so the caller skips hitstun. A hit that
 -- breaks the armour stuns through `stun` instead (the break is the payoff, not a flinch).
-function Elite.absorbHit(enemy: Enemy, damage: number, tier: string, t: number, stun: (Enemy, number) -> ()): boolean
+function Elite.absorbHit(
+	enemy: Enemy,
+	damage: number,
+	hitInfo: Types.HitInfo?,
+	t: number,
+	stun: (Enemy, number) -> ()
+): boolean
 	if enemy.elite == nil or enemy.armor <= 0 then
 		return false
 	end
-	local result = Elites.hit(stateOf(enemy), damage, tier)
+	local tier = if hitInfo and hitInfo.tier then hitInfo.tier else "light"
+	local result = Elites.hit(stateOf(enemy), damage, tier, if hitInfo then hitInfo.armorMult else nil)
 	enemy.armorLastHitAt = t
 	setArmor(enemy, result.armor)
 	if result.broke then

@@ -889,8 +889,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 	-- Elite armour takes the hit alongside health; while it holds, the hit does not flinch. Damage
 	-- over time skips both: it neither staggers nor wears armour down.
 	local overTime = hitInfo ~= nil and hitInfo.noStagger == true
-	local armorHeld = overTime
-		or Elite.absorbHit(enemy, amount, if hitInfo and hitInfo.tier then hitInfo.tier else "light", t, hardStun)
+	local armorHeld = overTime or Elite.absorbHit(enemy, amount, hitInfo, t, hardStun)
 	-- Inquisidor Sombrío reactive escape: vanishes into dark smoke to a safe flank when punished
 	-- below 55% HP (with a 10 s cooldown so players can finish it after forcing the escape).
 	if

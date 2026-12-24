@@ -81,18 +81,24 @@ function Defense.resolveHit(rawDamage: number, ctx: HitContext): (number, HitOut
 	return rawDamage * defenseFactor, "hit"
 end
 
--- Attack-speed multiplier from active Escarcha (Frost) stacks. Shared by CombatService and client input.
 -- A hit that the Dash's i-frames swallowed is a perfect dodge when it landed within
--- `PERFECT_DODGE_WINDOW` of the Dash starting, and only the first such hit of a Dash counts.
-function Defense.isPerfectDodge(dashStartedAt: number?, hitAt: number, alreadyAwarded: boolean): boolean
+-- `PERFECT_DODGE_WINDOW` + `extraWindow` (the skill tree's part) of the Dash starting, and only the
+-- first such hit of a Dash counts.
+function Defense.isPerfectDodge(
+	dashStartedAt: number?,
+	hitAt: number,
+	alreadyAwarded: boolean,
+	extraWindow: number
+): boolean
 	if alreadyAwarded or type(dashStartedAt) ~= "number" then
 		return false
 	end
 	local since = hitAt - dashStartedAt
 	-- A hair of slack so a hit exactly on the edge is not lost to float rounding.
-	return since >= 0 and since <= Config.PERFECT_DODGE_WINDOW + 1e-6
+	return since >= 0 and since <= Config.PERFECT_DODGE_WINDOW + extraWindow + 1e-6
 end
 
+-- Attack-speed multiplier from active Escarcha (Frost) stacks. Shared by CombatService and client input.
 function Defense.attackSpeedMultiplier(frostStacks: any, frostUntil: any, now: number): number
 	if type(frostUntil) ~= "number" or now >= frostUntil then
 		return 1
@@ -301,11 +307,13 @@ end
 
 local function testPerfectDodge()
 	local w = Config.PERFECT_DODGE_WINDOW
-	assert(Defense.isPerfectDodge(10, 10 + w, false), "a hit at the edge of the window is perfect")
-	assert(not Defense.isPerfectDodge(10, 10 + w + 0.01, false), "later in the i-frames is an ordinary dodge")
-	assert(not Defense.isPerfectDodge(10, 9.9, false), "a hit before the Dash is not dodged by it")
-	assert(not Defense.isPerfectDodge(10, 10.05, true), "one perfect dodge per Dash")
-	assert(not Defense.isPerfectDodge(nil, 10, false), "no Dash, no perfect dodge")
+	assert(Defense.isPerfectDodge(10, 10 + w, false, 0), "a hit at the edge of the window is perfect")
+	assert(not Defense.isPerfectDodge(10, 10 + w + 0.01, false, 0), "later in the i-frames is an ordinary dodge")
+	assert(Defense.isPerfectDodge(10, 10 + w + 0.01, false, 0.02), "unless the tree widened the window")
+	assert(not Defense.isPerfectDodge(10, 10 + w + 0.03, false, 0.02), "and only by what it adds")
+	assert(not Defense.isPerfectDodge(10, 9.9, false, 0.02), "a hit before the Dash is not dodged by it")
+	assert(not Defense.isPerfectDodge(10, 10.05, true, 0.02), "one perfect dodge per Dash")
+	assert(not Defense.isPerfectDodge(nil, 10, false, 0.02), "no Dash, no perfect dodge")
 	assert(w < Config.DASH_IFRAMES, "the window sits inside the i-frames")
 end
 

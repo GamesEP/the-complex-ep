@@ -28,6 +28,7 @@ local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local Types = require(script.Types)
 local CombatModifiers = require(script.CombatModifiers)
@@ -694,7 +695,7 @@ function CombatService.heavyAttack(player: Player, aim: Vector3)
 	CombatCoup.tryFinish(player, root, facing, t)
 
 	-- A lingering wide horizontal crescent cleave with the test sword.
-	local damage = Config.HEAVY_ATTACK_DAMAGE * dmgMult
+	local damage = Config.HEAVY_ATTACK_DAMAGE * dmgMult * (1 + PermanentStats.of(player).heavyFinisherDamage)
 	Remotes.CombatVfx:FireAllClients("heavyAttack", player, root.Position, facing)
 	spawnActiveHitbox({
 		owner = player,
@@ -754,7 +755,11 @@ function CombatService.attack(player: Player, aim: Vector3)
 			now(),
 			Config.BUFF_DAMAGE_MULTIPLIER
 		)
-	local hitTier: "light" | "medium" = if step >= Config.COMBO_HITS then "medium" else "light"
+	local isFinisher = step >= Config.COMBO_HITS
+	if isFinisher then
+		damage *= 1 + PermanentStats.of(player).heavyFinisherDamage
+	end
+	local hitTier: "light" | "medium" = if isFinisher then "medium" else "light"
 	broadcastOthers(player, CombatAudio.attackCue(step, Config.COMBO_HITS), root.Position, step)
 	broadcastAnimOthers(player, "attack", step)
 
@@ -769,7 +774,7 @@ function CombatService.attack(player: Player, aim: Vector3)
 		tier = hitTier,
 		startedAt = t,
 		duration = CombatState.activeHitboxDuration("attack", step),
-		styleEvent = if step >= Config.COMBO_HITS then "finisher" else "hit",
+		styleEvent = if isFinisher then "finisher" else "hit",
 		move = `combo{step}`,
 	})
 end

@@ -21,7 +21,13 @@ export type Enemy = {
 	state: any,
 }
 export type HitTier = "light" | "medium" | "heavy"
-export type HitInfo = { tier: HitTier?, sourcePos: Vector3?, trueDamage: boolean? }
+export type HitInfo = {
+	tier: HitTier?,
+	sourcePos: Vector3?,
+	trueDamage: boolean?,
+	-- The attacker's bonus against elite armour; health damage ignores it.
+	armorMult: number?,
+}
 export type ShoveSpec = {
 	direction: Vector3,
 	distance: number,

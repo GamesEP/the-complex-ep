@@ -258,7 +258,7 @@ function ExpandedActions.stepEnemyPassives(
 				{ canBlock = true, canParry = true, origin = pos }
 			)
 			if outcome == "parry" then
-				board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+				Common.stunParried(enemy, target.player)
 			end
 		end
 	end
@@ -871,7 +871,7 @@ ExpandedActions.HANDLERS = {
 		if Hitbox.inEllipsoid(pos, target.root.Position, rad, 4.2) then
 			local landed, outcome = board.hurt(target.player, dmg, { canBlock = true, canParry = true, origin = pos })
 			if outcome == "parry" then
-				board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+				Common.stunParried(enemy, target.player)
 			elseif landed then
 				local pushDir = flatDirTo(pos, target.root.Position)
 				local share = if outcome == "block" then 0.5 else 1

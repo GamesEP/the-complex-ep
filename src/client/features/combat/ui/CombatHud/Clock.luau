@@ -12,9 +12,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
+local CombatState = require(Shared.features.combat.CombatState)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
 local Abilities = require(Shared.features.combat.Abilities)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local Buffs = require(script.Parent.Buffs)
 local Common = require(script.Parent.Common)
@@ -32,7 +34,7 @@ export type Sinks = {
 
 local Clock = {}
 
-local function slotTimes(player: Player, slot: number, cdMult: number): (any, number)
+local function slotTimes(player: Player, slot: number, cdMult: number, treeReduction: number): (any, number)
 	local abilityId = player:GetAttribute(Attr.abilitySlot(slot))
 	local ability = if type(abilityId) == "string" and abilityId ~= "" then Config.ABILITIES[abilityId] else nil
 	if not ability then
@@ -41,7 +43,7 @@ local function slotTimes(player: Player, slot: number, cdMult: number): (any, nu
 	local lv = CombatModifiers.abilityLevel(player:GetAttribute(Attr.abilityLevel(slot)))
 	local _, lvCdMult = Abilities.levelMultipliers(lv)
 	return player:GetAttribute(ability.readyAttribute),
-		CombatModifiers.abilityCooldown(ability.cooldown, lvCdMult, cdMult, Config.ABILITY_MIN_COOLDOWN)
+		CombatModifiers.abilityCooldown(ability.cooldown, lvCdMult, cdMult, treeReduction, Config.ABILITY_MIN_COOLDOWN)
 end
 
 function Clock.tick(player: Player, sinks: Sinks)
@@ -51,6 +53,7 @@ function Clock.tick(player: Player, sinks: Sinks)
 	local now = workspace:GetServerTimeNow()
 	local dashReadyAt = player:GetAttribute(Attr.Player.DashReadyAt)
 	local blockReadyAt = player:GetAttribute(Attr.Player.BlockReadyAt)
+	local stats = PermanentStats.of(player)
 	local cdMult = CombatModifiers.flooredMultiplier(
 		player:GetAttribute(Attr.Player.UpgradeCooldownMult),
 		Config.MIN_COOLDOWN_MULTIPLIER
@@ -76,10 +79,12 @@ function Clock.tick(player: Player, sinks: Sinks)
 		sinks.setDashCharge(charge(dashReadyAt, dashCooldown, now))
 		sinks.setDashSubLabel(string.format("%.1fs", dashSecs))
 	end
-	sinks.setBlockCharge(charge(blockReadyAt, Config.BLOCK_COOLDOWN, now))
+	sinks.setBlockCharge(
+		charge(blockReadyAt, CombatState.blockCooldown(Config.BLOCK_COOLDOWN, stats.blockCooldown), now)
+	)
 
 	for slot = 1, 3 do
-		local readyAt, cooldown = slotTimes(player, slot, cdMult)
+		local readyAt, cooldown = slotTimes(player, slot, cdMult, stats.abilityCooldown)
 		sinks.slotTimers[slot].setCharge(charge(readyAt, cooldown, now))
 		sinks.slotTimers[slot].setRemain(remainingSeconds(readyAt, now))
 	end

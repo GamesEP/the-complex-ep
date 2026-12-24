@@ -59,13 +59,17 @@ function CombatModifiers.dashCooldown(
 end
 
 -- Ability cooldown: base × level multiplier × upgrade multiplier, never below `minCooldown`.
+-- `treeReduction` is the fraction the skill tree takes off (`PermanentStats` "abilityCooldown"). It
+-- shares the upgrades' floor, and the Dash never gets it (plans/gdd/unlocks.md).
 function CombatModifiers.abilityCooldown(
 	baseCooldown: number,
 	levelMult: number,
 	cooldownMult: number,
+	treeReduction: number,
 	minCooldown: number
 ): number
-	return math.max(baseCooldown * levelMult * cooldownMult, minCooldown)
+	local mult = math.max(cooldownMult * (1 - treeReduction), Config.MIN_COOLDOWN_MULTIPLIER)
+	return math.max(baseCooldown * levelMult * mult, minCooldown)
 end
 
 -- The walk speed before buffs, blocking and charges: the base speed, the speed upgrade and a live
@@ -118,13 +122,19 @@ function CombatModifiers.selfTest()
 		"dash cooldown multiplies upgrade and Swift Dash"
 	)
 
-	-- Ability cooldown: level and upgrade multiply, the floor holds.
-	assert(CombatModifiers.abilityCooldown(4, 1, 1, 0.35) == 4, "base ability cooldown is untouched")
+	-- Ability cooldown: level, upgrade and tree multiply, and both floors hold.
+	local minMult = Config.MIN_COOLDOWN_MULTIPLIER
+	assert(CombatModifiers.abilityCooldown(4, 1, 1, 0, 0.35) == 4, "base ability cooldown is untouched")
 	assert(
-		math.abs(CombatModifiers.abilityCooldown(4, 0.8, 0.5, 0.35) - 1.6) < 1e-9,
+		math.abs(CombatModifiers.abilityCooldown(4, 0.8, 0.5, 0, 0.35) - 1.6) < 1e-9,
 		"ability cooldown multiplies level and upgrade"
 	)
-	assert(CombatModifiers.abilityCooldown(0.5, 0.5, 0.45, 0.35) == 0.35, "ability cooldown respects its floor")
+	assert(math.abs(CombatModifiers.abilityCooldown(1, 1, 1, 0.12, 0.35) - 0.88) < 1e-9, "the tree takes 12% off")
+	assert(
+		math.abs(CombatModifiers.abilityCooldown(10, 1, minMult, 0.12, 0.35) - 10 * minMult) < 1e-9,
+		"the tree cannot pass the multiplier's floor"
+	)
+	assert(CombatModifiers.abilityCooldown(0.5, 0.5, minMult, 0.12, 0.35) == 0.35, "nor the ability's own floor")
 end
 
 return CombatModifiers

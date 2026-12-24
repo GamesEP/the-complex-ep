@@ -100,6 +100,17 @@ local function checkPhaseOrderingAndPeaks()
 	end
 end
 
+-- What owning every node of the tree adds to `stat`.
+local function fullTree(stat: string): number
+	local total = 0
+	for _, node in ipairs(Config.TREE_NODES) do
+		if node.stat == stat then
+			total += node.amount
+		end
+	end
+	return total
+end
+
 local function checkContractRateHeadroom()
 	local function assertHeadroom(remoteName: string, fastestCallsPerSec: number)
 		local entry = Contract.remotes[remoteName]
@@ -120,7 +131,9 @@ local function checkContractRateHeadroom()
 
 	assertHeadroom("Attack", 1 / (Config.ATTACK_INTERVAL * Config.ATTACK_TOLERANCE))
 	assertHeadroom("Dash", 1 / (Config.DASH_DURATION * 0.72))
-	assertHeadroom("Block", 2 / math.max(Config.BLOCK_COOLDOWN - Config.COOLDOWN_SLACK, 0.20))
+	local fastestBlock = CombatState.blockCooldown(Config.BLOCK_COOLDOWN, fullTree("blockCooldown"))
+	assert(fastestBlock < Config.BLOCK_COOLDOWN, "the full tree shortens the block cooldown")
+	assertHeadroom("Block", 2 / math.max(fastestBlock - Config.COOLDOWN_SLACK, 0.20))
 	assertHeadroom("HeavyCharge", 2 / Config.HEAVY_CHARGE_DELAY)
 	local maxAbilityCadence = 1 / math.max(Config.ABILITY_MIN_COOLDOWN - Config.COOLDOWN_SLACK, 0.25)
 	assertHeadroom("Spin", maxAbilityCadence)
@@ -169,8 +182,9 @@ local function checkGuardSymmetryMatrix()
 		checkActionGuard("blockStart", snap, hardLocked)
 	end
 
-	assert(CombatState.blockCooldown(Config.BLOCK_COOLDOWN, false) == Config.BLOCK_COOLDOWN, "normal block cooldown")
-	assert(CombatState.blockCooldown(Config.BLOCK_COOLDOWN, true) == 0, "DebugNoCooldowns zeroes block cooldown")
+	assert(CombatState.blockCooldown(Config.BLOCK_COOLDOWN, 0) == Config.BLOCK_COOLDOWN, "normal block cooldown")
+	assert(CombatState.blockCooldown(1, 0.1) == 0.9, "a reduction takes its fraction off the block cooldown")
+	assert(CombatState.blockCooldown(Config.BLOCK_COOLDOWN, 0, true) == 0, "DebugNoCooldowns zeroes block cooldown")
 end
 
 function CombatInvariants.selfTest()

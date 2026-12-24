@@ -16,6 +16,7 @@ local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
 local Overcharge = require(Shared.features.style.Overcharge)
 local Melee = require(Shared.features.combat.Melee)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local CombatCommon = require(script.Parent.CombatCommon)
 local CombatDebug = require(script.Parent.CombatDebug)
@@ -63,10 +64,12 @@ local function parryCounter(player: Player, pos: Vector3)
 	if parryBonus > 0 then
 		local counterDmg = (Config.PARRY_COUNTER_BASE_DAMAGE or 24) * (1 + parryBonus)
 		local counterRadius = Config.PARRY_COUNTER_RADIUS or 12
+		local stunSeconds = (Config.PARRY_STUN_SECONDS + PermanentStats.of(player).parryStunSeconds)
+			* (1 + parryBonus * Config.PARRY_COUNTER_STUN_SCALE)
 		for _, enemy in ipairs(ctx.enemies.list()) do
 			if not enemy.dead and Melee.inRadius(pos, enemy.body.Position, counterRadius + enemy.radius) then
 				hitEnemy(player, enemy, counterDmg, pos, "medium")
-				ctx.enemies.stun(enemy, Config.PARRY_STUN_SECONDS * (1 + parryBonus * Config.PARRY_COUNTER_STUN_SCALE))
+				ctx.enemies.stun(enemy, stunSeconds)
 			end
 		end
 		Remotes.CombatVfx:FireAllClients("shockwave", pos, counterRadius)
@@ -157,7 +160,7 @@ function CombatDefense.hurt(
 		canDodge = if options then options.canDodge else true,
 		canBlock = if options then options.canBlock else true,
 		canParry = if options then options.canParry else true,
-		blockReduction = Config.BLOCK_DAMAGE_REDUCTION,
+		blockReduction = Config.BLOCK_DAMAGE_REDUCTION + PermanentStats.of(player).blockReduction,
 		defenseReduction = Config.BUFF_DEFENSE_REDUCTION,
 	})
 	local outcome = resolvedOutcome :: Defense.HitOutcome
@@ -395,6 +398,7 @@ function CombatDefense.block(player: Player, active: boolean)
 			player:SetAttribute(Attr.Player.ParryUntil, 0)
 			local blockCd = CombatState.blockCooldown(
 				Config.BLOCK_COOLDOWN,
+				PermanentStats.of(player).blockCooldown,
 				player:GetAttribute(Attr.Player.DebugNoCooldowns) == true
 			)
 			player:SetAttribute(Attr.Player.BlockReadyAt, t + blockCd)
@@ -418,7 +422,7 @@ function CombatDefense.block(player: Player, active: boolean)
 	cancelActiveHitboxes(player)
 	cancelCharge(player)
 	player:SetAttribute(Attr.Player.Blocking, true)
-	player:SetAttribute(Attr.Player.ParryUntil, t + Config.PARRY_WINDOW)
+	player:SetAttribute(Attr.Player.ParryUntil, t + Config.PARRY_WINDOW + PermanentStats.of(player).parryWindow)
 	refreshWalkSpeed(player)
 end
 

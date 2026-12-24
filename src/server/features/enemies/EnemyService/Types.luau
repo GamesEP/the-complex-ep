@@ -160,6 +160,8 @@ export type HitInfo = {
 	noStagger: boolean?,
 	-- Execution true damage (CD-07 Golpe de Gracia): bypasses shields and directional DR.
 	trueDamage: boolean?,
+	-- The attacker's bonus against elite armour; health damage ignores it.
+	armorMult: number?,
 }
 
 export type HazardZone = {
@@ -191,6 +193,8 @@ export type Projectile = {
 	expiresAt: number,
 	damage: number,
 	reflected: boolean,
+	-- Set by the parry that reflected it: that player's bonus against elite armour.
+	armorMult: number?,
 	isTracer: boolean,
 	isAxe: boolean?,
 	isChainHook: boolean?,

@@ -14,6 +14,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Brain = require(Shared.features.enemies.Brain)
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 local Types = require(script.Parent.Types)
 
 type Enemy = Types.Enemy
@@ -47,6 +48,11 @@ end
 
 function Common.now(): number
 	return workspace:GetServerTimeNow()
+end
+
+-- The stun an attacker takes when `player` parries it.
+function Common.stunParried(enemy: Enemy, player: Player)
+	ctx.api.stun(enemy, Config.PARRY_STUN_SECONDS + PermanentStats.of(player).parryStunSeconds)
 end
 
 -- Moves an enemy cleanly: rigged Motor6D models only update `Body.CFrame` so the client's

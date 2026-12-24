@@ -392,7 +392,7 @@ local function stepMyDash(ctx: StepContext)
 				{ canBlock = true, canParry = true, heavy = true, origin = moved }
 			)
 			if outcome == "parry" then
-				board.api.stun(enemy, Config.PARRY_STUN_SECONDS)
+				Common.stunParried(enemy, candidate.player)
 				return
 			end
 		end

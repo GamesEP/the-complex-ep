@@ -13,6 +13,7 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Abilities = require(Shared.features.combat.Abilities)
 local Melee = require(Shared.features.combat.Melee)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 local Overcharge = require(Shared.features.style.Overcharge)
 
 local CombatCommon = require(script.Parent.CombatCommon)
@@ -109,7 +110,12 @@ local function hitEnemy(
 		finalDamage = math.max(finalDamage, damage)
 	end
 	ctx.currentAttacker = player
-	ctx.enemies.damage(enemy, finalDamage, { tier = tier or "light", sourcePos = from, trueDamage = trueDamage })
+	ctx.enemies.damage(enemy, finalDamage, {
+		tier = tier or "light",
+		sourcePos = from,
+		trueDamage = trueDamage,
+		armorMult = 1 + PermanentStats.of(player).eliteArmorDamage,
+	})
 	ctx.currentAttacker = nil
 	local killed = wasAlive and (enemy.dead == true or enemy.health <= 0)
 	ctx.lastHitBy[enemy] = { player = player, at = now() }

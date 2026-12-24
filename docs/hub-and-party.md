@@ -25,6 +25,7 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 
   A stand has to read from the Lobby camera, which looks at the south and east walls from behind: anything tall at the wall hides what is in front of it.
 - **The two shops are behind a flag ([`HubZones`](../src/client/features/hub/HubZones.luau)):** the merchant and the weapon rack are mock shops, open only where `LOBBY_SHOPS` is on (Studio, the develop universe, staff). While it is off their prompts are disabled, walking up to the merchant opens nothing, and a shop that was open closes. The props stay as decoration. See [environments.md](environments.md#feature-flags).
+- **Roblox's player list is hidden here** (`HubPartyUi.start`). It sits in the top right corner, over **CONTROLES** and over the close button of every window, and takes their clicks. The `AGENTES` tab replaces it. Studio's screen captures do not show it, so a button that ignores the mouse in that corner is worth checking against `CoreGui`.
 - **Ambience:** [`HubAmbience`](../src/client/features/hub/HubAmbience.luau) flickers the room's warm point lights.
 - **Controls:** the Lobby uses Roblox's default character controls plus the party screen. That is a placeholder; Lobby controls are not designed yet ([places.md](places.md#not-done)).
 

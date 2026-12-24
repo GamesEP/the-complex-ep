@@ -20,7 +20,7 @@ thirty-line comment block at the top of a module.
 | [debug-tools.md](debug-tools.md) | In-game admin Dev Panel, contracted debug commands, playtest presets, and live visual overlays |
 | [tonemapping.md](tonemapping.md) | Active AgX Punchy post-processing, reference tonemappers (Khronos PBR Neutral, AgX, ACES…) and 1024×32 LUT pipeline |
 | [persistence.md](persistence.md) | Saved player profiles: the session lock and how it crosses the teleport, `ProfileService`, when nothing is saved, and erasure requests |
-| [progression.md](progression.md) | Cenizas on the server: when a run pays, the ledger that stops it paying twice, purchases and why they are refused, and the attributes |
+| [progression.md](progression.md) | Cenizas on the server: when a run pays, the ledger that stops it paying twice, purchases and why they are refused, the attributes, and the unlocks screen |
 | [net-contract.md](net-contract.md) | How a client talks to the server, and why every remote is declared |
 | [ui-architecture.md](ui-architecture.md) | Screens, scaling, stores, hooks — and the rules that are not style choices |
 | [ui-design-system.md](ui-design-system.md) | The Reliquia Gótica design system: tokens, components, screen templates, HUD zones, per-input interaction rules, and what the code does not follow yet |

@@ -988,7 +988,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Remaining:** comparing it with the balance back in the Hub needs a published server, with
     `RP-05`. Phone sizes were emulated, not seen on a phone.
 
-- [ ] **RP-08 · Build Hub `SkillTree` & Unlocks screen (`client/features/progression/ui/SkillTree.luau`)**
+- [~] **RP-08 · Build Hub `SkillTree` & Unlocks screen (`client/features/progression/ui/SkillTree.luau`)**
   - **Area:** UI / Progression · **Depends on:** `RP-05`
   - **Work:** Build Charm store (`ProgressionStore.luau` + offline `ui` test) and React screen
     opened from the tree stand (`RP-25`) following `docs/ui-design-system.md`, one branch of the
@@ -998,6 +998,16 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     **Ventajas** (**Hazañas** arrives with `RP-32`), and full desktop/mobile/gamepad navigation (`Active = true` on scroll panels).
   - **Verify:** `make test ONLY=ui` passes; Studio test on desktop, phone emulation, and gamepad
     buys nodes across branches, updates wallet live, and persists across rejoin.
+  - **Checked 2026-12-24:** in Studio with one player:
+    - A node, an ability and a perk bought with the mouse, a double press charged once, and every state
+      of a node. A refused purchase says so after 4 s. Nothing is sold without a profile.
+    - Six sizes from 667×375 to 1920×1080, phones emulated: no cut text and no touch target under 60.
+    - `L1`, `R1` and `B` sent as key presses.
+    - Roblox's player list was over the close button and over **CONTROLES**, taking their clicks. It is
+      now hidden in the Lobby.
+  - **Remaining:** a real gamepad (where the focus goes) and a real phone, and rejoining on a published
+    server. `L1`/`R1` glyphs on the tabs and a custom focus ring wait for the shared components of
+    [`ui-design-system.md`](../docs/ui-design-system.md).
 
 ### 3C. Audio, Visual Polish, Settings & Onboarding UX
 
@@ -1046,6 +1056,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     1024×768 tablet, and 667×375 small phone. Verify `IgnoreGuiInset = true` + `Layout.inset()`,
     `ResetOnSpawn = false`, no `UIScale` double-shrinking, and zero overlaps when multiple panels
     coexist (e.g., BossBar + UpgradeChoice + Squad Vitals + GrabEscape).
+  - **Known before starting:** Roblox's own player list takes the top right 165 px of a Run, over the
+    style rank. Hide it as the Lobby does (then `Tab` does nothing), or move the rank. Studio's
+    captures do not show it.
   - **Verify:** Every screen passes `make test ONLY=layout` and Studio multi-resolution verification
     checklist with zero clipping or off-screen buttons.
 
@@ -1183,7 +1196,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
 
 ### 3G. Permanent Progression Content
 
-- [ ] **RP-25 · Build the tree stand in the Lobby (`LobbyTreeZone`)**
+- [~] **RP-25 · Build the tree stand in the Lobby (`LobbyTreeZone`)**
   - **Area:** World / Hub · **Depends on:** `RP-02`
   - **Work:** In Studio, add a stand to `ComplexHub` at the middle of the east wall (about `X = 36`,
     `Z = 0`, facing west), built like `LobbyShopZone` with a `Trigger` part and a prompt, then
@@ -1191,6 +1204,10 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     closes) to the `RP-08` screen.
   - **Verify:** Studio test on desktop and phone emulation: the stand opens and closes the screen,
     does not block the spawn or the merchant, and reads clearly from the Lobby camera.
+  - **Checked 2026-12-24:** in Studio with one player: walking in and out, the prompt from outside the
+    trigger, closing by hand and coming back, dying, and going from one stand to another. The tree reads
+    from the middle of the room.
+  - **Remaining:** a real phone.
 
 - [ ] **RP-26 · Build the first 3 new unlockable abilities**
   - **Area:** Combat / Content · **Depends on:** `RP-06`

@@ -211,6 +211,8 @@ está abierta, los enemigos esperan.
   muestra **una rama a la vez**, con un selector de las 6: 42 nodos juntos no se leen en un
   teléfono. El aspecto de cada nodo está en
   [docs/ui-design-system.md](../../docs/ui-design-system.md#tree-node).
+  **Hazañas** llega con `RP-32`; hasta entonces hay tres pestañas. Tocar algo solo lo elige: se compra
+  con el botón, que lleva el precio o dice por qué no se puede.
 - **Bendiciones** (`RP-38`): tercera pestaña del panel de grupo del ascensor. Muestra las cargas que
   tiene el jugador, los dos huecos del grupo y quién llenó cada uno, el tiempo que queda del impulso y
   los productos con su precio. Las reglas están en Robux, en [progression.md](progression.md).

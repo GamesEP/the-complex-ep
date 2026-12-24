@@ -11,6 +11,7 @@ and [`plans/gdd/unlocks.md`](../plans/gdd/unlocks.md).
 | `shared/features/progression/PermanentStats.luau` | What the owned nodes and perks add, read by the server's rules and the client's prediction |
 | `shared/features/run/RunFlow.luau` | Counts what a run is paid for; `totals` hands it over |
 | `server/features/progression/ProgressionService.luau` | Pays, sells, and publishes the attributes. Started in both places |
+| `client/features/progression/` | The unlocks screen in the Lobby: `ProgressionStore` and `ui/SkillTree` |
 | `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun`, `payRun` and `payLeaver` through `start(deps)` |
 
 The profile itself, and what `update` promises, is in [persistence.md](persistence.md).
@@ -129,6 +130,26 @@ keeps the timings sound.
 What the player owns also decides their pool: `Progression.abilityPoolFrom` gives the free abilities
 plus `OwnedAbilities`.
 
+## The unlocks screen
+
+`SkillTree` opens at the tree stand of the Lobby ([hub-and-party.md](hub-and-party.md#the-shared-lobby)).
+It has a tab for each kind of unlock, and the tree tab shows one branch at a time.
+
+- **`ProgressionStore` holds only what the player is doing:** the tab, the branch, the selection, and
+  the purchase in flight. The balance and what is owned are read from the attributes and never copied.
+- **The screen asks the same rule as the server.** `Progression.refusal` gives the state of each item,
+  and `Progression.missing` names what would open a locked one.
+- **Select, then buy.** A press selects. The button of the detail pane buys, or is disabled with the
+  reason next to it.
+- **The server never answers a purchase.** The item turning up in its attribute is the answer. If it
+  does not in `PURCHASE_TIMEOUT_SECONDS` (4), the button comes back and says the purchase did not go
+  through. That notice belongs to its item, so it is not seen while another one is selected.
+- **Without a ready profile** it shows prices and dashes, and sells nothing.
+- **It has no list of its own.** A new entry in `TREE_NODES`, `ABILITY_UNLOCKS` or `RUN_PERKS` appears
+  by itself. An ability also needs its line in `Config.UPGRADE_ABILITY_COPY`, or its effect is blank.
+- `SkillTree` has every hook; `TreePane`, `ListPane` and `DetailPane` have none. `Items` turns the
+  config and the profile into what they draw, and `Parts` has the sizes.
+
 ## The result screen
 
 `RunResult` reads the attributes and draws them with `RunEarnings` (both in `client/features/run/ui/`).
@@ -176,5 +197,7 @@ run a second time.
 
 ## Verifying
 
-`make test ONLY=shared` covers the rules. The service, its wiring, the attributes and the result
-screen need Studio.
+`make test ONLY=shared` covers the rules and `make test ONLY=ui` the store. The service, its wiring,
+the attributes and both screens need Studio. In a Studio session, setting `Currency` on the server's
+`Player` changes only what the client sees: the server then refuses the purchase, which is how to see
+the 4 s notice.

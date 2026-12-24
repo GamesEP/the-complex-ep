@@ -20,7 +20,8 @@ Lobby → Run → Lobby teleport has been run (3.9 s out); production has no Run
 Not done yet: several Phase 2 rows are implemented but not yet verified in Studio (`[~]` in the
 roadmap), including the multi-client co-op QA pass (`HS-32`) and a physical gamepad check
 (`VS-09`); Phase 3 (saved progression, playing again together, reasons to return, simple Robux and
-release readiness) has its design agreed and its pure progression rules written, and nothing in game yet. The roadmap is the authoritative list; the design is in
+release readiness) has its design agreed, its pure progression rules written and saved profiles in
+both places; nothing earns or spends Cenizas yet. The roadmap is the authoritative list; the design is in
 [`plans/gdd/`](plans/gdd/scope.md), and how each subsystem is built is in [`docs/`](docs/README.md).
 Structural clean-up that is not a feature is tracked in
 [`plans/structure-hardening.md`](plans/structure-hardening.md).
@@ -30,7 +31,7 @@ Structural clean-up that is not a feature is tracked in
 | | |
 |---|---|
 | **Rojo 7** | The repo is the source of truth for code. A `.rbxl` is a build output; the world is authored in Studio and brought back with `make pull` ([`docs/places.md`](docs/places.md)). |
-| **Wally** | Dependencies pinned in `wally.toml` / `wally.lock`; `Packages/` is generated. |
+| **Wally** | Dependencies pinned in `wally.toml` / `wally.lock`; `Packages/` and `ServerPackages/` are generated. |
 | **Rokit** | The whole toolchain pinned in `rokit.toml`, so CI and every machine agree. |
 | **Lune** | Runs the offline test suites and generates `.rbxmx` 3D model assets (`@lune/roblox`). |
 | **luau-lsp** | Autocomplete, type-checking, and the `make globals` and `make types` gates. |

@@ -32,6 +32,7 @@ local HubZones = require(Client.features.hub.HubZones)
 local IsoCamera = require(Client.features.camera.IsoCamera)
 local LoadingCurtain = require(Client.features.world.LoadingCurtain)
 local PartyStore = require(Client.features.party.stores.PartyStore)
+local ProfileNotice = require(Client.features.persistence.ui.ProfileNotice)
 local RunPreloader = require(Client.features.travel.RunPreloader)
 local ShopStore = require(Client.features.shop.stores.ShopStore)
 local TonemapperController = require(Client.features.tonemapping.TonemapperController)
@@ -44,6 +45,7 @@ function Lobby.start()
 	-- Before anything builds a ScreenGui: every panel asks Layout how much room it has and mounts
 	-- inside the UIScale it hands out, so it has to know the screen first.
 	Layout.start()
+	ProfileNotice.start()
 	GothicCursor.start()
 	LoadingCurtain.start()
 

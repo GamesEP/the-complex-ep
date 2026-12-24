@@ -11,9 +11,12 @@
  *   1. reads Sober's stdout for the Lobby join, the teleport, the Run join, the teleport back,
  *      and the second Lobby join, each with its own timeout - a stage that never happens fails
  *      the run instead of hanging it;
- *   2. kills Sober, always, including on Ctrl+C;
- *   3. reads the `travel/*` records of those exact servers back out of the diagnostics
- *      DataStore (scripts/fetch-logs.sh) and prints a pass/fail summary with the trip time.
+ *   2. reads the `travel/*` and `persistence/*` records of those exact servers back out of the
+ *      diagnostics DataStore (scripts/fetch-logs.sh). After a complete trip the client stays in the
+ *      final Lobby meanwhile: leaving before the profile has loaded would cancel the load;
+ *   3. kills Sober, always, including on Ctrl+C;
+ *   4. prints a pass/fail summary with the trip time, and whether the saved profile crossed both
+ *      teleports (scripts/lib/smoke-profile.mjs).
  *
  * Exit 0 only when every check passed. Needs ROBLOX_API_KEY with universe-datastores:read in the
  * environment or .env, and a graphical session Sober can open a window in. If Sober shows an
@@ -23,11 +26,13 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { ROOT, developmentRow, loadEnv } from "./lib/dev-env.mjs";
+import { faults, field, profileReport, profileTrail } from "./lib/smoke-profile.mjs";
 
 // SMOKE_TIMEOUT_SCALE=0.05 shrinks every timeout, to watch the failure path without waiting for it.
 const SECONDS = 1000 * (Number(process.env.SMOKE_TIMEOUT_SCALE) || 1);
 // Per stage, measured from the previous one. The Lobby launches `SMOKE_LAUNCH_DELAY` (12 s)
-// after the join and the Run returns `SMOKE_RETURN_DELAY` (20 s) after arrival; the rest is
+// after the join and the Run returns `SMOKE_RETURN_DELAY` (20 s) after arrival, or later if the
+// profile is still loading (60 s from the join at most, `PROFILE_LOAD_SECONDS`); the rest is
 // Roblox starting servers, the client loading, and slack.
 const STAGE_TIMEOUT = {
   lobbyJoin: 240 * SECONDS, // includes Sober starting and the client downloading
@@ -37,6 +42,7 @@ const STAGE_TIMEOUT = {
   lobbyBack: 120 * SECONDS,
 };
 const LOG_TIMEOUT = 150 * SECONDS; // servers flush on shutdown; the Run's lasts until the player left
+const FLUSH_WAIT = 30 * SECONDS; // DIAG_FLUSH_SECONDS (20 s) and slack
 const SOBER = "org.vinegarhq.Sober";
 const LAUNCH_DATA = "smoke-teleport"; // SmokePlan.LAUNCH_DATA
 
@@ -188,23 +194,43 @@ function readServer(jobId) {
 // occurrence and its fields) - the cause list only keeps the newest fields per code. Lobby servers
 // are reused between runs, so a record older than this script's start is somebody else's pass.
 const startedAtSec = Math.floor(t0 / 1000) - 5;
-function travelRecords(server) {
-  return (server?.tail ?? []).filter((e) => e.kind === "fault" && e.area === "travel" && e.t >= startedAtSec);
-}
+const travelRecords = (server) => faults(server, "travel", startedAtSec);
+const hasTravel = (wanted) => (server) => wanted.every((code) => travelRecords(server).some((e) => e.code === code));
 
-async function recordsFor(jobId, wanted) {
+/** Reads a server's entry until `ready(server)`, or until LOG_TIMEOUT. */
+async function recordsFor(jobId, ready) {
   const deadline = Date.now() + LOG_TIMEOUT;
   let server = null;
   while (Date.now() < deadline) {
-    server = readServer(jobId);
-    const codes = new Set(travelRecords(server).map((e) => e.code));
-    if (server && wanted.every((code) => codes.has(code))) return server;
+    server = readServer(jobId) ?? server;
+    if (server && ready(server)) return server;
     await new Promise((r) => setTimeout(r, 5 * SECONDS));
   }
   return server; // whatever there is: the checks below say what is missing
 }
 
-const field = (entry, name) => new RegExp(`${name}=(\\S+)`).exec(entry?.fields ?? "")?.[1];
+const LOBBY_CODES = ["smoke-armed", "smoke-launch"];
+const RUN_CODES = ["arrived", "smoke-run-armed", "smoke-return"];
+
+async function readServers({ lobby1, run, tp2, lobby2 }) {
+  const servers = { lobby1: null, run: null, lobby2: null };
+  if (!lobby1) return servers;
+  console.log(`${stamp()} reading the servers' records (up to ${LOG_TIMEOUT / SECONDS}s each)...`);
+  servers.lobby1 = await recordsFor(lobby1.jobId, hasTravel(LOBBY_CODES));
+  if (run) servers.run = await recordsFor(run.jobId, hasTravel(RUN_CODES));
+  if (!lobby2) return servers;
+
+  const sameLobby = lobby2.jobId === lobby1.jobId;
+  servers.lobby2 = await recordsFor(lobby2.jobId, (server) => {
+    const trail = profileTrail({ ...servers, lobby1: sameLobby ? server : servers.lobby1, lobby2: server }, startedAtSec);
+    return !trail || !!trail.visits[2].answer; // no trail: nobody to wait for
+  });
+  // Read the first two again: what a server recorded as the player left it is flushed later.
+  await new Promise((r) => setTimeout(r, Math.max(0, tp2.t + FLUSH_WAIT - Date.now())));
+  servers.lobby1 = (sameLobby ? servers.lobby2 : readServer(lobby1.jobId)) ?? servers.lobby1;
+  servers.run = readServer(run.jobId) ?? servers.run;
+  return servers;
+}
 
 function checkServer(label, jobId, server, wanted) {
   const records = travelRecords(server);
@@ -221,8 +247,11 @@ console.log(`${stamp()} smoke-teleport: dev universe ${universeId}, Lobby ${lobb
 kill(); // a Sober left running would take the deep link into its own state
 const sober = startSober();
 let outcome = {};
+let servers = {};
 try {
   outcome = await driveClient();
+  if (!outcome.lobby2) kill();
+  servers = await readServers(outcome);
 } finally {
   kill();
   await new Promise((resolve) => (soberExit !== null ? resolve() : (sober.once("exit", resolve), setTimeout(resolve, 10 * SECONDS))));
@@ -230,17 +259,17 @@ try {
 }
 
 let tripMs = null;
-if (outcome.lobby1) {
-  console.log(`${stamp()} reading the servers' records (up to ${LOG_TIMEOUT / SECONDS}s each)...`);
-  const lobbyServer = await recordsFor(outcome.lobby1.jobId, ["smoke-armed", "smoke-launch"]);
-  checkServer("Lobby", outcome.lobby1.jobId, lobbyServer, ["smoke-armed", "smoke-launch"]);
-  if (outcome.run) {
-    const runServer = await recordsFor(outcome.run.jobId, ["arrived", "smoke-run-armed", "smoke-return"]);
-    const records = checkServer("Run", outcome.run.jobId, runServer, ["arrived", "smoke-run-armed", "smoke-return"]);
-    tripMs = Number(field(records.find((e) => e.code === "arrived"), "tripMs"));
-    if (!Number.isFinite(tripMs)) tripMs = null;
-    check("Run measured the trip (tripMs)", tripMs !== null, tripMs === null ? "no travel/arrived with a tripMs" : `${tripMs} ms`);
-  }
+let profile = { checks: [], loads: [] };
+if (outcome.lobby1) checkServer("Lobby", outcome.lobby1.jobId, servers.lobby1, LOBBY_CODES);
+if (outcome.run) {
+  const records = checkServer("Run", outcome.run.jobId, servers.run, RUN_CODES);
+  tripMs = Number(field(records.find((e) => e.code === "arrived"), "tripMs"));
+  if (!Number.isFinite(tripMs)) tripMs = null;
+  check("Run measured the trip (tripMs)", tripMs !== null, tripMs === null ? "no travel/arrived with a tripMs" : `${tripMs} ms`);
+}
+if (outcome.lobby2) {
+  profile = profileReport(profileTrail(servers, startedAtSec));
+  checks.push(...profile.checks);
 }
 
 console.log("\nsmoke-teleport summary");
@@ -254,8 +283,9 @@ console.log("\nclient-observed timings (Sober stdout; the teleport line is print
 console.log(`  Lobby join -> teleport      ${leg(lobby1, tp1)}   (launch delay + the Lobby->Run trip)`);
 console.log(`  Run join -> return teleport ${leg(run, tp2)}   (return delay + the Run->Lobby trip)`);
 console.log(`  server-measured Lobby->Run  ${tripMs === null ? "n/a" : `tripMs=${tripMs}`}   (Lobby send to Run join, the real trip)`);
+console.log(`  profile loadMs              ${profile.loads.join(", ") || "n/a"}`);
 console.log(`  jobs: lobby ${lobby1?.jobId ?? "-"}  run ${run?.jobId ?? "-"}  lobby again ${lobby2?.jobId ?? "-"}`);
 
 const failed = checks.filter((c) => !c.ok);
-console.log(failed.length === 0 ? "\nPASS - Lobby -> Run -> Lobby teleported and the servers recorded it." : `\nFAIL - ${failed.length} of ${checks.length} checks failed.`);
+console.log(failed.length === 0 ? "\nPASS - Lobby -> Run -> Lobby teleported, and the saved profile followed." : `\nFAIL - ${failed.length} of ${checks.length} checks failed.`);
 process.exit(failed.length === 0 ? 0 : 1);

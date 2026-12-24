@@ -32,7 +32,7 @@ Teleporting is [`Travel`](../src/server/features/travel/Travel.luau) (pure half:
 
 - `StartRun` reaches `PartyService.requestLaunch`, which locks the party and hands the launch (`{ partyId, leaderId, difficulty, members }`) to `Travel.launchParty`. The party travels into one fresh reserved Run server, with the launch plus a send stamp as teleport data.
 - When there is nowhere to go (`RUN_PLACE_ID == 0`, an unpublished universe, or this place itself) or the teleport fails, the party is unlocked and the leader gets a `launchFailed` notice over `PartyEvent`. A repeat attempt inside `TELEPORT_RETRY_COOLDOWN` is refused.
-- The Run reads the arrival data and starts by itself once the party is in, so nobody sees a second start screen; a Run opened with no arrival data (Studio, direct join) shows its start screen. **Volver al hub** (`ReturnToHub`) on `RunResult` calls `Travel.returnToLobby`, and falls back to resetting to the Run's own start screen where there is no Lobby to go to.
+- The Run reads the arrival data and starts by itself once the party is in, so nobody has to press start again. They can see the start screen while the Run waits for the rest of the party or for a saved profile to load ([run.md](run.md#waiting-for-saved-profiles)); a Run opened with no arrival data (Studio, direct join) shows its start screen. **Volver al hub** (`ReturnToHub`) on `RunResult` calls `Travel.returnToLobby`, and falls back to resetting to the Run's own start screen where there is no Lobby to go to.
 
 ## Not Yet Verified
 

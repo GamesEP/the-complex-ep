@@ -25,7 +25,7 @@
     travels from git into Studio ('serve'); the world travels from Studio back
     into places/<place>/ ('pull'). See docs/places.md.
 
-    Packages/ is a build output, gitignored and rebuilt from wally.lock;
+    Packages/ and ServerPackages/ are build outputs, gitignored and rebuilt from wally.lock;
     'setup' installs it and every target that reads the project keeps it
     current, the same way the Makefile's Packages prerequisite does.
 
@@ -168,7 +168,7 @@ $TargetHelp = [ordered]@{
     'plugin-win'      = 'Install the Rojo Studio plugin on Windows or macOS (once per machine)'
     'dev'             = "Build this place's file, then serve the code into it - the normal way to start work"
     'serve'           = "Live-sync the code into Studio (never the world - that travels through 'pull')"
-    'packages'        = 'Download the Wally dependencies into Packages/ and patch their types'
+    'packages'        = 'Download the Wally dependencies into Packages/ and ServerPackages/ and patch their types'
     'place'           = "Build this place's file for Studio from places/<place>/ and src/"
     'places'          = "Build both places' files for Studio"
     'build'           = 'Build both places the way CI does, to verify the projects compile'
@@ -264,8 +264,9 @@ function Invoke-SourcemapCommand {
 function Invoke-PackagesTarget {
     # Mirror of the Makefile's Packages file target: reinstall only when
     # wally.toml or wally.lock is newer than Packages/. Both place projects
-    # mount Packages at ReplicatedStorage.Packages, and rojo will not build
-    # a project whose $path is missing.
+    # mount Packages at ReplicatedStorage.Packages and ServerPackages under
+    # ServerScriptService, and rojo will not build a project whose $path is
+    # missing.
     $stamp = Get-Item 'Packages' -ErrorAction SilentlyContinue
     if ($stamp) {
         $newest = (Get-Item 'wally.toml', 'wally.lock' |
@@ -278,10 +279,12 @@ function Invoke-PackagesTarget {
     # sourcemap, which is why one is built here.
     Invoke-SourcemapCommand
     Invoke-Native wally-package-types @('--sourcemap', $Sourcemap, 'Packages/')
+    Invoke-Native wally-package-types @('--sourcemap', $Sourcemap, 'ServerPackages/')
     (Get-Item 'Packages').LastWriteTime = Get-Date
 }
 
 function Invoke-TestTarget {
+    Invoke-PackagesTarget
     $argList = @('run', 'scripts/run-tests.luau')
     $only = Get-MakeVar 'ONLY' $null
     if ($only) { $argList += @('--only', $only) }
@@ -595,6 +598,8 @@ try {
             Write-Host 'On Windows: make publish-dev, join the dev Lobby with launchData=smoke-teleport in the deep link'
             Write-Host '(roblox://experiences/start?placeId=<lobby>&launchData=smoke-teleport), then read the result with'
             Write-Host '  .\make.ps1 logs "ARGS=--area travel --since 10"'
+            Write-Host 'and the saved profile''s revision in each server (it must go up by 1 per teleport) with'
+            Write-Host '  .\make.ps1 logs "ARGS=--all --area persistence --since 10"'
             exit 1
         }
 

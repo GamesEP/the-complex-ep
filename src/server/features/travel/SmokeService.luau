@@ -4,7 +4,9 @@
 	launch data has their solo party launched automatically, and the Run they land in sends them
 	back. One command (`make smoke-teleport`) drives a real client through Lobby -> Run -> Lobby
 	and reads these records back, which is the only way to learn that the place split still
-	teleports — Studio cannot. See docs/places.md#the-smoke-test.
+	teleports — Studio cannot. Each leg also changes the saved profile without saving it, so the
+	trip proves that the save made on leaving reaches the next server. See
+	docs/places.md#the-smoke-test.
 
 	The rules (who may trigger it, who may be returned) are `shared/features/travel/SmokePlan`;
 	this module only reads the live values and sets the timers. Both halves refuse in production,
@@ -24,6 +26,11 @@ local TravelPlan = require(Shared.features.travel.TravelPlan)
 local SmokeService = {}
 
 type Record = (string, string, string, { [string]: any }?) -> ()
+type ProfileDeps = {
+	isProfileSettled: (Player) -> boolean,
+	updateProfile: (Player, (any) -> ()) -> boolean,
+	record: Record,
+}
 
 -- Lobby half: players who arrived with the smoke launch data. `Travel.launchParty` asks
 -- `isSmokeLaunch` so the flag rides the teleport data to the Run. Keyed by user id, not Player,
@@ -34,7 +41,12 @@ local function joinLaunchData(player: Player): any
 	local ok, joinData = pcall(function()
 		return player:GetJoinData()
 	end)
-	return if ok and type(joinData) == "table" then joinData.LaunchData else nil
+	if not ok or type(joinData) ~= "table" then
+		return nil
+	end
+	-- Coming back from the Run is not a new test, whatever launch data the client still carries.
+	local cameFromPlace = (joinData.SourcePlaceId or 0) ~= 0
+	return if cameFromPlace then nil else joinData.LaunchData
 end
 
 local function report(record: Record, code: string, detail: string, player: Player, extra: { [string]: any }?)
@@ -47,6 +59,43 @@ local function report(record: Record, code: string, detail: string, player: Play
 	record("travel", code, detail, fields)
 end
 
+-- Raises the profile's `revision` without saving, so only the save made on leaving can carry it to
+-- the next place. Waits for a profile that is still loading, but not past `settleBy`. A refusal is
+-- recorded and the trip goes on: the script fails on it, and still learns whether we teleport.
+local function raiseRevision(deps: ProfileDeps, player: Player, settleBy: number)
+	while player.Parent ~= nil and not deps.isProfileSettled(player) and os.clock() < settleBy do
+		task.wait()
+	end
+	if player.Parent == nil then
+		return
+	end
+	local revision: number? = nil
+	local raised = deps.updateProfile(player, function(data)
+		data.revision += 1
+		revision = data.revision
+	end)
+	if raised then
+		report(deps.record, "smoke-raised", "raised the profile's revision, unsaved", player, { revision = revision })
+	else
+		local why = if deps.isProfileSettled(player)
+			then "the profile did not load, or refused the change"
+			else "the profile was still loading"
+		report(deps.record, "smoke-not-raised", why, player)
+	end
+end
+
+-- Both halves: after `delay`, change the profile, then `depart` if the player is still here.
+local function departAfter(deps: ProfileDeps, player: Player, delay: number, depart: () -> ())
+	-- Counted from the join, like the load limit it matches, so a slow load adds no second wait.
+	local settleBy = os.clock() + Config.PROFILE_LOAD_SECONDS
+	task.delay(delay, function()
+		raiseRevision(deps, player, settleBy)
+		if player.Parent ~= nil then
+			depart()
+		end
+	end)
+end
+
 -- True when this launch belongs to a player the smoke link armed.
 function SmokeService.isSmokeLaunch(launch: TravelPlan.Launch): boolean
 	return smokeUsers[launch.leaderId] == true
@@ -57,10 +106,7 @@ function SmokeService.forget(player: Player)
 end
 
 -- The Lobby: arm the launch for a player who joined through the smoke link.
-function SmokeService.startLobby(deps: {
-	requestLaunch: (Player) -> (),
-	record: Record,
-})
+function SmokeService.startLobby(deps: ProfileDeps & { requestLaunch: (Player) -> () })
 	local function onPlayer(player: Player)
 		local decision = SmokePlan.lobby(joinLaunchData(player), Environment.isProduction())
 		if decision == "ignore" then
@@ -73,10 +119,7 @@ function SmokeService.startLobby(deps: {
 		smokeUsers[player.UserId] = true
 		local delay = Config.SMOKE_LAUNCH_DELAY
 		report(deps.record, "smoke-armed", `launching in {delay}s`, player, { delay = delay })
-		task.delay(delay, function()
-			if player.Parent == nil then
-				return
-			end
+		departAfter(deps, player, delay, function()
 			report(deps.record, "smoke-launch", "requesting the solo party launch", player)
 			deps.requestLaunch(player)
 		end)
@@ -89,10 +132,9 @@ function SmokeService.startLobby(deps: {
 end
 
 -- The Run: send a flagged arrival back to the Lobby once the run has had time to start.
-function SmokeService.startRun(deps: {
+function SmokeService.startRun(deps: ProfileDeps & {
 	getArrival: (Player) -> TravelPlan.Arrival,
 	returnToLobby: (Player) -> (),
-	record: Record,
 })
 	local function onPlayer(player: Player)
 		local decision = SmokePlan.run(deps.getArrival(player).smoke, Environment.isProduction())
@@ -105,10 +147,7 @@ function SmokeService.startRun(deps: {
 
 		local delay = Config.SMOKE_RETURN_DELAY
 		report(deps.record, "smoke-run-armed", `returning in {delay}s`, player, { delay = delay })
-		task.delay(delay, function()
-			if player.Parent == nil then
-				return
-			end
+		departAfter(deps, player, delay, function()
 			report(deps.record, "smoke-return", "sending the player back to the Lobby", player)
 			deps.returnToLobby(player)
 		end)

@@ -6,6 +6,7 @@
 # Wally dependencies. wally.toml and wally.lock are the source of truth the same way
 # rokit.toml is for the toolchain; the tree itself is downloaded by `make packages`.
 /Packages/
+/ServerPackages/
 
 # Roblox Studio lock files
 /*.rbxlx.lock

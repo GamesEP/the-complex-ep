@@ -126,6 +126,24 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
 
 ---
 
+## Aviso de progreso guardado
+
+`client/features/persistence/ui/ProfileNotice.luau`
+
+**En pantalla cuando:** el progreso guardado del jugador tarda en cargar o no se pudo cargar, en el
+Lobby y en la Run. Si carga a tiempo, no aparece nada. No recibe clics ni toques.
+
+**Muestra:** una línea en la parte superior central, con una barra de color a la izquierda. Va justo
+debajo de las cartas de mejora; en pantalla pequeña ocupa el sitio del título del banner, que queda
+tapado mientras dura. Solo en una pantalla tan estrecha que el texto pase a dos líneas puede llegar a
+las cartas.
+
+- Si la carga lleva más de 4 s: `Cargando tu progreso…` (barra azul), hasta que termine.
+- Si no se pudo cargar: `No pudimos cargar tu progreso. Lo que ganes en esta sesión no se
+  guardará.` (barra naranja) durante 10 s. Reaparecer no lo repite.
+
+---
+
 ## RunResult
 
 `client/features/run/ui/`

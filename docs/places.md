@@ -49,7 +49,7 @@ contract's `selfTest` asserts a phased remote is a Run remote. See [net-contract
 
 | | Lives in | Authority | How it travels |
 |---|---|---|---|
-| Code | `src/`, `Packages/` | git | `make serve` pushes it into Studio |
+| Code | `src/`, `Packages/`, `ServerPackages/` | git | `make serve` pushes it into Studio |
 | Models that code clones | `assets/models/` | their generators / Blender ([assets/README.md](../assets/README.md)) | built into the Run place |
 | Blender kit assets | `blender/kits/*.blend` → `assets/kits/` | **Blender** ([kits.md](kits.md)) | `make kits`; built into both places at `ReplicatedStorage.Kits` |
 | The world, lighting, anything else under a service | `places/<place>/` and the `$properties` in the project file | **Studio** | `make pull` brings a Studio save back |
@@ -95,11 +95,11 @@ the plugin connected.
 
 `syncbackRules` in each project file:
 
-- `ignoreTrees`: `ReplicatedStorage/Packages` (a build output), `ReplicatedStorage/Models` in the
-  Run (generator- and Blender-owned), `ReplicatedStorage/Kits` in both (Blender-owned,
-  [kits.md](kits.md)), `Workspace/Terrain` (a value type Rojo 7.7 cannot write). A kit asset
-  *copied into a map* is the map's and is pulled like any other part of it; the server swaps a
-  stale copy for the current asset on boot.
+- `ignoreTrees`: `ReplicatedStorage/Packages` and `ServerScriptService/ServerPackages` (build
+  outputs), `ReplicatedStorage/Models` in the Run (generator- and Blender-owned),
+  `ReplicatedStorage/Kits` in both (Blender-owned, [kits.md](kits.md)), `Workspace/Terrain` (a
+  value type Rojo 7.7 cannot write). A kit asset *copied into a map* is the map's and is pulled
+  like any other part of it; the server swaps a stale copy for the current asset on boot.
 - `ignoreProperties`: the properties Studio adds on every save that mean nothing in a repo
   (`UniqueId`, `HistoryId`, `SerializedOverrides`, `Capabilities`, …). Without these a pull of an
   untouched place writes a `.meta.json` next to nearly every script.
@@ -217,8 +217,10 @@ them:
 - **Arriving.** `Travel.arrival(player)` parses `GetJoinData().TeleportData` through
   `TravelPlan.parseArrival`, which trusts nothing about its shape — teleport data passes through
   the client. `RunDirector` uses it for the difficulty and starts the run by itself once the
-  party is in (`Config.RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), so nobody sees a
-  second start screen. With no arrival data — Studio, or a direct join — the start screen shows.
+  party is in (`Config.RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`); the start button is
+  only needed with no arrival data (Studio, or a direct join). The start screen shows whenever
+  `RunState` is `preparing`, so an arriving party can see it during that wait, and for longer if a
+  saved profile is slow to load ([run.md](run.md#waiting-for-saved-profiles)).
 - **Run → Lobby.** `ReturnToHub` calls `Travel.returnToLobby` (`LOBBY_PLACE_ID`).
 - **No destination.** `TravelPlan.canTeleport` is false when the universe is unpublished
   (`GameId == 0`), the id is unregistered (`0`) or it is this place. The Lobby then answers
@@ -260,8 +262,11 @@ Roblox client for Linux, see `scripts/smoke-teleport.mjs`):
 
 ```sh
 make publish-dev        # the Run, then the Lobby, to the develop universe (below)
-make smoke-teleport     # Lobby -> Run -> Lobby with one real client, then PASS/FAIL
+make smoke-teleport     # Lobby -> Run -> Lobby with one real client and its saved profile, then PASS/FAIL
 ```
+
+Run it twice in a row: the second run usually lands in the Lobby server whose client was just killed,
+which is a real crash and rejoin. That is how a refused rejoin was found and fixed on 2026-12-23.
 
 How it works, and why it is safe to have in the game:
 
@@ -272,22 +277,37 @@ How it works, and why it is safe to have in the game:
   the real launch path, solo party included. `Travel.launchParty` puts `smoke = true` in the
   teleport data. The Run reads it from the arrival and, `Config.SMOKE_RETURN_DELAY` seconds after
   the player arrives, calls `RunDirector.returnToHub`: the same path as the result screen's
-  button.
+  button. A player who comes back from the Run does not start a second trip.
+- **It checks that the saved profile crosses too.** Just before the launch, and again just before
+  the return, `SmokeService` raises the profile's `revision` by 1 **without saving**. Only the save
+  made on leaving can carry that to the next server, so the three loads must read `n`, `n+1` and
+  `n+2` ([persistence.md](persistence.md)). It grants nothing. If the profile is still loading when
+  the delay ends, the trip waits for it, up to `PROFILE_LOAD_SECONDS` after the join. If the profile
+  cannot be changed, the trip goes on and the script fails.
 - **Production refuses, in both places, independently.** The rule is
   `shared/features/travel/SmokePlan` (with a `selfTest` asserting the refusal): the Lobby half
   because a join link is editable by anyone, the Run half because teleport data passes through
   the client. A refusal is recorded as `travel/smoke-refused`. In the develop universe a forged
   flag costs somebody a ride back to the Lobby.
 - **Wiring only.** `server/features/travel/SmokeService` reads the live values and sets the two
-  timers; the wiring modules name it in one line each. It records `travel/smoke-armed`,
-  `smoke-launch`, `smoke-run-armed` and `smoke-return` through `LogSink`, beside `Travel`'s own
-  `arrived` (with `tripMs`) and the `*-failed` codes.
+  timers; the wiring modules only pass it what it calls. It records `travel/smoke-armed`,
+  `smoke-launch`, `smoke-run-armed`, `smoke-return`, and `smoke-raised` or `smoke-not-raised` through
+  `LogSink`, beside `Travel`'s own `arrived` (with `tripMs`) and the `*-failed` codes.
 - **The script** launches Sober at the dev Lobby, reads its stdout for the five events (Lobby
-  join, teleport, Run join, teleport, Lobby join) with a timeout per stage, kills Sober
-  (always, Ctrl+C included), then reads the `travel/*` records of exactly those server job ids
-  back from the diagnostics DataStore (`scripts/fetch-logs.sh --key`), ignoring records older than
-  the run (Lobby servers are reused). It exits non-zero on any failed check or timeout.
-  `SMOKE_TIMEOUT_SCALE=0.1` shrinks the timeouts to watch the failure path.
+  join, teleport, Run join, teleport, Lobby join) with a timeout per stage. It then reads the
+  `travel/*` and `persistence/*` records of exactly those server job ids back from the diagnostics
+  DataStore (`scripts/fetch-logs.sh --key`), ignoring records older than the run (Lobby servers are
+  reused). The client stays in the final Lobby during that, because leaving would cancel a load
+  still running. Sober is always killed, Ctrl+C included. It exits non-zero on any failed check or
+  timeout. `SMOKE_TIMEOUT_SCALE=0.1` shrinks the timeouts to watch the failure path.
+- **What it says about the profile** (`scripts/lib/smoke-profile.mjs`). It follows one player, the
+  one the Run was armed for, so other people in the Lobby do not count. It fails on a `load-failed`,
+  a change that was refused, or a `revision` that did not go up by exactly 1, and names the leg that
+  lost it. It prints the three `loadMs`. A `session-lost` recorded after `smoke-launch` or
+  `smoke-return` is only a note beside them ("released on request") when the next server loaded the
+  change: it asked before the old one saw the player leave, which is a normal handover. A
+  `session-lost` fails the test before that point, when the change did not arrive, or in the final
+  Lobby.
 - **It tests what is published.** Run `make publish-dev` first; a Lobby without `SmokeService`
   fails the "launched the party" check with that hint.
 - **Needs** `ROBLOX_API_KEY` with `universe-datastores:read` (to read the records) and a graphical
@@ -295,7 +315,8 @@ How it works, and why it is safe to have in the game:
   it: the first stage times out and says so. A person has to approve it once.
 - **Windows:** `make.ps1 smoke-teleport` only says it is Linux only. To do it by hand, publish,
   open the deep link with `launchData=smoke-teleport`, and read
-  `make logs ARGS="--area travel --since 10"`.
+  `make logs ARGS="--area travel --since 10"`, and
+  `--all --area persistence --since 10` for the revisions.
 
 ### Publishing to the develop universe by hand
 
@@ -344,11 +365,10 @@ still the button was not pressed.
 
 ## Not done
 
-- **The teleport is verified for one player only.** A party of 2+ landing on the same reserved
-  server, the member list a Run waits for, and a teleport that fails for one member are
-  unexercised. So are the party-screen button on a published server, and whether
-  `RunPreloader` and the curtain hand-off do what they are for: nobody watched the screen
-  across the trip, and no trip was timed without them.
+- **The group trip is confirmed by play, not measured.** The developer played a full game with 2 or
+  more players on the published version (reported 2026-12-23), so a party does land in one Run. Only
+  the one-player trip has records and timings. A teleport that fails for one member is still
+  unexercised, and no trip was timed without `RunPreloader` and the curtain hand-off.
 - **Production has no Run place.** `RUN_PLACE_ID` and `LOBBY_PLACE_ID` are `0` there.
 - **CI publishes two places only once their ids are configured** (`.github/workflows/publish.yml`).
 - **The Studio-edit guard has limits** ([above](#publishing-replaces-the-place)): it cannot tell

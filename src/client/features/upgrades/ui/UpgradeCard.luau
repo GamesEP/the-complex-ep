@@ -173,7 +173,7 @@ local function UpgradeCard(props: UpgradeCardProps)
 	local hovered = props.hovered
 	local style = resolveCardStyle(props)
 	local compact = props.compact
-	local cardH = if compact then 74 else 92
+	local cardH = ui.upgradeBanner(compact, 0).card
 	local auraAlpha = if hovered then 0.14 elseif style.hasSkullCrest then 0.24 else 0.38
 	local strokeThick = if hovered then 2.8 elseif style.hasSkullCrest then 2.4 else 1.9
 

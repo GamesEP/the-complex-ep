@@ -1,0 +1,265 @@
+--!strict
+--[[
+	One saved profile per player, in both places: loading it under a session lock, changing it, and
+	saving it. The only module that touches the ProfileStore library. See docs/persistence.md.
+
+	What a profile is, and when a loaded one must be refused, is `ProfileSchema`'s.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
+local Config = require(Shared.core.Config)
+local ProfileSchema = require(Shared.features.progression.ProfileSchema)
+local ProfileStore = require(ServerScriptService.ServerPackages.profilestore)
+
+local ProfileService = {}
+
+type ProfileData = ProfileSchema.ProfileData
+type Record = (string, string, string, { [string]: any }?) -> ()
+type Status = "loading" | "ready" | "unsaved"
+
+type Connection = { Disconnect: (Connection) -> () }
+type Signal = { Connect: (Signal, () -> ()) -> Connection }
+
+-- The members of the library's profile used here: its own generic types fail --!strict.
+type Session = {
+	Data: ProfileData,
+	LastSavedData: ProfileData,
+	OnAfterSave: Signal,
+	OnSessionEnd: Signal,
+	AddUserId: (Session, number) -> (),
+	IsActive: (Session) -> boolean,
+	Save: (Session) -> (),
+	EndSession: (Session) -> (),
+}
+
+type Entry = { status: Status, session: Session? }
+
+-- The template is what a new player gets: without it their profile is `{}`, which is refused.
+local store: any = (ProfileStore :: any).New(Config.PROFILE_STORE, ProfileSchema.empty())
+
+local deps: { record: Record }
+local entries: { [Player]: Entry } = {}
+-- User ids with a library request still running, which outlives a player who left during it.
+local requesting: { [number]: boolean } = {}
+
+local function setStatus(player: Player, entry: Entry, status: Status)
+	entry.status = status
+	player:SetAttribute(Attr.Player.ProfileStatus, status)
+end
+
+local function readySession(player: Player): Session?
+	local entry = entries[player]
+	return if entry and entry.status == "ready" then entry.session else nil
+end
+
+local function load(player: Player, entry: Entry)
+	local userId = player.UserId
+	local startedAt = os.clock()
+
+	local function isLoading(): boolean
+		return entries[player] == entry and entry.status == "loading" and player.Parent ~= nil
+	end
+
+	local function fail(reason: string, detail: string)
+		if isLoading() then
+			setStatus(player, entry, "unsaved")
+			deps.record("persistence", "load-failed", detail, { userId = userId, reason = reason })
+		end
+	end
+
+	-- Ours, because the library reads `Cancel` only between requests: one that never returns would
+	-- hold the player in `loading` forever.
+	task.delay(Config.PROFILE_LOAD_SECONDS, fail, "timeout", "the profile did not load in time")
+
+	-- A second request for the same key takes over the answer of the first. When the first belongs
+	-- to a player who left during it, that answer is a cancelled one and would refuse a rejoin.
+	while requesting[userId] and isLoading() do
+		task.wait()
+	end
+	if not isLoading() then
+		return
+	end
+
+	requesting[userId] = true
+	local ok, result = pcall(function(): Session?
+		return store:StartSessionAsync(`player_{userId}`, {
+			Cancel = function(): boolean
+				return not isLoading()
+			end,
+		})
+	end)
+	requesting[userId] = nil
+
+	if not ok then
+		fail("error", tostring(result))
+		return
+	end
+	local session = result :: Session?
+	if not session then
+		if not ProfileStore.IsClosing then
+			fail("refused", "the profile's session could not be started")
+		end
+		return
+	end
+	if not isLoading() then
+		session:EndSession()
+		return
+	end
+
+	local data, fault = ProfileSchema.prepare(session.Data)
+	if not data then
+		-- Ending a session writes `Data` back, so it stays as loaded: that keeps the saved profile.
+		session:EndSession()
+		fail(fault or "malformed", "the saved profile cannot be used by this build")
+		return
+	end
+
+	session.Data = data
+	session:AddUserId(userId)
+	session.OnSessionEnd:Connect(function()
+		-- `forget` and `supersede` change the entry first, so what is left is another server taking
+		-- the lock.
+		if entries[player] == entry and entry.status == "ready" and not ProfileStore.IsClosing then
+			setStatus(player, entry, "unsaved")
+			deps.record("persistence", "session-lost", "another server took the profile", { userId = userId })
+		end
+	end)
+	entry.session = session
+	setStatus(player, entry, "ready")
+	deps.record("persistence", "loaded", "profile loaded", {
+		userId = userId,
+		loadMs = math.round((os.clock() - startedAt) * 1000),
+		revision = data.revision,
+	})
+end
+
+-- The same account can join again before the server notices its old connection died, and one
+-- server cannot hold a profile twice. Settled first, so its load or its session's end sees it is
+-- no longer current; the entry stays until its own `forget`.
+local function supersede(userId: number)
+	for player, entry in entries do
+		if player.UserId == userId and entry.status ~= "unsaved" then
+			setStatus(player, entry, "unsaved")
+			if entry.session then
+				entry.session:EndSession()
+			end
+		end
+	end
+end
+
+local function onPlayer(player: Player)
+	if entries[player] then
+		return
+	end
+	supersede(player.UserId)
+	local entry: Entry = { status = "loading", session = nil }
+	entries[player] = entry
+	setStatus(player, entry, "loading")
+	task.spawn(load, player, entry)
+end
+
+-- False while loading, and before we have seen them.
+function ProfileService.isSettled(player: Player): boolean
+	local entry = entries[player]
+	return entry ~= nil and entry.status ~= "loading"
+end
+
+-- Nil unless ready. Do not change it: `update` is the only way in.
+function ProfileService.read(player: Player): ProfileData?
+	local session = readySession(player)
+	return if session then session.Data else nil
+end
+
+-- All or nothing. False when the profile is not ready, or `change` errored or wrote something the
+-- next load would refuse. `change` must not yield.
+function ProfileService.update(player: Player, change: (ProfileData) -> ()): boolean
+	local session = readySession(player)
+	-- An ended session is still `ready` while the server closes, and would save nothing more.
+	if not session or not session:IsActive() then
+		return false
+	end
+	local before = session.Data
+	local data = ProfileSchema.copy(before)
+	local ok, err = pcall(function()
+		change(data)
+	end)
+	local problem: string? = nil
+	if not ok then
+		problem = tostring(err)
+	elseif session.Data ~= before or not session:IsActive() then
+		-- `change` yielded: this copy would undo what was written meanwhile, or never be saved.
+		problem = "the profile was written, or its session ended, while `change` ran"
+	elseif not ProfileSchema.isValid(data) then
+		-- Saved, it would lock the player out of their profile on the next load.
+		problem = "`change` wrote a value the next load would refuse"
+	end
+	if problem then
+		deps.record("persistence", "update-failed", problem, { userId = player.UserId })
+		return false
+	end
+	session.Data = data
+	return true
+end
+
+-- True once a save holding everything changed so far is confirmed. Yields; false after
+-- PROFILE_SAVE_CONFIRM_SECONDS, or as soon as the session ends.
+function ProfileService.saveAsync(player: Player): boolean
+	local session = readySession(player)
+	local raised = ProfileService.update(player, function(data)
+		data.revision += 1
+	end)
+	if not session or not raised then
+		return false
+	end
+	local target = session.Data.revision
+
+	-- Never `OnAfterSave:Wait()`: a failed save does not fire it. Once the session has ended,
+	-- LastSavedData may be another server's, whose revision says nothing about ours.
+	local confirmed = false
+	local function check()
+		-- Until our first save it is the copy as loaded, which may lack a `revision`.
+		local saved: any = session.LastSavedData.revision
+		confirmed = confirmed or (session:IsActive() and type(saved) == "number" and saved >= target)
+	end
+	local connection = session.OnAfterSave:Connect(check)
+	local deadline = os.clock() + Config.PROFILE_SAVE_CONFIRM_SECONDS
+	session:Save()
+	while not confirmed and session:IsActive() and os.clock() < deadline do
+		task.wait()
+	end
+	connection:Disconnect()
+	check()
+
+	if not confirmed then
+		deps.record("persistence", "save-unconfirmed", "a save was not confirmed", {
+			userId = player.UserId,
+			revision = target,
+		})
+	end
+	return confirmed
+end
+
+-- The last save and the release of the lock. Dropped first, so leaving never looks like a lost
+-- session; a load still running sees it and releases whatever arrives.
+function ProfileService.forget(player: Player)
+	local entry = entries[player]
+	entries[player] = nil
+	if entry and entry.session then
+		entry.session:EndSession()
+	end
+end
+
+function ProfileService.start(dependencies: { record: Record })
+	deps = dependencies
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
+end
+
+return ProfileService

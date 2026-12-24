@@ -31,6 +31,7 @@ local PARTS = {
 	"Hub",
 	"Infusions",
 	"Net",
+	"Persistence",
 	"Progression",
 	"Revive",
 	"Run",

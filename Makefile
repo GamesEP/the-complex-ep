@@ -106,11 +106,12 @@ serve: Packages
 	lune run scripts/serve-project.luau $(PLACE)
 	rojo serve $(SERVE_PROJECT) --port $(PORT)
 
-## packages: Download the Wally dependencies into Packages/ and patch their types
-##           Packages/ is a build output, gitignored and rebuilt from wally.lock, the same
+## packages: Download the Wally dependencies into Packages/ and ServerPackages/ and patch their types
+##           Both are build outputs, gitignored and rebuilt from wally.lock, the same
 ##           way rokit.toml pins the toolchain. Every target that reads the project depends
-##           on it: both place projects mount Packages at ReplicatedStorage.Packages, and
-##           rojo will not build a project whose $path is missing.
+##           on them: both place projects mount Packages at ReplicatedStorage.Packages and
+##           ServerPackages under ServerScriptService, and rojo will not build a project whose
+##           $path is missing.
 packages: Packages
 
 # A real file target rather than .PHONY, so a build only reinstalls when the manifest or the
@@ -124,6 +125,7 @@ Packages: wally.toml wally.lock
 	wally install
 	$(SOURCEMAP_CMD)
 	wally-package-types --sourcemap $(SOURCEMAP) Packages/
+	wally-package-types --sourcemap $(SOURCEMAP) ServerPackages/
 	@touch Packages
 
 ## place: Build this place's file for Studio from places/<place>/ and src/
@@ -159,7 +161,7 @@ fmt:
 ## test: Run every check that does not need Studio — the syntax sweep and the self tests
 ##       Narrow it while iterating: make test ONLY=ui. `make test-list` names them all,
 ##       from the runner itself rather than a copy here that goes stale every time one is added.
-test:
+test: Packages
 	lune run scripts/run-tests.luau $(if $(ONLY),--only $(ONLY))
 
 ## test-list: Name every suite `make test ONLY=` accepts
@@ -328,9 +330,10 @@ publish-dev: Packages
 ## smoke-teleport: Drive a real client Lobby -> Run -> Lobby on the develop universe and report
 ##                 Publishes nothing: run `make publish-dev` first. Launches Sober (Linux) at the
 ##                 dev Lobby with the smoke launch data, follows its stdout through both teleports,
-##                 closes it, then reads the servers' travel/* records back (ROBLOX_API_KEY with
-##                 universe-datastores:read). Prints PASS/FAIL per check and the trip time; exits
-##                 non-zero on any failure or timeout. docs/places.md#the-smoke-test.
+##                 reads the servers' travel/* and persistence/* records back (ROBLOX_API_KEY with
+##                 universe-datastores:read), then closes it. Prints PASS/FAIL per check, the trip
+##                 time and whether the saved profile followed; exits non-zero on any failure or
+##                 timeout. docs/places.md#the-smoke-test.
 smoke-teleport:
 	node scripts/smoke-teleport.mjs
 

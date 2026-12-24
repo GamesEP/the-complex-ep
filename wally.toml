@@ -20,3 +20,8 @@ charm = "littensy/charm@0.11.0"
 # Reach for this when there is nothing to store — "the round ended", "this was clicked" — and for
 # an atom whenever a component would want to render the state.
 signalplus = "alexanderlindholt/signalplus@3.7.2"
+
+[server-dependencies]
+# Session-locked player saves. Server realm, so it lands in ServerPackages/ and never reaches a
+# client. See docs/persistence.md.
+profilestore = "lm-loleris/profilestore@1.0.3"

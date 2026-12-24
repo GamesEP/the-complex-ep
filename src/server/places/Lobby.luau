@@ -28,6 +28,7 @@ local KitResolver = require(Server.features.kits.KitResolver)
 local LobbyCollisions = require(Server.features.hub.LobbyCollisions)
 local LogSink = require(Server.features.telemetry.LogSink)
 local PartyService = require(Server.features.party.PartyService)
+local ProfileService = require(Server.features.persistence.ProfileService)
 local SmokeService = require(Server.features.travel.SmokeService)
 local Travel = require(Server.features.travel.Travel)
 
@@ -43,6 +44,9 @@ function Lobby.start()
 		SelfTests.run(Shared)
 	end
 
+	-- Early, so a profile is loading while the rest comes up.
+	ProfileService.start({ record = LogSink.record })
+
 	-- Before the room is read: a Blender kit asset placed in it may be older than its template.
 	KitResolver.start({ record = LogSink.record })
 	local world = HubService.start({ record = LogSink.record })
@@ -57,7 +61,12 @@ function Lobby.start()
 	})
 	PartyService.start({ onLaunchRequest = Travel.launchParty })
 	-- After the party service, whose launch it calls. Dev-only: it refuses in production.
-	SmokeService.startLobby({ requestLaunch = PartyService.requestLaunch, record = LogSink.record })
+	SmokeService.startLobby({
+		requestLaunch = PartyService.requestLaunch,
+		isProfileSettled = ProfileService.isSettled,
+		updateProfile = ProfileService.update,
+		record = LogSink.record,
+	})
 
 	-- Before anybody joins, so a player never spends their first frames with no flags resolved.
 	FlagService.start({ isStaff = Admin.isAdmin, record = LogSink.record })
@@ -82,6 +91,11 @@ function Lobby.start()
 
 	-- Every feature holding per-player state forgets it here, one line per feature.
 	Players.PlayerRemoving:Connect(function(player: Player)
+		-- Deferred, so it runs after every line below: a feature's `forget` can still write to the
+		-- profile if it does not yield, and if nobody has taken the profile already. What
+		-- a teleport owes is written before it starts. First, so an error below cannot skip it and
+		-- leave the profile locked. See docs/persistence.md.
+		task.defer(ProfileService.forget, player)
 		ControlSettingsService.forget(player)
 		PartyService.forget(player)
 		SmokeService.forget(player)

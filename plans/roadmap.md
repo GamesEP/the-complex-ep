@@ -665,17 +665,16 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Verify:** `Difficulty.selfTest` and `Tactics.selfTest` assert 1–4 player scaling; 2–4 player
     Studio test confirms enemies split across teammates and boss HP feels tuned for groups.
 
-- [ ] **HS-32 · Horizontal Slice multi-client QA & doc sync gate**
+- [x] **HS-32 · Horizontal Slice multi-client QA & doc sync gate**
   - **Area:** QA / Docs · **Depends on:** `HS-21`, `HS-27`, `HS-30`, `HS-31`
   - **Work:** Execute a full 2-player (and ideally 4-player) co-op playthrough from Hub → Party →
     5 Floors (all 6 enemies + Oh, My, Gon, OhMyGon) → ally revive test → Victory/Defeat → Return to
     Hub. Write `docs/hub-and-party.md`, `docs/revive.md`, and update `docs/combat.md`,
     `plans/gdd/overview.md`, and `plans/gdd/scope.md` (marking *Run en solitario* and *Grupos* done).
-  - **Status (2026-12-23):** the developer tested co-op and is happy with it, so Phase 3 goes ahead.
-    Which of the checks below that test covered was not recorded, so the box stays open. `RP-29`
-    starts by checking the published trip with two players.
+  - **Status (2026-12-23):** the developer confirmed a full co-op game on the published version, with
+    2 or more players, from the Lobby to the end of the run. No measurements were kept.
   - **Verify:** `make check` passes; full co-op run completes with zero soft-locks, zero orphaned
-    instances, and docs matching code. *(Docs `docs/hub-and-party.md`, `docs/revive.md`, `docs/README.md`, `plans/gdd/overview.md`, `plans/gdd/scope.md` synced & `make check` green; live 2–4 player Studio QA playthrough pending.)*
+    instances, and docs matching code. *(Docs `docs/hub-and-party.md`, `docs/revive.md`, `docs/README.md`, `plans/gdd/overview.md`, `plans/gdd/scope.md` synced & `make check` green.)*
 
 - [ ] **HS-33 · Rebalance the hack-and-slash pace pass (note for Rubén)**
   - **Area:** Balance / Enemies / GDD · **Depends on:** `4baa846` (the pace pass)
@@ -870,12 +869,13 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     leave out summoned enemies (`RunFlow` counts them today) and track floors cleared and bosses
     defeated, which `RunFlow` does not.
 
-- [ ] **RP-04 · Build resilient DataStore profile service (`server/features/persistence/ProfileStore.luau`)**
+- [~] **RP-04 · Build resilient DataStore profile service (`server/features/persistence/ProfileService.luau`)**
   - **Area:** Persistence / Server · **Depends on:** `RP-03`
   - **Work:** Implement server-only DataStore persistence (scoped cleanly by universe via
     `Environment`, schema version field, session lock / `UpdateAsync`, exponential retry with jitter,
     auto-save interval, and `game:BindToClose` flush). Only persist permanent state (currency,
-    purchased nodes, unlocked abilities, purchased perks, settings) — **never** mid-run upgrades. If
+    purchased nodes, unlocked abilities, purchased perks) — **never** mid-run upgrades. Control
+    settings keep their own store until `RP-10`. If
     DataStore is unavailable on load, enter safe read-only degraded mode (notify player, log via
     `LogSink`, never overwrite real data on leave).
   - **Verify:** Pure migration/schema logic verified in `selfTest`; Studio API-services-enabled test
@@ -885,11 +885,37 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     time, saved group revives, feats, the last weekly trial paid, and processed purchase ids. It
     crosses two places: the Lobby saves and releases it on leaving, and the Run waits for that release
     before loading, never starting combat on a profile that is still loading. Also verify Lobby → Run →
-    Lobby with a purchase in between, on a published server.
+    Lobby on a published server. The same trip with a purchase in between needs something to buy, so
+    it moved to `RP-05` (skill tree) and `RP-34` (Robux).
+  - **Checked 2026-12-23:** written, with `make check` green. In unpublished Studio copies, one player,
+    profiles in memory: load, change, confirmed save, a load that times out, refused profiles left
+    untouched, a simulated second server taking the lock, the release on leaving, and a run that waits
+    for a slow profile. How it works: `docs/persistence.md`.
+  - **Published 2026-12-23** (develop, Run revision 11, Lobby revision 23): `make smoke-teleport`
+    passed twice in a row. The unsaved change crossed every teleport, and each run started from what
+    the one before had saved. `loadMs` (Lobby, Run, Lobby): 253, 266, 329 and 440, 274, 280. An
+    earlier pair found that rejoining a server that still held the killed client's profile was
+    refused; it was fixed, and the last run repeated that case and passed.
+  - **Remaining:** a server closing with a player still inside: make an unsaved change, shut down all
+    servers, rejoin, confirm the change loaded. Nothing in the game lets a player make one yet, so do
+    it with `RP-05`. And set the erasure template in Creator Hub, once per universe
+    ([persistence.md](../docs/persistence.md#erasure-requests)).
+  - **Not covered by the check above:** the loading text was never seen on a natural join (only by
+    setting the status from the client), `make.ps1` was not run, and the published test used one
+    player only.
+  - **Known limits (2026-12-23):**
+    - While a run waits for one player's profile, the others see no reason (up to 60 s, about 45 s
+      after a crashed server).
+    - On a phone, in replace mode, the notice hides `VOLVER` for up to 10 s; whether the press
+      passes through was not tested.
+    - `persistence/loaded` is recorded on every join; trim it before production.
+    - `ProfileSchema.isValid` checks only known fields.
+    - After a crash and a quick rejoin to the same Lobby, the old connection's late removal can drop
+      the player from their party: `PartyService.forget` goes by `UserId`. Read in the code, not seen.
 
 - [ ] **RP-05 · Build `server/features/progression/ProgressionService.luau` & contracted remotes**
   - **Area:** Progression / Server · **Depends on:** `RP-04`
-  - **Work:** Wire `ProgressionService.luau` on top of `ProfileStore`: expose server-authoritative
+  - **Work:** Wire `ProgressionService.luau` on top of `ProfileService`: expose server-authoritative
     `grantRunReward(player, summary)` on run end (Victory or Defeat), replicate currency balance and
     unlock summary to the client, and connect contracted Hub-only remotes `BuyTreeNode`,
     `BuyUnlockable`, and `BuyPerk` in `Remotes.luau` + `Contract.luau` (refusing purchases during an
@@ -898,12 +924,22 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     attempts are all silently refused and counted by `Net/Telemetry`; `make check` passes.
   - **Added 2026-12-23:** extras add up instead of multiplying: `floor(base × (1 + protocols + group
     blessing + personal boost))`, at most ×3, as a pure rule in `Progression.luau` with `selfTest`.
-    Pay once per run, for players still in it; someone who leaves early is paid for what was reached.
+    Pay once per run, for players still in it; someone who leaves early is paid for what was reached,
+    written as it is reached or before a teleport starts, never in a feature's `forget`
+    ([persistence.md](../docs/persistence.md#the-api)).
     `RunFlow` must track floors cleared and bosses defeated and leave out summoned enemies.
+  - **Known limits (from `RP-04`):**
+    - `src/server/features/run/RunDirector.luau` is at about 983 lines: split it before adding payouts.
+    - An account that rejoins the same server takes the profile over, so a payment to its old
+      connection is refused.
+    - The smoke test expects `revision` to rise by exactly 1 per leg, so calling `saveAsync` during
+      that trip breaks it.
+  - **Also verify (from `RP-04`):** on a published server, buy a node in the Lobby, play a run and come
+    back: the node and the balance are still there.
 
 - [ ] **RP-06 · Wire permanent meta-bonuses & Run Perks into Run Start, Upgrades & Revive**
   - **Area:** Progression / Combat · **Depends on:** `RP-05`
-  - **Work:** On Run server join, load the player's profile directly from `ProfileStore` (never trust
+  - **Work:** On Run server join, load the player's profile directly from `ProfileService` (never trust
     `TeleportData` for currency/stats!) and apply: (1) Skill Tree stat bonuses into `CombatService`
     / `Defense`, (2) unlocked abilities into `UpgradeService`'s eligible 1-of-3 pool, and (3) Run
     Perks into `UpgradeService` (e.g., extra card option, contracted `RerollUpgrade` remote) and
@@ -913,6 +949,8 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     run end.
   - **Added 2026-12-23:** fourth card on `G` / D-pad down (only while a fourth card is shown; `B` still
     closes), reroll on `C` / right stick click / a button in the offer panel on touch.
+  - **Known limit (from `RP-04`):** read bonuses when `Attr.Player.ProfileStatus` turns `ready`;
+    someone joining a run in progress can still be loading.
 
 - [ ] **RP-07 · Update `RunResult` with permanent currency breakdown**
   - **Area:** UI / Progression · **Depends on:** `RP-05`
@@ -950,7 +988,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Work:** Create a compact Hazard Arc Settings screen (accessible in Hub and via unobtrusive HUD
     button without pausing co-op runs): BGM volume slider, SFX volume slider (built with `GuiButton`
     tracks so drags sink input and never spin the camera per `CLAUDE.md`), screen shake intensity /
-    toggle, and reduced VFX mode for low-end mobile. Persist settings via `ProfileStore` (contracted
+    toggle, and reduced VFX mode for low-end mobile. Persist settings via `ProfileService` (contracted
     `UpdateSettings` remote).
   - **Verify:** Sliders sink input on mouse & touch, audio volumes update live, and preferences
     persist across sessions; `make check` passes.
@@ -1163,8 +1201,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
 
 - [ ] **RP-29 · Return to the same Lobby server as a party**
   - **Area:** Travel / Party · **Depends on:** `RP-27`
-  - **Work:** First check the published Lobby → Run trip with two accounts; only one player has been
-    recorded (`docs/places.md`). Then: carry the Lobby's server id in the launch, send returning
+  - **Work:** The published Lobby → Run trip already works with 2+ players (`HS-32`). Carry the Lobby's server id in the launch, send returning
     players to it in one teleport, and fall back to one group teleport to a public Lobby when it is
     full or gone. Rebuild the party from the return data, joining only players whose data names the
     same party **and** who list each other (teleport data can be read by the client). Rules for a group
@@ -1219,6 +1256,10 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
     in `Config.ENV_IDS`; an id of `0` hides that product; prices are read from Roblox.
   - **Verify:** `selfTest` for repeated ids, failed saves and an unknown product. In the develop
     experience: buy, leave before it is confirmed, rejoin, and receive it exactly once.
+  - **Also verify (from `RP-04`):** a Robux purchase made in the Lobby is still in the profile in the
+    Run, and back in the Lobby.
+  - **Known limits (from `RP-04`):** cap `purchaseIds`; `saveAsync` makes one save attempt, so repeat
+    it inside its deadline.
 
 - [ ] **RP-35 · Paid group revive**
   - **Area:** Revive / Monetization · **Depends on:** `RP-34`

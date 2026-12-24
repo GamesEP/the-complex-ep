@@ -34,7 +34,10 @@ local enemyService: any = nil
 local upgradeService: any = nil
 local onReturnLobbyRequest: ((Player) -> ())? = nil
 local getArrival: ((Player) -> Arrival)? = nil
+-- False while the player's saved profile is loading. Absent means settled.
+local isProfileSettled: ((Player) -> boolean)? = nil
 local autoStartScheduled = false
+local launchWaiting = false
 local expectedTeleportMembers: { number }? = nil
 local isAnyoneStandingFn: (() -> boolean)? = nil
 local isWipeOfferActiveFn: (() -> boolean)? = nil
@@ -542,6 +545,46 @@ local function launchFreshRun()
 	beginCurrentRoom(myGen, true)
 end
 
+local function allProfilesSettled(): boolean
+	if isProfileSettled then
+		for _, player in ipairs(Players:GetPlayers()) do
+			if not isProfileSettled(player) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Launches once nobody's saved profile is still loading (docs/run.md). Yields, with no limit of its
+-- own: whoever answers `isProfileSettled` settles everyone in the end.
+local function launchOnceSettled()
+	if launchWaiting then
+		return
+	end
+	launchWaiting = true
+	local generation = runGeneration
+	local status = flow.status
+	local function unchanged(): boolean
+		return runGeneration == generation and flow.status == status
+	end
+
+	-- Protected, so an error cannot leave the flag set and refuse every later start.
+	local ok, err = pcall(function()
+		while unchanged() and not allProfilesSettled() do
+			task.wait(0.2)
+		end
+	end)
+	launchWaiting = false
+	if not ok then
+		error(err, 0)
+	end
+	-- With everyone gone it stays put, so whoever joins next still gets the start they came for.
+	if unchanged() and #Players:GetPlayers() > 0 then
+		launchFreshRun()
+	end
+end
+
 -- Stops any active run cleanly and transitions back to `preparing`: where a Run with no Lobby to
 -- return to (a place file in Studio, an unregistered universe) puts the player instead.
 function RunDirector.resetToPreparing()
@@ -608,7 +651,7 @@ function RunDirector.startRun(_player: Player)
 	if flow.status ~= "preparing" then
 		return
 	end
-	launchFreshRun()
+	launchOnceSettled()
 end
 
 -- Remote "RetryRun()". Restarts from Floor 1 Room 1 after Victory or Defeat. The contract serves
@@ -617,7 +660,7 @@ function RunDirector.retryRun(_player: Player)
 	if flow.status ~= "victory" and flow.status ~= "defeat" then
 		return
 	end
-	launchFreshRun()
+	launchOnceSettled()
 end
 
 -- Remote "ReturnToHub()". Leaves the run for the Lobby place, from RunResult or mid-run. Only a
@@ -852,7 +895,7 @@ local function scheduleArrivalStart()
 		end
 		autoStartScheduled = false
 		if flow.status == "preparing" then
-			launchFreshRun()
+			launchOnceSettled()
 		end
 	end)
 end
@@ -896,6 +939,7 @@ function RunDirector.start(dependencies: {
 	upgradeService: any,
 	onReturnLobbyRequest: ((Player) -> ())?,
 	getArrival: ((Player) -> Arrival)?,
+	isProfileSettled: ((Player) -> boolean)?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -913,6 +957,7 @@ function RunDirector.start(dependencies: {
 	upgradeService = dependencies.upgradeService
 	onReturnLobbyRequest = dependencies.onReturnLobbyRequest
 	getArrival = dependencies.getArrival
+	isProfileSettled = dependencies.isProfileSettled
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied

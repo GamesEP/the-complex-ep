@@ -141,6 +141,8 @@ Attr.Player = group("Player", {
 	PartyOrder = "PartyOrder",
 	PartyPrivacy = "PartyPrivacy",
 	PartyRole = "PartyRole",
+	-- The saved profile: "loading", "ready" or "unsaved" (docs/persistence.md).
+	ProfileStatus = "ProfileStatus",
 	ProtectBuffUntil = "ProtectBuffUntil",
 	ProtectFieldReadyAt = "ProtectFieldReadyAt",
 	ProtectShieldHP = "ProtectShieldHP",

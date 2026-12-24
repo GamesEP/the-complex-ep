@@ -198,14 +198,15 @@ local function UpgradeHeaderRow(props: {
 	pending: number,
 	replacing: boolean,
 })
+	local height = ui.upgradeBanner(props.compact, 0).header
 	return React.createElement("Frame", {
 		LayoutOrder = 1,
-		Size = UDim2.fromOffset(0, 28),
+		Size = UDim2.fromOffset(0, height),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,
 	}, {
 		TitlePlaque = React.createElement("Frame", {
-			Size = UDim2.fromOffset(0, 28),
+			Size = UDim2.fromOffset(0, height),
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 			BackgroundTransparency = 0.04,
@@ -234,7 +235,7 @@ local function UpgradeHeaderRow(props: {
 			}),
 			Pad = React.createElement(ui.Pad, { left = 16, right = 16 }),
 			Row = React.createElement("Frame", {
-				Size = UDim2.fromOffset(0, 28),
+				Size = UDim2.fromOffset(0, height),
 				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
 			}, {
@@ -328,7 +329,7 @@ local function UpgradeChoice(props: { world: Instance }): any
 		return nil
 	end
 
-	local topOffset = ui.MARGIN + Layout.inset() + (if metrics.compact then 42 else 52)
+	local stack = ui.upgradeBanner(metrics.compact, Layout.inset())
 	local gap = if metrics.compact then 10 else 22
 	local maxRowWidth = math.min(if metrics.compact then 430 else 756, metrics.room.X - 2 * ui.MARGIN)
 	local cardCount = if replacingIndex then Config.ABILITY_SLOTS else #offer.cards
@@ -377,14 +378,14 @@ local function UpgradeChoice(props: { world: Instance }): any
 		Banner = React.createElement("Frame", {
 			Name = "UpgradeBanner",
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, topOffset),
+			Position = UDim2.new(0.5, 0, 0, stack.top),
 			Size = UDim2.fromOffset(0, 0),
 			AutomaticSize = Enum.AutomaticSize.XY,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 		}, {
 			List = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, 8),
+				Padding = UDim.new(0, stack.gap),
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),

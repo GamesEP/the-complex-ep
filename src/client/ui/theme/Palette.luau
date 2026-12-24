@@ -75,6 +75,17 @@ Theme.ACCENT_WIDTH = 3
 Theme.STROKE = 1.5
 Theme.ACTUATOR_STROKE = 2.5
 
+-- The upgrade banner's vertical stack in design units, shared with what must keep off its cards.
+-- `inset` is `Layout.inset()`.
+function Theme.upgradeBanner(compact: boolean, inset: number)
+	return {
+		top = Theme.MARGIN + inset + (if compact then 42 else 52),
+		header = 28,
+		gap = 8,
+		card = if compact then 74 else 92,
+	}
+end
+
 function Theme.outline(instance: GuiObject, thickness: number?, color: Color3?): UIStroke
 	local edge = Instance.new("UIStroke")
 	edge.Color = color or Theme.BORDER

@@ -75,6 +75,9 @@
       "Server": {
         "$path": "src/server"
       },
+      "ServerPackages": {
+        "$path": "ServerPackages"
+      },
       "$path": "places/run/ServerScriptService"
     },
     "ServerStorage": {
@@ -176,6 +179,7 @@
       "ReplicatedStorage/Kits",
       "ReplicatedStorage/Models",
       "ReplicatedStorage/Packages",
+      "ServerScriptService/ServerPackages",
       "Workspace/Terrain"
     ],
     "ignoreProperties": {

@@ -34,6 +34,7 @@ local IsoCamera = require(Client.features.camera.IsoCamera)
 local Knockback = require(Client.features.combat.Knockback)
 local LoadingCurtain = require(Client.features.world.LoadingCurtain)
 local PlayerAnimator = require(Client.features.combat.PlayerAnimator)
+local ProfileNotice = require(Client.features.persistence.ui.ProfileNotice)
 local ReviveVisuals = require(Client.features.revive.ReviveVisuals)
 local WipeReviveModal = require(Client.features.revive.ui.WipeReviveModal)
 local RunResult = require(Client.features.run.ui.RunResult)
@@ -48,6 +49,7 @@ function Run.start()
 	-- Before anything builds a ScreenGui: every panel asks Layout how much room it has and mounts
 	-- inside the UIScale it hands out, so it has to know the screen first.
 	Layout.start()
+	ProfileNotice.start()
 	GothicCursor.start()
 	LoadingCurtain.start()
 

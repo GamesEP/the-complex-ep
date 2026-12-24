@@ -39,5 +39,23 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated in [`Contract.luau`](../src/shared/core/Net/Contract.luau):
 
 - `ChooseDifficulty(diffId: string)` — allowed while `RunState == "preparing"`.
-- `StartRun()` — transitions `preparing` -> Room 1 `fighting`. In a Run reached by teleport this happens on its own once the party has arrived (`RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), using the arrival data's difficulty; the start screen only shows when there is no arrival data (Studio, direct join). In the Lobby the same remote goes to the party instead ([hub-and-party.md](hub-and-party.md)).
-- `RetryRun()` — restarts from `victory` or `defeat` back to Room 1 `fighting`.
+- `StartRun()` — transitions `preparing` -> Room 1 `fighting`, once every profile has settled (below). In a Run reached by teleport this happens on its own once the party has arrived (`RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), using the arrival data's difficulty; the start button is only needed when there is no arrival data (Studio, direct join). The start screen itself shows whenever `RunState` is `preparing`, so a teleported party can see it during that wait, and for longer if a profile is slow to load. In the Lobby the same remote goes to the party instead ([hub-and-party.md](hub-and-party.md)).
+- `RetryRun()` — restarts from `victory` or `defeat` back to Room 1 `fighting`, with the same wait.
+
+## Waiting for saved profiles
+
+A run never starts combat while someone's saved profile is still loading. `StartRun`, `RetryRun`
+and the automatic start after a teleport all go through `launchOnceSettled` in `RunDirector`:
+
+- It waits until everyone in the server is settled: their profile is ready, or has failed to load
+  ([persistence.md](persistence.md)). With everyone settled already, the run starts at once.
+- Someone who joins during the wait is waited for too. Someone who leaves no longer counts, and if
+  everyone leaves, nothing starts.
+- `RunState` does not change while it waits, so the start screen stays up, for a party that
+  teleported in too, and the difficulty can still be changed. A second `StartRun` or `RetryRun` does nothing.
+- If the run changes in the meantime (an admin jumps to a room, or resets it), the wait ends and
+  starts nothing.
+- It has no time limit of its own. `ProfileService` settles every player within
+  `PROFILE_LOAD_SECONDS`.
+
+Admin commands do not wait. A teammate who joins a run already in progress does not pause it.

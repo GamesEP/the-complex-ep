@@ -55,8 +55,8 @@ jobs:
           key: wally-index-${{ hashFiles('wally.lock') }}
           restore-keys: wally-index-
 
-      # Packages/ is gitignored — wally.lock pins it the way rokit.toml pins the toolchain.
-      # Both place projects mount it at ReplicatedStorage.Packages, so this has to run
+      # Packages/ and ServerPackages/ are gitignored — wally.lock pins them the way rokit.toml
+      # pins the toolchain. Both place projects mount them, so this has to run
       # before the upload builds the project: rojo will not build a missing $path.
       - name: Install packages
         run: |

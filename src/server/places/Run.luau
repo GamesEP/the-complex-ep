@@ -35,6 +35,7 @@ local DropService = require(Server.features.drops.DropService)
 local EnemyService = require(Server.features.enemies.EnemyService)
 local FlagService = require(Server.features.flags.FlagService)
 local LogSink = require(Server.features.telemetry.LogSink)
+local ProfileService = require(Server.features.persistence.ProfileService)
 local ReviveService = require(Server.features.revive.ReviveService)
 local RunDirector = require(Server.features.run.RunDirector)
 local SmokeService = require(Server.features.travel.SmokeService)
@@ -126,6 +127,7 @@ local function startRunLoop(world: Folder)
 			end
 		end,
 		getArrival = Travel.arrival,
+		isProfileSettled = ProfileService.isSettled,
 		isAnyoneStanding = ReviveService.isAnyoneStanding,
 		isWipeOfferActive = ReviveService.isWipeOfferActive,
 		onPlayerDied = ReviveService.onCharacterDied,
@@ -205,6 +207,11 @@ local function wireRemotes()
 end
 
 local function onPlayerRemoving(player: Player)
+	-- Deferred, so it runs after every line below: a feature's `forget` can still write to the
+	-- profile if it does not yield, and if nobody has taken the profile already. What
+	-- a teleport owes is written before it starts. First, so an error below cannot skip it and
+	-- leave the profile locked. See docs/persistence.md.
+	task.defer(ProfileService.forget, player)
 	-- Every feature holding per-player state forgets it here. One line per feature, in the
 	-- same file as the joins, so "what leaks when somebody leaves" is answerable by reading
 	-- rather than by grepping for PlayerRemoving.
@@ -234,6 +241,9 @@ function Run.start()
 		SelfTests.run(Shared)
 	end
 
+	-- Early, so a profile is loading while the rest comes up.
+	ProfileService.start({ record = LogSink.record })
+
 	-- Before the maps move: a stale Blender kit asset in Workspace.Maps would be cloned stale
 	-- into every room.
 	KitResolver.start({ record = LogSink.record })
@@ -252,6 +262,8 @@ function Run.start()
 	SmokeService.startRun({
 		getArrival = Travel.arrival,
 		returnToLobby = RunDirector.returnToHub,
+		isProfileSettled = ProfileService.isSettled,
+		updateProfile = ProfileService.update,
 		record = LogSink.record,
 	})
 

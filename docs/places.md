@@ -188,7 +188,7 @@ check for you.
 `HubService.start` only checks that `Workspace.World` and a `SpawnLocation` exist and reports
 `lobby/world-missing` / `lobby/spawn-missing` through the log sink if not. Lighting, atmosphere
 and colour are the place's own properties. `HubAmbience` flickers the warm `PointLight`s;
-`HubIsolation` hides other players' avatars.
+`LobbyCollisions` lets players walk through each other.
 
 ## The Run world
 

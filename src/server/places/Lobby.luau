@@ -25,6 +25,7 @@ local ControlSettingsService = require(Server.features.controls.ControlSettingsS
 local FlagService = require(Server.features.flags.FlagService)
 local HubService = require(Server.features.hub.HubService)
 local KitResolver = require(Server.features.kits.KitResolver)
+local LobbyCollisions = require(Server.features.hub.LobbyCollisions)
 local LogSink = require(Server.features.telemetry.LogSink)
 local PartyService = require(Server.features.party.PartyService)
 local SmokeService = require(Server.features.travel.SmokeService)
@@ -45,6 +46,7 @@ function Lobby.start()
 	-- Before the room is read: a Blender kit asset placed in it may be older than its template.
 	KitResolver.start({ record = LogSink.record })
 	local world = HubService.start({ record = LogSink.record })
+	LobbyCollisions.start()
 
 	Travel.start({
 		record = LogSink.record,

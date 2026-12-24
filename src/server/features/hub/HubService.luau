@@ -7,8 +7,6 @@
 	(docs/places.md). All this does is hold the place to what the code needs from it, and say so
 	in the log when a Studio edit removed one: a missing folder or spawn is otherwise a client
 	that waits for `World` forever, or a player standing at the origin under the floor.
-
-	Hiding other players' avatars is the client's (`client/features/hub/HubIsolation`).
 ]]
 
 local HubService = {}

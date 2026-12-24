@@ -10,10 +10,13 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 - **Config:** [`src/shared/core/Config/Hub.luau`](../src/shared/core/Config/Hub.luau) (`HUB_MAX_PLAYERS = 24`, `PARTY_MAX_PLAYERS = 4`, `PARTY_INVITE_SECONDS = 20`, `TELEPORT_RETRY_COOLDOWN`, `RUN_ARRIVAL_MIN_SECONDS`, `RUN_ARRIVAL_MAX_SECONDS`).
 - **Place IDs:** `LOBBY_PLACE_ID` and `RUN_PLACE_ID` live per universe under `Config.ENV_IDS` in [`src/shared/core/Config/Environments.luau`](../src/shared/core/Config/Environments.luau) and resolve via `Environment.id(...)`. Both are set for the develop universe and `0` for production.
 
-## Visual Hub Isolation
+## The Shared Lobby
 
 - **Server (`HubService.luau`):** Only checks the place against what the code needs: `Workspace.World` and a `SpawnLocation` inside it. A missing one is reported through the log sink (`lobby/world-missing`, `lobby/spawn-missing`) and warned. It does not build, mount or position anything, and there is no hub-versus-run mode: the Lobby is its own place, and its wiring ([`src/server/places/Lobby.luau`](../src/server/places/Lobby.luau)) never starts combat or the run director.
-- **Client (`HubIsolation.luau`):** Started only by the Lobby's client wiring. Hides every other player's character locally (`LocalTransparencyModifier = 1`, disabled decals/billboards/lights/emitters, hidden overhead nameplates) so each player sees an empty staging bay while still receiving replicated `Player` attributes for the server player list. A Run is another place with another client, so there is nothing to restore. [`HubAmbience`](../src/client/features/hub/HubAmbience.luau) flickers the room's warm point lights.
+- **Everyone is visible.** Players on the same Lobby server see each other's avatars and names; nothing hides them.
+- **Nobody blocks anybody ([`LobbyCollisions`](../src/server/features/hub/LobbyCollisions.luau)):** the server puts every character part in the `LobbyPlayers` collision group, which does not collide with itself, so a player cannot stand in front of a stand to close it off. They still collide with the room. Only the Lobby's wiring starts it; a Run is unaffected.
+- **The two shops are behind a flag ([`HubZones`](../src/client/features/hub/HubZones.luau)):** the merchant and the weapon rack are mock shops, open only where `LOBBY_SHOPS` is on (Studio, the develop universe, staff). While it is off their prompts are disabled, walking up to the merchant opens nothing, and a shop that was open closes. The props stay as decoration. See [environments.md](environments.md#feature-flags).
+- **Ambience:** [`HubAmbience`](../src/client/features/hub/HubAmbience.luau) flickers the room's warm point lights.
 - **Controls:** the Lobby uses Roblox's default character controls plus the party screen. That is a placeholder; Lobby controls are not designed yet ([places.md](places.md#not-done)).
 
 ## Party State Machine & Remotes
@@ -34,5 +37,6 @@ Teleporting is [`Travel`](../src/server/features/travel/Travel.luau) (pure half:
 ## Not Yet Verified
 
 - **The teleport between the places has only been run with one player** ([places.md](places.md#what-has-been-verified)). A party of 2+ landing on the same reserved server is not recorded.
-- Multi-client Studio Play (2–4 clients) confirming visual avatar isolation in the Lobby, private invite acceptance, kick, and leader disconnect transfer.
+- Multi-client Studio Play (2–4 clients) confirming players see and walk through each other in the Lobby, private invite acceptance, kick, and leader disconnect transfer.
+- Frame rate on a phone with a full Lobby (`HUB_MAX_PLAYERS = 24`), now that every avatar is drawn. If it misses 30 FPS, lower the cap.
 - A published two-place staging test confirming real reserved-server isolation across concurrent squads.

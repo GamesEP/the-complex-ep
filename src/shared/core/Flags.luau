@@ -260,7 +260,20 @@ local function testCatalogResolution(env: string)
 	assert(resolved.NOT_A_FLAG == nil, "Flags.all must not invent a flag an override mentions")
 end
 
+-- The Lobby shops sell nothing real until Phase 4 (plans/gdd/systems.md, Hub), so the one place
+-- they must not open is in front of an ordinary player in production.
+local function testLobbyShops()
+	local function open(environment: string, isStaff: boolean): boolean
+		return Flags.all({ environment = environment, userId = 1, isStaff = isStaff, override = nil }).LOBBY_SHOPS
+	end
+	assert(open(Config.ENV_PRODUCTION, false) == false, "the Lobby shops are closed to players in production")
+	assert(open(Config.ENV_PRODUCTION, true) == true, "staff can open the Lobby shops in production")
+	assert(open(Config.ENV_DEVELOPMENT, false) == true, "the Lobby shops open in the develop experience")
+	assert(open(Config.ENV_STUDIO, false) == true, "the Lobby shops open in Studio")
+end
+
 function Flags.selfTest()
+	testLobbyShops()
 	local ENV = "development"
 	local OTHER = "production"
 

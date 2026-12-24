@@ -184,6 +184,8 @@ Config.FLAGS = {
 }
 ```
 
+`LOBBY_SHOPS` is the first real one: the Lobby's two mock shops, off for players in production.
+
 A flag name becomes an attribute name, so it is `[A-Z][A-Z0-9_]*`; the self test says so rather
 than letting `SetAttribute` throw at the first player to join.
 

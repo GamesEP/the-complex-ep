@@ -5,6 +5,7 @@
 
 -- A part names a sibling part to read its values: every part builds its own local table, so
 -- `Config.ENV_PRODUCTION` is not in scope here — `init.luau` is what merges them into one.
+local Environments = require(script.Parent.Environments)
 
 local Config = {}
 
@@ -40,15 +41,17 @@ Config.FLAG_ATTRIBUTE_PREFIX = "Flag_"
 	**Delete a flag once the feature is on everywhere.** A flag that has been true in production
 	for a month is a branch in the code that nothing exercises the other side of.
 ]]
---
--- The shape of an entry, for the first real one (with `local Environments =
--- require(script.Parent.Environments)` back at the top):
---
---   SOME_FEATURE = {
---   	default = { [Environments.ENV_PRODUCTION] = false, [Environments.ENV_STUDIO] = true },
---   	staff = true,
---   	rollout = 0,
---   },
-Config.FLAGS = {} :: { [string]: { default: any, staff: boolean?, rollout: number? } }
+Config.FLAGS = {
+	-- The merchant and the weapon rack. Both are mock-ups with their own pretend coins until Phase 4
+	-- gives them something real to sell (plans/roadmap.md, `RP-28`, `P4-01`).
+	LOBBY_SHOPS = {
+		default = {
+			[Environments.ENV_PRODUCTION] = false,
+			[Environments.ENV_DEVELOPMENT] = true,
+			[Environments.ENV_STUDIO] = true,
+		},
+		staff = true,
+	},
+} :: { [string]: { default: any, staff: boolean?, rollout: number? } }
 
 return Config

@@ -557,7 +557,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
     (`plans/gdd/systems.md`). Disable combat inputs/waves while in Hub mode.
   - **Verify:** Multi-client Studio test (2+ players in Hub) confirms Player A cannot see Player B's
     avatar in 3D space, yet both see each other live in the player list. *(Implemented `Config/Hub.luau`, `HubService.luau`, `HubIsolation.luau`; multi-client Studio check pending.)*
-  - **Replaced 2026-12-23:** hiding other players is dropped; `RP-27` removes it.
+  - **Replaced 2026-12-23:** hiding other players is dropped; `RP-27` removed it.
 
 - [x] **HS-24 · Build pure Party rules module (`shared/features/party/PartyRules.luau`)**
   - **Area:** Party / Shared · **Depends on:** `HS-03`
@@ -1137,21 +1137,27 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
 
 ### 3H. Lobby Decisions
 
-- [ ] **RP-27 · Show every player in the Lobby**
+- [~] **RP-27 · Show every player in the Lobby**
   - **Area:** Hub / Client · **Depends on:** None
   - **Work:** Delete `client/features/hub/HubIsolation.luau` and its start line in
     `src/client/places/Lobby.luau`, make players not collide with each other in the Lobby, and update
     `docs/hub-and-party.md` and `docs/places.md`.
   - **Verify:** Two clients see each other's avatar and name in the Lobby and walk through each other;
     a phone holds 30 FPS with a full server, or `Config.HUB_MAX_PLAYERS` goes down until it does.
+  - **Checked 2026-12-23:** in Studio with one player, all character parts are in the group, a body
+    in the group falls through another and still lands on the room, and nothing hides avatars any
+    more. **Remaining:** two real clients, and phone frame rate with a full server.
 
-- [ ] **RP-28 · Close the two Lobby shops behind `LOBBY_SHOPS`**
+- [x] **RP-28 · Close the two Lobby shops behind `LOBBY_SHOPS`**
   - **Area:** Hub / Flags · **Depends on:** None
   - **Work:** Add the flag to `Config/Flags.luau`: on in Studio and the develop experience, off in
     production, on for staff. While off, the merchant and the weapon rack show no prompt and open
     nothing. Production staff need their user ids in `Config.ADMIN_USER_IDS`, which is empty today.
   - **Verify:** With the flag overridden off, neither shop opens by prompt or by walking in; with it
     on, both work as today; `make check` passes.
+  - **Checked 2026-12-23:** in Studio Play, flipping the player's flag from the server: off, no prompt
+    and no walk-in, and an open shop closes; on, both open. The production default is asserted by
+    `Flags.selfTest`. Production staff still need their user ids in `Config.ADMIN_USER_IDS`.
 
 ### 3I. Friends Stay Together
 

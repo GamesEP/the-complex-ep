@@ -4,12 +4,21 @@
 	Walking onto the North elevator seal opens the party/run menu; walking up to the South
 	Sanctuary Merchant opens the medieval shop. Stepping away closes the active menu without
 	breaking immersion.
+
+	The merchant and the weapon rack answer only while the `LOBBY_SHOPS` flag is on for this player.
+	The flag can change while somebody is standing there, so it is followed rather than read once: off
+	closes whichever shop is open.
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Flags = require(ReplicatedStorage:WaitForChild("Shared").core.Flags)
+
 local localPlayer = Players.LocalPlayer
+
+local SHOPS_FLAG = "LOBBY_SHOPS"
 
 local HubZones = {}
 
@@ -30,6 +39,19 @@ local function isInsideTrigger(pos: Vector3, trigger: BasePart): boolean
 	local rel = trigger.CFrame:PointToObjectSpace(pos)
 	local half = trigger.Size * 0.5
 	return math.abs(rel.X) <= half.X and math.abs(rel.Z) <= half.Z and math.abs(rel.Y) <= half.Y + 4
+end
+
+local function shopsOpen(): boolean
+	return Flags.on(localPlayer, SHOPS_FLAG)
+end
+
+-- Shows a shop's prompt only while the shops are open.
+local function gateShopPrompt(prompt: ProximityPrompt)
+	local function sync()
+		prompt.Enabled = shopsOpen()
+	end
+	localPlayer:GetAttributeChangedSignal(Flags.attribute(SHOPS_FLAG)):Connect(sync)
+	sync()
 end
 
 function HubZones.dismissElevator()
@@ -72,6 +94,7 @@ function HubZones.start(callbacks: ZoneCallbacks?)
 			prompt.MaxActivationDistance = 12
 			prompt.RequiresLineOfSight = false
 			prompt.Parent = preferred
+			gateShopPrompt(prompt)
 			prompt.Triggered:Connect(function()
 				if activeCallbacks.onInteractWeaponRack then
 					activeCallbacks.onInteractWeaponRack()
@@ -95,6 +118,7 @@ function HubZones.start(callbacks: ZoneCallbacks?)
 	if shopTrigger and shopTrigger:IsA("BasePart") then
 		local prompt = shopTrigger:FindFirstChildWhichIsA("ProximityPrompt")
 		if prompt then
+			gateShopPrompt(prompt)
 			prompt.Triggered:Connect(function()
 				dismissedShop = false
 				if activeCallbacks.onEnterShop then
@@ -132,7 +156,7 @@ function HubZones.start(callbacks: ZoneCallbacks?)
 		end
 
 		if shopTrigger and shopTrigger:IsA("BasePart") then
-			local nowIn = isInsideTrigger(pos, shopTrigger)
+			local nowIn = shopsOpen() and isInsideTrigger(pos, shopTrigger)
 			if nowIn and not inShop then
 				inShop = true
 				if not dismissedShop and activeCallbacks.onEnterShop then
@@ -147,7 +171,7 @@ function HubZones.start(callbacks: ZoneCallbacks?)
 			end
 		end
 
-		if rackAnchor and (pos - rackAnchor.Position).Magnitude > 16 then
+		if rackAnchor and (not shopsOpen() or (pos - rackAnchor.Position).Magnitude > 16) then
 			if activeCallbacks.onLeaveWeaponRack then
 				activeCallbacks.onLeaveWeaponRack()
 			end

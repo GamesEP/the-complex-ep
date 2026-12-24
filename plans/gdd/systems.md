@@ -16,7 +16,6 @@ se construye en Studio, no desde código. Ver [docs/places.md](../../docs/places
 
 - **Todos los jugadores del servidor se ven entre sí.** Cambia (2026-12-23) la regla anterior, en la
   que cada uno veía el hub vacío: un juego para jugar con amigos necesita un sitio donde se vean.
-  *(Sin construir: hoy los demás siguen ocultos, hasta `RP-27`.)*
 - Los jugadores no chocan entre sí en el Lobby, para que nadie pueda tapar un puesto.
 - La lista muestra a los jugadores conectados a ese mismo servidor de hub, nada más. Ver
   jugadores de otros servidores no está en la v1.
@@ -26,7 +25,7 @@ se construye en Studio, no desde código. Ver [docs/places.md](../../docs/places
   [unlocks.md](unlocks.md)).
 - **El mercader y la armería están cerrados** durante la fase 3: se ven, pero no se abren. Solo
   funcionan en Studio, en la experiencia de pruebas y para administradores. En la fase 4 venderán
-  cosméticos y objetos para llevar a la run. *(Sin construir: hoy abren para todos, hasta `RP-28`.)*
+  cosméticos y objetos para llevar a la run.
 
 **Números:**
 

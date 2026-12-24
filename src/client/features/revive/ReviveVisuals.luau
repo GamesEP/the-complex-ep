@@ -3,9 +3,9 @@
 	Diegetic ground revive ring & overhead beacon for downed teammates (`plans/gdd/ui.md`,
 	`plans/roadmap.md HS-30`).
 
-	Watches every player's `Downed` and `ReviveProgress` attributes. When a player enters `Downed`,
+	Watches every player's `Downed`, `ReviveProgress` and `ReviveSeconds` attributes. When a player enters `Downed`,
 	mounts a high-contrast 8-stud (`Config.ALLY_REVIVE_RADIUS`) ground ring + inner radial progress
-	disc + overhead BillboardGui (`CAÍDO — REANIMAR 5s`), smoothly following their position and
+	disc + overhead BillboardGui (`CAÍDO`, then the seconds left), smoothly following their position and
 	cleaning up immediately on revive, reset, or disconnect.
 ]]
 
@@ -189,7 +189,12 @@ local function step()
 				rig.billboard.Adornee = root
 				rig.barFill.Size = UDim2.fromScale(progress, 1)
 				if channeling then
-					local rem = math.max((1 - progress) * Config.ALLY_REVIVE_SECONDS, 0)
+					-- The server's own channel length: rescuers' perks and extra helpers shorten it.
+					local secondsAttr = player:GetAttribute(Attr.Player.ReviveSeconds)
+					local seconds = if type(secondsAttr) == "number" and secondsAttr > 0
+						then secondsAttr
+						else Config.ALLY_REVIVE_SECONDS
+					local rem = math.max((1 - progress) * seconds, 0)
 					rig.statusLabel.TextColor3 = COLOR_CHANNELING
 					rig.statusLabel.Text = string.format("REANIMANDO  %.1fs", rem)
 				else

@@ -32,6 +32,7 @@ type Enemy = Types.Enemy
 
 local now = CombatCommon.now
 local rootOf = CombatCommon.rootOf
+local heal = CombatCommon.heal
 local hitEnemy = CombatHits.hitEnemy
 
 -- Cosmetic: the chain lightning reuses the shockwave bolt with a tiny ring.
@@ -95,17 +96,6 @@ local function nearest(center: Vector3, radius: number, count: number, exclude: 
 	return out
 end
 
-local function heal(player: Player, amount: number)
-	if player:GetAttribute(Attr.Player.Downed) == true then
-		return
-	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 then
-		humanoid.Health = math.min(humanoid.Health + amount, humanoid.MaxHealth)
-	end
-end
-
 local function slow(enemy: Enemy, factor: number, seconds: number)
 	ctx.enemies.slow(enemy, factor, now() + seconds)
 end
@@ -120,7 +110,7 @@ local function poison(player: Player, loadout: Infusions.Loadout, enemy: Enemy)
 		local t = now()
 		if t - (lastLeechAt[player] or 0) >= LEECH_COOLDOWN then
 			lastLeechAt[player] = t
-			heal(player, Config.INFUSION_DUO_LEECH_HEAL)
+			heal(player, Config.INFUSION_DUO_LEECH_HEAL, player)
 		end
 	end
 end
@@ -271,7 +261,7 @@ function CombatInfusions.onParry(player: Player, center: Vector3)
 			end
 			local root = rootOf(other)
 			if root and (root.Position - center).Magnitude <= Config.INFUSION_RELIC_SQUAD_RADIUS then
-				heal(other, Config.INFUSION_RELIC_PARRY_HEAL)
+				heal(other, Config.INFUSION_RELIC_PARRY_HEAL, player)
 			end
 		end
 		relicPulse(player, loadout, center)

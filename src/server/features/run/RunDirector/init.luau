@@ -17,8 +17,10 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
 local FloorGenerator = require(Shared.features.run.FloorGenerator)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 local Progression = require(Shared.features.progression.Progression)
 local Remotes = require(Shared.core.Net.Remotes)
+local ReviveRules = require(Shared.features.revive.ReviveRules)
 local RunFlow = require(Shared.features.run.RunFlow)
 
 local BlastDoor = require(script.BlastDoor)
@@ -188,9 +190,8 @@ local function repositionPlayersToSpawn(fullHeal: boolean)
 				if not fullHeal and freshChar then
 					local freshHum = freshChar:FindFirstChildOfClass("Humanoid")
 					if freshHum and freshHum.Health > 0 then
-						local reviveHp =
-							math.max(1, math.round(freshHum.MaxHealth * Config.ALLY_REVIVE_HEALTH_FRACTION))
-						freshHum.Health = math.min(reviveHp, freshHum.MaxHealth)
+						local bonus = PermanentStats.of(player).reviveHealth
+						freshHum.Health = ReviveRules.reviveHealth(freshHum.MaxHealth, bonus)
 					end
 				end
 			end)

@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 local ProfileSchema = require(Shared.features.progression.ProfileSchema)
 local Progression = require(Shared.features.progression.Progression)
 
@@ -159,6 +160,11 @@ end
 -- Remote "BuyPerk(id)".
 function ProgressionService.buyPerk(player: Player, id: string)
 	purchase(player, "BuyPerk", "perk", id)
+end
+
+-- What `killer`'s skill tree adds to the drop chance of their kill (0 when there is none).
+function ProgressionService.dropBonus(killer: Player?): number
+	return if killer then PermanentStats.of(killer).dropChance else 0
 end
 
 -- The profile's status changed. One that is ready late, or belongs to someone back after a dropped

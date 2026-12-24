@@ -1,8 +1,9 @@
 --!strict
 --[[
 	The helpers every part of CombatService reaches for: the server clock, the living root, the
-	teammate broadcasts, the stun check, WalkSpeed, and cancelling a heavy charge or an Over Drive
-	channel. `init(ctx)` hands it the per-player tables those cancels clear. See docs/combat.md.
+	teammate broadcasts, the stun check, WalkSpeed, healing, and cancelling a heavy charge or an
+	Over Drive channel. `init(ctx)` hands it the per-player tables those cancels clear. See
+	docs/combat.md.
 ]]
 
 local Players = game:GetService("Players")
@@ -14,7 +15,9 @@ local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local CombatState = require(Shared.features.combat.CombatState)
 local Defense = require(Shared.features.combat.Defense)
+local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Rules = require(Shared.features.combat.CombatModifiers)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local Types = require(script.Parent.Types)
 
@@ -139,6 +142,29 @@ function CombatCommon.refreshWalkSpeed(player: Player, humanoid: Humanoid?)
 		slowUntil = player:GetAttribute(Attr.Player.SlowUntil),
 		slowFactor = player:GetAttribute(Attr.Player.SlowFactor) :: number?,
 	})
+end
+
+-- The one way a fight gives health back, so the skill tree's healing counts in every heal. `healer`
+-- is whoever caused it, if it was a player; they may have left since. Returns whether it healed: not
+-- someone downed, dead or at full health. A max-health card and a revive set health themselves.
+function CombatCommon.heal(target: Player, amount: number, healer: Player?): boolean
+	if target:GetAttribute(Attr.Player.Downed) == true then
+		return false
+	end
+	local character = target.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return false
+	end
+	local taken = PermanentStats.of(target).healingTaken
+	local given = if healer then PermanentStats.of(healer).healingGiven else 0
+	local healsOther = healer ~= nil and healer ~= target
+	local total = Rules.healAmount(amount, taken, given, healsOther)
+	local health, healed = DropBuffs.heal(humanoid.Health, humanoid.MaxHealth, total)
+	if healed then
+		humanoid.Health = health
+	end
+	return healed
 end
 
 function CombatCommon.cancelOverDrive(player: Player)

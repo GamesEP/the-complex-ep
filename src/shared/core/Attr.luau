@@ -154,6 +154,8 @@ Attr.Player = group("Player", {
 	ProtectShieldHP = "ProtectShieldHP",
 	ProtectShieldMaxHP = "ProtectShieldMaxHP",
 	ReviveProgress = "ReviveProgress",
+	-- How long the revive channel on this player takes with the rescuers it has now; 0 with none.
+	ReviveSeconds = "ReviveSeconds",
 	-- What this run has paid, for RunResult; absent until it has paid (docs/progression.md).
 	RunEarnedBosses = "RunEarnedBosses",
 	RunEarnedEnemies = "RunEarnedEnemies",

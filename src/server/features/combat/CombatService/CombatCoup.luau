@@ -15,6 +15,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Melee = require(Shared.features.combat.Melee)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 
 local CombatCommon = require(script.Parent.CombatCommon)
 local CombatHits = require(script.Parent.CombatHits)
@@ -23,6 +24,7 @@ local Types = require(script.Parent.Types)
 type Enemy = Types.Enemy
 
 local rootOf = CombatCommon.rootOf
+local heal = CombatCommon.heal
 local hitEnemy = CombatHits.hitEnemy
 local awardAction = CombatHits.awardAction
 
@@ -53,17 +55,6 @@ local function pickTarget(origin: Vector3, facing: Vector3): Enemy?
 		end
 	end
 	return best
-end
-
-local function heal(player: Player)
-	if player:GetAttribute(Attr.Player.Downed) == true then
-		return
-	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 then
-		humanoid.Health = math.min(humanoid.Health + Config.COUP_HEAL, humanoid.MaxHealth)
-	end
 end
 
 -- The standing teammate nearest `origin`, at any distance: the heal follows the GDD literally.
@@ -110,10 +101,11 @@ function CombatCoup.tryFinish(player: Player, root: BasePart, facing: Vector3, t
 	Remotes.CombatVfx:FireAllClients("coupDeGrace", at)
 	Remotes.CombatVfx:FireClient(player, "coupConfirm", at)
 	awardAction(player, "coupDeGrace", "coupDeGrace")
-	heal(player)
+	local amount = Config.COUP_HEAL + PermanentStats.of(player).coupHeal
+	heal(player, amount, player)
 	local ally = nearestAlly(player, root.Position)
 	if ally then
-		heal(ally)
+		heal(ally, amount, player)
 	end
 	return true
 end

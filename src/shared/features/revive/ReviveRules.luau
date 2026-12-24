@@ -59,6 +59,14 @@ function ReviveRules.isValidRescuer(
 	return ReviveRules.inReviveRadius(rescuerPos, downedPos, radius)
 end
 
+-- How long a whole channel takes with `validHelperCount` rescuers (at least one), the extra-helper
+-- bonus included. The downed player's ring counts down from it.
+function ReviveRules.channelSeconds(validHelperCount: number, reviveSeconds: number?, extraHelperBonus: number?): number
+	local duration = math.max(reviveSeconds or Config.ALLY_REVIVE_SECONDS, 0.1)
+	local bonus = extraHelperBonus or Config.ALLY_REVIVE_EXTRA_HELPER_BONUS
+	return duration / (1 + math.max(validHelperCount - 1, 0) * bonus)
+end
+
 -- Advances a downed player's revive progress (`0..1`). Resets to `0` immediately when no valid
 -- rescuer remains inside the ring (`HS-04`). Returns `(nextProgress, completed)`.
 function ReviveRules.stepChannel(
@@ -71,16 +79,15 @@ function ReviveRules.stepChannel(
 	if validHelperCount <= 0 then
 		return 0, false
 	end
-	local duration = math.max(reviveSeconds or Config.ALLY_REVIVE_SECONDS, 0.1)
-	local bonus = extraHelperBonus or Config.ALLY_REVIVE_EXTRA_HELPER_BONUS
-	local rate = 1 + math.max(validHelperCount - 1, 0) * bonus
-	local nextProgress = math.clamp(currentProgress + (dt * rate) / duration, 0, 1)
+	local seconds = ReviveRules.channelSeconds(validHelperCount, reviveSeconds, extraHelperBonus)
+	local nextProgress = math.clamp(currentProgress + dt / seconds, 0, 1)
 	return nextProgress, nextProgress >= 1
 end
 
-function ReviveRules.reviveHealth(maxHealth: number, fraction: number?): number
-	local f = fraction or Config.ALLY_REVIVE_HEALTH_FRACTION
-	return math.max(1, math.round(maxHealth * f))
+-- The health someone gets up with. `bonus` is their own "reviveHealth" (`PermanentStats`).
+function ReviveRules.reviveHealth(maxHealth: number, bonus: number?): number
+	local fraction = math.min(Config.ALLY_REVIVE_HEALTH_FRACTION + (bonus or 0), 1)
+	return math.max(1, math.round(maxHealth * fraction))
 end
 
 function ReviveRules.isSquadWiped(members: { MemberStatus }): boolean
@@ -160,9 +167,19 @@ function ReviveRules.selfTest()
 	local duoProg = ReviveRules.stepChannel(0, 2.5, 2, 5, 0.35)
 	assert(duoProg > 0.5, "second helper speeds up revive")
 
+	local perkProg, perkDone = ReviveRules.stepChannel(0, 3.5, 1, 3.5)
+	assert(perkProg == 1 and perkDone, "a 3.5 s channel completes in 3.5 s")
+	assert(ReviveRules.channelSeconds(1, 3.5) == 3.5, "one helper takes the channel's own time")
+	local duoSeconds = ReviveRules.channelSeconds(2, 3.5)
+	assert(math.abs(duoSeconds - 3.5 / (1 + Config.ALLY_REVIVE_EXTRA_HELPER_BONUS)) < 1e-9, "a second shortens it")
+	local _, duoDone = ReviveRules.stepChannel(0, duoSeconds + 1e-6, 2, 3.5)
+	assert(duoDone, "and the countdown shown is the time it takes")
+
 	-- 4. Revive health restoration (50%).
 	assert(ReviveRules.reviveHealth(100) == 50, "restores 50% of 100 HP")
 	assert(ReviveRules.reviveHealth(140) == 70, "restores 50% of 140 HP")
+	assert(ReviveRules.reviveHealth(100, 0.1) == 60, "the skill tree adds to the fraction")
+	assert(ReviveRules.reviveHealth(100, 0.9) == 100, "never past full health")
 
 	-- 5. Wipe countdown remaining, unanimous surrender, and squad wipe detection.
 	local remMid, fracMid, expMid = ReviveRules.wipeCountdownRemaining(120, 110, 20)

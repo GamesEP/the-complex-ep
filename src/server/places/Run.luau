@@ -87,7 +87,8 @@ local function startCombat(world: Folder)
 		hurt = CombatService.hurt,
 		world = world,
 		onKill = function(pos: Vector3, kill: { summoned: boolean, isBoss: boolean })
-			DropService.maybeSpawn(pos, StyleService.dropBonus(CombatService.currentAttacker()))
+			local killer = CombatService.currentAttacker()
+			DropService.maybeSpawn(pos, StyleService.dropBonus(killer) + ProgressionService.dropBonus(killer))
 			RunDirector.onEnemyKilled(kill)
 			CombatService.onEnemyKilled()
 		end,

@@ -99,12 +99,8 @@ end
 -- Per combat tick: a live burst regenerates health.
 function CombatOvercharge.step(t: number, dt: number)
 	for _, player in ipairs(Players:GetPlayers()) do
-		if isLive(player, t) and player:GetAttribute(Attr.Player.Downed) ~= true then
-			local character = player.Character
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 and humanoid.Health < humanoid.MaxHealth then
-				humanoid.Health = math.min(humanoid.Health + Config.OVERCHARGE_REGEN * dt, humanoid.MaxHealth)
-			end
+		if isLive(player, t) then
+			CombatCommon.heal(player, Config.OVERCHARGE_REGEN * dt, player)
 		end
 	end
 end

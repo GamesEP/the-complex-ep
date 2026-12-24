@@ -91,7 +91,8 @@ function Clock.tick(player: Player, sinks: Sinks)
 
 	for index, spec in ipairs(Buffs.SPECS) do
 		local untilTime = player:GetAttribute(spec.attribute)
-		sinks.buffTimers[index].setCharge(DropBuffs.buffRemaining(untilTime, spec.duration, now))
+		local duration = if spec.fromDrop then spec.duration * (1 + stats.buffDuration) else spec.duration
+		sinks.buffTimers[index].setCharge(DropBuffs.buffRemaining(untilTime, duration, now))
 		sinks.buffTimers[index].setRemain(remainingSeconds(untilTime, now))
 	end
 

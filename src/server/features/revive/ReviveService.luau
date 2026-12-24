@@ -5,7 +5,7 @@
 
 	Intercepts lethal damage via `CombatService`'s `onLethalDamage` callback:
 	  - Solo or Co-op lethal hit -> drops the player into `Downed = true` at 1 HP, freezes movement,
-	    replicates `Downed` and `ReviveProgress` (`0..1`) attributes.
+	    replicates `Downed`, `ReviveProgress` (`0..1`) and `ReviveSeconds` attributes.
 	  - While >= 1 teammate stands -> standing allies channel proximity revive on `Heartbeat`
 	    (normal damage does NOT interrupt; leaving the 8-stud ring, getting stunned, grabbed, or
 	    downed resets progress cleanly).
@@ -24,6 +24,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
 
 local ReviveService = {}
@@ -63,6 +64,11 @@ local function rootPositionOf(player: Player): Vector3?
 		return root.Position
 	end
 	return nil
+end
+
+local function resetChannel(player: Player)
+	player:SetAttribute(Attr.Player.ReviveProgress, 0)
+	player:SetAttribute(Attr.Player.ReviveSeconds, 0)
 end
 
 local function countSurrenders(): (number, number)
@@ -122,7 +128,7 @@ local function finalizeWipeDefeat()
 		table.clear(downedProgress)
 		for _, p in ipairs(Players:GetPlayers()) do
 			p:SetAttribute(Attr.Player.Downed, false)
-			p:SetAttribute(Attr.Player.ReviveProgress, 0)
+			resetChannel(p)
 			p:SetAttribute(Attr.Player.WipeSurrendered, false)
 		end
 		-- Transition RunState to `"defeat"` BEFORE killing Humanoids so `Humanoid.Died` listeners
@@ -152,7 +158,7 @@ local function startWipeOffer()
 	table.clear(surrenderedPlayers)
 	for _, p in ipairs(Players:GetPlayers()) do
 		p:SetAttribute(Attr.Player.WipeSurrendered, false)
-		p:SetAttribute(Attr.Player.ReviveProgress, 0)
+		resetChannel(p)
 	end
 	syncWipeWorldAttributes()
 end
@@ -177,7 +183,7 @@ function ReviveService.onLethalDamage(player: Player): boolean
 
 	downedProgress[player] = 0
 	player:SetAttribute(Attr.Player.Downed, true)
-	player:SetAttribute(Attr.Player.ReviveProgress, 0)
+	resetChannel(player)
 	if onPlayerDowned then
 		onPlayerDowned(player)
 	end
@@ -225,16 +231,18 @@ function ReviveService.surrenderWipe(player: Player)
 	end
 end
 
-local function completeRevive(player: Player)
+-- `immunityBonus` is what the rescuers' skill trees add; none when a cleared room gets them up.
+local function completeRevive(player: Player, immunityBonus: number?)
 	downedProgress[player] = nil
 	player:SetAttribute(Attr.Player.Downed, false)
-	player:SetAttribute(Attr.Player.ReviveProgress, 0)
+	resetChannel(player)
 
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character and humanoid and humanoid.Health > 0 then
-		humanoid.Health = ReviveRules.reviveHealth(humanoid.MaxHealth)
-		character:SetAttribute(Attr.Character.InvulnerableUntil, now() + Config.ALLY_REVIVE_IMMUNITY_SECONDS)
+		humanoid.Health = ReviveRules.reviveHealth(humanoid.MaxHealth, PermanentStats.of(player).reviveHealth)
+		local immunity = Config.ALLY_REVIVE_IMMUNITY_SECONDS + (immunityBonus or 0)
+		character:SetAttribute(Attr.Character.InvulnerableUntil, now() + immunity)
 	end
 	if onPlayerRevived then
 		onPlayerRevived(player)
@@ -258,7 +266,7 @@ function ReviveService.resetAll()
 	clearWipeOfferState()
 	for _, player in ipairs(Players:GetPlayers()) do
 		player:SetAttribute(Attr.Player.Downed, false)
-		player:SetAttribute(Attr.Player.ReviveProgress, 0)
+		resetChannel(player)
 		player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end
 end
@@ -298,6 +306,27 @@ function ReviveService.forget(player: Player)
 			startWipeOffer()
 		end
 	end
+end
+
+-- How many of `players` are reviving `player`, and the best each perk gives among them: the seconds
+-- it takes off the channel and the seconds of immunity it adds. They do not add up.
+local function rescuersOf(player: Player, downedPos: Vector3, players: { Player }, t: number): (number, number, number)
+	local helpers, secondsOff, immunityBonus = 0, 0, 0
+	for _, candidate in ipairs(players) do
+		local pos = if candidate ~= player and isPlayerStanding(candidate) then rootPositionOf(candidate) else nil
+		if pos then
+			local stunnedUntil = candidate:GetAttribute(Attr.Player.StunnedUntil)
+			local stunned = type(stunnedUntil) == "number" and t < stunnedUntil
+			local grabbed = candidate:GetAttribute(Attr.Player.Grabbed) == true
+			if ReviveRules.isValidRescuer(pos, downedPos, false, stunned, grabbed) then
+				local stats = PermanentStats.of(candidate)
+				helpers += 1
+				secondsOff = math.max(secondsOff, stats.reviveSeconds)
+				immunityBonus = math.max(immunityBonus, stats.reviveImmunitySeconds)
+			end
+		end
+	end
+	return helpers, secondsOff, immunityBonus
 end
 
 local function step(dt: number)
@@ -340,30 +369,21 @@ local function step(dt: number)
 		local downedPos = rootPositionOf(player)
 		if not downedPos then
 			downedProgress[player] = 0
-			player:SetAttribute(Attr.Player.ReviveProgress, 0)
+			resetChannel(player)
 			continue
 		end
 
-		local helpers = 0
-		for _, candidate in ipairs(players) do
-			if candidate ~= player and isPlayerStanding(candidate) then
-				local pos = rootPositionOf(candidate)
-				if pos then
-					local stunnedUntil = candidate:GetAttribute(Attr.Player.StunnedUntil)
-					local stunned = type(stunnedUntil) == "number" and t < stunnedUntil
-					local grabbed = candidate:GetAttribute(Attr.Player.Grabbed) == true
-					if ReviveRules.isValidRescuer(pos, downedPos, false, stunned, grabbed) then
-						helpers += 1
-					end
-				end
-			end
-		end
-
-		local nextProg, completed = ReviveRules.stepChannel(curProg, dt, helpers)
+		local helpers, secondsOff, immunityBonus = rescuersOf(player, downedPos, players, t)
+		local reviveSeconds = Config.ALLY_REVIVE_SECONDS - secondsOff
+		local nextProg, completed = ReviveRules.stepChannel(curProg, dt, helpers, reviveSeconds)
 		if completed then
-			completeRevive(player)
+			completeRevive(player, immunityBonus)
+		elseif helpers == 0 then
+			downedProgress[player] = 0
+			resetChannel(player)
 		else
 			downedProgress[player] = nextProg
+			player:SetAttribute(Attr.Player.ReviveSeconds, ReviveRules.channelSeconds(helpers, reviveSeconds))
 			player:SetAttribute(Attr.Player.ReviveProgress, nextProg)
 		end
 	end
@@ -388,12 +408,12 @@ function ReviveService.start(deps: {
 
 	Players.PlayerAdded:Connect(function(player: Player)
 		player:SetAttribute(Attr.Player.Downed, false)
-		player:SetAttribute(Attr.Player.ReviveProgress, 0)
+		resetChannel(player)
 		player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end)
 	for _, player in ipairs(Players:GetPlayers()) do
 		player:SetAttribute(Attr.Player.Downed, false)
-		player:SetAttribute(Attr.Player.ReviveProgress, 0)
+		resetChannel(player)
 		player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end
 

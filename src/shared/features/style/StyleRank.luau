@@ -81,8 +81,8 @@ end
 
 -- Awards `event` (a `Config.STYLE_POINTS` key). `key` names the action for the repeat penalty —
 -- the combo's hit 1 and hit 2 are different actions, two Torbellinos in a row are the same one;
--- it defaults to the event. Returns the points actually added.
-function StyleRank.award(state: State, event: string, now: number, key: string?): number
+-- it defaults to the event. `gainMult` scales the points (1 when absent). Returns the points earned.
+function StyleRank.award(state: State, event: string, now: number, key: string?, gainMult: number?): number
 	local base = Config.STYLE_POINTS[event]
 	if not base then
 		return 0
@@ -90,7 +90,7 @@ function StyleRank.award(state: State, event: string, now: number, key: string?)
 	StyleRank.tick(state, now)
 	local action = key or event
 	local repeated = table.find(state.recent, action) ~= nil
-	local gained = if repeated then base * Config.STYLE_REPEAT_FACTOR else base
+	local gained = (if repeated then base * Config.STYLE_REPEAT_FACTOR else base) * (gainMult or 1)
 	state.points = math.min(state.points + gained, maxPoints())
 	state.lastGainAt = now
 	table.insert(state.recent, action)
@@ -166,6 +166,12 @@ local function testAwardRepeatAndDecay()
 		StyleRank.award(s, "ability", 1 + i * 0.1, `distinct{i}`)
 	end
 	assert(StyleRank.award(s, "hit", 1.6, "combo1") == P.hit, "an action older than the memory is fresh again")
+
+	local boosted = StyleRank.initial(0)
+	local gained = StyleRank.award(boosted, "hit", 0, "combo1", 1.08)
+	assert(math.abs(gained - P.hit * 1.08) < 1e-9 and boosted.points == gained, "a gain bonus earns 8% more")
+	local again = StyleRank.award(boosted, "hit", 0.1, "combo1", 1.08)
+	assert(math.abs(again - P.hit * Config.STYLE_REPEAT_FACTOR * 1.08) < 1e-9, "a repeat's points too")
 
 	local d = StyleRank.initial(0)
 	StyleRank.award(d, "armorBreak", 0)

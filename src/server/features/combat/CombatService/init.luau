@@ -100,6 +100,7 @@ local canPerform = CombatCommon.canPerform
 local broadcastOthers = CombatCommon.broadcastOthers
 local broadcastAnimOthers = CombatCommon.broadcastAnimOthers
 local refreshWalkSpeed = CombatCommon.refreshWalkSpeed
+local heal = CombatCommon.heal
 local cancelCharge = CombatCommon.cancelCharge
 local cancelOverDrive = CombatCommon.cancelOverDrive
 local cancelActiveHitboxes = CombatHits.cancelActiveHitboxes
@@ -328,6 +329,7 @@ local function onCharacter(player: Player, character: Model)
 	player:SetAttribute(Attr.Player.Grabbed, false)
 	player:SetAttribute(Attr.Player.Downed, false)
 	player:SetAttribute(Attr.Player.ReviveProgress, 0)
+	player:SetAttribute(Attr.Player.ReviveSeconds, 0)
 	player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	player:SetAttribute(Attr.Player.GrabProgress, 0)
 	player:SetAttribute(Attr.Player.GrabGoal, Config.GRAB_ESCAPE_PRESSES)
@@ -501,6 +503,7 @@ function CombatService.resetPlayerForRun(player: Player)
 	player:SetAttribute(Attr.Player.Grabbed, false)
 	player:SetAttribute(Attr.Player.Downed, false)
 	player:SetAttribute(Attr.Player.ReviveProgress, 0)
+	player:SetAttribute(Attr.Player.ReviveSeconds, 0)
 	player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	player:SetAttribute(Attr.Player.GrabProgress, 0)
 	player:SetAttribute(Attr.Player.GrabWarningUntil, 0)
@@ -551,25 +554,18 @@ function CombatService.forget(player: Player)
 	CombatInfusions.forget(player)
 end
 
--- Applies Sifón Vital (`UpgradeLifeOnKill`) healing whenever an enemy falls in the room.
 -- The player whose hit is landing right now, if any: `EnemyService` reports a kill from inside
 -- the damage call, so this names the killer for the Style drop bonus.
 function CombatService.currentAttacker(): Player?
 	return ctx.currentAttacker
 end
 
+-- Applies Sifón Vital (`UpgradeLifeOnKill`) healing whenever an enemy falls in the room.
 function CombatService.onEnemyKilled()
 	for _, player in ipairs(Players:GetPlayers()) do
-		if player:GetAttribute(Attr.Player.Downed) == true then
-			continue
-		end
 		local lifeOnKill = player:GetAttribute(Attr.Player.UpgradeLifeOnKill)
 		if type(lifeOnKill) == "number" and lifeOnKill > 0 then
-			local character = player.Character
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 then
-				humanoid.Health = math.min(humanoid.Health + lifeOnKill, humanoid.MaxHealth)
-			end
+			heal(player, lifeOnKill, player)
 		end
 	end
 end
@@ -587,21 +583,18 @@ function CombatService.applyDrop(player: Player, kind: Config.DropKind): boolean
 	end
 
 	local t = now()
+	local durationMult = 1 + PermanentStats.of(player).buffDuration
 	if kind == "heal" then
-		local newHealth, healed = DropBuffs.heal(humanoid.Health, humanoid.MaxHealth, Config.DROP_HEAL_AMOUNT)
-		if not healed then
-			return false
-		end
-		humanoid.Health = newHealth
-		return true
+		return heal(player, Config.DROP_HEAL_AMOUNT)
 	elseif kind == "damage" then
-		player:SetAttribute(Attr.Player.DamageBuffUntil, t + Config.BUFF_DAMAGE_DURATION)
+		player:SetAttribute(Attr.Player.DamageBuffUntil, t + Config.BUFF_DAMAGE_DURATION * durationMult)
 		return true
 	elseif kind == "defense" then
-		player:SetAttribute(Attr.Player.DefenseBuffUntil, t + Config.BUFF_DEFENSE_DURATION)
+		player:SetAttribute(Attr.Player.DefenseBuffUntil, t + Config.BUFF_DEFENSE_DURATION * durationMult)
 		return true
 	elseif kind == "speed" then
-		local untilAt = t + Config.BUFF_SPEED_DURATION
+		local seconds = Config.BUFF_SPEED_DURATION * durationMult
+		local untilAt = t + seconds
 		player:SetAttribute(Attr.Player.SpeedBuffUntil, untilAt)
 		-- Picking up a Speed Buff immediately unlocks a bonus dash charge (stacks with Double Dash).
 		local maxCharges = DropBuffs.maxDashCharges(untilAt, t, hasDoubleDash(player))
@@ -611,7 +604,7 @@ function CombatService.applyDrop(player: Player, kind: Config.DropKind): boolean
 		refreshWalkSpeed(player, humanoid)
 		-- Re-check the attribute when the timer fires so picking up a second speed buff refreshes
 		-- the timer instead of being reset early by the first timer.
-		task.delay(Config.BUFF_SPEED_DURATION + 0.05, function()
+		task.delay(seconds + 0.05, function()
 			if player.Parent and humanoid.Parent and humanoid.Health > 0 then
 				refreshWalkSpeed(player, humanoid)
 			end

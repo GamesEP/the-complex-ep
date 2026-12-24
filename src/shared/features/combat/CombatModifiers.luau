@@ -72,6 +72,12 @@ function CombatModifiers.abilityCooldown(
 	return math.max(baseCooldown * levelMult * mult, minCooldown)
 end
 
+-- What a heal of `amount` is worth: `taken` is the healed player's "healingTaken" and `given` the
+-- healer's "healingGiven" (`PermanentStats`), which only counts when healing someone else.
+function CombatModifiers.healAmount(amount: number, taken: number, given: number, healsOther: boolean): number
+	return amount * (1 + taken) * (if healsOther then 1 + given else 1)
+end
+
 -- The walk speed before buffs, blocking and charges: the base speed, the speed upgrade and a live
 -- Sobrecarga. One rule for both realms — the client writes its own WalkSpeed every frame, so a
 -- factor only the server applied would never be felt (it was, briefly, for CD-08).
@@ -135,6 +141,14 @@ function CombatModifiers.selfTest()
 		"the tree cannot pass the multiplier's floor"
 	)
 	assert(CombatModifiers.abilityCooldown(0.5, 0.5, minMult, 0.12, 0.35) == 0.35, "nor the ability's own floor")
+
+	-- Healing: what the healer gives counts only for someone else.
+	assert(math.abs(CombatModifiers.healAmount(10, 0.2, 0.1, true) - 13.2) < 1e-9, "both bonuses heal someone else")
+	assert(
+		math.abs(CombatModifiers.healAmount(10, 0.2, 0.1, false) - 12) < 1e-9,
+		"one's own heal ignores what one gives"
+	)
+	assert(CombatModifiers.healAmount(10, 0, 0, true) == 10, "no bonuses, the base heal")
 end
 
 return CombatModifiers

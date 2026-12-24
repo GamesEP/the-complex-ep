@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
 local Overcharge = require(Shared.features.style.Overcharge)
 local StyleRank = require(Shared.features.style.StyleRank)
 
@@ -76,7 +77,7 @@ function StyleService.award(player: Player, event: string, key: string?)
 	end
 	local state = stateOf(player)
 	local t = now()
-	local gained = StyleRank.award(state, event, t, key)
+	local gained = StyleRank.award(state, event, t, key, 1 + PermanentStats.of(player).styleGain)
 	-- Sobrecarga (CD-08): the passive's meter fills from the same points, faster at higher letters,
 	-- and not while a burst is already running.
 	if

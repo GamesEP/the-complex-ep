@@ -36,6 +36,7 @@ local BOOMERANG_WALL_MARGIN = 2
 
 local now = CombatCommon.now
 local rootOf = CombatCommon.rootOf
+local heal = CombatCommon.heal
 local isStunned = CombatCommon.isStunned
 local canPerform = CombatCommon.canPerform
 local broadcastOthers = CombatCommon.broadcastOthers
@@ -327,25 +328,18 @@ end
 --=============================================================================
 
 -- Every living player within `radius` of `position`, the caster included.
-local function playersNear(position: Vector3, radius: number): { { player: Player, humanoid: Humanoid } }
-	local found = {}
+local function playersNear(position: Vector3, radius: number): { Player }
+	local found: { Player } = {}
 	for _, other in ipairs(Players:GetPlayers()) do
 		if other:GetAttribute(Attr.Player.Downed) == true then
 			continue
 		end
 		local root = rootOf(other)
-		local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
-		if root and humanoid and Melee.inRadius(position, root.Position, radius) then
-			table.insert(found, { player = other, humanoid = humanoid })
+		if root and Melee.inRadius(position, root.Position, radius) then
+			table.insert(found, other)
 		end
 	end
 	return found
-end
-
-local function heal(humanoid: Humanoid, amount: number)
-	if humanoid.Health > 0 then
-		humanoid.Health = math.min(humanoid.Health + amount, humanoid.MaxHealth)
-	end
 end
 
 local function buffed(player: Player, base: number, t: number): number
@@ -441,10 +435,11 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 		-- Levels make Santuario heal more, not last longer, so its duration is always level 1's.
 		local duration = abilityDuration(player, Config.HEAL_ZONE_DURATION, 1)
 		local floorPoint = Vector3.new(root.Position.X, 0, root.Position.Z)
-		for _, entry in ipairs(playersNear(floorPoint, Config.HEAL_ZONE_RADIUS)) do
-			heal(entry.humanoid, Config.HEAL_ZONE_INITIAL_BURST * scale)
+		for _, other in ipairs(playersNear(floorPoint, Config.HEAL_ZONE_RADIUS)) do
+			heal(other, Config.HEAL_ZONE_INITIAL_BURST * scale, player)
 		end
 		table.insert(healZones, {
+			owner = player,
 			position = floorPoint,
 			radius = Config.HEAL_ZONE_RADIUS,
 			untilAt = t + duration,
@@ -591,8 +586,8 @@ function CombatAbilities.stepHealZones(t: number)
 		elseif t >= zone.nextTickAt then
 			zone.nextTickAt += Config.HEAL_ZONE_TICK_SECONDS
 			local healTick = Config.HEAL_ZONE_HEAL_PER_SECOND * Config.HEAL_ZONE_TICK_SECONDS * (zone.healScale or 1)
-			for _, entry in ipairs(playersNear(zone.position, zone.radius)) do
-				heal(entry.humanoid, healTick)
+			for _, other in ipairs(playersNear(zone.position, zone.radius)) do
+				heal(other, healTick, zone.owner)
 			end
 		end
 	end

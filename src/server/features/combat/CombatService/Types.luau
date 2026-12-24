@@ -52,8 +52,16 @@ export type Enemies = {
 	isSlowed: (Enemy) -> boolean,
 }
 
--- Active Santuario healing zones and Vórtice boomerang daggers.
-export type HealZone = { position: Vector3, radius: number, untilAt: number, nextTickAt: number, healScale: number? }
+-- Active Santuario healing zones and Vórtice boomerang daggers. A zone outlives its owner's leaving
+-- and keeps healing with what their skill tree gives.
+export type HealZone = {
+	owner: Player,
+	position: Vector3,
+	radius: number,
+	untilAt: number,
+	nextTickAt: number,
+	healScale: number?,
+}
 export type Boomerang = {
 	owner: Player,
 	startPos: Vector3,

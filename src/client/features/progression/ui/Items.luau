@@ -1,0 +1,174 @@
+--!strict
+--[[
+	Everything the skill tree screen can show, read from `Config` for one player's profile. The three
+	panes draw the same `Item`, and there is no list of ids here: an ability added to
+	`Config.ABILITY_UNLOCKS` appears by itself.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.core.Config)
+local Progression = require(Shared.features.progression.Progression)
+
+local Client = script:FindFirstAncestor("Client")
+local CardEmblems = require(Client.ui.theme.CardEmblems)
+local ui = require(Client.ui.theme.Widgets)
+
+local Items = {}
+
+-- "unknown" is a profile that has not loaded: nothing can be said about owning or affording.
+export type State = "free" | "owned" | "affordable" | "poor" | "locked" | "unknown"
+
+export type Item = {
+	id: string,
+	kind: Progression.PurchaseKind,
+	title: string,
+	effect: string,
+	cost: number,
+	state: State,
+	emblem: CardEmblems.EmblemKind,
+	-- An ability keeps its own colour; the rest are drawn in bone.
+	color: Color3,
+	-- Titles that would open it; only when locked.
+	requires: { string },
+}
+
+export type Look = { word: string, wordColor: Color3, ring: Color3 }
+
+Items.LOOKS = {
+	free = { word = "LIBRE", wordColor = ui.PARCHMENT, ring = ui.VITAL },
+	owned = { word = "ADQUIRIDO", wordColor = ui.PARCHMENT, ring = ui.VITAL },
+	affordable = { word = "DISPONIBLE", wordColor = ui.TEXT, ring = ui.HAZARD },
+	poor = { word = "SIN SALDO", wordColor = ui.PARCHMENT, ring = ui.BRONZE },
+	locked = { word = "BLOQUEADO", wordColor = ui.MUTED, ring = ui.IRON_DARK },
+	unknown = { word = "", wordColor = ui.MUTED, ring = ui.IRON_DARK },
+} :: { [State]: Look }
+
+-- The stats a run card also raises keep that card's emblem; the others borrow the closest one.
+local STAT_EMBLEMS = {
+	maxHealth = "cuirass",
+	healingTaken = "bloodChalice",
+	lifeOnKill = "bloodChalice",
+	damage = "runicBlade",
+	crit = "critCrosshair",
+	eliteArmorDamage = "warhammer",
+	heavyFinisherDamage = "warhammer",
+	speed = "wingedBoot",
+	dashDistance = "shadowStride",
+	perfectDodgeWindow = "swiftFlux",
+	perfectDodgeSlowSeconds = "frostCrystal",
+	abilityCooldown = "hourglass",
+	heavyCharge = "warhammer",
+	abilityDuration = "hourglass",
+	styleGain = "overchargeBolt",
+	blockReduction = "cuirass",
+	parryWindow = "parryCrest",
+	parryProjectileDamage = "runicBlade",
+	blockCooldown = "hourglass",
+	parryStunSeconds = "overchargeBolt",
+	healingGiven = "bloodChalice",
+	reviveHealth = "relicSun",
+	reviveImmunitySeconds = "cuirass",
+	dropChance = "duoConvergence",
+	buffDuration = "hourglass",
+	coupHeal = "bloodChalice",
+	reviveSeconds = "relicSun",
+	rerolls = "duoConvergence",
+	upgradeChoices = "critCrosshair",
+} :: { [Config.MetaStat]: CardEmblems.EmblemKind }
+
+local function stateOf(profile: Progression.Profile?, kind: Progression.PurchaseKind, id: string): State
+	if not profile then
+		return "unknown"
+	end
+	local why = Progression.refusal(profile, kind, id)
+	if why == "owned" or why == "poor" or why == "locked" then
+		return why
+	end
+	return "affordable"
+end
+
+local function bonusItem(
+	kind: Progression.PurchaseKind,
+	def: Config.TreeNodeDef | Config.RunPerkDef,
+	profile: Progression.Profile?
+): Item
+	return {
+		id = def.id,
+		kind = kind,
+		title = def.title,
+		effect = def.effect,
+		cost = def.cost,
+		state = stateOf(profile, kind, def.id),
+		emblem = STAT_EMBLEMS[def.stat],
+		color = ui.TEXT,
+		requires = if profile then Progression.missing(kind, def.id, profile) else {},
+	}
+end
+
+local function abilityItem(id: string, cost: number, state: State): Item
+	local def = Config.ABILITIES[id]
+	return {
+		id = id,
+		kind = "ability",
+		title = if def then def.name else id,
+		effect = Config.UPGRADE_ABILITY_COPY[id] or "",
+		cost = cost,
+		state = state,
+		emblem = CardEmblems.resolveKind("newAbility", id, nil),
+		color = if def then def.color else ui.TEXT,
+		requires = {},
+	}
+end
+
+function Items.ofBranch(branchId: string, profile: Progression.Profile?): { Item }
+	local items: { Item } = {}
+	for _, def in ipairs(Config.TREE_NODES) do
+		if def.branch == branchId then
+			table.insert(items, bonusItem("node", def, profile))
+		end
+	end
+	return items
+end
+
+-- The free ones first: they are what the bought ones join.
+function Items.ofAbilities(profile: Progression.Profile?): { Item }
+	local items: { Item } = {}
+	for _, id in ipairs(Config.FREE_ABILITIES) do
+		table.insert(items, abilityItem(id, 0, "free"))
+	end
+	for _, def in ipairs(Config.ABILITY_UNLOCKS) do
+		table.insert(items, abilityItem(def.id, def.cost, stateOf(profile, "ability", def.id)))
+	end
+	return items
+end
+
+function Items.ofPerks(profile: Progression.Profile?): { Item }
+	local items: { Item } = {}
+	for _, def in ipairs(Config.RUN_PERKS) do
+		table.insert(items, bonusItem("perk", def, profile))
+	end
+	return items
+end
+
+function Items.isOwned(item: Item): boolean
+	return item.state == "owned" or item.state == "free"
+end
+
+-- The price, where it says something: not on what is owned, and not on what cannot be bought next.
+function Items.priceText(item: Item): string?
+	if item.state == "affordable" or item.state == "poor" or item.state == "unknown" then
+		return Progression.formatAmount(item.cost)
+	end
+	return nil
+end
+
+function Items.priceColor(item: Item): Color3
+	if item.state == "poor" then
+		return ui.STRIKE
+	end
+	return if item.state == "unknown" then ui.MUTED else ui.TEXT
+end
+
+return Items

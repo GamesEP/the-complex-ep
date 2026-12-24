@@ -149,12 +149,19 @@ function CardEmblems.resolveKind(kind: string?, abilityId: string?, cardId: stri
 	return "parryCrest"
 end
 
-function CardEmblems.Emblem(props: {
-	kind: EmblemKind,
-	color: Color3,
-	compact: boolean?,
-	zIndex: number?,
-})
+function CardEmblems.Emblem(
+	props: {
+		kind: EmblemKind,
+		color: Color3,
+		compact: boolean?,
+		zIndex: number?,
+		-- Where it sits and how big, for anything that is not an upgrade card.
+		anchorPoint: Vector2?,
+		position: UDim2?,
+		scale: number?,
+	}
+)
+	local scale = props.scale or (if props.compact then 0.82 else 1)
 	local z = props.zIndex or 4
 	local col = props.color
 	local builder: (Color3, number) -> P.ElementMap = BUILDERS[props.kind] or UpgradeEmblems.parryCrest
@@ -163,15 +170,15 @@ function CardEmblems.Emblem(props: {
 
 	return React.createElement("Frame", {
 		Name = "GothicCardEmblem",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, if props.compact then -7 else -10, 0.57, 0),
+		AnchorPoint = props.anchorPoint or Vector2.new(1, 0.5),
+		Position = props.position or UDim2.new(1, if props.compact then -7 else -10, 0.57, 0),
 		Size = UDim2.fromOffset(56, 56),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 		BackgroundTransparency = 0.14,
 		BorderSizePixel = 0,
 		ZIndex = z,
 	}, {
-		Scale = if props.compact then React.createElement("UIScale", { Scale = 0.82 }) else nil,
+		Scale = if scale ~= 1 then React.createElement("UIScale", { Scale = scale }) else nil,
 		Round = React.createElement("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
 		Grad = React.createElement("UIGradient", { Rotation = 90, Color = MEDALLION_GRADIENT }),
 		OuterRim = React.createElement("UIStroke", {

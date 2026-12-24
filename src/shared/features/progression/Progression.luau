@@ -47,6 +47,16 @@ function Progression.emptyProfile(): Profile
 	return { currency = 0, nodes = {}, abilities = {}, perks = {} }
 end
 
+-- The profile as the player's attributes show it. One that has not arrived counts as nothing owned.
+function Progression.profileFrom(currency: any, nodes: any, abilities: any, perks: any): Profile
+	return {
+		currency = if type(currency) == "number" then currency else 0,
+		nodes = Progression.decodeIds(nodes),
+		abilities = Progression.decodeIds(abilities),
+		perks = Progression.decodeIds(perks),
+	}
+end
+
 -- What one player earns, in the lines the result screen shows. Every player in the party gets the
 -- full amount. Lines are whole numbers and the total is their sum, so the screen always adds up.
 function Progression.payout(totals: RunTotals, extras: Extras?): Payout
@@ -202,6 +212,36 @@ function Progression.refusal(profile: Profile, kind: PurchaseKind, id: string): 
 		return "locked"
 	end
 	return if profile.currency < item.cost then "poor" else nil
+end
+
+local function titleOf(kind: PurchaseKind, id: string): string
+	if kind == "node" then
+		for _, def in ipairs(Config.TREE_NODES) do
+			if def.id == id then
+				return def.title
+			end
+		end
+	elseif kind == "perk" then
+		for _, def in ipairs(Config.RUN_PERKS) do
+			if def.id == id then
+				return def.title
+			end
+		end
+	end
+	return id
+end
+
+-- The titles of what would open a locked `id`; owning any one of them is enough. Empty when it is
+-- not locked.
+function Progression.missing(kind: PurchaseKind, id: string, profile: Profile): { string }
+	local titles: { string } = {}
+	local item = listing(kind, id)
+	if item and Progression.refusal(profile, kind, id) == "locked" then
+		for _, required in ipairs(item.requiresAny) do
+			table.insert(titles, titleOf(kind, required))
+		end
+	end
+	return titles
 end
 
 -- The profile after buying `id`, or nil and why not. `profile` itself is never changed, so a caller
@@ -375,6 +415,36 @@ local function testPurchases()
 	assert(withPerk and withPerk.perks.reroll_1 and next(withPerk.nodes) == nil, "a perk is saved as a perk")
 end
 
+local function testProfileFrom()
+	local none = Progression.profileFrom(nil, nil, nil, nil)
+	assert(none.currency == 0, "a balance that has not arrived buys nothing")
+	assert(next(none.nodes) == nil and next(none.abilities) == nil and next(none.perks) == nil, "and nothing is owned")
+
+	local some = Progression.profileFrom(140, "vitality_1", "taunt", "")
+	assert(Progression.refusal(some, "node", "vitality_1") == "owned", "the nodes attribute is the nodes")
+	assert(Progression.refusal(some, "node", "vitality_2") == nil, "the balance is the balance")
+	assert(Progression.refusal(some, "node", "vitality_a1") == "locked", "a path waits for the trunk")
+	assert(Progression.refusal(some, "ability", "taunt") == "owned", "the abilities attribute is the abilities")
+	assert(Progression.refusal(some, "perk", "fast_revive") == "poor", "and an empty perk list is no perks")
+end
+
+local function testMissing()
+	local empty = Progression.emptyProfile()
+	assert(
+		table.concat(Progression.missing("node", "vitality_top", empty), "|") == "Corazón de Piedra|Cáliz Rebosante",
+		"either path opens the top, so both are named"
+	)
+	assert(
+		table.concat(Progression.missing("perk", "reroll_2", empty), "|") == "Mano del Destino I",
+		"a perk names the perk before it"
+	)
+	assert(#Progression.missing("node", "vitality_1", empty) == 0, "a root needs nothing")
+	assert(#Progression.missing("ability", "taunt", empty) == 0, "nor does an ability")
+	assert(#Progression.missing("node", "nope", empty) == 0, "nor does an id that does not exist")
+	local open = Progression.profileFrom(0, "vitality_a2", nil, nil)
+	assert(#Progression.missing("node", "vitality_top", open) == 0, "one of them is enough: nothing is missing")
+end
+
 local function testAbilityPool()
 	local profile = Progression.emptyProfile()
 	assert(
@@ -473,6 +543,8 @@ function Progression.selfTest()
 	testPayout()
 	testCatalogue()
 	testPurchases()
+	testProfileFrom()
+	testMissing()
 	testAbilityPool()
 	testBonuses()
 	testExtras()

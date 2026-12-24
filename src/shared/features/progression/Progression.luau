@@ -424,7 +424,10 @@ local function testExtras()
 	local all = Progression.payout(run, { protocols = 0.5, blessing = 0.5, boost = 1 })
 	assert(all.total == 300 and all.extra == 200, "extras add up: x3, not x4.5")
 	assert(Progression.payout(run, { protocols = 9, blessing = 9, boost = 9 }).total == 300, "each extra has its cap")
+	assert(Progression.payout(run, { protocols = 9 }).total == 150, "one extra cannot use another's room")
+	assert(Progression.payout(run, { blessing = 9 }).total == 150, "nor can the blessing")
 	assert(Progression.payout(run, { protocols = -1 }).total == 100, "an extra never takes away")
+	assert(Progression.payout(run, { protocols = -1, boost = 1 }).total == 200, "nor eats into another")
 	assert(Progression.payout(run, { protocols = 0.15 }).total == 115, "float error does not cost one")
 	assert(Progression.payout(totals(7, 0, 0, 0, "normal"), { protocols = 0.1 }).total == 7, "the total rounds down")
 
@@ -435,6 +438,7 @@ end
 
 local function testIds()
 	assert(Progression.encodeIds({ b = true, a = true }) == "a,b", "sorted, so an unchanged set does not replicate")
+	assert(Progression.encodeIds({ a = true, b = false }) == "a", "only what is owned")
 	local ids = Progression.decodeIds("a,b")
 	assert(ids.a and ids.b and next(Progression.decodeIds("")) == nil, "and read back")
 	assert(next(Progression.decodeIds(nil)) == nil, "an attribute that has not arrived is an empty set")

@@ -233,6 +233,13 @@ function Progression.abilityPool(profile: Profile): { string }
 	return pool
 end
 
+-- The same from an `OwnedAbilities` attribute. One that has not arrived gives the free ones.
+function Progression.abilityPoolFrom(text: any): { string }
+	local profile = Progression.emptyProfile()
+	profile.abilities = Progression.decodeIds(text)
+	return Progression.abilityPool(profile)
+end
+
 -- Reading a stat no node or perk has is a typo, and nil would only surface as a bad sum later.
 local STRICT_STATS = {
 	__index = function(_: any, stat: string)
@@ -379,6 +386,11 @@ local function testAbilityPool()
 	assert(
 		table.concat(Progression.abilityPool(profile), ",") == "spin,taunt,stinger,healPulse",
 		"a bought ability joins in pool order, and one that no longer exists is left out"
+	)
+	assert(#Progression.abilityPoolFrom(nil) == 3, "without a ready profile the pool is the free 3")
+	assert(
+		table.concat(Progression.abilityPoolFrom("retired,taunt"), ",") == "spin,taunt,stinger,healPulse",
+		"the attribute gives the same pool as the profile"
 	)
 end
 

@@ -1,10 +1,12 @@
+--!strict
 --[[
 	Server-authoritative 1-of-3 run upgrade service (plans/gdd/systems.md, plans/roadmap.md VS-17).
 
 	Maintains each player's `UpgradePool.PlayerBuild`, replicates active ability slots (`AbilitySlot1..3`),
 	levels (`AbilityLevel1..3`), stat modifiers, and movement passives (`HasDoubleJump`, `HasDoubleDash`)
 	as Player attributes, and pushes the active 1-of-3 offer + queue depth (`+N`) to the owning client
-	via `Remotes.UpgradeOffer`. Never pauses enemies or movement.
+	via `Remotes.UpgradeOffer`. Never pauses enemies or movement. What the player bought in the Lobby
+	is added here too: six stats, the ability pool, the fourth card and the rerolls (roadmap RP-06).
 ]]
 
 local Players = game:GetService("Players")
@@ -14,6 +16,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local PermanentStats = require(Shared.features.progression.PermanentStats)
+local Progression = require(Shared.features.progression.Progression)
 local UpgradePool = require(Shared.features.upgrades.UpgradePool)
 
 local UpgradeService = {}
@@ -26,6 +30,13 @@ local getFloor: (() -> number)? = nil
 
 local function currentFloor(): number?
 	return if getFloor then getFloor() else nil
+end
+
+local function rollOptions(player: Player): UpgradePool.RollOptions
+	return {
+		abilities = Progression.abilityPoolFrom(player:GetAttribute(Attr.Player.OwnedAbilities)),
+		choices = Config.UPGRADE_CHOICES + PermanentStats.of(player).upgradeChoices,
+	}
 end
 
 local function serializeOffer(offer: UpgradePool.Offer?): { [string]: any }?
@@ -60,13 +71,10 @@ local function syncAttributes(player: Player, build: UpgradePool.PlayerBuild)
 		player:SetAttribute(Attr.abilitySlot(slot), id)
 		player:SetAttribute(Attr.abilityLevel(slot), level)
 	end
-	player:SetAttribute(Attr.Player.UpgradeMaxHealthBonus, build.maxHealthBonus)
-	player:SetAttribute(Attr.Player.UpgradeDamageMult, 1 + build.damageBonus)
-	player:SetAttribute(Attr.Player.UpgradeSpeedMult, 1 + build.speedBonus)
+	for name, value in pairs(PermanentStats.mergedAttributes(build, PermanentStats.of(player))) do
+		player:SetAttribute(name, value)
+	end
 	player:SetAttribute(Attr.Player.UpgradeCooldownMult, build.cooldownMult)
-	player:SetAttribute(Attr.Player.UpgradeCritChance, build.critChance)
-	player:SetAttribute(Attr.Player.UpgradeLifeOnKill, build.lifeOnKill)
-	player:SetAttribute(Attr.Player.UpgradeHeavyChargeMult, build.heavyChargeMult)
 	player:SetAttribute(Attr.Player.UpgradeParryBonus, build.parryBonus)
 	player:SetAttribute(Attr.Player.HasDoubleJump, build.hasDoubleJump)
 	player:SetAttribute(Attr.Player.HasDoubleDash, build.hasDoubleDash)
@@ -89,16 +97,18 @@ local function pushOffer(player: Player, build: UpgradePool.PlayerBuild)
 	Remotes.UpgradeOffer:FireClient(player, {
 		offer = serializeOffer(current),
 		pending = UpgradePool.pendingBehind(build),
+		rerolls = UpgradePool.rerollsLeft(build, PermanentStats.of(player).rerolls),
 	})
 end
 
 local function ensureBuild(player: Player): UpgradePool.PlayerBuild
-	local build = builds[player]
-	if not build then
-		build = UpgradePool.initial()
-		builds[player] = build
-		syncAttributes(player, build)
+	local existing = builds[player]
+	if existing then
+		return existing
 	end
+	local build = UpgradePool.initial()
+	builds[player] = build
+	syncAttributes(player, build)
 	return build
 end
 
@@ -126,7 +136,7 @@ function UpgradeService.offerStarterFor(player: Player)
 	end
 	local build = ensureBuild(player)
 	receivedStarter[player] = true
-	local offer = UpgradePool.rollStarter(build)
+	local offer = UpgradePool.rollStarter(build, rollOptions(player))
 	UpgradePool.enqueue(build, offer)
 	pushOffer(player, build)
 end
@@ -140,7 +150,7 @@ end
 function UpgradeService.offerRoomClearAll()
 	for _, player in ipairs(Players:GetPlayers()) do
 		local build = ensureBuild(player)
-		local offer = UpgradePool.rollRoomOffer(build, nil, currentFloor())
+		local offer = UpgradePool.rollRoomOffer(build, rollOptions(player), nil, currentFloor())
 		UpgradePool.enqueue(build, offer)
 		pushOffer(player, build)
 	end
@@ -193,6 +203,41 @@ function UpgradeService.onReplaceAbility(player: Player, offerId: number, cardIn
 	handlePick(player, offerId, cardIndex, slotIndex)
 end
 
+-- Remote "RerollUpgrade(offerId)".
+function UpgradeService.onRerollUpgrade(player: Player, offerId: number)
+	local build = builds[player]
+	if not build then
+		return
+	end
+	UpgradePool.reroll(build, offerId, rollOptions(player), PermanentStats.of(player).rerolls, nil, currentFloor())
+	-- Refused or not: a client whose offer drifted gets the right one back.
+	pushOffer(player, build)
+end
+
+-- The profile can turn ready after the run began, so what it owns is applied when it arrives.
+local function onOwnedChanged(player: Player)
+	local build = builds[player]
+	if not build then
+		return
+	end
+	local before = (player:GetAttribute(Attr.Player.UpgradeMaxHealthBonus) :: number?) or 0
+	syncAttributes(player, build)
+	pushOffer(player, build)
+	if onUpgradesChanged then
+		local after = player:GetAttribute(Attr.Player.UpgradeMaxHealthBonus) :: number
+		onUpgradesChanged(player, math.max(after - before, 0))
+	end
+end
+
+local function track(player: Player)
+	ensureBuild(player)
+	for _, name in ipairs({ Attr.Player.OwnedNodes, Attr.Player.OwnedPerks }) do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			onOwnedChanged(player)
+		end)
+	end
+end
+
 function UpgradeService.forget(player: Player)
 	builds[player] = nil
 	receivedStarter[player] = nil
@@ -234,10 +279,11 @@ end
 function UpgradeService.debugPushOffer(player: Player, count: number?, isStarter: boolean?): (boolean, string?)
 	local build = ensureBuild(player)
 	local n = math.clamp(math.floor(count or 1), 1, 10)
+	local options = rollOptions(player)
 	for _ = 1, n do
 		local offer = if isStarter
-			then UpgradePool.rollStarter(build)
-			else UpgradePool.rollRoomOffer(build, nil, currentFloor())
+			then UpgradePool.rollStarter(build, options)
+			else UpgradePool.rollRoomOffer(build, options, nil, currentFloor())
 		UpgradePool.enqueue(build, offer)
 	end
 	pushOffer(player, build)
@@ -277,11 +323,9 @@ end
 function UpgradeService.start(dependencies: { onUpgradesChanged: ((Player, number) -> ())?, getFloor: (() -> number)? })
 	onUpgradesChanged = dependencies.onUpgradesChanged
 	getFloor = dependencies.getFloor
-	Players.PlayerAdded:Connect(function(player)
-		ensureBuild(player)
-	end)
+	Players.PlayerAdded:Connect(track)
 	for _, player in ipairs(Players:GetPlayers()) do
-		ensureBuild(player)
+		track(player)
 	end
 end
 

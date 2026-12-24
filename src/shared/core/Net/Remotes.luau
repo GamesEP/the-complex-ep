@@ -63,10 +63,12 @@ return {
 	BuyUnlockable = remote("BuyUnlockable"),
 	BuyPerk = remote("BuyPerk"),
 
-	-- Zero-pause 1-of-3 run upgrades: client picks card 1..3 (or replaces slot 1..3); server
-	-- pushes active offer + queue depth to the owning player via `UpgradeOffer`.
+	-- Zero-pause 1-of-3 run upgrades: client picks a card (or replaces slot 1..3) or rerolls the
+	-- offer; server pushes active offer, queue depth and rerolls left to the owning player via
+	-- `UpgradeOffer`.
 	PickUpgrade = remote("PickUpgrade"),
 	ReplaceAbility = remote("ReplaceAbility"),
+	RerollUpgrade = remote("RerollUpgrade"),
 	UpgradeOffer = remote("UpgradeOffer"),
 
 	-- Server -> client combat sound cues (enemy attacks, explosions, hit confirms, co-op swings).

@@ -101,6 +101,8 @@ Contract.remotes = {
 	-- is the gate, and UpgradeService is what knows whether one is open.
 	PickUpgrade = { place = RUN, rate = 6, args = { Validate.number, Validate.number } },
 	ReplaceAbility = { place = RUN, rate = 6, args = { Validate.number, Validate.number, Validate.number } },
+	-- The offer to swap (offerId). Whether it can be, and whether a reroll is left, is the pool's.
+	RerollUpgrade = { place = RUN, rate = 4, args = { Validate.number } },
 	-- Every active ability added to the 9-ability upgrade pool.
 	UseAbility = {
 		place = RUN,

@@ -26,6 +26,14 @@ export type Offer = {
 	cards: { UpgradeCard },
 }
 
+-- What a player's permanent unlocks let their offers hold (roadmap RP-06).
+export type RollOptions = {
+	-- Unequipped abilities an offer may draw.
+	abilities: { string },
+	-- Cards in a room offer. A starter always has `START_ABILITY_CHOICES`.
+	choices: number,
+}
+
 export type PlayerBuild = {
 	slots: { string },
 	levels: { [string]: number },
@@ -47,6 +55,7 @@ export type PlayerBuild = {
 	duos: { [string]: boolean },
 	queue: { Offer },
 	nextOfferId: number,
+	rerollsUsed: number,
 }
 
 function UpgradePool.initial(): PlayerBuild
@@ -70,6 +79,7 @@ function UpgradePool.initial(): PlayerBuild
 		duos = {},
 		queue = {},
 		nextOfferId = 1,
+		rerollsUsed = 0,
 	}
 end
 
@@ -123,9 +133,9 @@ local function shuffleCopy<T>(items: { T }, rng: () -> number): { T }
 end
 
 -- Rolls 3 distinct starter active abilities for the beginning of a run (`START_ABILITY_CHOICES`).
-function UpgradePool.rollStarter(build: PlayerBuild, rng: (() -> number)?): Offer
+function UpgradePool.rollStarter(build: PlayerBuild, options: RollOptions, rng: (() -> number)?): Offer
 	local rand: () -> number = rng or math.random
-	local pool = shuffleCopy(Config.UPGRADE_ABILITY_ORDER, rand)
+	local pool = shuffleCopy(options.abilities, rand)
 	local cards: { UpgradeCard } = {}
 	local count = math.min(Config.START_ABILITY_CHOICES, #pool)
 	for i = 1, count do
@@ -140,10 +150,16 @@ function UpgradePool.rollStarter(build: PlayerBuild, rng: (() -> number)?): Offe
 	}
 end
 
--- Rolls 3 distinct upgrade cards for a room clear. When all 3 active slots are full, any rolled
+-- Rolls `options.choices` distinct upgrade cards. When all 3 active slots are full, any rolled
 -- unowned active ability converts randomly into (a) upgrading an owned active, (b) a replacement
--- offer, or (c) a stat upgrade.
-function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?, floor: number?): Offer
+-- offer, or (c) a stat upgrade. Card ids in `avoid` are only used when nothing else is left.
+local function rollAvoiding(
+	build: PlayerBuild,
+	options: RollOptions,
+	avoid: { [string]: boolean },
+	rng: (() -> number)?,
+	floor: number?
+): Offer
 	local rand: () -> number = rng or math.random
 	local slotsFull = #build.slots >= Config.ABILITY_SLOTS
 
@@ -155,7 +171,7 @@ function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?, flo
 		end
 	end
 	local unownedAbilities: { string } = {}
-	for _, id in ipairs(Config.UPGRADE_ABILITY_ORDER) do
+	for _, id in ipairs(options.abilities) do
 		if not UpgradePool.slotOf(build, id) then
 			table.insert(unownedAbilities, id)
 		end
@@ -215,12 +231,14 @@ function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?, flo
 	local shuffled = shuffleCopy(candidates, rand)
 	local cards: { UpgradeCard } = {}
 	local seenIds: { [string]: boolean } = {}
-	for _, card in ipairs(shuffled) do
-		if not seenIds[card.id] then
-			seenIds[card.id] = true
-			table.insert(cards, withRarity(card, Rarity.roll(floor, rand)))
-			if #cards >= Config.UPGRADE_CHOICES then
+	for _, avoided in ipairs({ false, true }) do
+		for _, card in ipairs(shuffled) do
+			if #cards >= options.choices then
 				break
+			end
+			if not seenIds[card.id] and (avoid[card.id] == true) == avoided then
+				seenIds[card.id] = true
+				table.insert(cards, withRarity(card, Rarity.roll(floor, rand)))
 			end
 		end
 	end
@@ -234,6 +252,15 @@ function UpgradePool.rollRoomOffer(build: PlayerBuild, rng: (() -> number)?, flo
 	}
 end
 
+function UpgradePool.rollRoomOffer(
+	build: PlayerBuild,
+	options: RollOptions,
+	rng: (() -> number)?,
+	floor: number?
+): Offer
+	return rollAvoiding(build, options, {}, rng, floor)
+end
+
 function UpgradePool.enqueue(build: PlayerBuild, offer: Offer)
 	table.insert(build.queue, offer)
 end
@@ -244,6 +271,38 @@ end
 
 function UpgradePool.pendingBehind(build: PlayerBuild): number
 	return math.max(#build.queue - 1, 0)
+end
+
+-- How many of the run's `limit` rerolls the shown offer can still use.
+function UpgradePool.rerollsLeft(build: PlayerBuild, limit: number): number
+	local head = build.queue[1]
+	if not head or head.isStarter then
+		return 0
+	end
+	return math.max(limit - build.rerollsUsed, 0)
+end
+
+-- Swaps the shown offer for a new one, without the cards it had. Returns false, and changes
+-- nothing, when `offerId` is not the shown offer or it has no reroll left.
+function UpgradePool.reroll(
+	build: PlayerBuild,
+	offerId: number,
+	options: RollOptions,
+	limit: number,
+	rng: (() -> number)?,
+	floor: number?
+): boolean
+	local head = build.queue[1]
+	if not head or head.offerId ~= offerId or UpgradePool.rerollsLeft(build, limit) <= 0 then
+		return false
+	end
+	local replaced: { [string]: boolean } = {}
+	for _, card in ipairs(head.cards) do
+		replaced[card.id] = true
+	end
+	build.queue[1] = rollAvoiding(build, options, replaced, rng, floor)
+	build.rerollsUsed += 1
+	return true
 end
 
 -- Refreshes the new queue head after an earlier pick changed the player's build, so queued offers
@@ -611,6 +670,8 @@ end
 -- Self test
 --=============================================================================
 
+local FREE_OPTIONS: RollOptions = { abilities = Config.FREE_ABILITIES, choices = Config.UPGRADE_CHOICES }
+
 local function testOfferRollAndQueue()
 	local seed = 0.13
 	local function detRng(): number
@@ -620,7 +681,7 @@ local function testOfferRollAndQueue()
 
 	-- Starter offer yields 3 distinct active abilities.
 	local build = UpgradePool.initial()
-	local starter = UpgradePool.rollStarter(build, detRng)
+	local starter = UpgradePool.rollStarter(build, FREE_OPTIONS, detRng)
 	assert(#starter.cards == 3 and starter.isStarter, "starter rolls 3 active abilities")
 	assert(
 		starter.cards[1].id ~= starter.cards[2].id and starter.cards[2].id ~= starter.cards[3].id,
@@ -641,8 +702,8 @@ local function testOfferRollAndQueue()
 	assert(ok1 and #build.slots == 1 and build.levels[build.slots[1]] == 1, "starter equips slot 1 at Lv.1")
 
 	-- Queue multiple room offers without pausing.
-	local o2 = UpgradePool.rollRoomOffer(build, detRng)
-	local o3 = UpgradePool.rollRoomOffer(build, detRng)
+	local o2 = UpgradePool.rollRoomOffer(build, FREE_OPTIONS, detRng)
+	local o3 = UpgradePool.rollRoomOffer(build, FREE_OPTIONS, detRng)
 	UpgradePool.enqueue(build, o2)
 	UpgradePool.enqueue(build, o3)
 	assert(UpgradePool.pendingBehind(build) == 1, "two queued offers report +1 behind head")
@@ -665,8 +726,8 @@ local function testOfferRollAndQueue()
 	)
 
 	-- Floor-exit auto-resolve drains the entire queue cleanly.
-	UpgradePool.enqueue(build, UpgradePool.rollRoomOffer(build, detRng))
-	UpgradePool.enqueue(build, UpgradePool.rollRoomOffer(build, detRng))
+	UpgradePool.enqueue(build, UpgradePool.rollRoomOffer(build, FREE_OPTIONS, detRng))
+	UpgradePool.enqueue(build, UpgradePool.rollRoomOffer(build, FREE_OPTIONS, detRng))
 	UpgradePool.autoResolveAll(build, detRng)
 	assert(#build.queue == 0, "autoResolveAll empties the queue")
 end
@@ -766,7 +827,7 @@ end
 
 -- CD-06: the card shows what the pick applies, and rarity survives queue sanitisation.
 local function testRarity()
-	local starter = UpgradePool.rollStarter(UpgradePool.initial(), function()
+	local starter = UpgradePool.rollStarter(UpgradePool.initial(), FREE_OPTIONS, function()
 		return 0.999
 	end)
 	for _, card in ipairs(starter.cards) do
@@ -819,7 +880,7 @@ local function testRarity()
 	local head = UpgradePool.currentOffer(q) :: Offer
 	assert(head.cards[1].rarity == "epic" and head.cards[1].nextLevel == 4, "the remade Épica card goes 2 -> 4")
 
-	local rolled = UpgradePool.rollRoomOffer(UpgradePool.initial(), function()
+	local rolled = UpgradePool.rollRoomOffer(UpgradePool.initial(), FREE_OPTIONS, function()
 		return 0.999
 	end, 5)
 	for _, card in ipairs(rolled.cards) do
@@ -839,7 +900,7 @@ local function testInfusions()
 	assert(string.find(swap.effect, "Reemplaza", 1, true) ~= nil, "a card for a filled slot says it replaces")
 	UpgradePool.enqueue(build, { offerId = 502, isStarter = false, cards = { makeInfusionCard(stormParry, build) } })
 	assert(UpgradePool.applyPick(build, 502, 1) and build.infusions.parry == stormParry.id, "a second slot")
-	local offer = UpgradePool.rollRoomOffer(build, function()
+	local offer = UpgradePool.rollRoomOffer(build, FREE_OPTIONS, function()
 		return 0.01
 	end, 1)
 	local sawDuo = false
@@ -861,7 +922,116 @@ local function testInfusions()
 	assert(type(sawDuo) == "boolean", "room offers may carry the Dúo")
 end
 
+-- A repeatable random sequence, so a failure can be run again.
+local function seeded(seed: number): () -> number
+	local state = seed
+	return function(): number
+		state = (state * 16807) % 2147483647
+		return state / 2147483647
+	end
+end
+
+local function cardIds(offer: Offer): { [string]: boolean }
+	local ids: { [string]: boolean } = {}
+	for _, card in ipairs(offer.cards) do
+		assert(not ids[card.id], `{card.id} is offered once`)
+		ids[card.id] = true
+	end
+	return ids
+end
+
+-- RP-06: which abilities and how many cards a player's purchases let them be offered.
+local function testRollOptions()
+	local starter = UpgradePool.rollStarter(UpgradePool.initial(), FREE_OPTIONS, seeded(7))
+	local offered = {}
+	for _, card in ipairs(starter.cards) do
+		table.insert(offered, card.abilityId :: string)
+	end
+	table.sort(offered)
+	assert(table.concat(offered, ",") == "healPulse,spin,stinger", "a new player's starter is the free three")
+
+	local wide: RollOptions = { abilities = Config.FREE_ABILITIES, choices = 4 }
+	assert(#UpgradePool.rollStarter(UpgradePool.initial(), wide, seeded(7)).cards == 3, "a starter keeps 3 cards")
+
+	-- One build with open slots and one full of an ability the pool does not have, as an admin can equip.
+	local full = UpgradePool.initial()
+	full.slots = { "taunt", "spin", "execute" }
+	full.levels = { taunt = 1, spin = 1, execute = 1 }
+	local sawTaunt = false
+	for seed = 1, 200 do
+		local rng = seeded(seed)
+		for _, build in ipairs({ UpgradePool.initial(), full }) do
+			local offer = UpgradePool.rollRoomOffer(build, wide, rng)
+			cardIds(offer)
+			assert(#offer.cards == 4, "Visión Amplia shows 4 cards")
+			for _, card in ipairs(offer.cards) do
+				local id = card.abilityId
+				local allowed = id == nil
+					or table.find(Config.FREE_ABILITIES, id) ~= nil
+					or UpgradePool.slotOf(build, id) ~= nil
+				assert(allowed, `{id} is neither unlocked nor equipped`)
+				sawTaunt = sawTaunt or id == "taunt"
+			end
+		end
+	end
+	assert(sawTaunt, "an equipped ability levels up even when it is not unlocked")
+end
+
+local function testReroll()
+	for seed = 1, 100 do
+		local rng = seeded(seed)
+		local options: RollOptions = { abilities = Config.FREE_ABILITIES, choices = 3 + seed % 2 }
+		local build = UpgradePool.initial()
+		local first = UpgradePool.rollRoomOffer(build, options, rng)
+		local second = UpgradePool.rollRoomOffer(build, options, rng)
+		UpgradePool.enqueue(build, first)
+		UpgradePool.enqueue(build, second)
+		local queuedCards = table.clone(second.cards)
+
+		assert(not UpgradePool.reroll(build, second.offerId, options, 1, rng), "only the offer on screen rerolls")
+		assert(not UpgradePool.reroll(build, first.offerId, options, 0, rng), "nor without the perk")
+		assert(build.queue[1] == first and build.rerollsUsed == 0, "a refused reroll changes nothing")
+
+		assert(UpgradePool.rerollsLeft(build, 1) == 1, "one reroll to use")
+		assert(UpgradePool.reroll(build, first.offerId, options, 1, rng), "the shown offer rerolls")
+		local head = build.queue[1]
+		assert(head.offerId ~= first.offerId and head.offerId ~= second.offerId, "under an id of its own")
+		assert(not head.isStarter and #head.cards == options.choices, "with as many cards")
+		local before = cardIds(first)
+		for id in pairs(cardIds(head)) do
+			assert(not before[id], `{id} was just rerolled away`)
+		end
+		assert(build.rerollsUsed == 1 and UpgradePool.rerollsLeft(build, 1) == 0, "and it is spent")
+		assert(#build.queue == 2 and build.queue[2] == second, "the offer behind it stays")
+		for i, card in ipairs(queuedCards) do
+			assert(second.cards[i] == card, "with its cards")
+		end
+
+		assert(not UpgradePool.reroll(build, first.offerId, options, 2, rng), "the old id is stale")
+		assert(not UpgradePool.reroll(build, head.offerId, options, 1, rng), "the limit holds")
+		assert(build.queue[1] == head and build.rerollsUsed == 1, "and neither changes anything")
+	end
+
+	-- Asking for every card there is leaves nothing new to show, and an offer is never short.
+	local every: RollOptions = { abilities = Config.FREE_ABILITIES, choices = 1000 }
+	local short = UpgradePool.initial()
+	UpgradePool.enqueue(short, UpgradePool.rollRoomOffer(short, every, seeded(1)))
+	local shown = #short.queue[1].cards
+	assert(UpgradePool.reroll(short, short.queue[1].offerId, every, 1, seeded(2)), "it still rerolls")
+	assert(#short.queue[1].cards >= shown, "filling up with cards it had")
+
+	local fresh = UpgradePool.initial()
+	assert(not UpgradePool.reroll(fresh, 1, FREE_OPTIONS, 2), "nothing to reroll in an empty queue")
+	local starter = UpgradePool.rollStarter(fresh, FREE_OPTIONS)
+	UpgradePool.enqueue(fresh, starter)
+	assert(UpgradePool.rerollsLeft(fresh, 2) == 0, "a starter shows no rerolls")
+	assert(not UpgradePool.reroll(fresh, starter.offerId, FREE_OPTIONS, 2), "and cannot be rerolled")
+	assert(fresh.queue[1] == starter and fresh.rerollsUsed == 0, "nor does trying spend one")
+end
+
 function UpgradePool.selfTest()
+	testRollOptions()
+	testReroll()
 	testInfusions()
 	testOfferRollAndQueue()
 	testCopySanitizationAndSynergies()

@@ -115,7 +115,7 @@ same call. A server rule and its prediction must both use it, or the HUD and the
 | `coupHeal` | `CombatCoup` |
 | `dashDistance` | The client's `DefensiveInput`: the client moves the character |
 | `perfectDodgeWindow`, `perfectDodgeSlowSeconds` | `CombatDodge` |
-| `parryWindow`, `blockReduction`, `blockCooldown`, `parryStunSeconds` | `CombatDefense` (the cooldown also in `Status`, the stun also in `EnemyService/Common`) |
+| `parryWindow`, `blockReduction`, `blockCooldown`, `parryStunSeconds` | `CombatDefense` (the cooldown also in the client's `Status` and `Clock`, the stun also in `EnemyService/Common`) |
 | `parryProjectileDamage` | `EnemyService/Projectiles` |
 | `reviveHealth`, `reviveSeconds`, `reviveImmunitySeconds` | [revive.md](revive.md) |
 | `styleGain`, `dropChance` | [style.md](style.md) |
@@ -168,6 +168,8 @@ run a second time.
   cleared room is already paid.
 - **A player who joins mid-run, or on the result screen, is paid for the whole run**, from its first
   room. Only the party that travelled together can join.
+- The HUD bars of Rugido, Coraza and Barrera do not know `abilityDuration` (nor the ability's level):
+  the bar stays full a little longer. The seconds shown are right.
 - A kill by a poison tick has no killer, so `dropChance` does not count for it.
 - The extras (protocols, blessing, boost) are not passed to `Progression.payout` yet: `RP-33`,
   `RP-36` and `RP-37` add them.

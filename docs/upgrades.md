@@ -29,7 +29,8 @@ leaves out the cards it had. It is refused for a starter offer, an old `offerId`
 `rerolls` are used up. The new offer has a new id, so a pick sent just before never lands on a card
 the player has not seen.
 
-A starter offer is dealt once the profile is ready, so a late joiner gets their own pool.
+A late joiner is offered a starter at once, from the free abilities; when their profile arrives and
+they own more, it is dealt again from their own pool.
 
 ## Replicated Player attributes
 

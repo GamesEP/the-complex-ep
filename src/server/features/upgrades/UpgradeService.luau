@@ -237,11 +237,13 @@ local function track(player: Player)
 		end)
 	end
 	-- Someone joining a run in progress is offered a starter at once, from the free abilities only.
+	-- It is dealt again only if they own more, so cards never move under the cursor for nothing.
 	player:GetAttributeChangedSignal(Attr.Player.OwnedAbilities):Connect(function()
 		local build = builds[player]
 		local offer = if build then UpgradePool.currentOffer(build) else nil
-		if build and offer and offer.isStarter then
-			build.queue[1] = UpgradePool.rollStarter(build, rollOptions(player))
+		local options = rollOptions(player)
+		if build and offer and offer.isStarter and #options.abilities > #Config.FREE_ABILITIES then
+			build.queue[1] = UpgradePool.rollStarter(build, options)
 			pushOffer(player, build)
 		end
 	end)

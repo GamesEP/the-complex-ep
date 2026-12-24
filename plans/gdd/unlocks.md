@@ -74,7 +74,7 @@ Una rama completa cuesta 2.130; el árbol, 12.780 (`Config.TREE_NODES`).
 | **Cima** | *Dominio*: −5% recarga de habilidades | *Represalia*: el parry aturde 0,3 s más | *Misericordia*: el Golpe de Gracia cura 8 en vez de 5 |
 
 En Hermandad, *revives con más vida* habla de **quien se levanta**: la vida es suya, lo levante quien lo
-levante. *A quien revives* habla de **quien rescata**, igual que la ventaja Aliento del Santuario. Si
+levante, y los puntos se suman al 50% de vida con el que se vuelve (con los dos nodos, 60%). *A quien revives* habla de **quien rescata**, igual que la ventaja Aliento del Santuario. Si
 rescatan varios, cuenta la mejor de cada una; no se suman.
 
 **Máximos** frente a una tarjeta Común de run:

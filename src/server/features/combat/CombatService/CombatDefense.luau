@@ -64,8 +64,8 @@ local function parryCounter(player: Player, pos: Vector3)
 	if parryBonus > 0 then
 		local counterDmg = (Config.PARRY_COUNTER_BASE_DAMAGE or 24) * (1 + parryBonus)
 		local counterRadius = Config.PARRY_COUNTER_RADIUS or 12
-		local stunSeconds = (Config.PARRY_STUN_SECONDS + PermanentStats.of(player).parryStunSeconds)
-			* (1 + parryBonus * Config.PARRY_COUNTER_STUN_SCALE)
+		local stunSeconds = Config.PARRY_STUN_SECONDS * (1 + parryBonus * Config.PARRY_COUNTER_STUN_SCALE)
+			+ PermanentStats.of(player).parryStunSeconds
 		for _, enemy in ipairs(ctx.enemies.list()) do
 			if not enemy.dead and Melee.inRadius(pos, enemy.body.Position, counterRadius + enemy.radius) then
 				hitEnemy(player, enemy, counterDmg, pos, "medium")

@@ -73,6 +73,10 @@ Una rama completa cuesta 2.130; el árbol, 12.780 (`Config.TREE_NODES`).
 | **B2** | *Resonancia*: +8% puntos de estilo | *Temple del Muro*: +0,02 s de ventana de parry | *Reparto*: los buffs recogidos duran 10% más |
 | **Cima** | *Dominio*: −5% recarga de habilidades | *Represalia*: el parry aturde 0,3 s más | *Misericordia*: el Golpe de Gracia cura 8 en vez de 5 |
 
+En Hermandad, *revives con más vida* habla de **quien se levanta**: la vida es suya, lo levante quien lo
+levante. *A quien revives* habla de **quien rescata**, igual que la ventaja Aliento del Santuario. Si
+rescatan varios, cuenta la mejor de cada una; no se suman.
+
 **Máximos** frente a una tarjeta Común de run:
 
 | Estadística | Árbol completo | Tarjeta Común |
@@ -158,7 +162,7 @@ novedades.
 | Visión Amplia | 1.200 | Las ofertas de sala muestran 4 tarjetas en vez de 3 |
 
 Las cuatro cuestan 3.000 (`Config.RUN_PERKS`). Volver a tirar y la cuarta tarjeta no afectan a la
-oferta inicial.
+oferta inicial. Una oferta nueva nunca repite las tarjetas que acaba de quitar.
 
 **Decidido (2026-12-23), los botones:**
 

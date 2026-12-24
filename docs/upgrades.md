@@ -1,6 +1,6 @@
 # Zero-pause 1-of-3 run upgrades
 
-How Pillar 1 builds work during a run: everyone starts identical with `TestSword`, `100` HP, `26` walk speed, and 0 active abilities, then drafts their build without ever pausing combat. Design rules live in [`plans/gdd/systems.md`](../plans/gdd/systems.md) and [`plans/gdd/ui.md`](../plans/gdd/ui.md).
+How Pillar 1 builds work during a run: everyone starts with `TestSword`, `100` HP, `28` walk speed, and 0 active abilities, plus the small permanent bonuses they own ([progression.md](progression.md#what-the-unlocks-do-in-a-run)), then drafts their build without ever pausing combat. Design rules live in [`plans/gdd/systems.md`](../plans/gdd/systems.md) and [`plans/gdd/ui.md`](../plans/gdd/ui.md).
 
 ## Modules
 
@@ -11,13 +11,29 @@ How Pillar 1 builds work during a run: everyone starts identical with `TestSword
 | [`Cards.luau`](../src/shared/features/upgrades/Cards.luau) | Shared (pure) | The card makers, split out of `UpgradePool`: abilities, stats at a rarity, passives, infusions and Dúos, and `withRarity`. |
 | [`Infusions.luau`](../src/shared/features/upgrades/Infusions.luau) | Shared (pure) | Infusiones y Dúos (`CD-09`): lookups, families in a loadout, which infusions and Dúos can be offered, whether an owned Dúo is live. |
 | [`Rarity.luau`](../src/shared/features/upgrades/Rarity.luau) | Shared (pure) | Card rarities (`CD-06`): the per-floor roll from `Config.UPGRADE_RARITY_WEIGHTS`, a stat card's amount at a rarity (rounded to what the card shows), its text from the `{v}` template in `STAT_UPGRADES[].effect`, and an ability card's `levelGain`. |
-| [`UpgradeService.luau`](../src/server/features/upgrades/UpgradeService.luau) | Server | Owns per-player `PlayerBuild`, replicates build attributes, pushes `{ offer, pending }` via `Remotes.UpgradeOffer`, and validates `PickUpgrade` / `ReplaceAbility`. |
-| [`UpgradeStore.luau`](../src/client/features/upgrades/stores/UpgradeStore.luau) | Client store | Pure Charm atoms (`offer`, `pending`, `replacingCardIndex`) tested offline by `make test ONLY=ui`. |
-| [`UpgradeChoice.luau`](../src/client/features/upgrades/ui/UpgradeChoice.luau) | Client UI | Zero-pause top-center 3-ticket Hazard Arc banner below `SectorBar`, `+N` queue chip, 3-slot replace view, and `Q` / `E` / `F` PC hotkeys bound above `CombatInput` only while an offer is open. |
+| [`UpgradeService.luau`](../src/server/features/upgrades/UpgradeService.luau) | Server | Owns per-player `PlayerBuild`, replicates build attributes, pushes `{ offer, pending, rerolls }` via `Remotes.UpgradeOffer`, and validates `PickUpgrade` / `ReplaceAbility` / `RerollUpgrade`. |
+| [`UpgradeStore.luau`](../src/client/features/upgrades/stores/UpgradeStore.luau) | Client store | Pure Charm atoms (`offer`, `pending`, `rerolls`, `canReroll`, `replacingCardIndex`) tested offline by `make test ONLY=ui`. |
+| [`UpgradeChoice.luau`](../src/client/features/upgrades/ui/UpgradeChoice.luau) | Client UI | Zero-pause top-center Hazard Arc banner of 3 or 4 tickets below `SectorBar`, `+N` queue chip, reroll button (`RerollButton.luau`), 3-slot replace view, and the hotkeys, bound above `CombatInput` only while an offer is open. |
+
+## What the player owns
+
+`UpgradeService` passes `RollOptions` to every roll, read when the offer is made:
+
+| Field | From | |
+|---|---|---|
+| `abilities` | `Progression.abilityPoolFrom(OwnedAbilities)` | The only new abilities an offer may show |
+| `choices` | `UPGRADE_CHOICES` + `upgradeChoices` | Cards in a room offer: 3, or 4 with *Visión Amplia*. A starter always has 3 |
+
+**Rerolls** (`RerollUpgrade(offerId)`): `UpgradePool.reroll` replaces the open room offer in place and
+leaves out the cards it had. It is refused for a starter offer, an old `offerId`, or when the run's
+`rerolls` are used up. The new offer has a new id, so a pick sent just before never lands on a card
+the player has not seen.
+
+A starter offer is dealt once the profile is ready, so a late joiner gets their own pool.
 
 ## Replicated Player attributes
 
-Written by `UpgradeService` and read directly by `CombatService`, `CombatInput`, and `CombatHud`:
+Written by `UpgradeService` and read directly by `CombatService`, `CombatInput`, and `CombatHud`. Six of them (max health, damage, speed, crit, life on kill, heavy charge) already include the permanent bonuses:
 
 - `AbilitySlot1..3` (`string`): ability id in each active slot (empty string when empty)
 - `AbilityLevel1..3` (`number`): `1..4` (0 when empty)
@@ -34,20 +50,27 @@ Written by `UpgradeService` and read directly by `CombatService`, `CombatInput`,
 - `HasDashBoost` (`boolean`): boosts Dash distance by `+25%` (`Config.DASH_BOOST_DISTANCE_MULT`)
 - `HasSwiftDash` (`boolean`): reduces Dash cooldown by `-25%` (`Config.SWIFT_DASH_COOLDOWN_MULT`)
 
-## Input ergonomics (`Q` / `E` / `F` & Gamepad D-Pad)
+## Input ergonomics (`Q` / `E` / `F` / `G` & Gamepad D-Pad)
 
 While `UpgradeChoice` has an active offer during `"fighting"` or `"transition"`:
 
 - `Q`, `E`, `F` (PC) and `DPadLeft`, `DPadUp`, `DPadRight` (Gamepad) are bound via `ContextActionService:BindActionAtPriority` at `High.Value + 50` (higher than `CombatInput`'s `High.Value`), picking cards 1 / 2 / 3 (or slots 1 / 2 / 3 in replace mode) and sinking those keys so they do not trigger Dash/Ability/Block.
+- `G` and `DPadDown` pick the fourth card, only while one is shown; `C` and `ButtonR3` reroll, only when a reroll is left. Otherwise they pass through.
 - For the first `0.35 s` after a new offer opens, keyboard/gamepad shortcuts pass through so a mid-combat reflex press of `E` or `F` never picks a card accidentally (clicking or tapping a ticket works immediately).
 - `LeftShift` (Dash), `LMB` (Attack), `RMB` (Block), `WASD`, `Space`, and `1`/`2`/`3` remain completely unobstructed mid-fight.
 - `Escape` / `ButtonB` / `DPadDown` cancels 3-slot replacement mode back to the 3 cards.
 - Clicking or tapping any ticket works on desktop and touch; when no offer is open or the run is not active (`preparing` / `victory` / `defeat`), `UpgradeChoice` hides and returns `Pass` so combat controls work normally.
 - When advancing through a multi-offer queue, `UpgradePool` refreshes any newly redundant card in the next offer (e.g. an already-acquired passive or maxed/replaced ability) into a fresh stat card so no queued pick is wasted.
 
+### Where the cards go
+
+`cardLayout` in `UpgradeChoice.luau`. Three cards keep their centred row. Four take a wider row that
+moves right just enough to clear the vitals column (`ui.vitalsWidth`), because teammates' bars and the
+passive badges hang there. A portrait phone has no room for that and shows them two by two.
+
 ## Rarities (`CD-06`)
 
-`UpgradePool.rollRoomOffer(build, rng, floor)` picks the three cards as before, then remakes each
+`UpgradePool.rollRoomOffer(build, options, rng, floor)` picks the cards, then remakes each
 at a rolled rarity (`withRarity`); `UpgradeService` passes the floor from `RunDirector.getFloor`.
 The card is the contract: `makeStatCard` formats the effect with `Rarity.statAmount`, and
 `applyStatCard` applies `Rarity.statAmount` again with the same rarity, so the number shown is the
@@ -72,7 +95,8 @@ The Sobrecarga (`CD-08`) is the fifth movement-style passive, `HasOvercharge`.
 
 ## Remotes
 
-- Server -> Client: `UpgradeOffer({ offer, pending })`
+- Server -> Client: `UpgradeOffer({ offer, pending, rerolls })`
 - Client -> Server (contracted in [`Contract.luau`](../src/shared/core/Net/Contract.luau)):
   - `PickUpgrade(offerId: number, cardIndex: number)`
   - `ReplaceAbility(offerId: number, cardIndex: number, slotIndex: number)`
+  - `RerollUpgrade(offerId: number)`

@@ -8,6 +8,7 @@ and [`plans/gdd/unlocks.md`](../plans/gdd/unlocks.md).
 |---|---|
 | `shared/core/Config/Progression.luau` | The amounts, the difficulty multipliers and the catalogue |
 | `shared/features/progression/Progression.luau` | The rules: `payout`, `owed`, `refusal`, `buy`, `encodeIds`. Pure, with a `selfTest` |
+| `shared/features/progression/PermanentStats.luau` | What the owned nodes and perks add, read by the server's rules and the client's prediction |
 | `shared/features/run/RunFlow.luau` | Counts what a run is paid for; `totals` hands it over |
 | `server/features/progression/ProgressionService.luau` | Pays, sells, and publishes the attributes. Started in both places |
 | `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun`, `payRun` and `payLeaver` through `start(deps)` |
@@ -91,6 +92,43 @@ zeros; a run that could not be saved writes nothing, and that is how the two are
 profile stops being `ready` during the run they keep the last payment, so read them together with
 `ProfileStatus`.
 
+## What the unlocks do in a run
+
+`PermanentStats.of(player)` sums what the player owns, one number per `MetaStat`
+(`Config/Progression.luau` says which are fractions, points or flat amounts). It reads the replicated
+`OwnedNodes` and `OwnedPerks`, so the server and that player's client get the same numbers from the
+same call. A server rule and its prediction must both use it, or the HUD and the server disagree.
+
+- The table is frozen and cached until an attribute changes: cheap in a hot path, so nobody copies
+  it.
+- Before the profile is `ready` every stat is 0. A profile that arrives mid-run applies from then on.
+- An unknown stat name throws.
+
+| Stat | Acts in |
+|---|---|
+| `maxHealth`, `damage`, `speed`, `crit`, `lifeOnKill`, `heavyCharge` | Merged with the run's cards in the `Upgrade*` attributes (`PermanentStats.mergedAttributes`, called by `UpgradeService`) |
+| `heavyFinisherDamage` | `CombatService`: third combo hit and charged heavy |
+| `eliteArmorDamage` | `CombatHits`, as `HitInfo.armorMult`; also a shot returned by a parry |
+| `abilityCooldown` | `CombatModifiers` and the client's `Status` and `Clock`. Abilities only, never the Dash |
+| `abilityDuration` | `CombatAbilities` |
+| `healingTaken`, `healingGiven` | `CombatCommon.heal`, the only way combat heals |
+| `coupHeal` | `CombatCoup` |
+| `dashDistance` | The client's `DefensiveInput`: the client moves the character |
+| `perfectDodgeWindow`, `perfectDodgeSlowSeconds` | `CombatDodge` |
+| `parryWindow`, `blockReduction`, `blockCooldown`, `parryStunSeconds` | `CombatDefense` (the cooldown also in `Status`, the stun also in `EnemyService/Common`) |
+| `parryProjectileDamage` | `EnemyService/Projectiles` |
+| `reviveHealth`, `reviveSeconds`, `reviveImmunitySeconds` | [revive.md](revive.md) |
+| `styleGain`, `dropChance` | [style.md](style.md) |
+| `buffDuration` | `CombatService.applyDrop`, and `Clock` for the HUD's bars |
+| `rerolls`, `upgradeChoices` | [upgrades.md](upgrades.md) |
+
+Permanent damage and speed **add** to the run's cards (`1 + 0.20 + 0.10`); reductions **multiply**
+(`0.8 × 0.9`). The run's own caps cover both together. `CombatInvariants` checks that a full tree
+keeps the timings sound.
+
+What the player owns also decides their pool: `Progression.abilityPoolFrom` gives the free abilities
+plus `OwnedAbilities`.
+
 ## The result screen
 
 `RunResult` reads the attributes and draws them with `RunEarnings` (both in `client/features/run/ui/`).
@@ -130,6 +168,7 @@ run a second time.
   cleared room is already paid.
 - **A player who joins mid-run, or on the result screen, is paid for the whole run**, from its first
   room. Only the party that travelled together can join.
+- A kill by a poison tick has no killer, so `dropChance` does not count for it.
 - The extras (protocols, blessing, boost) are not passed to `Progression.payout` yet: `RP-33`,
   `RP-36` and `RP-37` add them.
 

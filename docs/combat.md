@@ -327,7 +327,7 @@ up to 25 enemies can target one player and Roblox draws 31 Highlights in total.
 
 `CombatService.dash` stamps `ctx.dashStartedAt` through `CombatDodge.onDash`; when
 `CombatDefense.hurt` returns `"invulnerable"` for a dodge-able hit, `CombatDodge.onDodged` asks
-`Defense.isPerfectDodge(dashStartedAt, now, alreadyAwarded)`. The window is measured from the
+`Defense.isPerfectDodge`. The window (`PERFECT_DODGE_WINDOW` plus the player's `perfectDodgeWindow`) is measured from the
 Dash's *arrival* at the server, which is already late by the network delay, so lag widens it and
 never narrows it. A perfect dodge slows the movement of enemies within `PERFECT_DODGE_RADIUS` of
 the attack's `origin` (or the player) through `EnemyService.slow`, refunds the Dash
@@ -652,7 +652,7 @@ FPS without Humanoids.
   `Config.BUFF_DEFENSE_DURATION` seconds, halving incoming damage from every source (including
   grabber drain) and stacking with Block.
 - **Block and Parry:** holding Block fires the contracted `Block(true)` / `Block(false)` remote.
-  `CombatService.block` sets `Blocking = true` and opens `ParryUntil = now + Config.PARRY_WINDOW`,
+  `CombatService.block` sets `Blocking = true` and opens `ParryUntil = now + Config.PARRY_WINDOW` (plus the player's `parryWindow`),
   slowing `WalkSpeed` via `Defense.walkSpeed`; releasing starts `Config.BLOCK_COOLDOWN`.
   `CombatService.hurt` returns `(hitLanded, outcome)` via `Defense.resolveHit`:
   - `parry` deals 0 damage, triggers `playerParry` SFX + `parry` animation, staggers melee

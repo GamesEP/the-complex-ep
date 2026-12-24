@@ -24,7 +24,8 @@ requires the style feature by path.
   directly, award on their first connect themselves.
 - **The repeat penalty keys on `move`.** Hit 1 and hit 2 of the combo are different actions; two
   Torbellinos in a row are the same one. Repeating any of the last `STYLE_REPEAT_MEMORY` actions
-  earns `STYLE_REPEAT_FACTOR` of its points.
+  earns `STYLE_REPEAT_FACTOR` of its points. The player's permanent `styleGain` multiplies
+  the result.
 - **Inside `hitEnemy`:** `armorBreak` when an elite's armour was up before the hit and is down
   after it (and the elite lived), and `teamCombo` when the enemy is in `hitstun` and another
   player hit it within `STYLE_TEAM_COMBO_WINDOW`. Both are bonuses on top of the action's award.
@@ -72,8 +73,8 @@ The same award that moves the letter fills `OverchargeMeter` for a player with t
 
 `EnemyService` reports a kill synchronously from inside `damage`, so `CombatHits.hitEnemy` sets
 `ctx.currentAttacker` around the damage call and `CombatService.currentAttacker()` names the
-killer while `onKill` runs. The Run's wiring passes `StyleService.dropBonus(killer)` to
-`DropService.maybeSpawn`. A kill nobody's hit caused (a Detonante's friendly fire, a hazard) has
+killer while `onKill` runs. The Run's wiring passes `StyleService.dropBonus(killer)` plus the killer's
+permanent `dropChance` (`ProgressionService.dropBonus`) to `DropService.maybeSpawn`. A kill nobody's hit caused (a Detonante's friendly fire, a hazard) has
 no killer and no bonus.
 
 ## Not verified offline

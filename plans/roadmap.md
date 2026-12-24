@@ -946,7 +946,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     `RP-04`). Both wait for `RP-08`, which gives the player something to press. Two real players
     earning in one run was not tried.
 
-- [ ] **RP-06 · Wire permanent meta-bonuses & Run Perks into Run Start, Upgrades & Revive**
+- [~] **RP-06 · Wire permanent meta-bonuses & Run Perks into Run Start, Upgrades & Revive**
   - **Area:** Progression / Combat · **Depends on:** `RP-05`
   - **Work:** On Run server join, load the player's profile directly from `ProfileService` (never trust
     `TeleportData` for currency/stats!) and apply: (1) Skill Tree stat bonuses into `CombatService`
@@ -960,6 +960,19 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     closes), reroll on `C` / right stick click / a button in the offer panel on touch.
   - **Known limit (from `RP-04`):** read bonuses when `Attr.Player.ProfileStatus` turns `ready`;
     someone joining a run in progress can still be loading.
+  - **Checked 2026-12-24:** written, with `make check` green. How it works: `docs/progression.md`. In
+    unpublished Studio copies, one player, comparing a profile that owns nothing with one that owns
+    everything:
+    - Measured: max health 100 → 125, walk speed 28 → 30.52, light hit 10 → 11, finisher 20 → 23.76,
+      Torbellino 25 → 27.5 and its cooldown 3 s → 2.64 s (server and HUD), Dash 18.8 → 20.6 studs,
+      parry window 0.25 → 0.29 s, block cooldown 0.45 → 0.405 s.
+    - 50 room offers for the empty profile showed three cards, only the free abilities and no reroll.
+    - Four cards, picking the fourth with `G`, and rerolling with `C` and with the button, twice per
+      run. The cards fit without cut text or touching the vitals column at 7 screen sizes, phones
+      emulated.
+  - **Remaining:** anything that needs two players (revive perks, healing an ally, teammates' bars next
+    to four cards), a gamepad, and the trip from a Lobby purchase to a run on a published server,
+    which waits for `RP-08`. Healing, drop, style, dodge and duration bonuses were only tested offline.
 
 - [~] **RP-07 · Update `RunResult` with permanent currency breakdown**
   - **Area:** UI / Progression · **Depends on:** `RP-05`

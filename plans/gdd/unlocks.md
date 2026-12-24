@@ -27,8 +27,9 @@ Lo que se compra con **Cenizas** (la moneda permanente, ver [progression.md](pro
 - Tiene cuatro pestañas: **Árbol**, **Habilidades**, **Ventajas** y **Hazañas**.
 - En `ComplexHub` es el modelo `LobbyTreeZone`, con un `Trigger` dentro, como `LobbyShopZone`. Se
   construye en Studio.
-
-**Open:** el aspecto del puesto y quién lo atiende. No bloquea el código, solo el modelo.
+- Es un altar con un **árbol de bronce de seis ramas**, una por cada rama de estadísticas, cada una
+  con una brasa encendida en la punta, entre dos pilares bajos con velas. No lo atiende nadie. No
+  lleva arco ni gárgolas como el del mercader: vistos desde la cámara del Lobby tapaban el árbol.
 
 ## Árbol de estadísticas
 

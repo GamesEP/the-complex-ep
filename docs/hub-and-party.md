@@ -15,6 +15,15 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 - **Server (`HubService.luau`):** Only checks the place against what the code needs: `Workspace.World` and a `SpawnLocation` inside it. A missing one is reported through the log sink (`lobby/world-missing`, `lobby/spawn-missing`) and warned. It does not build, mount or position anything, and there is no hub-versus-run mode: the Lobby is its own place, and its wiring ([`src/server/places/Lobby.luau`](../src/server/places/Lobby.luau)) never starts combat or the run director.
 - **Everyone is visible.** Players on the same Lobby server see each other's avatars and names; nothing hides them.
 - **Nobody blocks anybody ([`LobbyCollisions`](../src/server/features/hub/LobbyCollisions.luau)):** the server puts every character part in the `LobbyPlayers` collision group, which does not collide with itself, so a player cannot stand in front of a stand to close it off. They still collide with the room. Only the Lobby's wiring starts it; a Run is unaffected.
+- **Stands ([`HubZones`](../src/client/features/hub/HubZones.luau)):** a stand is a model in the room with a `Trigger` part and a `ProximityPrompt` inside it. Walking into the trigger opens its screen and stepping out closes it. Closing the screen by hand keeps it closed until the player steps out or uses the prompt. The prompt reaches further than the trigger, so a stand opened from out there closes when the player walks 4 studs past the prompt's reach. Opening one screen closes the others ([`Lobby.luau`](../src/client/places/Lobby.luau)).
+
+  | Model | Where | Opens |
+  |---|---|---|
+  | `ElevatorRunZone` | North | the party menu |
+  | `LobbyShopZone` | South wall | the merchant (behind `LOBBY_SHOPS`) |
+  | `LobbyTreeZone` | East wall | the permanent unlocks ([progression.md](progression.md#the-unlocks-screen)) |
+
+  A stand has to read from the Lobby camera, which looks at the south and east walls from behind: anything tall at the wall hides what is in front of it.
 - **The two shops are behind a flag ([`HubZones`](../src/client/features/hub/HubZones.luau)):** the merchant and the weapon rack are mock shops, open only where `LOBBY_SHOPS` is on (Studio, the develop universe, staff). While it is off their prompts are disabled, walking up to the merchant opens nothing, and a shop that was open closes. The props stay as decoration. See [environments.md](environments.md#feature-flags).
 - **Ambience:** [`HubAmbience`](../src/client/features/hub/HubAmbience.luau) flickers the room's warm point lights.
 - **Controls:** the Lobby uses Roblox's default character controls plus the party screen. That is a placeholder; Lobby controls are not designed yet ([places.md](places.md#not-done)).

@@ -1,9 +1,8 @@
 --!strict
 --[[
-	Lobby walk-in & prompt zones (`ElevatorRunZone` at North, `LobbyShopZone` at South).
-	Walking onto the North elevator seal opens the party/run menu; walking up to the South
-	Sanctuary Merchant opens the medieval shop. Stepping away closes the active menu without
-	breaking immersion.
+	Lobby walk-in & prompt zones: `ElevatorRunZone` (North) opens the party/run menu,
+	`LobbyShopZone` (South) the merchant, and `LobbyTreeZone` (East) the permanent unlocks.
+	Stepping away closes the active menu without breaking immersion.
 
 	The merchant and the weapon rack answer only while the `LOBBY_SHOPS` flag is on for this player.
 	The flag can change while somebody is standing there, so it is followed rather than read once: off
@@ -27,13 +26,32 @@ export type ZoneCallbacks = {
 	onLeaveElevator: (() -> ())?,
 	onEnterShop: (() -> ())?,
 	onLeaveShop: (() -> ())?,
+	onEnterTree: (() -> ())?,
+	onLeaveTree: (() -> ())?,
 	onInteractWeaponRack: (() -> ())?,
 	onLeaveWeaponRack: (() -> ())?,
 }
 
-local dismissedElevator = false
-local dismissedShop = false
-local activeCallbacks: ZoneCallbacks = {}
+local RACK_LEAVE_DISTANCE = 16
+-- A prompt reaches past its trigger. A stand opened from out there closes this much further away.
+local PROMPT_LEAVE_MARGIN = 4
+
+-- One stand: a model in the world with a `Trigger` part and a prompt inside it.
+type Zone = {
+	model: string,
+	onEnter: (() -> ())?,
+	onLeave: (() -> ())?,
+	-- Follows the `LOBBY_SHOPS` flag.
+	isShop: boolean,
+	-- Closed by hand while still inside: it stays closed until the player steps out or uses the prompt.
+	dismissed: boolean,
+	inside: boolean,
+	-- Set while open from outside the trigger: how far away it closes.
+	leaveBeyond: number?,
+	trigger: BasePart?,
+}
+
+local zones: { [string]: Zone } = {}
 
 local function isInsideTrigger(pos: Vector3, trigger: BasePart): boolean
 	local rel = trigger.CFrame:PointToObjectSpace(pos)
@@ -54,82 +72,131 @@ local function gateShopPrompt(prompt: ProximityPrompt)
 	sync()
 end
 
-function HubZones.dismissElevator()
-	dismissedElevator = true
-	if activeCallbacks.onLeaveElevator then
-		activeCallbacks.onLeaveElevator()
+local function call(callback: (() -> ())?)
+	if callback then
+		callback()
 	end
+end
+
+local function dismiss(name: string)
+	local zone = zones[name]
+	if zone then
+		zone.dismissed = true
+		zone.leaveBeyond = nil
+		call(zone.onLeave)
+	end
+end
+
+function HubZones.dismissElevator()
+	dismiss("elevator")
 end
 
 function HubZones.dismissShop()
-	dismissedShop = true
-	if activeCallbacks.onLeaveShop then
-		activeCallbacks.onLeaveShop()
+	dismiss("shop")
+end
+
+function HubZones.dismissTree()
+	dismiss("tree")
+end
+
+local function bindZone(world: Instance, zone: Zone)
+	local model = world:FindFirstChild(zone.model, true)
+	local trigger = if model then model:FindFirstChild("Trigger") else nil
+	if not trigger or not trigger:IsA("BasePart") then
+		return
+	end
+	zone.trigger = trigger
+	local prompt = trigger:FindFirstChildWhichIsA("ProximityPrompt")
+	if prompt then
+		if zone.isShop then
+			gateShopPrompt(prompt)
+		end
+		prompt.Triggered:Connect(function()
+			zone.dismissed = false
+			if not zone.inside then
+				zone.leaveBeyond = prompt.MaxActivationDistance + PROMPT_LEAVE_MARGIN
+			end
+			call(zone.onEnter)
+		end)
 	end
 end
 
-function HubZones.start(callbacks: ZoneCallbacks?)
-	activeCallbacks = callbacks or {}
-	local world = workspace:WaitForChild("World")
-	local elevatorModel = world:FindFirstChild("ElevatorRunZone", true)
-	local shopModel = world:FindFirstChild("LobbyShopZone", true)
+local function stepZone(zone: Zone, pos: Vector3)
+	local trigger = zone.trigger
+	if not trigger then
+		return
+	end
+	local nowIn = (not zone.isShop or shopsOpen()) and isInsideTrigger(pos, trigger)
+	if nowIn and not zone.inside then
+		zone.inside = true
+		zone.leaveBeyond = nil
+		if not zone.dismissed then
+			call(zone.onEnter)
+		end
+	elseif not nowIn and zone.inside then
+		zone.inside = false
+		zone.dismissed = false
+		call(zone.onLeave)
+	elseif zone.leaveBeyond then
+		local closed = zone.isShop and not shopsOpen()
+		if closed or (pos - trigger.Position).Magnitude > zone.leaveBeyond then
+			zone.leaveBeyond = nil
+			call(zone.onLeave)
+		end
+	end
+end
 
-	local elevatorTrigger = if elevatorModel then elevatorModel:FindFirstChild("Trigger") else nil
-	local shopTrigger = if shopModel then shopModel:FindFirstChild("Trigger") else nil
+local function bindWeaponRack(world: Instance, onInteract: (() -> ())?): BasePart?
 	local rackModel = world:FindFirstChild("NorthWeaponRackW", true)
-	local rackAnchor: BasePart? = nil
-	if rackModel then
-		local preferred = rackModel:FindFirstChild("Post")
-			or rackModel:FindFirstChild("Base")
-			or rackModel:FindFirstChildWhichIsA("BasePart")
-		if preferred and preferred:IsA("BasePart") then
-			rackAnchor = preferred
-			local existingPrompt = preferred:FindFirstChildWhichIsA("ProximityPrompt")
-			local prompt = existingPrompt or Instance.new("ProximityPrompt")
-			prompt.Name = "WeaponRackPrompt"
-			prompt.ActionText = "Examinar Armas"
-			prompt.ObjectText = "Armería del Santuario"
-			prompt.KeyboardKeyCode = Enum.KeyCode.E
-			prompt.HoldDuration = 0
-			prompt.MaxActivationDistance = 12
-			prompt.RequiresLineOfSight = false
-			prompt.Parent = preferred
-			gateShopPrompt(prompt)
-			prompt.Triggered:Connect(function()
-				if activeCallbacks.onInteractWeaponRack then
-					activeCallbacks.onInteractWeaponRack()
-				end
-			end)
-		end
+	local anchor = if rackModel
+		then rackModel:FindFirstChild("Post") or rackModel:FindFirstChild("Base") or rackModel:FindFirstChildWhichIsA(
+			"BasePart"
+		)
+		else nil
+	if not anchor or not anchor:IsA("BasePart") then
+		return nil
 	end
+	local prompt = anchor:FindFirstChildWhichIsA("ProximityPrompt") or Instance.new("ProximityPrompt")
+	prompt.Name = "WeaponRackPrompt"
+	prompt.ActionText = "Examinar Armas"
+	prompt.ObjectText = "Armería del Santuario"
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	gateShopPrompt(prompt)
+	prompt.Triggered:Connect(function()
+		call(onInteract)
+	end)
+	return anchor
+end
 
-	if elevatorTrigger and elevatorTrigger:IsA("BasePart") then
-		local prompt = elevatorTrigger:FindFirstChildWhichIsA("ProximityPrompt")
-		if prompt then
-			prompt.Triggered:Connect(function()
-				dismissedElevator = false
-				if activeCallbacks.onEnterElevator then
-					activeCallbacks.onEnterElevator()
-				end
-			end)
-		end
+function HubZones.start(callbacks: ZoneCallbacks?)
+	local given: ZoneCallbacks = callbacks or {}
+	local function zone(model: string, onEnter: (() -> ())?, onLeave: (() -> ())?, isShop: boolean): Zone
+		return {
+			model = model,
+			onEnter = onEnter,
+			onLeave = onLeave,
+			isShop = isShop,
+			dismissed = false,
+			inside = false,
+			leaveBeyond = nil,
+			trigger = nil,
+		}
 	end
+	zones = {
+		elevator = zone("ElevatorRunZone", given.onEnterElevator, given.onLeaveElevator, false),
+		shop = zone("LobbyShopZone", given.onEnterShop, given.onLeaveShop, true),
+		tree = zone("LobbyTreeZone", given.onEnterTree, given.onLeaveTree, false),
+	}
 
-	if shopTrigger and shopTrigger:IsA("BasePart") then
-		local prompt = shopTrigger:FindFirstChildWhichIsA("ProximityPrompt")
-		if prompt then
-			gateShopPrompt(prompt)
-			prompt.Triggered:Connect(function()
-				dismissedShop = false
-				if activeCallbacks.onEnterShop then
-					activeCallbacks.onEnterShop()
-				end
-			end)
-		end
+	local world = workspace:WaitForChild("World")
+	for _, entry in zones do
+		bindZone(world, entry)
 	end
-
-	local inElevator = false
-	local inShop = false
+	local rackAnchor = bindWeaponRack(world, given.onInteractWeaponRack)
 
 	RunService.Heartbeat:Connect(function()
 		local character = localPlayer.Character
@@ -138,43 +205,11 @@ function HubZones.start(callbacks: ZoneCallbacks?)
 			return
 		end
 		local pos = root.Position
-
-		if elevatorTrigger and elevatorTrigger:IsA("BasePart") then
-			local nowIn = isInsideTrigger(pos, elevatorTrigger)
-			if nowIn and not inElevator then
-				inElevator = true
-				if not dismissedElevator and activeCallbacks.onEnterElevator then
-					activeCallbacks.onEnterElevator()
-				end
-			elseif not nowIn and inElevator then
-				inElevator = false
-				dismissedElevator = false
-				if activeCallbacks.onLeaveElevator then
-					activeCallbacks.onLeaveElevator()
-				end
-			end
+		for _, entry in zones do
+			stepZone(entry, pos)
 		end
-
-		if shopTrigger and shopTrigger:IsA("BasePart") then
-			local nowIn = shopsOpen() and isInsideTrigger(pos, shopTrigger)
-			if nowIn and not inShop then
-				inShop = true
-				if not dismissedShop and activeCallbacks.onEnterShop then
-					activeCallbacks.onEnterShop()
-				end
-			elseif not nowIn and inShop then
-				inShop = false
-				dismissedShop = false
-				if activeCallbacks.onLeaveShop then
-					activeCallbacks.onLeaveShop()
-				end
-			end
-		end
-
-		if rackAnchor and (not shopsOpen() or (pos - rackAnchor.Position).Magnitude > 16) then
-			if activeCallbacks.onLeaveWeaponRack then
-				activeCallbacks.onLeaveWeaponRack()
-			end
+		if rackAnchor and (not shopsOpen() or (pos - rackAnchor.Position).Magnitude > RACK_LEAVE_DISTANCE) then
+			call(given.onLeaveWeaponRack)
 		end
 	end)
 end

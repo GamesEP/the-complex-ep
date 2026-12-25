@@ -1382,9 +1382,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Checked 2026-12-25:** offline: when each of the 12 is met, one payment each, the count of 25 and of 3 runs,
     and a profile saved before them. In Studio with one player: `Primer Descenso` on finishing floor 1, its notice
     and its 50 Cenizas, and the tab at 1920×1080, 2560×1080, 1024×768 and 667×375 with nothing cut or crossed.
-  - **Remaining:** the tab with a gamepad, and rejoining. With 2+ clients: the group feats, the rescues and the runs in a row. In Creator Hub:
-    the four badges of each universe (every id is still `0`), then one awarded on a published server, also to
-    somebody who had the feat before.
+  - **Remaining:** the tab with a gamepad, and rejoining. With 2+ clients: the group feats, the rescues and the runs in a row. A badge
+    awarded on a published server, also to somebody who had the feat before. In Creator Hub: production's four
+    badges (develop's exist, and in Studio each of the four feats asks for its own).
 
 - [~] **RP-33 · Containment protocols & weekly trial**
   - **Area:** Run / Balance · **Depends on:** `RP-05`, `RP-30`

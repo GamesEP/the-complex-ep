@@ -107,7 +107,7 @@ They exist in the develop universe and are `0` in production, which has none yet
 [monetization.md](monetization.md).
 
 The badges of four Hazañas are `BADGE_FORTRESS_PURGED`, `BADGE_DEAD_ZONE`, `BADGE_FULL_COMPANY` and
-`BADGE_UNBROKEN_OATH`, also `0` in both. To create one: Creator Hub → the experience → Badges, once per
+`BADGE_UNBROKEN_OATH`, also only in develop. To create one: Creator Hub → the experience → Badges, once per
 universe, enabled; copy its id into that universe's row and publish both places. Whoever already has the feat
 gets the badge the next time they join ([progression.md](progression.md#hazañas)).
 

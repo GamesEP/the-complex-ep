@@ -103,7 +103,8 @@ Twelve goals met once, each paying a fixed amount ([the design](../plans/gdd/pro
 ([environments.md](environments.md#what-must-be-environment-scoped)). `FeatBadges` works after the feat is
 paid and never affects it. It also runs when a profile turns `ready`, in both places, for every feat already
 saved: that covers feats earned before the badge existed and awards that failed. A player who deletes a badge
-from their Roblox profile gets it back the same way.
+from their Roblox profile gets it back the same way. Studio never awards a badge: `AwardBadgeAsync` answers
+`false` there, so a `badge-failed` line in Studio is expected.
 
 To add a feat: an entry in `Config.FEATS`, with an id that will never change, and its rule in `Feats`. The
 `selfTest` fixes how many there are and what they pay in all, and fails if an entry can never be met or a badge

@@ -19,6 +19,16 @@
     "sha256": "cb4e9e841e770ccb474071f221ee08e9a39b5642e869b1925182a604e24b8f7a",
     "type": "Audio"
   },
+  "ability-frost-seal.ogg": {
+    "assetId": "136300115368131",
+    "sha256": "2bd945fb38a37b8320bf44e889f4afb2796ac5c195d8de87c54970949efd4bf1",
+    "type": "Audio"
+  },
+  "ability-light-lance.ogg": {
+    "assetId": "130336393915937",
+    "sha256": "d7aefc9416036d84fb547e78f63753d6bcd460ad9fdd64b5933005abb554d44b",
+    "type": "Audio"
+  },
   "ability-overdrive-charge.ogg": {
     "assetId": "105273501690438",
     "sha256": "33796757127a7efe3f061edfaa0dac8e13f6590918aa987ce08077f975aca58a",
@@ -27,6 +37,11 @@
   "ability-overdrive-slash.ogg": {
     "assetId": "70543780843146",
     "sha256": "5dde170a547ef7e34a9daeff35f4efb268548bf8d76841d666c9fc510a553ee6",
+    "type": "Audio"
+  },
+  "ability-plague-scythe.ogg": {
+    "assetId": "116879964095946",
+    "sha256": "e5a8bd6786186845309632a83cbd6facfe0b19a523476c3d61b8359e19eb45d8",
     "type": "Audio"
   },
   "ability-sanctuary.ogg": {

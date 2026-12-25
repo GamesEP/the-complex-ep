@@ -16,12 +16,12 @@ local Progression = require(Shared.features.progression.Progression)
 
 local ProgressionStore = {}
 
-export type Tab = "tree" | "ability" | "perk"
+export type Tab = "tree" | "ability" | "perk" | "feat"
 export type Pending = { kind: Progression.PurchaseKind, id: string, at: number }
 -- How the purchase in flight, or the last one given up, looks from one item.
 export type Standing = "none" | "busy" | "waiting" | "failed"
 
-ProgressionStore.TABS = { "tree", "ability", "perk" } :: { Tab }
+ProgressionStore.TABS = { "tree", "ability", "perk", "feat" } :: { Tab }
 ProgressionStore.PURCHASE_TIMEOUT_SECONDS = 4
 
 local FIRST_BRANCH: string = Config.TREE_BRANCHES[1].id
@@ -123,7 +123,7 @@ local function testNavigation()
 	ProgressionStore.setOpen(true)
 	assert(ProgressionStore.open() == true, "opens")
 	ProgressionStore.stepTab(-1)
-	assert(ProgressionStore.tab() == "perk", "left of the first tab is the last")
+	assert(ProgressionStore.tab() == "feat", "left of the first tab is the last")
 	ProgressionStore.stepTab(1)
 	assert(ProgressionStore.tab() == "tree", "right of the last tab is the first")
 

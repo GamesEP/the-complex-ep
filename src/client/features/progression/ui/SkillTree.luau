@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Where Cenizas are spent: the skill tree, the abilities for the run's pool and the run perks
-	(plans/gdd/unlocks.md, roadmap RP-08). A press on an item selects it; only the button of the
+	(plans/gdd/unlocks.md, roadmap RP-08), and the Hazañas, which are only read (RP-32). A press on an item selects it; only the button of the
 	detail pane buys. Every hook of the screen is in `SkillTree`; the panes are plain functions.
 ]]
 
@@ -17,6 +17,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Flags = require(Shared.core.Flags)
 local Remotes = require(Shared.core.Net.Remotes)
+local Feats = require(Shared.features.progression.Feats)
 local Progression = require(Shared.features.progression.Progression)
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
@@ -33,6 +34,7 @@ local ui = require(Client.ui.theme.Widgets)
 
 local ProgressionStore = require(script.Parent.Parent.stores.ProgressionStore)
 local DetailPane = require(script.Parent.DetailPane)
+local FeatPane = require(script.Parent.FeatPane)
 local Items = require(script.Parent.Items)
 local ListPane = require(script.Parent.ListPane)
 local Parts = require(script.Parent.Parts)
@@ -45,12 +47,15 @@ local ACTION_PRIORITY = Enum.ContextActionPriority.High.Value + 55
 local PULSE_SECONDS = 2.4
 local SETTLE_SECONDS = 0.2
 local CLOSE_VISUAL = 36
+-- "HABILIDADES" at 14 units, with room around it.
+local EQUAL_TABS_FROM = 120
 local preferredInputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput")
 
 local TAB_LABELS = {
 	tree = "ÁRBOL",
 	ability = "HABILIDADES",
 	perk = "VENTAJAS",
+	feat = "HAZAÑAS",
 } :: { [ProgressionStore.Tab]: string }
 
 local PURCHASES_FLAG = Flags.attribute("PROGRESSION_PURCHASES")
@@ -62,6 +67,8 @@ local PLAYER_ATTRIBUTES = {
 	Attr.Player.OwnedNodes,
 	Attr.Player.OwnedAbilities,
 	Attr.Player.OwnedPerks,
+	Attr.Player.Feats,
+	Attr.Player.FeatRevives,
 }
 
 -- nil until the profile is ready: an absent balance means "not known", never 0.
@@ -76,6 +83,15 @@ local function profileOf(values: { [string]: any }): Progression.Profile?
 		values[Attr.Player.OwnedAbilities],
 		values[Attr.Player.OwnedPerks]
 	)
+end
+
+-- nil until the profile is ready, too.
+local function featsOf(values: { [string]: any }): Feats.Saved?
+	local revives = values[Attr.Player.FeatRevives]
+	if values[Attr.Player.ProfileStatus] ~= "ready" or type(revives) ~= "number" then
+		return nil
+	end
+	return { feats = Progression.decodeIds(values[Attr.Player.Feats]), featRevives = revives }
 end
 
 -- Read from the player and not from the last render, which may be older than the answer.
@@ -234,13 +250,31 @@ local function header(sizes: Parts.Sizes, profile: Progression.Profile?, onClose
 	})
 end
 
+-- Equal, unless the longest name would not fit: then each takes the room its own needs.
+local function tabWidths(width: number): { number }
+	local count = #ProgressionStore.TABS
+	local room = width - Parts.TOUCH_GAP * (count - 1)
+	local letters: { number } = {}
+	local total = 0
+	for index, tab in ipairs(ProgressionStore.TABS) do
+		letters[index] = (utf8.len(TAB_LABELS[tab :: any]) or 0) + 2
+		total += letters[index]
+	end
+	local widths: { number } = {}
+	for index in ipairs(letters) do
+		local share = if room / count >= EQUAL_TABS_FROM then 1 / count else letters[index] / total
+		widths[index] = math.floor(room * share)
+	end
+	return widths
+end
+
 local function tabBar(sizes: Parts.Sizes, rect: Parts.Rect, current: ProgressionStore.Tab)
 	local tabs = ProgressionStore.TABS
-	local gap = Parts.TOUCH_GAP
+	local widths = tabWidths(rect.width)
 	local children: { [string]: any } = {
 		Row = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, gap),
+			Padding = UDim.new(0, Parts.TOUCH_GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
@@ -249,7 +283,7 @@ local function tabBar(sizes: Parts.Sizes, rect: Parts.Rect, current: Progression
 		local active = tab == current
 		children[`Tab_{tab}`] = React.createElement("TextButton", {
 			LayoutOrder = index,
-			Size = UDim2.fromOffset(math.floor((rect.width - gap * (#tabs - 1)) / #tabs), rect.height),
+			Size = UDim2.fromOffset(widths[index], rect.height),
 			BackgroundColor3 = if active then ui.BRONZE_DARK else ui.STEEL,
 			BorderSizePixel = 0,
 			Font = ui.TITLE_FONT,
@@ -446,7 +480,24 @@ local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean 
 	local content: { [string]: any } = {
 		Header = header(sizes, profile, close),
 		Tabs = tabBar(sizes, window.tabs, tab),
-		Detail = DetailPane.Detail({
+	}
+	if tab == "feat" then
+		local isUnsaved = values[Attr.Player.ProfileStatus] == "unsaved"
+		local saved = featsOf(values)
+		content.Feats = FeatPane.List({
+			rect = window.whole,
+			sizes = sizes,
+			items = Items.ofFeats(saved),
+			notLoaded = if saved
+				then nil
+				elseif isUnsaved then "No pudimos cargar tu progreso en esta sesión."
+				else "Tu progreso aún no ha cargado.",
+			scroll = scroll,
+			onScroll = onScroll,
+			firstItemRef = firstItemRef,
+		})
+	else
+		content.Detail = DetailPane.Detail({
 			rect = window.detail,
 			sizes = sizes,
 			tab = tab,
@@ -457,8 +508,8 @@ local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean 
 			-- Not known yet is not switched off: the server decides either way.
 			paused = values[PURCHASES_FLAG] == false,
 			onBuy = buy,
-		}),
-	}
+		})
+	end
 	if window.branches then
 		content.Branches = TreePane.Branches({
 			rect = window.branches,
@@ -480,7 +531,7 @@ local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean 
 			firstItemRef = firstItemRef,
 			onSelect = click(ProgressionStore.select),
 		})
-	else
+	elseif tab ~= "feat" then
 		-- One list per tab, so each starts from its top.
 		content[`List_{tab}`] = ListPane.List({
 			rect = window.items,

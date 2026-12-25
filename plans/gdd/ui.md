@@ -249,8 +249,10 @@ está abierta, los enemigos esperan.
   muestra **una rama a la vez**, con un selector de las 6: 42 nodos juntos no se leen en un
   teléfono. El aspecto de cada nodo está en
   [docs/ui-design-system.md](../../docs/ui-design-system.md#tree-node).
-  **Hazañas** llega con `RP-32`; hasta entonces hay tres pestañas. Tocar algo solo lo elige: se compra
-  con el botón, que lleva el precio o dice por qué no se puede.
+  Tocar algo solo lo elige: se compra con el botón, que lleva el precio o dice por qué no se puede.
+  **Hazañas** (`RP-32`) es una lista a todo lo ancho, sin nada que comprar: cada una con su nombre, lo que
+  pide, sus Cenizas, si está cumplida y si da insignia. Las de 25 rescates y 3 runs llevan una barra con la
+  cuenta.
 - **Bendiciones** (`RP-38`): en el panel de grupo del ascensor, el botón **BENDICIONES** y, en móvil, la
   tercera pestaña. Muestra las cargas que
   tiene el jugador, los dos huecos del grupo y quién llenó cada uno, el tiempo que queda del impulso y

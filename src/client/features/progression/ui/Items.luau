@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Feats = require(Shared.features.progression.Feats)
 local Progression = require(Shared.features.progression.Progression)
 
 local Client = script:FindFirstAncestor("Client")
@@ -32,6 +33,16 @@ export type Item = {
 	color: Color3,
 	-- Titles that would open it; only when locked.
 	requires: { string },
+}
+
+-- A Hazaña: "owned" once done, "locked" until then.
+export type FeatItem = {
+	def: Config.FeatDef,
+	state: State,
+	emblem: CardEmblems.EmblemKind,
+	color: Color3,
+	-- How far a counted one is; nil for the others.
+	count: number?,
 }
 
 export type Look = { word: string, wordColor: Color3, ring: Color3 }
@@ -77,6 +88,21 @@ local STAT_EMBLEMS = {
 	rerolls = "duoConvergence",
 	upgradeChoices = "critCrosshair",
 } :: { [Config.MetaStat]: CardEmblems.EmblemKind }
+
+local FEAT_EMBLEMS = {
+	first_descent = "wingedBoot",
+	fall_oh = "warhammer",
+	fall_my = "twinDaggers",
+	fall_gon = "plagueFlask",
+	fortress_purged = "tripleSlash",
+	dead_zone = "roar",
+	helping_hand = "sanctuary",
+	nobody_left_behind = "relicSun",
+	together_again = "duoConvergence",
+	united_edge = "runicBlade",
+	full_company = "stainedDome",
+	unbroken_oath = "parryCrest",
+} :: { [string]: CardEmblems.EmblemKind }
 
 local function stateOf(profile: Progression.Profile?, kind: Progression.PurchaseKind, id: string): State
 	if not profile then
@@ -148,6 +174,25 @@ function Items.ofPerks(profile: Progression.Profile?): { Item }
 	local items: { Item } = {}
 	for _, def in ipairs(Config.RUN_PERKS) do
 		table.insert(items, bonusItem("perk", def, profile))
+	end
+	return items
+end
+
+-- `saved` is nil until the profile is ready.
+function Items.ofFeats(saved: Feats.Saved?): { FeatItem }
+	local items: { FeatItem } = {}
+	for _, def in ipairs(Config.FEATS) do
+		local state: State = "unknown"
+		if saved then
+			state = if saved.feats[def.id] then "owned" else "locked"
+		end
+		table.insert(items, {
+			def = def,
+			state = state,
+			emblem = FEAT_EMBLEMS[def.id] or "relicSun",
+			color = ui.TEXT,
+			count = if saved then Feats.progress(def, saved) else nil,
+		})
 	end
 	return items
 end

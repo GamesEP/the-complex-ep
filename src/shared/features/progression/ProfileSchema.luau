@@ -15,7 +15,8 @@ export type ProfileData = {
 	blessings: { charges: { [string]: number }, armed: { [string]: string } }, -- armed: slot -> blessing id
 	boostEndsAt: number, -- os.time(), 0 = none
 	groupRevives: number,
-	feats: { [string]: boolean },
+	feats: { [string]: boolean }, -- the ones done; an id this build does not know is kept
+	featRevives: number, -- teammates rescued, counted up to what the feat asks for
 	weeklyTrial: number, -- last week paid, 0 = none
 	clears: number, -- runs won; the first one unlocks the protocols
 	purchaseIds: { string },
@@ -39,6 +40,7 @@ function ProfileSchema.empty(): ProfileData
 		boostEndsAt = 0,
 		groupRevives = 0,
 		feats = {},
+		featRevives = 0,
 		weeklyTrial = 0,
 		clears = 0,
 		purchaseIds = {},
@@ -122,6 +124,7 @@ function ProfileSchema.isValid(data: any, version: number?): boolean
 		and isCount(data.weeklyTrial)
 		and isCount(data.clears)
 		and isMap(data.feats, isTrue)
+		and isCount(data.featRevives)
 		and isStringList(data.purchaseIds)
 end
 
@@ -186,11 +189,18 @@ local function testLoading()
 		"an empty profile is valid"
 	)
 
-	local old: any = { version = 1, progression = { currency = 90, nodes = { vitality_1 = true } }, later = { 7 } }
+	local old: any = {
+		version = 1,
+		progression = { currency = 90, nodes = { vitality_1 = true } },
+		feats = { retired = true },
+		later = { 7 },
+	}
 	local filled = ProfileSchema.prepare(old)
 	assert(filled and filled.progression.currency == 90 and filled.progression.nodes.vitality_1, "saved values survive")
 	assert(filled.clears == 0, "a profile saved before the protocols has won nothing yet")
 	assert(filled.groupRevives == 0 and next(filled.progression.perks) == nil, "a field added later starts empty")
+	assert(filled.featRevives == 0, "a profile saved before the Hazañas has rescued nobody")
+	assert(filled.feats.retired and ProfileSchema.isValid(filled), "a feat this build does not know is saved again")
 	assert((filled :: any).later[1] == 7, "a field this build does not know is kept")
 	assert(old.groupRevives == nil and filled.progression ~= old.progression, "the loaded table is never changed")
 end

@@ -43,6 +43,10 @@ local isInRun: (() -> boolean)? = nil
 local onSquadWipe: (() -> ())? = nil
 local onPlayerDowned: ((Player) -> ())? = nil
 local onPlayerRevived: ((Player) -> ())? = nil
+-- Somebody was downed, or died without being downed.
+local onFall: (() -> ())? = nil
+-- A teammate's proximity revive was completed, once per rescuer.
+local onRescue: ((Player) -> ())? = nil
 local tally: ((Player, "revives", number) -> ())? = nil
 -- What the run's protocols add to the channel.
 local getModifiers: (() -> { reviveExtraSeconds: number })? = nil
@@ -160,6 +164,9 @@ local function layDown(player: Player)
 	player:SetAttribute(Attr.Player.Downed, true)
 	resetChannel(player)
 	letGo(player)
+	if onFall then
+		onFall()
+	end
 	if onPlayerDowned then
 		onPlayerDowned(player)
 	end
@@ -205,6 +212,9 @@ function ReviveService.onCharacterDied(player: Player)
 	letGo(player)
 	if isInRun and not isInRun() then
 		return
+	end
+	if onFall then
+		onFall()
 	end
 	if isSquadWiped() then
 		startWipeOffer()
@@ -450,9 +460,12 @@ local function step(dt: number)
 		local nextProg, completed = ReviveRules.stepChannel(curProg, dt, helpers, reviveSeconds)
 		if completed then
 			completeRevive(player, immunityBonus)
-			if tally then
-				for _, rescuer in ipairs(rescuers) do
+			for _, rescuer in ipairs(rescuers) do
+				if tally then
 					tally(rescuer, "revives", 1)
+				end
+				if onRescue then
+					onRescue(rescuer)
 				end
 			end
 		elseif helpers == 0 then
@@ -473,6 +486,8 @@ function ReviveService.start(
 		onSquadWipe: (() -> ())?,
 		onPlayerDowned: ((Player) -> ())?,
 		onPlayerRevived: ((Player) -> ())?,
+		onFall: (() -> ())?,
+		onRescue: ((Player) -> ())?,
 		tally: ((Player, "revives", number) -> ())?,
 		getModifiers: (() -> { reviveExtraSeconds: number })?,
 		-- Nil when the player has no profile that can be saved.
@@ -491,6 +506,8 @@ function ReviveService.start(
 	onSquadWipe = deps.onSquadWipe
 	onPlayerDowned = deps.onPlayerDowned
 	onPlayerRevived = deps.onPlayerRevived
+	onFall = deps.onFall
+	onRescue = deps.onRescue
 	tally = deps.tally
 	getModifiers = deps.getModifiers
 	readProfile = deps.readProfile

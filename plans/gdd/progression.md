@@ -66,7 +66,7 @@ está en [unlocks.md](unlocks.md):
 
 ## Hazañas
 
-*(Sin construir: `RP-32`.)* 12 metas que se cumplen una sola vez y pagan Cenizas, para que siempre
+12 metas que se cumplen una sola vez y pagan Cenizas, para que siempre
 haya un siguiente objetivo. Seis son para hacer con otros. Se ven en una pestaña del puesto del árbol.
 
 | Hazaña | Qué pide | Cenizas |
@@ -87,7 +87,22 @@ haya un siguiente objetivo. Seis son para hacer con otros. Se ven en una pestañ
 Entre las 12 pagan 1.500, menos de una run completa en solitario. Las cuatro marcadas dan además una
 insignia de Roblox.
 
-**Open:** la lista es una propuesta de Claude. Hay que revisarla antes de construir `RP-32`.
+**Decidido (2026-12-25):** la lista, con estas condiciones y pagos (`Config.FEATS`).
+
+**Cómo se cuentan:**
+
+- **En grupo** es con 2 jugadores o más en la run en ese momento.
+- Un jefe, una planta o una run cuentan para todos los que están cuando se supera, también para quien está
+  abatido. No para quien ya se fue o va de vuelta al Lobby.
+- **Filo Unido:** nadie cae desde que empieza la sala del jefe hasta que el jefe muere.
+- **Juramento Inquebrantable:** nadie cae en toda la run, sea quien sea, aunque después se vaya.
+- **Mano Amiga** y **Nadie se Queda Atrás:** cuentan para quien completa el rescate junto al compañero. Si
+  ayudan varios, uno para cada uno. El revivir de grupo pagado no cuenta para nadie.
+- **Otra Vez Juntos:** 3 runs terminadas seguidas, ganadas o perdidas, sin salir del servidor y con
+  exactamente los mismos jugadores. Si el grupo cambia, la cuenta vuelve a 1. No se guarda: volver al Lobby
+  la empieza de nuevo.
+- Quien juega sin su progreso cargado no gana ninguna.
+- Al cumplir una durante la run, un aviso dice su nombre y las Cenizas que da.
 
 ## Reto semanal
 

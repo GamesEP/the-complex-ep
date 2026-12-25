@@ -11,7 +11,8 @@ that outlives a run. It follows them Lobby → Run → Lobby. Nothing earned ins
 | `shared/core/Config/Persistence.luau` | The store's name and the time limits |
 
 What puts Cenizas and unlocks in it is `ProgressionService` ([progression.md](progression.md)). It also
-writes `clears` (runs won) and `weeklyTrial` (the last week whose trial was paid, 0 for none).
+writes `clears` (runs won) and `weeklyTrial` (the last week whose trial was paid, 0 for none). `FeatService`
+writes `feats` (the Hazañas done, by id; one this build does not know is kept) and `featRevives`.
 
 Desktop control settings are not in it: they have their own store ([controls.md](controls.md)).
 

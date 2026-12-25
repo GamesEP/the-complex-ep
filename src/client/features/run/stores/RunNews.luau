@@ -1,7 +1,7 @@
 --!strict
 --[[
 	News of the run that nothing else on screen says, each one read once: a revive that was only saved,
-	protocols that are off. `RunNotice` draws the first one and asks for the next when its time is over.
+	protocols that are off, a Hazaña earned. `RunNotice` draws the first one and asks for the next when its time is over.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

@@ -11,6 +11,8 @@ and [`plans/gdd/unlocks.md`](../plans/gdd/unlocks.md).
 | `shared/features/progression/PermanentStats.luau` | What the owned nodes and perks, and the run's combat blessing, add; read by the server's rules and the client's prediction |
 | `shared/features/run/RunFlow.luau` | Counts what a run is paid for; `totals` hands it over |
 | `server/features/progression/ProgressionService.luau` | Pays, sells, and publishes the attributes. Started in both places |
+| `shared/core/Config/Feats.luau`, `shared/features/progression/Feats.luau` | The 12 Hazañas, and when each is met. Pure, with a `selfTest` ([below](#hazañas)) |
+| `server/features/progression/FeatService.luau`, `FeatBadges.luau` | Grant them in the Run, and give their Roblox badges in both places |
 | `client/features/progression/` | The unlocks screen in the Lobby: `ProgressionStore` and `ui/SkillTree` |
 | `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun`, `payRun`, `payLeaver` and `hasProtocols` through `start(deps)` |
 
@@ -74,6 +76,39 @@ players: `blessing`, the same for the whole group, and `boost`, their own
 `CURRENCY_EXTRA_MAX`. Neither goes down during a run, so a payment never has to be taken back. Fortuna
 starts at the first cleared room, and that payment covers what was paid without it.
 
+## Hazañas
+
+Twelve goals met once, each paying a fixed amount ([the design](../plans/gdd/progression.md#hazañas)).
+`FeatService` knows who is in the run and who fell, and `Feats` says which ones a moment meets.
+
+| Told by | When | For |
+|---|---|---|
+| `RunDirector` | A boss really dies, floor 1 is cleared, a run is won or lost | Everyone present, downed or not. Not somebody on their way home (`ReturnTrip` = `going`) or leaving |
+| `ReviveService.onRescue` | A proximity revive is completed | Each rescuer |
+| `ReviveService.onFall` | Somebody is downed, or dies without being downed (the void, a reset) | Nobody: it breaks *Filo Unido* until the next room and *Juramento Inquebrantable* until the next run |
+
+- **The mark and its Cenizas are one `update`**, and what is already marked is never earned again, so
+  neither rejoining nor replaying pays twice.
+- **They are apart from the run's payment:** no extra multiplies them, and they are not in the ledger, the
+  `RunEarned…` attributes or `run-paid`. The balance on the result screen does include them.
+- **A profile that is not `ready` earns nothing, and nothing is kept for later.** Unlike the run's payment.
+- **Rescues are saved** (`featRevives`) and stop counting at the target. **Runs in a row are not:** they live
+  in the Run's server, so in the Lobby an unfinished *Otra Vez Juntos* always reads 0/3, which is true, because
+  the next trip starts them again.
+- **Admin commands:** a victory or defeat that is forced reports nothing. Clearing a room by command counts, as
+  it does for `clears`, but kills no boss.
+- **The notice** is a line of `RunNotice` ([run.md](run.md#playing-again)), sent once it is saved.
+
+**Badges.** Four have a `badgeKey`, looked up with `Environment.id`; `0` awards nothing
+([environments.md](environments.md#what-must-be-environment-scoped)). `FeatBadges` works after the feat is
+paid and never affects it. It also runs when a profile turns `ready`, in both places, for every feat already
+saved: that covers feats earned before the badge existed and awards that failed. A player who deletes a badge
+from their Roblox profile gets it back the same way.
+
+To add a feat: an entry in `Config.FEATS`, with an id that will never change, and its rule in `Feats`. The
+`selfTest` fixes how many there are and what they pay in all, and fails if an entry can never be met or a badge
+key is missing in a row of `ENV_IDS`.
+
 ## Purchases
 
 | Remote (Lobby only) | Buys |
@@ -113,10 +148,12 @@ On the `Player`, registered in `Attr.Player`:
 | `RunEarnedProtocols`, `RunEarnedBlessing`, `RunEarnedBoost` | What each extra added to it; 0 without any. With the four above and the trial they add up to the total |
 | `RunEarnedTrial` | 300 in the run that paid the weekly trial, absent in any other |
 | `RunEarnedTotal` | What this run has paid, the trial included |
+| `Feats`, `FeatRevives` | The Hazañas done, as text like the owned ids, and the rescues counted so far |
 | `HasProtocols` | Whether they have won a run. `false`, not absent, without a ready profile |
 | `TrialPaidWeek` | The last week whose trial paid them (`profile.weeklyTrial`), 0 for none. This week's is paid if it is not below `World.TrialWeek`, so a new week needs no write |
 
-The first four and `TrialPaidWeek` are written when `ProfileStatus` turns `ready`, after a payment and after a purchase.
+The first four, `Feats`, `FeatRevives` and `TrialPaidWeek` are written when `ProfileStatus` turns `ready`, after a payment,
+after a purchase and after a Hazaña.
 Without a ready profile only `HasProtocols` is, so an absent `Currency` means "not known", not 0.
 
 The `RunEarned…` ones are absent until the run has paid this player. A run worth nothing writes
@@ -164,7 +201,8 @@ plus `OwnedAbilities`.
 ## The unlocks screen
 
 `SkillTree` opens at the tree stand of the Lobby ([hub-and-party.md](hub-and-party.md#the-shared-lobby)).
-It has a tab for each kind of unlock, and the tree tab shows one branch at a time.
+It has a tab for each kind of unlock, and the tree tab shows one branch at a time. The fourth, **HAZAÑAS**, sells
+nothing.
 
 - **`ProgressionStore` holds only what the player is doing:** the tab, the branch, the selection, and
   the purchase in flight. The balance and what is owned are read from the attributes and never copied.
@@ -179,7 +217,9 @@ It has a tab for each kind of unlock, and the tree tab shows one branch at a tim
 - **It has no list of its own.** A new entry in `TREE_NODES`, `ABILITY_UNLOCKS` or `RUN_PERKS` appears
   by itself. An ability also needs its line in `Config.UPGRADE_ABILITY_COPY`, or its effect is blank,
   and its emblem in `ABILITY_MAP` (`client/ui/theme/CardEmblems`), or it gets the generic one.
-- `SkillTree` has every hook; `TreePane`, `ListPane` and `DetailPane` have none. `Items` turns the
+- **The Hazañas have no detail pane.** `FeatPane` takes the whole width and each row says everything. A row is a
+  `Frame` with nothing to press, `Selectable` so that a gamepad can scroll the list.
+- `SkillTree` has every hook; `TreePane`, `ListPane`, `FeatPane` and `DetailPane` have none. `Items` turns the
   config and the profile into what they draw, and `Parts` has the sizes.
 
 ## The result screen
@@ -212,6 +252,8 @@ make logs ARGS="--area progression"
 | Code | Fields | Means |
 |---|---|---|
 | `run-paid` | `userId`, `amount`, `total`, `trial` | A run ended for this player. `total` is what the whole run paid, `amount` the part added by this last payment, and `trial` the part of `total` from the weekly trial, absent if none |
+| `feat-earned` | `userId`, `amount` | A Hazaña was saved and paid. The detail is its id |
+| `badge-failed` | `userId`, `badge` | Its Roblox badge was not awarded, and the detail says why. It is tried again when they join |
 | `bought` | `userId`, `kind`, `id`, `cost` | A purchase went through. `kind` is `node`, `ability` or `perk` |
 
 Rooms cleared along the way are not recorded. Leaving from the result screen does not record the

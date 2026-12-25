@@ -23,6 +23,7 @@ local Dispatcher = require(Server.core.Net.Dispatcher)
 
 local BlessingService = require(Server.features.monetization.BlessingService)
 local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
+local FeatService = require(Server.features.progression.FeatService)
 local FlagService = require(Server.features.flags.FlagService)
 local HubService = require(Server.features.hub.HubService)
 local KitResolver = require(Server.features.kits.KitResolver)
@@ -68,6 +69,12 @@ function Lobby.start()
 		canBuy = function(player: Player): boolean
 			return FlagService.enabled("PROGRESSION_PURCHASES", player)
 		end,
+	})
+	-- After the progression service. No Hazaña is met here: only the badges somebody is still owed.
+	FeatService.start({
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
+		record = LogSink.record,
 	})
 	-- After the profiles too.
 	BlessingService.start({
@@ -143,6 +150,7 @@ function Lobby.start()
 		task.defer(ProfileService.forget, player)
 		BlessingService.forget(player)
 		ControlSettingsService.forget(player)
+		FeatService.forget(player)
 		PartyService.forget(player)
 		SmokeService.forget(player)
 		Travel.forget(player)

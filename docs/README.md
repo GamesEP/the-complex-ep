@@ -20,7 +20,7 @@ thirty-line comment block at the top of a module.
 | [debug-tools.md](debug-tools.md) | In-game admin Dev Panel, contracted debug commands, playtest presets, and live visual overlays |
 | [tonemapping.md](tonemapping.md) | Active AgX Punchy post-processing, reference tonemappers (Khronos PBR Neutral, AgX, ACES…) and 1024×32 LUT pipeline |
 | [persistence.md](persistence.md) | Saved player profiles: the session lock and how it crosses the teleport, `ProfileService`, when nothing is saved, and erasure requests |
-| [progression.md](progression.md) | Cenizas on the server: when a run pays, the ledger that stops it paying twice, purchases and why they are refused, the attributes, and the unlocks screen |
+| [progression.md](progression.md) | Cenizas on the server: when a run pays, the ledger that stops it paying twice, the Hazañas and their badges, purchases and why they are refused, the attributes, and the unlocks screen |
 | [monetization.md](monetization.md) | Robux products: the path of a receipt, when it is confirmed, how a lost or repeated one is recovered, testing without paying, and the group blessings and Cenizas boost in a run |
 | [net-contract.md](net-contract.md) | How a client talks to the server, and why every remote is declared |
 | [ui-architecture.md](ui-architecture.md) | Screens, scaling, stores, hooks — and the rules that are not style choices |

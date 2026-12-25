@@ -47,8 +47,9 @@ function ProgressionService.hasProtocols(player: Player): boolean
 	return data ~= nil and data.clears > 0
 end
 
--- Without a ready profile it writes only `HasProtocols`: an absent balance must not read as 0.
-local function publishProfile(player: Player)
+-- What the profile has, as attributes. Without a ready one it writes only `HasProtocols`: an absent
+-- balance must not read as 0.
+function ProgressionService.publish(player: Player)
 	player:SetAttribute(Attr.Player.HasProtocols, ProgressionService.hasProtocols(player))
 	local data = deps.readProfile(player)
 	if not data then
@@ -60,6 +61,8 @@ local function publishProfile(player: Player)
 	player:SetAttribute(Attr.Player.OwnedNodes, Progression.encodeIds(progression.nodes))
 	player:SetAttribute(Attr.Player.OwnedAbilities, Progression.encodeIds(progression.abilities))
 	player:SetAttribute(Attr.Player.OwnedPerks, Progression.encodeIds(progression.perks))
+	player:SetAttribute(Attr.Player.Feats, Progression.encodeIds(data.feats))
+	player:SetAttribute(Attr.Player.FeatRevives, data.featRevives)
 end
 
 -- `total` includes the `trial`, so the lines on the result screen add up to it.
@@ -111,7 +114,7 @@ local function pay(player: Player, totals: Progression.RunTotals, final: boolean
 			return
 		end
 		ledger[userId] = due.after
-		publishProfile(player)
+		ProgressionService.publish(player)
 	end
 
 	local after = due.after
@@ -175,7 +178,7 @@ local function purchase(player: Player, remote: string, kind: Progression.Purcha
 		Telemetry.reject(player, remote, "unsaved")
 		return
 	end
-	publishProfile(player)
+	ProgressionService.publish(player)
 	deps.record("progression", "bought", `{kind} {id}`, {
 		userId = player.UserId,
 		kind = kind,
@@ -207,7 +210,7 @@ end
 -- The profile's status changed. One that is ready late, or belongs to someone back after a dropped
 -- connection, is paid for what the run has reached and gets its breakdown.
 local function onStatus(player: Player)
-	publishProfile(player)
+	ProgressionService.publish(player)
 	if latest then
 		pay(player, latest.totals, latest.final, latest.trialWeek)
 	end

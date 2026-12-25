@@ -42,6 +42,8 @@ export type Window = {
 	branchColumns: number,
 	items: Rect,
 	detail: Rect,
+	-- The two together, for a tab with no detail.
+	whole: Rect,
 }
 
 Parts.HEADER_HEIGHT = 48
@@ -120,6 +122,7 @@ function Parts.window(metrics: Layout.Metrics, sizes: Sizes, inset: number, show
 		branchColumns = columns,
 		items = items,
 		detail = detail,
+		whole = { x = 0, y = top, width = innerWidth, height = paneHeight },
 	}
 end
 
@@ -172,8 +175,10 @@ function Parts.label(
 	})
 end
 
+type Sealed = { state: Items.State, emblem: CardEmblems.EmblemKind, color: Color3 }
+
 -- Centred on `position`. `visible` may be a binding.
-function Parts.emblem(props: { item: Items.Item, diameter: number, position: UDim2, visible: any? })
+function Parts.emblem(props: { item: Sealed, diameter: number, position: UDim2, visible: any? })
 	local item = props.item
 	local dim = item.state == "locked" or item.state == "unknown"
 	return React.createElement("Frame", {

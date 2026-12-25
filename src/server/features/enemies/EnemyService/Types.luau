@@ -291,7 +291,7 @@ export type Context = {
 	-- Dependencies handed to `start`.
 	hurt: HurtFn,
 	-- `by` is only who a poison tick belongs to; a direct hit's attacker is combat's to know.
-	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean, by: Player? }) -> ())?,
+	onKill: ((position: Vector3, kill: { kind: string, summoned: boolean, isBoss: boolean, by: Player? }) -> ())?,
 	-- Health an enemy really lost to a hit, before the kill it may cause is reported.
 	onDamaged: ((lost: number, isBoss: boolean, by: Player?) -> ())?,
 	canGrab: ((Player) -> boolean)?,

@@ -59,8 +59,12 @@ Config.ENV_IDS = {
 		PRODUCT_BLESSING_WIND = 0,
 		PRODUCT_BLESSING_FORTUNE = 0,
 		PRODUCT_ASH_BOOST = 0,
+		-- The badges of four Hazañas (Config.FEATS). 0 means "not created yet": nothing is awarded.
+		BADGE_FORTRESS_PURGED = 0,
+		BADGE_DEAD_ZONE = 0,
+		BADGE_FULL_COMPANY = 0,
+		BADGE_UNBROKEN_OATH = 0,
 		-- GAMEPASS_VIP = 0,
-		-- BADGE_FIRST_WIN = 0,
 	},
 	[Config.ENV_DEVELOPMENT] = {
 		LOBBY_PLACE_ID = 87370482122621,
@@ -71,6 +75,10 @@ Config.ENV_IDS = {
 		PRODUCT_BLESSING_WIND = 0,
 		PRODUCT_BLESSING_FORTUNE = 0,
 		PRODUCT_ASH_BOOST = 0,
+		BADGE_FORTRESS_PURGED = 0,
+		BADGE_DEAD_ZONE = 0,
+		BADGE_FULL_COMPANY = 0,
+		BADGE_UNBROKEN_OATH = 0,
 		-- GAMEPASS_VIP = 0,
 	},
 } :: { [string]: { [string]: number } }

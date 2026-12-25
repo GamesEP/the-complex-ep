@@ -127,6 +127,10 @@ Attr.Player = group("Player", {
 	-- Whether enemies, and the scene, cast shadows on this player's screen (docs/controls.md).
 	EnemyShadows = "EnemyShadows",
 	ExecuteReadyAt = "ExecuteReadyAt",
+	-- The Hazañas done, as `Progression.encodeIds` text, and the teammates rescued so far, counted up to
+	-- what the Hazaña asks for; both absent without a ready profile (docs/progression.md).
+	FeatRevives = "FeatRevives",
+	Feats = "Feats",
 	FrostSealReadyAt = "FrostSealReadyAt",
 	FrostStacks = "FrostStacks",
 	FrostUntil = "FrostUntil",

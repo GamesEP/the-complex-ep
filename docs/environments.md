@@ -106,6 +106,11 @@ The six Robux products are there as `PRODUCT_GROUP_REVIVE`, `PRODUCT_BLESSING_ED
 All are `0` in both universes: none has been created in Creator Hub yet. See
 [monetization.md](monetization.md).
 
+The badges of four Hazañas are `BADGE_FORTRESS_PURGED`, `BADGE_DEAD_ZONE`, `BADGE_FULL_COMPANY` and
+`BADGE_UNBROKEN_OATH`, also `0` in both. To create one: Creator Hub → the experience → Badges, once per
+universe, enabled; copy its id into that universe's row and publish both places. Whoever already has the feat
+gets the badge the next time they join ([progression.md](progression.md#hazañas)).
+
 **Anything gated on being a developer.** Write the guard against the environment, not against
 `RunService:IsStudio()`. They are the same test today and stop being the same the moment somebody
 wants a universe where the team has admin; written this way, that change is one row in `Config`

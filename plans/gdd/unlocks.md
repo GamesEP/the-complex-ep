@@ -24,8 +24,8 @@ Lo que se compra con **Cenizas** (la moneda permanente, ver [progression.md](pro
   quedan enfrentados en espejo.
 - Se usa igual que la tienda: al entrar en su zona se abre la pantalla, al alejarse se cierra, y
   también tiene un aviso para abrirla a mano.
-- Tiene cuatro pestañas: **Árbol**, **Habilidades**, **Ventajas** y **Hazañas** (esta última
-  llega con `RP-32`).
+- Tiene cuatro pestañas: **Árbol**, **Habilidades**, **Ventajas** y **Hazañas**. En la última no se
+  compra nada: enseña las metas de [progression.md](progression.md#hazañas).
 - En `ComplexHub` es el modelo `LobbyTreeZone`, con un `Trigger` dentro, como `LobbyShopZone`. Se
   construye en Studio.
 - Es un altar con un **árbol de bronce de seis ramas**, una por cada rama de estadísticas, cada una

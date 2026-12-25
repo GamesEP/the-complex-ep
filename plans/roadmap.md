@@ -994,7 +994,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     tree at a time: orthogonal blueprint connector
     traces linking circular `ui.Actuator` nodes (`BORDER` locked → pulsing `HAZARD` affordable → lit
     `KINETIC` unlocked), clear node detail/buy drawer, tabs for **Árbol**, **Habilidades**, and
-    **Ventajas** (**Hazañas** arrives with `RP-32`), and full desktop/mobile/gamepad navigation (`Active = true` on scroll panels).
+    **Ventajas** (**Hazañas** came with `RP-32`), and full desktop/mobile/gamepad navigation (`Active = true` on scroll panels).
   - **Verify:** `make test ONLY=ui` passes; Studio test on desktop, phone emulation, and gamepad
     buys nodes across branches, updates wallet live, and persists across rejoin.
   - **Checked 2026-12-24:** in Studio with one player:
@@ -1359,13 +1359,19 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
 
 ### 3J. Reasons to Return
 
-- [ ] **RP-32 · Feats (*Hazañas*)**
-  - **Area:** Progression · **Depends on:** `RP-08`, `RP-30`, and the review of the list in
-    [`plans/gdd/progression.md`](gdd/progression.md)
+- [~] **RP-32 · Feats (*Hazañas*)**
+  - **Area:** Progression · **Depends on:** `RP-08`, `RP-30`. The list was approved on 2026-12-25
+    ([`plans/gdd/progression.md`](gdd/progression.md))
   - **Work:** 12 one-time goals in `Config`, a pure progress rule with `selfTest`, saved progress, the
     **Hazañas** tab, and a Roblox badge for four of them (ids in `Config.ENV_IDS`).
   - **Verify:** Each feat pays once and never again after rejoining; badges awarded on a published
     server.
+  - **Checked 2026-12-25:** offline only (`make check`): when each of the 12 is met, one payment each, the count
+    of 25 and of 3 runs, and a profile saved before them.
+  - **Remaining:** all of it in Studio: earning one with one player and its notice, the tab at 667×375 and with a
+    gamepad, and rejoining. With 2+ clients: the group feats, the rescues and the runs in a row. In Creator Hub:
+    the four badges of each universe (every id is still `0`), then one awarded on a published server, also to
+    somebody who had the feat before.
 
 - [~] **RP-33 · Containment protocols & weekly trial**
   - **Area:** Run / Balance · **Depends on:** `RP-05`, `RP-30`

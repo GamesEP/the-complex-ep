@@ -26,6 +26,7 @@ local PARTS = {
 	"Enemies",
 	"EnemyAttacks",
 	"Environments",
+	"Feats",
 	"Flags",
 	"Floors",
 	"Hub",
@@ -64,6 +65,7 @@ end
 -- again returns the same cached table, so this costs nothing at runtime.
 local Difficulty = require(script.Difficulty)
 local Drops = require(script.Drops)
+local Feats = require(script.Feats)
 local Floors = require(script.Floors)
 local Infusions = require(script.Infusions)
 local Progression = require(script.Progression)
@@ -75,6 +77,7 @@ local World = require(script.World)
 
 export type DifficultyDef = Difficulty.DifficultyDef
 export type DropKind = Drops.DropKind
+export type FeatDef = Feats.FeatDef
 export type RoomPoolEntry = Floors.RoomPoolEntry
 export type FloorDef = Floors.FloorDef
 export type StatUpgradeDef = Upgrades.StatUpgradeDef

@@ -36,6 +36,14 @@ local RunDirector = {}
 type Arrival = { difficulty: string?, memberIds: { number }?, protocols: string? }
 -- The group's blessings, which last one run (`BlessingService`).
 type RunBlessings = { beginRun: () -> (), onRoomCleared: () -> (), clearRun: () -> () }
+-- What the Hazañas hear of a run (`FeatService`).
+type RunFeats = {
+	beginRun: () -> (),
+	beginRoom: () -> (),
+	onBossDefeated: (boss: string) -> (),
+	onFloorCleared: (floor: number) -> (),
+	onRunFinished: (isWon: boolean, difficulty: string) -> (),
+}
 
 local world: Instance = nil :: any
 local worldBuilder: any = nil
@@ -57,6 +65,7 @@ local beginRunFn: (() -> ())? = nil
 local payRunFn: ((Progression.RunTotals, boolean, number?) -> ())? = nil
 local payLeaverFn: ((Player, Progression.RunTotals, number?) -> ())? = nil
 local blessings: RunBlessings? = nil
+local feats: RunFeats? = nil
 local autoStartScheduled = false
 local launchWaiting = false
 local expectedTeleportMembers: { number }? = nil
@@ -180,11 +189,18 @@ end
 -- The room is cleared: charged, paid and published, in that order. The payment needs the charge, and
 -- the result screen the payment.
 local function finishRoom(): RunFlow.RunStatus
+	local before = flow
 	flow = RunFlow.onRoomCleared(flow, now())
 	if blessings then
 		blessings.onRoomCleared()
 	end
 	payEveryone()
+	if feats and flow.floorsCleared > before.floorsCleared then
+		feats.onFloorCleared(flow.floor)
+	end
+	if feats and flow.status == "victory" then
+		feats.onRunFinished(true, currentDifficulty)
+	end
 	syncWorldAttributes()
 	return flow.status
 end
@@ -193,6 +209,9 @@ end
 -- `resetRunState`: a wipe calls that before the run it lost is counted.
 local function beginPayments()
 	RunTally.reset()
+	if feats then
+		feats.beginRun()
+	end
 	if beginRunFn then
 		beginRunFn()
 	end
@@ -260,6 +279,9 @@ local function beginCurrentRoom(myGen: number, arenaAlreadySwapped: boolean?)
 	local roomDef = currentRoomPlan()
 	if not roomDef then
 		return
+	end
+	if feats then
+		feats.beginRoom()
 	end
 	-- Sync fighting RoomState/RunState BEFORE swapping the arena so ArenaTheme binds the
 	-- fresh room's floor palette immediately without flashing CLEARED_THEME.
@@ -380,7 +402,7 @@ RunDirector.getModifiers = ActiveProtocols.getModifiers
 RunDirector.raiseEnemyDamage = ActiveProtocols.raiseEnemyDamage
 
 -- Summoned enemies are left out: a summoner kept alive would otherwise pay without end.
-function RunDirector.onEnemyKilled(kill: { summoned: boolean, isBoss: boolean }, killer: Player?)
+function RunDirector.onEnemyKilled(kill: { kind: string, summoned: boolean, isBoss: boolean }, killer: Player?)
 	if flow.status == "fighting" and not kill.summoned then
 		flow = RunFlow.recordKill(flow, kill.isBoss)
 		if killer then
@@ -388,6 +410,9 @@ function RunDirector.onEnemyKilled(kill: { summoned: boolean, isBoss: boolean },
 		end
 		if world then
 			world:SetAttribute(Attr.World.RunKills, flow.kills)
+		end
+		if kill.isBoss and feats then
+			feats.onBossDefeated(kill.kind)
 		end
 	end
 end
@@ -529,6 +554,9 @@ function RunDirector.triggerWipe()
 	BlastDoor.setOpen(false, false)
 	flow = RunFlow.onWipe(flow, now())
 	payEveryone()
+	if feats then
+		feats.onRunFinished(false, currentDifficulty)
+	end
 	Remotes.CombatSfx:FireAllClients("runDefeat", Vector3.new(0, 4, 0))
 	syncWorldAttributes()
 end
@@ -876,6 +904,7 @@ function RunDirector.start(dependencies: {
 	payRun: ((Progression.RunTotals, boolean, number?) -> ())?,
 	payLeaver: ((Player, Progression.RunTotals, number?) -> ())?,
 	blessings: RunBlessings?,
+	feats: RunFeats?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -899,6 +928,7 @@ function RunDirector.start(dependencies: {
 	payRunFn = dependencies.payRun
 	payLeaverFn = dependencies.payLeaver
 	blessings = dependencies.blessings
+	feats = dependencies.feats
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied

@@ -34,6 +34,7 @@ local ControlSettingsService = require(Server.features.controls.ControlSettingsS
 local DebugService = require(Server.features.debug.DebugService)
 local DropService = require(Server.features.drops.DropService)
 local EnemyService = require(Server.features.enemies.EnemyService)
+local FeatService = require(Server.features.progression.FeatService)
 local FlagService = require(Server.features.flags.FlagService)
 local LogSink = require(Server.features.telemetry.LogSink)
 local ProfileService = require(Server.features.persistence.ProfileService)
@@ -90,6 +91,8 @@ local function startCombat(world: Folder)
 		onSquadWipe = RunDirector.triggerWipe,
 		onPlayerDowned = CombatService.onPlayerDowned,
 		onPlayerRevived = CombatService.onPlayerRevived,
+		onFall = FeatService.onFall,
+		onRescue = FeatService.onRescue,
 		tally = RunTally.add,
 		getModifiers = RunDirector.getModifiers,
 		readProfile = ProfileService.read,
@@ -103,7 +106,7 @@ local function startCombat(world: Folder)
 	EnemyService.start({
 		hurt = RunDirector.raiseEnemyDamage(CombatService.hurt),
 		world = world,
-		onKill = function(pos: Vector3, kill: { summoned: boolean, isBoss: boolean, by: Player? })
+		onKill = function(pos: Vector3, kill: { kind: string, summoned: boolean, isBoss: boolean, by: Player? })
 			local killer = kill.by or CombatService.currentAttacker()
 			DropService.maybeSpawn(pos, StyleService.dropBonus(killer) + ProgressionService.dropBonus(killer))
 			RunDirector.onEnemyKilled(kill, killer)
@@ -155,6 +158,7 @@ local function startRunLoop(world: Folder)
 		payRun = ProgressionService.payRun,
 		payLeaver = ProgressionService.payLeaver,
 		blessings = BlessingService,
+		feats = FeatService,
 		isAnyoneStanding = ReviveService.isAnyoneStanding,
 		isWipeOfferActive = ReviveService.isWipeOfferActive,
 		onPlayerDied = ReviveService.onCharacterDied,
@@ -253,8 +257,9 @@ local function onPlayerRemoving(player: Player)
 	DebugService.forget(player)
 	EnemyService.forget(player)
 	-- Before the revive service: losing its last undecided player can end the run there and then, and
-	-- the titles are picked among whoever still has counters.
+	-- the titles are picked among whoever still has counters. The Hazañas of that end are not for them.
 	RunTally.forget(player)
+	FeatService.forget(player)
 	ReviveService.forget(player)
 	Travel.forget(player)
 	UpgradeService.forget(player)
@@ -300,6 +305,12 @@ function Run.start()
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
 		extrasFor = BlessingService.extrasFor,
+		record = LogSink.record,
+	})
+	-- After the progression service, which publishes what it changes.
+	FeatService.start({
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
 		record = LogSink.record,
 	})
 	-- After the profiles too.

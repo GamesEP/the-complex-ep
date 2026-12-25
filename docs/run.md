@@ -74,7 +74,7 @@ The screen shows only what the attributes say, never what a press hoped for:
 - **Four blessings to prepare go in two rows** if the stats keep at least three rows of height, so their names are read whole. On a 667x375 phone that is so alone, and not in a group of four.
 - **Under them, whoever prepared a slot that somebody else fills reads that their charge is not spent** ([monetization.md](monetization.md#attributes)). A phone has no room for that line and the vote's note, so the note goes first.
 
-[`RunNotice`](../src/client/features/run/ui/RunNotice.luau) draws the toasts of a run, over the fight and over the result, one at a time: the trip home, and then the news `RunNews` holds (a revive that was only saved, protocols that are off), `RUN_NEWS_SECONDS` (8) each. It waits while the notice about saved progress has the same place.
+[`RunNotice`](../src/client/features/run/ui/RunNotice.luau) draws the toasts of a run, over the fight and over the result, one at a time: the trip home, and then the news `RunNews` holds (a revive that was only saved, protocols that are off, a Hazaña earned), `RUN_NEWS_SECONDS` (8) each. It waits while the notice about saved progress has the same place.
 
 ## Containment Protocols
 
@@ -149,6 +149,9 @@ A member whose profile turns ready after the start can still fill an empty slot 
   is the week whose trial the run is, or `nil`.
 - `payLeaver(player, totals, trialWeek)`: one player, before each attempt to teleport them to the Lobby.
 - `hasProtocols(player)`: whether they have unlocked the protocols.
+
+It also tells `feats` (`FeatService`) when a run and a room begin, a boss dies, a floor is cleared and a run is won
+or lost. What that earns is [progression.md](progression.md#hazañas).
 
 ## Waiting for saved profiles
 

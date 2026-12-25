@@ -24,6 +24,7 @@ local StyleService = {}
 local states: { [Player]: StyleRank.State } = {}
 local isInRun: (() -> boolean)? = nil
 local isPaused: (() -> boolean)? = nil
+local tally: ((Player, "style", number) -> ())? = nil
 
 -- Style only moves while a run is being fought: not in the Hub, not between runs, not paused.
 local function isLive(): boolean
@@ -77,7 +78,13 @@ function StyleService.award(player: Player, event: string, key: string?)
 	end
 	local state = stateOf(player)
 	local t = now()
+	local previousBest = state.best
 	local gained = StyleRank.award(state, event, t, key, 1 + PermanentStats.of(player).styleGain)
+	-- Only the letters a new best climbs, so they add up to the run's best above D, and a player who
+	-- never left D has nothing. Told as it happens: a wipe resets the style before the run ends.
+	if tally and state.best > previousBest then
+		tally(player, "style", state.best - previousBest)
+	end
 	-- Sobrecarga (CD-08): the passive's meter fills from the same points, faster at higher letters,
 	-- and not while a burst is already running.
 	if
@@ -157,9 +164,14 @@ local function tick()
 	end
 end
 
-function StyleService.start(dependencies: { isInRun: (() -> boolean)?, isPaused: (() -> boolean)? })
+function StyleService.start(dependencies: {
+	isInRun: (() -> boolean)?,
+	isPaused: (() -> boolean)?,
+	tally: ((Player, "style", number) -> ())?,
+})
 	isInRun = dependencies.isInRun
 	isPaused = dependencies.isPaused
+	tally = dependencies.tally
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
 	end)

@@ -86,6 +86,7 @@ local ctx: Types.Context = {
 	api = EnemyService :: any,
 	hurt = nil :: any,
 	onKill = nil,
+	onDamaged = nil,
 	canGrab = nil,
 	setGrabbed = nil,
 	warnGrab = nil,
@@ -599,6 +600,7 @@ function EnemyService.start(dependencies: {
 	hurt: Types.HurtFn,
 	world: Instance,
 	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean }) -> ())?,
+	onDamaged: ((lost: number, isBoss: boolean) -> ())?,
 	canGrab: ((Player) -> boolean)?,
 	setGrabbed: ((Player, boolean, number?, number?) -> ())?,
 	warnGrab: ((Player, number) -> ())?,
@@ -617,6 +619,7 @@ function EnemyService.start(dependencies: {
 	ctx.inArc = dependencies.inArc
 	ctx.rangedFireCue = dependencies.rangedFireCue
 	ctx.onKill = dependencies.onKill
+	ctx.onDamaged = dependencies.onDamaged
 	ctx.canGrab = dependencies.canGrab
 	ctx.setGrabbed = dependencies.setGrabbed
 	ctx.warnGrab = dependencies.warnGrab
@@ -864,6 +867,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 			end
 		end
 	end
+	local before = enemy.health
 	enemy.health -= amount
 	if enemy.model:GetAttribute(Attr.Enemy.DebugDummy) == true and enemy.health <= DUMMY_REFILL_BELOW then
 		enemy.health = enemy.spec.health
@@ -874,12 +878,14 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		-- Evaluate multi-phase transitions before lethal check so burst damage can never kill a
 		-- boss through an untriggered phase shift.
 		if Boss.tryTriggerPhaseShift(enemy, tNow) then
+			Common.reportDamage(enemy, before)
 			Boss.syncBossHud(enemy)
 			flashHit(enemy)
 			return
 		end
 		Boss.syncBossHud(enemy)
 	end
+	Common.reportDamage(enemy, before)
 	if enemy.health <= 0 then
 		kill(enemy)
 		return

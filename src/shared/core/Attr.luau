@@ -162,6 +162,8 @@ Attr.Player = group("Player", {
 	RunEarnedFloors = "RunEarnedFloors",
 	RunEarnedRooms = "RunEarnedRooms",
 	RunEarnedTotal = "RunEarnedTotal",
+	-- What this player did best, as a `RunTitles` id; absent until the run ends (RunTally).
+	RunTitle = "RunTitle",
 	ShockwaveReadyAt = "ShockwaveReadyAt",
 	SlowFactor = "SlowFactor",
 	SlowUntil = "SlowUntil",

@@ -39,6 +39,7 @@ local ProfileService = require(Server.features.persistence.ProfileService)
 local ProgressionService = require(Server.features.progression.ProgressionService)
 local ReviveService = require(Server.features.revive.ReviveService)
 local RunDirector = require(Server.features.run.RunDirector)
+local RunTally = require(Server.features.run.RunTally)
 local SmokeService = require(Server.features.travel.SmokeService)
 local StyleService = require(Server.features.style.StyleService)
 local Travel = require(Server.features.travel.Travel)
@@ -56,7 +57,11 @@ local Run = {}
 local function startCombat(world: Folder)
 	-- Pillar 1 (VS-01): everyone starts equal with the base sword and builds their kit from 1-of-3
 	-- run upgrades. `RunDirector` owns the 5-room floor loop, Difficulty, StartRun/RetryRun, and pause.
-	StyleService.start({ isInRun = RunDirector.isInRun, isPaused = RunDirector.isPaused })
+	StyleService.start({
+		isInRun = RunDirector.isInRun,
+		isPaused = RunDirector.isPaused,
+		tally = RunTally.add,
+	})
 	UpgradeService.start({
 		onUpgradesChanged = CombatService.applyUpgrades,
 		getFloor = RunDirector.getFloor,
@@ -69,6 +74,7 @@ local function startCombat(world: Folder)
 		onLethalDamage = ReviveService.onLethalDamage,
 		onStyle = StyleService.award,
 		onStyleHurt = StyleService.onHurt,
+		tally = RunTally.add,
 		consumeOvercharge = StyleService.consumeOvercharge,
 		onBreakProps = function(player, origin, volume)
 			return ArenaDressing.tryBreakInVolume(world, player, origin, volume)
@@ -81,6 +87,7 @@ local function startCombat(world: Folder)
 		onSquadWipe = RunDirector.triggerWipe,
 		onPlayerDowned = CombatService.onPlayerDowned,
 		onPlayerRevived = CombatService.onPlayerRevived,
+		tally = RunTally.add,
 	})
 	DropService.start({ world = world, onPickup = CombatService.applyDrop, isPaused = RunDirector.isPaused })
 	EnemyService.start({
@@ -89,8 +96,11 @@ local function startCombat(world: Folder)
 		onKill = function(pos: Vector3, kill: { summoned: boolean, isBoss: boolean })
 			local killer = CombatService.currentAttacker()
 			DropService.maybeSpawn(pos, StyleService.dropBonus(killer) + ProgressionService.dropBonus(killer))
-			RunDirector.onEnemyKilled(kill)
+			RunDirector.onEnemyKilled(kill, killer)
 			CombatService.onEnemyKilled()
+		end,
+		onDamaged = function(lost: number, isBoss: boolean)
+			RunTally.addDamage(CombatService.currentAttacker(), lost, isBoss)
 		end,
 		canGrab = CombatService.canGrab,
 		setGrabbed = CombatService.setGrabbed,
@@ -226,6 +236,7 @@ local function onPlayerRemoving(player: Player)
 	DebugService.forget(player)
 	EnemyService.forget(player)
 	ReviveService.forget(player)
+	RunTally.forget(player)
 	Travel.forget(player)
 	UpgradeService.forget(player)
 end

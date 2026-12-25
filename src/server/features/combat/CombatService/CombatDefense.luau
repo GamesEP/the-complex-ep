@@ -183,6 +183,10 @@ function CombatDefense.hurt(
 		if onStyle then
 			onStyle(player, "parry")
 		end
+		local tally = ctx.tally
+		if tally then
+			tally(player, "parries", 1)
+		end
 		emitDebugLog("PARRY", `Parried {math.floor(amount + 0.5)} incoming dmg`, "parry", player)
 		return false, "parry"
 	end

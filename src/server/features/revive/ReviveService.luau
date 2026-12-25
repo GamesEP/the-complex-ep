@@ -35,6 +35,7 @@ local onSquadWipe: (() -> ())? = nil
 local onPlayerDowned: ((Player) -> ())? = nil
 local onPlayerRevived: ((Player) -> ())? = nil
 local onWipeOffer: (() -> string)? = nil
+local tally: ((Player, "revives", number) -> ())? = nil
 
 local downedProgress: { [Player]: number } = {}
 local wipeOfferActive = false
@@ -308,9 +309,15 @@ function ReviveService.forget(player: Player)
 	end
 end
 
--- How many of `players` are reviving `player`, and what their perks give (`ReviveRules.bestPerks`).
-local function rescuersOf(player: Player, downedPos: Vector3, players: { Player }, t: number): (number, number, number)
-	local rescuers: { ReviveRules.RescuerPerks } = {}
+-- Which of `players` are reviving `player`, and what their perks give (`ReviveRules.bestPerks`).
+local function rescuersOf(
+	player: Player,
+	downedPos: Vector3,
+	players: { Player },
+	t: number
+): ({ Player }, number, number)
+	local rescuers: { Player } = {}
+	local perks: { ReviveRules.RescuerPerks } = {}
 	for _, candidate in ipairs(players) do
 		local pos = if candidate ~= player and isPlayerStanding(candidate) then rootPositionOf(candidate) else nil
 		if pos then
@@ -319,14 +326,15 @@ local function rescuersOf(player: Player, downedPos: Vector3, players: { Player 
 			local grabbed = candidate:GetAttribute(Attr.Player.Grabbed) == true
 			if ReviveRules.isValidRescuer(pos, downedPos, false, stunned, grabbed) then
 				local stats = PermanentStats.of(candidate)
-				table.insert(rescuers, {
+				table.insert(rescuers, candidate)
+				table.insert(perks, {
 					reviveSeconds = stats.reviveSeconds,
 					reviveImmunitySeconds = stats.reviveImmunitySeconds,
 				})
 			end
 		end
 	end
-	return #rescuers, ReviveRules.bestPerks(rescuers)
+	return rescuers, ReviveRules.bestPerks(perks)
 end
 
 local function step(dt: number)
@@ -373,11 +381,17 @@ local function step(dt: number)
 			continue
 		end
 
-		local helpers, secondsOff, immunityBonus = rescuersOf(player, downedPos, players, t)
+		local rescuers, secondsOff, immunityBonus = rescuersOf(player, downedPos, players, t)
+		local helpers = #rescuers
 		local reviveSeconds = Config.ALLY_REVIVE_SECONDS - secondsOff
 		local nextProg, completed = ReviveRules.stepChannel(curProg, dt, helpers, reviveSeconds)
 		if completed then
 			completeRevive(player, immunityBonus)
+			if tally then
+				for _, rescuer in ipairs(rescuers) do
+					tally(rescuer, "revives", 1)
+				end
+			end
 		elseif helpers == 0 then
 			downedProgress[player] = 0
 			resetChannel(player)
@@ -396,6 +410,7 @@ function ReviveService.start(deps: {
 	onPlayerDowned: ((Player) -> ())?,
 	onPlayerRevived: ((Player) -> ())?,
 	onWipeOffer: (() -> string)?,
+	tally: ((Player, "revives", number) -> ())?,
 })
 	world = deps.world
 	isInRun = deps.isInRun
@@ -403,6 +418,7 @@ function ReviveService.start(deps: {
 	onPlayerDowned = deps.onPlayerDowned
 	onPlayerRevived = deps.onPlayerRevived
 	onWipeOffer = deps.onWipeOffer
+	tally = deps.tally
 
 	syncWipeWorldAttributes()
 

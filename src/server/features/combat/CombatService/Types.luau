@@ -128,6 +128,8 @@ export type Context = {
 	-- Style Rank (CD-04): an earned event, and a hit that landed on the player.
 	onStyle: ((Player, string, string?) -> ())?,
 	onStyleHurt: ((Player) -> ())?,
+	-- Counts a parry toward the run's titles (`RunTally.add`).
+	tally: ((Player, "parries", number) -> ())?,
 	-- Sobrecarga (CD-08): spends a full meter, owned by the style feature.
 	consumeOvercharge: ((Player) -> boolean)?,
 	-- Destructible Gothic props (`ArenaDressing.tryBreakInVolume`), injected by Bootstrap.

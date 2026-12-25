@@ -285,6 +285,8 @@ export type Context = {
 	-- Dependencies handed to `start`.
 	hurt: HurtFn,
 	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean }) -> ())?,
+	-- Health an enemy really lost to a hit, before the kill it may cause is reported.
+	onDamaged: ((lost: number, isBoss: boolean) -> ())?,
 	canGrab: ((Player) -> boolean)?,
 	setGrabbed: ((Player, boolean, number?, number?) -> ())?,
 	warnGrab: ((Player, number) -> ())?,

@@ -24,6 +24,7 @@ local ReviveRules = require(Shared.features.revive.ReviveRules)
 local RunFlow = require(Shared.features.run.RunFlow)
 
 local BlastDoor = require(script.BlastDoor)
+local RunTally = require(script.Parent.RunTally)
 
 local RunDirector = {}
 
@@ -141,15 +142,21 @@ local function syncWorldAttributes()
 end
 
 -- Pays everyone for the run so far; repeating it is safe (docs/progression.md). Called before
--- `syncWorldAttributes`, so the result screen never opens on a payment that has not arrived.
+-- `syncWorldAttributes`, so the result screen never opens on a payment, or a title, that has not
+-- arrived.
 local function payEveryone()
+	if flow.status == "victory" or flow.status == "defeat" then
+		RunTally.publish()
+	end
 	if payRunFn then
 		payRunFn(RunFlow.totals(flow, currentDifficulty), flow.status == "victory" or flow.status == "defeat")
 	end
 end
 
--- Whatever the last run paid says nothing about the next one.
+-- Whatever the last run paid says nothing about the next one, and neither do its titles. Not part of
+-- `resetRunState`: a wipe calls that before the run it lost is counted.
 local function beginPayments()
+	RunTally.reset()
 	if beginRunFn then
 		beginRunFn()
 	end
@@ -330,9 +337,12 @@ function RunDirector.getDifficulty(): string
 end
 
 -- Summoned enemies are left out: a summoner kept alive would otherwise pay without end.
-function RunDirector.onEnemyKilled(kill: { summoned: boolean, isBoss: boolean })
+function RunDirector.onEnemyKilled(kill: { summoned: boolean, isBoss: boolean }, killer: Player?)
 	if flow.status == "fighting" and not kill.summoned then
 		flow = RunFlow.recordKill(flow, kill.isBoss)
+		if killer then
+			RunTally.add(killer, "kills", 1)
+		end
 		if world then
 			world:SetAttribute(Attr.World.RunKills, flow.kills)
 		end

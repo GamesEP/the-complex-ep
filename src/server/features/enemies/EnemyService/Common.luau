@@ -277,4 +277,14 @@ function Common.clearActionState(enemy: Enemy, opts: Types.ClearActionOpts?)
 	end
 end
 
+-- Reports the health a hit took; `before` is what it found. Never the overkill, nor what a boss's
+-- phase shift gave back.
+function Common.reportDamage(enemy: Enemy, before: number)
+	local lost = before - math.max(enemy.health, 0)
+	local onDamaged = ctx.onDamaged
+	if onDamaged and lost > 0 then
+		onDamaged(lost, enemy.spec.isBoss == true)
+	end
+end
+
 return Common

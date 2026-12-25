@@ -6,13 +6,22 @@
 	is 55% of the screen pinned to the top left, and every edge-anchored panel lands in the middle
 	of the window. Sizing to `room` and letting the scale multiply it back keeps an edge an edge.
 
+	The provider also carries what the prompts depend on, so that a screen full of them has one
+	subscription and not one per prompt.
+
 	See docs/ui-architecture.md#scaling.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
+local ControlSchemes = require(Shared.features.controls.ControlSchemes)
+local Prompts = require(Shared.features.controls.Prompts)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
+local InputMode = require(script.Parent.InputMode)
 local Layout = require(script.Parent.ScreenMetrics)
 local hooks = require(script.Parent.hooks)
 
@@ -22,6 +31,9 @@ local Scaled = {}
 -- mistake, and a plausible-looking fallback would hide it until the panel turned up in the
 -- wrong place on somebody's phone.
 Scaled.Context = React.createContext(nil)
+Scaled.InputContext = React.createContext(nil)
+
+export type Input = { mode: Prompts.Mode, scheme: ControlSchemes.SchemeId }
 
 -- The screen, as the panels inside are measuring it. Also carries `scale`, `compact` and
 -- `touch`, which is what decides the whole shape of the HUD.
@@ -33,14 +45,32 @@ function Scaled.useLayout(): Layout.Metrics
 	return metrics
 end
 
+-- The device the prompts are for, and the control scheme.
+function Scaled.useInput(): Input
+	local input = React.useContext(Scaled.InputContext)
+	if not input then
+		error("useInput() outside a Scaled.Provider — the panel is mounted in the wrong place")
+	end
+	return input
+end
+
 function Scaled.Provider(props)
 	-- `Layout.state` dedupes a viewport that moves without crossing a scale step, so this does
 	-- not re-render every panel on every pixel of a window drag.
 	local metrics = hooks.useAtom(Layout.state)
+	local mode = hooks.useAtom(InputMode.mode)
+	local attribute = hooks.useAttribute(Players.LocalPlayer, Attr.Player.ControlScheme)
+	local scheme = ControlSchemes.sanitize({ scheme = attribute }).scheme
+	-- The same table until one of them changes: a new one renders every prompt again.
+	local input = React.useMemo(function(): Input
+		return { mode = mode, scheme = scheme }
+	end, { mode :: any, scheme })
 
 	return React.createElement(Scaled.Context.Provider, {
 		value = metrics,
-	}, props.children)
+	}, {
+		Input = React.createElement(Scaled.InputContext.Provider, { value = input }, props.children),
+	})
 end
 
 -- The full-screen frame the panels hang off, carrying the UIScale that shrinks them together.

@@ -45,6 +45,13 @@ function SettingsButton.Button(props: Props): any
 	}, {
 		Corner = React.createElement(ui.Round, { radius = 2 }),
 		Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+		Prompt = React.createElement(ui.InputGlyph, {
+			action = "settings",
+			size = 16,
+			anchorPoint = Vector2.new(1, 1),
+			position = UDim2.new(1, 4, 1, 4),
+			zIndex = (props.zIndex or 1) + 1,
+		}),
 	})
 end
 

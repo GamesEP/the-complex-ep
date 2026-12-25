@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Single source of truth for desktop control schemes, preference sanitization, dynamic HUD
-	keycaps, and pure ray-to-plane cursor aiming math (plans/gdd/systems.md, docs/controls.md).
+	Single source of truth for desktop control schemes, preference sanitization, and pure ray-to-plane
+	cursor aiming math (plans/gdd/systems.md, docs/controls.md). The keys to show are `Prompts`.
 
 	Shared across client and server so `ControlSettingsService` validates payloads with the exact
 	same defaults and schema that `CombatInput`, `CombatHud`, and `ControlsPanel` read.
@@ -28,21 +28,6 @@ export type SchemeDef = {
 	badge: string,
 }
 
-export type Keycaps = {
-	attack: string,
-	block: string,
-	dash: string,
-	ability: string,
-	slotCastKeys: { string }?,
-	overcharge: string,
-	directSlotCast: boolean,
-}
-
-export type ControlRow = {
-	action: string,
-	keys: string,
-}
-
 ControlSchemes.ORDER = { "movement", "mouseAim", "keyboardOnly" } :: { SchemeId }
 
 ControlSchemes.DEFS = {
@@ -50,19 +35,19 @@ ControlSchemes.DEFS = {
 		id = "movement",
 		title = "Movimiento (Clásico)",
 		summary = "Atacas y apuntas hacia donde te mueves con asistencia de objetivo de 120°.",
-		badge = "WASD + RATÓN",
+		badge = "TECLADO + RATÓN",
 	},
 	mouseAim = {
 		id = "mouseAim",
 		title = "Apuntado con ratón",
 		summary = "Mismo combate e impulso, pero el cursor del ratón dirige ataques y habilidades.",
-		badge = "WASD + CURSOR",
+		badge = "TECLADO + CURSOR",
 	},
 	keyboardOnly = {
 		id = "keyboardOnly",
 		title = "Solo teclado",
-		summary = "Combate completo con ambas manos sin ratón: J/K/L para pelear y U/I/O por ranura.",
-		badge = "WASD + JKL / UIO",
+		summary = "Combate completo con ambas manos sin ratón: cada habilidad tiene su propia tecla.",
+		badge = "SIN RATÓN",
 	},
 } :: { [SchemeId]: SchemeDef }
 
@@ -134,55 +119,6 @@ function ControlSchemes.fromAttributes(scheme: any, assist: any, dashToCursor: a
 	})
 end
 
-function ControlSchemes.keycaps(scheme: SchemeId): Keycaps
-	if scheme == "keyboardOnly" then
-		return {
-			attack = "J",
-			block = "K",
-			dash = "L",
-			ability = "U",
-			slotCastKeys = { "U", "I", "O" },
-			overcharge = "H",
-			directSlotCast = true,
-		}
-	end
-	return {
-		attack = "LMB",
-		block = "RMB",
-		dash = "SH",
-		ability = "E",
-		slotCastKeys = nil,
-		overcharge = "R",
-		directSlotCast = false,
-	}
-end
-
-function ControlSchemes.controlsRows(scheme: SchemeId): { ControlRow }
-	if scheme == "keyboardOnly" then
-		return {
-			{ action = "Moverse / Saltar", keys = "W A S D  ·  Espacio" },
-			{ action = "Ataque / Pesado (mantener)", keys = "J" },
-			{ action = "Bloqueo / Parry", keys = "K" },
-			{ action = "Dash", keys = "L  /  Shift" },
-			{ action = "Habilidades (Ranura 1 / 2 / 3)", keys = "U  ·  I  ·  O" },
-			{ action = "Sobrecarga", keys = "H  /  R" },
-			{ action = "Mejoras 1-de-3", keys = "Q  ·  E  ·  F" },
-			{ action = "Abrir / cerrar Ajustes", keys = "T" },
-		}
-	end
-	local aimNote = if scheme == "mouseAim" then "Cursor del ratón" else "Dirección de movimiento"
-	return {
-		{ action = "Moverse / Saltar", keys = "W A S D  ·  Espacio" },
-		{ action = "Dirección de ataque", keys = aimNote },
-		{ action = "Ataque / Pesado (mantener)", keys = "Clic Izq." },
-		{ action = "Bloqueo / Parry", keys = "Clic Der.  /  F" },
-		{ action = "Dash", keys = "Shift  /  Q" },
-		{ action = "Cambiar / lanzar habilidad", keys = "1 · 2 · 3  →  E" },
-		{ action = "Sobrecarga", keys = "R" },
-		{ action = "Mejoras 1-de-3 / Ajustes", keys = "Q · E · F  /  T" },
-	}
-end
-
 -- Pure ray intersection with the horizontal plane `Y = planeY`. Used by `AimResolver` against
 -- `CurrentCamera:ViewportPointToRay(mouseLoc.X, mouseLoc.Y)` so aiming never hits wall tops,
 -- pillars, or VFX parts. Returns `nil` when the ray is horizontal or points away from the plane.
@@ -212,7 +148,7 @@ end
 -- Self test
 --=============================================================================
 
-local function testSanitizeAndKeycaps()
+local function testSanitize()
 	local def = ControlSchemes.defaults()
 	assert(def.scheme == "movement", "default scheme is movement")
 	assert(def.mouseAimAssist == true, "mouse aim assist defaults on")
@@ -244,16 +180,6 @@ local function testSanitizeAndKeycaps()
 	local partial = ControlSchemes.merge(current, { cursorReticle = false })
 	assert(partial.scheme == "mouseAim" and partial.cursorReticle == false, "a partial patch changes one field")
 	assert(current.cursorReticle == true, "merge never mutates the base")
-
-	local kb = ControlSchemes.keycaps("keyboardOnly")
-	assert(kb.attack == "J" and kb.block == "K" and kb.dash == "L", "keyboard-only home-row combat keys")
-	assert(kb.directSlotCast and kb.slotCastKeys and kb.slotCastKeys[1] == "U", "keyboard-only direct U/I/O")
-	assert(kb.slotCastKeys[2] == "I" and kb.slotCastKeys[3] == "O", "keyboard-only slots 2 and 3")
-
-	local classic = ControlSchemes.keycaps("movement")
-	assert(classic.attack == "LMB" and classic.block == "RMB" and not classic.directSlotCast, "classic mouse keycaps")
-	assert(#ControlSchemes.controlsRows("mouseAim") >= 6, "mouseAim cheat-sheet populated")
-	assert(#ControlSchemes.controlsRows("keyboardOnly") >= 6, "keyboardOnly cheat-sheet populated")
 end
 
 local function testPlaneAimMath()
@@ -275,7 +201,7 @@ local function testPlaneAimMath()
 end
 
 function ControlSchemes.selfTest()
-	testSanitizeAndKeycaps()
+	testSanitize()
 	testPlaneAimMath()
 end
 

@@ -189,6 +189,8 @@ type PlateProps = {
 	covered: string?,
 	canPress: () -> boolean,
 	again: ReplayStore.Button,
+	-- Whether a keyboard has a key for it now.
+	keyConfirmsAgain: boolean,
 	leave: ReplayStore.Button,
 	secondsLeft: any,
 	againRef: any,
@@ -531,6 +533,9 @@ local function PlateButtons(props: PlateProps): any
 	local layout = props.layout
 	local wide = layout.wide
 	local again, leave = props.again, props.leave
+	local mode = Scaled.useInput().mode
+	-- A gamepad has the focus on this button, so its press answers in a group too.
+	local hasPrompt = if mode == "gamepad" then again.enabled else props.keyConfirmsAgain
 	return React.createElement("Frame", {
 		LayoutOrder = 10,
 		Size = UDim2.new(
@@ -566,6 +571,14 @@ local function PlateButtons(props: PlateProps): any
 			[React.Event.Activated] = props.onAgain,
 		}, {
 			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+			Prompt = if hasPrompt
+				then React.createElement(ui.InputGlyph, {
+					action = "confirm",
+					size = 18,
+					anchorPoint = Vector2.new(1, 0.5),
+					position = UDim2.new(1, -8, 0.5, 0),
+				})
+				else nil,
 		}),
 		ReturnHub = React.createElement("TextButton", {
 			Name = "ReturnHubButton",
@@ -870,6 +883,7 @@ local function RunResult(props: { world: Instance, isCovered: () -> boolean }): 
 				return takesPress(world)
 			end,
 			again = ReplayStore.again(situation),
+			keyConfirmsAgain = ReplayStore.confirmsAgain(situation),
 			leave = ReplayStore.leave(situation),
 			secondsLeft = secondsLeft,
 			againRef = againRef,

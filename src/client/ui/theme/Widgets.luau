@@ -13,6 +13,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Theme = require(script.Parent.Palette)
 local Gothic = require(script.Parent.GothicOrnaments)
+local InputGlyph = require(script.Parent.InputGlyph)
 
 local ui = {}
 
@@ -22,6 +23,7 @@ for key, value in pairs(Theme) do
 	ui[key] = value
 end
 ui.Gothic = Gothic
+ui.InputGlyph = InputGlyph
 
 local STEEL_GRADIENT = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Theme.STEEL_TOP),
@@ -303,28 +305,45 @@ local function buildActuatorSubLabel(props, diameter: number, baseZ: number)
 	})
 end
 
-local function buildActuatorKeycap(props, ringColor: Color3, baseZ: number, selected: boolean)
-	return React.createElement("TextLabel", {
+-- The prompt, with a short tag before it.
+local function buildActuatorCorner(props, ringColor: Color3, baseZ: number, selected: boolean)
+	return React.createElement("Frame", {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, 4, 1, 4),
 		Size = UDim2.fromOffset(0, 16),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = if selected then ringColor else Theme.INK,
-		BackgroundTransparency = 0.05,
-		BorderSizePixel = 0,
-		Font = Theme.MONO_FONT,
-		TextSize = 10,
-		TextColor3 = if selected then Theme.INK else Theme.TEXT,
-		Text = props.keycap,
+		BackgroundTransparency = 1,
 		ZIndex = baseZ + 4,
 	}, {
-		Corner = React.createElement(ui.Round, { radius = Theme.CORNER }),
-		Edge = React.createElement(ui.Outline, {
-			color = if selected then ringColor else Theme.BORDER,
-			thickness = 1,
-			transparency = 0.1,
+		Row = React.createElement("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			Padding = UDim.new(0, 2),
+			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Pad = React.createElement(ui.Pad, { left = 4, right = 4, top = 0, bottom = 0 }),
+		Tag = if props.tag
+			then React.createElement("TextLabel", {
+				LayoutOrder = 1,
+				Size = UDim2.fromOffset(0, 16),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				Font = Theme.MONO_FONT,
+				TextSize = 10,
+				TextColor3 = Theme.TEXT,
+				TextStrokeColor3 = Theme.INK,
+				TextStrokeTransparency = 0.2,
+				Text = props.tag,
+				ZIndex = baseZ + 4,
+			})
+			else nil,
+		Prompt = React.createElement(InputGlyph, {
+			layoutOrder = 2,
+			action = props.action,
+			prompt = props.prompt,
+			size = 16,
+			color = if selected then ringColor else nil,
+			zIndex = baseZ + 4,
+		}),
 	})
 end
 
@@ -367,8 +386,8 @@ local function buildActuatorChildren(
 	if props.subLabel ~= nil then
 		children.SubLabel = buildActuatorSubLabel(props, diameter, baseZ)
 	end
-	if props.keycap and not props.hideKeycap then
-		children.Keycap = buildActuatorKeycap(props, ringColor, baseZ, selected)
+	if props.action or props.prompt or props.tag then
+		children.PromptCorner = buildActuatorCorner(props, ringColor, baseZ, selected)
 	end
 	return children
 end

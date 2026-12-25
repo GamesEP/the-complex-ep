@@ -16,13 +16,11 @@ local CHIP_HEIGHT = 20
 export type RerollButtonProps = {
 	order: number,
 	rerolls: number,
-	keycap: string,
 	touch: boolean,
 	onActivate: () -> (),
 }
 
 local function RerollButton(props: RerollButtonProps)
-	local label = `VOLVER A TIRAR ({props.rerolls})`
 	return React.createElement("TextButton", {
 		LayoutOrder = props.order,
 		-- On touch the clear button is taller than the header and hangs over both its edges, so a
@@ -45,15 +43,23 @@ local function RerollButton(props: RerollButtonProps)
 			Corner = React.createElement(ui.Round, { radius = 2 }),
 			Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
 			Pad = React.createElement(ui.Pad, { left = 8, right = 8 }),
+			Row = React.createElement("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
 			Text = React.createElement("TextLabel", {
+				LayoutOrder = 1,
 				Size = UDim2.fromOffset(0, CHIP_HEIGHT),
 				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
 				TextSize = 11,
 				TextColor3 = ui.TEXT,
-				Text = if props.touch then label else `{label} [{props.keycap}]`,
+				Text = `VOLVER A TIRAR ({props.rerolls})`,
 			}),
+			Prompt = React.createElement(ui.InputGlyph, { layoutOrder = 2, action = "reroll", size = 16 }),
 		}),
 	})
 end

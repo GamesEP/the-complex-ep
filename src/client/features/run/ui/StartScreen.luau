@@ -241,6 +241,15 @@ local function StartFooter(props: StartFooterProps)
 		}, {
 			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 			Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
+			Prompt = if props.pending
+				then nil
+				else React.createElement(ui.InputGlyph, {
+					action = "confirm",
+					size = 24,
+					anchorPoint = Vector2.new(1, 0.5),
+					position = UDim2.new(1, -12, 0.5, 0),
+					zIndex = CONTENT_Z + 2,
+				}),
 		}),
 	})
 end

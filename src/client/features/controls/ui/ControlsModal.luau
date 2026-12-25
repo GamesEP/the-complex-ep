@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local ControlSchemes = require(Shared.features.controls.ControlSchemes)
 local Preferences = require(Shared.features.controls.Preferences)
+local Prompts = require(Shared.features.controls.Prompts)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -56,7 +57,7 @@ local TAB_LABELS = {
 	preferences = "SONIDO Y PANTALLA",
 } :: { [ControlStore.Tab]: string }
 
-local function header(height: number, touch: boolean, compact: boolean)
+local function header(height: number, touch: boolean, compact: boolean, mode: Prompts.Mode)
 	return React.createElement("Frame", {
 		ZIndex = CONTENT_Z,
 		Size = UDim2.new(1, 0, 0, height),
@@ -64,7 +65,7 @@ local function header(height: number, touch: boolean, compact: boolean)
 	}, {
 		Title = React.createElement("TextLabel", {
 			ZIndex = CONTENT_Z,
-			Size = UDim2.new(1, -94, 1, 0),
+			Size = UDim2.new(1, -112, 1, 0),
 			BackgroundTransparency = 1,
 			Font = ui.TITLE_FONT,
 			TextSize = if compact then 17 else 20,
@@ -76,7 +77,7 @@ local function header(height: number, touch: boolean, compact: boolean)
 			ZIndex = CONTENT_Z,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.fromScale(1, 0.5),
-			Size = UDim2.fromOffset(86, if touch then height else 28),
+			Size = UDim2.fromOffset(104, if touch then height else 28),
 			BackgroundColor3 = ui.BLOOD,
 			BorderSizePixel = 0,
 			Font = ui.DISPLAY_FONT,
@@ -90,6 +91,14 @@ local function header(height: number, touch: boolean, compact: boolean)
 		}, {
 			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 			Stroke = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 1.2 }),
+			Prompt = React.createElement(ui.InputGlyph, {
+				-- A keyboard closes the window with the key that opens it.
+				action = if mode == "gamepad" then "back" else "settings",
+				size = 18,
+				anchorPoint = Vector2.new(0, 0.5),
+				position = UDim2.new(0, 6, 0.5, 0),
+				zIndex = CONTENT_Z + 1,
+			}),
 		}),
 	})
 end
@@ -121,6 +130,22 @@ local function tabBar(top: number, height: number, current: ControlStore.Tab, re
 			}),
 		})
 	end
+	children.Previous = React.createElement(ui.InputGlyph, {
+		action = "tabPrevious",
+		isGamepadOnly = true,
+		size = 18,
+		anchorPoint = Vector2.new(0, 0.5),
+		position = UDim2.new(0, 6, 0.5, 0),
+		zIndex = CONTENT_Z + 1,
+	})
+	children.Next = React.createElement(ui.InputGlyph, {
+		action = "tabNext",
+		isGamepadOnly = true,
+		size = 18,
+		anchorPoint = Vector2.new(1, 0.5),
+		position = UDim2.new(1, -6, 0.5, 0),
+		zIndex = CONTENT_Z + 1,
+	})
 	return React.createElement("Frame", {
 		ZIndex = CONTENT_Z,
 		Position = UDim2.fromOffset(0, top),
@@ -153,6 +178,7 @@ end
 local function ControlsModal(): any
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
+	local input = Scaled.useInput()
 	local isOpen = hooks.useAtom(ControlStore.open)
 	local tab: ControlStore.Tab = hooks.useAtom(ControlStore.tab) :: any
 	local attrs = hooks.useAttributes(player, CONTROL_ATTRIBUTES)
@@ -192,12 +218,13 @@ local function ControlsModal(): any
 				attrs[Attr.Player.MouseDashToCursor],
 				attrs[Attr.Player.CursorReticle]
 			),
-			metrics.compact
+			metrics.compact,
+			input.mode
 		)
 
 	local inner: { [string]: any } = {
 		Pad = React.createElement(ui.Pad, { amount = PAD }),
-		Header = header(headerH, touch, metrics.compact),
+		Header = header(headerH, touch, metrics.compact, input.mode),
 		Tabs = tabBar(headerH + GAP, tabH, tab, tabRefs),
 		-- Named after the tab, so each one gets a scroll of its own that starts at the top.
 		[`Body_{tab}`] = body(bodyTop, content),

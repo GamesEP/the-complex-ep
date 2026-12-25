@@ -10,9 +10,11 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Prompts = require(ReplicatedStorage:WaitForChild("Shared").features.controls.Prompts)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local Scaled = require(Client.ui.DesignScale)
 local ui = require(Client.ui.theme.Widgets)
 local Gothic = require(Client.ui.theme.GothicOrnaments)
 local CardEmblems = require(Client.ui.theme.CardEmblems)
@@ -95,7 +97,6 @@ export type UpgradeCardProps = {
 	order: number,
 	width: number,
 	compact: boolean,
-	touch: boolean,
 	accent: Color3,
 	frame: Color3?,
 	rarity: string?,
@@ -103,7 +104,7 @@ export type UpgradeCardProps = {
 	abilityId: string?,
 	cardId: string?,
 	category: string,
-	keycap: string,
+	action: Prompts.Action,
 	title: string,
 	effect: string,
 	hovered: boolean,
@@ -113,13 +114,13 @@ export type UpgradeCardProps = {
 
 local function CardBodyText(props: {
 	compact: boolean,
-	touch: boolean,
 	category: string,
 	categoryColor: Color3,
 	title: string,
 	effect: string,
 })
 	local compact = props.compact
+	local hasSeal = Scaled.useInput().mode ~= "touch"
 	return React.createElement("Frame", {
 		Position = UDim2.fromOffset(11, if compact then 6 else 8),
 		Size = UDim2.new(1, -24, 1, if compact then -12 else -14),
@@ -127,7 +128,7 @@ local function CardBodyText(props: {
 		ZIndex = 6,
 	}, {
 		Category = React.createElement("TextLabel", {
-			Size = UDim2.new(1, if props.touch then 0 else -26, 0, 14),
+			Size = UDim2.new(1, if hasSeal then -26 else 0, 0, 14),
 			BackgroundTransparency = 1,
 			Font = ui.TITLE_FONT,
 			TextSize = if compact then 9 else 10,
@@ -240,18 +241,15 @@ local function UpgradeCard(props: UpgradeCardProps)
 				compact = compact,
 				zIndex = 4,
 			}),
-			Keycap = if not props.touch
-				then React.createElement(Gothic.KeycapSeal, {
-					keycap = props.keycap,
-					style = style.sealStyle,
-					accentColor = style.auraColor,
-					compact = compact,
-					zIndex = 9,
-				})
-				else nil,
+			Keycap = React.createElement(Gothic.KeycapSeal, {
+				action = props.action,
+				style = style.sealStyle,
+				accentColor = style.auraColor,
+				compact = compact,
+				zIndex = 9,
+			}),
 			Body = React.createElement(CardBodyText, {
 				compact = compact,
-				touch = props.touch,
 				category = props.category,
 				categoryColor = style.categoryColor,
 				title = props.title,

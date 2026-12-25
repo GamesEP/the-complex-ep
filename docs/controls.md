@@ -23,7 +23,8 @@ player list, although both places hide it: it sits over the `≡` button and tak
 | Module | Role |
 |---|---|
 | `shared/core/Config/Controls` | Defaults, the DataStore name, cursor-assist cones and pads, the slider step and how much lighter effects keep |
-| `shared/features/controls/ControlSchemes` | Pure: scheme defs, `sanitize`, `merge`, HUD `keycaps`, cheat-sheet rows, `intersectPlane`, `aimFromPoint`. `selfTest` |
+| `shared/features/controls/ControlSchemes` | Pure: scheme defs, `sanitize`, `merge`, `intersectPlane`, `aimFromPoint`. `selfTest` |
+| `shared/features/controls/Prompts` | Pure: which key or button to show for each action, and the list of the window ([Prompts](#prompts)). `selfTest` |
 | `shared/features/controls/Preferences` | Pure: the sound and picture values, `sanitize`, `merge`, `step`, and the attribute of each. `selfTest` |
 | `shared/features/combat/Targeting.chooseCursor` | Pure: hovered enemy first, then the normal `Melee.pickTarget` cone around the cursor direction. `selfTest` |
 | `server/features/controls/ControlSettingsService` | Loads/saves per-player settings, publishes them as attributes, handles `SetControlSettings` |
@@ -34,6 +35,8 @@ player list, although both places hide it: it sits over the `≡` button and tak
 | `client/features/controls/PreferencesApplier` | Applies the preferences through the setters the place wiring gives it, and saves what was previewed |
 | `client/features/controls/ui/` | `ControlsModal` is the window and holds every hook; `ControlsPanel` and `PreferencesPanel` are its tabs, `ToggleRow` their switch, `ControlsFocus` the gamepad |
 | `client/core/VfxBudget` | How many sparks, lights and flames to draw |
+| `client/ui/InputMode` | The device in hand, from `PreferredInput` |
+| `client/ui/theme/InputGlyph` | Draws a prompt |
 | `client/ui/SettingsButton` | The `≡`, on the Lobby, the start screen and the HUD |
 | `client/ui/GothicCursor` | Hides the pointer during active combat in `keyboardOnly` until the mouse moves |
 
@@ -144,6 +147,24 @@ the window covers them, and a gamepad still moves and presses inside it.
 
 Seen in Studio with the keyboard, before the tabs; not yet with a real gamepad.
 
+## Prompts
+
+`Prompts.prompt(action, mode, scheme)` names what to show for an action on the device in hand, and
+`ui.InputGlyph` draws it: a keycap, a mouse, the platform's image of a gamepad's button, or nothing on
+touch. A screen names the action and never the key.
+
+- **A prompt follows the binding, and nothing checks that it does.** The bindings are in `InputBindings`,
+  `UpgradeChoice` and each menu; a key that moves there has to move in `Prompts` too.
+- **One subscription per screen.** `Scaled.Provider` reads the mode and the scheme and hands them down;
+  `Scaled.useInput()` gives them to whatever is inside.
+- **The mode is not the layout.** `InputMode` is `PreferredInput` alone, and `ScreenMetrics` has a rule of
+  its own for touch. Only the test override (`LayoutTouch`) moves both.
+- **An ability slot shows what to press now** (`Prompts.slot`): what casts it if it is the selected one,
+  and if not what selects it. On a gamepad that is the direction of the D-pad that steps to it.
+- **`isGamepadOnly` is for what a keyboard has no key for**: the tabs of a window and its way back.
+- `GetImageForKeyCode` answers `""` where the platform has no image. The glyph is then a keycap with the
+  name of the button.
+
 ## Rebinding
 
 `InputBindings` unbinds and rebinds the scheme-dependent actions (`Dash`, `Ability`, `Overcharge`,
@@ -154,9 +175,10 @@ order handlers, and the cache may not have refreshed yet. `AimResolver` caches t
 
 ## Verifying
 
-`make test` covers `ControlSchemes` (sanitize, keycaps, plane maths), `Preferences`, `Targeting.chooseCursor`,
+`make test` covers `ControlSchemes` (sanitize, plane maths), `Prompts`, `Preferences`, `Targeting.chooseCursor`,
 the two stores and the counts of `VfxBudget`.
 Everything else needs Studio: reticle alignment under window resizes, kiting in Mouse Aim with
 assist on and off, a full room in `keyboardOnly` without touching the mouse, switching scheme
 mid-fight, persistence across the Hub → Run teleport, the gamepad/touch fallback, and all of the settings
-window: a drag with the mouse and a finger, the volumes, the shake, lighter effects in a full room.
+window: a drag with the mouse and a finger, the volumes, the shake, lighter effects in a full room. So do the
+prompts: the images of a real gamepad, and picking up another device with a menu open.

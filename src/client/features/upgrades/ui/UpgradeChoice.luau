@@ -2,8 +2,8 @@
 --[[
 	Zero-pause top-center UpgradeChoice banner (plans/gdd/ui.md, plans/roadmap.md VS-21),
 	styled in Dark Fantasy Gothic: recessed antique-bronze sub-plaque underneath `SectorBar` and
-	3 carved stone/iron reliquary cards (`UpgradeCard.luau`) with Q/E/F wax/rune/iron seals, or 4
-	(G) with the fourth-card bonus. The header holds the queue chip and the reroll button.
+	3 carved stone/iron reliquary cards (`UpgradeCard.luau`) with wax/rune/iron seals that carry their
+	prompt, or 4 with the fourth-card bonus. The header holds the queue chip and the reroll button.
 
 	Never dims the arena or blocks movement, camera, or attacks. Selecting a card by hotkey or
 	click triggers a crisp tactile camera kick (`onPickFeedback`).
@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Prompts = require(Shared.features.controls.Prompts)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -34,8 +35,7 @@ local RerollButton = require(script.Parent.RerollButton)
 local UpgradeCard = require(script.Parent.UpgradeCard)
 
 local HOTKEY_PRIORITY = Enum.ContextActionPriority.High.Value + 50
-local CARD_KEYS = { "Q", "E", "F", "G" }
-local REROLL_KEY = "C"
+local CARD_ACTIONS: { Prompts.Action } = { "card1", "card2", "card3", "card4" }
 local MIN_CARD_WIDTH = 104
 -- What three cards get on a phone: a fourth never makes them narrower than that.
 local MIN_FOUR_CARD_WIDTH = 136
@@ -151,7 +151,6 @@ local function buildReplaceCards(
 	slotLevels: { any },
 	cardWidth: number,
 	compact: boolean,
-	touch: boolean,
 	hoveredKey: string?,
 	onHover: (string?) -> (),
 	cards: { [string]: any }
@@ -170,12 +169,11 @@ local function buildReplaceCards(
 			order = s,
 			width = cardWidth,
 			compact = compact,
-			touch = touch,
 			accent = if ability and ability.color then ability.color else ui.STRIKE,
 			kind = "replaceAbility",
 			abilityId = abilityId,
 			category = `RANURA {s}  ·  NV.{lv}`,
-			keycap = CARD_KEYS[s] or tostring(s),
+			action = CARD_ACTIONS[s],
 			title = if ability then ability.name else abilityId,
 			effect = "Reemplazar esta habilidad",
 			hovered = hoveredKey == name,
@@ -193,7 +191,6 @@ local function buildOfferCards(
 	ownedSlots: { string },
 	cardWidth: number,
 	compact: boolean,
-	touch: boolean,
 	hoveredKey: string?,
 	onHover: (string?) -> (),
 	cards: { [string]: any }
@@ -207,7 +204,6 @@ local function buildOfferCards(
 			order = idx,
 			width = cardWidth,
 			compact = compact,
-			touch = touch,
 			accent = accent,
 			frame = UpgradeStore.rarityColor(card),
 			rarity = card.rarity,
@@ -215,7 +211,7 @@ local function buildOfferCards(
 			abilityId = card.abilityId,
 			cardId = card.id,
 			category = UpgradeStore.categoryLabel(card, willReplace),
-			keycap = CARD_KEYS[idx] or tostring(idx),
+			action = CARD_ACTIONS[idx],
 			title = card.title,
 			effect = card.effect,
 			hovered = hoveredKey == name,
@@ -253,6 +249,33 @@ local function QueueChip(props: { order: number, pending: number })
 	})
 end
 
+-- The prompts of the cards on offer, beside the title.
+local function CardKeys(props: { order: number, cardCount: number }): any
+	if Scaled.useInput().mode == "touch" then
+		return nil
+	end
+	local children: { [string]: any } = {
+		Row = React.createElement("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			Padding = UDim.new(0, 3),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	}
+	for index = 1, math.min(props.cardCount, #CARD_ACTIONS) do
+		children[`Card_{index}`] = React.createElement(ui.InputGlyph, {
+			layoutOrder = index,
+			action = CARD_ACTIONS[index],
+			size = 16,
+		})
+	end
+	return React.createElement("Frame", {
+		LayoutOrder = props.order,
+		Size = UDim2.fromOffset(0, 16),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+	}, children)
+end
+
 local function UpgradeHeaderRow(props: {
 	title: string,
 	accent: Color3,
@@ -265,7 +288,6 @@ local function UpgradeHeaderRow(props: {
 	replacing: boolean,
 })
 	local height = ui.upgradeBanner(props.compact, 0).header
-	local keyHint = `[{table.concat(CARD_KEYS, " / ", 1, math.clamp(props.cardCount, 1, #CARD_KEYS))}]`
 	return React.createElement("Frame", {
 		LayoutOrder = 1,
 		Size = UDim2.fromOffset(0, height),
@@ -322,24 +344,25 @@ local function UpgradeHeaderRow(props: {
 					TextColor3 = props.accent,
 					TextStrokeColor3 = ui.INK,
 					TextStrokeTransparency = 0.2,
-					Text = if not props.touch then `{props.title}  {keyHint}` else props.title,
+					Text = props.title,
 				}),
+				Keys = React.createElement(CardKeys, { order = 2, cardCount = props.cardCount }),
 				QueueChip = if props.pending > 0
-					then React.createElement(QueueChip, { order = 2, pending = props.pending })
+					then React.createElement(QueueChip, { order = 3, pending = props.pending })
 					else nil,
 				Reroll = if props.canReroll
 					then React.createElement(RerollButton, {
-						order = 3,
+						order = 4,
 						rerolls = props.rerolls,
-						keycap = REROLL_KEY,
 						touch = props.touch,
 						onActivate = triggerReroll,
 					})
 					else nil,
 				CancelReplace = if props.replacing
 					then React.createElement("TextButton", {
-						LayoutOrder = 4,
-						Size = UDim2.fromOffset(66, 20),
+						LayoutOrder = 5,
+						-- The prompt goes to the left of the word, so that it does not move with the device.
+						Size = UDim2.fromOffset(92, 20),
 						BackgroundColor3 = ui.STEEL,
 						BorderSizePixel = 0,
 						Font = ui.DISPLAY_FONT,
@@ -352,6 +375,13 @@ local function UpgradeHeaderRow(props: {
 					}, {
 						Corner = React.createElement(ui.Round, { radius = 2 }),
 						Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+						Prompt = React.createElement(ui.InputGlyph, {
+							action = "back",
+							isGamepadOnly = true,
+							size = 16,
+							anchorPoint = Vector2.new(0, 0.5),
+							position = UDim2.new(0, 4, 0.5, 0),
+						}),
 					})
 					else nil,
 			}),
@@ -423,14 +453,13 @@ local function UpgradeChoice(props: { world: Instance }): any
 			{ level1, level2, level3 },
 			cardWidth,
 			metrics.compact,
-			metrics.touch,
 			activeHover,
 			onHover,
 			cards
 		)
 	else
 		headerTitle, headerAccent =
-			buildOfferCards(offer, ownedSlots, cardWidth, metrics.compact, metrics.touch, activeHover, onHover, cards)
+			buildOfferCards(offer, ownedSlots, cardWidth, metrics.compact, activeHover, onHover, cards)
 	end
 
 	return React.createElement(Scaled.Frame, nil, {

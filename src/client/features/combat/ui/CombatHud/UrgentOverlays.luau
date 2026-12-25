@@ -194,14 +194,31 @@ local function grabEscape(props: any)
 			BackgroundTransparency = 1,
 			LayoutOrder = 1,
 		}, {
-			Title = React.createElement("TextLabel", {
+			Title = React.createElement("Frame", {
 				Size = UDim2.fromScale(0.75, 1),
 				BackgroundTransparency = 1,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 13,
-				TextColor3 = ui.GRAB,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = "¡ATRAPADO! PULSA ATACAR",
+			}, {
+				Row = React.createElement("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 6),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				Label = React.createElement("TextLabel", {
+					LayoutOrder = 1,
+					Size = UDim2.fromScale(0, 1),
+					AutomaticSize = Enum.AutomaticSize.X,
+					BackgroundTransparency = 1,
+					Font = ui.DISPLAY_FONT,
+					TextSize = 13,
+					TextColor3 = ui.GRAB,
+					Text = "¡ATRAPADO! PULSA ATACAR",
+				}),
+				Prompt = React.createElement(ui.InputGlyph, {
+					layoutOrder = 2,
+					action = "attack",
+					size = HEADER_HEIGHT,
+				}),
 			}),
 			Count = React.createElement("TextLabel", {
 				AnchorPoint = Vector2.new(1, 0),

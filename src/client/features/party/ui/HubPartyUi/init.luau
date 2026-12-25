@@ -216,6 +216,14 @@ local function HubPartyHeader(props: { compact: boolean, onClose: () -> () })
 		}, {
 			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 			Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.4 }),
+			Prompt = React.createElement(ui.InputGlyph, {
+				action = "back",
+				isGamepadOnly = true,
+				size = 16,
+				anchorPoint = Vector2.new(1, 1),
+				position = UDim2.new(1, 4, 1, 4),
+				zIndex = 9,
+			}),
 		}),
 	})
 end

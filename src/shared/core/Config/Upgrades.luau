@@ -193,7 +193,7 @@ Config.PASSIVE_UPGRADES = {
 	{
 		id = "passive_overcharge",
 		title = "Sobrecarga",
-		effect = "Medidor de estilo · R / L3",
+		effect = "Se activa al llenar su medidor",
 		attribute = "HasOvercharge",
 	},
 } :: { PassiveUpgradeDef }

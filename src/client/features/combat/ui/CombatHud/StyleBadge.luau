@@ -45,7 +45,6 @@ export type Props = {
 	-- 0..1 when the player owns the Sobrecarga passive, nil otherwise.
 	overcharge: number?,
 	overchargeActive: boolean,
-	overchargeKey: string?,
 	-- 1 the instant the letter climbs, easing to 0 (a binding from CombatHud).
 	kick: any,
 	topOffset: number,
@@ -62,11 +61,7 @@ local function StyleBadge(props: Props)
 	local squadBlock = if squadRank then SQUAD_HEIGHT + 4 else 0
 	local overcharge = props.overcharge
 	local overchargeTop = letterHeight + METER_HEIGHT + 4 + squadBlock
-	local overchargeKey = props.overchargeKey or "R"
-	local overchargeText = if props.overchargeActive
-		then "SOBRECARGA ACTIVA"
-		elseif overcharge and overcharge >= 1 then `SOBRECARGA · {overchargeKey}`
-		else "SOBRECARGA"
+	local overchargeReady = overcharge ~= nil and overcharge >= 1 and not props.overchargeActive
 	return React.createElement("Frame", {
 		Name = "StyleBadge",
 		AnchorPoint = Vector2.new(1, 0),
@@ -131,13 +126,36 @@ local function StyleBadge(props: Props)
 					BackgroundTransparency = if props.overchargeActive or overcharge >= 1 then 0 else 0.35,
 					BorderSizePixel = 0,
 				}),
-				Label = React.createElement("TextLabel", {
+				Content = React.createElement("Frame", {
 					Size = UDim2.fromScale(1, 1),
 					BackgroundTransparency = 1,
-					Font = ui.MONO_FONT,
-					TextSize = if props.compact then 8 else 9,
-					TextColor3 = ui.TEXT,
-					Text = overchargeText,
+				}, {
+					Row = React.createElement("UIListLayout", {
+						FillDirection = Enum.FillDirection.Horizontal,
+						HorizontalAlignment = Enum.HorizontalAlignment.Center,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 4),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Label = React.createElement("TextLabel", {
+						LayoutOrder = 1,
+						Size = UDim2.fromScale(0, 1),
+						AutomaticSize = Enum.AutomaticSize.X,
+						BackgroundTransparency = 1,
+						Font = ui.MONO_FONT,
+						TextSize = if props.compact then 8 else 9,
+						TextColor3 = ui.TEXT,
+						ZIndex = 2,
+						Text = if props.overchargeActive then "SOBRECARGA ACTIVA" else "SOBRECARGA",
+					}),
+					Prompt = if overchargeReady
+						then React.createElement(ui.InputGlyph, {
+							layoutOrder = 2,
+							action = "overcharge",
+							size = OVERCHARGE_HEIGHT,
+							zIndex = 2,
+						})
+						else nil,
 				}),
 			})
 			else nil,

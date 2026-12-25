@@ -85,8 +85,9 @@ on a PC is compact and mouse.
 | **Touch** | same | No input hints at all (the button is the hint), larger hit areas |
 
 `PreferredInput` is the only source. Do not branch on `TouchEnabled`, `KeyboardEnabled` or the
-last input type; they misfire on hybrid devices. `Layout.state` carries `touch` today and should
-carry the three-way mode.
+last input type; they misfire on hybrid devices. `Scaled.useInput().mode` is the three-way mode
+(`client/ui/InputMode`); `Layout.state.touch` is only the layout, and a tablet with a gamepad is laid
+out for touch and shows the gamepad's buttons.
 
 ### Hit areas
 
@@ -344,7 +345,9 @@ Use `Activated`, never `MouseButton1Click`.
 
 One component shows the binding for an action in the current input mode: a keycap seal for a
 key, a mouse emblem for a mouse button, the platform's button image for a gamepad
-(`UserInputService:GetImageForKeyCode`), and **nothing** on touch.
+(`UserInputService:GetImageForKeyCode`), and **nothing** on touch. It is `ui.InputGlyph`, by action:
+`{ action = "reroll", size = 16 }`. Which input each action shows is
+[`Prompts`](controls.md#prompts).
 
 **A key name is never written into a string.** `CERRAR [T]` is a label `CERRAR` plus a glyph for
 the close action. Rebinding a key, or picking up a gamepad, then updates every hint in the game.
@@ -698,7 +701,7 @@ What the code does not follow yet. Closing a row means changing the code and del
 | # | Gap | Where |
 |---|---|---|
 | 1 | Scale is capped at `1`; there is no `Config.UI_MAX_SCALE` | `Config/Screen.luau`, `ScreenMetrics.metrics` and its `selfTest` |
-| 2 | `Layout.state` has `touch` only, and reads last-input alongside `PreferredInput` | `src/client/ui/ScreenMetrics.luau` |
+| 2 | The layout's `touch` reads last-input alongside `PreferredInput` | `src/client/ui/ScreenMetrics.luau` |
 | 3 | No type roles; screens pass numbers. 48 of 105 literal text sizes are under 12 units | every `ui/` folder |
 | 4 | No spacing scale, no named layers; ten screens pass a `displayOrder` literal | every `ui/` folder, `Mount.luau` |
 | 5 | Colour literals in screens | `StyleBadge` (8), `Buffs` (7), `SquadPanel` (17), `UpgradeChoice` (4), `HazardArc`, both shops, `HubRosterPanel` |
@@ -708,9 +711,8 @@ What the code does not follow yet. Closing a row means changing the code and del
 | 9 | Hit areas under the floor on touch: menu close buttons (`36×30` / `36×32`), touch actuators `60` and `74` | `HubPartyUi/init`, both shops, `HazardArc` |
 | 10 | Component states: hover and press exist in two files; no focus ring, no disabled or busy state on `ui.Button` | `Widgets.luau` |
 | 11 | Gamepad focus is not set in these screens (they bind their own buttons) | `StartScreen`, `UpgradeChoice` |
-| 12 | Key names inside strings: `[Q / E / F]`, `SOBRECARGA · R` | upgrades, style badge |
-| 13 | No shared window, sheet, modal, tabs, row, toast or input-glyph component; each screen builds its own | `Widgets.luau` |
-| 14 | Actuators show `ATK` / `DSH` / `BLK` / `SOB` and teaching sub-labels; level is packed into the keycap (`1·E·N2`) | `HazardArc.luau` |
+| 13 | No shared window, sheet, modal, tabs, row or toast component; each screen builds its own | `Widgets.luau` |
+| 14 | Actuators show `ATK` / `DSH` / `BLK` / `SOB` and teaching sub-labels | `HazardArc.luau` |
 | 15 | Two emblem sets for the same abilities | `features/combat/ui/AbilityEmblems.luau` and `ui/theme/CardEmblems/AbilityEmblems.luau` |
 | 16 | Ornament on a HUD element (crest and medallions on the sector header) | `CombatHud/SectorHeader.luau` |
 | 17 | Buffs are stacked text chips; passives are text badges in the vitals column | `CombatHud/Buffs.luau`, `VitalsPanel.luau` |

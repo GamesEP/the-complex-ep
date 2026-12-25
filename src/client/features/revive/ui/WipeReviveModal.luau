@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Prompts = require(Shared.features.controls.Prompts)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -136,6 +137,9 @@ type PlateProps = {
 	-- A teammate who can revive the group for free.
 	teammateText: string?,
 	slot: RevivePurchase.Slot?,
+	-- What presses each button now, if anything does.
+	reviveAction: Prompts.Action?,
+	surrenderAction: Prompts.Action?,
 	reviveRef: any,
 	onRevive: () -> (),
 	canSurrender: boolean,
@@ -165,6 +169,36 @@ local function CountdownTrack(props: { layoutOrder: number, fraction: any })
 	})
 end
 
+local function buttonPrompt(action: Prompts.Action?): any
+	return if action
+		then React.createElement(ui.InputGlyph, {
+			action = action,
+			size = 18,
+			anchorPoint = Vector2.new(1, 0.5),
+			position = UDim2.new(1, -8, 0.5, 0),
+		})
+		else nil
+end
+
+-- As `useFocus` and the bound keys: the focus starts on the revive when there is one, and its key
+-- presses it. With a mouse nothing has the focus, and Return surrenders.
+local function promptActions(
+	input: Scaled.Input,
+	slot: RevivePurchase.Slot?,
+	canSurrender: boolean
+): (Prompts.Action?, Prompts.Action?)
+	local isGamepad = input.mode == "gamepad"
+	local hasFocus = isGamepad or input.scheme == "keyboardOnly"
+	local revive: Prompts.Action? = if hasFocus and slot and slot.action ~= "none" then "confirm" else nil
+	local surrender: Prompts.Action? = nil
+	if canSurrender and isGamepad then
+		surrender = "back"
+	elseif canSurrender and not (hasFocus and slot) then
+		surrender = "confirm"
+	end
+	return revive, surrender
+end
+
 local function buildReviveButton(props: PlateProps, slot: RevivePurchase.Slot): any
 	local isIdle = slot.action ~= "none"
 	return React.createElement("TextButton", {
@@ -181,6 +215,7 @@ local function buildReviveButton(props: PlateProps, slot: RevivePurchase.Slot): 
 		[React.Event.Activated] = props.onRevive,
 	}, {
 		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Prompt = buttonPrompt(props.reviveAction),
 	})
 end
 
@@ -201,6 +236,7 @@ local function buildSurrenderButton(props: PlateProps): any
 	}, {
 		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 		Edge = React.createElement(ui.Outline, { color = color }),
+		Prompt = buttonPrompt(props.surrenderAction),
 	})
 end
 
@@ -323,6 +359,7 @@ local function WipeReviveModal(props: { world: Instance, isCovered: () -> boolea
 	local world = props.world
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
+	local input = Scaled.useInput()
 	local state = hooks.useAttributes(world, WIPE_ATTRIBUTES)
 	local surrenderedAttr = hooks.useAttribute(player, Attr.Player.WipeSurrendered) == true
 	local saved = numberOf(hooks.useAttribute(player, Attr.Player.GroupRevives))
@@ -399,6 +436,9 @@ local function WipeReviveModal(props: { world: Instance, isCovered: () -> boolea
 		elseif isSolo then "RENDIRSE AHORA"
 		else `RENDIRSE ({surrenderCount}/{squadCount})`
 
+	local canSurrender = not alreadySurrendered and phase == "idle"
+	local reviveAction: Prompts.Action?, surrenderAction: Prompts.Action? = promptActions(input, slot, canSurrender)
+
 	return React.createElement(Scaled.Frame, nil, {
 		Backdrop = React.createElement("TextButton", {
 			Size = UDim2.fromScale(1, 1),
@@ -426,9 +466,11 @@ local function WipeReviveModal(props: { world: Instance, isCovered: () -> boolea
 			isPaused = numberOf(state.WipePausedUntil) > 0,
 			teammateText = RevivePurchase.teammateText(saved, teammates),
 			slot = slot,
+			reviveAction = reviveAction,
+			surrenderAction = surrenderAction,
 			reviveRef = reviveRef,
 			onRevive = onRevive,
-			canSurrender = not alreadySurrendered and phase == "idle",
+			canSurrender = canSurrender,
 			surrenderLabel = surrenderLabel,
 			surrenderRef = surrenderRef,
 			onSurrender = onSurrender,

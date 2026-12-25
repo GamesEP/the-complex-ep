@@ -1,7 +1,8 @@
 --!strict
 --[[
 	The CONTROLES tab of the settings window: the desktop control scheme, its options with a mouse and
-	the keys it gives. No hooks: the window reads the attributes and hands them down.
+	the keys it gives, or the gamepad's buttons while there is one in use. No hooks: the window reads the
+	attributes and hands them down.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.core.Net.Remotes)
 local ControlSchemes = require(Shared.features.controls.ControlSchemes)
+local Prompts = require(Shared.features.controls.Prompts)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -141,7 +143,7 @@ local function MouseOptionsSection(props: { settings: ControlSchemes.Settings, o
 		DashCursor = React.createElement(ToggleRow, {
 			order = 3,
 			label = "Dash hacia el cursor",
-			detail = "Por defecto (NO) el Dash sigue tus teclas WASD para esquivar mientras atacas al cursor.",
+			detail = "Por defecto (NO) el Dash sigue tus teclas de movimiento para esquivar mientras atacas al cursor.",
 			value = s.mouseDashToCursor,
 			onToggle = function()
 				sendSetting({ mouseDashToCursor = not s.mouseDashToCursor })
@@ -159,8 +161,55 @@ local function MouseOptionsSection(props: { settings: ControlSchemes.Settings, o
 	})
 end
 
-local function KeybindSummary(props: { scheme: ControlSchemes.SchemeId, order: number })
-	local rows = ControlSchemes.controlsRows(props.scheme)
+local function keyText(order: number, text: string)
+	return React.createElement("TextLabel", {
+		ZIndex = CONTENT_Z,
+		LayoutOrder = order,
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Font = ui.MONO_FONT,
+		TextSize = 12,
+		TextColor3 = ui.TEXT,
+		Text = text,
+	})
+end
+
+-- The inputs of one row: those of one way together, and a bar between two ways.
+local function rowInputs(row: Prompts.Row): { [string]: any }
+	local children: { [string]: any } = {
+		List = React.createElement("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, 4),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	}
+	if row.note then
+		children.Note = keyText(1, row.note)
+	end
+	local order = 1
+	for wayIndex, way in row.ways do
+		if wayIndex > 1 then
+			order += 1
+			children[`Bar_{order}`] = keyText(order, "/")
+		end
+		for _, prompt in way do
+			order += 1
+			children[`Input_{order}`] = React.createElement(ui.InputGlyph, {
+				layoutOrder = order,
+				prompt = prompt,
+				size = 18,
+				zIndex = CONTENT_Z,
+			})
+		end
+	end
+	return children
+end
+
+local function KeybindSummary(props: { mode: Prompts.Mode, scheme: ControlSchemes.SchemeId, order: number })
+	local rows = Prompts.rows(props.mode, props.scheme)
 	local children: { [string]: any } = {
 		Stack = React.createElement("UIListLayout", {
 			Padding = UDim.new(0, 4),
@@ -182,7 +231,7 @@ local function KeybindSummary(props: { scheme: ControlSchemes.SchemeId, order: n
 		children[`Row_{idx}`] = React.createElement("Frame", {
 			ZIndex = CONTENT_Z,
 			LayoutOrder = idx,
-			Size = UDim2.new(1, 0, 0, 18),
+			Size = UDim2.new(1, 0, 0, 20),
 			BackgroundTransparency = 1,
 		}, {
 			Action = React.createElement("TextLabel", {
@@ -193,20 +242,15 @@ local function KeybindSummary(props: { scheme: ControlSchemes.SchemeId, order: n
 				TextSize = 12,
 				TextColor3 = ui.MUTED,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = row.action,
+				Text = row.label,
 			}),
-			Keys = React.createElement("TextLabel", {
+			Keys = React.createElement("Frame", {
 				ZIndex = CONTENT_Z,
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.fromScale(1, 0),
 				Size = UDim2.new(0.42, 0, 1, 0),
 				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = 12,
-				TextColor3 = ui.TEXT,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = row.keys,
-			}),
+			}, rowInputs(row)),
 		})
 	end
 	return React.createElement("Frame", {
@@ -231,7 +275,11 @@ local function KeybindSummary(props: { scheme: ControlSchemes.SchemeId, order: n
 end
 
 -- What goes in the window's body.
-function ControlsPanel.children(settings: ControlSchemes.Settings, compact: boolean): { [string]: any }
+function ControlsPanel.children(
+	settings: ControlSchemes.Settings,
+	compact: boolean,
+	mode: Prompts.Mode
+): { [string]: any }
 	local children: { [string]: any } = {}
 	for idx, schemeId: ControlSchemes.SchemeId in ControlSchemes.ORDER do
 		children[`Scheme_{schemeId}`] = React.createElement(SchemeCard, {
@@ -247,10 +295,14 @@ function ControlsPanel.children(settings: ControlSchemes.Settings, compact: bool
 			order = 10,
 		})
 	end
-	children.Summary = React.createElement(KeybindSummary, {
-		scheme = settings.scheme,
-		order = 20,
-	})
+	-- A phone's buttons are all on the screen: there is nothing to list.
+	if mode ~= "touch" then
+		children.Summary = React.createElement(KeybindSummary, {
+			mode = mode,
+			scheme = settings.scheme,
+			order = 20,
+		})
+	end
 	children.ParityNote = React.createElement("TextLabel", {
 		ZIndex = CONTENT_Z,
 		LayoutOrder = 30,

@@ -73,6 +73,9 @@ treats hybrid/emulated touch devices as touch whenever the last or preferred inp
 touch actuators never overlap Jump at any scale. Consumers read the `Layout.state` atom instead of
 branching once at build time.
 
+`UI.mount`'s provider also carries the device the prompts are for and the control scheme:
+`Scaled.useInput()`, `{ mode, scheme }`. It is not the layout; see [controls.md](controls.md#prompts).
+
 ---
 
 ## State

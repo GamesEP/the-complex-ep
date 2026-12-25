@@ -190,6 +190,14 @@ local function closeButton(sizes: Parts.Sizes, onClose: () -> ())
 		}, {
 			Corner = React.createElement(ui.Round),
 			Edge = React.createElement(ui.Outline),
+			Prompt = React.createElement(ui.InputGlyph, {
+				action = "back",
+				isGamepadOnly = true,
+				size = 16,
+				anchorPoint = Vector2.new(1, 1),
+				position = UDim2.new(1, 4, 1, 4),
+				zIndex = 9,
+			}),
 		}),
 	})
 end
@@ -264,6 +272,25 @@ local function tabBar(sizes: Parts.Sizes, rect: Parts.Rect, current: Progression
 					BackgroundColor3 = ui.HAZARD,
 					BorderSizePixel = 0,
 					ZIndex = 7,
+				})
+				else nil,
+			Previous = if index == 1
+				then React.createElement(ui.InputGlyph, {
+					action = "tabPrevious",
+					isGamepadOnly = true,
+					size = 16,
+					position = UDim2.fromOffset(-4, -4),
+					zIndex = 8,
+				})
+				else nil,
+			Next = if index == #tabs
+				then React.createElement(ui.InputGlyph, {
+					action = "tabNext",
+					isGamepadOnly = true,
+					size = 16,
+					anchorPoint = Vector2.new(1, 0),
+					position = UDim2.new(1, 4, 0, -4),
+					zIndex = 8,
 				})
 				else nil,
 		})

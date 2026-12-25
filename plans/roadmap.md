@@ -1034,7 +1034,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     ([docs/controls.md](../docs/controls.md)). Pending in Studio: everything under **Verify** but
     `make check`, and the window with a real gamepad.
 
-- [ ] **RP-11 · Dynamic input glyph prompts (PC / Xbox / PlayStation / Touch)**
+- [~] **RP-11 · Dynamic input glyph prompts (PC / Xbox / PlayStation / Touch)**
   - **Area:** UI / Input · **Depends on:** `RP-08`
   - **Work:** Add a small shared client helper listening to `UserInputService.LastInputTypeChanged`
     so every keycap badge in `CombatHud`, `UpgradeChoice`, `RunResult`, `HubPartyUi`, and
@@ -1042,6 +1042,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     buttons, or clean touch tap targets with no desktop keycaps cluttering phone screens).
   - **Verify:** Switching between keyboard, gamepad, and touch emulation in Studio updates all visible
     prompts cleanly with zero layout overflow.
+  - **Written 2026-12-24:** the helper listens to `PreferredInput`, not to the last input, which misfires on
+    hybrid devices ([docs/controls.md](../docs/controls.md#prompts)). Pending in Studio: everything under
+    **Verify**, and the button images with a real Xbox and PlayStation gamepad.
 
 - [ ] **RP-12 · Zero-text "Learn by Fighting" onboarding & combat feedback polish**
   - **Area:** UX / Polish · **Depends on:** `HS-32`

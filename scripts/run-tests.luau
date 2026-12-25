@@ -23,6 +23,7 @@ local Sandbox = require("./lib/sandbox")
 local CombatSim = require("./lib/combat-sim-harness")
 
 local LAYOUT_SOURCE = "src/client/ui/ScreenMetrics.luau"
+local INPUT_MODE_SOURCE = "src/client/ui/InputMode.luau"
 local VFX_BUDGET_SOURCE = "src/client/core/VfxBudget.luau"
 local FEATURES_DIR = "src/client/features"
 local CHARM_DIR = "Packages/_Index/littensy_charm@0.11.0/charm/src"
@@ -218,7 +219,10 @@ end
 -- takes, so the services are the erroring stub — if `metrics` ever touches one, this fails with
 -- the member that did it rather than quietly testing something else.
 local function layoutModule(): any
-	return Sandbox.run(LAYOUT_SOURCE, {
+	local stub = requireStub("ScreenMetrics")
+	local env: { [string]: any }
+	env = {
+		script = { Parent = { InputMode = "InputMode" } },
 		workspace = Sandbox.service("workspace"),
 		game = {
 			GetService = function(_self: any, name: string): any
@@ -228,10 +232,13 @@ local function layoutModule(): any
 				return Sandbox.service(name)
 			end,
 		},
-		require = requireStub("ScreenMetrics"),
+		require = function(target: any): any
+			return if target == "InputMode" then Sandbox.run(INPUT_MODE_SOURCE, env) else stub(target)
+		end,
 		print = collect,
 		warn = collect,
-	})
+	}
+	return Sandbox.run(LAYOUT_SOURCE, env)
 end
 
 --=============================================================================

@@ -23,6 +23,8 @@ local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
 local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 
+local InputMode = require(script.Parent.InputMode)
+
 export type Metrics = {
 	scale: number,
 	compact: boolean,
@@ -117,15 +119,11 @@ local function touchNow(): boolean
 		return forcedTouch
 	end
 	local lastIsTouch = UserInputService:GetLastInputType() == Enum.UserInputType.Touch
-	local prefIsTouch = false
-	pcall(function()
-		prefIsTouch = (UserInputService :: any).PreferredInput == (Enum :: any).PreferredInput.Touch
-	end)
 	return Layout.isTouchInput(
 		UserInputService.TouchEnabled,
 		UserInputService.KeyboardEnabled,
 		lastIsTouch,
-		prefIsTouch
+		InputMode.mode() == "touch"
 	)
 end
 
@@ -251,6 +249,7 @@ end
 function Layout._force(viewport: Vector2?, touch: boolean?)
 	forcedViewport = viewport
 	forcedTouch = touch
+	InputMode.force(touch)
 	recompute()
 end
 
@@ -289,6 +288,7 @@ function Layout.start()
 		return
 	end
 	started = true
+	InputMode.start()
 	recompute()
 
 	local viewportConnection: RBXScriptConnection? = nil
@@ -319,10 +319,8 @@ function Layout.start()
 	UserInputService.LastInputTypeChanged:Connect(function()
 		recompute()
 	end)
-	pcall(function()
-		UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-			recompute()
-		end)
+	Charm.subscribe(InputMode.mode, function()
+		recompute()
 	end)
 
 	if RunService:IsStudio() then

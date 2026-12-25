@@ -30,7 +30,6 @@ local StarterGui = game:GetService("StarterGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
-local ControlSchemes = require(Shared.features.controls.ControlSchemes)
 local Blessings = require(Shared.features.monetization.Blessings)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local StyleRankRule = require(Shared.features.style.StyleRank)
@@ -102,6 +101,7 @@ end
 local function CombatHud(props: any): any
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
+	local input = Scaled.useInput()
 
 	local health = hooks.useAttribute(player, Attr.Player.Health) or 0
 	local maxHealth = hooks.useAttribute(player, Attr.Player.MaxHealth) or Config.PLAYER_MAX_HEALTH
@@ -127,11 +127,6 @@ local function CombatHud(props: any): any
 	local hasDoubleDash = hooks.useAttribute(player, Attr.Player.HasDoubleDash) == true
 	local hasDashBoost = hooks.useAttribute(player, Attr.Player.HasDashBoost) == true
 	local hasSwiftDash = hooks.useAttribute(player, Attr.Player.HasSwiftDash) == true
-	local rawControlScheme = hooks.useAttribute(player, Attr.Player.ControlScheme)
-	local controlScheme: ControlSchemes.SchemeId = if ControlSchemes.isValidScheme(rawControlScheme)
-		then rawControlScheme :: ControlSchemes.SchemeId
-		else ControlSchemes.defaults().scheme
-	local keycaps = ControlSchemes.keycaps(controlScheme)
 
 	-- Active ability slots and levels come from drafted run upgrades (`AbilitySlot1..3`).
 	local rawSlot1 = hooks.useAttribute(player, Attr.Player.AbilitySlot1)
@@ -264,7 +259,6 @@ local function CombatHud(props: any): any
 				overcharge = if hasOvercharge then overchargeMeter else nil,
 				-- The server clears `OverchargeUntil` when the burst ends, so this re-renders then.
 				overchargeActive = hasOvercharge and overchargeUntil > 0,
-				overchargeKey = keycaps.overcharge,
 				kick = styleKick,
 				topOffset = topOffset,
 				rightOffset = ui.MARGIN + settingsSize + SETTINGS_GAP,
@@ -320,7 +314,7 @@ local function CombatHud(props: any): any
 			slotAbility = slotAbility,
 			slotLevel = slotLevel,
 			slotTimers = slotTimers,
-			keycaps = keycaps,
+			input = input,
 			overchargeReady = hasOvercharge and overchargeMeter >= 1 and overchargeUntil <= 0,
 		}),
 		-- In the corner, with the style plate moved in: any lower on the right is the upgrade cards'.

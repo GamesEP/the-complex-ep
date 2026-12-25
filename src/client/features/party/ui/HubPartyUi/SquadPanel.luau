@@ -533,6 +533,16 @@ local function ChainedLaunchButton(props: {
 					else "INICIAR RUN EN SOLITARIO",
 				ZIndex = 8,
 			}),
+			Prompt = if active
+				then React.createElement(ui.InputGlyph, {
+					action = "confirm",
+					size = 20,
+					-- On the corner: between the label and the chain there is no room in a narrow window.
+					anchorPoint = Vector2.new(1, 1),
+					position = UDim2.new(1, 4, 1, 4),
+					zIndex = 8,
+				})
+				else nil,
 		}),
 	})
 end

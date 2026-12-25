@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Prompts = require(Shared.features.controls.Prompts)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -105,17 +106,6 @@ local function abilityActuator(spec: AbilitySlotSpec, props: any, touch: boolean
 	local timer = props.slotTimers[slot]
 	local selected = props.activeSlot == slot
 	local level = props.slotLevel[slot]
-	local keycaps = props.keycaps
-	local directKey = if keycaps
-			and keycaps.directSlotCast
-			and keycaps.slotCastKeys
-		then keycaps.slotCastKeys[slot]
-		else nil
-	local castKey = if keycaps then keycaps.ability else "E"
-	local keycap = if directKey
-		then (if level >= 2 then `{directKey}·N{level}` else directKey)
-		elseif level >= 2 then (if selected then `{slot}·{castKey}·N{level}` else `{slot}·N{level}`)
-		else (if selected then `{slot}·{castKey}` else `{slot}`)
 
 	return React.createElement(ui.Actuator, {
 		name = spec.name,
@@ -129,8 +119,9 @@ local function abilityActuator(spec: AbilitySlotSpec, props: any, touch: boolean
 		subLabel = abilityTimer(timer.remain),
 		subTextSize = if touch then 17 else 16,
 		subColor = ui.TEXT,
-		keycap = keycap,
-		hideKeycap = touch,
+		prompt = Prompts.slot(slot, props.activeSlot, props.input.mode, props.input.scheme),
+		-- A phone's actuators have no room for it.
+		tag = if level >= 2 and not touch then `N{level}` else nil,
 		interactive = true,
 		onPress = if touch
 			then spec.touchAction
@@ -155,10 +146,6 @@ local function HazardArc(props: any)
 	local dashPos = if touch then UDim2.new(1, -(clear + 6), 1, -4) else UDim2.new(1, -82, 1, -6)
 	local blockPos = if touch then UDim2.new(1, -(clear + 74), 1, -12) else UDim2.new(1, -138, 1, -20)
 
-	local atkKeycap = if props.keycaps then props.keycaps.attack else "LMB"
-	local dashKeycap = if props.keycaps then props.keycaps.dash else "SH"
-	local blockKeycap = if props.keycaps then props.keycaps.block else "RMB"
-
 	local children: { [string]: any } = {
 		Attack = React.createElement(ui.Actuator, {
 			name = "Attack",
@@ -178,8 +165,7 @@ local function HazardArc(props: any)
 				)
 				else nil,
 			subColor = if props.grabbed then ui.GRAB elseif props.chargingHeavy then ui.HEAVY else ui.MUTED,
-			keycap = atkKeycap,
-			hideKeycap = touch,
+			action = "attack",
 			interactive = touch,
 			onPress = CombatInput.beginAttack,
 			onRelease = CombatInput.endAttack,
@@ -192,8 +178,7 @@ local function HazardArc(props: any)
 			fill = props.dashCharge,
 			label = "DSH",
 			subLabel = props.dashSubLabel,
-			keycap = dashKeycap,
-			hideKeycap = touch,
+			action = "dash",
 			interactive = touch,
 			onPress = CombatInput.dash,
 		}),
@@ -208,8 +193,7 @@ local function HazardArc(props: any)
 			label = "BLK",
 			subLabel = if props.blocking then "GUARD" else "PARRY",
 			subColor = if props.blocking then ui.HAZARD else ui.MUTED,
-			keycap = blockKeycap,
-			hideKeycap = touch,
+			action = "block",
 			interactive = touch,
 			onPress = CombatInput.beginBlock,
 			onRelease = CombatInput.endBlock,
@@ -225,7 +209,6 @@ local function HazardArc(props: any)
 			fill = 1,
 			fillColor = OVERCHARGE_COLOR,
 			label = "SOB",
-			hideKeycap = true,
 			interactive = true,
 			onPress = CombatInput.overcharge,
 		})

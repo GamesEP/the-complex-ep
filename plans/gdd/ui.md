@@ -53,6 +53,8 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   `U`/`I`/`O` en el esquema *Solo teclado*, o toque directo en móvil), mostrando dinámicamente las
   teclas del esquema activo, además de indicadores discretos para pasivas de movimiento activas
   (doble salto, doble dash).
+- En todas las pantallas, cada acción con atajo muestra la tecla, el botón del ratón o el botón del
+  mando que se tiene en la mano, y cambia al coger otro. En táctil no se muestra ninguno.
 - Quién trajo cada bendición de la run (`Bendición del Filo, de Ana`), bajo la vida del grupo.
 - Botón discreto `≡`, el mismo en el Hub (arriba a la derecha), `StartScreen` y `CombatHud` (en la
   esquina, junto al rango de estilo) y en todos los dispositivos, que abre la ventana **AJUSTES**
@@ -60,7 +62,7 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   Select del mando. Tiene dos pestañas; en táctil se abre en la segunda:
   - **CONTROLES:** el jugador elige entre **Movimiento (Clásico)**, **Apuntado con ratón** (con
     opciones de asistencia, dash al cursor y mira en el suelo) y **Solo teclado**, con resumen visual
-    de atajos en vivo.
+    de atajos en vivo (los botones del mando si hay uno en uso; en táctil no sale).
   - **SONIDO Y PANTALLA:** volumen de la música, volumen de los efectos y temblor de cámara, de 0 a
     100 %, y **efectos ligeros**: menos chispas, humo, escombros y luces, y el fuego del escenario
     apagado. Los avisos de peligro no cambian nunca. Se guardan por jugador.
@@ -72,8 +74,8 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
     afijo (`CD-02`). Los enemigos que se pueden rematar con Golpe de Gracia **brillan** con un
     contorno blanco dorado que late (`CD-07`).
   - Si el jugador tiene la pasiva de Sobrecarga, su **medidor azul** bajo la letra de estilo
-    (`SOBRECARGA · R` cuando está lleno, `SOBRECARGA ACTIVA` mientras dura), y en táctil un botón
-    `SOB` sobre el arco de acciones que solo aparece con el medidor lleno (`CD-08`).
+    (`SOBRECARGA` y su tecla o botón cuando está lleno, `SOBRECARGA ACTIVA` mientras dura), y en
+    táctil un botón `SOB` sobre el arco de acciones que solo aparece con el medidor lleno (`CD-08`).
   - La letra de estilo **se hincha y vuelve** cuando sube (`CD-04`).
   - Sobre cada enemigo que te tiene como objetivo, una **marca roja ▼** que solo ves tú (`CD-03`).
   - El Golpe de Gracia tiene su propio estallido blanco dorado y una sacudida de cámara más fuerte

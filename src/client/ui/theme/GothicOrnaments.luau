@@ -12,8 +12,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local Prompts = require(Shared.features.controls.Prompts)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
+local Scaled = require(script.Parent.Parent.DesignScale)
+local InputGlyph = require(script.Parent.InputGlyph)
 local Theme = require(script.Parent.Palette)
 
 local Gothic = {}
@@ -647,15 +650,18 @@ end
 
 export type KeycapSealStyle = "wax" | "runeStone" | "iron"
 
--- Sculpted top-right keycap seal (`Q`, `E`, `F`): crimson wax seal for Epic/Legendary, carved
--- cyan runic stone for Passives, or forged iron/silver medallion for Rare/Abilities.
+-- Sculpted top-right seal with the prompt of `action`: crimson wax seal for Epic/Legendary, carved
+-- cyan runic stone for Passives, or forged iron/silver medallion for Rare/Abilities. Nothing on touch.
 function Gothic.KeycapSeal(props: {
-	keycap: string,
+	action: Prompts.Action,
 	style: KeycapSealStyle,
 	accentColor: Color3,
 	compact: boolean?,
 	zIndex: number?,
-})
+}): any
+	if Scaled.useInput().mode == "touch" then
+		return nil
+	end
 	local z = props.zIndex or 8
 	local sz = if props.compact then 24 else 28
 	local bg = if props.style == "wax"
@@ -698,16 +704,14 @@ function Gothic.KeycapSeal(props: {
 				Transparency = 0.45,
 			}),
 		}),
-		Letter = React.createElement("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Font = Theme.DISPLAY_FONT,
-			TextSize = if props.compact then 14 else 16,
-			TextColor3 = textCol,
-			TextStrokeColor3 = Theme.INK,
-			TextStrokeTransparency = 0.35,
-			Text = props.keycap,
-			ZIndex = z + 2,
+		Prompt = React.createElement(InputGlyph, {
+			action = props.action,
+			size = sz,
+			isPlain = true,
+			color = textCol,
+			anchorPoint = Vector2.new(0.5, 0.5),
+			position = UDim2.fromScale(0.5, 0.5),
+			zIndex = z + 2,
 		}),
 	})
 end

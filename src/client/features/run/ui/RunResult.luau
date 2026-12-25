@@ -452,9 +452,11 @@ local function PlateButtons(props: PlateProps): any
 			TextColor3 = if again.enabled then ui.INK else ui.TEXT,
 			Text = if again.countdown
 				then props.secondsLeft:map(function(seconds: number)
-					return `{again.label} · {seconds} s`
+					-- The display font draws small, uneven digits.
+					return `{again.label} · <font face="{ui.MONO_FONT.Name}">{seconds} s</font>`
 				end)
 				else again.label,
+			RichText = true,
 			ref = props.againRef,
 			[React.Event.Activated] = props.onAgain,
 		}, {
@@ -790,8 +792,8 @@ function screen.start(): UI.Screen
 		if not isOver(world) then
 			return Enum.ContextActionResult.Pass
 		end
-		-- The key presses the focused button, which Roblox does by itself.
-		if hasFocus() then
+		-- The key presses the focused button, which Roblox does by itself, on this screen or another.
+		if GuiService.SelectedObject then
 			return Enum.ContextActionResult.Pass
 		end
 		if inputState == Enum.UserInputState.Begin and ReplayStore.confirmsAgain(situationNow(world)) then

@@ -18,6 +18,7 @@ local ui = require(Client.ui.theme.Widgets)
 local ONE_LINE_WIDTH = 34
 local LINE_SPACE = 6
 local ROW_GAP = 4
+local COLUMN_GAP = 8
 local DIVIDER_GAP = 6
 
 export type Member = {
@@ -86,7 +87,7 @@ local function memberRow(member: Member, order: number, width: number, textSize:
 			textSize = textSize,
 			color = ui.TEXT,
 			position = UDim2.new(),
-			size = UDim2.new(if oneLine then 0.38 else 1, 0, 0, line),
+			size = if oneLine then UDim2.new(0.38, -COLUMN_GAP, 0, line) else UDim2.new(1, 0, 0, line),
 		}),
 		Title = rowText({
 			text = member.title,

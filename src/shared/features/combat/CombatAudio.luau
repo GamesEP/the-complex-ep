@@ -37,6 +37,9 @@ local ABILITY_CAST_CUES: { [string]: string } = {
 	healPulse = "abilitySanctuary",
 	protectField = "abilityBarrier",
 	shockwave = "abilityShockwave",
+	lightLance = "abilityLightLance",
+	frostSeal = "abilityFrostSeal",
+	plagueScythe = "abilityPlagueScythe",
 }
 
 local BOSS_ENTRY_CUES: { [string]: string } = {

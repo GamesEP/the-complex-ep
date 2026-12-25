@@ -241,6 +241,33 @@ Config.SFX = {
 		pitchSpread = 0.04,
 		maxDistance = 110,
 	},
+	-- Lanza de Luz (`lightLance`): bright bell-like throw.
+	abilityLightLance = {
+		file = "ability-light-lance.ogg",
+		fallbackId = 74127269441035,
+		volume = 0.8,
+		pitch = 1.0,
+		pitchSpread = 0.04,
+		maxDistance = 100,
+	},
+	-- Sello de Escarcha (`frostSeal`): ice crackling across the floor, settling into a low hum.
+	abilityFrostSeal = {
+		file = "ability-frost-seal.ogg",
+		fallbackId = 138533090376585,
+		volume = 0.8,
+		pitch = 1.0,
+		pitchSpread = 0.03,
+		maxDistance = 100,
+	},
+	-- Guadaña de Peste (`plagueScythe`): heavy wet swish.
+	abilityPlagueScythe = {
+		file = "ability-plague-scythe.ogg",
+		fallbackId = 140277245983305,
+		volume = 0.8,
+		pitch = 1.0,
+		pitchSpread = 0.05,
+		maxDistance = 90,
+	},
 
 	-- =========================================================================
 	-- Drops

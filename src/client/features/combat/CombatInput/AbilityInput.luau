@@ -263,6 +263,9 @@ local SHARED_ABILITY_ANIM: { [string]: { action: string, step: number? } } = {
 	healPulse = { action = "healPulse" },
 	protectField = { action = "protectField" },
 	shockwave = { action = "shockwave" },
+	lightLance = { action = "lightLance" },
+	frostSeal = { action = "frostSeal" },
+	plagueScythe = { action = "plagueScythe" },
 }
 
 -- Every drafted ability on the shared `UseAbility` remote: unified with the combat state machine so

@@ -29,7 +29,7 @@ function RunTally.add(player: Player, counter: RunTitles.Counter, amount: number
 	tally[counter] += amount
 end
 
--- Health an enemy lost. With no attacker (a hazard, a poison tick) it is nobody's.
+-- Health an enemy lost. With no attacker (a hazard, a poison whose caster left) it is nobody's.
 function RunTally.addDamage(attacker: Player?, lost: number, isBoss: boolean)
 	if not attacker then
 		return

@@ -194,7 +194,8 @@ run a second time.
   room. Only the party that travelled together can join.
 - The HUD bars of Rugido, Coraza and Barrera do not know `abilityDuration` (nor the ability's level):
   the bar stays full a little longer. The seconds shown are right.
-- A kill by a poison tick has no killer, so `dropChance` does not count for it.
+- A kill by a poison tick counts for whoever cast the poison. If they have left the game it has no
+  killer, so no `dropChance` counts for it.
 - The extras (protocols, blessing, boost) are not passed to `Progression.payout` yet: `RP-33`,
   `RP-36` and `RP-37` add them.
 

@@ -47,8 +47,11 @@ export type Enemies = {
 	isFinishable: (Enemy) -> boolean,
 	-- Runs an enemy's movement at `factor` of real time until `untilAt` (perfect dodge, CD-05).
 	slow: (Enemy, number, number) -> (),
-	-- CD-09: damage over time, and whether an enemy is running slowed right now.
-	poison: (Enemy, number, number) -> (),
+	-- The slow of a floor zone, refreshed while the enemy stays in it: a deeper one is left alone.
+	holdSlow: (Enemy, number, number) -> (),
+	-- CD-09: damage over time in the name of the player given, and whether an enemy is running
+	-- slowed right now.
+	poison: (Enemy, number, number, Player?) -> (),
 	isSlowed: (Enemy) -> boolean,
 }
 
@@ -61,6 +64,14 @@ export type HealZone = {
 	untilAt: number,
 	nextTickAt: number,
 	healScale: number?,
+}
+-- A Sello de Escarcha on the floor. It names no owner: it slows until it expires or the room goes,
+-- whatever happens to its caster.
+export type FrostSeal = {
+	position: Vector3,
+	radius: number,
+	untilAt: number,
+	nextTickAt: number,
 }
 export type Boomerang = {
 	owner: Player,
@@ -158,6 +169,7 @@ export type Context = {
 	activeHitboxes: { ActiveHitbox },
 	boomerangs: { Boomerang },
 	healZones: { HealZone },
+	frostSeals: { FrostSeal },
 }
 
 return {}

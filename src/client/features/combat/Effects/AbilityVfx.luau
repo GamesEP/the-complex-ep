@@ -97,13 +97,7 @@ function AbilityVfx.sharedAbilityLocal(abilityId: string)
 	end
 	if abilityId == "execute" then
 		PlayerAnimator.playLocal("attack", Config.COMBO_HITS)
-	elseif
-		abilityId == "taunt"
-		or abilityId == "bulwark"
-		or abilityId == "healPulse"
-		or abilityId == "protectField"
-		or abilityId == "shockwave"
-	then
+	elseif Config.ANIMATIONS[abilityId] then
 		PlayerAnimator.playLocal(abilityId)
 	end
 end

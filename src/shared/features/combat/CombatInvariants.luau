@@ -2,12 +2,11 @@
 --[[
 	Cross-config and client/server combat invariants verified both offline (`make test`) and at
 	Studio startup (`SelfTests.run`). Catches silent timing drift across Config/Combat,
-	Config/Animations, CombatAnim curves, Net/Contract rate limits, and shared action guards.
+	Config/Animations and its impact peaks, Net/Contract rate limits, and shared action guards.
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
 local Contract = require(script.Parent.Parent.Parent.core.Net.Contract)
-local CombatAnim = require(script.Parent.CombatAnim)
 local CombatState = require(script.Parent.CombatState)
 local PermanentStats = require(script.Parent.Parent.progression.PermanentStats)
 local Progression = require(script.Parent.Parent.progression.Progression)
@@ -91,9 +90,9 @@ local function checkPhaseOrderingAndPeaks()
 
 	-- Visual impact peak must complete at or before cancelAt (+1 frame tolerance) so canceling on
 	-- frame 1 of recovery never truncates the action's visual apex.
-	for animKey, peakU in pairs(CombatAnim.IMPACT_PEAK_U) do
+	for animKey, peakU in pairs(Config.ANIM_IMPACT_PEAK_U) do
 		local spec = Config.ANIMATIONS[animKey]
-		assert(spec ~= nil, `IMPACT_PEAK_U names unknown animation "{animKey}"`)
+		assert(spec ~= nil, `ANIM_IMPACT_PEAK_U names unknown animation "{animKey}"`)
 		local peakSeconds = peakU * spec.duration
 		assert(
 			peakSeconds <= spec.cancelAt + PEAK_CANCEL_TOLERANCE,

@@ -1,5 +1,5 @@
 """
-Part 2A — Player combat feedback & all 9 active ability SFX recipes.
+Part 2A — Player combat feedback & active ability SFX recipes.
 Each function returns normalized mono float64 samples at 44,100 Hz.
 """
 
@@ -219,6 +219,58 @@ def ability_shockwave() -> np.ndarray:
     return finalize(cathedral_reverb(soft_clip(0.9 * bolt + 0.95 * thunder + 1.0 * boom + 0.65 * arcs, 1.75), 0.45, 0.26))
 
 
+def ability_light_lance() -> np.ndarray:
+    """Lanza de Luz: a bright bell strike thrown forward on a rush of air."""
+    t = time_grid(0.62)
+    rng = rng_for("ability-light-lance.ogg")
+    bell = modal_ring(
+        t,
+        [1174.66, 1760.0, 2349.32, 3520.0, 4698.63],
+        [0.26, 0.20, 0.15, 0.10, 0.06],
+        [0.55, 0.48, 0.36, 0.22, 0.12],
+        attack=0.003,
+        pitch_bend=1.06,
+    )
+    throw = swept_noise(t, rng, 900.0, 5200.0, 0.45) * env_ad(t, 0.02, 3.2)
+    body = sub_impact(t, 240.0, 80.0, 0.07)
+    return finalize(cathedral_reverb(0.85 * bell + 0.7 * throw + 0.4 * body, 0.42, 0.26))
+
+
+def ability_frost_seal() -> np.ndarray:
+    """Sello de Escarcha: ice crackling out across the floor, settling into a low hum."""
+    t = time_grid(0.92)
+    rng = rng_for("ability-frost-seal.ogg")
+    palms = sub_impact(t, 150.0, 48.0, 0.11)
+    shards = glass_shards(0.92, rng, count=18, spread=0.3, base_freq=2600.0)
+    crackle = np.zeros_like(t)
+    for _ in range(22):
+        pos = float(rng.uniform(0.01, 0.42))
+        seg = time_grid(0.03)
+        snap = bandpass(rng.standard_normal(len(seg)), 1800.0, 6200.0) * env_exp(seg, 0.0006, 0.006)
+        place_event(crackle, snap, pos, float(rng.uniform(0.3, 0.8)))
+    # The hum rises while the crackle dies away, so the zone sounds like it stays.
+    hum = modal_ring(t, [98.0, 147.0, 196.0], [0.7, 0.6, 0.45], [0.6, 0.4, 0.22], attack=0.22)
+    return finalize(cathedral_reverb(0.65 * palms + 0.55 * shards + 0.7 * crackle + 0.6 * hum, 0.42, 0.26))
+
+
+def ability_plague_scythe() -> np.ndarray:
+    """Guadaña de Peste: a heavy, wet swish with drops falling behind the blade."""
+    t = time_grid(0.58)
+    rng = rng_for("ability-plague-scythe.ogg")
+    swish = swept_noise(t, rng, 2100.0, 260.0, 0.6) * env_ad(t, 0.07, 2.2)
+    weight = sub_impact(t, 120.0, 40.0, 0.14)
+    # Slow gurgle under the swing: low noise opened and closed at an uneven rate.
+    gurgle = 0.5 + 0.5 * np.sin(2.0 * math.pi * (19.0 * t + 9.0 * t**2))
+    wet = bandpass(rng.standard_normal(len(t)), 180.0, 760.0) * gurgle * env_ad(t, 0.05, 1.7)
+    drops = np.zeros_like(t)
+    for _ in range(7):
+        pos = float(rng.uniform(0.16, 0.46))
+        seg = time_grid(0.05)
+        f = float(rng.uniform(420.0, 760.0))
+        place_event(drops, sine_sweep(seg, f, f * 1.9, 0.6) * env_exp(seg, 0.002, 0.012), pos, 0.6)
+    return finalize(soft_clip(0.95 * swish + 0.7 * weight + 0.6 * wet + 0.4 * drops, 1.5))
+
+
 PLAYER_RECIPES = {
     "player-double-jump.ogg": player_double_jump,
     "player-hurt.ogg": player_hurt,
@@ -234,4 +286,7 @@ PLAYER_RECIPES = {
     "ability-barrier-hit.ogg": ability_barrier_hit,
     "ability-barrier-break.ogg": ability_barrier_break,
     "ability-shockwave.ogg": ability_shockwave,
+    "ability-light-lance.ogg": ability_light_lance,
+    "ability-frost-seal.ogg": ability_frost_seal,
+    "ability-plague-scythe.ogg": ability_plague_scythe,
 }

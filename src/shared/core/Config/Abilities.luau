@@ -1,4 +1,4 @@
--- The nine active abilities a player drafts and levels through the run's 1-of-3 upgrade choices
+-- The active abilities a player drafts and levels through the run's 1-of-3 upgrade choices
 -- (plans/gdd/systems.md), and the tunables of each. Every number here is a starting value to tune
 -- by playing. See docs/abilities.md.
 local Combat = require(script.Parent.Combat)
@@ -77,6 +77,27 @@ Config.ABILITIES = {
 		color = Color3.fromRGB(205, 165, 255),
 		glyph = "~",
 	},
+	lightLance = {
+		name = "Lanza de Luz",
+		cooldown = 5,
+		readyAttribute = "LightLanceReadyAt",
+		color = Color3.fromRGB(255, 236, 170),
+		glyph = "L",
+	},
+	frostSeal = {
+		name = "Sello de Escarcha",
+		cooldown = 9,
+		readyAttribute = "FrostSealReadyAt",
+		color = Color3.fromRGB(120, 205, 255),
+		glyph = "*",
+	},
+	plagueScythe = {
+		name = "Guadaña de Peste",
+		cooldown = 6,
+		readyAttribute = "PlagueScytheReadyAt",
+		color = Color3.fromRGB(150, 215, 70),
+		glyph = "P",
+	},
 } :: { [string]: AbilityDef }
 
 -- Rugido (taunt): primal war cry that stuns every enemy in radius (interrupting windups/grabs)
@@ -123,5 +144,26 @@ Config.SHOCKWAVE_PUSH_SECONDS = 0.25
 Config.SHOCKWAVE_STUN_DURATION = 2.4
 Config.SHOCKWAVE_SLOW_FACTOR = 0.55
 Config.SHOCKWAVE_SLOW_SECONDS = 4.0
+
+-- Lanza de Luz (lightLance): a thrown lance that pierces every enemy in a straight line.
+Config.LIGHT_LANCE_RANGE = 40
+Config.LIGHT_LANCE_WIDTH = 5
+Config.LIGHT_LANCE_DAMAGE = 40
+
+-- Sello de Escarcha (frostSeal): a floor zone at the caster's feet. Enemies inside run at
+-- `FROST_SEAL_SLOW` of real time. The slow is refreshed every tick for `FROST_SEAL_LINGER_SECONDS`,
+-- which must outlast a tick or an enemy inside would speed up between two refreshes.
+Config.FROST_SEAL_RADIUS = 12
+Config.FROST_SEAL_SLOW = 0.35
+Config.FROST_SEAL_DURATION = 5
+Config.FROST_SEAL_TICK_SECONDS = 0.25
+Config.FROST_SEAL_LINGER_SECONDS = 0.5
+
+-- Guadaña de Peste (plagueScythe): a wide frontal cut that poisons whoever it hits.
+Config.PLAGUE_SCYTHE_RANGE = 13
+Config.PLAGUE_SCYTHE_ARC = 160
+Config.PLAGUE_SCYTHE_DAMAGE = 20
+Config.PLAGUE_SCYTHE_POISON_DPS = 8
+Config.PLAGUE_SCYTHE_POISON_SECONDS = 4
 
 return Config

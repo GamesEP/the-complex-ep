@@ -76,8 +76,9 @@ The same award that moves the letter fills `OverchargeMeter` for a player with t
 `EnemyService` reports a kill synchronously from inside `damage`, so `CombatHits.hitEnemy` sets
 `ctx.currentAttacker` around the damage call and `CombatService.currentAttacker()` names the
 killer while `onKill` runs. The Run's wiring passes `StyleService.dropBonus(killer)` plus the killer's
-permanent `dropChance` (`ProgressionService.dropBonus`) to `DropService.maybeSpawn`. A kill nobody's hit caused (a Detonante's friendly fire, a hazard) has
-no killer and no bonus.
+permanent `dropChance` (`ProgressionService.dropBonus`) to `DropService.maybeSpawn`. A kill by a poison
+tick has no current attacker; its killer is the poison's caster (`kill.by`). A kill nobody caused (a
+Detonante's friendly fire, a hazard) has no killer and no bonus.
 
 ## Not verified offline
 

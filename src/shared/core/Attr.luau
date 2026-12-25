@@ -101,6 +101,7 @@ Attr.Player = group("Player", {
 	DefenseBuffUntil = "DefenseBuffUntil",
 	Downed = "Downed",
 	ExecuteReadyAt = "ExecuteReadyAt",
+	FrostSealReadyAt = "FrostSealReadyAt",
 	FrostStacks = "FrostStacks",
 	FrostUntil = "FrostUntil",
 	GrabGoal = "GrabGoal",
@@ -127,6 +128,7 @@ Attr.Player = group("Player", {
 	-- Client-local: set from the Studio command bar to emulate a phone (ScreenMetrics).
 	LayoutTouch = "LayoutTouch",
 	LayoutViewport = "LayoutViewport",
+	LightLanceReadyAt = "LightLanceReadyAt",
 	MaxHealth = "MaxHealth",
 	MouseAimAssist = "MouseAimAssist",
 	MouseDashToCursor = "MouseDashToCursor",
@@ -149,6 +151,7 @@ Attr.Player = group("Player", {
 	PartyOrder = "PartyOrder",
 	PartyPrivacy = "PartyPrivacy",
 	PartyRole = "PartyRole",
+	PlagueScytheReadyAt = "PlagueScytheReadyAt",
 	-- The saved profile: "loading", "ready" or "unsaved" (docs/persistence.md).
 	ProfileStatus = "ProfileStatus",
 	ProtectBuffUntil = "ProtectBuffUntil",

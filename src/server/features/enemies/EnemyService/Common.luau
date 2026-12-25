@@ -279,11 +279,11 @@ end
 
 -- Reports the health a hit took; `before` is what it found. Never the overkill, nor what a boss's
 -- phase shift gave back.
-function Common.reportDamage(enemy: Enemy, before: number)
+function Common.reportDamage(enemy: Enemy, before: number, by: Player?)
 	local lost = before - math.max(enemy.health, 0)
 	local onDamaged = ctx.onDamaged
 	if onDamaged and lost > 0 then
-		onDamaged(lost, enemy.spec.isBoss == true)
+		onDamaged(lost, enemy.spec.isBoss == true, by)
 	end
 end
 

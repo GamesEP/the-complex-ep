@@ -136,10 +136,11 @@ export type Enemy = {
 	finishable: boolean,
 	-- Last published `TargetUserId` (CD-03).
 	targetUserId: number,
-	-- Poison (CD-09): damage per second, until when, and the next tick.
+	-- Poison (CD-09): damage per second, until when, the next tick, and whose it is.
 	poisonDps: number,
 	poisonUntil: number,
 	poisonNextTickAt: number,
+	poisonBy: Player?,
 }
 
 export type ShockRing = {
@@ -162,6 +163,8 @@ export type HitInfo = {
 	trueDamage: boolean?,
 	-- The attacker's bonus against elite armour; health damage ignores it.
 	armorMult: number?,
+	-- Who damage over time belongs to: it lands long after the hit, when nobody is attacking.
+	by: Player?,
 }
 
 export type HazardZone = {
@@ -284,9 +287,10 @@ export type Context = {
 	api: Api,
 	-- Dependencies handed to `start`.
 	hurt: HurtFn,
-	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean }) -> ())?,
+	-- `by` is only who a poison tick belongs to; a direct hit's attacker is combat's to know.
+	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean, by: Player? }) -> ())?,
 	-- Health an enemy really lost to a hit, before the kill it may cause is reported.
-	onDamaged: ((lost: number, isBoss: boolean) -> ())?,
+	onDamaged: ((lost: number, isBoss: boolean, by: Player?) -> ())?,
 	canGrab: ((Player) -> boolean)?,
 	setGrabbed: ((Player, boolean, number?, number?) -> ())?,
 	warnGrab: ((Player, number) -> ())?,

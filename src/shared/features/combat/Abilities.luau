@@ -1,8 +1,9 @@
 --!strict
 --[[
-	The maths of the nine drafted abilities, shared by both realms: how the defensive buffs cut
+	The maths of the drafted abilities, shared by both realms: how the defensive buffs cut
 	damage taken, the execute bonus, the boomerang dagger's flight path, how an ability's level
-	scales its damage and cooldown, and the crit roll every landed hit takes.
+	scales its damage and cooldown, the crit roll every landed hit takes, and how a slow and a poison
+	combine with the one an enemy already has.
 
 	The server reads these to decide how hard a hit lands; the client reads the same trajectory to
 	draw the boomerang where the server is hitting with it. The catalogue itself (names, cooldowns,
@@ -155,11 +156,56 @@ function Abilities.critMultiplier(critChance: number, roll: number): number
 	return 1
 end
 
+-- The slow a zone on the floor keeps refreshing: `(factor, untilAt)` for an enemy inside it at `now`.
+-- Unlike `Conditions.slow`, a deeper slow still running keeps its own end, or standing in the zone
+-- would stretch a parry's 1.2 s freeze for as long as the zone lasts.
+function Abilities.holdSlow(
+	currentFactor: number,
+	currentUntil: number,
+	factor: number,
+	untilAt: number,
+	now: number
+): (number, number)
+	if now >= currentUntil then
+		return factor, untilAt
+	end
+	if currentFactor < factor then
+		return currentFactor, currentUntil
+	end
+	return factor, math.max(currentUntil, untilAt)
+end
+
+-- Whether a new poison of `dps` becomes the one an enemy is dying of, and its caster the one its
+-- ticks are credited to. An equal one does not, so two players cannot trade a kill back and forth.
+function Abilities.poisonTakesOver(currentDps: number, currentUntil: number, dps: number, now: number): boolean
+	return now >= currentUntil or dps > currentDps
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
 
+local function testConditions()
+	local f, u = Abilities.holdSlow(1, 0, 0.35, 10.5, 10)
+	assert(f == 0.35 and u == 10.5, "an enemy at full speed is slowed until the zone's next refresh")
+	f, u = Abilities.holdSlow(0.35, 10.5, 0.35, 10.75, 10.25)
+	assert(f == 0.35 and u == 10.75, "staying inside keeps it slowed")
+	f, u = Abilities.holdSlow(0.15, 11.2, 0.35, 10.75, 10.25)
+	assert(f == 0.15 and u == 11.2, "a deeper slow is left alone and ends when it would have")
+	f, u = Abilities.holdSlow(0.55, 12, 0.35, 10.75, 10.25)
+	assert(f == 0.35 and u == 12, "a lighter one deepens and keeps the later end")
+	f, u = Abilities.holdSlow(0.15, 11.2, 0.35, 11.75, 11.25)
+	assert(f == 0.35 and u == 11.75, "once the deeper one runs out the zone's own applies")
+
+	assert(Abilities.poisonTakesOver(8, 14, 4, 15), "a poison that ran out belongs to nobody")
+	assert(Abilities.poisonTakesOver(4, 14, 8, 10), "a stronger poison takes over")
+	assert(not Abilities.poisonTakesOver(8, 14, 4, 10), "a weaker one does not")
+	assert(not Abilities.poisonTakesOver(8, 14, 8, 10), "an equal one leaves it to whoever was first")
+end
+
 function Abilities.selfTest()
+	testConditions()
+
 	-- Every ability has a cooldown and its own ready attribute: the HUD and the server both find
 	-- an ability's cooldown through that attribute, so two sharing one would tick down together.
 	local seen: { [string]: string } = {}

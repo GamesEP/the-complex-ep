@@ -70,7 +70,7 @@ The screen shows only what the attributes say, never what a press hoped for:
 
 `RunTally` counts, per player: damage, kills, parries, revives, the best style reached above D, and damage to bosses. The features that see each one report it through `start(deps)`. When the run ends, `RunTitles.pick` gives each player the title of the counter they had the largest share of, with no repeats; whoever is left gets a neutral one. It ranks nobody and pays nothing.
 
-- Damage is the health an enemy actually lost. Poison and a parried shot sent back count for nobody.
+- Damage is the health an enemy actually lost. Poison counts for whoever cast it. A parried shot sent back counts for nobody.
 - A player who leaves is dropped from the tally before the titles are given.
 - An admin command that jumps to another room after the run ended leaves the old titles on until the next run.
 

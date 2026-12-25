@@ -69,6 +69,7 @@ local ctx: Types.Context = {
 	activeHitboxes = {},
 	boomerangs = {},
 	healZones = {},
+	frostSeals = {},
 }
 CombatCommon.init(ctx)
 CombatDebug.init(ctx)
@@ -93,6 +94,7 @@ local dashStates = ctx.dashStates
 local activeHitboxes = ctx.activeHitboxes
 local boomerangs = ctx.boomerangs
 local healZones = ctx.healZones
+local frostSeals = ctx.frostSeals
 
 local now = CombatCommon.now
 local paused = CombatCommon.paused
@@ -432,7 +434,7 @@ function CombatService.onPlayerRevived(player: Player)
 	end
 end
 
--- Clears in-flight boomerang daggers, lingering melee hitboxes, and persistent healing zones on
+-- Clears in-flight boomerang daggers, lingering melee hitboxes, healing zones and frost seals on
 -- room reset.
 function CombatService.clear()
 	Remotes.CombatVfx:FireAllClients("clearZones")
@@ -442,6 +444,7 @@ function CombatService.clear()
 	table.clear(boomerangs)
 	table.clear(activeHitboxes)
 	table.clear(healZones)
+	table.clear(frostSeals)
 end
 
 -- Called by UpgradeService whenever a player drafts a run upgrade or resets their run build:
@@ -572,7 +575,6 @@ function CombatService.onEnemyKilled()
 		end
 	end
 end
-
 -- Applies a combat drop collected from DropService. Returns whether the drop was consumed so a
 -- full-health player leaves heal pickups on the floor for later or for teammates.
 function CombatService.applyDrop(player: Player, kind: Config.DropKind): boolean
@@ -818,11 +820,12 @@ function CombatService.dash(player: Player)
 	broadcastAnimOthers(player, "dash")
 end
 
--- Steps lingering melee hitboxes, Vórtice boomerang daggers, and persistent Santuario healing
--- zones every Heartbeat, in that order. Each step loops over its own module's local list.
+-- Steps lingering melee hitboxes, Vórtice boomerang daggers, Santuario healing zones and Sello de
+-- Escarcha seals every Heartbeat, in that order. Each step loops over its own module's local list.
 local stepActiveHitboxes = CombatHits.stepActiveHitboxes
 local stepBoomerangs = CombatAbilities.stepBoomerangs
 local stepHealZones = CombatAbilities.stepHealZones
+local stepFrostSeals = CombatAbilities.stepFrostSeals
 
 local function stepCombat(dt: number)
 	if paused() then
@@ -833,14 +836,15 @@ local function stepCombat(dt: number)
 	stepActiveHitboxes(t, enemyList)
 	stepBoomerangs(t, enemyList)
 	stepHealZones(t)
+	stepFrostSeals(t, enemyList)
 	CombatOvercharge.step(t, dt)
 end
 
 -- Remote "Overcharge" (CD-08).
 CombatService.overcharge = CombatOvercharge.activate
 
--- The whole server-side player combat tick: lingering hitboxes, boomerangs and healing zones all
--- advance here. Started from the server bootstrap after `start`; without it no swing lands.
+-- The whole server-side player combat tick: lingering hitboxes, boomerangs, healing zones and frost
+-- seals all advance here. Started from the server bootstrap after `start`; without it no swing lands.
 function CombatService.startCombatTick()
 	RunService.Heartbeat:Connect(stepCombat)
 end

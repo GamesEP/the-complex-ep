@@ -93,14 +93,14 @@ local function startCombat(world: Folder)
 	EnemyService.start({
 		hurt = CombatService.hurt,
 		world = world,
-		onKill = function(pos: Vector3, kill: { summoned: boolean, isBoss: boolean })
-			local killer = CombatService.currentAttacker()
+		onKill = function(pos: Vector3, kill: { summoned: boolean, isBoss: boolean, by: Player? })
+			local killer = CombatService.currentAttacker() or kill.by
 			DropService.maybeSpawn(pos, StyleService.dropBonus(killer) + ProgressionService.dropBonus(killer))
 			RunDirector.onEnemyKilled(kill, killer)
 			CombatService.onEnemyKilled()
 		end,
-		onDamaged = function(lost: number, isBoss: boolean)
-			RunTally.addDamage(CombatService.currentAttacker(), lost, isBoss)
+		onDamaged = function(lost: number, isBoss: boolean, by: Player?)
+			RunTally.addDamage(CombatService.currentAttacker() or by, lost, isBoss)
 		end,
 		canGrab = CombatService.canGrab,
 		setGrabbed = CombatService.setGrabbed,

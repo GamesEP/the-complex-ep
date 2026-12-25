@@ -105,7 +105,7 @@ local function poison(player: Player, loadout: Infusions.Loadout, enemy: Enemy)
 	if hasDuo(player, loadout, "duo_frost_plague") and ctx.enemies.isSlowed(enemy) then
 		dps *= Config.INFUSION_DUO_MULT
 	end
-	ctx.enemies.poison(enemy, dps, now() + Config.INFUSION_POISON_SECONDS)
+	ctx.enemies.poison(enemy, dps, now() + Config.INFUSION_POISON_SECONDS, player)
 	if hasDuo(player, loadout, "duo_plague_relic") then
 		local t = now()
 		if t - (lastLeechAt[player] or 0) >= LEECH_COOLDOWN then

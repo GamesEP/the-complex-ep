@@ -6,8 +6,9 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 
 | | |
 |---|---|
-| `shared/features/combat/CombatAnim` | Pure: procedural player poses (combo, block/parry, jump/land, dash, spin), exported `IMPACT_PEAK_U` peak ratios, and interrupt priorities. |
-| `shared/features/combat/CombatInvariants` | Pure: cross-config timing invariants (`startup + active <= cancelAt < duration`, `motionDuration <= cancelAt`, `IMPACT_PEAK_U` alignment within 16 ms, `Contract.remotes` rate headroom `>= 1.25x`, and the 128-state `CombatState.canPerformAction` hypercube). |
+| `shared/features/combat/CombatAnim` | Pure: procedural player poses (combo, block/parry, jump/land, dash, spin) and interrupt priorities. The peak ratios are `Config.ANIM_IMPACT_PEAK_U`. |
+| `shared/features/combat/AbilityPoses` | Pure: the cast poses of the drafted abilities, which `CombatAnim.evaluate` falls through to. |
+| `shared/features/combat/CombatInvariants` | Pure: cross-config timing invariants (`startup + active <= cancelAt < duration`, `motionDuration <= cancelAt`, `ANIM_IMPACT_PEAK_U` alignment within 16 ms, `Contract.remotes` rate headroom `>= 1.25x`, and the 128-state `CombatState.canPerformAction` hypercube). |
 | `shared/features/combat/RigLayers` | Pure: 3-layer player rig arbiter (`Layer 1` action > `Layer 1.5` guard/charge > `Layer 2` jump/land/fall) preventing landing/locomotion clips from clobbering active upper-body guard/charge joints. |
 | `shared/features/combat/CombatAudio` | Pure: combo, ability (`abilityCastCue`), boss-entry (`bossEntryCue`) and ranged-weapon (`rangedFireCue`) cue selection, uploaded-vs-fallback id resolution, pitch variation. |
 | `shared/features/combat/CombatModifiers` | Pure: what a run-upgrade attribute means once read — a missing or nonsense value is no bonus (a multiplier is 1, never 0), how far a cooldown multiplier may shrink, and how the dash and ability cooldowns combine their factors. The reads are `CombatService/CombatModifiers`. |
@@ -360,7 +361,11 @@ the owned Dúos (`InfusionDuos`, csv). `CombatInfusions` reads them per event:
 Storm zaps go through `hitEnemy` (so kills, drops and style see them), which never calls back into
 infusions. Poison is `EnemyService.poison`, ticked by `EnemyService/Conditions.stepPoison` every
 `INFUSION_POISON_TICK` as `damage(..., { noStagger = true })`: damage over time takes health but
-never staggers and never wears elite armour. A Dúo applies only while
+never staggers and never wears elite armour. A poison belongs to the caster of the strongest one
+running (`Abilities.poisonTakesOver`; an equal one keeps the first): each tick carries that player as
+`HitInfo.by`, which `onDamaged` and `onKill` pass on, so the damage, the kill and the drop bonus
+are theirs. A caster who has left counts as nobody. A tick does not go through
+`hitEnemy`: no crit, no style, no `lastHitBy`. A Dúo applies only while
 `Infusions.hasLiveDuo` says both its families are still equipped.
 
 ### Golpe de Gracia
@@ -786,7 +791,7 @@ in `Config`, because no gameplay rule depends on them.
 | `Boss` | The boss bar on `workspace.World` and `tryTriggerPhaseShift`. |
 | `Elite` | An elite's armour state, bar and aura, applying `shared/features/enemies/Elites` on hit, stun and step. |
 | `Finisher` | Golpe de Gracia eligibility, published as `Finishable`. |
-| `Conditions` | Timed movement slows and poison, with the poison tick. |
+| `Conditions` | Timed movement slows, the slow a floor zone keeps refreshing (`holdSlow`, which leaves a deeper one alone), and poison, with the poison tick. |
 | `Debug` | The admin hooks `DebugService` calls. |
 | `Common` | Moving an enemy, keeping it in the room, phase replication, the telegraph highlight, clearing the fields an interrupt leaves behind. A leaf: it requires no other part. |
 
@@ -802,7 +807,7 @@ scale, squad-AI jitter, the boss moves' ring and pull tunables) are in `Config/E
 (`Attack`, `HeavyCharge`, `HeavyAttack`, `Dash`) and the combat Heartbeat. Its context holds the
 `start` dependencies (`enemies`, `isPaused`, `onLethalDamage`, always read through the table), the
 per-player `heavyCharges`, `overDriveTokens` and `dashStates`, and the live `activeHitboxes`,
-`boomerangs` and `healZones` lists.
+`boomerangs`, `healZones` and `frostSeals` lists.
 
 | Part | Owns |
 |---|---|

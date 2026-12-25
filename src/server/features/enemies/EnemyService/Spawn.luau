@@ -321,6 +321,7 @@ local function newEnemy(
 		poisonDps = 0,
 		poisonUntil = 0,
 		poisonNextTickAt = 0,
+		poisonBy = nil,
 	}
 end
 

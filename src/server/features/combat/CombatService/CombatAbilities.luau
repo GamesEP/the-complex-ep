@@ -2,8 +2,8 @@
 --[[
 	The ability kit: the shared cast gate, the dedicated Spin / Stinger / Over Drive remotes, the
 	drafted abilities behind `UseAbility`, and the per-Heartbeat step of what they leave behind
-	(Vórtice boomerang daggers and Santuario healing zones). See docs/combat.md and
-	docs/abilities.md.
+	(Vórtice boomerang daggers, Santuario healing zones and Sello de Escarcha seals). See
+	docs/combat.md and docs/abilities.md.
 ]]
 
 local Players = game:GetService("Players")
@@ -56,12 +56,14 @@ local ctx: Types.Context = nil :: any
 local overDriveTokens: { [Player]: number } = nil :: any
 local boomerangs: { Types.Boomerang } = nil :: any
 local healZones: { Types.HealZone } = nil :: any
+local frostSeals: { Types.FrostSeal } = nil :: any
 
 function CombatAbilities.init(context: Types.Context)
 	ctx = context
 	overDriveTokens = context.overDriveTokens
 	boomerangs = context.boomerangs
 	healZones = context.healZones
+	frostSeals = context.frostSeals
 end
 
 type AbilityCast = {
@@ -362,6 +364,22 @@ local function broadcastAbilityCastSfx(player: Player, abilityId: string, positi
 	end
 end
 
+-- Slows every enemy standing on `seal` until shortly after its next refresh. Returns whether any was.
+local function slowOnSeal(seal: Types.FrostSeal, t: number, enemyList: { Enemy }): boolean
+	local caught = false
+	for _, enemy in ipairs(enemyList) do
+		if
+			not enemy.dead
+			and enemy.body.Parent
+			and Melee.inRadius(seal.position, enemy.body.Position, seal.radius + enemy.radius)
+		then
+			caught = true
+			ctx.enemies.holdSlow(enemy, Config.FROST_SEAL_SLOW, t + Config.FROST_SEAL_LINGER_SECONDS)
+		end
+	end
+	return caught
+end
+
 -- Each handler runs once the shared checks (ability owned, not grabbed/stunned/blocking, off
 -- cooldown) have passed and the cooldown has started. `level` (1..3) scales damage/heal/duration.
 local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) -> () } = {
@@ -512,10 +530,82 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 			end,
 		})
 	end,
+
+	-- Lanza de Luz: a lance thrown straight ahead that pierces every enemy in its line.
+	lightLance = function(player, root, facing, t, level)
+		local origin = root.Position
+		applyAreaHit({
+			player = player,
+			origin = origin,
+			volume = {
+				shape = "corridor",
+				facing = facing,
+				range = Config.LIGHT_LANCE_RANGE,
+				halfWidth = Config.LIGHT_LANCE_WIDTH / 2,
+			},
+			damage = buffed(player, Config.LIGHT_LANCE_DAMAGE * abilityDamageScale(level), t),
+			tier = "heavy",
+			styleEvent = "ability",
+			move = "lightLance",
+			afterSweep = function()
+				broadcastAnimOthers(player, "lightLance")
+				broadcastAbilityCastSfx(player, "lightLance", origin)
+				Remotes.CombatVfx:FireAllClients("lightLance", player, origin, facing, Config.LIGHT_LANCE_RANGE)
+			end,
+		})
+	end,
+
+	-- Sello de Escarcha: a zone at the caster's feet that slows every enemy standing on it. It does
+	-- no damage, so levels make it last longer.
+	frostSeal = function(player, root, _facing, t, level)
+		local duration = abilityDuration(player, Config.FROST_SEAL_DURATION, level)
+		local seal: Types.FrostSeal = {
+			position = Vector3.new(root.Position.X, 0, root.Position.Z),
+			radius = Config.FROST_SEAL_RADIUS,
+			untilAt = t + duration,
+			nextTickAt = t + Config.FROST_SEAL_TICK_SECONDS,
+		}
+		table.insert(frostSeals, seal)
+		if slowOnSeal(seal, t, ctx.enemies.list()) then
+			awardAction(player, "ability", "frostSeal")
+		end
+		broadcastAnimOthers(player, "frostSeal")
+		broadcastAbilityCastSfx(player, "frostSeal", root.Position)
+		Remotes.CombatVfx:FireAllClients("frostSeal", seal.position, seal.radius, duration)
+	end,
+
+	-- Guadaña de Peste: a wide cut in front that poisons whoever it hits, in the caster's name.
+	plagueScythe = function(player, root, facing, t, level)
+		local origin = root.Position
+		local scale = abilityDamageScale(level)
+		applyAreaHit({
+			player = player,
+			origin = origin,
+			volume = {
+				shape = "arc",
+				facing = facing,
+				range = Config.PLAGUE_SCYTHE_RANGE,
+				arc = Config.PLAGUE_SCYTHE_ARC,
+			},
+			damage = buffed(player, Config.PLAGUE_SCYTHE_DAMAGE * scale, t),
+			tier = "medium",
+			styleEvent = "ability",
+			move = "plagueScythe",
+			afterHit = function(enemy)
+				local untilAt = t + Config.PLAGUE_SCYTHE_POISON_SECONDS
+				ctx.enemies.poison(enemy, Config.PLAGUE_SCYTHE_POISON_DPS * scale, untilAt, player)
+			end,
+			afterSweep = function()
+				broadcastAnimOthers(player, "plagueScythe")
+				broadcastAbilityCastSfx(player, "plagueScythe", origin)
+				Remotes.CombatVfx:FireAllClients("plagueScythe", player, origin, facing, Config.PLAGUE_SCYTHE_RANGE)
+			end,
+		})
+	end,
 }
 
--- Remote "UseAbility": every drafted ability from the 9-ability pool (outside the legacy dedicated
--- spin/stinger/overdrive remotes). The contract checked the shapes; this verifies slot ownership
+-- Remote "UseAbility": every drafted ability outside the legacy dedicated spin/stinger/overdrive
+-- remotes. The contract checked the shapes; this verifies slot ownership
 -- and cooldown, applies level & haste scaling, then runs the handler.
 function CombatAbilities.useAbility(player: Player, abilityId: string, aim: Vector3)
 	local handler = ABILITY_HANDLERS[abilityId]
@@ -532,7 +622,7 @@ end
 
 --=============================================================================
 -- Per-Heartbeat steps, called from the combat tick after the melee hitboxes. They read the
--- `boomerangs` / `healZones` locals, never the context, because they run every frame.
+-- `boomerangs` / `healZones` / `frostSeals` locals, never the context, because they run every frame.
 --=============================================================================
 
 -- Vórtice boomerang daggers (outbound slice + live-homing return slice).
@@ -589,6 +679,20 @@ function CombatAbilities.stepHealZones(t: number)
 			for _, other in ipairs(playersNear(zone.position, zone.radius)) do
 				heal(other, healTick, zone.owner)
 			end
+		end
+	end
+end
+
+-- Sello de Escarcha seals. The next refresh counts from this one, not from the last one due: after a
+-- pause there is nothing to catch up on.
+function CombatAbilities.stepFrostSeals(t: number, enemyList: { Enemy })
+	for i = #frostSeals, 1, -1 do
+		local seal = frostSeals[i]
+		if t >= seal.untilAt then
+			table.remove(frostSeals, i)
+		elseif t >= seal.nextTickAt then
+			seal.nextTickAt = t + Config.FROST_SEAL_TICK_SECONDS
+			slowOnSeal(seal, t, enemyList)
 		end
 	end
 end

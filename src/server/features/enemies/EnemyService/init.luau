@@ -168,7 +168,7 @@ local function targets(): ({ TargetEntry }, { Vector3 })
 	return list, grabbed
 end
 
-local function kill(enemy: Enemy)
+local function kill(enemy: Enemy, by: Player?)
 	if enemy.dead then
 		return
 	end
@@ -195,7 +195,7 @@ local function kill(enemy: Enemy)
 	ExpandedActions.onKill(enemy, position, liveTargets, tNow)
 	local onKill = ctx.onKill
 	if onKill then
-		onKill(position, { summoned = enemy.summoner ~= nil, isBoss = enemy.spec.isBoss == true })
+		onKill(position, { summoned = enemy.summoner ~= nil, isBoss = enemy.spec.isBoss == true, by = by })
 	end
 end
 
@@ -599,8 +599,8 @@ end
 function EnemyService.start(dependencies: {
 	hurt: Types.HurtFn,
 	world: Instance,
-	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean }) -> ())?,
-	onDamaged: ((lost: number, isBoss: boolean) -> ())?,
+	onKill: ((position: Vector3, kill: { summoned: boolean, isBoss: boolean, by: Player? }) -> ())?,
+	onDamaged: ((lost: number, isBoss: boolean, by: Player?) -> ())?,
 	canGrab: ((Player) -> boolean)?,
 	setGrabbed: ((Player, boolean, number?, number?) -> ())?,
 	warnGrab: ((Player, number) -> ())?,
@@ -705,6 +705,7 @@ end
 
 -- Timed slows and poison live in `Conditions` (CD-05, CD-09).
 EnemyService.slow = Conditions.slow
+EnemyService.holdSlow = Conditions.holdSlow
 EnemyService.poison = Conditions.poison
 EnemyService.isSlowed = Conditions.isSlowed
 EnemyService.hasPendingBlasts = ExpandedActions.hasPendingBlasts
@@ -867,6 +868,7 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 			end
 		end
 	end
+	local by = if hitInfo then hitInfo.by else nil
 	local before = enemy.health
 	enemy.health -= amount
 	if enemy.model:GetAttribute(Attr.Enemy.DebugDummy) == true and enemy.health <= DUMMY_REFILL_BELOW then
@@ -878,16 +880,16 @@ function EnemyService.damage(enemy: Enemy, amount: number, hitInfo: HitInfo?)
 		-- Evaluate multi-phase transitions before lethal check so burst damage can never kill a
 		-- boss through an untriggered phase shift.
 		if Boss.tryTriggerPhaseShift(enemy, tNow) then
-			Common.reportDamage(enemy, before)
+			Common.reportDamage(enemy, before, by)
 			Boss.syncBossHud(enemy)
 			flashHit(enemy)
 			return
 		end
 		Boss.syncBossHud(enemy)
 	end
-	Common.reportDamage(enemy, before)
+	Common.reportDamage(enemy, before, by)
 	if enemy.health <= 0 then
-		kill(enemy)
+		kill(enemy, by)
 		return
 	end
 	local t = tNow

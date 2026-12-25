@@ -119,6 +119,30 @@ Config.ANIMATIONS = {
 		blendIn = 0.10,
 		blendOut = 0.36,
 	},
+	-- Lanza de Luz: one-armed overhead throw straight ahead.
+	lightLance = {
+		duration = 0.50,
+		cancelAt = 0.28,
+		priority = 4,
+		blendIn = 0.10,
+		blendOut = 0.35,
+	},
+	-- Sello de Escarcha: drops to the floor and drives both palms into it.
+	frostSeal = {
+		duration = 0.54,
+		cancelAt = 0.30,
+		priority = 4,
+		blendIn = 0.12,
+		blendOut = 0.35,
+	},
+	-- Guadaña de Peste: full-waist horizontal sweep from right to left.
+	plagueScythe = {
+		duration = 0.56,
+		cancelAt = 0.32,
+		priority = 4,
+		blendIn = 0.10,
+		blendOut = 0.36,
+	},
 	-- Aerial double-jump acrobatic 360-degree spin flip, cancelable mid-air into attacks or dash.
 	doubleJump = {
 		duration = 0.42,
@@ -136,6 +160,28 @@ Config.ANIMATIONS = {
 		blendOut = 0.55,
 	},
 } :: { [string]: AnimSpec }
+
+-- Normalized animation time (0..1) where each action's active visual impact completes. The pose
+-- evaluators read it, and `CombatInvariants.selfTest()` checks it against `cancelAt` above, so the
+-- follow-through never lags the recovery cancel window.
+Config.ANIM_IMPACT_PEAK_U = {
+	attack = 0.54,
+	attackHeavy = 0.55,
+	heavyAttack = 0.58,
+	spin = 0.58,
+	stinger = 0.55,
+	overdriveWave = 0.56,
+	parry = 0.45,
+	dash = 0.30,
+	taunt = 0.40,
+	bulwark = 0.54,
+	healPulse = 0.55,
+	protectField = 0.35,
+	shockwave = 0.55,
+	lightLance = 0.50,
+	frostSeal = 0.55,
+	plagueScythe = 0.55,
+} :: { [string]: number }
 
 -- Continuous defensive guard pose weight while holding Block.
 Config.ANIM_BLOCK_WEIGHT = 0.9

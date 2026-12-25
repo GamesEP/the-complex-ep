@@ -43,7 +43,7 @@ Written by `UpgradeService` and read directly by `CombatService`, `CombatInput`,
 - `UpgradeSpeedMult` (`number`): walk speed multiplier applied inside `refreshWalkSpeed` (`CombatService/CombatCommon`)
 - `UpgradeCooldownMult` (`number`): multiplicative cooldown haste floored at `Config.MIN_COOLDOWN_MULTIPLIER` (`0.45`)
 - `UpgradeCritChance` (`number`): critical strike chance (`×1.6`, capped at `0.75`)
-- `UpgradeLifeOnKill` (`number`): HP restored on enemy kills (`CombatService.onEnemyKilled`)
+- `UpgradeLifeOnKill` (`number`): HP restored whenever an enemy falls, whoever killed it (`CombatService.onEnemyKilled`)
 - `UpgradeHeavyChargeMult` (`number`): heavy-attack hold duration multiplier (floored at `0.45`)
 - `UpgradeParryBonus` (`number`): unlocks & scales radial counter-shockwave + extended stun on Parry
 - `HasDoubleJump` (`boolean`): unlocks 1 mid-air jump (`UserInputService.JumpRequest`, `Config.DOUBLE_JUMP_POWER`) with air-ring VFX and `doubleJump` SFX

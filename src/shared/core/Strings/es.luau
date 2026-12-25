@@ -411,7 +411,7 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["hud.sector.defeat.compact"] = "DERROTA",
 	["hud.sector.nextFloor"] = "PLANTA {floor} PURGADA  ·  CRUZA EL PORTAL NORTE → PLANTA {nextFloor} · SALA 1/{rooms}",
 	["hud.sector.nextFloor.compact"] = "PORTAL NORTE  ·  P{nextFloor} S1/{rooms}",
-	["hud.sector.nextRoom"] = "CÁMARA {room}/{rooms} PURGADA  ·  CRUZA EL PORTAL NORTE → SALA {nextRoom}/{rooms}",
+	["hud.sector.nextRoom"] = "SALA {room}/{rooms} PURGADA  ·  CRUZA EL PORTAL NORTE → SALA {nextRoom}/{rooms}",
 	["hud.sector.nextRoom.compact"] = "PORTAL NORTE  ·  SALA {nextRoom}/{rooms}",
 	["hud.sector.preparing"] = "P{floor} · SALA {room}/{rooms}  ·  {difficulty}  ·  PREPARANDO",
 	["hud.sector.preparing.compact"] = "PREPARANDO...",
@@ -644,16 +644,16 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	-- The start screen
 	["start.title"] = "EL COMPLEJO  //  SECTOR 01",
 	["start.intro"] = "Todos inician iguales con la Espada Base. Al entrar elegirás tu primera habilidad y mejorarás tu build tras cada sala.",
-	["start.difficulty"] = "DIFICULTAD DEL SECTOR ({floors} PISOS · {rooms} SALAS/PISO)",
-	["start.kit"] = "EQUIPO INICIAL UNIVERSAL  //  {floors} PISOS ({rooms} SALAS C/U)",
+	["start.difficulty"] = "DIFICULTAD DEL SECTOR ({floors} PLANTAS · {rooms} SALAS/PLANTA)",
+	["start.kit"] = "EQUIPO INICIAL UNIVERSAL  //  {floors} PLANTAS ({rooms} SALAS C/U)",
 	["start.kit.stats"] = "Vida {health}  ·  Velocidad {speed}  ·  Espada Base (Combo 3 golpes + Ataque Pesado)  ·  Dash  ·  Bloqueo / Parry",
-	["start.kit.tips"] = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte para derrotar al jefe de cada piso.",
+	["start.kit.tips"] = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte para derrotar al jefe de cada planta.",
 	["start.go"] = "INICIAR RUN",
 	["start.going"] = "INICIANDO...",
 
 	-- During a run: the open door and the toasts
 	["door.nextRoom"] = "▼  SIGUIENTE SALA  ▼",
-	["door.nextFloor"] = "▼  SIGUIENTE PISO  ▼",
+	["door.nextFloor"] = "▼  SIGUIENTE PLANTA  ▼",
 	["door.hint"] = "Cruza el portón abierto",
 	["run.returning"] = "Volviendo al Lobby…",
 	["run.returnFailed"] = "No pudimos llevarte al Lobby. Sigues en la run.",
@@ -662,7 +662,7 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["run.reviveSaved"] = "Tu revivir queda guardado: úsalo gratis en otra caída.",
 
 	-- The result screen
-	["result.floor"] = "PISO {floor}/{floors}",
+	["result.floor"] = "PLANTA {floor}/{floors}",
 	["result.badge.victory"] = "{floor}  ·  SANTUARIO PURGADO",
 	["result.badge.defeat"] = "{floor}  ·  COMPAÑÍA CAÍDA",
 	["result.heading.victory"] = "FORTALEZA PURGADA",
@@ -670,7 +670,7 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["result.subtitle.victory"] = "Has vencido a OhMyGon y purgado las {n} plantas de la fortaleza.",
 	["result.subtitle.oneFloor"] = "Has vencido a Oh y purgado la planta.",
 	["result.subtitle.defeat"] = "Vuelve a intentarlo con una nueva senda de reliquias y dones.",
-	["result.rooms"] = "CÁMARAS PURGADAS",
+	["result.rooms"] = "SALAS PURGADAS",
 	["result.time"] = "TIEMPO DE INCURSIÓN",
 	["result.kills"] = "ENEMIGOS ABATIDOS",
 	["result.difficulty"] = "DIFICULTAD",

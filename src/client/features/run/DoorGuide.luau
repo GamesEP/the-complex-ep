@@ -7,7 +7,7 @@
 	  1. A glowing 3D directional arrow orbiting the local player's feet and pulsing toward the
 	     open doorway (fading smoothly once the player arrives within `DOOR_GUIDE_HIDE_DISTANCE`).
 	  2. Sequential animated floor chevrons along the North nave leading into the open archway.
-	  3. An overhead Gothic waypoint sign (`▼ SIGUIENTE SALA ▼` / `▼ SIGUIENTE PISO ▼`) and
+	  3. An overhead Gothic waypoint sign (`▼ SIGUIENTE SALA ▼` / `▼ SIGUIENTE PLANTA ▼`) and
 	     rising sanctum sparks at the open threshold.
 
 	Tears down all visual instances immediately when the door closes or the next room begins.

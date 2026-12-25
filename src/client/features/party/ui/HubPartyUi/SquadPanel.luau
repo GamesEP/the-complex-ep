@@ -19,6 +19,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
+local Scaled = require(Client.ui.DesignScale)
 local ui = require(Client.ui.theme.Widgets)
 
 local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
@@ -149,7 +150,7 @@ local function DifficultyPlate(props: DiffButtonProps)
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
-				TextSize = if props.compact then 13 else 15,
+				TextSize = if props.compact then 14 else 15,
 				TextColor3 = if props.selected then ui.EMBER_CORE elseif hot then ui.TEXT else ui.PARCHMENT,
 				TextStrokeColor3 = ui.INK,
 				TextStrokeTransparency = 0.2,
@@ -220,6 +221,7 @@ local function SquadSlotRow(props: {
 	canKick: boolean,
 	rowH: number,
 })
+	local labelSize = Scaled.useLabelSize()
 	local member = props.member
 	local isLeaderSlot = member ~= nil and (member.partyRole == "leader" or not props.inParty)
 
@@ -258,10 +260,10 @@ local function SquadSlotRow(props: {
 		}),
 		Pad = React.createElement(ui.Pad, { left = 20, right = 18 }),
 		NameLabel = React.createElement("TextLabel", {
-			Size = UDim2.new(1, -92, 1, 0),
+			Size = UDim2.new(1, -96, 1, 0),
 			BackgroundTransparency = 1,
 			Font = ui.BODY_FONT,
-			TextSize = if member then 13 else 12,
+			TextSize = 14,
 			TextColor3 = if member then ui.TEXT else ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -279,7 +281,7 @@ local function SquadSlotRow(props: {
 				Size = UDim2.fromOffset(84, 20),
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
-				TextSize = 13,
+				TextSize = 14,
 				TextColor3 = if isLeaderSlot then ui.GOLD_OLD else ui.ARCANE_CYAN,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Text = Text.t(
@@ -295,11 +297,11 @@ local function SquadSlotRow(props: {
 			then React.createElement("TextButton", {
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(78, 22),
+				Size = UDim2.fromOffset(88, if labelSize > 12 then 28 else 22),
 				BackgroundColor3 = ui.BLOOD,
 				BorderSizePixel = 0,
 				Font = ui.TITLE_FONT,
-				TextSize = 10,
+				TextSize = labelSize,
 				TextColor3 = ui.TEXT,
 				Text = Text.t("hub.squad.kick"),
 				ZIndex = 6,
@@ -584,12 +586,13 @@ local function DifficultyHeader(props: {
 	onHover: (string?) -> (),
 	onProtocols: (() -> ())?,
 })
+	local labelSize = Scaled.useLabelSize()
 	local onProtocols = props.onProtocols
 	local inUse = props.protocols.count > 0
 	local buttonHeight = if props.touch then 40 else 28
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, if onProtocols then buttonHeight else 15),
+		Size = UDim2.new(1, 0, 0, if onProtocols then buttonHeight else 18),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 	}, {
@@ -597,7 +600,7 @@ local function DifficultyHeader(props: {
 			Size = UDim2.new(1, if onProtocols then -(PROTOCOLS_BUTTON_WIDTH + 8) else 0, 1, 0),
 			BackgroundTransparency = 1,
 			Font = ui.TITLE_FONT,
-			TextSize = 11,
+			TextSize = labelSize,
 			TextColor3 = ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = Text.t("hub.squad.difficulty", {
@@ -660,14 +663,14 @@ local function blessingsButton(props: SquadPanelProps, padX: number, onBlessings
 	})
 end
 
-local function difficultySummary(layoutOrder: number, difficulty: string)
+local function difficultySummary(layoutOrder: number, difficulty: string, labelSize: number)
 	return React.createElement("TextLabel", {
 		LayoutOrder = layoutOrder,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Font = ui.BODY_FONT,
-		TextSize = 11,
+		TextSize = labelSize,
 		TextColor3 = ui.PARCHMENT,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
@@ -694,6 +697,7 @@ export type SquadPanelProps = {
 }
 
 local function SquadPanel(props: SquadPanelProps)
+	local labelSize = Scaled.useLabelSize()
 	local view = props.view
 	local padX = if props.compact then 12 else 14
 	local padY = if props.compact then 8 else 12
@@ -731,7 +735,7 @@ local function SquadPanel(props: SquadPanelProps)
 				right = padX,
 			}),
 			Stack = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, if props.compact then 8 else 10),
+				Padding = UDim.new(0, if props.compact then 6 else 10),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			HeaderRow = React.createElement(SquadHeaderRow, {
@@ -770,7 +774,7 @@ local function SquadPanel(props: SquadPanelProps)
 				hoveredKey = props.hoveredKey,
 				onHover = props.onHover,
 			}),
-			DiffDesc = difficultySummary(5, view.myDifficulty),
+			DiffDesc = difficultySummary(5, view.myDifficulty, labelSize),
 			Blessings = if props.onBlessings then blessingsButton(props, padX, props.onBlessings) else nil,
 		}),
 		LaunchButton = React.createElement(ChainedLaunchButton, {

@@ -17,6 +17,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
+local Scaled = require(Client.ui.DesignScale)
 local ui = require(Client.ui.theme.Widgets)
 
 local ToggleRow = require(script.Parent.ToggleRow)
@@ -37,6 +38,8 @@ local function SchemeCard(props: {
 	selected: boolean,
 	compact: boolean,
 })
+	local labelSize = Scaled.useLabelSize()
+	local badgeWidth = if labelSize > 12 then 168 else 144
 	local def = props.def
 	local title = Text.t(`settings.scheme.{def.id}.title`)
 	local border = if props.selected then ui.GOLD_OLD else ui.BRONZE_DARK
@@ -45,7 +48,9 @@ local function SchemeCard(props: {
 		ZIndex = CONTENT_Z,
 		Name = `Scheme_{def.id}`,
 		LayoutOrder = props.order,
+		-- At least this: a summary that wraps makes it taller.
 		Size = UDim2.new(1, 0, 0, if props.compact then 66 else 70),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = bg,
 		BorderSizePixel = 0,
 		AutoButtonColor = false,
@@ -69,10 +74,10 @@ local function SchemeCard(props: {
 		}, {
 			Title = React.createElement("TextLabel", {
 				ZIndex = CONTENT_Z,
-				Size = UDim2.new(1, -135, 1, 0),
+				Size = UDim2.new(1, -(badgeWidth + 4), 1, 0),
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
-				TextSize = if props.compact then 13 else 15,
+				TextSize = if props.compact then 14 else 15,
 				TextColor3 = if props.selected then ui.GOLD_OLD else ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Text = if props.selected then `◆  {title}` else title,
@@ -81,11 +86,11 @@ local function SchemeCard(props: {
 				ZIndex = CONTENT_Z,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.fromScale(1, 0.5),
-				Size = UDim2.fromOffset(132, 18),
+				Size = UDim2.fromOffset(badgeWidth, 18),
 				BackgroundColor3 = if props.selected then ui.BLOOD else ui.STEEL,
 				BorderSizePixel = 0,
 				Font = ui.MONO_FONT,
-				TextSize = 10,
+				TextSize = labelSize,
 				TextColor3 = if props.selected then ui.GOLD_OLD else ui.MUTED,
 				Text = Text.t(`settings.scheme.{def.id}.badge`),
 			}, {
@@ -99,7 +104,7 @@ local function SchemeCard(props: {
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Font = ui.BODY_FONT,
-			TextSize = if props.compact then 11 else 12,
+			TextSize = labelSize,
 			TextColor3 = ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
@@ -109,6 +114,7 @@ local function SchemeCard(props: {
 end
 
 local function MouseOptionsSection(props: { settings: ControlSchemes.Settings, order: number })
+	local labelSize = Scaled.useLabelSize()
 	local s = props.settings
 	return React.createElement("Frame", {
 		ZIndex = CONTENT_Z,
@@ -128,7 +134,7 @@ local function MouseOptionsSection(props: { settings: ControlSchemes.Settings, o
 			Size = UDim2.new(1, 0, 0, 16),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
-			TextSize = 11,
+			TextSize = labelSize,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = Text.t("settings.mouse.heading"),
@@ -211,6 +217,7 @@ local function rowInputs(row: Prompts.Row): { [string]: any }
 end
 
 local function KeybindSummary(props: { mode: Prompts.Mode, scheme: ControlSchemes.SchemeId, order: number })
+	local labelSize = Scaled.useLabelSize()
 	local rows = Prompts.rows(props.mode, props.scheme)
 	local children: { [string]: any } = {
 		Stack = React.createElement("UIListLayout", {
@@ -223,7 +230,7 @@ local function KeybindSummary(props: { mode: Prompts.Mode, scheme: ControlScheme
 			Size = UDim2.new(1, 0, 0, 16),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
-			TextSize = 11,
+			TextSize = labelSize,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = Text.t("settings.keys.heading"),
@@ -241,7 +248,7 @@ local function KeybindSummary(props: { mode: Prompts.Mode, scheme: ControlScheme
 				Size = UDim2.new(0.58, 0, 1, 0),
 				BackgroundTransparency = 1,
 				Font = ui.BODY_FONT,
-				TextSize = 12,
+				TextSize = labelSize,
 				TextColor3 = ui.MUTED,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Text = row.label,
@@ -280,6 +287,8 @@ end
 function ControlsPanel.children(
 	settings: ControlSchemes.Settings,
 	compact: boolean,
+	-- Compact or touch: `ui.labelSize`.
+	small: boolean,
 	mode: Prompts.Mode
 ): { [string]: any }
 	local children: { [string]: any } = {}
@@ -312,7 +321,7 @@ function ControlsPanel.children(
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Font = ui.MONO_FONT,
-		TextSize = 11,
+		TextSize = ui.labelSize(small),
 		TextColor3 = ui.MUTED,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,

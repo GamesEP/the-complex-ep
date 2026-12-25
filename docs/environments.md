@@ -145,7 +145,7 @@ locally, for reproducing something a published server reported; put it back with
 alongside the `PlaceVersion`, and `make logs` prints them. That is what ties a fault to a diff.
 
 **3. The stamp on screen.** `client/features/environment/ui/BuildStamp` puts the environment and
-the commit in the corner of every **non-production** client (on touch, beside the `≡` button). The two experiences look identical
+the commit in the corner of every **non-production** client (on touch, beside the `≡` button and under any open menu). The two experiences look identical
 from the inside; without it, "the fix did nothing" and "you were in the other universe" are the
 same screenshot, and a bug report from the dev experience gets triaged as a production incident.
 Each place's client wiring is what decides it is not mounted in production — a watermark that can

@@ -318,11 +318,11 @@ local function buildActuatorSubLabel(props, diameter: number, baseZ: number)
 	})
 end
 
--- The prompt, with a short tag before it.
+-- The prompt, with a short tag before it. It hangs low enough to leave the sub-label whole.
 local function buildActuatorCorner(props, ringColor: Color3, baseZ: number, selected: boolean)
 	return React.createElement("Frame", {
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, 4, 1, 4),
+		Position = UDim2.new(1, 6, 1, 9),
 		Size = UDim2.fromOffset(0, 16),
 		AutomaticSize = Enum.AutomaticSize.X,
 		BackgroundTransparency = 1,

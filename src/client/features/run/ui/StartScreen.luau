@@ -67,7 +67,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 				Font = ui.DISPLAY_FONT,
-				TextSize = 13,
+				TextSize = 14,
 				TextColor3 = if selected then ui.INK else ui.TEXT,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Text = Text.t(`difficulty.{diffId}.short`),
@@ -111,7 +111,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 			Size = UDim2.new(1, 0, 0, 16),
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 12,
+			TextSize = ui.labelSize(props.compact or props.touch),
 			TextColor3 = ui.MUTED,
 			Text = Text.t("start.difficulty", {
 				floors = Config.FLOORS_PER_RUN,
@@ -131,7 +131,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = if props.compact then 13 else 11,
+			TextSize = ui.labelSize(props.compact or props.touch),
 			TextColor3 = currentDef.color,
 			TextWrapped = true,
 			Text = summary,
@@ -141,6 +141,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 end
 
 local function BaseLoadoutPanel()
+	local labelSize = Scaled.useLabelSize()
 	return React.createElement("Frame", {
 		Name = "BaseLoadout",
 		LayoutOrder = 4,
@@ -163,7 +164,7 @@ local function BaseLoadoutPanel()
 			Size = UDim2.new(1, 0, 0, 18),
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 12,
+			TextSize = labelSize,
 			TextColor3 = ui.HAZARD,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = Text.t("start.kit", {
@@ -191,7 +192,7 @@ local function BaseLoadoutPanel()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 12,
+			TextSize = labelSize,
 			TextColor3 = ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,

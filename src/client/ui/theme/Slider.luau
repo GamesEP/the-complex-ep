@@ -209,7 +209,7 @@ local function Slider(props: Props): any
 			Size = UDim2.new(1, -60, 0, LABEL_HEIGHT),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
-			TextSize = 13,
+			TextSize = 14,
 			TextColor3 = ui.TEXT,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = props.label,
@@ -221,7 +221,7 @@ local function Slider(props: Props): any
 			Size = UDim2.fromOffset(56, LABEL_HEIGHT),
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 12,
+			TextSize = 14,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Text = props.value:map(function(value: number)

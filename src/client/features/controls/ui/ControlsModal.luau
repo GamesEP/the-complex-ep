@@ -77,7 +77,7 @@ local function header(height: number, touch: boolean, compact: boolean, mode: Pr
 			BackgroundColor3 = ui.BLOOD,
 			BorderSizePixel = 0,
 			Font = ui.DISPLAY_FONT,
-			TextSize = 11,
+			TextSize = ui.labelSize(touch or compact),
 			TextColor3 = ui.TEXT,
 			Text = Text.t("settings.close"),
 			[React.Event.Activated] = function()
@@ -114,7 +114,7 @@ local function tabBar(top: number, height: number, current: ControlStore.Tab, re
 			BackgroundColor3 = if active then ui.BRONZE_DARK else ui.STEEL,
 			BorderSizePixel = 0,
 			Font = ui.DISPLAY_FONT,
-			TextSize = 13,
+			TextSize = 14,
 			TextColor3 = if active then ui.GOLD_OLD else ui.PARCHMENT,
 			Text = if active then `◆  {label}` else label,
 			[React.Event.Activated] = function()
@@ -220,6 +220,7 @@ local function ControlsModal(): any
 				attrs[Attr.Player.CursorReticle]
 			),
 			metrics.compact,
+			metrics.compact or touch,
 			input.mode
 		)
 

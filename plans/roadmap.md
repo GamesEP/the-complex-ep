@@ -1078,9 +1078,10 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     screen, HUD with three made-up companions, a boss, three protocols and every badge, the upgrade cards, the
     replace view, the wipe, the result, the settings window, the squad panel with its tabs, and the tree. Nothing is off screen or
     crossed. Fixed on the way: card texts cut on a phone, the launch button below the scroll, and targets too small for a finger.
-    With all nine effects on at once a phone loses the last three. The fight HUD
-    and the upgrade cards now keep to 12 units, 14 on a phone, and every card text fits. **Remaining:** a real
-    phone, and the menus' small labels. The place is locked to landscape, so a portrait phone does not exist.
+    On a phone the names of who brought the blessings go below the effects, so a full column loses those first; with all
+    nine effects on at once it still loses the last ones. The fight HUD, the upgrade cards and the
+    menus keep to 12 units, 14 on a phone, and every card text fits. An invitation no longer stretches down over the
+    squad window. **Remaining:** a real phone. The place is locked to landscape, so a portrait phone does not exist.
 
 ### 3D. Security, Stability & Performance Hardening
 
@@ -1245,10 +1246,12 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     checks with the longest translation of each label, since `VS-09` tuned wrapping for Spanish.
   - **Verify:** `make check` passes with the new suite; switching the Studio locale changes every
     screen with zero untranslated strings and zero clipped labels at 667×375.
-  - **Checked 2026-12-25, offline only:** the design in `technical.md` and `ui.md`; both string tables, the
+  - **Checked 2026-12-25:** the design in `technical.md` and `ui.md`; both string tables, the
     lookup, and no text left outside them, with the new `text` suite; `make check`
-    ([localization.md](../docs/localization.md)). **Remaining:** every screen in Studio in both languages,
-    and 667×375 with the longest label of each.
+    ([localization.md](../docs/localization.md)). In Studio in both languages, at 1920×1080, 1024×768 and 667×375:
+    the squad window, the tree, the merchant, the armory, the settings window, the start screen, the fight HUD with a boss, all 86 card
+    texts, the wipe, the result and the trip notices, with nothing cut. **Remaining:** the curtain in both languages with
+    a real account, and the detail of each tree node.
 
 - [~] **RP-24 · Analytics & funnel instrumentation**
   - **Area:** Ops / Analytics · **Depends on:** `RP-05`, `RP-18`

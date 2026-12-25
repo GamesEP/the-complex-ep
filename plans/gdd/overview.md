@@ -75,4 +75,6 @@ planta y volviendo más fuertes después de cada run.
 - **Resuelto (2026-12-25):** la lista de 12 Hazañas, sus pagos y cómo se cuentan ([progression.md](progression.md#hazañas)).
 - **Resuelto (2026-12-25):** los idiomas son español (origen) e inglés, según el idioma de la cuenta de Roblox
   y sin ajuste propio; se traduce todo menos los nombres propios ([technical.md](technical.md#idiomas)).
+- **Resuelto (2026-12-25):** no hay tutorial, se aprende jugando. La pantalla avisa de cuándo y desde dónde llega el daño, y
+  una señal marca la puerta de la siguiente sala. La lista de jugadores de Roblox queda oculta en los dos places.
 - **Open:** si los objetos para llevar a la run caben en el pilar 1 ([scope.md](scope.md)). Bloquea parte de la fase 4.

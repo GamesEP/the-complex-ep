@@ -427,7 +427,7 @@ local function plateHeader(props: PlateProps): { [string]: any }
 				Size = UDim2.new(1, 0, 0, BADGE_HEIGHT),
 				BackgroundTransparency = 1,
 				Font = ui.MONO_FONT,
-				TextSize = 12,
+				TextSize = 14,
 				TextColor3 = props.accent,
 				Text = Text.t(
 					if props.isVictory then "result.badge.victory" else "result.badge.defeat",

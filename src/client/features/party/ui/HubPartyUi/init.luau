@@ -99,6 +99,7 @@ type PartyTabsBarProps = {
 }
 
 local function PartyTabsBar(props: PartyTabsBarProps)
+	local labelSize = Scaled.useLabelSize()
 	local tabs: { Tab } = {
 		{ id = "squad", label = Text.t("hub.tab.squad"), count = `({props.squadCount}/{Config.PARTY_MAX_PLAYERS})` },
 		{
@@ -132,7 +133,7 @@ local function PartyTabsBar(props: PartyTabsBarProps)
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Font = ui.MONO_FONT,
-			TextSize = 12,
+			TextSize = labelSize,
 			TextColor3 = if active then ui.GOLD_OLD else ui.TEXT,
 			Text = if hasCounts and tab.count ~= "" then `{tab.label} {tab.count}` else tab.label,
 			ZIndex = 6,
@@ -440,7 +441,8 @@ local function HubPartyUi(props: RootProps): any
 	local topOffset = ui.MARGIN + Layout.inset()
 	local availableW = metrics.room.X - 2 * ui.MARGIN
 	local twoColumn = not compact and availableW >= 780
-	local headerClear = (if compact then 48 else 64) + (if #invites > 0 then 64 else 0)
+	local inviteH = if metrics.touch then 100 else 88
+	local headerClear = (if compact then 48 else 64) + (if #invites > 0 then inviteH + 6 else 0)
 	local areaTop = topOffset + headerClear
 	-- A short screen has no height to spare under the window.
 	local areaH = math.max(metrics.room.Y - areaTop - (if compact then 8 else ui.MARGIN), 260)
@@ -466,6 +468,7 @@ local function HubPartyUi(props: RootProps): any
 			availableWidth = availableW,
 			scale = metrics.scale,
 			invites = invites,
+			inviteHeight = inviteH,
 			notice = notice,
 			clockNow = clockNow,
 		}),

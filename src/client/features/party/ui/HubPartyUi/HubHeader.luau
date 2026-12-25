@@ -14,19 +14,25 @@ local Text = require(Shared.core.Text)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local Scaled = require(Client.ui.DesignScale)
 local ui = require(Client.ui.theme.Widgets)
 
 local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
 
 local Gothic = ui.Gothic
 
+-- The line, the timer and the gaps over the buttons of an invitation.
+local INVITE_BUTTONS_TOP = 37
+
 type InviteToastStackProps = {
 	invites: { PartyStore.InviteItem },
 	clockNow: number,
 	availableWidth: number,
+	height: number,
 }
 
 local function InviteToastStack(props: InviteToastStackProps): any
+	local labelSize = Scaled.useLabelSize()
 	local activeInvite = props.invites[1]
 	if not activeInvite then
 		return nil
@@ -37,8 +43,8 @@ local function InviteToastStack(props: InviteToastStackProps): any
 	return React.createElement("Frame", {
 		Name = "InviteToast",
 		LayoutOrder = 2,
-		Size = UDim2.new(0, math.min(props.availableWidth, 430), 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		-- Fixed: the glow reaches past the edges, and an automatic height grows to hold it.
+		Size = UDim2.fromOffset(math.min(props.availableWidth, 430), props.height),
 		BackgroundTransparency = 1,
 	}, {
 		Glow = React.createElement(Gothic.GlowAura, { color = ui.EMBER, transparency = 0.6, zIndex = 0 }),
@@ -46,8 +52,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 		Edge = React.createElement(ui.Outline, { color = ui.GOLD_OLD, thickness = 2 }),
 		Corners = React.createElement(Gothic.CornerSpikes, { size = 8, zIndex = 6 }),
 		Body = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			ZIndex = 4,
 		}, {
@@ -61,7 +66,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 				Size = UDim2.new(1, 0, 0, 18),
 				BackgroundTransparency = 1,
 				Font = ui.TITLE_FONT,
-				TextSize = 13,
+				TextSize = 14,
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Text = Text.t("hub.invite", { name = activeInvite.fromName, s = math.ceil(inviteRemain) }),
@@ -83,7 +88,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 			}),
 			Btns = React.createElement("Frame", {
 				LayoutOrder = 3,
-				Size = UDim2.new(1, 0, 0, 28),
+				Size = UDim2.new(1, 0, 1, -INVITE_BUTTONS_TOP),
 				BackgroundTransparency = 1,
 				ZIndex = 5,
 			}, {
@@ -97,7 +102,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 					BackgroundColor3 = Color3.fromRGB(48, 84, 52),
 					BorderSizePixel = 0,
 					Font = ui.TITLE_FONT,
-					TextSize = 12,
+					TextSize = labelSize,
 					TextColor3 = ui.TEXT,
 					Text = Text.t("hub.invite.accept"),
 					ZIndex = 6,
@@ -114,7 +119,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 					BackgroundColor3 = ui.BLOOD,
 					BorderSizePixel = 0,
 					Font = ui.TITLE_FONT,
-					TextSize = 12,
+					TextSize = labelSize,
 					TextColor3 = ui.TEXT,
 					Text = Text.t("hub.invite.decline"),
 					ZIndex = 6,
@@ -183,6 +188,7 @@ export type HubHeaderProps = {
 	availableWidth: number,
 	scale: number,
 	invites: { PartyStore.InviteItem },
+	inviteHeight: number,
 	notice: PartyStore.NoticeItem?,
 	clockNow: number,
 }
@@ -227,6 +233,7 @@ local function HubHeader(props: HubHeaderProps)
 				invites = props.invites,
 				clockNow = props.clockNow,
 				availableWidth = props.availableWidth,
+				height = props.inviteHeight,
 			})
 			else nil,
 		NoticeBar = if props.notice

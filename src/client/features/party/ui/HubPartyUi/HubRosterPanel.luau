@@ -16,6 +16,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
+local Scaled = require(Client.ui.DesignScale)
 local ui = require(Client.ui.theme.Widgets)
 
 local HubState = require(script.Parent.HubState)
@@ -32,27 +33,30 @@ type RosterRowActionsProps = {
 }
 
 local function RosterRowActions(props: RosterRowActionsProps)
+	local labelSize = Scaled.useLabelSize()
+	local buttonSize = UDim2.fromOffset(74, if Scaled.useLayout().touch then 40 else 26)
 	local entry = props.entry
 	return React.createElement("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(132, 26),
+		Size = UDim2.new(0, 153, 1, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 6,
 	}, {
 		Row = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
 			Padding = UDim.new(0, 5),
 		}),
 		JoinBtn = if props.canJoinOpen
 			then React.createElement("TextButton", {
 				LayoutOrder = 1,
-				Size = UDim2.fromOffset(62, 26),
+				Size = buttonSize,
 				BackgroundColor3 = Color3.fromRGB(36, 62, 42),
 				BorderSizePixel = 0,
 				Font = ui.DISPLAY_FONT,
-				TextSize = 11,
+				TextSize = labelSize,
 				TextColor3 = ui.TEXT,
 				Text = Text.t("hub.roster.join"),
 				ZIndex = 7,
@@ -68,11 +72,11 @@ local function RosterRowActions(props: RosterRowActionsProps)
 		InviteBtn = if props.canInvite
 			then React.createElement("TextButton", {
 				LayoutOrder = 2,
-				Size = UDim2.fromOffset(64, 26),
+				Size = buttonSize,
 				BackgroundColor3 = Color3.fromRGB(48, 36, 26),
 				BorderSizePixel = 0,
 				Font = ui.DISPLAY_FONT,
-				TextSize = 11,
+				TextSize = labelSize,
 				TextColor3 = ui.GOLD_OLD,
 				Text = Text.t("hub.roster.invite"),
 				ZIndex = 7,
@@ -95,6 +99,7 @@ type HubRosterRowProps = {
 }
 
 local function HubRosterRow(props: HubRosterRowProps)
+	local labelSize = Scaled.useLabelSize()
 	local entry = props.entry
 	local view = props.view
 	local sameParty = view.inParty and entry.partyId == view.myPartyId
@@ -122,7 +127,7 @@ local function HubRosterRow(props: HubRosterRowProps)
 
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, 44),
+		Size = UDim2.new(1, 0, 0, 48),
 		BackgroundColor3 = ui.STONE_SLOT,
 		BackgroundTransparency = 0.16,
 		BorderSizePixel = 0,
@@ -135,7 +140,7 @@ local function HubRosterRow(props: HubRosterRowProps)
 		}),
 		Pad = React.createElement(ui.Pad, { left = 10, right = 8 }),
 		Info = React.createElement("Frame", {
-			Size = UDim2.new(1, -138, 1, 0),
+			Size = UDim2.new(1, -159, 1, 0),
 			BackgroundTransparency = 1,
 			ZIndex = 6,
 		}, {
@@ -144,7 +149,7 @@ local function HubRosterRow(props: HubRosterRowProps)
 				Size = UDim2.new(1, 0, 0, 16),
 				BackgroundTransparency = 1,
 				Font = ui.TITLE_FONT,
-				TextSize = 13,
+				TextSize = 14,
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -153,12 +158,13 @@ local function HubRosterRow(props: HubRosterRowProps)
 			}),
 			Status = React.createElement("TextLabel", {
 				Position = UDim2.fromOffset(0, 23),
-				Size = UDim2.new(1, 0, 0, 14),
+				Size = UDim2.new(1, 0, 0, 17),
 				BackgroundTransparency = 1,
 				Font = ui.BODY_FONT,
-				TextSize = 10,
+				TextSize = labelSize,
 				TextColor3 = if sameParty then ui.GOLD_OLD elseif canJoinOpen then ui.ARCANE_CYAN else ui.MUTED,
 				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
 				Text = statusText,
 				ZIndex = 6,
 			}),
@@ -200,10 +206,10 @@ local function HubRosterPanel(props: HubRosterPanelProps)
 	if otherCount == 0 then
 		playerRows.Empty = React.createElement("TextLabel", {
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 54),
+			Size = UDim2.new(1, 0, 0, 70),
 			BackgroundTransparency = 1,
 			Font = ui.BODY_FONT,
-			TextSize = 12,
+			TextSize = 14,
 			TextColor3 = ui.PARCHMENT,
 			TextTransparency = 0.15,
 			TextWrapped = true,

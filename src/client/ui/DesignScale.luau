@@ -23,6 +23,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local InputMode = require(script.Parent.InputMode)
 local Layout = require(script.Parent.ScreenMetrics)
+local Theme = require(script.Parent.theme.Palette)
 local hooks = require(script.Parent.hooks)
 
 local Scaled = {}
@@ -43,6 +44,12 @@ function Scaled.useLayout(): Layout.Metrics
 		error("useLayout() outside a Scaled.Frame — the panel is mounted in the wrong place")
 	end
 	return metrics
+end
+
+-- The smallest text a screen may draw here (docs/ui-design-system.md, "Typography").
+function Scaled.useLabelSize(): number
+	local metrics = Scaled.useLayout()
+	return Theme.labelSize(metrics.compact or metrics.touch)
 end
 
 -- The device the prompts are for, and the control scheme.

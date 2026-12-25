@@ -82,9 +82,9 @@ end
 local screen = {}
 
 function screen.start()
-	-- Above the panels, so the stamp is never the thing hidden by the screen being tested, and
-	-- below the cursor layer at 100. It is a Frame, so it sinks no input on the way past.
-	return UI.mount("BuildStamp", BuildStamp, { displayOrder = 50 })
+	-- Under the menus: on a touch screen its corner is where they put their close button.
+	-- It is a Frame, so it sinks no input.
+	return UI.mount("BuildStamp", BuildStamp, { displayOrder = 47 })
 end
 
 return screen

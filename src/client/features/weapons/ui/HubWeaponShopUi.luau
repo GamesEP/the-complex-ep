@@ -33,6 +33,8 @@ local function WeaponItemCard(props: {
 	compact: boolean,
 	layoutOrder: number,
 })
+	local labelSize = Scaled.useLabelSize()
+	local isTouch = Scaled.useLayout().touch
 	local item = props.item
 	local owned = props.owned
 	local equipped = props.equipped
@@ -89,7 +91,7 @@ local function WeaponItemCard(props: {
 					AutomaticSize = Enum.AutomaticSize.X,
 					BackgroundTransparency = 1,
 					Font = ui.TITLE_FONT,
-					TextSize = if props.compact then 13 else 15,
+					TextSize = if props.compact then 14 else 15,
 					TextColor3 = ui.GOLD_OLD,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Text = Text.t(`weapon.{item.id}.name`),
@@ -97,13 +99,13 @@ local function WeaponItemCard(props: {
 				}),
 				Badge = React.createElement("TextLabel", {
 					LayoutOrder = 2,
-					Size = UDim2.fromOffset(0, 16),
+					Size = UDim2.fromOffset(0, 18),
 					AutomaticSize = Enum.AutomaticSize.X,
 					BackgroundColor3 = ui.INK,
 					BackgroundTransparency = 0.2,
 					BorderSizePixel = 0,
 					Font = ui.MONO_FONT,
-					TextSize = 9,
+					TextSize = labelSize,
 					TextColor3 = ui.BRONZE,
 					Text = ` {Text.t(`weapon.{item.id}.badge`)} `,
 					ZIndex = 8,
@@ -114,10 +116,10 @@ local function WeaponItemCard(props: {
 			}),
 			Stats = React.createElement("TextLabel", {
 				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 14),
+				Size = UDim2.new(1, 0, 0, 16),
 				BackgroundTransparency = 1,
 				Font = ui.MONO_FONT,
-				TextSize = 10,
+				TextSize = labelSize,
 				TextColor3 = ui.EMBER,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Text = Text.t(`weapon.{item.id}.damage`),
@@ -128,7 +130,7 @@ local function WeaponItemCard(props: {
 				Size = UDim2.new(1, 0, 0, if props.compact then 34 else 36),
 				BackgroundTransparency = 1,
 				Font = ui.BODY_FONT,
-				TextSize = if props.compact then 11 else 12,
+				TextSize = labelSize,
 				TextColor3 = ui.TEXT,
 				TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -140,7 +142,7 @@ local function WeaponItemCard(props: {
 		Action = React.createElement("Frame", {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
-			Size = UDim2.fromOffset(if props.compact then 106 else 122, 56),
+			Size = UDim2.fromOffset(if props.compact then 106 else 122, if isTouch then 66 else 56),
 			BackgroundTransparency = 1,
 			ZIndex = 7,
 		}, {
@@ -155,7 +157,7 @@ local function WeaponItemCard(props: {
 				Size = UDim2.new(1, 0, 0, 16),
 				BackgroundTransparency = 1,
 				Font = ui.MONO_FONT,
-				TextSize = 11,
+				TextSize = labelSize,
 				TextColor3 = if equipped
 					then ui.GOLD_OLD
 					elseif owned then ui.BRONZE
@@ -166,7 +168,7 @@ local function WeaponItemCard(props: {
 			}),
 			BuyButton = React.createElement("TextButton", {
 				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 30),
+				Size = UDim2.new(1, 0, 0, if isTouch then 44 else 30),
 				BackgroundColor3 = if equipped
 					then ui.INK
 					elseif owned or canBuy then Color3.fromRGB(58, 44, 24)
@@ -175,7 +177,7 @@ local function WeaponItemCard(props: {
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 				Font = ui.TITLE_FONT,
-				TextSize = 12,
+				TextSize = 14,
 				TextColor3 = if equipped then ui.BRONZE else ui.TEXT,
 				Text = actionLabel,
 				ZIndex = 8,
@@ -228,6 +230,9 @@ local function HubWeaponShopUi(props: Props): any
 	local panelH = math.min(metrics.room.Y - Layout.inset() - 2 * ui.MARGIN, if compact then 430 else 500)
 	local tabCount = math.max(#Config.WEAPON_SHOP_CATEGORIES, 1)
 	local tabGap = 6
+	local tabH = if metrics.touch then ui.BUTTON_HEIGHT else 28
+	local labelSize = ui.labelSize(compact or metrics.touch)
+	local catalogTop = tabH + (if notice then 86 else 66)
 
 	local tabChildren: { [string]: any } = {
 		Row = React.createElement("UIListLayout", {
@@ -247,7 +252,7 @@ local function HubWeaponShopUi(props: Props): any
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Font = ui.MONO_FONT,
-			TextSize = if compact then 10 else 11,
+			TextSize = labelSize,
 			TextColor3 = if active then ui.GOLD_OLD else ui.TEXT,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Text = Text.t(`weapon.category.{cat.id}`),
@@ -312,7 +317,7 @@ local function HubWeaponShopUi(props: Props): any
 					ZIndex = 6,
 				}, {
 					Title = React.createElement("TextLabel", {
-						Size = UDim2.new(1, -170, 1, 0),
+						Size = UDim2.new(1, -186, 1, 0),
 						BackgroundTransparency = 1,
 						Font = ui.DISPLAY_FONT,
 						TextSize = if compact then 15 else 18,
@@ -324,13 +329,13 @@ local function HubWeaponShopUi(props: Props): any
 					}),
 					Purse = React.createElement("TextLabel", {
 						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, -44, 0.5, 0),
+						Position = UDim2.new(1, if metrics.touch then -60 else -44, 0.5, 0),
 						Size = UDim2.fromOffset(118, 28),
 						BackgroundColor3 = ui.INK,
 						BackgroundTransparency = 0.15,
 						BorderSizePixel = 0,
 						Font = ui.MONO_FONT,
-						TextSize = 11,
+						TextSize = labelSize,
 						TextColor3 = ui.GOLD_OLD,
 						Text = Text.t("store.coins", { n = coins }),
 						ZIndex = 7,
@@ -341,7 +346,7 @@ local function HubWeaponShopUi(props: Props): any
 					CloseButton = React.createElement("TextButton", {
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.new(1, 0, 0.5, 0),
-						Size = UDim2.fromOffset(36, 30),
+						Size = if metrics.touch then UDim2.fromOffset(52, 40) else UDim2.fromOffset(36, 30),
 						BackgroundColor3 = ui.BLOOD,
 						BackgroundTransparency = 0.08,
 						BorderSizePixel = 0,
@@ -362,7 +367,7 @@ local function HubWeaponShopUi(props: Props): any
 					Size = UDim2.new(1, 0, 0, 18),
 					BackgroundTransparency = 1,
 					Font = ui.BODY_FONT,
-					TextSize = 12,
+					TextSize = labelSize,
 					TextColor3 = ui.BRONZE,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Text = Text.t("armory.intro"),
@@ -370,17 +375,17 @@ local function HubWeaponShopUi(props: Props): any
 				}),
 				Tabs = React.createElement("Frame", {
 					Position = UDim2.fromOffset(0, 58),
-					Size = UDim2.new(1, 0, 0, 28),
+					Size = UDim2.new(1, 0, 0, tabH),
 					BackgroundTransparency = 1,
 					ZIndex = 6,
 				}, tabChildren),
 				Notice = if notice
 					then React.createElement("TextLabel", {
-						Position = UDim2.fromOffset(0, 90),
+						Position = UDim2.fromOffset(0, 62 + tabH),
 						Size = UDim2.new(1, 0, 0, 20),
 						BackgroundTransparency = 1,
 						Font = ui.BODY_FONT,
-						TextSize = 12,
+						TextSize = labelSize,
 						TextColor3 = if notice.tone == "error"
 							then ui.BLOOD_BRIGHT
 							elseif notice.tone == "warn" then ui.EMBER
@@ -391,8 +396,8 @@ local function HubWeaponShopUi(props: Props): any
 					})
 					else nil,
 				Catalog = React.createElement("ScrollingFrame", {
-					Position = UDim2.fromOffset(0, if notice then 114 else 94),
-					Size = UDim2.new(1, 0, 1, if notice then -114 else -94),
+					Position = UDim2.fromOffset(0, catalogTop),
+					Size = UDim2.new(1, 0, 1, -catalogTop),
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
 					Active = true,

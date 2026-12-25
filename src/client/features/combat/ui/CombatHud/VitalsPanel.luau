@@ -55,10 +55,11 @@ local function PassiveBadge(props: any)
 end
 
 -- It wraps rather than cutting the name, which is what it is there to say.
+-- Under the buff chips on a small screen, so a full column loses this and not a chip.
 local function BlessingCredits(props: any)
 	return React.createElement("TextLabel", {
 		Name = "BlessingCredits",
-		LayoutOrder = 3,
+		LayoutOrder = if props.small then 99 else 3,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = ui.PANEL,

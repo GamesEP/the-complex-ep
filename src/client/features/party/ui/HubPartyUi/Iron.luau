@@ -78,7 +78,7 @@ function Iron.SmallButton(props: {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
-			TextSize = 13,
+			TextSize = 14,
 			TextColor3 = if hovered then ui.EMBER_CORE else (props.textColor or ui.TEXT),
 			TextStrokeColor3 = ui.INK,
 			TextStrokeTransparency = 0.25,

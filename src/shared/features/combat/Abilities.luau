@@ -156,29 +156,38 @@ function Abilities.critMultiplier(critChance: number, roll: number): number
 	return 1
 end
 
--- The slow a zone on the floor keeps refreshing: `(factor, untilAt)` for an enemy inside it at `now`.
--- Unlike `Conditions.slow`, a deeper slow still running keeps its own end, or standing in the zone
--- would stretch a parry's 1.2 s freeze for as long as the zone lasts.
-function Abilities.holdSlow(
-	currentFactor: number,
-	currentUntil: number,
-	factor: number,
-	untilAt: number,
+-- The share of real time an enemy moves at: the deeper of its timed slow and of the zone it stands
+-- in. They are kept apart so that neither lengthens or deepens the other.
+function Abilities.moveFactor(
+	slowFactor: number,
+	slowUntil: number,
+	zoneFactor: number,
+	zoneUntil: number,
 	now: number
-): (number, number)
-	if now >= currentUntil then
-		return factor, untilAt
-	end
-	if currentFactor < factor then
-		return currentFactor, currentUntil
-	end
-	return factor, math.max(currentUntil, untilAt)
+): number
+	local timed = if now < slowUntil then slowFactor else 1
+	local zone = if now < zoneUntil then zoneFactor else 1
+	return math.min(timed, zone)
 end
 
--- Whether a new poison of `dps` becomes the one an enemy is dying of, and its caster the one its
--- ticks are credited to. An equal one does not, so two players cannot trade a kill back and forth.
-function Abilities.poisonTakesOver(currentDps: number, currentUntil: number, dps: number, now: number): boolean
-	return now >= currentUntil or dps > currentDps
+-- What an enemy's poison becomes when another lands: `(dps, untilAt, isNew)`. A stronger one replaces
+-- it and belongs to its caster. A weaker one does nothing, or a light poison would keep a strong one
+-- running for as long as it is renewed. An equal one only lengthens it, so two players cannot trade
+-- a kill back and forth.
+function Abilities.mergePoison(
+	currentDps: number,
+	currentUntil: number,
+	dps: number,
+	untilAt: number,
+	now: number
+): (number, number, boolean)
+	if now >= currentUntil or dps > currentDps then
+		return dps, untilAt, true
+	end
+	if dps < currentDps then
+		return currentDps, currentUntil, false
+	end
+	return dps, math.max(currentUntil, untilAt), false
 end
 
 --=============================================================================
@@ -186,21 +195,22 @@ end
 --=============================================================================
 
 local function testConditions()
-	local f, u = Abilities.holdSlow(1, 0, 0.35, 10.5, 10)
-	assert(f == 0.35 and u == 10.5, "an enemy at full speed is slowed until the zone's next refresh")
-	f, u = Abilities.holdSlow(0.35, 10.5, 0.35, 10.75, 10.25)
-	assert(f == 0.35 and u == 10.75, "staying inside keeps it slowed")
-	f, u = Abilities.holdSlow(0.15, 11.2, 0.35, 10.75, 10.25)
-	assert(f == 0.15 and u == 11.2, "a deeper slow is left alone and ends when it would have")
-	f, u = Abilities.holdSlow(0.55, 12, 0.35, 10.75, 10.25)
-	assert(f == 0.35 and u == 12, "a lighter one deepens and keeps the later end")
-	f, u = Abilities.holdSlow(0.15, 11.2, 0.35, 11.75, 11.25)
-	assert(f == 0.35 and u == 11.75, "once the deeper one runs out the zone's own applies")
+	assert(Abilities.moveFactor(1, 0, 1, 0, 10) == 1, "nothing slows it")
+	assert(Abilities.moveFactor(0.55, 12, 1, 0, 10) == 0.55, "a timed slow alone")
+	assert(Abilities.moveFactor(0.55, 12, 0.35, 10.5, 10) == 0.35, "inside a deeper zone")
+	assert(Abilities.moveFactor(0.55, 12, 0.35, 10.5, 11) == 0.55, "the zone's depth stays in the zone")
+	assert(Abilities.moveFactor(0.15, 11.2, 0.35, 11.5, 11) == 0.15, "a deeper timed slow wins")
+	assert(Abilities.moveFactor(0.15, 11.2, 0.35, 11.5, 11.3) == 0.35, "and ends when it would have")
 
-	assert(Abilities.poisonTakesOver(8, 14, 4, 15), "a poison that ran out belongs to nobody")
-	assert(Abilities.poisonTakesOver(4, 14, 8, 10), "a stronger poison takes over")
-	assert(not Abilities.poisonTakesOver(8, 14, 4, 10), "a weaker one does not")
-	assert(not Abilities.poisonTakesOver(8, 14, 8, 10), "an equal one leaves it to whoever was first")
+	local function poison(dps: number, untilAt: number, now: number): string
+		local newDps, newUntil, isNew = Abilities.mergePoison(8, 14, dps, untilAt, now)
+		return `{newDps} {newUntil} {isNew}`
+	end
+	assert(poison(4, 18, 15) == "4 18 true", "a poison that ran out is forgotten")
+	assert(poison(14, 13, 10) == "14 13 true", "a stronger one takes over, with its own end")
+	assert(poison(4, 18, 13) == "8 14 false", "a weaker one does not keep the stronger alive")
+	assert(poison(8, 17, 13) == "8 17 false", "an equal one lengthens it and leaves it to whoever was first")
+	assert(poison(8, 13, 12) == "8 14 false", "but never shortens it")
 end
 
 function Abilities.selfTest()

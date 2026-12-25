@@ -1209,7 +1209,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     from the middle of the room.
   - **Remaining:** a real phone.
 
-- [ ] **RP-26 · Build the first 3 new unlockable abilities**
+- [~] **RP-26 · Build the first 3 new unlockable abilities**
   - **Area:** Combat / Content · **Depends on:** `RP-06`
   - **Work:** Lanza de Luz, Sello de Escarcha and Guadaña de Peste, as written in
     [`plans/gdd/unlocks.md`](gdd/unlocks.md): config entry, handler in `CombatAbilities`, animation, VFX
@@ -1217,6 +1217,12 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     built.
   - **Verify:** Each ability's damage, cooldown and level scaling measured in Studio, playable on
     touch and gamepad; `make check` passes.
+  - **Checked 2026-12-24:** in Studio with one player: damage, poison and cooldown of the lance and the
+    scythe at levels 1 and 3, where each stops hitting, the seal's slow (15 to 5.2 studs/s) and its end,
+    a kill by poison alone, clearing the room with a seal down, casts from the keyboard, sounds, and the
+    emblems in the HUD and on the cards.
+  - **Remaining:** a real phone and a real gamepad; poison credit between two players. On a phone the
+    cards cut the text of the new abilities, as they do that of older ones.
 
 ### 3H. Lobby Decisions
 

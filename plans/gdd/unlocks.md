@@ -111,7 +111,7 @@ entra en su pool del 1-de-3; no se equipa antes de la run.
 **Libres** (`Config.FREE_ABILITIES`): Torbellino (`spin`), Estocada (`stinger`) y Santuario (`healPulse`). Una de área, una
 de un objetivo y movilidad, y una de apoyo, para que con las tres ya se pueda jugar a algo distinto.
 
-**Desbloqueables que ya existen (6):**
+**Desbloqueables que ya existen (9):**
 
 | Habilidad | Precio |
 |---|---|
@@ -119,16 +119,27 @@ de un objetivo y movilidad, y una de apoyo, para que con las tres ya se pueda ju
 | Repulsión (`shockwave`) | 200 |
 | Coraza (`bulwark`) | 300 |
 | Vórtice (`execute`) | 400 |
+| Lanza de Luz (`lightLance`) | 500 |
+| Sello de Escarcha (`frostSeal`) | 500 |
 | Barrera (`protectField`) | 600 |
+| Guadaña de Peste (`plagueScythe`) | 600 |
 | Corte Final (`overdrive`) | 800 |
 
-**Desbloqueables nuevas (9), sin construir:**
+**Las tres primeras nuevas:**
+
+| Habilidad | Qué hace |
+|---|---|
+| Lanza de Luz | Atraviesa a todos en una línea de 40 studs. 40 de daño, recarga 5 s |
+| Sello de Escarcha | Zona de 12 studs de radio a tus pies que deja a los enemigos al 35% de su velocidad durante 5 s. No hace daño: el nivel la alarga. Recarga 9 s |
+| Guadaña de Peste | Corte frontal ancho: 20 de daño y veneno de 8/s durante 4 s. Recarga 6 s |
+
+Un enemigo lleva un solo veneno: el más fuerte manda hasta que se acaba, y lo que mate cuenta para quien
+lo puso.
+
+**Por construir (6):**
 
 | Habilidad | Precio | Qué hace |
 |---|---|---|
-| Lanza de Luz (`lightLance`) | 500 | Atraviesa a todos en una línea de 40 studs. 40 de daño, recarga 5 s |
-| Sello de Escarcha (`frostSeal`) | 500 | Zona de 12 studs que ralentiza al 35% durante 5 s. Recarga 9 s |
-| Guadaña de Peste (`plagueScythe`) | 600 | Corte frontal ancho: 20 de daño y veneno de 8/s durante 4 s. Recarga 6 s |
 | Cadena del Verdugo (`hookChain`) | 700 | Atrae hasta 4 enemigos de delante y los aturde 0,8 s. Recarga 8 s |
 | Paso de Sombra (`shadowStep`) | 800 | Apareces detrás del objetivo y golpeas: 45 de daño. Recarga 6 s |
 | Tormenta Encadenada (`chainStorm`) | 900 | Un rayo salta entre 6 enemigos: 18 de daño a cada uno. Recarga 7 s |
@@ -136,7 +147,7 @@ de un objetivo y movilidad, y una de apoyo, para que con las tres ya se pueda ju
 | Lluvia de Cenizas (`ashRain`) | 1.100 | 5 impactos sobre el objetivo en 2,5 s: 18 de daño cada uno. Recarga 10 s |
 | Juicio (`judgement`) | 1.400 | Una espada cae sobre el objetivo: 90 de daño, el doble contra blindaje. Recarga 14 s |
 
-Las 15 cuestan 9.900: 2.400 las que ya existen y 7.500 las nuevas. `Config.ABILITY_UNLOCKS` lista solo
+Las 15 cuestan 9.900: 4.000 las que ya existen y 5.900 las que faltan. `Config.ABILITY_UNLOCKS` lista solo
 las construidas, para que nadie compre una habilidad que no existe.
 
 **Consecuencias de empezar con 3:**

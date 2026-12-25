@@ -56,6 +56,9 @@ export type Enemy = {
 	shoveUntil: number,
 	slowFactor: number,
 	slowUntil: number,
+	-- The slow of the zone it stands in (Sello de Escarcha), refreshed while it stays.
+	zoneSlowFactor: number,
+	zoneSlowUntil: number,
 	-- Hard stun (Rugido, Repulsión, a parry): enemy cannot move, attack, or fuse.
 	stunUntil: number,
 	burstLeft: number,

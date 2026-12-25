@@ -270,6 +270,8 @@ local function newEnemy(
 		shoveUntil = 0,
 		slowFactor = 1,
 		slowUntil = 0,
+		zoneSlowFactor = 1,
+		zoneSlowUntil = 0,
 		stunUntil = 0,
 		staggerStacks = 0,
 		dazeUntil = 0,

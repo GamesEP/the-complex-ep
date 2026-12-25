@@ -341,7 +341,8 @@ Config.VFX_GROUND_AOE = {
 		impactShockEndScale = 1.05,
 		impactShockBrightness = 2.2,
 		impactBurstCount = 10,
-		impactGroundRingCount = 1,
+		-- The particle ring hangs above the floor, off the zone's edge.
+		impactGroundRingCount = 0,
 		impactLightPeak = 3.4,
 		impactLightSettle = 1.3,
 
@@ -594,8 +595,10 @@ Config.VFX_SLASH = {
 		startScale = 0.9,
 		endScale = 1.0,
 		rollDeg = 0,
-		sweepStartDeg = 30,
-		sweepEndDeg = -30,
+		-- `slashArc` is drawn at the plane's left, so 90 degrees are what points it forward: this
+		-- sweeps from 30 degrees right of the facing to 30 left.
+		sweepStartDeg = 120,
+		sweepEndDeg = 60,
 		duration = 0.34,
 		outerBrightness = 3.2,
 		coreBrightness = 4.2,

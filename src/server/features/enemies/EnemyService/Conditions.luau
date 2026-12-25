@@ -39,34 +39,41 @@ function Conditions.slow(enemy: Enemy, factor: number, untilAt: number)
 	enemy.slowUntil = math.max(enemy.slowUntil, untilAt)
 end
 
--- The slow of a zone the enemy is standing in, refreshed while it stays (`Abilities.holdSlow`).
+-- The slow of a zone the enemy is standing in, refreshed while it stays.
 function Conditions.holdSlow(enemy: Enemy, factor: number, untilAt: number)
 	if enemy.dead then
 		return
 	end
-	enemy.slowFactor, enemy.slowUntil = Abilities.holdSlow(enemy.slowFactor, enemy.slowUntil, factor, untilAt, now())
+	enemy.zoneSlowFactor = factor
+	enemy.zoneSlowUntil = untilAt
 end
 
--- Poisons an enemy (CD-09): `dps` until `untilAt`; a stronger or longer poison refreshes it. The
--- ticks are credited to `by`, the caster of the strongest one running.
+-- The share of real time the enemy moves at now.
+function Conditions.moveFactor(enemy: Enemy, t: number): number
+	return Abilities.moveFactor(enemy.slowFactor, enemy.slowUntil, enemy.zoneSlowFactor, enemy.zoneSlowUntil, t)
+end
+
+function Conditions.isSlowed(enemy: Enemy): boolean
+	return not enemy.dead and Conditions.moveFactor(enemy, now()) < 1
+end
+
+-- Poisons an enemy (CD-09): `dps` until `untilAt`, merged by `Abilities.mergePoison`. The ticks are
+-- credited to `by`; a poison whose caster has left goes to the next one who lengthens it.
 function Conditions.poison(enemy: Enemy, dps: number, untilAt: number, by: Player?)
 	if enemy.dead or dps <= 0 then
 		return
 	end
 	local t = now()
-	local active = t < enemy.poisonUntil
-	if Abilities.poisonTakesOver(enemy.poisonDps, enemy.poisonUntil, dps, t) then
-		enemy.poisonBy = by
-	end
-	enemy.poisonDps = if active then math.max(enemy.poisonDps, dps) else dps
-	enemy.poisonUntil = math.max(enemy.poisonUntil, untilAt)
-	if not active then
+	if t >= enemy.poisonUntil then
 		enemy.poisonNextTickAt = t + Config.INFUSION_POISON_TICK
 	end
-end
-
-function Conditions.isSlowed(enemy: Enemy): boolean
-	return not enemy.dead and now() < enemy.slowUntil and enemy.slowFactor < 1
+	local newDps, newUntil, isNew = Abilities.mergePoison(enemy.poisonDps, enemy.poisonUntil, dps, untilAt, t)
+	local owner = enemy.poisonBy
+	if isNew or (dps == enemy.poisonDps and not (owner and owner.Parent)) then
+		enemy.poisonBy = by
+	end
+	enemy.poisonDps = newDps
+	enemy.poisonUntil = newUntil
 end
 
 -- One poison tick when due. Damage over time takes health only: no stagger, no armour.

@@ -13,9 +13,9 @@ local Vfx = require(Client.core.Vfx)
 
 local FrostSealVfx = {}
 
--- Where `runeCircle`'s outer line lands inside a GroundAoE of radius 1 (0.91 of a layer drawn at
+-- Where `runeCircle`'s outer line lands inside a GroundAoE of radius 1 (0.873 of a layer drawn at
 -- 1.04). Dividing by it puts that line, not the texture's empty border, on the zone's edge.
-local RUNE_EDGE = 0.946
+local RUNE_EDGE = 0.908
 local FADE_SECONDS = 0.5
 local PULSE_INTERVAL = 1.25
 local PULSE_FADE_CUTOFF = 0.2

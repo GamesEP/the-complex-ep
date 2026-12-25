@@ -361,8 +361,9 @@ the owned Dúos (`InfusionDuos`, csv). `CombatInfusions` reads them per event:
 Storm zaps go through `hitEnemy` (so kills, drops and style see them), which never calls back into
 infusions. Poison is `EnemyService.poison`, ticked by `EnemyService/Conditions.stepPoison` every
 `INFUSION_POISON_TICK` as `damage(..., { noStagger = true })`: damage over time takes health but
-never staggers and never wears elite armour. A poison belongs to the caster of the strongest one
-running (`Abilities.poisonTakesOver`; an equal one keeps the first): each tick carries that player as
+never staggers and never wears elite armour. An enemy has one poison (`Abilities.mergePoison`): a
+stronger one replaces it, a weaker one does nothing while it runs, and an equal one lengthens it. It
+belongs to whoever cast it, and an equal one keeps the first: each tick carries that player as
 `HitInfo.by`, which `onDamaged` and `onKill` pass on, so the damage, the kill and the drop bonus
 are theirs. A caster who has left counts as nobody. A tick does not go through
 `hitEnemy`: no crit, no style, no `lastHitBy`. A Dúo applies only while
@@ -486,7 +487,7 @@ scaled ~1.5x–2.4x) driven by the shared state machine in `shared/features/comb
   On the first confirmed hit of an action, `ActionState.onCombatVfx` also shifts `baseCancelAt`,
   `cancelAt`, `moveCancelAt`, and `endsAt` forward by `+duration` so the `CombatInput` timeline stays
   1:1 with `PlayerAnimator`'s `startedAt += dt` pose freeze (preventing premature cancel cutoffs).
-- **Recovery cancels & opposite-direction move-cancel:** Pressing **any attack or any of the 9
+- **Recovery cancels & opposite-direction move-cancel:** Pressing **any attack or any of the 12
   drafted abilities** once `elapsed >= cancelAt` (or within `COMBO_INPUT_BUFFER = 0.18 s`) fires
   before `Recovery` can unlock locomotion, preventing any single-frame movement leak between attacks.
   `Recovery` only restores `WalkSpeed` & `AutoRotate = true` early when the player steers in an
@@ -515,7 +516,7 @@ Sound effects live in `Config/Audio.luau` (`Config.SFX`) and are played by
 share one player without cross-feature requires):
 
 - **Local prediction vs observer broadcast:** local player attacks, dash, double jump, spin,
-  stinger, heavy attack, and all six `UseAbility` skills play immediately on input via
+  stinger, heavy attack, and all nine `UseAbility` skills play immediately on input via
   `CombatAudio.abilityCastCue(abilityId)` / `Effects.*` as non-spatial 2D cues with zero round-trip
   delay, while `CombatService` broadcasts the exact same semantic cue in 3D via `broadcastOthers`
   so teammates hear it without double-playing for the caster. Hit confirmation (`playerHit`),
@@ -718,18 +719,19 @@ client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and 
   smoke/dust flipbook + flat `VelocityPerpendicular` splatter) driving Artillero organic acid pools,
   Mace seismic slams, Voltaico's electric arc crown, Preacher relic seals,
   Gargoyle dives, Inquisitor shadow vortices, Necromancer summoning rituals, and Santuario rose-window
-  heal zones. When a custom seal PNG has not been uploaded to `AssetIds.json` yet (local Studio runs
+  heal zones, and Sello de Escarcha. When a custom seal PNG has not been uploaded to `AssetIds.json` yet (local Studio runs
   before `staging` runs `make sync-assets`), `client/core/GroundSigilFallback` draws a matching
   rotating procedural vector seal inside the pooled `SurfaceGui` and steps aside automatically once
   the uploaded texture resolves.
 - **`client/core/SlashVfx`** (`VfxSlashArc.rbxmx`): 3-layer pooled crescent / spiral cyclone arcs
   driving light combos (`light1`/`light2`/`finisher`), heavy cleaves (`defaultHeavy`), and
-  `Torbellino` (`playFollow` with `spinWhirlwind`).
+  `Torbellino` (`playFollow` with `spinWhirlwind`), and Guadaña de Peste. `slashArc` is drawn at the
+  plane's left, not in front: a preset's sweep needs 90 degrees more to be centred on the aim.
 - **`client/core/ImpactVfx`** (`VfxImpactFlash.rbxmx`): pooled camera-facing cross-flare + shock
   ring + sparks + 4×4 smoke driving hit sparks (`hitLight`/`hitMedium`/`hitHeavy`/`hitArmored`),
   parry deflects (`parryDeflect`), exploder cores, beam muzzles, chain snaps, and shadow poofs.
 - **`client/core/BeamVfx`** (`VfxBeamLance.rbxmx`): pooled 3-layer scrolling `Beam` lance driving
-  Mago de Vitral's `arcaneLance`.
+  Mago de Vitral's `arcaneLance` and Lanza de Luz.
 - **`client/features/combat/Effects/BarrierVfx` + `BulwarkVfx`** (`VfxProtectBarrier.rbxmx`, `VfxBulwarkArmor.rbxmx`):
   defensive ability prefabs cloned per cast — Barrera wraps each living player in a translucent
   cathedral stained-glass cut icosahedron (`PROTECT_BARRIER_RADIUS = 6.2`, 25 dark wrought-iron
@@ -791,7 +793,7 @@ in `Config`, because no gameplay rule depends on them.
 | `Boss` | The boss bar on `workspace.World` and `tryTriggerPhaseShift`. |
 | `Elite` | An elite's armour state, bar and aura, applying `shared/features/enemies/Elites` on hit, stun and step. |
 | `Finisher` | Golpe de Gracia eligibility, published as `Finishable`. |
-| `Conditions` | Timed movement slows, the slow a floor zone keeps refreshing (`holdSlow`, which leaves a deeper one alone), and poison, with the poison tick. |
+| `Conditions` | Timed movement slows, the slow of the floor zone an enemy stands in (`holdSlow`), how the two combine (`moveFactor`: the deeper one, each with its own end), and poison, with the poison tick. |
 | `Debug` | The admin hooks `DebugService` calls. |
 | `Common` | Moving an enemy, keeping it in the room, phase replication, the telegraph highlight, clearing the fields an interrupt leaves behind. A leaf: it requires no other part. |
 
@@ -865,6 +867,7 @@ wave, and the drafted abilities' broadcasts. Each effect family is a part that o
 | `LockIndicator` | The ground lock ring, called every frame by `CombatFrame`; built once and then only moved. |
 | `OriginalAbilityVfx` | Torbellino, Estocada, and Corte Final's channel and waves. |
 | `AbilityVfx` | Rugido, Vórtice, Santuario (including `clearHealZones`), Repulsión, and local cast pose/SFX. |
+| `LightLanceVfx`, `FrostSealVfx`, `PlagueScytheVfx` | The ability each is named after. |
 | `BulwarkVfx` | Coraza's tempered-bronze second skin (`VfxBulwarkArmor.rbxmx`) and active rig tracking. |
 | `BarrierVfx` | Barrera's stained-glass icosahedron dome (`VfxProtectBarrier.rbxmx`), Fresnel shimmer, facet shattering, hit ripples, and break shards. |
 | `Common` | `rootOfPlayer` and `spawnCharacterEcho`, the two stateless helpers more than one family needs. |

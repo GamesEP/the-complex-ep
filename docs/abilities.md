@@ -1,6 +1,6 @@
 # Abilities
 
-Nine active abilities, drafted and levelled through the run's 1-of-3 upgrade choices
+Twelve active abilities, drafted and levelled through the run's 1-of-3 upgrade choices
 (`docs/upgrades.md`). Every player starts the run with the test sword, the same stats and no
 abilities (Pillar 1, `plans/gdd/pillars.md`); what they can cast is whatever they have drafted into
 their three slots.
@@ -8,7 +8,7 @@ their three slots.
 | | |
 |---|---|
 | `shared/core/Config/Abilities` | The catalogue (`Config.ABILITIES`: name, cooldown, ready attribute, colour, HUD glyph) and every ability's tunables. |
-| `shared/features/combat/Abilities` | Pure maths both realms share: the Coraza and Barrera damage cuts, the execute bonus, the boomerang's flight path, level scaling (`levelMultipliers`) and the crit roll (`critMultiplier`). Combat is its only user, so it lives in combat. |
+| `shared/features/combat/Abilities` | Pure maths both realms share: the Coraza and Barrera damage cuts, the execute bonus, the boomerang's flight path, level scaling (`levelMultipliers`) and the crit roll (`critMultiplier`), how an enemy's slows combine (`moveFactor`) and what a new poison does to the old one (`mergePoison`). Combat is its only user, so it lives in combat. |
 | `server/features/upgrades/UpgradeService` | Drafting: writes `AbilitySlot1..3` / `AbilityLevel1..3` on the player. |
 | `server/features/combat/CombatService/` | Ownership and cooldown checks, and what each ability does: the cast gate and handlers in `CombatAbilities`, the slot and level reads in `CombatModifiers` (see [combat.md](combat.md#combatservice)). |
 | `server/features/enemies/EnemyService` | Taunt targeting, the hard stun, and the shockwave's push and slow. |
@@ -25,7 +25,7 @@ damage and cooldown through `Abilities.levelMultipliers`.
 ## Casting
 
 The three original abilities (`Torbellino`/`spin`, `Estocada`/`stinger`, `Corte Final`/`overdrive`)
-keep their own remotes (`Spin`, `Stinger`, `OverDrive`) and attribute names. The other six share one
+keep their own remotes (`Spin`, `Stinger`, `OverDrive`) and attribute names. The other nine share one
 contracted remote, `UseAbility(id, aim)`, dispatched by `CombatService.useAbility` through
 `ABILITY_HANDLERS` (both in `CombatAbilities`) after the same checks (the contract's `fighting` and `standing` phases, then
 owned, not grabbed/blocking/stunned/charging, off cooldown). Every cooldown is `Config.ABILITIES[id].readyAttribute` in server time,
@@ -39,17 +39,20 @@ which is how the HUD draws any slot without knowing which ability is in it.
 | Santuario (`healPulse`) | Immediate `HEAL_ZONE_INITIAL_BURST` heal plus a persistent `HEAL_ZONE_DURATION` ground zone (`healZones`) ticking `HEAL_ZONE_HEAL_PER_SECOND` to every player inside. |
 | Barrera (`protectField`) | Sets `ProtectBuffUntil` (`PROTECT_BUFF_DURATION`) and a destructible shield HP pool (`ProtectShieldHP` / `ProtectShieldMaxHP`, base `PROTECT_BARRIER_HP` scaled by ability level) on every living player in the squad: grants `100%` damage/stun/grab invulnerability while intact, excludes enemies outside `PROTECT_BARRIER_RADIUS`, intercepts projectiles and melee blows on the outer dome, and progressively fractures/shatters its stained-glass facets (`VfxProtectBarrier.rbxmx`) as it absorbs hits. |
 | Repulsión (`shockwave`) | Damages, shoves (`EnemyService.shove`), slows, and hard-stuns (`EnemyService.stun`, `SHOCKWAVE_STUN_DURATION`) every enemy around the caster. |
+| Lanza de Luz (`lightLance`) | One hit on everyone in a corridor `LIGHT_LANCE_RANGE` long and `LIGHT_LANCE_WIDTH` wide along the aim. Its ends are round, like Estocada's, so it reaches half a width further, plus the enemy's own radius. |
+| Sello de Escarcha (`frostSeal`) | A zone of `FROST_SEAL_RADIUS` at the caster's feet (`frostSeals`, `stepFrostSeals`). Enemies inside run at `FROST_SEAL_SLOW` of real time through `EnemyService.holdSlow`, refreshed every `FROST_SEAL_TICK_SECONDS` and lasting `FROST_SEAL_LINGER_SECONDS` after the last refresh. It does no damage, so its level lengthens it. |
+| Guadaña de Peste (`plagueScythe`) | A frontal arc (`PLAGUE_SCYTHE_RANGE`, `PLAGUE_SCYTHE_ARC`) that hits and poisons (`EnemyService.poison`) in the caster's name. The level scales the hit and the poison. |
 
 Every hit on a player goes through `CombatService.hurt`: Dash i-frames dodge first, an intact
 Barrera (`Abilities.isBarrierActive`) absorbs `100%` of the hit into `ProtectShieldHP`
 (`Abilities.absorbBarrierHit`), and otherwise `Abilities.bulwarkMultiplier` cuts damage by `50%`.
 
 The server's combat tick (`stepCombat`, connected to `Heartbeat` by
-`CombatService.startCombatTick`) advances the lingering melee hitboxes, the boomerangs and the
-healing zones. It is the whole server side of player combat, not only the abilities: without it no
+`CombatService.startCombatTick`) advances the lingering melee hitboxes, the boomerangs, the
+healing zones and the frost seals. It is the whole server side of player combat, not only the abilities: without it no
 swing lands.
 
-Visuals for the six shared abilities come from a `CombatVfx` broadcast to every client, the caster
+Visuals for the nine shared abilities come from a `CombatVfx` broadcast to every client, the caster
 included, so nobody draws them twice; the caster's own pose and cast audio
 (`Effects.sharedAbilityLocal`, resolved from `CombatAudio.abilityCastCue`) play locally while the
 server broadcasts the same semantic cue to observers via `broadcastOthers`.

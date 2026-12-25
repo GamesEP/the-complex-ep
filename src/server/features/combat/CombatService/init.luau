@@ -575,6 +575,7 @@ function CombatService.onEnemyKilled()
 		end
 	end
 end
+
 -- Applies a combat drop collected from DropService. Returns whether the drop was consumed so a
 -- full-health player leaves heal pickups on the floor for later or for teammates.
 function CombatService.applyDrop(player: Player, kind: Config.DropKind): boolean

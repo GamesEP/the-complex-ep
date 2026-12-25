@@ -574,7 +574,7 @@ local function step(dt: number)
 				continue
 			end
 			local haste = (if enemy.buffedUntil > t then enemy.hasteFactor else 1) * packMult
-			local enemyDt = (if t < enemy.slowUntil then dt * enemy.slowFactor else dt) * haste
+			local enemyDt = dt * Conditions.moveFactor(enemy, t) * haste
 			stepEnemy(enemy, list, grabbedPositions, target, dist, canAttack, sectorAngle, enemyDt, t)
 			enforceBarrierExclusion(enemy, activeBarriers, t)
 		end

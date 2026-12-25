@@ -15,6 +15,9 @@ export type Values = {
 	sfxVolume: number,
 	screenShake: number,
 	reducedVfx: boolean,
+	sceneShadows: boolean,
+	enemyShadows: boolean,
+	reducedGround: boolean,
 }
 
 -- Which replicated attribute each field is published on.
@@ -23,6 +26,9 @@ Preferences.ATTRIBUTES = {
 	sfxVolume = Attr.Player.SfxVolume,
 	screenShake = Attr.Player.ScreenShake,
 	reducedVfx = Attr.Player.ReducedVfx,
+	sceneShadows = Attr.Player.SceneShadows,
+	enemyShadows = Attr.Player.EnemyShadows,
+	reducedGround = Attr.Player.ReducedGround,
 }
 
 -- NaN fails both comparisons, and a client can send one.
@@ -33,12 +39,19 @@ local function fraction(value: any, current: number): number
 	return current
 end
 
+local function switch(value: any, current: boolean): boolean
+	return if type(value) == "boolean" then value else current
+end
+
 function Preferences.defaults(): Values
 	return {
 		musicVolume = Config.DEFAULT_MUSIC_VOLUME,
 		sfxVolume = Config.DEFAULT_SFX_VOLUME,
 		screenShake = Config.DEFAULT_SCREEN_SHAKE,
 		reducedVfx = Config.DEFAULT_REDUCED_VFX,
+		sceneShadows = Config.DEFAULT_SCENE_SHADOWS,
+		enemyShadows = Config.DEFAULT_ENEMY_SHADOWS,
+		reducedGround = Config.DEFAULT_REDUCED_GROUND,
 	}
 end
 
@@ -52,7 +65,10 @@ function Preferences.merge(base: Values, patch: any): Values
 		musicVolume = fraction(patch.musicVolume, base.musicVolume),
 		sfxVolume = fraction(patch.sfxVolume, base.sfxVolume),
 		screenShake = fraction(patch.screenShake, base.screenShake),
-		reducedVfx = if type(patch.reducedVfx) == "boolean" then patch.reducedVfx else base.reducedVfx,
+		reducedVfx = switch(patch.reducedVfx, base.reducedVfx),
+		sceneShadows = switch(patch.sceneShadows, base.sceneShadows),
+		enemyShadows = switch(patch.enemyShadows, base.enemyShadows),
+		reducedGround = switch(patch.reducedGround, base.reducedGround),
 	}
 end
 
@@ -83,11 +99,16 @@ local function testSaved()
 	local fresh = Preferences.sanitize(nil)
 	assert(fresh.musicVolume == 1 and fresh.sfxVolume == 1, "nobody starts muted")
 	assert(fresh.screenShake == 1 and fresh.reducedVfx == false, "nobody starts with lighter effects")
+	assert(
+		fresh.sceneShadows and fresh.enemyShadows and not fresh.reducedGround,
+		"nobody starts with a plainer picture"
+	)
 
 	-- A table saved before these fields existed, or with only one of them.
 	local old = Preferences.sanitize({ scheme = "mouseAim", musicVolume = 0.5 })
 	assert(old.musicVolume == 0.5, "a saved value survives")
 	assert(old.sfxVolume == 1 and old.screenShake == 1 and old.reducedVfx == false, "a missing one takes the default")
+	assert(old.sceneShadows and old.enemyShadows, "a save from before the graphics tab keeps its shadows")
 end
 
 local function testPatch()
@@ -102,6 +123,11 @@ local function testPatch()
 	local after = Preferences.merge(current, { screenShake = 0 })
 	assert(after.screenShake == 0 and after.sfxVolume == 0, "a patch changes only the field it names")
 	assert(current.screenShake == 1, "merge never changes its base")
+
+	-- The switches that are on by default are the ones a patch turns off.
+	local plain = Preferences.merge(current, { sceneShadows = false, enemyShadows = 0 })
+	assert(plain.sceneShadows == false, "false is a value, not a missing one")
+	assert(plain.enemyShadows == true, "a number is not a switch")
 end
 
 local function testStep()

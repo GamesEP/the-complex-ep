@@ -1131,7 +1131,27 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
 
     The server is far under its 16 ms and our scripts are a small part of the frame: drawing is the limit. Turning the
     scene's shadows off gives back 3.7 ms of GPU; the lights, the screen effects and the enemies' own shadows give back
-    nothing worth having. **Remaining:** four players, a phone, and a PC with its own graphics card, on a published server.
+    nothing worth having.
+  - **Crowd pass, Studio 2026-12-25**, same laptop and view, goal above 50 FPS with 32 and with 64 enemies (64 in a test build
+    only, the cap stays at 32). Old and new builds in turn, each in a fresh playtest; the range is across runs:
+
+    | Scene | Before: FPS, p50 / p95 ms | After: FPS, p50 / p95 ms |
+    |---|---|---|
+    | 32 standing | 57–59, 16.5–17.2 / 20–21 | 56, 17.7–17.9 / 21 |
+    | 32 fighting | 36–50, 19.2–26.4 / 28–40 | 47–52, 18.7–20.5 / 25–29 |
+    | 64 standing | 59, 16.6 / 20–21 | 56–59, 16.6–16.9 / 20–25 |
+    | 64 fighting | 24–26, 34.7–40.0 / 64–65 | 33–35, 27.5–28.2 / 41–48 |
+
+    What changed, with no visible difference: skinned enemies no longer share a render batch that was rebuilt on every
+    outline or afterimage, posing costs a third less and stops off screen, and effect parts move in one call
+    ([combat.md](../docs/combat.md#enemyanimator)). **Not reached:** a fight sits around 50 FPS with 32 and
+    far under it with 64. The laptop shares about 15 W between its CPU and GPU and slows as it warms: after several minutes
+    the same fights ran at 36–47 and 25–28 (one run that was briefly allowed 23 W gave 55 with 32). In that state, removing
+    every effect and shadow gave 50 with 32 and 36 with 64, so cutting effects alone does not bring 64 to the goal here.
+  - **The visible savings are the player's choice**: the GRÁFICOS tab of the settings window switches the scene's shadows, the
+    enemies' shadows, the extras of the ground zones and the effects ([controls.md](../docs/controls.md#sound-and-picture)). All
+    of them together gave back 4.5 ms with 32 fighting on the warm laptop, 39 → 47 FPS.
+  - **Remaining:** four players, a phone, and a PC with its own graphics card, on a published server.
 
 - [~] **RP-17 · Full `doc-drift`, `Makefile`/`make.ps1`, and test coverage audit**
   - **Area:** Quality / Docs · **Depends on:** `RP-16`

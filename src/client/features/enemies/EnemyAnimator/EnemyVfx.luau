@@ -786,8 +786,14 @@ function EnemyVfx.spawnShadowVanish(origin: Vector3)
 	ImpactVfx.play("shadowPoof", origin + Vector3.new(0, 1.2, 0))
 end
 
+-- Refilled each frame: one `BulkMoveTo` costs less than half of a `CFrame` write per chunk.
+local movedParts: { BasePart } = {}
+local movedCFrames: { CFrame } = {}
+
 -- Advance ballistic explosion shrapnel & toxic acid droplets with real gravity.
 function EnemyVfx.stepBallistics(dt: number, clock: number)
+	table.clear(movedParts)
+	table.clear(movedCFrames)
 	for i = #ballistics, 1, -1 do
 		local c = ballistics[i]
 		local u = (clock - c.startedAt) / math.max(c.duration, BALLISTIC_MIN_DURATION)
@@ -797,8 +803,9 @@ function EnemyVfx.stepBallistics(dt: number, clock: number)
 			end
 			table.remove(ballistics, i)
 		else
+			local cframe = c.cframe or c.part.CFrame
 			local vel = c.velocity + Vector3.new(0, -c.gravity * dt, 0)
-			local nextPos = c.part.Position + vel * dt
+			local nextPos = cframe.Position + vel * dt
 			if nextPos.Y < BALLISTIC_FLOOR_Y then
 				nextPos = Vector3.new(nextPos.X, BALLISTIC_FLOOR_Y, nextPos.Z)
 				vel = Vector3.new(
@@ -809,18 +816,24 @@ function EnemyVfx.stepBallistics(dt: number, clock: number)
 			end
 			c.velocity = vel
 			if c.stretch and vel.Magnitude > BALLISTIC_STRETCH_MIN_SPEED then
-				c.part.CFrame = CFrame.lookAt(nextPos, nextPos + vel)
+				cframe = CFrame.lookAt(nextPos, nextPos + vel)
 				c.part.Size = Vector3.new(
 					c.baseSize.X * (1 - u * BALLISTIC_STRETCH_SHRINK_XY),
 					c.baseSize.Y * (1 - u * BALLISTIC_STRETCH_SHRINK_XY),
 					c.baseSize.Z * (1 - u * BALLISTIC_STRETCH_SHRINK_Z)
 				)
 			else
-				c.part.Position = nextPos
+				cframe = cframe.Rotation + nextPos
 				c.part.Size = c.baseSize * (1 - u * BALLISTIC_SHRINK)
 			end
 			c.part.Transparency = BALLISTIC_ALPHA + (1 - BALLISTIC_ALPHA) * (u * u)
+			c.cframe = cframe
+			table.insert(movedParts, c.part)
+			table.insert(movedCFrames, cframe)
 		end
+	end
+	if #movedParts > 0 then
+		workspace:BulkMoveTo(movedParts, movedCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 

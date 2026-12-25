@@ -60,6 +60,7 @@ function Lobby.start()
 		setSfx = SoundPlayer.setSfxVolumeScale,
 		setShake = IsoCamera.setShakeScale,
 		setReducedVfx = VfxBudget.setReduced,
+		setReducedGround = VfxBudget.setGroundReduced,
 	})
 	HubAmbience.start()
 	TonemapperController.start()

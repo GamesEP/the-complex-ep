@@ -1,7 +1,7 @@
 --!strict
 --[[
-	The settings window, AJUSTES (`plans/gdd/ui.md`, `docs/controls.md`): the control scheme on one tab,
-	sound and picture on the other.
+	The settings window, AJUSTES (`plans/gdd/ui.md`, `docs/controls.md`): a tab for the control
+	scheme, one for the sound and one for the picture.
 
 	Opens anywhere (Lobby, StartScreen, mid-Run) with the `≡` button, a key or a gamepad button (never
 	`Tab`). Never pauses co-op runs. Writes changes via the contracted `SetControlSettings` remote;
@@ -54,7 +54,8 @@ local CONTROL_ATTRIBUTES = {
 
 local TAB_LABELS = {
 	controls = "CONTROLES",
-	preferences = "SONIDO Y PANTALLA",
+	audio = "AUDIO",
+	graphics = "GRÁFICOS",
 } :: { [ControlStore.Tab]: string }
 
 local function header(height: number, touch: boolean, compact: boolean, mode: Prompts.Mode)
@@ -105,13 +106,15 @@ end
 
 local function tabBar(top: number, height: number, current: ControlStore.Tab, refs: ControlsFocus.TabRefs)
 	local children: { [string]: any } = {}
+	local share = 1 / #ControlStore.TABS
 	for index, tab: ControlStore.Tab in ControlStore.TABS do
 		local active = tab == current
 		children[`Tab_{tab}`] = React.createElement("TextButton", {
 			ref = refs[tab],
 			ZIndex = CONTENT_Z,
-			Position = UDim2.new((index - 1) / 2, if index == 1 then 0 else TAB_GAP / 2, 0, 0),
-			Size = UDim2.new(0.5, -TAB_GAP / 2, 1, 0),
+			-- Equal widths with a gap between each two, and none at the ends.
+			Position = UDim2.new((index - 1) * share, (index - 1) * share * TAB_GAP, 0, 0),
+			Size = UDim2.new(share, (share - 1) * TAB_GAP, 1, 0),
 			BackgroundColor3 = if active then ui.BRONZE_DARK else ui.STEEL,
 			BorderSizePixel = 0,
 			Font = ui.DISPLAY_FONT,
@@ -183,13 +186,15 @@ local function ControlsModal(): any
 	local tab: ControlStore.Tab = hooks.useAtom(ControlStore.tab) :: any
 	local attrs = hooks.useAttributes(player, CONTROL_ATTRIBUTES)
 	local tabRefs = ControlsFocus.use(isOpen, tab)
-	-- A drag moves the values every frame, so the sliders read a binding; the switch is a render.
+	-- A drag moves the values every frame, so the sliders read a binding; a switch is a render.
 	local values, setValues = React.useBinding(Preferences.defaults())
-	local reducedVfx, setReducedVfx = React.useState(false)
+	local switches, setSwitches = React.useState(PreferencesPanel.switches(Preferences.defaults()))
 	React.useEffect(function()
 		return PreferencesApplier.watch(function(shown: Preferences.Values)
 			setValues(shown)
-			setReducedVfx(shown.reducedVfx)
+			setSwitches(function(previous: PreferencesPanel.Switches)
+				return PreferencesPanel.switches(shown, previous)
+			end)
 		end)
 	end, {})
 	-- A drag or a wait that the window closed on: the last value shown is the one saved.
@@ -209,8 +214,8 @@ local function ControlsModal(): any
 	local bodyTop = headerH + tabH + 2 * GAP
 	local panelW = math.min(if metrics.compact then 520 else 560, metrics.room.X - 2 * ui.MARGIN)
 	local maxH = math.max(metrics.room.Y - (Layout.inset() + 2 * ui.MARGIN + 20), 260)
-	local content = if tab == "preferences"
-		then PreferencesPanel.children(values, reducedVfx, touch)
+	local content = if tab == "audio" or tab == "graphics"
+		then PreferencesPanel.children(tab, values, switches, touch)
 		else ControlsPanel.children(
 			ControlSchemes.fromAttributes(
 				attrs[Attr.Player.ControlScheme],

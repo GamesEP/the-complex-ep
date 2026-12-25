@@ -213,22 +213,36 @@ function RigPose.registerBone(rig: Rig, inst: Instance)
 end
 
 local function applyBonePose(bones: { BoneEntry }, pose: GothicRig.BonePose, boneScale: number)
+	-- The rest rotations carry no position, so scaling the finished transform's offset is the same
+	-- as scaling the pose's. The hottest loop in the client (about 850 bones at 64 enemies).
+	local extraScale = boneScale - 1
 	for _, entry in ipairs(bones) do
 		local delta = pose[entry.name]
-		if delta and entry.bone.Parent then
-			if boneScale ~= 1 and delta.Position.Magnitude > 1e-5 then
-				delta = CFrame.new(delta.Position * boneScale) * delta.Rotation
-			end
-			entry.bone.Transform = entry.restRotInv * delta * entry.restRot
+		if delta then
+			local transform = entry.restRotInv * delta * entry.restRot
+			entry.bone.Transform = if extraScale ~= 0 then transform + transform.Position * extraScale else transform
 		end
 	end
 end
 
 RigPose.applyBonePose = applyBonePose
 
+-- One target pose table per skeleton, shared by every enemy on it: each is blended into its own
+-- rig's `currentBonePose` before the next enemy is posed.
+local targetScratch: { [GothicRig.Profile]: GothicRig.BonePose } = {}
+-- Refilled for each enemy in turn, for the same reason.
+local poseState: GothicRig.State = {
+	phase = nil,
+	phaseProgress = 0,
+	isStunned = false,
+	clock = 0,
+	idleTime = 0,
+	walkCycles = 0,
+	speedFactor = 0,
+}
+
 function RigPose.stepGothicPose(
 	rig: Rig,
-	model: Model,
 	gothic: GothicRig.Profile,
 	phase: any,
 	phaseProgress: number,
@@ -241,33 +255,39 @@ function RigPose.stepGothicPose(
 	blendRate: number
 )
 	local stunDur = if type(duration) == "number" and duration > 0 then duration else Config.ENEMY_HITSTUN_LIGHT
-	local targetBonePose, snap = GothicRig.resolvePose(gothic, {
-		phase = if type(phase) == "string" then phase else nil,
-		phaseProgress = phaseProgress,
-		isStunned = isStunned,
-		hitstunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, MIN_HITSTUN_SECONDS), 0, 1),
-		strikeU = if strikeElapsed >= 0 then strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS else nil,
-		fireElapsed = fireElapsed,
-		lastWindupPhase = rig.lastWindupPhase,
-		clock = clock,
-		idleTime = rig.boneIdleTime,
-		walkCycles = rig.boneWalkCycles,
-		speedFactor = rig.speedFactor,
-		turnRate = rig.turnRate,
-		accel = rig.accel,
-		hitCount = hitCount,
-		strikeCount = rig.strikeCount,
-	})
-	if snap then
-		rig.currentBonePose = targetBonePose
-	else
-		rig.currentBonePose = GothicRig.blend(gothic, rig.currentBonePose, targetBonePose, blendRate)
+	poseState.phase = if type(phase) == "string" then phase else nil
+	poseState.phaseProgress = phaseProgress
+	poseState.isStunned = isStunned
+	poseState.hitstunU = math.clamp((clock - rig.hitstunStartedAt) / math.max(stunDur, MIN_HITSTUN_SECONDS), 0, 1)
+	poseState.strikeU = if strikeElapsed >= 0 then strikeElapsed / Config.ENEMY_STRIKE_ANIM_SECONDS else nil
+	poseState.fireElapsed = fireElapsed
+	poseState.lastWindupPhase = rig.lastWindupPhase
+	poseState.clock = clock
+	poseState.idleTime = rig.boneIdleTime
+	poseState.walkCycles = rig.boneWalkCycles
+	poseState.speedFactor = rig.speedFactor
+	poseState.turnRate = rig.turnRate
+	poseState.accel = rig.accel
+	poseState.hitCount = hitCount
+	poseState.strikeCount = rig.strikeCount
+
+	local scratch = targetScratch[gothic]
+	if not scratch then
+		scratch = {}
+		targetScratch[gothic] = scratch
 	end
-	applyBonePose(rig.bones, rig.currentBonePose, rig.boneScale)
+	local targetBonePose, snap = GothicRig.resolvePose(gothic, poseState, scratch)
+	local current = rig.currentBonePose
+	if snap then
+		GothicRig.copy(gothic, targetBonePose, current)
+	else
+		GothicRig.blend(gothic, current, targetBonePose, blendRate, current)
+	end
+	applyBonePose(rig.bones, current, rig.boneScale)
 	local stow = gothic.stow
-	if stow and model:GetAttribute(stow.attribute) == true then
+	if stow and rig.attrs[stow.attribute] == true then
 		for _, entry in ipairs(rig.bones) do
-			if entry.name == stow.bone and entry.bone.Parent then
+			if entry.name == stow.bone then
 				entry.bone.Transform = entry.restRotInv * GothicRig.STOW_OFFSET * entry.restRot
 			end
 		end

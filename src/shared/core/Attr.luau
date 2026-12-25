@@ -124,6 +124,8 @@ Attr.Player = group("Player", {
 	DebugNoCooldowns = "DebugNoCooldowns",
 	DefenseBuffUntil = "DefenseBuffUntil",
 	Downed = "Downed",
+	-- Whether enemies, and the scene, cast shadows on this player's screen (docs/controls.md).
+	EnemyShadows = "EnemyShadows",
 	ExecuteReadyAt = "ExecuteReadyAt",
 	FrostSealReadyAt = "FrostSealReadyAt",
 	FrostStacks = "FrostStacks",
@@ -160,7 +162,7 @@ Attr.Player = group("Player", {
 	MaxHealth = "MaxHealth",
 	MouseAimAssist = "MouseAimAssist",
 	MouseDashToCursor = "MouseDashToCursor",
-	-- The person's sound and picture settings, 0..1 (docs/controls.md).
+	-- The person's sound settings, 0..1 (docs/controls.md).
 	MusicVolume = "MusicVolume",
 	OverDriveChargeStart = "OverDriveChargeStart",
 	OverDriveCharging = "OverDriveCharging",
@@ -192,6 +194,8 @@ Attr.Player = group("Player", {
 	ProtectFieldReadyAt = "ProtectFieldReadyAt",
 	ProtectShieldHP = "ProtectShieldHP",
 	ProtectShieldMaxHP = "ProtectShieldMaxHP",
+	-- Ground zones without their halo, smoke and light; their edge stays (docs/controls.md).
+	ReducedGround = "ReducedGround",
 	-- Fewer sparks, lights and ambience; never a warning (docs/controls.md).
 	ReducedVfx = "ReducedVfx",
 	-- This player's answer once the run is over: "" (or absent), "again" or "leave" (ReplayBoard).
@@ -215,6 +219,7 @@ Attr.Player = group("Player", {
 	RunEarnedTrial = "RunEarnedTrial",
 	-- What this player did best, as a `RunTitles` id; absent until the run ends (RunTally).
 	RunTitle = "RunTitle",
+	SceneShadows = "SceneShadows",
 	ScreenShake = "ScreenShake",
 	SfxVolume = "SfxVolume",
 	ShockwaveReadyAt = "ShockwaveReadyAt",

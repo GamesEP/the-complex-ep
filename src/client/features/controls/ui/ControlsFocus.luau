@@ -51,8 +51,9 @@ end
 -- Called from the window's root; the refs go on its tab buttons.
 function ControlsFocus.use(isOpen: boolean, tab: ControlStore.Tab): TabRefs
 	local controls = React.useRef(nil :: GuiObject?)
-	local preferences = React.useRef(nil :: GuiObject?)
-	local refs: TabRefs = { controls = controls :: any, preferences = preferences :: any }
+	local audio = React.useRef(nil :: GuiObject?)
+	local graphics = React.useRef(nil :: GuiObject?)
+	local refs: TabRefs = { controls = controls :: any, audio = audio :: any, graphics = graphics :: any }
 
 	local function focusTab()
 		if ControlStore.open() and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then

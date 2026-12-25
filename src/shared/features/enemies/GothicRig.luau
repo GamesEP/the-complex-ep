@@ -450,13 +450,29 @@ function GothicRig.neutral(profile: Profile): BonePose
 	return pose
 end
 
-function GothicRig.blend(profile: Profile, a: BonePose, b: BonePose, alpha: number): BonePose
+-- `out` is written and returned when given (it may be `a` or `b`), so a caller that runs every
+-- frame for every enemy allocates no table. Without it the result is a new table.
+function GothicRig.blend(profile: Profile, a: BonePose, b: BonePose, alpha: number, out: BonePose?): BonePose
 	local t = clamp01(alpha)
-	local out: BonePose = {}
+	local into: BonePose = out or {}
+	local identity = CFrame.identity
 	for _, bone in ipairs(profile.bones) do
-		out[bone] = (a[bone] or CFrame.identity):Lerp(b[bone] or CFrame.identity, t)
+		into[bone] = (a[bone] or identity):Lerp(b[bone] or identity, t)
 	end
-	return out
+	return into
+end
+
+function GothicRig.copy(profile: Profile, from: BonePose, into: BonePose): BonePose
+	for _, bone in ipairs(profile.bones) do
+		into[bone] = from[bone]
+	end
+	return into
+end
+
+-- An authored key is shared by every enemy on that clip: hand it out only to a caller that asked
+-- for no table of its own, because the procedural layer writes into the pose it is given.
+local function keyPose(profile: Profile, key: BonePose, out: BonePose?): BonePose
+	return if out then GothicRig.copy(profile, key, out) else key
 end
 
 function GothicRig.sampleClip(
@@ -464,19 +480,20 @@ function GothicRig.sampleClip(
 	clipName: string,
 	timeSeconds: number,
 	looped: boolean?,
-	linear: boolean?
+	linear: boolean?,
+	out: BonePose?
 ): BonePose
 	local clip = profile.clips[clipName]
 	if not clip then
-		return GothicRig.neutral(profile)
+		return keyPose(profile, GothicRig.neutral(profile), out)
 	end
 	local t = if looped then timeSeconds % clip.duration else math.clamp(timeSeconds, 0, clip.duration)
 	local times = clip.times
 	local n = #times
 	if t <= times[1] then
-		return clip.poses[1]
+		return keyPose(profile, clip.poses[1], out)
 	elseif t >= times[n] then
-		return clip.poses[n]
+		return keyPose(profile, clip.poses[n], out)
 	end
 	for i = 1, n - 1 do
 		if t <= times[i + 1] then
@@ -487,35 +504,51 @@ function GothicRig.sampleClip(
 			if not linear then
 				alpha = alpha * alpha * (3 - 2 * alpha)
 			end
-			return GothicRig.blend(profile, clip.poses[i], clip.poses[i + 1], alpha)
+			return GothicRig.blend(profile, clip.poses[i], clip.poses[i + 1], alpha, out)
 		end
 	end
-	return clip.poses[n]
+	return keyPose(profile, clip.poses[n], out)
 end
 
-local function sampleSlice(profile: Profile, slice: Slice, progress: number, clock: number): BonePose
+local function sampleSlice(profile: Profile, slice: Slice, progress: number, clock: number, out: BonePose): BonePose
 	if slice.loop then
-		return GothicRig.sampleClip(profile, slice.clip, clock * (slice.rate or 1), true, slice.clip == "Tornado_Spin")
+		return GothicRig.sampleClip(
+			profile,
+			slice.clip,
+			clock * (slice.rate or 1),
+			true,
+			slice.clip == "Tornado_Spin",
+			out
+		)
 	end
 	local from = (slice.from or 0) / FPS
 	local to = if slice.to then slice.to / FPS else profile.clips[slice.clip].duration
-	return GothicRig.sampleClip(profile, slice.clip, from + clamp01(progress) * (to - from), false)
+	return GothicRig.sampleClip(profile, slice.clip, from + clamp01(progress) * (to - from), false, false, out)
 end
 
-local function locomotion(profile: Profile, state: State, walkRate: number): BonePose
+-- The walk half of an idle/walk mix, read straight back by the blend below it.
+local walkScratch: { [Profile]: BonePose } = {}
+
+local function locomotion(profile: Profile, state: State, walkRate: number, out: BonePose): BonePose
 	local walkDur = profile.clips[profile.walk].duration
 	local walkT = state.walkCycles * walkRate * walkDur
 	local s = clamp01(state.speedFactor)
 	if walkRate > 1 or s >= 0.98 then
-		return GothicRig.sampleClip(profile, profile.walk, walkT, true)
+		return GothicRig.sampleClip(profile, profile.walk, walkT, true, false, out)
 	end
-	local idle = GothicRig.sampleClip(profile, profile.idle, state.idleTime, true)
+	local idle = GothicRig.sampleClip(profile, profile.idle, state.idleTime, true, false, out)
 	if s <= 0.02 then
 		return idle
 	end
 	-- Smoothstep ease between idle and walk so starts/stops glide without twitching on low speeds.
 	local smooth = s * s * (3 - 2 * s)
-	return GothicRig.blend(profile, idle, GothicRig.sampleClip(profile, profile.walk, walkT, true), smooth)
+	local scratch = walkScratch[profile]
+	if not scratch then
+		scratch = {}
+		walkScratch[profile] = scratch
+	end
+	local walk = GothicRig.sampleClip(profile, profile.walk, walkT, true, false, scratch)
+	return GothicRig.blend(profile, idle, walk, smooth, out)
 end
 
 -- Helper to multiply an additive delta rotation/translation onto an existing bone pose safely.
@@ -531,12 +564,10 @@ local function addBoneRot(
 	if not cur then
 		return
 	end
-	local rot = CFrame.Angles(math.rad(-pitchDeg), math.rad(yawDeg), math.rad(rollDeg))
-	if posOffset then
-		pose[bone] = CFrame.new(cur.Position + posOffset) * (rot * cur.Rotation)
-	else
-		pose[bone] = CFrame.new(cur.Position) * (rot * cur.Rotation)
-	end
+	-- Turns the bone in place: the rotation is applied in mesh axes, the position is kept.
+	local position = cur.Position
+	local turned = CFrame.Angles(math.rad(-pitchDeg), math.rad(yawDeg), math.rad(rollDeg)) * (cur - position)
+	pose[bone] = turned + (if posOffset then position + posOffset else position)
 end
 
 local function addCloakRot(pose: BonePose, rx: number, ry: number, rz: number)
@@ -550,11 +581,11 @@ end
 
 -- Buckled-knee dazed stagger while hard-stunned (parry, Rugido, Descarga): drops hips with
 -- asymmetric knee wobble, slumps shoulders/arms, and rolls the head in a heavy dizzy loop.
-local function stunPose(profile: Profile, clock: number): BonePose
+local function stunPose(profile: Profile, clock: number, out: BonePose): BonePose
 	local sway = math.sin(clock * 4.6)
 	local wobble = math.cos(clock * 6.8)
 	local tremor = math.sin(clock * 15) * 0.5
-	local base = table.clone(GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false))
+	local base = GothicRig.sampleClip(profile, profile.hitstun, 4 / FPS, false, false, out)
 	local isQuadruped = rawget(base, "FrontLeg_L") ~= nil
 	addBoneRot(
 		base,
@@ -603,13 +634,13 @@ local WINDUP_TENSION_PHASES: { [string]: boolean } = {
 
 -- Procedural secondary-motion layer applied on top of baked clips: turn banking, velocity pitch,
 -- cloak billow & whip, escalating windup micro-tremor, alternating directional hitstun flinch,
--- strike flourish variation, and living idle breathing/head-scan.
-local function applyDynamics(pose: BonePose, _profile: Profile, state: State): BonePose
+-- strike flourish variation, and living idle breathing/head-scan. Writes into `out`, which must
+-- never be an authored key.
+local function applyDynamics(out: BonePose, state: State): BonePose
 	local phase = state.phase or ""
 	if state.isStunned or phase == "spin" then
-		return pose
+		return out
 	end
-	local out = table.clone(pose)
 	local clock = state.clock
 	local speed = clamp01(state.speedFactor)
 	local turn = math.clamp(state.turnRate or 0, -5, 5)
@@ -685,32 +716,35 @@ local function applyDynamics(pose: BonePose, _profile: Profile, state: State): B
 end
 
 -- Returns the target pose for this frame and whether it should snap rather than blend in (fast
--- dashes and the spin, which would otherwise smear across the blend).
-function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boolean)
+-- dashes and the spin, which would otherwise smear across the blend). The pose is written into
+-- `scratch` when given; it is only good until the caller's next use of that table. Keep one per
+-- profile: a bone left over from another skeleton picks the wrong stun and cloak motion.
+function GothicRig.resolvePose(profile: Profile, state: State, scratch: BonePose?): (BonePose, boolean)
+	local out: BonePose = scratch or {}
 	local phase = state.phase or ""
 	if state.isStunned then
-		return stunPose(profile, state.clock), false
+		return stunPose(profile, state.clock, out), false
 	elseif phase == "hitstun" and state.hitstunU then
 		local dur = profile.clips[profile.hitstun].duration
-		local pose = GothicRig.sampleClip(profile, profile.hitstun, clamp01(state.hitstunU) * dur, false)
-		return applyDynamics(pose, profile, state), false
+		local pose = GothicRig.sampleClip(profile, profile.hitstun, clamp01(state.hitstunU) * dur, false, false, out)
+		return applyDynamics(pose, state), false
 	end
 
 	local special = profile.specials[phase]
 	if special then
-		local pose = sampleSlice(profile, special, state.phaseProgress, state.clock)
-		return applyDynamics(pose, profile, state), special.snap == true
+		local pose = sampleSlice(profile, special, state.phaseProgress, state.clock, out)
+		return applyDynamics(pose, state), special.snap == true
 	end
 
 	local strikeU = state.strikeU
 	if strikeU and strikeU >= 0 and strikeU < 1 then
 		local tail = state.lastWindupPhase and profile.strikes[state.lastWindupPhase]
 		if tail then
-			local pose = sampleSlice(profile, tail, strikeU, state.clock)
-			return applyDynamics(pose, profile, state), false
+			local pose = sampleSlice(profile, tail, strikeU, state.clock, out)
+			return applyDynamics(pose, state), false
 		end
-		local pose = sampleSlice(profile, { clip = profile.attack, from = profile.impact }, strikeU, state.clock)
-		return applyDynamics(pose, profile, state), false
+		local pose = sampleSlice(profile, { clip = profile.attack, from = profile.impact }, strikeU, state.clock, out)
+		return applyDynamics(pose, state), false
 	end
 
 	local fireElapsed = state.fireElapsed
@@ -718,8 +752,8 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 		local fireU = fireElapsed / (profile.fireSeconds or GothicRig.FIRE_SECONDS)
 		if fireU < 1 then
 			-- The first kick snaps so the shot reads as a punch rather than a drift.
-			local pose = sampleSlice(profile, profile.fire, fireU, state.clock)
-			return applyDynamics(pose, profile, state), fireU < 0.15
+			local pose = sampleSlice(profile, profile.fire, fireU, state.clock, out)
+			return applyDynamics(pose, state), fireU < 0.15
 		end
 	end
 
@@ -728,13 +762,14 @@ function GothicRig.resolvePose(profile: Profile, state: State): (BonePose, boole
 			profile,
 			{ clip = profile.attack, from = 0, to = profile.impact },
 			state.phaseProgress,
-			state.clock
+			state.clock,
+			out
 		)
-		return applyDynamics(pose, profile, state), false
+		return applyDynamics(pose, state), false
 	end
 
-	local pose = locomotion(profile, state, profile.sprints[phase] or 1)
-	return applyDynamics(pose, profile, state), false
+	local pose = locomotion(profile, state, profile.sprints[phase] or 1, out)
+	return applyDynamics(pose, state), false
 end
 
 -- World position of the gun's barrel tip for a body at `bodyCFrame`, or nil for a rig with no gun.
@@ -1097,7 +1132,37 @@ local function testMuzzlesAndUnknownProfile()
 	assert(GothicRig.profile("Nope") == nil and GothicRig.profile(nil) == nil, "unknown rig ids return nil")
 end
 
+-- The animator reuses one table per frame, so a stale bone or a write into an authored key would
+-- show up as one enemy wearing another's pose.
+local function testScratchPoses()
+	local states: { { [string]: any } } = {
+		{ speedFactor = 0 },
+		{ speedFactor = 0.5, turnRate = 2, accel = 0.5 },
+		{ speedFactor = 1, walkCycles = 0 },
+		{ phase = "hitstun", hitstunU = 0.3, hitCount = 1 },
+		{ phase = "windup", phaseProgress = 1 },
+		{ phase = "recover", strikeU = 0, lastWindupPhase = "windup" },
+		{ isStunned = true },
+	}
+	for id, profile in pairs(PROFILES) do
+		local scratch: BonePose = {}
+		local firstKey = table.clone(profile.clips[profile.idle].poses[1])
+		for index, overrides in ipairs(states) do
+			local fresh = GothicRig.resolvePose(profile, makeTestState(overrides))
+			local reused = GothicRig.resolvePose(profile, makeTestState(overrides), scratch)
+			assert(reused == scratch, `{id}: state {index} must write into the scratch pose`)
+			for _, bone in ipairs(profile.bones) do
+				assert(reused[bone] == fresh[bone], `{id}: state {index} differs on {bone} when reusing a table`)
+			end
+		end
+		for _, bone in ipairs(profile.bones) do
+			assert(profile.clips[profile.idle].poses[1][bone] == firstKey[bone], `{id}: authored key changed`)
+		end
+	end
+end
+
 function GothicRig.selfTest()
+	testScratchPoses()
 	testAllProfiles()
 	testMeleeSpecials()
 	testNonMeleePhases()

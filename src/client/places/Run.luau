@@ -68,6 +68,8 @@ function Run.start()
 		setSfx = SoundPlayer.setSfxVolumeScale,
 		setShake = IsoCamera.setShakeScale,
 		setReducedVfx = VfxBudget.setReduced,
+		setReducedGround = VfxBudget.setGroundReduced,
+		setEnemyShadows = EnemyAnimator.setShadows,
 	})
 	CombatInput.start({
 		shake = IsoCamera.shake,

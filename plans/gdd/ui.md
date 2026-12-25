@@ -59,13 +59,16 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
 - Botón discreto `≡`, el mismo en el Hub (arriba a la derecha), `StartScreen` y `CombatHud` (en la
   esquina, junto al rango de estilo) y en todos los dispositivos, que abre la ventana **AJUSTES**
   (`client/features/controls/ui/ControlsModal.luau`) sin pausar la run. También la abren `T` y el botón
-  Select del mando. Tiene dos pestañas; en táctil se abre en la segunda:
+  Select del mando. Tiene tres pestañas; en táctil se abre en la segunda:
   - **CONTROLES:** el jugador elige entre **Movimiento (Clásico)**, **Apuntado con ratón** (con
     opciones de asistencia, dash al cursor y mira en el suelo) y **Solo teclado**, con resumen visual
     de atajos en vivo (los botones del mando si hay uno en uso; en táctil no sale).
-  - **SONIDO Y PANTALLA:** volumen de la música, volumen de los efectos y temblor de cámara, de 0 a
-    100 %, y **efectos ligeros**: menos chispas, humo, escombros y luces, y el fuego del escenario
-    apagado. Los avisos de peligro no cambian nunca. Se guardan por jugador.
+  - **AUDIO:** volumen de la música y volumen de los efectos, de 0 a 100 %.
+  - **GRÁFICOS:** temblor de cámara, de 0 a 100 %, y cuatro interruptores para que el juego vaya más fluido:
+    **sombras del escenario** y **sombras de enemigos** (activas de serie), **zonas de suelo ligeras** (los
+    charcos y sellos pierden el halo, el humo, las chispas y la luz, pero no su borde) y **efectos ligeros**
+    (menos chispas, humo, escombros y luces, y el fuego del escenario apagado).
+  - Los avisos de peligro no cambian nunca. Todo se guarda por jugador y solo cambia en su pantalla.
 - **Combate profundo** (`CD-02`–`CD-08`, ver [systems.md](systems.md)):
   - La **letra de Rango de Estilo** propia, grande y con su color, en la esquina superior
     derecha, con una barra de progreso a la siguiente letra y la letra del escuadrón debajo

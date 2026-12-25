@@ -21,6 +21,9 @@ Config.DEFAULT_MUSIC_VOLUME = 1
 Config.DEFAULT_SFX_VOLUME = 1
 Config.DEFAULT_SCREEN_SHAKE = 1
 Config.DEFAULT_REDUCED_VFX = false
+Config.DEFAULT_SCENE_SHADOWS = true
+Config.DEFAULT_ENEMY_SHADOWS = true
+Config.DEFAULT_REDUCED_GROUND = false
 -- What one press of a slider moves, and the grid every value lands on.
 Config.PREFERENCE_STEP = 0.05
 -- How long a slider moved with a gamepad waits for another press before it saves. It is also the

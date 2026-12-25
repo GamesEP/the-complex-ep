@@ -310,28 +310,39 @@ local function ensurePhantomTrails(rig: Rig)
 	rig.phantomTrailAttachments = attachments
 end
 
+-- Whether the Paso Fantasma ribbon and the sword-blade ribbon draw this frame. `init` asks too: both
+-- copy the limbs, so an enemy drawing either one keeps posing off screen.
+function EnemyOverlays.phantomTrailsActive(
+	rig: Rig,
+	phase: any,
+	strikeElapsed: number,
+	parryTelegraph: boolean
+): (boolean, boolean)
+	local phantomActive = phase == "phantomStep"
+	local bladeActive = phantomActive
+		or parryTelegraph
+		or (rig.weapon == "sword" and strikeElapsed >= 0 and strikeElapsed < PHANTOM_BLADE_STRIKE_SECONDS)
+	return phantomActive, bladeActive
+end
+
 -- Paso Fantasma continuous neon speed ribbon + sword blade trail + neon afterimages.
 -- Runs after `applyPose` so afterimage snapshots capture the current frame's limb pose.
 function EnemyOverlays.updatePhantomTrails(
 	rig: Rig,
 	model: Model,
-	phase: any,
-	strikeElapsed: number,
-	parryTelegraph: boolean,
+	phantomActive: boolean,
+	phantomBladeActive: boolean,
 	clock: number
 )
-	local phantomActive = phase == "phantomStep"
-	local phantomBladeActive = phantomActive
-		or parryTelegraph
-		or (rig.weapon == "sword" and strikeElapsed >= 0 and strikeElapsed < PHANTOM_BLADE_STRIKE_SECONDS)
-	if phantomActive or phantomBladeActive then
+	if phantomBladeActive then
 		ensurePhantomTrails(rig)
 	end
-	if rig.phantomBodyTrail then
-		rig.phantomBodyTrail.Enabled = phantomActive
+	local bodyTrail, bladeTrail = rig.phantomBodyTrail, rig.phantomBladeTrail
+	if bodyTrail and bodyTrail.Enabled ~= phantomActive then
+		bodyTrail.Enabled = phantomActive
 	end
-	if rig.phantomBladeTrail then
-		rig.phantomBladeTrail.Enabled = phantomBladeActive
+	if bladeTrail and bladeTrail.Enabled ~= phantomBladeActive then
+		bladeTrail.Enabled = phantomBladeActive
 	end
 
 	if phantomActive and clock - rig.lastAfterimageAt >= PHANTOM_AFTERIMAGE_INTERVAL then
@@ -408,8 +419,8 @@ local function createAlertGui(body: BasePart): BillboardGui
 end
 
 -- Overhead yellow warning triangle (`!`) for Grabber and single-sword Paso Fantasma abilities.
-local function updateAlertIcon(rig: Rig, model: Model, clock: number)
-	if model:GetAttribute(Attr.Enemy.AlertIcon) == true then
+local function updateAlertIcon(rig: Rig, clock: number)
+	if rig.attrs[Attr.Enemy.AlertIcon] == true then
 		local alert = rig.alertGui
 		if not alert or not alert.Parent then
 			alert = createAlertGui(rig.body)
@@ -426,10 +437,10 @@ end
 
 -- Spinning golden stun halo (3 orbiting stars above head) while stunned.
 local function updateFinishGlow(rig: Rig, model: Model, clock: number)
-	local finishable = model:GetAttribute(Attr.Enemy.Finishable) == true
+	local finishable = rig.attrs[Attr.Enemy.Finishable] == true
 	local glow = rig.finishGlow
 	if not finishable then
-		if glow then
+		if glow and glow.Enabled then
 			glow.Enabled = false
 		end
 		return
@@ -453,17 +464,19 @@ local function updateFinishGlow(rig: Rig, model: Model, clock: number)
 	active.OutlineTransparency = FINISH_GLOW_PULSE * pulse
 end
 
-local function updateTargetMark(rig: Rig, model: Model)
-	local targeted = model:GetAttribute(Attr.Enemy.TargetUserId) == localUserId
+local function updateTargetMark(rig: Rig)
+	local targeted = rig.attrs[Attr.Enemy.TargetUserId] == localUserId
 	local mark = rig.targetMark
 	if not targeted then
-		if mark then
+		if mark and mark.Enabled then
 			mark.Enabled = false
 		end
 		return
 	end
 	if mark then
-		mark.Enabled = true
+		if not mark.Enabled then
+			mark.Enabled = true
+		end
 		return
 	end
 	local gui = Instance.new("BillboardGui")
@@ -523,10 +536,11 @@ end
 -- Hide every part of the axe enemy's in-hand battle-axe while its thrown axe is flying or
 -- embedded in the floor (prefix match covers all detailed weapon parts automatically).
 local function updateAxeVisibility(rig: Rig, model: Model)
-	if rig.weapon ~= "axe" then
+	-- A skinned rig's axe is a bone, stowed by `RigPose`; only a part-built rig has axe parts.
+	if rig.weapon ~= "axe" or rig.gothic then
 		return
 	end
-	local axeHidden = model:GetAttribute(Attr.Enemy.AxeThrown) == true
+	local axeHidden = rig.attrs[Attr.Enemy.AxeThrown] == true
 	local targetAlpha = if axeHidden then 1 else 0
 	for _, child in ipairs(model:GetChildren()) do
 		if
@@ -554,9 +568,9 @@ local function updateParryGlint(rig: Rig, pos: Vector3, parryTelegraph: boolean,
 end
 
 -- Golden relic sanctuary shield bubble while buffed by a Predicador de Reliquias.
-local function updateRelicShield(rig: Rig, model: Model, pos: Vector3, serverNow: number, clock: number)
-	local relicShield = model:GetAttribute(Attr.Enemy.RelicShield)
-	local relicHasteUntil = model:GetAttribute(Attr.Enemy.RelicHasteUntil)
+local function updateRelicShield(rig: Rig, pos: Vector3, serverNow: number, clock: number)
+	local relicShield = rig.attrs[Attr.Enemy.RelicShield]
+	local relicHasteUntil = rig.attrs[Attr.Enemy.RelicHasteUntil]
 	local hasRelicShield = type(relicShield) == "number" and relicShield > 0
 	local hasRelicHaste = type(relicHasteUntil) == "number" and serverNow < relicHasteUntil
 	if hasRelicShield or hasRelicHaste then
@@ -573,8 +587,8 @@ local function updateRelicShield(rig: Rig, model: Model, pos: Vector3, serverNow
 end
 
 -- Nigromante Vínculo de Hueso: 3 orbiting ivory bone plates around the protected ally.
-local function updateBoneShield(rig: Rig, model: Model, pos: Vector3, clock: number)
-	local boneShield = model:GetAttribute(Attr.Enemy.BoneShield)
+local function updateBoneShield(rig: Rig, pos: Vector3, clock: number)
+	local boneShield = rig.attrs[Attr.Enemy.BoneShield]
 	if type(boneShield) ~= "number" or boneShield <= 0 then
 		clearRigPartList(rig, "boneShieldOrbs")
 		return
@@ -607,8 +621,8 @@ local function updateBoneShield(rig: Rig, model: Model, pos: Vector3, clock: num
 end
 
 -- Centinela Gárgola Piel de Piedra: stony defensive carapace shell while petrified.
-local function updatePetrifyShell(rig: Rig, model: Model, pos: Vector3)
-	if model:GetAttribute(Attr.Enemy.Petrified) ~= true then
+local function updatePetrifyShell(rig: Rig, pos: Vector3)
+	if rig.attrs[Attr.Enemy.Petrified] ~= true then
 		clearRigPart(rig, "petrifyShell")
 		return
 	end
@@ -619,8 +633,8 @@ local function updatePetrifyShell(rig: Rig, model: Model, pos: Vector3)
 end
 
 -- Caballero de la Ventisca: dark-frost cryo vent behind the back once the reliquary shatters.
-local function updateReliquaryLeak(rig: Rig, model: Model, pos: Vector3, clock: number)
-	if model:GetAttribute(Attr.Enemy.ReliquaryBroken) ~= true then
+local function updateReliquaryLeak(rig: Rig, pos: Vector3, clock: number)
+	if rig.attrs[Attr.Enemy.ReliquaryBroken] ~= true then
 		clearRigPart(rig, "reliquaryLeak")
 		return
 	end
@@ -631,8 +645,8 @@ local function updateReliquaryLeak(rig: Rig, model: Model, pos: Vector3, clock: 
 end
 
 -- Artillero de Órgano Sobrecalentamiento: glowing hot-steam halo while venting.
-local function updateOverheatRing(rig: Rig, model: Model, pos: Vector3, clock: number)
-	if model:GetAttribute(Attr.Enemy.Overheating) ~= true then
+local function updateOverheatRing(rig: Rig, pos: Vector3, clock: number)
+	if rig.attrs[Attr.Enemy.Overheating] ~= true then
 		clearRigPart(rig, "overheatRing")
 		return
 	end
@@ -643,8 +657,8 @@ local function updateOverheatRing(rig: Rig, model: Model, pos: Vector3, clock: n
 end
 
 -- Alquimista de la Peste Niebla de Esporas: eerie toxic spore cloak shimmer.
-local function updateSmokeCloak(rig: Rig, model: Model, pos: Vector3)
-	if model:GetAttribute(Attr.Enemy.SmokeCloaked) ~= true then
+local function updateSmokeCloak(rig: Rig, pos: Vector3)
+	if rig.attrs[Attr.Enemy.SmokeCloaked] ~= true then
 		clearRigPart(rig, "smokeCloakShell")
 		return
 	end
@@ -653,12 +667,12 @@ local function updateSmokeCloak(rig: Rig, model: Model, pos: Vector3)
 	cloak.Position = pos + Vector3.new(0, 0.4, 0)
 end
 
-local function updateExpandedStatusOverlays(rig: Rig, model: Model, pos: Vector3, clock: number)
-	updateBoneShield(rig, model, pos, clock)
-	updatePetrifyShell(rig, model, pos)
-	updateReliquaryLeak(rig, model, pos, clock)
-	updateOverheatRing(rig, model, pos, clock)
-	updateSmokeCloak(rig, model, pos)
+local function updateExpandedStatusOverlays(rig: Rig, pos: Vector3, clock: number)
+	updateBoneShield(rig, pos, clock)
+	updatePetrifyShell(rig, pos)
+	updateReliquaryLeak(rig, pos, clock)
+	updateOverheatRing(rig, pos, clock)
+	updateSmokeCloak(rig, pos)
 end
 
 function EnemyOverlays.updateStatusOverlays(
@@ -670,12 +684,12 @@ function EnemyOverlays.updateStatusOverlays(
 	serverNow: number,
 	clock: number
 )
-	updateAlertIcon(rig, model, clock)
-	updateRelicShield(rig, model, pos, serverNow, clock)
-	updateExpandedStatusOverlays(rig, model, pos, clock)
+	updateAlertIcon(rig, clock)
+	updateRelicShield(rig, pos, serverNow, clock)
+	updateExpandedStatusOverlays(rig, pos, clock)
 	updateStunHalo(rig, pos, isStunned, clock)
 	updateFinishGlow(rig, model, clock)
-	updateTargetMark(rig, model)
+	updateTargetMark(rig)
 	updateAxeVisibility(rig, model)
 	updateParryGlint(rig, pos, parryTelegraph, clock)
 end

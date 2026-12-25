@@ -13,6 +13,7 @@ local GothicRig = require(Shared.features.enemies.GothicRig)
 
 local Client = script:FindFirstAncestor("Client")
 local GroundAoE = require(Client.core.GroundAoE)
+local PartBatch = require(Client.core.Vfx.PartBatch)
 
 export type JointEntry = {
 	motor: Motor6D,
@@ -77,6 +78,9 @@ export type Rig = {
 	bossLeapInner: Part?,
 	bossNovaRing: Part?,
 	alertGui: BillboardGui?,
+	-- Every attribute on `model`, kept current by `AttributeChanged`. The frame reads about twenty
+	-- per enemy, and a `GetAttribute` each was a sixth of the animator's cost.
+	attrs: { [string]: any },
 	-- Golpe de Gracia glow (CD-07), parented to the enemy model, so it dies with it.
 	finishGlow: Highlight?,
 	-- "This one is after you" mark (CD-03), parented to the body.
@@ -92,6 +96,8 @@ export type Rig = {
 	contactArcs: { Part }?,
 	contactBolts: { Part }?,
 	contactSparks: { Part }?,
+	-- The three lists above as one batch, for the per-frame redraw.
+	contactBatch: PartBatch.PartBatch?,
 	contactLight: PointLight?,
 	nextBoltReseedAt: number,
 	boltSeeds: { BoltSeed },
@@ -120,6 +126,8 @@ export type BallisticChunk = {
 	duration: number,
 	baseSize: Vector3,
 	stretch: boolean,
+	-- Where `stepBallistics` last put the part; read from the part on its first step.
+	cframe: CFrame?,
 }
 
 export type DeathAnim = {

@@ -36,7 +36,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `server/features/enemies/EnemyService/` | Spawns, moves and damages enemies; carries out what `Brain` decides. `init` is the public API, the Heartbeat step and the board; `Spawn`, `Motion`, `Actions` + `BossActions`, `Projectiles`, `Axe`, `Hazards`, `Grab`, `Boss`, `Debug` and `Common` are the parts ([layout](#enemyservice)). |
 | `server/features/enemies/WaveDirector` | Runs the waves of the room `RunDirector` hands it (`runRoom`), scaled (`Waves.scaleHorde`, `DifficultyScaling.scaleWave`), capped (`Waves.capWave`), and placed around the far perimeter (`Waves.spawnRingFar`), and reports the clear. |
 | `client/core/SoundPlayer` | Shared 3D spatial & 2D UI audio player, preloading, and `CombatSfx` listener (used by combat, UI screens, and revive visuals). |
-| `client/core/Vfx/` | Shared effect primitives `Effects`, `EnemyAnimator`, `ReviveVisuals`, and `DoorGuide` build on: smooth Beam rings (`ring`, `circle`), particle bursts (`burst`), pooled light flashes (`flash`), dynamic `lightning`/`pillar`/`tether`/`debris`, typed inert/smooth VFX parts (`part`, `smoothPart`, `spawnTweenedPart`), `silhouette`, `getModelTemplate`, shared easing curves (`ease`), and `resolveTexture`. `init` owns the single lazy Heartbeat; `Types`, `Parts`, `Rings`, and `Dynamic` are the parts. See [Effect primitives](#effect-primitives). |
+| `client/core/Vfx/` | Shared effect primitives `Effects`, `EnemyAnimator`, `ReviveVisuals`, and `DoorGuide` build on: smooth Beam rings (`ring`, `circle`), particle bursts (`burst`), pooled light flashes (`flash`), dynamic `lightning`/`pillar`/`tether`/`debris`, typed inert/smooth VFX parts (`part`, `smoothPart`, `spawnTweenedPart`), `silhouette`, `getModelTemplate`, shared easing curves (`ease`), and `resolveTexture`. `init` owns the single lazy Heartbeat; `Types`, `Parts`, `PartBatch`, `Rings`, and `Dynamic` are the parts. See [Effect primitives](#effect-primitives). |
 | `client/features/camera/IsoCamera` | The isometric camera. |
 | `client/features/combat/CombatInput/` | Attack, dash, block and the ability slots on every input device, predicted before the server confirms. `init` is the public API, telemetry snapshot (`writeTelemetry`), and shared `Context`; `Status`, `TargetLock`, `CombatMotion`, `ActionState`, `MeleeInput`, `DefensiveInput`, `AbilityInput`, `CombatFrame`, `InputBindings`, and Studio-only `StudioDriver` are the parts ([layout](#combatinput)). |
 | `client/features/combat/Effects/` | The local player's predicted combat visuals (combo, dash and double jump, heavy charge and cleave, lock ring, the three original abilities), the drafted abilities' broadcast visuals, local SFX and local animation triggers. `init` is the public surface and the `CombatVfx` listener; `ComboVfx`, `MovementVfx`, `HeavyVfx`, `LockIndicator`, `OriginalAbilityVfx`, `AbilityVfx`, `BulwarkVfx`, `BarrierVfx` and `Common` are the parts ([layout](#effects)). |
@@ -44,7 +44,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `client/features/combat/ui/AbilityEmblems` | Geometric vector icon builders for each ability emblem rendered inside `CombatHud`'s actuators. |
 | `client/features/combat/ui/CombatHud/` | Health, squad vitals, cooldowns, active buff timers, wave, boss bar, urgent plates. `init` is the root component and the only caller of hooks; `VitalsPanel`, `SectorHeader`, `BossHealthBar`, `UrgentOverlays` and `HazardArc` are the zones. How it is put together and how to add a zone or a buff: [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud). |
 | `client/features/drops/DropVisuals` | Client-only bobbing and rotation for drops in `workspace.World.Drops`. |
-| `client/features/enemies/EnemyAnimator/` | Client-side 60 FPS `Motor6D.C0` & skinned `Bone.Transform` animator for rigged `.rbxmx` enemies (walking, weapon attacks, Gothic skinned-rig clips via `GothicRig`, axe throw/retrieve, ranged recoil, and client-side death collapses), plus every enemy telegraph and one-shot effect. `init` owns the rig state and the frame; `RigPose`, `EnemyTelegraphs`, `EnemyOverlays`, `EnemyVfx`, `EnemyBossVfx`, `EnemyExpandedVfx`, `EnemyDeaths` and `ToxicPools` are the parts ([layout](#enemyanimator)). |
+| `client/features/enemies/EnemyAnimator/` | Client-side 60 FPS `Motor6D.C0` & skinned `Bone.Transform` animator for rigged `.rbxmx` enemies (walking, weapon attacks, Gothic skinned-rig clips via `GothicRig`, axe throw/retrieve, ranged recoil, and client-side death collapses), plus every enemy telegraph and one-shot effect. `init` owns the rig state and the frame; `RigPose`, `EnemyTelegraphs`, `VoltaicCage`, `EnemyOverlays`, `EnemyVfx`, `EnemyBossVfx`, `EnemyExpandedVfx`, `EnemyDeaths`, `EnemyShadows` and `ToxicPools` are the parts ([layout](#enemyanimator)). |
 | `client/features/world/ArenaTheme` | Smoothly tweens the active arena's neon accents, PointLights, and `Lighting` ambient to the floor's palette (`Config.FLOOR_THEMES`, normal or boss room), and `Config.CLEARED_THEME` on a clear (Run place only; the Lobby's lighting is the place's own). `Config.WAVE_THEMES` is the fallback and the debug override. |
 
 Every number is in `Config/Combat.luau`, `Config/Drops.luau`, `Config/Enemies.luau`, `Config/EnemyAttacks.luau`, `Config/Difficulty.luau`, `Config/World.luau`, `Config/Audio.luau` and `Config/Animations.luau` — except the purely cosmetic numbers of `Effects` and `EnemyAnimator`, which are named constants at the top of the part that draws them (see [Module layout](#module-layout)).
@@ -705,6 +705,9 @@ light, and inert parts with:
   re-seeded branching electric arcs, curved `Beam` tethers (with optional scrolling `VfxTextures`
   keys such as `"beamEnergy"` or `"chainLinks"`), and gravity-stepped tumbling debris chunks, all
   stepped by the same single shared `Heartbeat` loop.
+- **`Vfx/PartBatch`** — a fixed group of parts redrawn every frame. It writes only the sizes, colours and
+  transparencies that changed and moves every part with one `BulkMoveTo`, which costs less than half of a `CFrame` write
+  per part.
 - **Part and line helpers** (`part`, `smoothPart`, `spawnTweenedPart`, `getModelTemplate`, `flatUnit`,
   `positionSegment`, `silhouette`, `destroyPartList`, `ease`, `resolveTexture`, `resolveTextureUri`) —
   typed anchored, collision-free, query-free neon/smooth parts, bone-preserving skinned silhouettes,
@@ -890,18 +893,31 @@ uses into module locals in its `init`, so per-frame code never looks a table up 
 | Part | Owns |
 |---|---|
 | `RigPose` | Finding `Group`-tagged joints and skinned `Bone`s, resolving and applying Motor6D and Gothic skinned-rig poses (`GothicRig`). Stateless. |
-| `EnemyTelegraphs` | The per-frame attack telegraphs: beam aim and orb (anchored to Gothic barrel muzzles), slam zone, spin trails, the bosses' guides, Voltaico's lightning. |
+| `EnemyTelegraphs` | The per-frame attack telegraphs: beam aim and orb (anchored to Gothic barrel muzzles), slam zone, spin trails, the bosses' guides. |
+| `VoltaicCage` | The lightning cage around a surging Voltaico, redrawn every frame through `Vfx/PartBatch`. |
 | `EnemyOverlays` | The per-frame alert icon, stun halo, in-hand axe hiding, parry glint, and the Paso Fantasma ribbons and afterimages. |
 | `EnemyVfx` | One-shot enemy effects spawned by server `EnemyAnim` events, plus `stepBallistics` for in-flight debris. |
 | `EnemyBossVfx` | One-shot boss effects for Oh, My, Gon, and OhMyGon (cone smash, nova, phase shift, blade flare, gravity burst, shock rings). |
 | `EnemyExpandedVfx` | Dispatch table of one-shot effects for Frost Knight, Necromancer, Plague Alchemist, upgraded mechanics, and enemy combo synergies. |
 | `EnemyDeaths` | Client-side death clone spawning (`spawn`) and per-frame collapse stepping (`step`) for both Motor6D and Gothic skinned rigs. |
+| `EnemyShadows` | Whether enemies and death clones cast shadows, a player's setting ([controls.md](controls.md#sound-and-picture)). |
 | `ToxicPools` | Pooled layered `GroundAoE` prefabs over every server hazard zone. |
 
 Each `RenderStepped` steps every rig — `RigPose.resolveTargetPose`, then the telegraph and overlay
 updaters, then blend and `applyPose`, then the Paso Fantasma trails, which must run *after* the
 pose so an afterimage captures this frame's limbs — and then the pools, the ballistics and the
 death clones.
+
+**What keeps a crowd cheap** (measured in RP-16 of `plans/roadmap.md`):
+
+- **Every skinned enemy, afterimage and death clone goes through `client/core/MeshBatch.isolate`.** The engine merges
+  skinned meshes into shared batches and rebuilds a whole batch when one member appears, disappears, fades or gains a
+  `Highlight`: about 10 ms of a frame with 64 enemies. An inert, client-only `Humanoid` gives a model a batch of
+  its own. A new effect that clones a skinned enemy must do the same.
+- **A skinned enemy outside the view does not pose its bones** (`POSE_VIEW_MARGIN` in `init` keeps a margin around the
+  screen), unless it is drawing a trail or afterimages, which copy its limbs. Its telegraphs and overlays always run,
+  because those can reach into view.
+- **Per-frame code reads `rig.attrs`, not `GetAttribute`.** `init` keeps that copy current from `AttributeChanged`.
 
 **Every per-rig effect must be listed in `RIG_SINGLE_VFX_FIELDS` or `RIG_LIST_VFX_FIELDS`** in
 `init`, which is what `detachEnemy` clears. Effect parts live in `_EnemyCorpses`, never under the

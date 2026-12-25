@@ -6,20 +6,22 @@
 	Drives `Motor6D.C0` on `RenderStepped` for every enemy model in `World.Enemies` whose `Body`
 	carries `Group`-tagged Motor6Ds (`torso`, `head`, `leftLeg`, `rightLeg`, `leftArm`, `rightArm`),
 	and skinned `Bone.Transform` for Gothic rigs (`SkinnedRig` attribute). Because the server only
-	updates `Body.CFrame` (and phase attributes), limb animation runs at 60 FPS with zero Humanoid
-	overhead and zero server-replication jitter.
+	updates `Body.CFrame` (and phase attributes), limb animation runs every frame with no
+	server-replication jitter.
 
 	Death animations clone the `.rbxmx` template into a client-only folder outside `World.Enemies`
 	so target-locking (`CombatInput`) never latches onto a collapsing enemy. See docs/combat.md.
 
 	This module owns the state and the frame; the work is in its children:
 	  RigPose          Motor6D joints and skinned Gothic bones, target pose, applying a pose
-	  EnemyTelegraphs  per-frame attack telegraphs (including pooled GroundAoE slam / voltaic)
+	  EnemyTelegraphs  per-frame attack telegraphs (including the pooled GroundAoE slam)
+	  VoltaicCage      per-frame lightning cage around a surging Voltaico
 	  EnemyOverlays    per-frame alert, relic shield, stun, axe, parry and Paso Fantasma overlays
 	  EnemyVfx         one-shot enemy effects (GroundAoE, BeamVfx, ImpactVfx, Vfx) and ballistics
 	  EnemyBossVfx     one-shot boss effects (Oh, My, Gon, OhMyGon)
 	  EnemyExpandedVfx one-shot effects for expanded specialist enemies and synergies
 	  EnemyDeaths      client-side death-collapse clones
+	  EnemyShadows     whether enemies cast shadows (a player's setting)
 	  ToxicPools       pooled GroundAoE hazard zones
 	Each child that holds state gets it through `context` at require time below.
 ]]
@@ -35,6 +37,7 @@ local EnemyAnim = require(Shared.features.enemies.EnemyAnim)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 
 local Client = script:FindFirstAncestor("Client")
+local MeshBatch = require(Client.core.MeshBatch)
 local Vfx = require(Client.core.Vfx)
 
 local Types = require(script.Types)
@@ -44,7 +47,9 @@ local EnemyVfx = require(script.EnemyVfx)
 local EnemyBossVfx = require(script.EnemyBossVfx)
 local EnemyExpandedVfx = require(script.EnemyExpandedVfx)
 local EnemyDeaths = require(script.EnemyDeaths)
+local EnemyShadows = require(script.EnemyShadows)
 local EnemyTelegraphs = require(script.EnemyTelegraphs)
+local VoltaicCage = require(script.VoltaicCage)
 local EnemyOverlays = require(script.EnemyOverlays)
 
 type Rig = Types.Rig
@@ -64,6 +69,9 @@ local MIN_GOTHIC_STRIDE = 0.16
 local POSE_BLEND_RATE = 14
 local COMBAT_BLEND_RATE = 22
 local STRIKE_BLEND_RATE = 36
+-- A skinned enemy this far outside the view keeps its last pose. The margin covers its reach, its
+-- shadow and the time its pose needs to catch up, so it is moving again before it can be seen.
+local POSE_VIEW_MARGIN = 14
 -- The opening of a ranged recoil snaps rather than blends, so the kick never blurs out.
 local RECOIL_SNAP_SECONDS = 0.09
 -- How long to wait for a replicating enemy's `Body`, and for a rebuilt World's `Enemies`.
@@ -204,6 +212,7 @@ EnemyVfx.init(context)
 EnemyBossVfx.init(context)
 EnemyDeaths.init(context)
 EnemyTelegraphs.init(context)
+VoltaicCage.init(context)
 EnemyOverlays.init(context)
 
 local WINDUP_PHASES = GothicRig.WINDUP_PHASES
@@ -214,8 +223,9 @@ local updateBeamTelegraph = EnemyTelegraphs.updateBeamTelegraph
 local updateSlamTelegraph = EnemyTelegraphs.updateSlamTelegraph
 local updateSpinTrails = EnemyTelegraphs.updateSpinTrails
 local updateBossTelegraphs = EnemyTelegraphs.updateBossTelegraphs
-local updateVoltaicArcs = EnemyTelegraphs.updateVoltaicArcs
+local updateVoltaicArcs = VoltaicCage.update
 local updateStatusOverlays = EnemyOverlays.updateStatusOverlays
+local phantomTrailsActive = EnemyOverlays.phantomTrailsActive
 local updatePhantomTrails = EnemyOverlays.updatePhantomTrails
 local stepToxicPools = ToxicPools.step
 local stepBallistics = EnemyVfx.stepBallistics
@@ -252,6 +262,7 @@ local function detachEnemy(inst: Instance)
 		for _, conn in ipairs(rig.connections) do
 			conn:Disconnect()
 		end
+		EnemyShadows.detach(inst)
 		rigs[inst] = nil
 	end
 end
@@ -279,6 +290,7 @@ local function newRig(inst: Model, body: BasePart): Rig
 		boneWalkCycles = math.random(),
 		lastWindupPhase = nil,
 		connections = {},
+		attrs = inst:GetAttributes(),
 		lastPos = body.Position,
 		lastYaw = initYaw,
 		turnRate = 0,
@@ -353,6 +365,10 @@ local function attachEnemy(inst: Instance)
 			return
 		end
 		local rig = newRig(inst, body)
+		if rig.gothic then
+			MeshBatch.isolate(inst)
+		end
+		EnemyShadows.attach(inst)
 		for _, child in ipairs(body:GetChildren()) do
 			RigPose.registerMotor(inst, body, rig, child)
 		end
@@ -373,6 +389,13 @@ local function attachEnemy(inst: Instance)
 				if desc:IsA("Bone") then
 					RigPose.registerBone(rig, desc)
 				end
+				EnemyShadows.addPart(inst, desc)
+			end)
+		)
+		table.insert(
+			rig.connections,
+			inst.AttributeChanged:Connect(function(name)
+				rig.attrs[name] = inst:GetAttribute(name)
 			end)
 		)
 		table.insert(
@@ -534,23 +557,43 @@ local function updatePhaseAccents(
 	end
 end
 
-local function stepRig(model: Model, rig: Rig, dt: number, clock: number, serverNow: number, blendRate: number)
-	if not model.Parent or not rig.body.Parent then
-		detachEnemy(model)
-		return
-	end
-	if #rig.joints == 0 and #rig.bones == 0 then
-		return
-	end
+-- The view for this frame, set once by `onRenderStepped`: the camera's inverse and the tangents of
+-- its half angles.
+local viewInverse = CFrame.identity
+local viewTanX, viewTanY = math.huge, math.huge
 
-	local pos = rig.body.Position
+local function updateView()
+	local camera = workspace.CurrentCamera
+	if camera then
+		local viewport = camera.ViewportSize
+		viewInverse = camera.CFrame:Inverse()
+		viewTanY = math.tan(math.rad(camera.FieldOfView) * 0.5)
+		viewTanX = viewTanY * viewport.X / math.max(viewport.Y, 1)
+	end
+end
+
+local function isNearView(pos: Vector3): boolean
+	local seen = viewInverse * pos
+	local depth = math.max(-seen.Z, 0)
+	return math.abs(seen.X) <= depth * viewTanX + POSE_VIEW_MARGIN
+		and math.abs(seen.Y) <= depth * viewTanY + POSE_VIEW_MARGIN
+end
+
+-- The boss phase is the World's, so it is read once a frame rather than once per enemy.
+local function currentBossPhase(): number
+	local world = workspace:FindFirstChild("World")
+	local phase = world and world:GetAttribute(Attr.World.BossPhase)
+	return if type(phase) == "number" and phase >= 1 then phase else 1
+end
+
+-- Speed, turn and stride for this frame, from how the server moved the body since the last one.
+local function updateMotion(rig: Rig, pos: Vector3, look: Vector3, dt: number)
 	local deltaXZ = Vector3.new(pos.X - rig.lastPos.X, 0, pos.Z - rig.lastPos.Z)
 	rig.lastPos = pos
 	local instSpeed = if dt > 1e-4 then deltaXZ.Magnitude / dt else 0
 	local targetFactor = math.clamp(instSpeed / FULL_STRIDE_SPEED, 0, 1)
 	rig.speedFactor += (targetFactor - rig.speedFactor) * math.clamp(dt * SPEED_SMOOTHING, 0, 1)
 
-	local look = rig.body.CFrame.LookVector
 	local curYaw = math.atan2(look.X, look.Z)
 	local dYaw = ((curYaw - rig.lastYaw + math.pi) % (math.pi * 2)) - math.pi
 	rig.lastYaw = curYaw
@@ -563,27 +606,42 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 	rig.walkPhase += dt * Config.ENEMY_WALK_CYCLE_HZ * math.pi * 2 * math.max(rig.speedFactor, MIN_STRIDE)
 	rig.boneIdleTime += dt
 	rig.boneWalkCycles += dt * Config.ENEMY_WALK_CYCLE_HZ * math.max(rig.speedFactor, MIN_GOTHIC_STRIDE)
+end
 
-	local phase = model:GetAttribute(Attr.Enemy.Phase)
-	local attackPose = model:GetAttribute(Attr.Enemy.AttackPose)
-	local startedAt = model:GetAttribute(Attr.Enemy.PhaseStartedAt)
-	local duration = model:GetAttribute(Attr.Enemy.PhaseDuration)
+local function stepRig(
+	model: Model,
+	rig: Rig,
+	dt: number,
+	clock: number,
+	serverNow: number,
+	blendRate: number,
+	bossPhase: number
+)
+	if not model.Parent or not rig.body.Parent then
+		detachEnemy(model)
+		return
+	end
+	if #rig.joints == 0 and #rig.bones == 0 then
+		return
+	end
+
+	local attrs = rig.attrs
+	local bodyCFrame = rig.body.CFrame
+	local pos = bodyCFrame.Position
+	local look = bodyCFrame.LookVector
+	updateMotion(rig, pos, look, dt)
+
+	local phase = attrs[Attr.Enemy.Phase]
+	local attackPose = attrs[Attr.Enemy.AttackPose]
+	local startedAt = attrs[Attr.Enemy.PhaseStartedAt]
+	local duration = attrs[Attr.Enemy.PhaseDuration]
 	local phaseProgress = if type(startedAt) == "number"
 			and type(duration) == "number"
 			and duration > 0
 		then math.clamp((serverNow - startedAt) / duration, 0, 1)
 		else 1
 
-	local bossPhase = 1
-	local worldFolder = if model.Parent then model.Parent.Parent else nil
-	if worldFolder then
-		local bp = worldFolder:GetAttribute(Attr.World.BossPhase)
-		if type(bp) == "number" and bp >= 1 then
-			bossPhase = bp
-		end
-	end
-
-	local hitCountAttr = model:GetAttribute(Attr.Enemy.HitCount)
+	local hitCountAttr = attrs[Attr.Enemy.HitCount]
 	local hitCount = if type(hitCountAttr) == "number" then hitCountAttr else 0
 	if hitCount ~= rig.lastHitCount then
 		rig.lastHitCount = hitCount
@@ -596,15 +654,15 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 
 	local strikeElapsed = clock - rig.strikeStartedAt
 	local fireElapsed = clock - rig.fireStartedAt
-	local stunnedUntil = model:GetAttribute(Attr.Enemy.StunnedUntil)
+	local stunnedUntil = attrs[Attr.Enemy.StunnedUntil]
 	local isStunned = phase == "stunned" or (type(stunnedUntil) == "number" and serverNow < stunnedUntil)
-	local parryTelegraph = model:GetAttribute(Attr.Enemy.ParryTelegraph) == true
+	local parryTelegraph = attrs[Attr.Enemy.ParryTelegraph] == true
 
-	updateBeamTelegraph(rig, model, pos, phase, phaseProgress, clock)
-	updateSlamTelegraph(rig, model, pos, phase, phaseProgress, dt, clock)
+	updateBeamTelegraph(rig, pos, phase, phaseProgress, clock)
+	updateSlamTelegraph(rig, pos, phase, phaseProgress, dt, clock)
 	updateSpinTrails(rig, pos, phase, clock)
-	updateBossTelegraphs(rig, model, pos, phase, phaseProgress, clock)
-	updateVoltaicArcs(rig, model, pos, phase, phaseProgress, dt, clock)
+	updateBossTelegraphs(rig, pos, phase, phaseProgress, clock)
+	updateVoltaicArcs(rig, pos, phase, phaseProgress, dt, clock)
 	updateStatusOverlays(rig, model, pos, isStunned, parryTelegraph, serverNow, clock)
 	updatePhaseAccents(
 		rig,
@@ -621,29 +679,34 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 		rig.lastWindupPhase = phase
 	end
 
+	local gothicRate = if strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS
+		then STRIKE_BLEND_RATE
+		elseif
+			phase == "hitstun"
+			or isStunned
+			or (type(phase) == "string" and WINDUP_PHASES[phase])
+		then COMBAT_BLEND_RATE
+		else POSE_BLEND_RATE
+	local phantomActive, bladeActive = phantomTrailsActive(rig, phase, strikeElapsed, parryTelegraph)
 	local gothic = rig.gothic
 	if gothic and #rig.bones > 0 then
-		local activeRate = POSE_BLEND_RATE
-		if strikeElapsed >= 0 and strikeElapsed < Config.ENEMY_STRIKE_ANIM_SECONDS then
-			activeRate = STRIKE_BLEND_RATE
-		elseif phase == "hitstun" or isStunned or (type(phase) == "string" and WINDUP_PHASES[phase]) then
-			activeRate = COMBAT_BLEND_RATE
+		-- Off screen only the bones stop: the clocks above still ran, so the pose resumes in step.
+		-- A trail or afterimage left out there can still show, so those rigs pose anyway.
+		if bladeActive or isNearView(pos) then
+			stepGothicPose(
+				rig,
+				gothic,
+				phase,
+				phaseProgress,
+				duration,
+				hitCount,
+				strikeElapsed,
+				fireElapsed,
+				isStunned,
+				clock,
+				1 - math.exp(-gothicRate * dt)
+			)
 		end
-		local gothicAlpha = 1 - math.exp(-activeRate * dt)
-		stepGothicPose(
-			rig,
-			model,
-			gothic,
-			phase,
-			phaseProgress,
-			duration,
-			hitCount,
-			strikeElapsed,
-			fireElapsed,
-			isStunned,
-			clock,
-			gothicAlpha
-		)
 	else
 		local targetPose = resolveTargetPose(
 			rig,
@@ -666,7 +729,7 @@ local function stepRig(model: Model, rig: Rig, dt: number, clock: number, server
 		applyPose(rig.joints, rig.currentPose)
 	end
 
-	updatePhantomTrails(rig, model, phase, strikeElapsed, parryTelegraph, clock)
+	updatePhantomTrails(rig, model, phantomActive, bladeActive, clock)
 end
 
 local function onRenderStepped(dt: number)
@@ -674,8 +737,11 @@ local function onRenderStepped(dt: number)
 	local serverNow = workspace:GetServerTimeNow()
 	local blendRate = 1 - math.exp(-POSE_BLEND_RATE * dt)
 
+	local bossPhase = currentBossPhase()
+	updateView()
+
 	for model, rig in pairs(rigs) do
-		stepRig(model, rig, dt, clock, serverNow, blendRate)
+		stepRig(model, rig, dt, clock, serverNow, blendRate, bossPhase)
 	end
 	stepToxicPools(dt, clock, serverNow)
 	stepBallistics(dt, clock)
@@ -839,6 +905,8 @@ local function onEnemyAnimEvent(eventKind: string, arg1: any, arg2: any, arg3: a
 		EnemyExpandedVfx.handle(eventKind, arg1, arg2, arg3, arg4)
 	end
 end
+
+EnemyAnimator.setShadows = EnemyShadows.setEnabled
 
 function EnemyAnimator.start()
 	task.spawn(function()

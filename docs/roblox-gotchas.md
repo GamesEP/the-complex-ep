@@ -168,9 +168,9 @@ actually need, and keep the listener connected until that answers true.
 
 ## Lighting
 
-**`GlobalShadows = false` only does anything under `Technology = "Voxel"`.** ShadowMap and
-Future ignore the flag and shade from per-part `CastShadow` and per-light `Shadows` instead — so
-changing the technology brings every shadow back whatever else you set.
+**`GlobalShadows = false` does work under `Technology = "ShadowMap"`**, set from a client at runtime: the shadows go,
+the floor gets lighter and the frame gets 1.5–4 ms cheaper (Studio, 2026-12-25). This file used to say the
+opposite. Not checked under Future.
 
 **Rojo patches Lighting when the plugin connects.** A Play pressed before that patch lands clones
 the *old* values, so a Lighting setting that exists only in the project file can be silently

@@ -6,6 +6,7 @@
 	See docs/controls.md, "Sound and picture".
 ]]
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,6 +24,9 @@ type Setters = {
 	setSfx: (number) -> (),
 	setShake: (number) -> (),
 	setReducedVfx: (boolean) -> (),
+	setReducedGround: (boolean) -> (),
+	-- The Lobby has no enemies.
+	setEnemyShadows: ((boolean) -> ())?,
 }
 type Listener = (Preferences.Values) -> ()
 
@@ -44,6 +48,12 @@ local function apply()
 		setters.setSfx(values.sfxVolume)
 		setters.setShake(values.screenShake)
 		setters.setReducedVfx(values.reducedVfx)
+		setters.setReducedGround(values.reducedGround)
+		if setters.setEnemyShadows then
+			setters.setEnemyShadows(values.enemyShadows)
+		end
+		-- Both places are lit with shadows, so on is what they had.
+		Lighting.GlobalShadows = values.sceneShadows
 	end
 	for listener in pairs(listeners) do
 		listener(values)

@@ -268,6 +268,22 @@ local function applyLayerVisual(
 	end
 end
 
+local function hideLayer(layer: SurfaceLayer)
+	layer.image.ImageTransparency = 1
+	if layer.fallback then
+		layer.fallback.Visible = false
+	end
+	GroundSigilFallback.hide(layer.sigilCache)
+end
+
+-- What a zone that has hit gives off around its pool. The player can turn it down in mid-zone.
+local function setGroundExtras(rig: RigInternal, emitting: boolean)
+	local extras = VfxBudget.drawsGroundExtras()
+	rig.ambientVapor.Enabled = extras and emitting and rig.textures.useVapor
+	rig.ambientSparks.Enabled = extras and emitting and rig.textures.useSparks
+	rig.light.Enabled = extras and VfxBudget.allowsLights()
+end
+
 local function resolveRigTextures(preset: Preset): RigTextures
 	local runeKey = preset.runeTextureKey or "runeCircle"
 	local poolKey = preset.poolTextureKey or "splatMask"
@@ -429,34 +445,36 @@ local function createRig(): RigInternal?
 	return rig
 end
 
+-- Moves every layer to `center`. A zone that follows an enemy does this every frame, so all seven
+-- parts go in one call.
+local moveParts: { BasePart } = table.create(7)
+local moveCFrames: { CFrame } = table.create(7)
+local function moveRig(rig: RigInternal, center: Vector3)
+	rig.center = center
+	local x, floorY, z = center.X, center.Y, center.Z
+	-- Stack thin ground layers cleanly above floor rugs/slabs (`Y <= 0.08`) without z-fighting.
+	moveParts[1], moveCFrames[1] = rig.root, CFrame.new(x, floorY + ROOT_HEIGHT, z)
+	moveParts[2], moveCFrames[2] = rig.glow.part, CFrame.new(x, floorY + 0.09, z)
+	moveParts[3], moveCFrames[3] = rig.splat.part, CFrame.new(x, floorY + 0.135, z)
+	moveParts[4], moveCFrames[4] = rig.scrollPart, CFrame.new(x, floorY + 0.17, z) * CYL_FLAT_ROT
+	moveParts[5], moveCFrames[5] = rig.rune.part, CFrame.new(x, floorY + 0.215, z)
+	moveParts[6], moveCFrames[6] = rig.telePart, CFrame.new(x, floorY + 0.255, z)
+	moveParts[7], moveCFrames[7] = rig.shock.part, CFrame.new(x, floorY + 0.295, z)
+	workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
 local function layoutRigGeometry(rig: RigInternal, center: Vector3, radius: number)
-	rig.center = Vector3.new(center.X, center.Y, center.Z)
 	rig.radius = math.max(radius, 1)
 	local diam = rig.radius * 2
-	local floorY = center.Y
-
 	rig.root.Size = Vector3.new(diam * 0.72, ROOT_HEIGHT, diam * 0.72)
-	rig.root.CFrame = CFrame.new(center.X, floorY + ROOT_HEIGHT, center.Z)
-
-	-- Stack thin ground layers cleanly above floor rugs/slabs (`Y <= 0.08`) without z-fighting.
 	rig.glow.part.Size = Vector3.new(diam * 1.18, LAYER_THICKNESS, diam * 1.18)
-	rig.glow.part.CFrame = CFrame.new(center.X, floorY + 0.09, center.Z)
-
 	rig.splat.part.Size = Vector3.new(diam * 1.06, LAYER_THICKNESS, diam * 1.06)
-	rig.splat.part.CFrame = CFrame.new(center.X, floorY + 0.135, center.Z)
-
 	-- Cylinder flat on Y (`Size.X` = thickness, `Size.Y/Z` = diameter) clips `Texture` to a circle.
 	rig.scrollPart.Size = Vector3.new(SCROLL_THICKNESS, diam * 0.88, diam * 0.88)
-	rig.scrollPart.CFrame = CFrame.new(center.X, floorY + 0.17, center.Z) * CYL_FLAT_ROT
-
 	rig.rune.part.Size = Vector3.new(diam * 1.04, LAYER_THICKNESS, diam * 1.04)
-	rig.rune.part.CFrame = CFrame.new(center.X, floorY + 0.215, center.Z)
-
 	rig.telePart.Size = Vector3.new(diam, LAYER_THICKNESS, diam)
-	rig.telePart.CFrame = CFrame.new(center.X, floorY + 0.255, center.Z)
-
 	rig.shock.part.Size = Vector3.new(diam, LAYER_THICKNESS, diam)
-	rig.shock.part.CFrame = CFrame.new(center.X, floorY + 0.295, center.Z)
+	moveRig(rig, center)
 end
 
 local function configureRig(rig: RigInternal, preset: Preset, center: Vector3, radius: number)
@@ -537,10 +555,8 @@ local function detonateRig(rig: RigInternal, clock: number)
 	if rig.preset.impactGroundRingCount > 0 then
 		rig.groundSplatter:Emit(VfxBudget.count(rig.preset.impactGroundRingCount))
 	end
-	rig.ambientVapor.Enabled = rig.textures.useVapor
-	rig.ambientSparks.Enabled = rig.textures.useSparks
-	-- Only from here on: before the hit, this light is part of the warning.
-	rig.light.Enabled = VfxBudget.allowsLights()
+	-- Only from here on: before the hit, the light is part of the warning.
+	setGroundExtras(rig, true)
 	rig.light.Brightness = rig.preset.impactLightPeak
 
 	rig.teleOuter.ImageTransparency = 1
@@ -590,11 +606,7 @@ local function stepTelegraph(rig: RigInternal, dt: number, clock: number, telegr
 			t.runeKey
 		)
 	else
-		rig.rune.image.ImageTransparency = 1
-		if rig.rune.fallback then
-			rig.rune.fallback.Visible = false
-		end
-		GroundSigilFallback.hide(rig.rune.sigilCache)
+		hideLayer(rig.rune)
 	end
 
 	rig.teleGui.Brightness = brightness
@@ -677,10 +689,8 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 	local sinceImpact = math.max(clock - (rig.detonatedAt or clock), 0)
 	local sinceShock = math.max(clock - (rig.shockStartedAt or rig.detonatedAt or clock), 0)
 
-	if fadeT > DISSIPATE_EMITTER_CUTOFF then
-		rig.ambientVapor.Enabled = false
-		rig.ambientSparks.Enabled = false
-	end
+	local extras = VfxBudget.drawsGroundExtras()
+	setGroundExtras(rig, fadeT <= DISSIPATE_EMITTER_CUTOFF)
 
 	stepActiveShock(rig, diam, sinceShock, vis)
 
@@ -729,7 +739,7 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 		)
 	end
 
-	if t.useCaustics then
+	if t.useCaustics and extras then
 		rig.scrollU_A += dt * p.scrollSpeedA.X
 		rig.scrollV_A += dt * p.scrollSpeedA.Y
 		rig.scrollU_B += dt * p.scrollSpeedB.X
@@ -746,14 +756,18 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 		rig.causticB.Transparency = 1
 	end
 
-	local isLiquidSplat = t.poolKey == "splatMask"
-	local glowAlpha = if hasSigilBackdrop
-		then (0.24 + 0.06 * math.sin(clock * 5.2)) * vis
-		elseif isLiquidSplat then (0.28 + 0.06 * math.sin(clock * 4.5)) * vis
-		elseif t.isCracks then (0.34 + 0.06 * math.sin(clock * 5.2)) * vis
-		else (0.56 + 0.10 * math.sin(clock * 6.2)) * vis
-	local glowBright = if hasSigilBackdrop or isLiquidSplat or t.isCracks then 1.25 else p.activeBrightness
-	applyLayerVisual(rig.glow, t.softGlow, p.poolGlowColor, 1 - glowAlpha, glowBright, nil, true)
+	if extras then
+		local isLiquidSplat = t.poolKey == "splatMask"
+		local glowAlpha = if hasSigilBackdrop
+			then (0.24 + 0.06 * math.sin(clock * 5.2)) * vis
+			elseif isLiquidSplat then (0.28 + 0.06 * math.sin(clock * 4.5)) * vis
+			elseif t.isCracks then (0.34 + 0.06 * math.sin(clock * 5.2)) * vis
+			else (0.56 + 0.10 * math.sin(clock * 6.2)) * vis
+		local glowBright = if hasSigilBackdrop or isLiquidSplat or t.isCracks then 1.25 else p.activeBrightness
+		applyLayerVisual(rig.glow, t.softGlow, p.poolGlowColor, 1 - glowAlpha, glowBright, nil, true)
+	else
+		hideLayer(rig.glow)
+	end
 
 	if t.useActiveRune then
 		rig.runeAngle = (rig.runeAngle + dt * p.activeRuneSpinDeg) % 360
@@ -768,11 +782,7 @@ local function stepActiveZone(rig: RigInternal, dt: number, clock: number, fade:
 			t.runeKey
 		)
 	else
-		rig.rune.image.ImageTransparency = 1
-		if rig.rune.fallback then
-			rig.rune.fallback.Visible = false
-		end
-		GroundSigilFallback.hide(rig.rune.sigilCache)
+		hideLayer(rig.rune)
 	end
 
 	local peakDecay = quadOut(math.min(sinceImpact / PEAK_DECAY_SECONDS, 1))
@@ -814,8 +824,15 @@ function GroundAoE.acquire(presetName: string, center: Vector3, radius: number):
 	local handle = {} :: Handle
 
 	function handle:reposition(newCenter: Vector3, newRadius: number?)
-		if not released then
-			layoutRigGeometry(liveRig, newCenter, newRadius or liveRig.radius)
+		if released then
+			return
+		end
+		-- The pool and the shock ring size themselves each step while they show, so a zone that
+		-- only moved needs no resize.
+		if newRadius and math.max(newRadius, 1) ~= liveRig.radius then
+			layoutRigGeometry(liveRig, newCenter, newRadius)
+		elseif newCenter ~= liveRig.center then
+			moveRig(liveRig, newCenter)
 		end
 	end
 

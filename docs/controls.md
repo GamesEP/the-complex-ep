@@ -1,7 +1,7 @@
 # Controls and settings
 
-The settings window (**AJUSTES**) has two tabs: the control schemes, and the
-[sound and picture](#sound-and-picture) preferences.
+The settings window (**AJUSTES**) has three tabs: the control schemes
+(**CONTROLES**), and the [sound and picture](#sound-and-picture) preferences on **AUDIO** and **GRÁFICOS**.
 
 ## Control schemes
 
@@ -33,8 +33,9 @@ player list, although both places hide it: it sits over the `≡` button and tak
 | `client/features/combat/Effects/CursorAimIndicator` | Pooled ground reticle + foot chevron in Mouse Aim |
 | `client/features/controls/stores/` | `ControlStore`: open or closed, and on which tab. `PreferenceDraft`: what the player moved and the server has not confirmed |
 | `client/features/controls/PreferencesApplier` | Applies the preferences through the setters the place wiring gives it, and saves what was previewed |
-| `client/features/controls/ui/` | `ControlsModal` is the window and holds every hook; `ControlsPanel` and `PreferencesPanel` are its tabs, `ToggleRow` their switch, `ControlsFocus` the gamepad |
-| `client/core/VfxBudget` | How many sparks, lights and flames to draw |
+| `client/features/controls/ui/` | `ControlsModal` is the window and holds every hook; `ControlsPanel` is the first tab and `PreferencesPanel` the other two, `ToggleRow` their switch, `ControlsFocus` the gamepad |
+| `client/core/VfxBudget` | How many sparks, lights and flames to draw, and whether ground zones have their extras |
+| `client/features/enemies/EnemyAnimator/EnemyShadows` | Whether the enemies cast shadows |
 | `client/ui/InputMode` | The device in hand, from `PreferredInput` |
 | `client/ui/theme/InputGlyph` | Draws a prompt |
 | `client/ui/SettingsButton` | The `≡`, on the Lobby, the start screen and the HUD |
@@ -43,7 +44,7 @@ player list, although both places hide it: it sits over the `≡` button and tak
 ## Settings are attributes, not a reply
 
 The settings of the scheme (`ControlScheme`, `MouseAimAssist`, `MouseDashToCursor`, `CursorReticle`) and the
-preferences (`MusicVolume`, `SfxVolume`, `ScreenShake`, `ReducedVfx`) are `Attr.Player.*` attributes written by the server. The client sends a partial patch through
+preferences (`MusicVolume`, `SfxVolume`, `ScreenShake`, `ReducedVfx`, `SceneShadows`, `EnemyShadows`, `ReducedGround`) are `Attr.Player.*` attributes written by the server. The client sends a partial patch through
 `SetControlSettings` (rate 8, no `place` and no phase — both places serve it: it is editable in
 the Lobby, on the start screen and mid-run) and reads the result back from the attributes like every other replicated value. The
 server applies the patch with `ControlSchemes.merge` and `Preferences.merge`, field by field, so a malformed field keeps
@@ -74,10 +75,17 @@ store and keeps in-session switching only.
 | `sfxVolume` | The `ComplexSfx` `SoundGroup`, which holds every sound of `SoundPlayer` but the music, the ones playing included |
 | `screenShake` | Multiplies the amplitude in `IsoCamera`; at 0 the camera never kicks |
 | `reducedVfx` | `VfxBudget`: `REDUCED_VFX_COUNT_MULT` of the sparks, smoke and debris of each burst (never fewer than one), no flash lights, and the scenery's emitters off until it is turned back |
+| `sceneShadows` | `Lighting.GlobalShadows`, on this client only |
+| `enemyShadows` | `CastShadow` of the enemies' parts that had it, through `EnemyAnimator.setShadows`. The Lobby passes no setter |
+| `reducedGround` | `VfxBudget.drawsGroundExtras`: a `GroundAoE` zone that has hit loses its halo, scrolling lines, smoke, sparks and light |
+
+The two volumes are on **AUDIO** and the rest on **GRÁFICOS**. What each one gives back, with 32 enemies fighting on the
+laptop of `RP-16` (`plans/roadmap.md`): 1.5–4 ms of a frame without the scene's shadows, about 2 ms with lighter zones, under
+1 ms without the enemies' shadows, and 4.5 ms with every switch on its lightest side.
 
 **Lighter effects never touch a warning.** A telegraph, a danger ring, a zone's edge and the marker on a
-character do not ask `VfxBudget`. The light of a ground zone is part of its warning until the hit, and only
-goes off from there on. Outside the budget: the emitters and lights that a single ability makes for itself.
+character do not ask `VfxBudget`. The halo and the light of a ground zone are part of its warning until the hit, and only
+go off from there on; its pool or seal, which shows where it hurts, never does. Outside the budget: the emitters and lights that a single ability makes for itself.
 
 A slider **previews** while it moves (`PreferencesApplier.preview`) and saves one patch when it is let go
 (`commit`). The preview lives in `PreferenceDraft`, over the attributes and never instead of them, until the

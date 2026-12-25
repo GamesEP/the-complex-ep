@@ -15,7 +15,11 @@ local Config = require(Shared.core.Config)
 local EnemyAnim = require(Shared.features.enemies.EnemyAnim)
 local GothicRig = require(Shared.features.enemies.GothicRig)
 
+local Client = script:FindFirstAncestor("Client")
+local MeshBatch = require(Client.core.MeshBatch)
+
 local Types = require(script.Parent.Types)
+local EnemyShadows = require(script.Parent.EnemyShadows)
 local RigPose = require(script.Parent.RigPose)
 
 local EnemyDeaths = {}
@@ -52,6 +56,10 @@ function EnemyDeaths.spawn(modelName: string, cframe: CFrame)
 	end
 	clone.PrimaryPart = body
 	body.CFrame = cframe
+	if clone:GetAttribute(Attr.Enemy.SkinnedRig) ~= nil then
+		MeshBatch.isolate(clone)
+	end
+	EnemyShadows.applyToCorpse(clone)
 	clone.Parent = getCorpseFolder()
 
 	local joints = RigPose.collectJoints(clone, body)

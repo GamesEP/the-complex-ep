@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Diagnostics = require(script.Parent.Parent.Diagnostics)
+local MeshBatch = require(script.Parent.Parent.MeshBatch)
 local Types = require(script.Parent.Types)
 
 local Parts = {}
@@ -164,11 +165,13 @@ function Parts.silhouette(spec: Types.SilhouetteSpec)
 	local tweenInfo = TweenInfo.new(spec.duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local ghost = Instance.new("Model")
 	ghost.Name = spec.name
+	local skinned = false
 	for _, desc in ipairs(spec.model:GetDescendants()) do
 		if desc:IsA("BasePart") and desc.Transparency < skipAlpha and desc.Name ~= skipName then
 			local copy: BasePart
 			if desc:IsA("MeshPart") then
 				copy = cloneMeshSilhouette(desc)
+				skinned = true
 			else
 				local p = Instance.new("Part")
 				if desc:IsA("Part") then
@@ -189,6 +192,10 @@ function Parts.silhouette(spec: Types.SilhouetteSpec)
 			copy.Parent = ghost
 			TweenService:Create(copy, tweenInfo, { Transparency = 1 }):Play()
 		end
+	end
+	if skinned then
+		-- An afterimage appears, fades and goes; in the shared batch each step rebuilt every enemy.
+		MeshBatch.isolate(ghost)
 	end
 	ghost.Parent = spec.parent or workspace
 	Debris:AddItem(ghost, spec.lifetime or (spec.duration + SILHOUETTE_LIFETIME_GRACE))

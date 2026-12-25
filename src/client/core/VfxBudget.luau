@@ -1,6 +1,7 @@
 --!strict
 --[[
-	How much of the decoration to draw: the "Efectos ligeros" preference (docs/controls.md).
+	How much of the decoration to draw: the "Efectos ligeros" and "Zonas de suelo ligeras"
+	preferences (docs/controls.md).
 
 	Only sparks, smoke, debris, lights and ambience ask here. A telegraph, a danger ring, a zone's
 	edge or the marker on a character never does: those are what the player reads to stay alive, and
@@ -14,6 +15,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
 local VfxBudget = {}
 
 local reduced = false
+local groundReduced = false
 -- The world's own emitters that are on by default: flames, smoke, dust.
 local ambience: { [ParticleEmitter]: RBXScriptConnection } = {}
 
@@ -27,6 +29,16 @@ end
 
 function VfxBudget.allowsLights(): boolean
 	return not reduced
+end
+
+-- The halo, smoke, sparks, scrolling lines and light of a ground zone that has already hit. Its pool or
+-- seal, which is what says where it hurts, is not one of them.
+function VfxBudget.drawsGroundExtras(): boolean
+	return not groundReduced
+end
+
+function VfxBudget.setGroundReduced(on: boolean)
+	groundReduced = on
 end
 
 -- Takes charge of an emitter that belongs to the scenery: off while effects are light, on after.
@@ -65,6 +77,12 @@ function VfxBudget.selfTest()
 	assert(not VfxBudget.allowsLights(), "no flash lights")
 	VfxBudget.setReduced(false)
 	assert(VfxBudget.count(40) == 40 and VfxBudget.allowsLights(), "and it all comes back")
+
+	assert(VfxBudget.drawsGroundExtras(), "a zone is drawn whole by default")
+	VfxBudget.setGroundReduced(true)
+	assert(not VfxBudget.drawsGroundExtras(), "a lighter zone has no extras")
+	assert(VfxBudget.count(40) == 40 and VfxBudget.allowsLights(), "and changes nothing outside the zones")
+	VfxBudget.setGroundReduced(false)
 end
 
 return VfxBudget

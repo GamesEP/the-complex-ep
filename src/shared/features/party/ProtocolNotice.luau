@@ -98,20 +98,39 @@ local function blockedText(members: { Member }, left: { string }): string
 	return `{outcome}: {reason}.`
 end
 
-local function offText(why: Protocols.OffReason, group: Group, left: { string }): string
+local function offText(why: Protocols.OffReason, members: { Member }, left: { string }): string
 	if why == "difficulty" then
 		local least = Config.DIFFICULTIES[Config.WEEKLY_TRIAL_MIN_DIFFICULTY]
 		return `Reto semanal desactivado: cuenta desde {least.shortName}.`
 	elseif why == "week" then
 		return "Empieza otra semana: el Reto semanal ha cambiado."
 	end
-	return blockedText(group.members, left)
+	return blockedText(members, left)
 end
 
--- What a run says when it starts with `used` instead of what was `asked` for; nil when they are the
--- same. Only a member without the unlock can make them differ (`Protocols.allowed`).
-function ProtocolNotice.runText(members: { Member }, asked: { string }, used: { string }): string?
-	return if #used < #asked then blockedText(members, used) else nil
+-- What a run in `week` says when it starts with `used` instead of what was `asked` for; nil when they are
+-- the same. Only a member without the unlock can make them differ (`Protocols.allowed`). One who had not
+-- won in the Lobby either could only bring the trial, so what turned it off is the reason.
+function ProtocolNotice.runText(
+	members: { Member },
+	asked: { string },
+	used: { string },
+	week: number,
+	difficulty: string
+): string?
+	if #used >= #asked then
+		return nil
+	end
+	local why: Protocols.OffReason = "locked"
+	if #used == 0 and ProtocolNotice.blocking(members) == "locked" then
+		local least = Config.WEEKLY_TRIAL_MIN_DIFFICULTY
+		if Protocols.isWeeklyTrial(asked, week, least) then
+			why = "difficulty"
+		elseif #asked == #Protocols.weeklyPair(week) and Protocols.isWeeklyTrial(asked, week - 1, least) then
+			why = "week"
+		end
+	end
+	return offText(why, members, used)
 end
 
 -- What `group` uses in `week`. `before` holds the last results of every group.
@@ -125,7 +144,7 @@ function ProtocolNotice.resolve(before: Results, group: Group, week: number): Re
 	local last = before[group.key] or before[ProtocolNotice.soloKey(group.leaderId)]
 	local believed: Protocols.Using = { ids = ids, allUnlocked = allUnlocked }
 	local why: Protocols.OffReason? = if last then Protocols.whyOff(last.believed, group.asked, context) else nil
-	local text = if why then offText(why, group, ids) else nil
+	local text = if why then offText(why, group.members, ids) else nil
 	local isHeld = last ~= nil and standing == "loading"
 	if last and isHeld then
 		-- Only for now. What they had, and anything turned on since, is measured again once it settles.
@@ -294,12 +313,12 @@ end
 local function testRun()
 	local pair = Protocols.weeklyPair(WEEK)
 	local all = Config.PROTOCOL_ORDER
-	local function said(standings: { Standing }, asked: { string }, used: { string }): string?
+	local function said(standings: { Standing }, asked: { string }, used: { string }, difficulty: string?): string?
 		local members: { Member } = {}
 		for index, standing in ipairs(standings) do
 			table.insert(members, { name = NAMES[index], standing = standing :: Standing })
 		end
-		return ProtocolNotice.runText(members, asked, used)
+		return ProtocolNotice.runText(members, asked, used, WEEK, difficulty or "normal")
 	end
 	assert(said({ "unlocked", "unlocked" }, all, all) == nil, "what was asked for: nothing to say")
 	assert(said({ "locked" }, {}, {}) == nil, "nor with none asked for")
@@ -314,6 +333,14 @@ local function testRun()
 		said({ "unlocked", "unsaved" }, all, pair)
 			== "Solo queda el Reto semanal: no pudimos cargar el progreso de Beto.",
 		"and what is left"
+	)
+	assert(
+		said({ "locked" }, pair, {}, "easy") == "Reto semanal desactivado: cuenta desde NORMAL.",
+		"the trial, on a difficulty chosen in the Run"
+	)
+	assert(
+		said({ "locked" }, Protocols.weeklyPair(WEEK - 1), {}) == "Empieza otra semana: el Reto semanal ha cambiado.",
+		"or launched just before the week turned"
 	)
 end
 

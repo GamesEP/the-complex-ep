@@ -258,6 +258,10 @@ end
 local function see(player: Player)
 	for _, arrived in ipairs(seen) do
 		if arrived.userId == player.UserId then
+			-- Somebody back after a dropped connection is a new `Player`, with none of it.
+			if player:GetAttribute(Attr.Player.PartyOrder) == nil then
+				publishRoster()
+			end
 			return
 		end
 	end

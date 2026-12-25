@@ -67,7 +67,7 @@ function ActiveProtocols.beginRun(difficulty: string)
 		allUnlocked = skipsUnlock or ProtocolNotice.blocking(members) == nil,
 	})
 	use(ids, if Protocols.isWeeklyTrial(ids, week, difficulty) then week else nil)
-	world:SetAttribute(Attr.World.ProtocolNotice, ProtocolNotice.runText(members, asked, ids) or "")
+	world:SetAttribute(Attr.World.ProtocolNotice, ProtocolNotice.runText(members, asked, ids, week, difficulty) or "")
 end
 
 -- No run, no protocols. What was asked for stays.

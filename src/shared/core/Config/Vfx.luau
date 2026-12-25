@@ -502,6 +502,16 @@ Config.VFX_GROUND_AOE = {
 	},
 }
 
+-- The red edges and the arcs that say the player was hurt and from where
+-- (`client/features/combat/ui/HurtOverlay.luau`).
+Config.HURT_SECONDS = 0.9
+-- Arcs at once. Hits closer together than `HURT_MERGE_DEG` share one.
+Config.HURT_MARKS = 3
+Config.HURT_MERGE_DEG = 30
+-- The weakest hit shows at this strength; one of this share of the maximum health, at full.
+Config.HURT_MIN_STRENGTH = 0.35
+Config.HURT_FULL_SHARE = 0.25
+
 -- Pooled Melee Slash & Whirlwind presets (`client/core/SlashVfx.luau` cloning `VfxSlashArc.rbxmx`).
 Config.VFX_SLASH_POOL_SIZE = 12
 

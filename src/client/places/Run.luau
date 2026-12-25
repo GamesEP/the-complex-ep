@@ -33,6 +33,7 @@ local DevPanel = require(Client.features.debug.ui.DevPanel)
 local DoorGuide = require(Client.features.run.DoorGuide)
 local DropVisuals = require(Client.features.drops.DropVisuals)
 local EnemyAnimator = require(Client.features.enemies.EnemyAnimator)
+local HurtOverlay = require(Client.features.combat.ui.HurtOverlay)
 local IsoCamera = require(Client.features.camera.IsoCamera)
 local Knockback = require(Client.features.combat.Knockback)
 local LoadingCurtain = require(Client.features.world.LoadingCurtain)
@@ -102,6 +103,7 @@ function Run.start()
 		onOpenControls = ControlsModal.toggle,
 		takenActions = UpgradeStore.takenActions,
 	})
+	HurtOverlay.start()
 	-- Zero-pause 1-of-3 upgrade banner sits over the HUD without blocking combat.
 	UpgradeChoice.start({
 		onPickFeedback = function()

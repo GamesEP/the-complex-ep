@@ -226,6 +226,9 @@ function CombatDefense.hurt(
 
 	local resolvedOutcome: Defense.HitOutcome = if outcome == "block" then "block" else "hit"
 	if finalDamage > 0 then
+		-- Only the one who is hurt sees where it came from (client/features/combat/ui/HurtOverlay).
+		local share = finalDamage / math.max(humanoid.MaxHealth, 1)
+		Remotes.CombatVfx:FireClient(player, "hurt", share, if options then options.origin else nil)
 		local onLethalDamage = ctx.onLethalDamage
 		if humanoid.Health - finalDamage <= 0 and onLethalDamage then
 			if onLethalDamage(player) then

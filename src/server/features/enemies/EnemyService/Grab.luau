@@ -103,7 +103,11 @@ function Grab.stepHeldGrab(enemy: Enemy, t: number)
 	if t >= enemy.nextGrabDamageAt then
 		enemy.nextGrabDamageAt = t + Config.GRAB_DAMAGE_TICK_SECONDS
 		local dps = enemy.spec.grabDamagePerSecond or 8
-		ctx.hurt(victim, dps * Config.GRAB_DAMAGE_TICK_SECONDS, { canBlock = false, canParry = false })
+		ctx.hurt(
+			victim,
+			dps * Config.GRAB_DAMAGE_TICK_SECONDS,
+			{ canBlock = false, canParry = false, origin = enemy.body.Position }
+		)
 		if humanoid.Health <= 0 or victim:GetAttribute(Attr.Player.Downed) == true then
 			releaseGrab(enemy, t, false)
 		end

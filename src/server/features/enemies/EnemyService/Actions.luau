@@ -73,7 +73,7 @@ local function explode(enemy: Enemy, list: { TargetEntry }, attack: EnemySpecs.R
 
 	for _, target in ipairs(list) do
 		if Hitbox.inEllipsoid(origin, target.root.Position, blastRadius, blastHeight) then
-			board.hurt(target.player, blastDamage, { canBlock = true, canParry = false, heavy = true })
+			board.hurt(target.player, blastDamage, { canBlock = true, canParry = false, heavy = true, origin = origin })
 		end
 	end
 
@@ -223,6 +223,7 @@ local function phantomFinisher(ctx: StepContext)
 		canBlock = false,
 		canParry = true,
 		heavy = true,
+		origin = snapPos,
 	})
 	if outcome == "parry" then
 		Common.stunParried(enemy, target.player)

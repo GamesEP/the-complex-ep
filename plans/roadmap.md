@@ -1057,10 +1057,10 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** Blind playtest with a teammate/tester who reads no instructions clears Floor 1 and
     uses dash, parry, and 1-of-3 upgrades naturally.
   - **Read in the code 2026-12-25.** There already: the parry flash and its sound, stars over a stunned enemy, the
-    alert and target marks over an enemy, and the arrow, floor marks and sign to the open door. **Missing:** damage
-    numbers, a sign for danger outside the screen, and a gentle first room (the six rooms of floor 1 come in any
-    order, with 6 to 9 enemies in the first wave before the ×1.25, and some start with exploders or a preacher). The GDD asks for none
-    of the three. **Open:** whether we want them. **Remaining:** that decision and the blind playtest.
+    alert and target marks over an enemy, and the arrow, floor marks and sign to the open door.
+  - **Decided 2026-12-25:** it is learned by playing, so no damage numbers and no gentle first room. What was added is
+    `HurtOverlay`: red edges and an arc towards whatever hurt you. Seen in Studio with melee, exploder,
+    ranged and grabber hits, and the door guide too. **Remaining:** the blind playtest.
 
 - [~] **RP-13 · Full responsive Hazard Arc UI audit across all viewports**
   - **Area:** UI / QA · **Depends on:** `RP-08`, `RP-10`, `RP-11`

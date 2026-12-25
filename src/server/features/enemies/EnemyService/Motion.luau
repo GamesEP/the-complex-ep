@@ -487,8 +487,11 @@ local function stepRush(ctx: StepContext)
 			and Hitbox.inEllipsoid(moved, candidate.root.Position, hitRadius, hitHeight)
 		then
 			hitAlready[candidate.player] = true
-			local landed, outcome =
-				board.hurt(candidate.player, rushDamage, { canBlock = true, canParry = false, heavy = true })
+			local landed, outcome = board.hurt(
+				candidate.player,
+				rushDamage,
+				{ canBlock = true, canParry = false, heavy = true, origin = ctx.position }
+			)
 			if landed then
 				-- Flung along the charge, bent away from the grabber's centre line so a
 				-- player clipped on the side flies off to that side.

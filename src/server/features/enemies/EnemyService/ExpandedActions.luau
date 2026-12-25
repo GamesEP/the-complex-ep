@@ -133,7 +133,11 @@ end
 local function detonatePendingBlast(blast: PendingBlast, list: { TargetEntry })
 	for _, target in ipairs(list) do
 		if Hitbox.inEllipsoid(blast.origin, target.root.Position, blast.radius, blast.height) then
-			board.hurt(target.player, blast.damage, { canBlock = true, canParry = false, heavy = true })
+			board.hurt(
+				target.player,
+				blast.damage,
+				{ canBlock = true, canParry = false, heavy = true, origin = blast.origin }
+			)
 		end
 	end
 	local candidates = grid:queryRadius(blast.origin.X, blast.origin.Z, blast.radius + board.maxEnemyRadius)

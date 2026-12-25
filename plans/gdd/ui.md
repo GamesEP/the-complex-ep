@@ -100,6 +100,23 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
 
 ---
 
+## HurtOverlay
+
+`client/features/combat/ui/HurtOverlay.luau`
+
+**En pantalla cuando:** el jugador recibe daño, durante `Config.HURT_SECONDS` (`0,9 s`).
+
+**Muestra:**
+- Los **bordes de la pantalla en rojo**, más fuertes en el lado del que vino el golpe y cuanta más vida
+  quitó. Un daño sin origen conocido enciende los cuatro.
+- Un **arco rojo alrededor del personaje** que apunta a quien golpeó, o al centro de la explosión o del
+  charco. Hasta 3 a la vez (`Config.HURT_MARKS`).
+
+Solo lo ve quien recibe el daño, queda por debajo del HUD y *Efectos ligeros* no lo cambia. No hay números
+de daño: se aprende jugando ([pillars.md](pillars.md)).
+
+---
+
 ## UpgradeChoice
 
 `client/features/upgrades/ui/`

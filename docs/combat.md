@@ -761,6 +761,17 @@ they ship with every client, so nothing is uploaded and nothing is universe-scop
 parented to `workspace.Terrain` attachments and removed when it ends — checked in Studio after a
 wave of shots, explosions and pools: 0 attachments and 0 beams left behind.
 
+## Being hurt
+
+`CombatDefense.hurt` is the one way anything hurts a player, and every caller passes `origin`, where the
+hit came from: the attacker, or the centre of the blast, ring or pool. When damage lands it sends
+`CombatVfx "hurt"` to that player only, with the share of maximum health lost and the origin.
+
+`client/features/combat/ui/HurtOverlay` turns it into red edges, strongest on the side of the hit, and an
+arc round the character towards it. `stores/HurtStore` holds the rule (which side, how strong, what
+merges into one arc) and its `selfTest`; the numbers are `Config.HURT_*`. A new attack that leaves
+`origin` out lights every edge and points nowhere.
+
 ## Module layout
 
 The large combat and enemy modules are **folder modules**: a folder whose `init.luau` is the

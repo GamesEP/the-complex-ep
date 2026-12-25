@@ -81,8 +81,7 @@ salir, expulsar e iniciar la run son remotos declarados en el contrato.
 
 ### Seguir juntos después de la run
 
-*(Sin construir: `RP-29`–`RP-31`. Hoy cada jugador vuelve por su cuenta a un Lobby cualquiera, y uno
-solo que pulse Reintentar reinicia la run para todos.)*
+*(Construido: `RP-29`–`RP-31`. Falta probar la vuelta en grupo publicada, con dos cuentas.)*
 
 - **Otra vez juntos.** Al terminar, ganando o perdiendo, cada miembro tiene 30 segundos
   (`Config.REPLAY_VOTE_SECONDS`) para elegir entre jugar otra vez y volver al Lobby. Se resuelve antes
@@ -91,6 +90,8 @@ solo que pulse Reintentar reinicia la run para todos.)*
     los que quedan.
   - Los demás, incluido quien no contestó, vuelven juntos al Lobby. Pulsar *Volver al Lobby* por segunda
     vez sale al momento, en solitario.
+  - Los que se quedan esperan a que los demás se hayan ido, hasta 20 segundos por cada uno
+    (`Config.REPLAY_DEPART_SECONDS`). Si a alguien le falla el viaje, juega la run siguiente con ellos.
   - Jugando solo, los dos botones actúan al instante.
 - **La vuelta es en grupo.** Vuelven al mismo servidor del Lobby del que salieron y siguen siendo un
   grupo. Si ese servidor se cerró o está lleno, viajan juntos a otro. Quien vuelve más tarde y solo
@@ -99,9 +100,20 @@ solo que pulse Reintentar reinicia la run para todos.)*
   normal: puede invitar, cambiar la dificultad y salir. Lo lidera el líder original si está y, si no,
   el miembro más antiguo; el liderazgo no vuelve a saltar después. Quien llega más tarde se une solo si
   hay sitio, el grupo no se ha ido y no lo habían expulsado ni se había salido. No se guardan plazas.
+  Tras 20 segundos (`Config.REUNION_SETTLE_SECONDS`) el líder original ya no recupera el liderazgo.
 - **Resultado del grupo.** Cada jugador recibe un título por lo que mejor hizo (más compañeros
-  revividos, más parries, mejor estilo, más daño...). Todos reciben uno, no es una clasificación y no
-  paga nada.
+  revividos, más parries, mejor estilo, más daño...). Todos reciben uno distinto, no es una
+  clasificación y no paga nada. Cada título va a quien más parte tuvo de esa cuenta dentro del grupo:
+
+  | Título | Por |
+  |---|---|
+  | Mano Tendida | Compañeros revividos |
+  | Muro Vivo | Parries |
+  | Azote de Jefes | Daño a jefes |
+  | Danza de Acero | Mejor estilo, por encima de D |
+  | Segador | Enemigos derribados |
+  | Filo Incansable | Daño |
+  | Paso Firme, Lealtad de Hierro, Testigo de la Purga, Brasa Encendida | A quien no destacó en nada |
 
 ---
 

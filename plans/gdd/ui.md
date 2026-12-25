@@ -158,13 +158,17 @@ las cartas.
 - Las **Cenizas** ganadas, desglosadas en enemigos, salas, plantas y jefes, con el total y el saldo
   nuevo. Si la partida no se pudo guardar, una sola línea lo dice en su lugar: `Esta partida no se pudo
   guardar: no suma Cenizas.`
-- Botón principal **Reintentar** y botón **Volver al hub**.
+- Solo, el **título** del jugador, y los botones **Reintentar run** y **Volver al Lobby**. Los dos actúan al
+  instante.
 
-**Con la fase 3** *(sin construir: `RP-30`, `RP-31`)* muestra también:
-- El título de cada jugador del grupo.
-- En grupo, qué eligió cada miembro y la cuenta atrás, con dos botones: **Otra vez juntos** y **Volver
-  al Lobby** (ver Seguir juntos en [systems.md](systems.md)). Quien tenga una bendición puede
-  prepararla aquí para la siguiente run; comprar, solo en el Lobby.
+**En grupo** (ver Seguir juntos en [systems.md](systems.md)):
+- Una fila por jugador con su nombre, su título y lo que eligió: `ELIGIENDO…`, `LISTO` o `VUELVE AL LOBBY`.
+- Los botones son **Otra vez juntos**, con los segundos que quedan, y **Volver al Lobby**, que un segundo
+  después de elegirlo dice **Salir ya**.
+- Mientras se espera a los que se van, una línea lo dice. Si el viaje al Lobby falla, otra lo dice y el
+  jugador vuelve a elegir.
+- *(Sin construir, con las bendiciones: `RP-36`.)* Quien tenga una puede prepararla aquí para la
+  siguiente run; comprar, solo en el Lobby.
 
 **El jugador puede:**
 - Reiniciar la run/planta inmediatamente con un toque o botón de confirmación, sin pasos extra.
@@ -172,7 +176,8 @@ las cartas.
 **En pantalla pequeña (móvil):**
 - Panel centrado compacto con el resumen, las Cenizas y el botón **Reintentar** grande en la parte
   inferior del panel. El resumen y las Cenizas van en dos columnas si el ancho alcanza; si no, uno
-  debajo del otro. Si no cabe todo, se desplaza el centro y los botones siguen a la vista.
+  debajo del otro. Si no cabe todo, se quita el subtítulo y se desplaza el centro; las filas del grupo y
+  los botones siguen a la vista.
 
 ---
 

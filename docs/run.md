@@ -18,7 +18,7 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 | [`RunTitles.luau`](../src/shared/features/run/RunTitles.luau) / [`RunTally.luau`](../src/server/features/run/RunTally.luau) | Shared (pure) / Server | One title per player at the end, and the counters behind it ([below](#titles)). |
 | [`WaveDirector.luau`](../src/server/features/enemies/WaveDirector.luau) | Server | Executes the waves for the current room (`runRoom(waves, onRoomCleared)`), enforces `MAX_ACTIVE_ENEMIES` (`Waves.capWave`), uses active arena obstacles, and aborts cleanly via generation tokens (`stop()`). |
 | [`StartScreen.luau`](../src/client/features/run/ui/StartScreen.luau) | Client UI | Pre-run Difficulty + Start Run screen (visible only when `World.RunState == "preparing"`). |
-| [`RunResult.luau`](../src/client/features/run/ui/RunResult.luau) | Client UI | End-of-run Victory / Defeat summary plate displaying floor progress (`PISO 01..05`), total rooms (`0..25`), time, kills, the Cenizas earned ([progression.md](progression.md#the-result-screen)), and `REINTENTAR RUN`. |
+| [`RunResult.luau`](../src/client/features/run/ui/RunResult.luau) | Client UI | End-of-run Victory / Defeat summary plate displaying floor progress (`PISO 01..05`), total rooms (`0..25`), time, kills, the Cenizas earned ([progression.md](progression.md#the-result-screen)), the titles, and the vote. [`ReplayStore`](../src/client/features/run/stores/ReplayStore.luau) decides what each state says, and [`ReplayPanel`](../src/client/features/run/ui/ReplayPanel.luau) draws the group's rows. |
 | [`ArenaTheme.luau`](../src/client/features/world/ArenaTheme.luau) | Client | Rebinds automatically on arena swaps and tweens lighting/neons across `Config.FLOOR_THEMES[1..5]` (with boss-room intensification and emerald cleared state). |
 
 ## Replicated `workspace.World` attributes
@@ -59,6 +59,12 @@ After `victory` or `defeat` each player chooses between another run and the Lobb
 - **The leavers go in one trip, and the others wait for them to be gone**, up to `REPLAY_DEPART_SECONDS` each: enemy counts and boss health read the number of players in the server.
 - **A player whose trip fails is back in the vote** with no answer. If the others already chose to stay, that player is in their next run. If nobody stayed, the group is asked again.
 - **With no Lobby to go to** (a place file in Studio), the run restarts for everyone if anybody chose to stay, and otherwise resets to the start screen.
+
+The screen shows only what the attributes say, never what a press hoped for:
+
+- **The leave button ignores presses for `LEAVE_HOLD_SECONDS` (1)** after the server has the first one, and then reads `SALIR YA`. Otherwise a double click would send the player home alone.
+- **Return and the gamepad's A press the focused button**, on this screen or another. With none focused they play again, only alone and never after `leave`.
+- **When the plate does not fit**, the subtitle goes first and then the stats scroll. The group's rows and the buttons are always in view.
 
 ## Titles
 

@@ -1244,7 +1244,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
 
 ### 3I. Friends Stay Together
 
-- [ ] **RP-29 · Return to the same Lobby server as a party**
+- [~] **RP-29 · Return to the same Lobby server as a party**
   - **Area:** Travel / Party · **Depends on:** `RP-27`
   - **Work:** The published Lobby → Run trip already works with 2+ players (`HS-32`). Carry the Lobby's server id in the launch, send returning
     players to it in one teleport, and fall back to one group teleport to a public Lobby when it is
@@ -1254,8 +1254,13 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** `selfTest` covers a forged party id, a missing member, a full party and a kicked
     member. Published test with 2+ accounts: same server and same party after a run, both when the
     original Lobby is alive and when it has closed.
+  - **Checked 2026-12-24:** offline only (`make check`): forged tickets, a missing member, a full party, a
+    kicked member, every arrival order, and each way a trip can fail.
+  - **Remaining:** all of it published, with two accounts. Roblox does not document whether the group
+    lands in the same server, nor what a full or closed one reports
+    ([`places.md`](../docs/places.md#the-way-back)).
 
-- [ ] **RP-30 · Play again together**
+- [~] **RP-30 · Play again together**
   - **Area:** Run / UI · **Depends on:** `RP-29`
   - **Work:** Today one player's `RetryRun` restarts the run for everybody. Make it a choice per player
     with `Config.REPLAY_VOTE_SECONDS` (30): those who stay restart scaled to their number, the rest
@@ -1263,12 +1268,19 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     instant. Reward for the finished run is saved before the next one starts.
   - **Verify:** `selfTest` covers everyone staying, a split, nobody answering and a member leaving
     mid-vote. With 2+ clients, nobody is pulled into a run they did not choose.
+  - **Checked 2026-12-24:** the rules offline, and in Studio with one player: play again and leave act at
+    once, and a triple click on leave counts as one. The group's screen was seen with stand-in rows at
+    seven sizes from 320×568 to 1096×623: buttons always in view and 44 px tall on touch.
+  - **Remaining:** a real vote with 2+ clients, and a real gamepad (`A` on the focused button).
 
-- [ ] **RP-31 · Group result titles**
+- [~] **RP-31 · Group result titles**
   - **Area:** Run / UI · **Depends on:** `RP-30`
   - **Work:** One title per player for what they did best, from counters the server already has or adds
     cheaply. Pure picker with `selfTest`: everybody gets one, no repeats, no ranking, no reward.
   - **Verify:** `selfTest` with 1–4 players and ties; readable at 667×375.
+  - **Checked 2026-12-24:** `selfTest`; in Studio, a solo title on the screen, gone when the next run
+    starts, and four rows readable at 667×375.
+  - **Remaining:** a fought run with 2+ players, to see the counters give the expected titles.
 
 ### 3J. Reasons to Return
 

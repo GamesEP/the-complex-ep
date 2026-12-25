@@ -736,8 +736,8 @@ client players backed by greyscale+alpha `.png` assets (`assets/vfx-*.png`) and 
   the uploaded texture resolves.
 - **`client/core/SlashVfx`** (`VfxSlashArc.rbxmx`): 3-layer pooled crescent / spiral cyclone arcs
   driving light combos (`light1`/`light2`/`finisher`), heavy cleaves (`defaultHeavy`), and
-  `Torbellino` (`playFollow` with `spinWhirlwind`), and Guadaña de Peste. `slashArc` is drawn at the
-  plane's left, not in front: a preset's sweep needs 90 degrees more to be centred on the aim.
+  `Torbellino` (`playFollow` with `spinWhirlwind`), and Guadaña de Peste. The crescent
+  textures are drawn at the plane's left, and `SlashVfx` turns them: a sweep of 0 is straight ahead.
 - **`client/core/ImpactVfx`** (`VfxImpactFlash.rbxmx`): pooled camera-facing cross-flare + shock
   ring + sparks + 4×4 smoke driving hit sparks (`hitLight`/`hitMedium`/`hitHeavy`/`hitArmored`),
   parry deflects (`parryDeflect`), exploder cores, beam muzzles, chain snaps, and shadow poofs.

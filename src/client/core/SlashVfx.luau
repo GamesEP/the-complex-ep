@@ -28,6 +28,8 @@ local MIN_DURATION = 0.04
 local PLANE_THICKNESS = 0.04
 local FOLLOW_LIFT = Vector3.new(0, 0.2, 0)
 local ECHO_LAG = 0.14
+-- The crescent textures are drawn at the plane's left: this much turns them to the swing's facing.
+local CRESCENT_TURN = 90
 local OUTER_FADE_START = 0.35
 local CORE_FADE_START = 0.18
 local ECHO_FADE_START = 0.25
@@ -287,8 +289,10 @@ local function stepOne(item: LiveSlash, clock: number): boolean
 	local ease = quintOut(u)
 	local scale = p.startScale + (p.endScale - p.startScale) * ease
 	local diam = item.radius * 2 * scale
-	local sweepDeg = p.sweepStartDeg + (p.sweepEndDeg - p.sweepStartDeg) * ease
-	local echoDeg = p.sweepStartDeg + (p.sweepEndDeg - p.sweepStartDeg) * quintOut(math.max(u - ECHO_LAG, 0))
+	local isFullCircle = p.textureKey == "whirlwindSwirl"
+	local startDeg = p.sweepStartDeg + (if isFullCircle then 0 else CRESCENT_TURN)
+	local sweepDeg = startDeg + (p.sweepEndDeg - p.sweepStartDeg) * ease
+	local echoDeg = startDeg + (p.sweepEndDeg - p.sweepStartDeg) * quintOut(math.max(u - ECHO_LAG, 0))
 
 	local lifted = pos + Vector3.new(0, lift, 0)
 	local baseCF = CFrame.lookAt(lifted, lifted + item.dir) * CFrame.Angles(0, 0, item.rollRad)
@@ -307,7 +311,6 @@ local function stepOne(item: LiveSlash, clock: number): boolean
 	local fadeCore = if u > CORE_FADE_START then quadIn((u - CORE_FADE_START) / (1 - CORE_FADE_START)) else 0
 	local fadeEcho = if u > ECHO_FADE_START then quadIn((u - ECHO_FADE_START) / (1 - ECHO_FADE_START)) else 0
 
-	local isFullCircle = p.textureKey == "whirlwindSwirl"
 	setDualPlaneVisual(
 		item.rig.outer,
 		item.outerTex,

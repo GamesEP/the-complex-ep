@@ -89,7 +89,7 @@ A blessing acts on the whole group for one run. The numbers are `Config.BLESSING
 | A run starts, with every profile settled | `Blessings.resolve` picks one per slot (`combat`, `fortune`) from the profiles: the leader's, else the oldest member's. Whoever is already on their way to the Lobby is left out |
 | Someone joins later | The blessings act on them too. What they had armed waits for the next run |
 | The first room is cleared, whichever room it is | One charge is taken from each owner and their slot is disarmed, even with charges left. From here it lasts to the end of the run, with or without its owner |
-| The owner leaves before that | It ends for everyone, uncharged. The next in line does not take the slot |
+| The owner leaves before that, or is on their way to the Lobby when the room is cleared | It ends for everyone, uncharged. The next in line does not take the slot |
 | Their profile refuses the write | The same: it ends, uncharged |
 
 - **Teleport data only says who leads and who is older.** What is armed is read from the profiles.
@@ -123,7 +123,7 @@ a moment, which only matters for a boost ending as the run starts.
 | `World.BlessingCombat`, `World.BlessingFortune` | Run only: the id in each slot of this run, or `""`. They stay on the result screen |
 | `World.BlessingCombatBy`, `World.BlessingFortuneBy` | The display name of who brought it |
 
-The first three are absent without a ready profile. In the Lobby nobody has won a slot yet: a panel gets
+The first three are absent without a profile that can be saved. In the Lobby nobody has won a slot yet: a panel gets
 the winners by giving `Blessings.resolve` the members' own attributes, with `PartyRole` and
 `PartyOrder`.
 

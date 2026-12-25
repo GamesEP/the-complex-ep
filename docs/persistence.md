@@ -43,8 +43,8 @@ end)
   profile's `revision` and waits until the library's last saved copy has reached it. The library does
   not repeat a save that fails while the session is open, so `saveAsync` saves again
   `PROFILE_SAVE_RETRY_SECONDS` (3) after a request for that profile fails (the library's `OnError`).
-  It never does so because a save is slow: the library queues them, and they would delay the player's
-  last one. After `PROFILE_SAVE_CONFIRM_SECONDS` (30) it gives up, and it gives
+  A slow save alone is not a reason: the library queues them, and they would delay the player's last
+  one. An autosave of the same profile that fails meanwhile does cause one more. After `PROFILE_SAVE_CONFIRM_SECONDS` (30) it gives up, and it gives
   up at once if the session ends, so whatever calls it must be safe to repeat.
 - `forget` is the first line of each `PlayerRemoving` handler, through `task.defer`. It runs after
   the rest of the handler, so a feature's own `forget` can still write to the profile, **but only

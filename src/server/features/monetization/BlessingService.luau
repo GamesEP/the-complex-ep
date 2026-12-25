@@ -52,12 +52,9 @@ local boosted: { [number]: boolean } = {}
 
 local function publishProfile(player: Player)
 	local data = deps.readProfile(player)
-	if not data then
-		return
-	end
-	player:SetAttribute(Attr.Player.BlessingCharges, Blessings.encode(data.blessings.charges))
-	player:SetAttribute(Attr.Player.BlessingsArmed, Blessings.encode(data.blessings.armed))
-	player:SetAttribute(Attr.Player.BoostEndsAt, data.boostEndsAt)
+	player:SetAttribute(Attr.Player.BlessingCharges, if data then Blessings.encode(data.blessings.charges) else nil)
+	player:SetAttribute(Attr.Player.BlessingsArmed, if data then Blessings.encode(data.blessings.armed) else nil)
+	player:SetAttribute(Attr.Player.BoostEndsAt, if data then data.boostEndsAt else nil)
 end
 
 local function applyTo(player: Player)
@@ -100,13 +97,18 @@ function BlessingService.extrasFor(player: Player): Progression.Extras
 	}
 end
 
+-- Gone, or on their way home: they are still here until the teleport takes them.
+local function isLeaving(player: Player?): boolean
+	return player == nil or player:GetAttribute(Attr.Player.ReturnTrip) == "going"
+end
+
 local function membersOfNow(roster: () -> (number?, { number })): { Blessings.Member }
 	local leaderId, order = roster()
 	local members: { Blessings.Member } = {}
 	for index, player in ipairs(Players:GetPlayers()) do
 		local data = deps.readProfile(player)
-		-- Whoever is on their way home would only fill the slot and leave with it.
-		if data and player:GetAttribute(Attr.Player.ReturnTrip) ~= "going" then
+		-- They would only fill the slot and leave with it.
+		if data and not isLeaving(player) then
 			table.insert(members, {
 				userId = player.UserId,
 				isLeader = player.UserId == leaderId,
@@ -176,6 +178,11 @@ end
 -- Before the room is paid: Fortuna pays from the moment it is charged, that room included.
 function BlessingService.onRoomCleared()
 	if run then
+		for _, active in pairs(actives) do
+			if isLeaving(Players:GetPlayerByUserId(active.userId)) then
+				actives = Blessings.withoutOwner(actives, active.userId)
+			end
+		end
 		actives = Blessings.charge(actives, take)
 		publishRun(run.world)
 	end

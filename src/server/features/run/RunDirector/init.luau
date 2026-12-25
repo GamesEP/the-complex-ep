@@ -525,7 +525,7 @@ local function sendHome(players: { Player }): boolean
 	for _, player in ipairs(players) do
 		RunDirector.payLeaver(player)
 	end
-	return onReturnLobbyRequest == nil or onReturnLobbyRequest(players)
+	return onReturnLobbyRequest ~= nil and onReturnLobbyRequest(players)
 end
 
 ReplayBoard.init({
@@ -866,7 +866,14 @@ function RunDirector.start(dependencies: {
 	end
 
 	RunService.Heartbeat:Connect(stepDoorTrigger)
-	RunService.Heartbeat:Connect(ReplayBoard.step)
+	RunService.Heartbeat:Connect(function()
+		-- Normally open already. After an error while starting the next run it is not, and without a
+		-- vote neither button on the result screen would do anything.
+		if isOver() then
+			ReplayBoard.open()
+		end
+		ReplayBoard.step()
+	end)
 end
 
 return RunDirector

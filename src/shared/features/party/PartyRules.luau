@@ -384,6 +384,7 @@ function PartyRules.joinOpen(state: State, userId: number, partyId: string): (bo
 	end
 	table.insert(target.members, userId)
 	state.playerParty[userId] = target.id
+	state.invited[userId] = nil
 	if state.invites[userId] then
 		state.invites[userId][target.id] = nil
 	end
@@ -434,6 +435,9 @@ function PartyRules.invite(state: State, leaderId: number, targetId: number, now
 		expiresAt = now + Config.PARTY_INVITE_SECONDS,
 	}
 	bucket[party.id] = invite
+	if party.kicked then
+		party.kicked[targetId] = nil
+	end
 	senders[leaderId] = invite.expiresAt
 	return invite, nil
 end
@@ -501,9 +505,6 @@ function PartyRules.respondInvite(
 	table.insert(party.members, targetId)
 	state.playerParty[targetId] = party.id
 	state.invited[targetId] = nil
-	if party.kicked then
-		party.kicked[targetId] = nil
-	end
 	return true, "joined"
 end
 
@@ -647,6 +648,11 @@ local function testParties()
 	assert(PartyRules.invite(s, 101, 105, soon), "and can once that time is over")
 	local okAcc, resAcc = PartyRules.respondInvite(s, 105, p1.id, true, 205)
 	assert(okAcc and resAcc == "joined" and #p1.members == 4, "valid invite joins private party")
+	assert(PartyRules.kick(s, 101, 105) and PartyRules.setPrivacy(s, 101, "open"), "the leader kicks 105 and opens up")
+	assert(not PartyRules.joinOpen(s, 105, p1.id), "105 cannot come back")
+	assert(PartyRules.invite(s, 101, 105, soon + 1), "until they are invited")
+	assert(PartyRules.joinOpen(s, 105, p1.id) and #p1.members == 4, "and then by either way")
+	PartyRules.setPrivacy(s, 101, "private")
 
 	-- 5. Leader disconnect transfers leadership to longest-standing member (102).
 	local reason, newLeader = PartyRules.removePlayer(s, 101)

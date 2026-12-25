@@ -159,7 +159,8 @@ function Reunion.reunite(state: State, userId: number, ticket: Ticket, now: numb
 	local full = false
 	for _, allyId in ipairs(allies) do
 		local party = PartyRules.getPlayerParty(state, allyId)
-		if party and party.leaderId == allyId and not party.locked then
+		local isKicked = party ~= nil and party.kicked ~= nil and party.kicked[userId] == true
+		if party and party.leaderId == allyId and not party.locked and not isKicked then
 			if #party.members < Config.PARTY_MAX_PLAYERS then
 				table.insert(party.members, userId)
 				state.playerParty[userId] = party.id
@@ -344,6 +345,15 @@ local function testReunionFollows()
 	assert(own, "a companion opens their own party")
 	assert(Reunion.reunite(s, 2, ticket, 101) == own, "and is followed into it")
 	assert(describe(s, 2) == "1: 1,2" and own.difficulty == "easy", "but it stays theirs, as they set it up")
+
+	assert(PartyRules.kick(s, 1, 2), "the leader kicks them")
+	PartyRules.leave(s, 2)
+	s.departed = {}
+	Reunion.reunite(s, 2, ticket, 101)
+	assert(PartyRules.getPlayerParty(s, 2) ~= own, "and no ticket brings them back in")
+	own.kicked = nil
+	PartyRules.removePlayer(s, 2)
+	Reunion.reunite(s, 2, ticket, 101)
 
 	PartyRules.setPrivacy(s, 1, "open")
 	PartyRules.joinOpen(s, 50, own.id)

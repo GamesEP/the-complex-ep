@@ -93,9 +93,9 @@ local function fieldText(fields: { [string]: any }?): string
 	table.sort(keys)
 	local parts = {}
 	for _, key in ipairs(keys) do
-		table.insert(parts, `{key}={tostring(fields[key])}`)
+		table.insert(parts, `{key}={clip(tostring(fields[key]))}`)
 	end
-	return clip(table.concat(parts, " "))
+	return storable(table.concat(parts, " "))
 end
 
 local function isClientArea(area: string?): boolean

@@ -299,8 +299,10 @@ local function itemsOf(tab: ProgressionStore.Tab, branchId: string, profile: Pro
 		return Items.ofBranch(branchId, profile)
 	elseif tab == "ability" then
 		return Items.ofAbilities(profile)
+	elseif tab == "perk" then
+		return Items.ofPerks(profile)
 	end
-	return Items.ofPerks(profile)
+	return {}
 end
 
 local function findItem(items: { Items.Item }, id: string?): Items.Item?

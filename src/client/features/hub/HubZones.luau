@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Diagnostics = require(script.Parent.Parent.Parent.core.Diagnostics)
 local Flags = require(ReplicatedStorage:WaitForChild("Shared").core.Flags)
 
 local localPlayer = Players.LocalPlayer
@@ -104,6 +105,12 @@ local function bindZone(world: Instance, zone: Zone)
 	local model = world:FindFirstChild(zone.model, true)
 	local trigger = if model then model:FindFirstChild("Trigger") else nil
 	if not trigger or not trigger:IsA("BasePart") then
+		Diagnostics.fault(
+			"hub",
+			"zone-missing",
+			`{zone.model} has no Trigger: its stand opens nothing`,
+			{ model = zone.model }
+		)
 		return
 	end
 	zone.trigger = trigger

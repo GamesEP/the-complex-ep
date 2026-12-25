@@ -146,7 +146,8 @@ It has a tab for each kind of unlock, and the tree tab shows one branch at a tim
   through. That notice belongs to its item, so it is not seen while another one is selected.
 - **Without a ready profile** it shows prices and dashes, and sells nothing.
 - **It has no list of its own.** A new entry in `TREE_NODES`, `ABILITY_UNLOCKS` or `RUN_PERKS` appears
-  by itself. An ability also needs its line in `Config.UPGRADE_ABILITY_COPY`, or its effect is blank.
+  by itself. An ability also needs its line in `Config.UPGRADE_ABILITY_COPY`, or its effect is blank,
+  and its emblem in `ABILITY_MAP` (`client/ui/theme/CardEmblems`), or it gets the generic one.
 - `SkillTree` has every hook; `TreePane`, `ListPane` and `DetailPane` have none. `Items` turns the
   config and the profile into what they draw, and `Parts` has the sizes.
 

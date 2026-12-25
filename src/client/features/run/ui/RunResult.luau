@@ -756,20 +756,27 @@ end
 
 -- With a gamepad, the main button has the focus as soon as the screen opens. `screen.start` takes it
 -- back.
-local function useFocus(world: Instance, isOpen: boolean): any
+local function useFocus(world: Instance, isOpen: boolean, isCovered: () -> boolean): any
+	local covered = hooks.useAtom(isCovered)
 	local againRef = React.useRef(nil :: GuiObject?)
 	local function focus()
-		if isOver(world) and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		if isOver(world) and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad and not isCovered() then
 			GuiService.SelectedObject = againRef.current
 		end
 	end
 	React.useEffect(focus, { isOpen })
+	-- It opened under the controls window, which has just closed.
+	React.useEffect(function()
+		if not GuiService.SelectedObject then
+			focus()
+		end
+	end, { covered })
 	-- A gamepad picked up with the screen already open.
 	hooks.useSignal(preferredInputChanged, focus)
 	return againRef
 end
 
-local function RunResult(props: { world: Instance }): any
+local function RunResult(props: { world: Instance, isCovered: () -> boolean }): any
 	local world = props.world
 	local metrics = Scaled.useLayout()
 	local state = hooks.useAttributes(world, RESULT_ATTRIBUTES)
@@ -779,7 +786,7 @@ local function RunResult(props: { world: Instance }): any
 	local secondsLeft = useSecondsLeft(world)
 	local runState = state.RunState
 	local isOpen = runState == "victory" or runState == "defeat"
-	local againRef = useFocus(world, isOpen)
+	local againRef = useFocus(world, isOpen, props.isCovered)
 
 	if not isOpen then
 		return nil
@@ -843,7 +850,8 @@ end
 
 local screen = {}
 
-function screen.start(): UI.Screen
+-- `isCovered` says whether the controls window is open over this screen: the keys are then that window's.
+function screen.start(deps: { isCovered: () -> boolean }): UI.Screen
 	local world = workspace:WaitForChild("World")
 	local gui: ScreenGui? = nil
 
@@ -867,6 +875,9 @@ function screen.start(): UI.Screen
 		if GuiService.SelectedObject then
 			return Enum.ContextActionResult.Pass
 		end
+		if deps.isCovered() then
+			return Enum.ContextActionResult.Sink
+		end
 		if inputState == Enum.UserInputState.Begin and ReplayStore.confirmsAgain(situationNow(world)) then
 			pressAgain(world)
 		end
@@ -874,7 +885,7 @@ function screen.start(): UI.Screen
 	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.Return, Enum.KeyCode.ButtonA)
 
 	local mounted = UI.mount("RunResult", function()
-		return React.createElement(RunResult, { world = world })
+		return React.createElement(RunResult, { world = world, isCovered = deps.isCovered })
 	end, { displayOrder = 55 })
 	gui = mounted.gui
 	return mounted

@@ -234,11 +234,18 @@ end
 
 -- Puts the gamepad, or a keyboard on its own, on the first button when the screen opens, and again if
 -- the focus is lost with it open. `screen.start` takes it back.
-local function useFocus(world: Instance, active: boolean, hasSlot: boolean, phase: string): (any, any)
+local function useFocus(
+	world: Instance,
+	active: boolean,
+	hasSlot: boolean,
+	phase: string,
+	isCovered: () -> boolean
+): (any, any)
+	local covered = hooks.useAtom(isCovered)
 	local reviveRef = React.useRef(nil :: GuiObject?)
 	local surrenderRef = React.useRef(nil :: GuiObject?)
 	local function focus()
-		if isActive(world) and needsFocus() then
+		if isActive(world) and needsFocus() and not isCovered() then
 			GuiService.SelectedObject = reviveRef.current or surrenderRef.current
 		end
 	end
@@ -249,7 +256,7 @@ local function useFocus(world: Instance, active: boolean, hasSlot: boolean, phas
 		if not GuiService.SelectedObject then
 			focus()
 		end
-	end, { hasSlot :: any, phase })
+	end, { hasSlot :: any, phase, covered })
 	hooks.useSignal(preferredInputChanged, focus)
 	return reviveRef, surrenderRef
 end
@@ -273,7 +280,7 @@ local function WipeReviveModal(props)
 	local pending, setPending = React.useState(false)
 	local remaining, setRemaining = React.useBinding(duration)
 	local fraction, setFraction = React.useBinding(1)
-	local reviveRef, surrenderRef = useFocus(world, active, slot ~= nil, phase)
+	local reviveRef, surrenderRef = useFocus(world, active, slot ~= nil, phase, props.isCovered)
 
 	React.useEffect(function()
 		if not active then
@@ -367,7 +374,8 @@ end
 
 local screen = {}
 
-function screen.start()
+-- `isCovered` says whether the controls window is open over this screen: the keys are then that window's.
+function screen.start(deps: { isCovered: () -> boolean })
 	local world = workspace:WaitForChild("World")
 	local gui: ScreenGui? = nil
 
@@ -390,6 +398,9 @@ function screen.start()
 			if not isActive(world) then
 				return Enum.ContextActionResult.Pass
 			end
+			if deps.isCovered() then
+				return Enum.ContextActionResult.Sink
+			end
 			-- Return presses the focused button, which Roblox does by itself.
 			if input.KeyCode == Enum.KeyCode.Return and GuiService.SelectedObject then
 				return Enum.ContextActionResult.Pass
@@ -406,7 +417,7 @@ function screen.start()
 	)
 
 	local mounted = UI.mount("WipeReviveModal", function()
-		return React.createElement(WipeReviveModal, { world = world })
+		return React.createElement(WipeReviveModal, { world = world, isCovered = deps.isCovered })
 	end, { displayOrder = 52 })
 	gui = mounted.gui
 	return mounted

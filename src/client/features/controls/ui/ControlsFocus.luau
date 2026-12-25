@@ -82,7 +82,8 @@ function ControlsFocus.start(gui: ScreenGui)
 			GuiService.SelectedObject = nil
 			return
 		end
-		if focused and focused:IsDescendantOf(gui) then
+		-- Nil too: without a gamepad nothing in here ever has it.
+		if focused == nil or focused:IsDescendantOf(gui) then
 			GuiService.SelectedObject = if covered and covered:IsDescendantOf(game) then covered else nil
 		end
 		covered = nil

@@ -84,7 +84,7 @@ It opens over any other screen, so with a gamepad
 [`ControlsFocus`](../src/client/features/controls/ui/ControlsFocus.luau) keeps the focus inside it and
 binds B above the menus it covers (`High + 80` against their `+55`): B closes this window and leaves the one
 behind open. The focus then goes back to what had it. A menu that takes the focus by itself has to be told
-that it is covered, as the party menu is ([hub-and-party.md](hub-and-party.md)). Not seen in Studio yet.
+that it is covered (`isCovered`), as the party menu, the wipe screen and the result are. Not seen in Studio yet.
 
 ## Rebinding
 

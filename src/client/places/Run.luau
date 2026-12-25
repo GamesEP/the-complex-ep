@@ -25,6 +25,7 @@ local BuildStamp = require(Client.features.environment.ui.BuildStamp)
 local ArenaTheme = require(Client.features.world.ArenaTheme)
 local CombatHud = require(Client.features.combat.ui.CombatHud)
 local CombatInput = require(Client.features.combat.CombatInput)
+local ControlStore = require(Client.features.controls.stores.ControlStore)
 local ControlsModal = require(Client.features.controls.ui.ControlsModal)
 local DevPanel = require(Client.features.debug.ui.DevPanel)
 local DoorGuide = require(Client.features.run.DoorGuide)
@@ -100,8 +101,8 @@ function Run.start()
 	StartScreen.start({
 		onOpenControls = ControlsModal.toggle,
 	})
-	WipeReviveModal.start()
-	RunResult.start()
+	WipeReviveModal.start({ isCovered = ControlStore.isOpen })
+	RunResult.start({ isCovered = ControlStore.isOpen })
 	ReturnNotice.start()
 end
 

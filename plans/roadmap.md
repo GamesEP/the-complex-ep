@@ -1048,7 +1048,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     and those of a gamepad with the mode forced, in the Run and in the Lobby. **Remaining:** a real Xbox and
     PlayStation gamepad (Studio cannot simulate one), a phone, and picking up another device mid-menu.
 
-- [ ] **RP-12 · Zero-text "Learn by Fighting" onboarding & combat feedback polish**
+- [~] **RP-12 · Zero-text "Learn by Fighting" onboarding & combat feedback polish**
   - **Area:** UX / Polish · **Depends on:** `HS-32`
   - **Work:** Audit Pillar 3 (*Aprender peleando*) across Floor 1 and all bosses: ensure clear damage
     numbers / parry spark / stun icon / off-screen danger indicators, unmistakable room-clear
@@ -1056,6 +1056,11 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     grasps Attack, Dash, Block/Parry, and 1-of-3 upgrades within 30 seconds with zero tutorial walls.
   - **Verify:** Blind playtest with a teammate/tester who reads no instructions clears Floor 1 and
     uses dash, parry, and 1-of-3 upgrades naturally.
+  - **Read in the code 2026-12-25.** There already: the parry flash and its sound, stars over a stunned enemy, the
+    alert and target marks over an enemy, and the arrow, floor marks and sign to the open door. **Missing:** damage
+    numbers, a sign for danger outside the screen, and a gentle first room (the six rooms of floor 1 come in any
+    order, with 6 to 9 enemies in the first wave before the ×1.25, and some start with exploders or a preacher). The GDD asks for none
+    of the three. **Open:** whether we want them. **Remaining:** that decision and the blind playtest.
 
 - [~] **RP-13 · Full responsive Hazard Arc UI audit across all viewports**
   - **Area:** UI / QA · **Depends on:** `RP-08`, `RP-10`, `RP-11`
@@ -1073,8 +1078,8 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     screen, HUD with three made-up companions, a boss, three protocols and every badge, the upgrade cards, the
     replace view, the wipe, the result, the settings window, the squad panel with its tabs, and the tree. Nothing is off screen or
     crossed. Fixed on the way: card texts cut on a phone, the launch button below the scroll, and targets too small for a finger.
-    With all nine effects on at once a phone loses the last three. **Remaining:** a real phone, the 8 px labels, and a
-    portrait phone, where the sector header covers the vitals.
+    With all nine effects on at once a phone loses the last three. **Remaining:** a real phone, and the 8 px labels. The place
+    is locked to landscape, so a portrait phone does not exist.
 
 ### 3D. Security, Stability & Performance Hardening
 
@@ -1092,7 +1097,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     from one Studio client: no server error, nothing gained. **Remaining:** two clients against each other, and a
     published server.
 
-- [ ] **RP-15 · Engine gotchas, teardown & memory-leak soak test**
+- [~] **RP-15 · Engine gotchas, teardown & memory-leak soak test**
   - **Area:** Stability / QA · **Depends on:** `RP-13`
   - **Work:** Audit every new client and server feature against [`docs/roblox-gotchas.md`](../docs/roblox-gotchas.md):
     (1) client end-of-life uses `AncestryChanged` / `IsDescendantOf(workspace)`, never `Destroying`;
@@ -1101,8 +1106,12 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     (use bindings). Run a 30-minute soak test across repeated runs, deaths, respawns, and joins/leaves.
   - **Verify:** Lua heap, instance count, and active connections stay flat across repeated runs and
     respawns; zero errors in `LogSink`.
+  - **Checked 2026-12-25:** the four rules read across the client and the server, nothing to fix. In Studio, 25 runs in a row in
+    14 minutes, each with four rooms, casts from all twelve abilities, a death, a wipe and a retry. The lowest heap of
+    each minute stayed at 26–29 MB on the client and 18.6–19.8 MB on the server, instances did not grow, and there
+    were no errors. **Remaining:** players joining and leaving, and 30 minutes on a published server.
 
-- [ ] **RP-16 · Worst-case performance profiling (4 players + 25 enemies + OhMyGon Phase 2)**
+- [~] **RP-16 · Worst-case performance profiling (4 players + 25 enemies + OhMyGon Phase 2)**
   - **Area:** Performance · **Depends on:** `RP-15`
   - **Work:** Profile client & server frame times under worst-case load (4 players casting abilities,
     25 active enemies or OhMyGon Phase 2 with full VFX/projectiles, drops, and active HUD). Optimize
@@ -1110,8 +1119,21 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     `RenderStepped` allocations, reduced-VFX mobile profile).
   - **Verify:** Measured frame times hit `plans/gdd/technical.md` targets: **≥30 FPS** on low-end
     mobile target and **≥60 FPS** on PC, with server Heartbeat comfortably under 16 ms.
+  - **Measured in Studio 2026-12-25**, one player, on a laptop with integrated graphics (Ryzen 5 5500U) that also ran the
+    server, in a 1096×623 view:
 
-- [ ] **RP-17 · Full `doc-drift`, `Makefile`/`make.ps1`, and test coverage audit**
+    | Scene | FPS | GPU | Render CPU | Client Heartbeat | Server Heartbeat |
+    |---|---|---|---|---|---|
+    | Empty arena | 60 | 10.6 ms | 9.0 ms | 1.8 ms | 0.8 ms |
+    | 32 enemies | 37–50 | 16.0 ms | 13.9 ms | 2.8 ms | 3.4–4.5 ms |
+    | OhMyGon, phase 2 | 60 | 11.4 ms | 9.8 ms | 1.3 ms | 0.6 ms |
+    | The same, 24 enemies and casts | 34 | 22.8 ms | 17.2 ms | 3.7 ms | 4.0 ms |
+
+    The server is far under its 16 ms and our scripts are a small part of the frame: drawing is the limit. Turning the
+    scene's shadows off gives back 3.7 ms of GPU; the lights, the screen effects and the enemies' own shadows give back
+    nothing worth having. **Remaining:** four players, a phone, and a PC with its own graphics card, on a published server.
+
+- [~] **RP-17 · Full `doc-drift`, `Makefile`/`make.ps1`, and test coverage audit**
   - **Area:** Quality / Docs · **Depends on:** `RP-16`
   - **Work:** Run a complete audit matching the `doc-drift` skill: every `Config` key referenced in
     `plans/gdd/` exists, every `plans/gdd/` number matches `Config`, every subsystem has an up-to-date
@@ -1119,6 +1141,11 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     every pure `shared/features/` module + client Charm store has passing offline tests.
   - **Verify:** `make check` (`test` + `globals` + `build`) passes cleanly on Linux/macOS and
     `.\make.ps1 check` passes on Windows; zero GDD/doc discrepancies remain.
+  - **Done 2026-12-25:** every key, number, path and link in `docs/`, `plans/gdd/` and the guides compared with the code
+    by script, and the infusions, protocols and new abilities by hand. Fixed: the attack cadence (0.24 s and 0.34 s) and the wave
+    size (×1.25), where the GDD had the numbers from before they were tuned; the README, which said Phase 3 had not started;
+    and some names and links. The targets of `Makefile` and `make.ps1` match. Every store has an offline test, and so does
+    `Net/Validate` now. **Remaining:** `.\make.ps1 check` on Windows.
 
 ### 3E. Staging Ops & Release Readiness
 

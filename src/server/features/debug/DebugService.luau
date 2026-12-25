@@ -35,6 +35,7 @@ export type Dependencies = {
 	dropService: any,
 	-- `Waves.spawnPoint`, so a debug wave stands where a real one would without requiring enemies.
 	spawnPoint: (number, number, Vector2, number, number) -> Vector3,
+	simulatePurchase: (Player, string, string?) -> (boolean, string?),
 	isAdmin: (Player) -> boolean,
 	record: ((string, string, string, { [string]: any }?, number?) -> ())?,
 }
@@ -307,6 +308,12 @@ local function registerBuildAndCheatHandlers(dependencies: Dependencies)
 	end)
 end
 
+local function registerPurchaseHandler(dependencies: Dependencies)
+	DebugService.register("simulatePurchase", function(player, payload)
+		return dependencies.simulatePurchase(player, payload.product, payload.purchaseId)
+	end)
+end
+
 local function registerPresetHandler()
 	-- Phase 4: Built-in preset runner: executes every step of a validated preset in order.
 	DebugService.register("runPreset", function(player: Player, payload: { [string]: any })
@@ -365,6 +372,7 @@ function DebugService.start(dependencies: Dependencies)
 	registerRunHandlers(dependencies)
 	registerEnemyHandlers(dependencies)
 	registerBuildAndCheatHandlers(dependencies)
+	registerPurchaseHandler(dependencies)
 	registerPresetHandler()
 
 	Players.PlayerAdded:Connect(syncAdminAttribute)

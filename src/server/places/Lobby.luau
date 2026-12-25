@@ -30,6 +30,7 @@ local LogSink = require(Server.features.telemetry.LogSink)
 local PartyService = require(Server.features.party.PartyService)
 local ProfileService = require(Server.features.persistence.ProfileService)
 local ProgressionService = require(Server.features.progression.ProgressionService)
+local PurchaseService = require(Server.features.monetization.PurchaseService)
 local SmokeService = require(Server.features.travel.SmokeService)
 local Travel = require(Server.features.travel.Travel)
 
@@ -39,6 +40,16 @@ function Lobby.start()
 	-- First, so everything below is inside the recording. It announces the environment and the
 	-- build on the way up, which is the line every other line is read against.
 	LogSink.start()
+
+	-- Before anything here can yield: a receipt that finds no handler is marked as delivered and
+	-- lost. It waits for the profiles, which start below. See docs/monetization.md.
+	PurchaseService.start({
+		isSettled = ProfileService.isSettled,
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
+		saveAsync = ProfileService.saveAsync,
+		record = LogSink.record,
+	})
 
 	-- Pure self tests, on the way up, in Studio only; the same set `make test` runs offline.
 	if RunService:IsStudio() then

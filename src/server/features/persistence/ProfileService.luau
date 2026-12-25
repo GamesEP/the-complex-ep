@@ -206,8 +206,8 @@ function ProfileService.update(player: Player, change: (ProfileData) -> ()): boo
 	return true
 end
 
--- True once a save holding everything changed so far is confirmed. Yields; false after
--- PROFILE_SAVE_CONFIRM_SECONDS, or as soon as the session ends.
+-- True once a save holding everything changed so far is confirmed. Yields, and tries the save again
+-- while it is not; false after PROFILE_SAVE_CONFIRM_SECONDS, or as soon as the session ends.
 function ProfileService.saveAsync(player: Player): boolean
 	local session = readySession(player)
 	local raised = ProfileService.update(player, function(data)
@@ -228,8 +228,13 @@ function ProfileService.saveAsync(player: Player): boolean
 	end
 	local connection = session.OnAfterSave:Connect(check)
 	local deadline = os.clock() + Config.PROFILE_SAVE_CONFIRM_SECONDS
-	session:Save()
+	-- The library does not repeat a save that fails while the session is open.
+	local nextSave = os.clock()
 	while not confirmed and session:IsActive() and os.clock() < deadline do
+		if os.clock() >= nextSave then
+			nextSave = os.clock() + Config.PROFILE_SAVE_RETRY_SECONDS
+			session:Save()
+		end
 		task.wait()
 	end
 	connection:Disconnect()

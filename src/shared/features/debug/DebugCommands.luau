@@ -471,6 +471,19 @@ local ACTION_VALIDATORS: { [string]: PayloadValidator } = {
 	end,
 	adjustHealth = validateAdjustHealth,
 
+	-- A receipt made up here and delivered like a paid one (docs/monetization.md). Repeating a
+	-- `purchaseId` is how a second delivery is tested.
+	simulatePurchase = function(payload)
+		if type(payload.product) ~= "string" or Config.PRODUCTS[payload.product] == nil then
+			return false, "unknown product"
+		end
+		local id = payload.purchaseId
+		if id ~= nil and (type(id) ~= "string" or id == "" or #id > 64) then
+			return false, "purchaseId must be a string of 1..64 characters"
+		end
+		return true, nil
+	end,
+
 	-- Phase 4: One-click playtest presets & combat frame telemetry dumps
 	runPreset = function(payload)
 		if type(payload.presetId) ~= "string" or DebugCommands.PRESETS[payload.presetId] == nil then
@@ -588,6 +601,12 @@ function DebugCommands.selfTest()
 	assert(DebugCommands.validate("setProtocols", { ids = "" }), "no protocols must pass")
 	assert(not DebugCommands.validate("setProtocols", { ids = "horde,nope" }), "an unknown protocol must fail")
 	assert(not DebugCommands.validate("setProtocols", {}), "setProtocols without ids must fail")
+	assert(DebugCommands.validate("simulatePurchase", { product = "edge" }), "a purchase id is optional")
+	assert(not DebugCommands.validate("simulatePurchase", { product = "sword" }), "unknown product must fail")
+	assert(
+		not DebugCommands.validate("simulatePurchase", { product = "edge", purchaseId = 7 }),
+		"a purchase id is a string"
+	)
 	assert(not DebugCommands.validate("unknownCommand", {}), "unknown command must fail")
 
 	-- Every preset must exist in PRESET_ORDER and every step inside every preset must validate.

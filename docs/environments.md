@@ -101,6 +101,11 @@ absent — the same "not set up yet" convention `Assets.id` uses, so a fresh clo
 than broken, and a caller that spends an id checks for `0` the way it checks an asset id. Studio
 borrows development's row, because purchases in Studio are simulated and free.
 
+The six Robux products are there as `PRODUCT_GROUP_REVIVE`, `PRODUCT_BLESSING_EDGE`,
+`PRODUCT_BLESSING_BULWARK`, `PRODUCT_BLESSING_WIND`, `PRODUCT_BLESSING_FORTUNE` and `PRODUCT_ASH_BOOST`.
+All are `0` in both universes: none has been created in Creator Hub yet. See
+[monetization.md](monetization.md).
+
 **Anything gated on being a developer.** Write the guard against the environment, not against
 `RunService:IsStudio()`. They are the same test today and stop being the same the moment somebody
 wants a universe where the team has admin; written this way, that change is one row in `Config`
@@ -185,6 +190,8 @@ Config.FLAGS = {
 ```
 
 `LOBBY_SHOPS` is the first real one: the Lobby's two mock shops, off for players in production.
+`ROBUX_PRODUCTS` hides everything sold for Robux, with the same defaults. It never stops a receipt that
+was already paid ([monetization.md](monetization.md)).
 
 A flag name becomes an attribute name, so it is `[A-Z][A-Z0-9_]*`; the self test says so rather
 than letting `SetAttribute` throw at the first player to join.

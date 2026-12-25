@@ -52,6 +52,16 @@ Config.FLAGS = {
 		},
 		staff = true,
 	},
+	-- Hides everything sold for Robux. It never stops a receipt that was already paid
+	-- (docs/monetization.md).
+	ROBUX_PRODUCTS = {
+		default = {
+			[Environments.ENV_PRODUCTION] = false,
+			[Environments.ENV_DEVELOPMENT] = true,
+			[Environments.ENV_STUDIO] = true,
+		},
+		staff = true,
+	},
 } :: { [string]: { default: any, staff: boolean?, rollout: number? } }
 
 return Config

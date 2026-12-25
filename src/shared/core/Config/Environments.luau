@@ -52,13 +52,25 @@ Config.ENV_IDS = {
 		-- is only ever reached by teleport. 0 means "not published yet": nothing teleports.
 		LOBBY_PLACE_ID = 0,
 		RUN_PLACE_ID = 0,
+		-- What is sold for Robux (Config.PRODUCTS). 0 means "not created yet": it is not offered.
+		PRODUCT_GROUP_REVIVE = 0,
+		PRODUCT_BLESSING_EDGE = 0,
+		PRODUCT_BLESSING_BULWARK = 0,
+		PRODUCT_BLESSING_WIND = 0,
+		PRODUCT_BLESSING_FORTUNE = 0,
+		PRODUCT_ASH_BOOST = 0,
 		-- GAMEPASS_VIP = 0,
-		-- PRODUCT_1000_COINS = 0,
 		-- BADGE_FIRST_WIN = 0,
 	},
 	[Config.ENV_DEVELOPMENT] = {
 		LOBBY_PLACE_ID = 87370482122621,
 		RUN_PLACE_ID = 110709537241356,
+		PRODUCT_GROUP_REVIVE = 0,
+		PRODUCT_BLESSING_EDGE = 0,
+		PRODUCT_BLESSING_BULWARK = 0,
+		PRODUCT_BLESSING_WIND = 0,
+		PRODUCT_BLESSING_FORTUNE = 0,
+		PRODUCT_ASH_BOOST = 0,
 		-- GAMEPASS_VIP = 0,
 	},
 } :: { [string]: { [string]: number } }

@@ -37,6 +37,7 @@ local FlagService = require(Server.features.flags.FlagService)
 local LogSink = require(Server.features.telemetry.LogSink)
 local ProfileService = require(Server.features.persistence.ProfileService)
 local ProgressionService = require(Server.features.progression.ProgressionService)
+local PurchaseService = require(Server.features.monetization.PurchaseService)
 local ReviveService = require(Server.features.revive.ReviveService)
 local RunDirector = require(Server.features.run.RunDirector)
 local RunTally = require(Server.features.run.RunTally)
@@ -174,6 +175,7 @@ local function startSupport(world: Folder)
 		upgradeService = UpgradeService,
 		dropService = DropService,
 		spawnPoint = Waves.spawnPoint,
+		simulatePurchase = PurchaseService.simulate,
 		isAdmin = Admin.isAdmin,
 		record = LogSink.record,
 	})
@@ -250,6 +252,16 @@ function Run.start()
 	-- still being built is exactly the one nobody is in the game to see. It announces the
 	-- environment and the build on the way up, which is the line every other line is read against.
 	LogSink.start()
+
+	-- Before anything here can yield: a receipt that finds no handler is marked as delivered and
+	-- lost. It waits for the profiles, which start below. See docs/monetization.md.
+	PurchaseService.start({
+		isSettled = ProfileService.isSettled,
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
+		saveAsync = ProfileService.saveAsync,
+		record = LogSink.record,
+	})
 
 	-- Resolve uploaded greyscale VFX Decal IDs into full-res Image URIs on `ReplicatedStorage` once.
 	VfxAssetResolver.start()

@@ -30,6 +30,7 @@ local PARTS = {
 	"Floors",
 	"Hub",
 	"Infusions",
+	"Monetization",
 	"Net",
 	"Persistence",
 	"Progression",

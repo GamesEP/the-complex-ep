@@ -41,6 +41,14 @@ those [protocols](run.md#containment-protocols) from that moment, unlocked or no
 they make the weekly trial at the current difficulty, it pays like the real one. Enemies already alive
 keep their speed. The panel has no button for it.
 
+## Simulated purchases
+
+`AdminCommand("simulatePurchase", { product, purchaseId? })` delivers a made-up Robux receipt through the
+same path as a paid one, into the admin's saved profile. `product` is a key of `Config.PRODUCTS`; without
+a `purchaseId` it invents a new one, and repeating one tests a second delivery. It answers once the save
+is confirmed or has failed. It has no button in the panel. `PurchaseService` refuses it in production,
+even with `DEBUG_ALLOW_IN_PRODUCTION` on. See [monetization.md](monetization.md).
+
 ## One-click playtest presets
 
 - **`boss_oh_practice`** — Jump to Floor 2 Room 5 (`BossOh`), equip Lv.2 `spin` / `stinger` / `overdrive`, enable `HasDoubleDash`, full heal.

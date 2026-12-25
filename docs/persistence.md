@@ -38,11 +38,12 @@ end)
   negative or fractional amount. Saved, it would lock the player out of their own profile.
 - **`update` returning `true` is not a confirmed save.** The change goes out with the next
   autosave, or when the player leaves. Use `saveAsync` when something must not be handed over
-  before it is safe, such as a Robux purchase.
+  before it is safe, such as a Robux purchase ([monetization.md](monetization.md)).
 - **`saveAsync` returning `false` means "not confirmed", not "not saved".** It raises the
-  profile's `revision` and waits until the library's last saved copy has reached it. After
-  `PROFILE_SAVE_CONFIRM_SECONDS` it gives up, and it gives up at once if the session ends, so
-  whatever calls it must be safe to repeat.
+  profile's `revision` and waits until the library's last saved copy has reached it. The library does
+  not repeat a save that fails while the session is open, so `saveAsync` tries again every
+  `PROFILE_SAVE_RETRY_SECONDS` (3). After `PROFILE_SAVE_CONFIRM_SECONDS` (30) it gives up, and it gives
+  up at once if the session ends, so whatever calls it must be safe to repeat.
 - `forget` is the first line of each `PlayerRemoving` handler, through `task.defer`. It runs after
   the rest of the handler, so a feature's own `forget` can still write to the profile, **but only
   if it does not yield first, and only if no other server, or a new connection of the same account,

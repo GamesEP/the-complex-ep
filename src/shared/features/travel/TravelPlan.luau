@@ -159,20 +159,47 @@ function TravelPlan.tripMs(sentAtMs: number?, nowMs: number): number?
 	return elapsed
 end
 
--- The first arrival that names a leader who is also here. Its hints speak for the group.
-local function findLed(arrivals: { Arrived }): Arrival?
+-- The leader most arrivals name, among those who are here; nil if they name nobody here. A client
+-- writes its own arrival, so no single one decides for the group while others say otherwise.
+local function electLeader(arrivals: { Arrived }): number?
+	local votes: { [number]: number } = {}
 	for _, arrived in ipairs(arrivals) do
-		for _, other in ipairs(arrivals) do
-			if other.userId == arrived.arrival.leaderId then
-				return arrived.arrival
-			end
+		votes[arrived.userId] = 0
+	end
+	for _, arrived in ipairs(arrivals) do
+		local named = arrived.arrival.leaderId
+		if named and votes[named] then
+			votes[named] += 1
 		end
 	end
-	return nil
+	local elected: number? = nil
+	for userId, count in pairs(votes) do
+		local best = if elected then votes[elected] else 0
+		-- A tie goes to the lower id, so the answer does not depend on who arrived first.
+		if count > best or (elected and count == best and userId < elected) then
+			elected = userId
+		end
+	end
+	return elected
+end
+
+-- Open only if somebody says so and nobody says otherwise.
+local function agreedPrivacy(arrivals: { Arrived }): string
+	local privacy = "private"
+	for _, arrived in ipairs(arrivals) do
+		local named = arrived.arrival.privacy
+		if named == "open" then
+			privacy = "open"
+		elseif named then
+			return "private"
+		end
+	end
+	return privacy
 end
 
 -- Oldest first: the order the party had when it launched, then whoever that roster does not name.
-local function rosterOrder(arrivals: { Arrived }): { number }
+-- The leader's own roster counts before anybody else's.
+local function rosterOrder(arrivals: { Arrived }, leaderId: number?): { number }
 	local waiting: { [number]: boolean } = {}
 	for _, arrived in ipairs(arrivals) do
 		waiting[arrived.userId] = true
@@ -184,14 +211,14 @@ local function rosterOrder(arrivals: { Arrived }): { number }
 			table.insert(ordered, userId)
 		end
 	end
+	local roster: { number }? = nil
 	for _, arrived in ipairs(arrivals) do
-		local roster = arrived.arrival.memberIds
-		if roster then
-			for _, userId in ipairs(roster) do
-				take(userId)
-			end
-			break
+		if arrived.arrival.memberIds and (not roster or arrived.userId == leaderId) then
+			roster = arrived.arrival.memberIds
 		end
+	end
+	for _, userId in ipairs(roster or {}) do
+		take(userId)
 	end
 	for _, arrived in ipairs(arrivals) do
 		take(arrived.userId)
@@ -201,15 +228,15 @@ end
 
 -- The ticket for the players this Run saw, or nil when there is no group to keep together.
 function TravelPlan.ticketFor(runId: string, arrivals: { Arrived }, difficulty: string): Ticket?
-	local members = rosterOrder(arrivals)
+	local leaderId = electLeader(arrivals)
+	local members = rosterOrder(arrivals, leaderId)
 	if #members < 2 then
 		return nil
 	end
-	local led = findLed(arrivals)
 	return {
 		runId = runId,
-		leaderId = if led and led.leaderId then led.leaderId else members[1],
-		privacy = if led and led.privacy == "open" then "open" else "private",
+		leaderId = leaderId or members[1],
+		privacy = if leaderId then agreedPrivacy(arrivals) else "private",
 		difficulty = difficulty,
 		members = members,
 	}
@@ -217,11 +244,11 @@ end
 
 -- The Lobby server to go back to: the one the leader left from, else the first one known.
 function TravelPlan.homeServer(arrivals: { Arrived }): string?
-	local led = findLed(arrivals)
+	local leaderId = electLeader(arrivals)
 	local first: string? = nil
 	for _, arrived in ipairs(arrivals) do
 		local jobId = arrived.arrival.lobbyJobId
-		if jobId and led and arrived.userId == led.leaderId then
+		if jobId and arrived.userId == leaderId then
 			return jobId
 		end
 		first = first or jobId
@@ -411,6 +438,16 @@ local function testTicketFor()
 	assert(orphaned.privacy == "private", "and nobody present vouches for an open group")
 	local odd = TravelPlan.ticketFor("run", { arrivalOf(1, { leaderId = 1, privacy = "x" }), arrivalOf(2, {}) }, "hard")
 	assert(odd and odd.privacy == "private", "an unknown privacy closes the group rather than opening it")
+
+	-- 3 edited what they arrived with, and got here first.
+	local forged = arrivalOf(3, { leaderId = 3, privacy = "open", memberIds = { 3, 1, 2 } })
+	local function closed(userId: number): Arrived
+		return arrivalOf(userId, { leaderId = 2, privacy = "private", memberIds = { 1, 2, 3 } })
+	end
+	local honest = TravelPlan.ticketFor("run", { forged, closed(1), closed(2) }, "hard")
+	assert(honest and honest.leaderId == 2, "one forged arrival does not name the leader")
+	assert(honest.privacy == "private", "nor open the group")
+	assert(table.concat(honest.members, ",") == "1,2,3", "nor put itself first")
 
 	assert(TravelPlan.ticketFor("run", { launched(2) }, "hard") == nil, "one player is not a group")
 	assert(TravelPlan.ticketFor("run", {}, "hard") == nil, "nobody is not a group")

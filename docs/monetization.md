@@ -4,8 +4,8 @@ Six developer products ([the design](../plans/gdd/progression.md)). A purchase o
 buyer's saved profile: a blessing charge, a saved revive or minutes of boost. Everything else reads
 the profile, so a late, repeated or double payment needs no case of its own.
 
-*(Built, and all six are offered in the Lobby. No product exists in Creator Hub yet, so nothing has been
-bought with Robux; see [Ids and the flag](#ids-and-the-flag).)*
+*(Built, and all six are offered in the Lobby. They exist in the develop experience only, and have been bought with
+Studio's free test purchases, not yet with Robux; see [Ids and the flag](#ids-and-the-flag).)*
 
 | Piece | Does |
 |---|---|
@@ -217,6 +217,10 @@ The admin command `simulatePurchase { product, purchaseId? }` makes up a receipt
 the same function as a real one ([debug-tools.md](debug-tools.md)). Send the same `purchaseId` twice to
 see a repeated delivery. With `groupRevive` during a wipe the group gets up; at any other time it stays saved
 (`GroupRevives` on the player). It opens no purchase window. It is refused in production, even with `DEBUG_ALLOW_IN_PRODUCTION` on.
+
+With the ids in place, Studio's own purchase window works too: it says "This is a test purchase", charges nothing,
+and sends a receipt with the real product id through `ProcessReceipt`. The same window can carry an offer for
+Roblox's own subscription, which is **not** a test: read it before pressing anything.
 
 `make test ONLY=shared` covers `Purchases` and `Blessings`, and `make test ONLY=ui` what the Lobby's panel says and the
 phases of a purchase. That Roblox calls the handler, and calls it again after a

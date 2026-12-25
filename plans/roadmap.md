@@ -1421,8 +1421,11 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
   - **Known limits (from `RP-04`):** cap `purchaseIds`; `saveAsync` makes one save attempt, so repeat
     it inside its deadline.
   - **Checked 2026-12-24:** in Studio with one player and simulated receipts: a repeated receipt gives nothing, and one
-    with no wipe open is kept. **Remaining:** the products in Creator Hub (every id is still `0`), then a real
-    purchase in the develop experience, left before it is confirmed and found after rejoining.
+    with no wipe open is kept.
+  - **Checked 2026-12-25:** the six products exist in the develop experience; in Studio each was bought through Roblox's
+    test purchase window and delivered with its real id, and cancelling gives nothing. **Remaining:** a purchase
+    with Robux in the develop experience, left before it is confirmed and found after rejoining, and the products
+    in production.
 
 - [~] **RP-35 · Paid group revive**
   - **Area:** Revive / Monetization · **Depends on:** `RP-34`
@@ -1434,8 +1437,9 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
     one pays and both return.
   - **Checked 2026-12-24:** in Studio with one player: reviving with a saved revive and with a simulated purchase, downed
     and dead, in a normal room and in a boss room (the boss keeps its health); the pause; full health and the
-    immunity; the wipe screen with keyboard only and at 844×390. **Remaining:** two clients, and the button
-    with a real price.
+    immunity; the wipe screen with keyboard only and at 844×390.
+  - **Checked 2026-12-25:** in Studio with one player: the button with Roblox's price, and a test purchase during a wipe that
+    gets the player up and spends the revive. **Remaining:** two clients.
 
 - [~] **RP-36 · Group blessings**
   - **Area:** Monetization / Combat · **Depends on:** `RP-34`, `RP-30`
@@ -1455,7 +1459,7 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
     it active keeps it to the end.
   - **Verify:** `selfTest` for adding time, expiry in mid-run and the ×3 limit.
   - **Checked 2026-12-24:** in Studio with one player: the boost in the payout and on the result, and one bought in mid-run
-    adding 60 minutes. **Remaining:** a real purchase.
+    adding 60 minutes; on 2026-12-25, a test purchase in the Lobby adding 60 minutes. **Remaining:** a purchase with Robux.
 
 - [~] **RP-38 · Blessings tab in the party panel**
   - **Area:** UI · **Depends on:** `RP-36`, `RP-37`
@@ -1465,8 +1469,9 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
   - **Verify:** `make test ONLY=ui` passes; readable and usable at 667×375, with touch and gamepad;
     empty when `ROBUX_PRODUCTS` is off.
   - **Checked 2026-12-24:** in Studio with one player and no product ids: charges, the saved revive, the boost and the two
-    slots, at 1096×623 and 844×390, and choosing the next blessings on the result. **Remaining:** 667×375, the
-    products with their price and Roblox's purchase window, a real phone and a real gamepad.
+    slots, at 1096×623 and 844×390, and choosing the next blessings on the result.
+  - **Checked 2026-12-25:** in Studio: the six products with Roblox's price and purchase window, and nothing cut at 667×375
+    or 1920×1080. **Remaining:** a real phone and a real gamepad.
 
 ---
 

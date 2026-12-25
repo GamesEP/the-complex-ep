@@ -103,7 +103,7 @@ borrows development's row, because purchases in Studio are simulated and free.
 
 The six Robux products are there as `PRODUCT_GROUP_REVIVE`, `PRODUCT_BLESSING_EDGE`,
 `PRODUCT_BLESSING_BULWARK`, `PRODUCT_BLESSING_WIND`, `PRODUCT_BLESSING_FORTUNE` and `PRODUCT_ASH_BOOST`.
-All are `0` in both universes: none has been created in Creator Hub yet. See
+They exist in the develop universe and are `0` in production, which has none yet. See
 [monetization.md](monetization.md).
 
 The badges of four Hazañas are `BADGE_FORTRESS_PURGED`, `BADGE_DEAD_ZONE`, `BADGE_FULL_COMPANY` and

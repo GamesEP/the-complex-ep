@@ -493,6 +493,9 @@ function ReviveService.start(
 	GroupReturn.start({
 		respawnAsync = deps.respawnAsync,
 		standUp = standUpWithGroup,
+		arrive = function(player: Player)
+			standUp(player, false, 0)
+		end,
 		onFailed = ReviveService.onCharacterDied,
 		canStandLate = function(): boolean
 			return not WipeOffer.isOpen() and (isInRun == nil or isInRun())

@@ -20,6 +20,8 @@ export type Dependencies = {
 	respawnAsync: (Player) -> (),
 	-- Gets up a player whose body is alive.
 	standUp: (Player) -> (),
+	-- Leaves one who came after the revive was given back as a new room would.
+	arrive: (Player) -> (),
 	-- No body came in time.
 	onFailed: (Player) -> (),
 	-- True when a body that came too late can still get up: a run is going on, with no countdown open.
@@ -30,7 +32,7 @@ export type Dependencies = {
 
 -- One use of a group revive. Settled once somebody got up or it was given back, so that neither can
 -- happen after the other, nor twice.
-type Revival = { payer: Player, isSettled: boolean }
+type Revival = { payer: Player, isSettled: boolean, isGivenBack: boolean }
 
 local deps: Dependencies
 local returning: { [Player]: Revival } = {}
@@ -38,6 +40,7 @@ local returning: { [Player]: Revival } = {}
 local function giveBack(revival: Revival, leaving: Player?)
 	if not revival.isSettled then
 		revival.isSettled = true
+		revival.isGivenBack = true
 		deps.giveBack(revival.payer, leaving)
 	end
 end
@@ -108,7 +111,11 @@ local function bringBack(player: Player, revival: Revival)
 		and CharacterLoader.livingHumanoid(player)
 		and deps.canStandLate()
 	then
-		deps.standUp(player)
+		if revival.isGivenBack then
+			deps.arrive(player)
+		else
+			deps.standUp(player)
+		end
 	end
 end
 
@@ -118,7 +125,7 @@ end
 
 -- `hasSomeoneUp`: another member got up at once, so the revive is well spent whatever happens here.
 function GroupReturn.begin(payer: Player, dead: { Player }, hasSomeoneUp: boolean)
-	local revival: Revival = { payer = payer, isSettled = hasSomeoneUp }
+	local revival: Revival = { payer = payer, isSettled = hasSomeoneUp, isGivenBack = false }
 	-- All of them before the first load, or one failing at once would think it was the only one.
 	for _, player in ipairs(dead) do
 		returning[player] = revival

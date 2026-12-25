@@ -68,13 +68,13 @@ spent. Each use is given back once at most:
 | What happens while the bodies load | Result |
 |---|---|
 | The buyer leaves, or goes to the Lobby | They get it back at once: their profile closes before the result is known. Whoever gets up afterwards keeps playing |
-| The run ends or starts again | It is given back |
+| The run starts again | It is given back |
 | Another member's receipt arrives | There is no countdown open, so it stays saved |
 | The profile cannot be written at the end | It cannot be given back. `revive-returned` records it with `isBack = false` |
 
 **A body that comes after the 10 s** depends on what it finds. With the countdown open it lies down like
 the rest, and the next revive gets it up or the defeat takes it. With a teammate standing it gets up as it
-would have in time. With the run over nothing happens to it.
+would have in time, or at half health and without immunity if the revive was already given back. With the run over nothing happens to it.
 
 **`server/core/CharacterLoader` is the only caller of `LoadCharacterAsync`**, because Roblox advises
 against a second call before the first one ends. Whoever asks second waits for the first body, so a

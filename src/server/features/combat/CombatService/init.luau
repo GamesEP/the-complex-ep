@@ -541,6 +541,7 @@ function CombatService.resetPlayerForRun(player: Player)
 		return
 	end
 	stripDefaultHealthRegen(character)
+	character:SetAttribute(Attr.Character.ReviveImmuneUntil, 0)
 	local maxHealth = Config.PLAYER_MAX_HEALTH + upgradeMaxHealthBonus(player)
 	humanoid.MaxHealth = maxHealth
 	humanoid.Health = maxHealth

@@ -21,6 +21,10 @@ export type Traveler = {
 	sentAt: number,
 	-- Failed, and part of the trip's next teleport.
 	waiting: boolean,
+	-- The two halves of a teleport to a public server refused because the one home was still under
+	-- way: the refusal, and the end of the one home. Either can be reported first.
+	refused: boolean?,
+	homeEnded: boolean?,
 }
 
 -- One request to go home. Those who asked together are retried together.
@@ -67,8 +71,9 @@ function ReturnTrips.remove(state: State, userId: number)
 	end
 end
 
--- Home is no use to this trip. Everybody still here goes along, or the group would be split.
-local function giveUpOnHome(trip: Trip)
+-- The server this trip was going to is no use. Everybody still here goes along to the next one, or
+-- the group would be split.
+local function takeEverybody(trip: Trip)
 	trip.toHome = false
 	for _, traveler in trip.travelers do
 		if traveler.attempt < Config.RETURN_ATTEMPTS then
@@ -95,18 +100,29 @@ function ReturnTrips.fail(
 		return "ignored"
 	end
 	local traveler = current.travelers[userId]
-	-- `IsTeleporting`: another teleport is under way, and its own end is the one that counts.
-	local isStale = wasHome == true and not current.toHome
-	if traveler.waiting or isStale or result == "IsTeleporting" then
+	if traveler.waiting then
 		return "ignored"
 	end
-	local nextStep = TravelPlan.nextAttempt(result, traveler.attempt, current.toHome)
+	local isStale = wasHome == true and not current.toHome
+	local isRefused = result == "IsTeleporting"
+	if isStale or isRefused then
+		-- `IsTeleporting`: another teleport is under way, and its own end is the one that counts. When
+		-- that was the one home, both have now come to nothing.
+		traveler.homeEnded = traveler.homeEnded or (isStale and not isRefused)
+		traveler.refused = traveler.refused or (isRefused and not isStale)
+		if not (traveler.homeEnded and traveler.refused) then
+			return "ignored"
+		end
+	end
+	-- Why home failed no longer matters to somebody on their way to a public server.
+	local cause = if isStale or isRefused then "Failure" else result
+	local nextStep = TravelPlan.nextAttempt(cause, traveler.attempt, current.toHome)
 	if not nextStep then
 		ReturnTrips.remove(state, userId)
 		return "over"
 	end
-	if current.toHome and not nextStep.toHome then
-		giveUpOnHome(current)
+	if (current.toHome and not nextStep.toHome) or cause == "GameFull" then
+		takeEverybody(current)
 	end
 	traveler.waiting = true
 	current.retryAt = math.max(current.retryAt or now + Config.RETURN_BATCH_SECONDS, now + nextStep.delay)
@@ -120,6 +136,7 @@ local function takeRetry(trip: Trip, now: number): Send?
 		local traveler = trip.travelers[userId]
 		if traveler and traveler.waiting then
 			traveler.waiting = false
+			traveler.refused, traveler.homeEnded = nil, nil
 			traveler.attempt += 1
 			traveler.sentAt = now
 			table.insert(userIds, userId)
@@ -192,6 +209,11 @@ local function testBatches()
 	assert(s[2] == nil and s[1] ~= nil, "and it is over for that one only")
 
 	s = ReturnTrips.new()
+	ReturnTrips.begin(s, { 1, 2 }, false, 0)
+	ReturnTrips.fail(s, 1, "GameFull", 1)
+	assert(due(s, 1 + BATCH) == "public 1,2", "a full public server is no use to the others either")
+
+	s = ReturnTrips.new()
 	ReturnTrips.begin(s, { 1, 2, 3 }, true, 0)
 	ReturnTrips.fail(s, 1, "Failure", 1)
 	ReturnTrips.fail(s, 2, "Failure", 1.5)
@@ -237,6 +259,22 @@ local function testEnds()
 	assert(next(s) == nil, "and they can ask again")
 end
 
+-- 2 is taken along to a public server while still being teleported home, so that one is refused.
+local function testOverlap()
+	local signals = { { "IsTeleporting", false }, { "GameFull", true } } :: { { any } }
+	for first = 1, 2 do
+		local s = ReturnTrips.new()
+		ReturnTrips.begin(s, { 1, 2 }, true, 0)
+		ReturnTrips.fail(s, 1, "GameFull", 1, true)
+		assert(due(s, 1 + BATCH) == "public 1,2", "both go to a public one")
+		local one, other = signals[first], signals[3 - first]
+		assert(ReturnTrips.fail(s, 2, one[1], 3, one[2]) == "ignored", "half of the story is not a failure")
+		assert(ReturnTrips.fail(s, 2, one[1], 3, one[2]) == "ignored", "however often it is told")
+		assert(ReturnTrips.fail(s, 2, other[1], 4, other[2]) == "retry", "both teleports came to nothing")
+		assert(due(s, 4 + BATCH) == "public 2", "so the player is sent again, not left waiting")
+	end
+end
+
 local function testLeavers()
 	local s = ReturnTrips.new()
 	ReturnTrips.begin(s, { 1, 2 }, true, 0)
@@ -261,6 +299,7 @@ end
 function ReturnTrips.selfTest()
 	testBatches()
 	testEnds()
+	testOverlap()
 	testLeavers()
 end
 

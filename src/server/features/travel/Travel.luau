@@ -150,7 +150,7 @@ local function sendHome(send: ReturnTrips.Send)
 	report("return-failed", err or "", fields)
 	-- An error names no result and no player: it is a plain failure of everyone in the call.
 	for _, player in ipairs(players) do
-		if ReturnTrips.fail(trips, player.UserId, "Failure", os.clock(), nil, send.trip) == "over" then
+		if ReturnTrips.fail(trips, player.UserId, "Failure", os.clock(), home ~= nil, send.trip) == "over" then
 			giveUp(player, "Failure", err or "")
 		end
 	end

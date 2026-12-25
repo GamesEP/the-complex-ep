@@ -40,7 +40,7 @@ export type Ticket = {
 export type Reunion = {
 	runId: string,
 	order: { number },
-	-- nil when the tickets did not agree on one.
+	-- nil when no leader has most of the tickets.
 	leaderId: number?,
 	settlesAt: number,
 }
@@ -141,9 +141,23 @@ local function departureKey(runId: string, userId: number): string
 	return `{runId}/{userId}`
 end
 
+-- Whether `party` has the group `userId` came back from that run with, or what is left of it.
+local function isGroupOf(state: State, party: Party, userId: number, runId: string): boolean
+	if party.reunion and party.reunion.runId == runId then
+		return true
+	end
+	for _, memberId in ipairs(party.members) do
+		local other = state.returns[memberId]
+		if memberId ~= userId and other and other.runId == runId then
+			return true
+		end
+	end
+	return false
+end
+
 -- Removes `userId` from their current party. Promotes the longest-standing remaining member if the
--- leader leaves, or disbands the party when the last member exits. Either way they are no longer
--- waiting to be regrouped: whoever left or was kicked is not brought back by the next one to return.
+-- leader leaves, or disbands the party when the last member exits. Whoever leaves or is kicked from
+-- the group they came back with is not brought back to it by the next one to return.
 function PartyRules.leave(state: State, userId: number): (boolean, string?, number?)
 	local partyId = state.playerParty[userId]
 	if not partyId then
@@ -152,7 +166,7 @@ function PartyRules.leave(state: State, userId: number): (boolean, string?, numb
 	local party = state.parties[partyId]
 	state.playerParty[userId] = nil
 	local ticket = state.returns[userId]
-	if ticket then
+	if ticket and party and isGroupOf(state, party, userId, ticket.runId) then
 		state.departed[departureKey(ticket.runId, userId)] = true
 		state.returns[userId] = nil
 	end
@@ -329,15 +343,11 @@ function PartyRules.inviteWithParty(
 	if PartyRules.getPlayerParty(state, userId) then
 		return PartyRules.invite(state, userId, targetId, now)
 	end
-	local waiting = state.returns[userId]
-	-- Set aside, or `leave` below would take it for leaving the group.
-	state.returns[userId] = nil
 	PartyRules.createParty(state, userId, "private", soloDifficulty)
 	local invite, err = PartyRules.invite(state, userId, targetId, now)
 	if not invite then
 		PartyRules.leave(state, userId)
 	end
-	state.returns[userId] = waiting
 	return invite, err
 end
 
@@ -499,43 +509,69 @@ local function restoreOrder(party: Party, reunion: Reunion)
 	party.leaderId = if original and table.find(ordered, original) then original else ordered[1]
 end
 
--- What every ticket of the group says, or nil if any says otherwise: a forged one can only make the
--- others count for less, never speak for them.
-local function agreed(state: State, group: { number }, read: (Ticket) -> any): any
-	local value = read(state.returns[group[1]])
-	for _, userId in ipairs(group) do
-		if read(state.returns[userId]) ~= value then
-			return nil
+-- The members of `party` who came back from that run.
+local function returnedTogether(state: State, party: Party, runId: string): { number }
+	local group: { number } = {}
+	for _, memberId in ipairs(party.members) do
+		local ticket = state.returns[memberId]
+		if ticket and ticket.runId == runId then
+			table.insert(group, memberId)
 		end
 	end
-	return value
+	return group
 end
 
-local function agreedOrder(state: State, group: { number }): { number }
-	local same = agreed(state, group, function(ticket)
-		return table.concat(ticket.members, ",")
-	end)
-	local order = table.clone(if same then state.returns[group[1]].members else group)
-	if not same then
-		-- Any order would do, as long as it is the same whoever arrived first.
-		table.sort(order)
+-- What more than half of the group's tickets say, or nil: a forged one never speaks for the others.
+-- With two that disagree there is no telling which one it is, and neither counts.
+local function majority(state: State, group: { number }, read: (Ticket) -> any): any
+	local votes: { [any]: number } = {}
+	for _, userId in ipairs(group) do
+		local value = read(state.returns[userId])
+		votes[value] = (votes[value] or 0) + 1
+		if votes[value] * 2 > #group then
+			return value
+		end
 	end
+	return nil
+end
+
+local function majorityOrder(state: State, group: { number }): { number }
+	local function orderOf(ticket: Ticket): string
+		return table.concat(ticket.members, ",")
+	end
+	local agreed = majority(state, group, orderOf)
+	for _, userId in ipairs(group) do
+		local ticket = state.returns[userId]
+		if orderOf(ticket) == agreed then
+			return table.clone(ticket.members)
+		end
+	end
+	-- Any order would do, as long as it is the same whoever arrived first.
+	local order = table.clone(group)
+	table.sort(order)
 	return order
+end
+
+-- Who leads and in which order, by the tickets of those in `group`.
+local function countVotes(state: State, reunion: Reunion, group: { number })
+	reunion.order = majorityOrder(state, group)
+	reunion.leaderId = majority(state, group, function(ticket)
+		return ticket.leaderId
+	end)
 end
 
 local function formReunion(state: State, group: { number }, now: number): (Party?, string?)
 	local reunion: Reunion = {
 		runId = state.returns[group[1]].runId,
-		order = agreedOrder(state, group),
-		leaderId = agreed(state, group, function(ticket)
-			return ticket.leaderId
-		end),
+		order = {},
+		leaderId = nil,
 		settlesAt = now + Config.REUNION_SETTLE_SECONDS,
 	}
-	local privacy = agreed(state, group, function(ticket)
+	countVotes(state, reunion, group)
+	local privacy = majority(state, group, function(ticket)
 		return ticket.privacy
 	end)
-	local difficulty = agreed(state, group, function(ticket)
+	local difficulty = majority(state, group, function(ticket)
 		return ticket.difficulty
 	end)
 	-- `createParty` opens anything it does not recognise; a group nobody opened stays closed.
@@ -582,6 +618,7 @@ function PartyRules.reunite(state: State, userId: number, ticket: Ticket, now: n
 				state.playerParty[userId] = party.id
 				local reunion = party.reunion
 				if reunion and reunion.runId == ticket.runId and now < reunion.settlesAt then
+					countVotes(state, reunion, returnedTogether(state, party, ticket.runId))
 					restoreOrder(party, reunion)
 				end
 				return party, "joined"
@@ -789,6 +826,18 @@ local function testReunionForged()
 		assert(party and describe(s, 1) == "1: 1,2", "an edited ticket does not take the lead")
 		assert(party.privacy == "private", "nor open the group")
 		assert(party.difficulty == Config.DEFAULT_DIFFICULTY, "nor choose its difficulty")
+	end
+
+	-- With a third ticket the two honest ones outvote it, whoever arrives first.
+	local orders = { { 1, 2, 3 }, { 1, 3, 2 }, { 2, 1, 3 }, { 2, 3, 1 }, { 3, 1, 2 }, { 3, 2, 1 } }
+	for _, order in ipairs(orders) do
+		s = PartyRules.new()
+		for _, userId in ipairs(order) do
+			local forges = userId == 1
+			local held = if forges then testTicket(1, { 1, 2, 3 }) else testTicket(3, { 3, 2, 1 })
+			PartyRules.reunite(s, userId, held, 100)
+		end
+		assert(describe(s, 1) == "3: 3,2,1", `one forged ticket of three does not lead, got {describe(s, 1)}`)
 	end
 
 	-- 1 lists both, but 2 and 66 never listed each other, so 1 cannot bring them together.

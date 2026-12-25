@@ -19,6 +19,8 @@ export type Launch = {
 	difficulty: string,
 	members: { number },
 	privacy: string?,
+	-- Comma-separated ids.
+	protocols: string?,
 }
 
 -- What a Run server learns from one arriving player. Every field is optional because teleport
@@ -35,13 +37,15 @@ export type Arrival = {
 	lobbyJobId: string?,
 	leaderId: number?,
 	privacy: string?,
+	-- What the leader asked for. The Run decides from the saved profiles which of them it may use.
+	protocols: string?,
 }
 
 -- One player a Run saw, with what their teleport data said.
 export type Arrived = { userId: number, arrival: Arrival }
 
 -- What a group carries home so the Lobby can put it back together. `runId` is the Run server's own
--- id and `members` go oldest first. A client can forge all of it: `PartyRules.reunite` only joins
+-- id and `members` go oldest first. A client can forge all of it: `Reunion.reunite` only joins
 -- players whose tickets list each other.
 export type Ticket = {
 	runId: string,
@@ -56,6 +60,8 @@ local MAX_TRIP_MS = 5 * 60 * 1000
 -- Above PARTY_MAX_PLAYERS on purpose: this is a shape bound against a forged roster, not the rule.
 local MAX_MEMBERS = 16
 local MAX_JOB_ID_LENGTH = 64
+-- Room for every protocol id and to spare: a bound against a forged value, not the rule.
+local MAX_PROTOCOLS_LENGTH = 128
 
 local FLOODED_RETRY_SECONDS = 15
 local FAILURE_RETRY_SECONDS = 1
@@ -92,6 +98,7 @@ function TravelPlan.launchData(
 		difficulty = launch.difficulty,
 		memberIds = launch.members,
 		privacy = launch.privacy,
+		protocols = launch.protocols,
 		lobbyJobId = lobbyJobId,
 		sentAtMs = sentAtMs,
 	}
@@ -128,6 +135,9 @@ function TravelPlan.parseArrival(teleportData: any): Arrival
 	end
 	if type(data.privacy) == "string" then
 		arrival.privacy = data.privacy
+	end
+	if type(data.protocols) == "string" and #data.protocols <= MAX_PROTOCOLS_LENGTH then
+		arrival.protocols = data.protocols
 	end
 	if type(data.memberIds) == "table" then
 		local ids: { number } = {}
@@ -388,6 +398,22 @@ local function testLaunchHints()
 	assert(TravelPlan.parseArrival({ leaderId = 0 / 0 }).leaderId == nil, "a NaN leader is dropped")
 end
 
+local function testProtocolHint()
+	local launch: Launch = { leaderId = 5, difficulty = "hard", members = { 5 }, protocols = "horde,blood" }
+	local arrival = TravelPlan.parseArrival(TravelPlan.launchData(launch, 1000))
+	assert(arrival.protocols == "horde,blood", "the protocols survive the round trip")
+	launch.protocols = nil
+	assert(TravelPlan.parseArrival(TravelPlan.launchData(launch, 1000)).protocols == nil, "or their absence does")
+
+	local every = table.concat(Config.PROTOCOL_ORDER, ",")
+	assert(TravelPlan.parseArrival({ protocols = every }).protocols == every, "all of them fit")
+	local longest = string.rep("a", MAX_PROTOCOLS_LENGTH)
+	assert(TravelPlan.parseArrival({ protocols = longest }).protocols == longest, "the bound itself is allowed")
+	for _, forged in ipairs({ longest .. "a", 7, true, { "horde" } } :: { any }) do
+		assert(TravelPlan.parseArrival({ protocols = forged }).protocols == nil, "a misshapen list is dropped")
+	end
+end
+
 local function testTicketRoundTrip()
 	local ticket: Ticket =
 		{ runId = "run-1", leaderId = 6, privacy = "open", difficulty = "hard", members = { 5, 6, -1 } }
@@ -507,6 +533,7 @@ function TravelPlan.selfTest()
 	testArrival()
 	testTrip()
 	testLaunchHints()
+	testProtocolHint()
 	testTicketRoundTrip()
 	testTicketFor()
 	testNextAttempt()

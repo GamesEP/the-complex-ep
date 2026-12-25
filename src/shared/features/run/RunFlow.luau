@@ -190,16 +190,20 @@ function RunFlow.summary(state: State, now: number): Summary
 	}
 end
 
--- What the run is paid for, in the shape of `Progression.RunTotals`.
+-- What the run is paid for, in the shape of `Progression.RunTotals`. `protocols` is the bonus of the
+-- ones the run is played with.
 function RunFlow.totals(
 	state: State,
-	difficulty: string
+	difficulty: string,
+	protocols: number
 ): {
 	kills: number,
 	roomsCleared: number,
 	floorsCleared: number,
 	bossesDefeated: number,
 	difficulty: string,
+	protocols: number,
+	won: boolean,
 }
 	return {
 		kills = state.kills,
@@ -207,6 +211,8 @@ function RunFlow.totals(
 		floorsCleared = state.floorsCleared,
 		bossesDefeated = state.bossesDefeated,
 		difficulty = difficulty,
+		protocols = protocols,
+		won = state.status == "victory",
 	}
 end
 
@@ -270,14 +276,19 @@ function RunFlow.selfTest()
 		end
 	end
 
-	local paid = RunFlow.totals(mf, "hard")
+	local paid = RunFlow.totals(mf, "hard", 0.2)
 	assert(paid.kills == 25 and paid.roomsCleared == 25, "every kill and room counts")
 	assert(paid.floorsCleared == 5 and paid.bossesDefeated == 4, "a full run clears 5 floors and 4 bosses")
-	assert(paid.difficulty == "hard", "the difficulty travels with the totals")
+	assert(paid.difficulty == "hard" and paid.protocols == 0.2, "the difficulty and the bonus travel with the totals")
+	assert(paid.won, "a finished run is won")
 
 	-- Falling in room 2 of floor 3 has cleared two floors.
 	local partial = RunFlow.onWipe(RunFlow.jumpToRoom(RunFlow.initial(5, 5), 2, 0, 3), 10)
-	assert(RunFlow.totals(partial, "normal").floorsCleared == 2, "an unfinished floor does not count")
+	local lost = RunFlow.totals(partial, "normal", 0)
+	assert(lost.floorsCleared == 2, "an unfinished floor does not count")
+	assert(not lost.won, "and a wipe is not a win")
+	local midway = RunFlow.start(RunFlow.initial(5, 5), 0)
+	assert(not RunFlow.totals(midway, "normal", 0).won, "nor is a run still being played")
 
 	local again = RunFlow.start(mf, 500)
 	assert(again.floorsCleared == 0 and again.bossesDefeated == 0, "a new run starts at zero")

@@ -17,6 +17,7 @@ export type ProfileData = {
 	groupRevives: number,
 	feats: { [string]: boolean },
 	weeklyTrial: number, -- last week paid, 0 = none
+	clears: number, -- runs won; the first one unlocks the protocols
 	purchaseIds: { string },
 }
 
@@ -39,6 +40,7 @@ function ProfileSchema.empty(): ProfileData
 		groupRevives = 0,
 		feats = {},
 		weeklyTrial = 0,
+		clears = 0,
 		purchaseIds = {},
 	}
 end
@@ -118,6 +120,7 @@ function ProfileSchema.isValid(data: any, version: number?): boolean
 		and isCount(data.boostEndsAt)
 		and isCount(data.groupRevives)
 		and isCount(data.weeklyTrial)
+		and isCount(data.clears)
 		and isMap(data.feats, isTrue)
 		and isStringList(data.purchaseIds)
 end
@@ -186,6 +189,7 @@ local function testLoading()
 	local old: any = { version = 1, progression = { currency = 90, nodes = { vitality_1 = true } }, later = { 7 } }
 	local filled = ProfileSchema.prepare(old)
 	assert(filled and filled.progression.currency == 90 and filled.progression.nodes.vitality_1, "saved values survive")
+	assert(filled.clears == 0, "a profile saved before the protocols has won nothing yet")
 	assert(filled.groupRevives == 0 and next(filled.progression.perks) == nil, "a field added later starts empty")
 	assert((filled :: any).later[1] == 7, "a field this build does not know is kept")
 	assert(old.groupRevives == nil and filled.progression ~= old.progression, "the loaded table is never changed")
@@ -209,6 +213,9 @@ local function testRefusals()
 	assert(fault(function(d)
 		d.progression.currency = -1
 	end) == "malformed", "currency is never negative")
+	assert(fault(function(d)
+		d.clears = 0.5
+	end) == "malformed", "wins are whole")
 	assert(fault(function(d)
 		d.progression.nodes = { vitality_1 = 1 }
 	end) == "malformed", "owned means true")

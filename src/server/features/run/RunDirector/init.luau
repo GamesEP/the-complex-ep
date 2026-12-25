@@ -162,7 +162,7 @@ local function payEveryone()
 		RunTally.publish()
 	end
 	if payRunFn then
-		payRunFn(RunFlow.totals(flow, currentDifficulty), isOver())
+		payRunFn(RunFlow.totals(flow, currentDifficulty, 0), isOver())
 	end
 end
 
@@ -510,7 +510,7 @@ end
 -- starts, the next server may already hold the profile (docs/persistence.md).
 function RunDirector.payLeaver(player: Player)
 	if payLeaverFn and flow.status ~= "preparing" then
-		payLeaverFn(player, RunFlow.totals(flow, currentDifficulty))
+		payLeaverFn(player, RunFlow.totals(flow, currentDifficulty, 0))
 	end
 end
 

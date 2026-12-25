@@ -26,10 +26,13 @@ export type RunTotals = {
 	floorsCleared: number,
 	bossesDefeated: number,
 	difficulty: string,
+	-- What the run's protocols add, as a fraction of the base payout.
+	protocols: number,
+	won: boolean,
 }
 
--- Fractions of the base payout.
-export type Extras = { protocols: number?, blessing: number?, boost: number? }
+-- Fractions of the base payout, for what belongs to the player rather than to the run.
+export type Extras = { blessing: number?, boost: number? }
 
 export type Payout = {
 	enemies: number,
@@ -68,7 +71,7 @@ function Progression.payout(totals: RunTotals, extras: Extras?): Payout
 	local base = enemies + rooms + floors + bosses
 	local given: Extras = extras or {}
 	local max = Config.CURRENCY_EXTRA_MAX
-	local sum = math.clamp(given.protocols or 0, 0, max.protocols)
+	local sum = math.clamp(totals.protocols, 0, max.protocols)
 		+ math.clamp(given.blessing or 0, 0, max.blessing)
 		+ math.clamp(given.boost or 0, 0, max.boost)
 	-- The epsilon keeps 100 * 1.15 from flooring to 114.
@@ -86,6 +89,16 @@ end
 -- A run is paid cumulatively: what is still due once `paid` has gone out.
 function Progression.owed(total: number, paid: number): number
 	return math.max(total - paid, 0)
+end
+
+-- What the weekly trial still owes a player who has cleared `floorsCleared` floors in it. `trialWeek`
+-- is nil in a run that is not the trial. A payment that arrives after a newer week was paid owes
+-- nothing: saving the older week would let the newer one be paid twice.
+function Progression.weeklyOwed(floorsCleared: number, trialWeek: number?, lastPaidWeek: number): number
+	if not trialWeek or trialWeek <= lastPaidWeek or floorsCleared < Config.WEEKLY_TRIAL_FLOOR then
+		return 0
+	end
+	return Config.WEEKLY_TRIAL_PAYOUT
 end
 
 -- Cenizas as the player reads them: 1.561.
@@ -299,6 +312,8 @@ local function totals(kills: number, rooms: number, floors: number, bosses: numb
 		floorsCleared = floors,
 		bossesDefeated = bosses,
 		difficulty = difficulty,
+		protocols = 0,
+		won = false,
 	}
 end
 
@@ -494,19 +509,34 @@ end
 local function testExtras()
 	local run = totals(100, 0, 0, 0, "normal")
 	assert(Progression.payout(run).extra == 0, "no extras, no extra line")
-	local all = Progression.payout(run, { protocols = 0.5, blessing = 0.5, boost = 1 })
+	local function with(protocols: number, extras: Extras?, kills: number?): Payout
+		local played = totals(kills or 100, 0, 0, 0, "normal")
+		played.protocols = protocols
+		return Progression.payout(played, extras)
+	end
+	assert(with(0.2).total == 120 and with(0.2).extra == 20, "two protocols pay a fifth more")
+	local all = with(0.5, { blessing = 0.5, boost = 1 })
 	assert(all.total == 300 and all.extra == 200, "extras add up: x3, not x4.5")
-	assert(Progression.payout(run, { protocols = 9, blessing = 9, boost = 9 }).total == 300, "each extra has its cap")
-	assert(Progression.payout(run, { protocols = 9 }).total == 150, "one extra cannot use another's room")
-	assert(Progression.payout(run, { blessing = 9 }).total == 150, "nor can the blessing")
-	assert(Progression.payout(run, { protocols = -1 }).total == 100, "an extra never takes away")
-	assert(Progression.payout(run, { protocols = -1, boost = 1 }).total == 200, "nor eats into another")
-	assert(Progression.payout(run, { protocols = 0.15 }).total == 115, "float error does not cost one")
-	assert(Progression.payout(totals(7, 0, 0, 0, "normal"), { protocols = 0.1 }).total == 7, "the total rounds down")
+	assert(with(9, { blessing = 9, boost = 9 }).total == 300, "each extra has its cap")
+	assert(with(9).total == 150, "one extra cannot use another's room")
+	assert(with(0, { blessing = 9 }).total == 150, "nor can the blessing")
+	assert(with(-1).total == 100, "an extra never takes away")
+	assert(with(-1, { boost = 1 }).total == 200, "nor eats into another")
+	assert(with(0.15).total == 115, "float error does not cost one")
+	assert(with(0.1, nil, 7).total == 7, "the total rounds down")
 
 	assert(Progression.owed(570, 0) == 570, "nothing paid yet: all of it")
 	assert(Progression.owed(570, 85) == 485, "a second payment covers only the difference")
 	assert(Progression.owed(570, 570) == 0 and Progression.owed(60, 85) == 0, "never twice, never back")
+end
+
+local function testWeeklyOwed()
+	assert(Progression.weeklyOwed(3, 20, 0) == 300, "the first trial cleared to floor 3 pays")
+	assert(Progression.weeklyOwed(5, 20, 19) == 300, "so does a new week's, and going further pays no more")
+	assert(Progression.weeklyOwed(2, 20, 0) == 0, "not before floor 3")
+	assert(Progression.weeklyOwed(5, nil, 0) == 0, "not without the trial")
+	assert(Progression.weeklyOwed(5, 20, 20) == 0, "not twice in a week")
+	assert(Progression.weeklyOwed(5, 20, 21) == 0, "nor late, once a newer week has been paid")
 end
 
 local function testIds()
@@ -532,6 +562,7 @@ function Progression.selfTest()
 	testAbilityPool()
 	testBonuses()
 	testExtras()
+	testWeeklyOwed()
 	testIds()
 end
 

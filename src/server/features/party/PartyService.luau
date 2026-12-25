@@ -17,6 +17,7 @@ local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
 local PartyRules = require(Shared.features.party.PartyRules)
 local Remotes = require(Shared.core.Net.Remotes)
+local Reunion = require(Shared.features.party.Reunion)
 
 local PartyService = {}
 
@@ -235,9 +236,9 @@ function PartyService.kickMember(player: Player, targetUserId: number)
 end
 
 -- Regroups a player who came back from a run with `ticket` with the companions who are already here
--- (`PartyRules.reunite`). Alone for now, they keep the run's difficulty as their own.
+-- (`Reunion.reunite`). Alone for now, they keep the run's difficulty as their own.
 function PartyService.reunite(player: Player, ticket: PartyRules.Ticket)
-	local party, how = PartyRules.reunite(state, player.UserId, ticket, now())
+	local party, how = Reunion.reunite(state, player.UserId, ticket, now())
 	if not party then
 		if (how == "waiting" or how == "party_full") and Difficulty.isValid(ticket.difficulty) then
 			soloDifficulty[player] = ticket.difficulty

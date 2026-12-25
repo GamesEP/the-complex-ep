@@ -58,7 +58,7 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   `ControlsModal` (`client/features/controls/ui/ControlsModal.luau`) sin pausar la run, donde el
   jugador elige entre **Movimiento (Clásico)**, **Apuntado con ratón** (con opciones de asistencia,
   dash al cursor y mira en el suelo) y **Solo teclado**, con resumen visual de atajos en vivo.
-- **Combate profundo** (`CD-02`–`CD-08`, ver [systems.md](systems.md); sin construir):
+- **Combate profundo** (`CD-02`–`CD-08`, ver [systems.md](systems.md)):
   - La **letra de Rango de Estilo** propia, grande y con su color, en la esquina superior
     derecha, con una barra de progreso a la siguiente letra y la letra del escuadrón debajo
     (solo con compañeros). Solo se ve durante la run (`CD-04`).
@@ -150,8 +150,7 @@ las cartas.
 
 `client/features/run/ui/`
 
-**En pantalla cuando:** el jugador completa la planta (victoria en Hito 2) o cae en solitario
-(derrota).
+**En pantalla cuando:** el grupo vence a OhMyGon (victoria) o cae entero y nadie lo revive (derrota).
 
 **Muestra:**
 - Estado claro (**Planta completada** o **Derrota**).

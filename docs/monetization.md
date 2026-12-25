@@ -165,6 +165,47 @@ matches no receipt. No price is in the code: Roblox's differs by player.
 The flag `ROBUX_PRODUCTS` is for hiding offers. **It never stops a receipt:** whoever paid gets what
 they paid for, also after the flag goes off.
 
+### Switching every offer off
+
+Write the override against the published universe, for example from Studio's command bar with that
+experience open and API access on. Every server follows within 60 s:
+
+```lua
+game:GetService("DataStoreService"):GetDataStore("Flags"):UpdateAsync("overrides", function(flags)
+	flags = flags or {}
+	flags.ROBUX_PRODUCTS = false -- nil goes back to the default
+	return flags
+end)
+```
+
+What players own still shows and still works. To hide one product only, take it off sale in Creator Hub.
+
+## Creating the products of a universe
+
+For each universe apart, because a product belongs to one experience:
+
+1. In Creator Hub, open the experience and create a developer product per entry of `Config.PRODUCTS`, with
+   the name, the price ([the design](../plans/gdd/progression.md)) and an image.
+2. Copy each id into that universe's row of `Config.ENV_IDS`, under the product's `idKey`.
+3. `make check`, then publish **both** places. A place that does not know the id cannot deliver a receipt that
+   reaches it: Roblox keeps it and tries again, and the log says `unknown-product`.
+4. Buy it once in the Lobby. The price must show, and `make logs ARGS="--area monetization"` must say
+   `delivered`. In the develop experience also leave as soon as Roblox says it is paid, and rejoin: it must
+   be there once.
+
+## Adding a new product
+
+1. Design it in the GDD first: nothing permanent, nothing random, and any help in a fight is shared by the group.
+2. `Config/Monetization.luau`: an entry in `PRODUCTS` and its place in `PRODUCT_ORDER`. A blessing also needs
+   its entry in `BLESSINGS` under the same key, and that is all: it is saved as charges and offered by the Lobby.
+3. Its `idKey` in every row of `Config.ENV_IDS`, `0` until it exists. `Purchases.selfTest` fails if one is missing.
+4. Anything that is not a blessing needs a branch in `Purchases.apply`, which writes it to the profile, and a
+   field there ([persistence.md](persistence.md)). It must not yield or touch anything but the profile.
+5. Something that has to happen at once, like the group revive, goes in the place's `onGranted`. It must also
+   work when it never runs, because the receipt can arrive in the other place or in a later session.
+6. Follow [Creating the products of a universe](#creating-the-products-of-a-universe). Before the id exists, try
+   it with `simulatePurchase`.
+
 ## Testing without paying
 
 The admin command `simulatePurchase { product, purchaseId? }` makes up a receipt and sends it through

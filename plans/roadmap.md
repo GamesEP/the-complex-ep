@@ -1134,13 +1134,14 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** Complete live Staging run succeeds across real devices with zero server errors and
     clean `make logs` output.
 
-- [ ] **RP-21 · Document monetization (`docs/monetization.md`)**
+- [~] **RP-21 · Document monetization (`docs/monetization.md`)**
   - **Area:** Docs · **Depends on:** `RP-38`
   - **Work:** How a purchase is delivered, refused, recovered and never granted twice; which place
     handles receipts and why both must; how to add a product and its id per universe; how to switch
     every offer off. Add the row in `docs/README.md`.
   - **Verify:** Someone who did not build it adds a test product in the develop experience by following
     the document alone.
+  - **Written 2026-12-24.** **Remaining:** that somebody else follows it, once products are created.
 
 ### 3F. Run Place Publishing, Localization & Analytics
 
@@ -1375,8 +1376,8 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
   - **Verify:** `make test ONLY=ui` passes; readable and usable at 667×375, with touch and gamepad;
     empty when `ROBUX_PRODUCTS` is off.
   - **Checked 2026-12-24:** in Studio with one player and no product ids: charges, the saved revive, the boost and the two
-    slots, at 1096×623 and 844×390, and choosing the next blessings on the result. **Remaining:** the products
-    with their price and Roblox's purchase window, a real phone and a real gamepad.
+    slots, at 1096×623 and 844×390, and choosing the next blessings on the result. **Remaining:** 667×375, the
+    products with their price and Roblox's purchase window, a real phone and a real gamepad.
 
 ---
 

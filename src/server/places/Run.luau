@@ -132,11 +132,8 @@ local function startRunLoop(world: Folder)
 		dropService = DropService,
 		enemyService = EnemyService,
 		upgradeService = UpgradeService,
-		onReturnLobbyRequest = function(players: { Player })
-			-- No Lobby to go to from a place file in Studio: back to this Run's own start screen.
-			if select(2, Travel.returnToLobby(players)) == "unavailable" then
-				RunDirector.resetToPreparing()
-			end
+		onReturnLobbyRequest = function(players: { Player }): boolean
+			return select(2, Travel.returnToLobby(players)) ~= "unavailable"
 		end,
 		cancelReturns = Travel.cancelReturns,
 		getArrival = Travel.arrival,

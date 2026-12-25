@@ -49,6 +49,8 @@ Attr.World = group("World", {
 	Floor = "Floor",
 	FloorCount = "FloorCount",
 	IsBossRoom = "IsBossRoom",
+	-- Server time at which the vote to play again closes; 0 with no vote or no deadline (ReplayBoard).
+	ReplayEndsAt = "ReplayEndsAt",
 	Room = "Room",
 	RoomCount = "RoomCount",
 	RoomName = "RoomName",
@@ -153,6 +155,8 @@ Attr.Player = group("Player", {
 	ProtectFieldReadyAt = "ProtectFieldReadyAt",
 	ProtectShieldHP = "ProtectShieldHP",
 	ProtectShieldMaxHP = "ProtectShieldMaxHP",
+	-- This player's answer once the run is over: "" (or absent), "again" or "leave" (ReplayBoard).
+	ReplayChoice = "ReplayChoice",
 	-- The trip back to the Lobby: "" (or absent), "going" while it is being tried, "failed" once it
 	-- is over for good and the player can ask again (Travel).
 	ReturnTrip = "ReturnTrip",

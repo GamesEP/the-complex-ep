@@ -6,6 +6,7 @@
 	`defeat`), manual North Blast Door room transitions, kill counting, wipe detection, and
 	clean retry resets. Publishes `Floor`, `Room`, `RoomCount`, `RoomName`, `RunState`, `DoorOpen`,
 	`RunStartedAt`, `RunElapsed`, `RunKills`, `RoomsCleared`, and `Difficulty` on `workspace.World`.
+	What comes after `victory` / `defeat` is the players' vote, in `ReplayBoard`.
 ]]
 
 local Players = game:GetService("Players")
@@ -24,6 +25,7 @@ local ReviveRules = require(Shared.features.revive.ReviveRules)
 local RunFlow = require(Shared.features.run.RunFlow)
 
 local BlastDoor = require(script.BlastDoor)
+local ReplayBoard = require(script.ReplayBoard)
 local RunTally = require(script.Parent.RunTally)
 
 local RunDirector = {}
@@ -38,7 +40,8 @@ local combatService: any = nil
 local dropService: any = nil
 local enemyService: any = nil
 local upgradeService: any = nil
-local onReturnLobbyRequest: (({ Player }) -> ())? = nil
+-- False where there is no Lobby to go to.
+local onReturnLobbyRequest: (({ Player }) -> boolean)? = nil
 local cancelReturns: (() -> ())? = nil
 local getArrival: ((Player) -> Arrival)? = nil
 -- False while the player's saved profile is loading. Absent means settled.
@@ -68,6 +71,10 @@ local replacedCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k"
 
 local function now(): number
 	return workspace:GetServerTimeNow()
+end
+
+local function isOver(): boolean
+	return flow.status == "victory" or flow.status == "defeat"
 end
 
 local function anyoneAlive(): boolean
@@ -140,17 +147,23 @@ local function syncWorldAttributes()
 	world:SetAttribute(Attr.World.RunKills, flow.kills)
 	world:SetAttribute(Attr.World.RoomsCleared, flow.roomsCleared)
 	world:SetAttribute(Attr.World.Difficulty, currentDifficulty)
+	-- Here, so that the vote follows `RunState` however it got there, admin commands included.
+	if isOver() then
+		ReplayBoard.open()
+	else
+		ReplayBoard.close()
+	end
 end
 
 -- Pays everyone for the run so far; repeating it is safe (docs/progression.md). Called before
 -- `syncWorldAttributes`, so the result screen never opens on a payment, or a title, that has not
 -- arrived.
 local function payEveryone()
-	if flow.status == "victory" or flow.status == "defeat" then
+	if isOver() then
 		RunTally.publish()
 	end
 	if payRunFn then
-		payRunFn(RunFlow.totals(flow, currentDifficulty), flow.status == "victory" or flow.status == "defeat")
+		payRunFn(RunFlow.totals(flow, currentDifficulty), isOver())
 	end
 end
 
@@ -321,7 +334,7 @@ function RunDirector.isPaused(): boolean
 	if isWipeOfferActiveFn and isWipeOfferActiveFn() then
 		return true
 	end
-	return flow.status == "preparing" or flow.status == "victory" or flow.status == "defeat"
+	return flow.status == "preparing" or isOver()
 end
 
 function RunDirector.isInRun(): boolean
@@ -395,7 +408,9 @@ end
 local function launchFreshRun()
 	runGeneration += 1
 	local myGen = runGeneration
-	-- Before anything else: whoever is still here plays this run, and is not teleported out of it.
+	-- First, so the board cannot ask for this run twice.
+	ReplayBoard.close()
+	-- Whoever is still here plays this run, and is not teleported out of it.
 	if cancelReturns then
 		cancelReturns()
 	end
@@ -496,15 +511,6 @@ function RunDirector.startRun(_player: Player)
 	launchOnceSettled()
 end
 
--- Remote "RetryRun()". Restarts from Floor 1 Room 1 after Victory or Defeat. The contract serves
--- it from the Run place only; which state the run is in is ours.
-function RunDirector.retryRun(_player: Player)
-	if flow.status ~= "victory" and flow.status ~= "defeat" then
-		return
-	end
-	launchOnceSettled()
-end
-
 -- Pays one player for the run so far. Safe to repeat. Called before each teleport home: once one
 -- starts, the next server may already hold the profile (docs/persistence.md).
 function RunDirector.payLeaver(player: Player)
@@ -513,13 +519,47 @@ function RunDirector.payLeaver(player: Player)
 	end
 end
 
--- Remote "ReturnToHub()". Leaves the run for the Lobby place, from RunResult or mid-run. Only a
--- Run serves it (the contract's `place`).
+-- Pays them and sends them home in one trip. False where there is no Lobby to go to.
+local function sendHome(players: { Player }): boolean
+	-- `Travel` pays before every teleport; here too, for a Run that resets instead and loses the run.
+	for _, player in ipairs(players) do
+		RunDirector.payLeaver(player)
+	end
+	return onReturnLobbyRequest == nil or onReturnLobbyRequest(players)
+end
+
+ReplayBoard.init({
+	setEndsAt = function(serverTime: number)
+		if world then
+			world:SetAttribute(Attr.World.ReplayEndsAt, serverTime)
+		end
+	end,
+	sendHome = sendHome,
+	launch = function()
+		-- The board waits for a profile that is loading, not `launchOnceSettled`: meanwhile the last
+		-- player who wanted this run may leave.
+		if isOver() and allProfilesSettled() then
+			launchOnceSettled()
+		end
+	end,
+	reset = RunDirector.resetToPreparing,
+})
+
+-- Remote "RetryRun()": the answer "play again" to the vote that follows Victory or Defeat. The
+-- contract serves it from the Run place only; which state the run is in is ours.
+function RunDirector.retryRun(player: Player)
+	if isOver() then
+		ReplayBoard.choose(player, "again")
+	end
+end
+
+-- Remote "ReturnToHub()": the answer "leave" once the run is over; before that, the sender leaves for
+-- the Lobby at once. Only a Run serves it (the contract's `place`).
 function RunDirector.returnToHub(player: Player)
-	-- Here too, for a Run with no Lobby to go to: it resets instead, and the run is lost with it.
-	RunDirector.payLeaver(player)
-	if onReturnLobbyRequest then
-		onReturnLobbyRequest({ player })
+	if isOver() then
+		ReplayBoard.choose(player, "leave")
+	elseif not sendHome({ player }) then
+		RunDirector.resetToPreparing()
 	end
 end
 
@@ -777,7 +817,7 @@ function RunDirector.start(dependencies: {
 	dropService: any,
 	enemyService: any,
 	upgradeService: any,
-	onReturnLobbyRequest: (({ Player }) -> ())?,
+	onReturnLobbyRequest: (({ Player }) -> boolean)?,
 	cancelReturns: (() -> ())?,
 	getArrival: ((Player) -> Arrival)?,
 	isProfileSettled: ((Player) -> boolean)?,
@@ -826,6 +866,7 @@ function RunDirector.start(dependencies: {
 	end
 
 	RunService.Heartbeat:Connect(stepDoorTrigger)
+	RunService.Heartbeat:Connect(ReplayBoard.step)
 end
 
 return RunDirector

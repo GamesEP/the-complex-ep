@@ -84,6 +84,11 @@ Contract.remotes = {
 	ReturnToHub = { place = RUN, rate = 2 },
 	-- Gated by ReviveService's own wipe offer, which only a run can open.
 	SurrenderWipe = { place = RUN, rate = 4 },
+	-- "My purchase window opened / closed". It only stops the wipe countdown, and never for longer than
+	-- WIPE_REVIVE_PAUSE_MAX_SECONDS: what was bought arrives as a receipt.
+	ReviveWindow = { place = RUN, rate = 4, args = { Validate.boolean } },
+	-- Whether there is one saved is read from the profile.
+	UseGroupRevive = { place = RUN, rate = 4 },
 	-- Hub & Co-op Party actions (docs/hub-and-party.md).
 	CreateParty = { place = LOBBY, rate = 4, args = { Validate.string } },
 	SetPartyPrivacy = { place = LOBBY, rate = 4, args = { Validate.string } },

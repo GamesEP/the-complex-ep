@@ -4,23 +4,78 @@ How 1–4 player downed state, 5-second proximity ally revives, the 20-second wi
 
 ## Tunables & Pure Rules
 
-- **Config:** [`src/shared/core/Config/Revive.luau`](../src/shared/core/Config/Revive.luau) (`ALLY_REVIVE_SECONDS = 5`, `ALLY_REVIVE_RADIUS = 8`, `ALLY_REVIVE_HEALTH_FRACTION = 0.5`, `ALLY_REVIVE_IMMUNITY_SECONDS = 2.0`, `ALLY_REVIVE_EXTRA_HELPER_BONUS = 0.35`, `WIPE_REVIVE_SECONDS = 20`, `WIPE_REVIVE_ROBUX = 10`) and [`src/shared/core/Config/Difficulty.luau`](../src/shared/core/Config/Difficulty.luau) (`COOP_WAVE_COUNT_SCALE`, `COOP_BOSS_HEALTH_SCALE`).
+- **Config:** [`src/shared/core/Config/Revive.luau`](../src/shared/core/Config/Revive.luau) (`ALLY_REVIVE_SECONDS = 5`, `ALLY_REVIVE_RADIUS = 8`, `ALLY_REVIVE_HEALTH_FRACTION = 0.5`, `ALLY_REVIVE_IMMUNITY_SECONDS = 2.0`, `ALLY_REVIVE_EXTRA_HELPER_BONUS = 0.35`, `WIPE_REVIVE_SECONDS = 20`, `WIPE_REVIVE_PAUSE_MAX_SECONDS = 30`, `WIPE_REVIVE_IMMUNITY_SECONDS = 3`) and [`src/shared/core/Config/Difficulty.luau`](../src/shared/core/Config/Difficulty.luau) (`COOP_WAVE_COUNT_SCALE`, `COOP_BOSS_HEALTH_SCALE`).
 - **Pure rules:** [`src/shared/features/revive/ReviveRules.luau`](../src/shared/features/revive/ReviveRules.luau) (`selfTest` verified by `make test`):
   - **Downed (solo & co-op):** Any lethal hit during an active run drops the player into `Downed = true` at `1 HP` (freezing locomotion and posing the character on the ground via `CombatAnim.downedPose`).
   - **Co-op 5 s channel:** While ≥1 teammate stands (`canAllyRevive`), standing teammates inside `8 studs` advance `ReviveProgress` (`0..1`) over `5 s` (additional helpers inside the ring accelerate slightly). Taking normal damage does **not** reset the channel; leaving the radius, getting downed, hard-stunned (`StunnedUntil`), or grabbed (`Grabbed`) interrupts and resets progress to `0`.
   - **Permanent bonuses:** the channel length and the immunity after it are the **rescuer's** (`reviveSeconds`, `reviveImmunitySeconds`; with several rescuers the best of each, `bestPerks`), while the health is that of **whoever gets up** (`reviveHealth`, points of the max-health fraction: 50% becomes 60% with both nodes; also after a cleared room and on a respawn between rooms). `ReviveSeconds` on the downed player is the length of the channel in progress, so the overhead countdown shows the real one.
   - **Lazo Frágil** ([run.md](run.md#containment-protocols)) adds 3 s to the channel after the rescuer's bonus. Extra helpers shorten those seconds like the rest.
-  - **20 s Wipe Revive Countdown:** As soon as 0 teammates remain standing (`shouldStartWipeCountdown` / `isSquadWiped` — immediately on solo down, or when the last standing teammate goes down or disconnects), `ReviveService` pauses the room and opens the `Config.WIPE_REVIVE_SECONDS` (20 s) wipe-revive countdown (`wipeCountdownRemaining`). Players may also vote to skip the wait via `SurrenderWipe` (`allSurrendered`: immediate in solo, unanimous in co-op).
-  - **Death & disabled auto-respawn:** When the countdown reaches 0 (or everyone surrenders), `ReviveRules.resolveWipe(onWipeOffer)` resolves to `"defeat"`, `RunDirector.triggerWipe()` transitions `RunState` to `"defeat"` (`RunResult`), and every player's `Humanoid.Health` is set to `0` so Roblox plays the real death animation. Because `Players.CharacterAutoLoads = false` is set in `CombatService.start`, fallen players remain dead on the defeat screen instead of auto-respawning; `RunDirector` and `HubService` call `player:LoadCharacter()` explicitly on join, Hub/Preparing reset, `RetryRun`, and `ReturnToHub`.
+  - **20 s Wipe Revive Countdown:** As soon as 0 teammates remain standing (`shouldStartWipeCountdown` / `isSquadWiped` — immediately on solo down, or when the last standing teammate goes down or disconnects), `ReviveService` pauses the room and opens the `Config.WIPE_REVIVE_SECONDS` (20 s) wipe-revive countdown (`WipeOffer`). A group revive ends it ([below](#the-group-revive)). Players may also vote to skip the wait via `SurrenderWipe` (`allSurrendered`: immediate in solo, unanimous in co-op).
+  - **Death & disabled auto-respawn:** When the countdown reaches 0 (or everyone surrenders), `RunDirector.triggerWipe()` transitions `RunState` to `"defeat"` (`RunResult`), and every player's `Humanoid.Health` is set to `0` so Roblox plays the real death animation. Because `Players.CharacterAutoLoads = false` is set in `CombatService.start`, fallen players remain dead on the defeat screen instead of auto-respawning; `RunDirector` and `HubService` call `player:LoadCharacter()` explicitly on join, Hub/Preparing reset, `RetryRun`, and `ReturnToHub`.
 
 ## Server & Client Integration
 
-- **Server (`ReviveService.luau`):** Wired into `CombatService.hurt` via `onLethalDamage`, into `RunDirector` via `isWipeOfferActive` / `onPlayerDied`, and into `Dispatcher` via `SurrenderWipe`. Replicates `World.WipeReviveActive`, `WipeReviveEndsAt`, `WipeReviveDuration`, `WipeSurrenderCount`, `WipeSquadCount`, and per-player `Downed`, `ReviveProgress`, `ReviveSeconds`, and `WipeSurrendered` attributes. While `WipeReviveActive == true`, `RunDirector.isPaused()` returns `true` so enemies and drops freeze cleanly.
-- **Client wipe countdown modal (`WipeReviveModal.luau`):** Mounted at `displayOrder = 52` (below `RunResult` at `55`). Drives the 20 s timer and depleting bar with React bindings (no per-frame re-renders), shows the upcoming `10 R$` revive slot, and provides a `RENDIRSE` button firing `Remotes.SurrenderWipe`.
+- **Server (`ReviveService.luau`, and `WipeOffer.luau` for the wipe countdown):** Wired into `CombatService.hurt` via `onLethalDamage`, into `RunDirector` via `isWipeOfferActive` / `onPlayerDied`, and into `Dispatcher` via `SurrenderWipe`, `ReviveWindow` and `UseGroupRevive`. Replicates `World.WipeReviveActive`, `WipeReviveEndsAt`, `WipePausedUntil`, `WipeSurrenderCount`, `WipeSquadCount`, and per-player `Downed`, `ReviveProgress`, `ReviveSeconds`, `WipeSurrendered` and `GroupRevives` attributes. While `WipeReviveActive == true`, `RunDirector.isPaused()` returns `true` so enemies and drops freeze cleanly.
+- **Client wipe countdown modal (`WipeReviveModal.luau`):** Mounted at `displayOrder = 52` (below `RunResult` at `55`). Drives the 20 s timer and depleting bar with React bindings (no per-frame re-renders), shows the group revive button when there is something to use or buy, and provides a `RENDIRSE` button firing `Remotes.SurrenderWipe`.
 - **Client visuals & animation (`ReviveVisuals.luau`, `PlayerAnimator.luau`, `CombatInput/Status.luau`):** `ReviveVisuals` renders an 8-stud diegetic ground ring and overhead `BillboardGui` (`CAÍDO` / `REANIMANDO X.Xs`) over every downed player; `PlayerAnimator` applies `CombatAnim.downedPose` while `Downed == true` and yields completely to Roblox's death animation once `Humanoid.Health <= 0`; `CombatInput`'s `Status.syncMovementPolicy` locks locomotion (`WalkSpeed = 0`, `JumpPower = 0`, `AutoRotate = false`) while `Downed`, `WipeReviveActive`, or `RunState == "defeat"`.
 - **HUD (`CombatHud/SquadVitals.luau`, `CombatHud/UrgentOverlays.luau`):** Displays compact **Co-op Squad Vitals** strips beneath top-left `Vitals` whenever teammates are present (showing HP bars and `CAÍDO` / `REAN. XX%` / `ATRAPADO` badges) plus a bottom-center `DownedBanner` when the local player is downed (hidden while `WipeReviveModal` is open).
 
 A finished revive counts for each rescuer towards the run's titles ([run.md](run.md#titles)).
+
+## The group revive
+
+One product, `groupRevive` ([monetization.md](monetization.md)). **A purchase is first a saved revive in
+the buyer's profile (`groupRevives`), and is spent at once if a wipe is open.** Both paths are the same
+function, `ReviveService.onSavedRevive`: `PurchaseService`'s `onGranted` calls it before the purchase is
+saved, and the remote `UseGroupRevive()` calls it for one saved earlier.
+
+It takes one from the profile and gets everybody up, without yielding in between, so a wipe cannot close
+halfway. With no wipe open, no run, nothing saved or a profile that cannot be written, it spends nothing.
+That covers these cases:
+
+| What happens | Result |
+|---|---|
+| Two members pay for the same wipe | The first receipt revives. The second finds no wipe, and its buyer keeps it |
+| The receipt arrives after the run was lost | The buyer keeps it |
+| The receipt arrives in a later wipe | It is spent there |
+| The buyer leaves before the receipt | Roblox sends it again when they rejoin. They keep it |
+
+**Who gets up:** everyone, at full health and with 3 s of `InvulnerableUntil`. The room goes on where it
+was and enemies keep their health. A member who really died (the void, a reset) has no body to get up, so
+`RunDirector.respawnAsync` gives them a new one at the room's entrance. They count as standing while it
+loads; if it never comes and nobody else stands, the countdown opens again.
+
+### The pause
+
+The countdown stops while any member has a purchase window open, for **30 s in total per wipe**
+(`ReviveRules.pausedCountdown`), however many windows are opened and by however many players. The client
+says so with `ReviveWindow(open)`. That remote gives nothing, so lying in it is worth at most those 30 s.
+
+- The buyer's client sends `true` when it opens the window and `false` if it is cancelled. If the purchase
+  was accepted it sends nothing: the receipt closes the wipe, or the 30 s run out.
+- Leaving closes the player's window.
+- `WipePausedUntil` is when the pause runs out, and 0 when the countdown is running. `WipeReviveEndsAt`
+  already counts the whole pause, so clients show `WipeReviveEndsAt - max(now, WipePausedUntil)`, which
+  stands still by itself.
+- Opening a window takes back that player's surrender. Otherwise the others surrendering would end the run
+  under it.
+
+### The screen
+
+`RevivePurchase.slot` (a store, with a `selfTest`) decides the button:
+
+| Shows | When |
+|---|---|
+| `USAR REVIVIR GUARDADO (n)` | The player has one. It goes first, and works with the flag off |
+| `REVIVIR AL GRUPO · {price} R$` | `Products.useOffer` offers it |
+| `COMPRANDO…`, `ENTREGANDO…` | Their window is open, or accepted and waiting for the receipt |
+| No button | None of these |
+
+- While the countdown is stopped everyone reads `ALGUIEN ESTÁ PAGANDO…`.
+- The player who is paying cannot surrender.
+- **Presses do nothing for the first 0.6 s** (`ARM_SECONDS`): whoever just fell is still pressing attack.
+- A gamepad, or the `keyboardOnly` scheme, starts with the first button focused. Return presses the
+  focused button; with none focused it surrenders, and so does the gamepad's B.
 
 ## Co-op Scaling & Abandonment Rescaling
 
@@ -30,3 +85,4 @@ A finished revive counts for each rescuer towards the run's titles ([run.md](run
 ## Not Yet Verified in Studio
 
 - Live Studio Play verifying solo & multi-client (2–4 clients) `Downed` pose, 20 s `WipeReviveModal` countdown & `SurrenderWipe`, real Roblox death animation on countdown expiry, zero auto-respawn on `RunResult`, and clean `LoadCharacter()` on `RetryRun` / `ReturnToHub`.
+- The group revive: enemies and waves going on after a wipe that did not end the run, the new body of a member who died, the button at 844x390 with touch, with a gamepad and with `keyboardOnly`, and where the focus goes when Roblox's purchase window closes. A real purchase needs the product created in Creator Hub.

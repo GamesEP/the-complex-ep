@@ -508,6 +508,26 @@ function RunDirector.triggerWipe()
 	syncWorldAttributes()
 end
 
+local function placeAtSpawn(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = getArenaPivot() * Config.SPAWN_OFFSET
+	return true
+end
+
+-- A new body for a player who died, at the entrance of the room they are in by then. Yields.
+function RunDirector.respawnAsync(player: Player)
+	if player.Character then
+		replacedCharacters[player.Character] = true
+	end
+	player:LoadCharacterAsync()
+	placeAtSpawn(player)
+end
+
 -- Remote "StartRun()" as a Run serves it: starts from the preparing screen. The Lobby wires the
 -- same remote to PartyService.requestLaunch instead.
 function RunDirector.startRun(_player: Player)
@@ -698,14 +718,9 @@ function RunDirector.debugSetSandbox(enabled: boolean): (boolean, string?)
 end
 
 function RunDirector.debugTeleportToSpawn(player: Player): (boolean, string?)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
+	if not placeAtSpawn(player) then
 		return false, "no live character"
 	end
-	local spawnCF = getArenaPivot() * Config.SPAWN_OFFSET
-	root.AssemblyLinearVelocity = Vector3.zero
-	root.CFrame = spawnCF
 	return true, "Teleported to spawn"
 end
 

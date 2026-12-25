@@ -3,15 +3,17 @@
 
 	Visible while `World.WipeReviveActive == true` (when a solo player or every squad member goes
 	Downed). Displays the 20-second countdown (`Config.WIPE_REVIVE_SECONDS`), a depleting progress
-	bar driven by React bindings (zero per-frame re-renders), a placeholder for the upcoming
-	10 Robux squad-revive offer, and a `RENDIRSE` button (`Remotes.SurrenderWipe`) to skip waiting
+	bar driven by React bindings (zero per-frame re-renders), the group revive (a saved one, or its
+	Robux offer) when there is one, and a `RENDIRSE` button (`Remotes.SurrenderWipe`) to skip waiting
 	and proceed straight to death + `RunResult`.
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
@@ -22,18 +24,82 @@ local ReviveRules = require(Shared.features.revive.ReviveRules)
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local Products = require(Client.core.Products)
 local UI = require(Client.ui.Mount)
+local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
+local RevivePurchase = require(script.Parent.Parent.stores.RevivePurchase)
+
 local WIPE_ATTRIBUTES = {
 	Attr.World.WipeReviveActive,
-	Attr.World.WipeReviveEndsAt,
-	Attr.World.WipeReviveDuration,
 	Attr.World.WipeSurrenderCount,
 	Attr.World.WipeSquadCount,
+	Attr.World.WipePausedUntil,
 }
+
+local PRODUCT = "groupRevive"
+-- Buttons and keys do nothing this long after the screen opens: whoever just fell is still pressing
+-- attack, and a stray press would surrender or spend a saved revive.
+local ARM_SECONDS = 0.6
+local BUTTON_HEIGHT = 44
+-- On the player's screen, in real pixels, however small the scale.
+local MIN_TOUCH_PIXELS = 44
+local MIN_TEXT_PIXELS = 12
+
+local preferredInputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput")
+
+-- When the screen last opened, by `os.clock`.
+local openedAt = 0
+
+local function isActive(world: Instance): boolean
+	return world:GetAttribute(Attr.World.WipeReviveActive) == true
+end
+
+local function numberOf(value: any): number
+	return if type(value) == "number" then value else 0
+end
+
+-- Whether a press on this screen counts now.
+local function takesPress(world: Instance): boolean
+	return isActive(world) and os.clock() - openedAt >= ARM_SECONDS
+end
+
+-- True when the vote was sent. Not while this player is paying: alone, it would end the run under
+-- their own window.
+local function pressSurrender(world: Instance): boolean
+	if
+		not takesPress(world)
+		or RevivePurchase.phase() ~= "idle"
+		or Players.LocalPlayer:GetAttribute(Attr.Player.WipeSurrendered) == true
+	then
+		return false
+	end
+	Remotes.SurrenderWipe:FireServer()
+	return true
+end
+
+-- Yields while the purchase window is open.
+local function buyRevive()
+	local purchase = RevivePurchase.begin()
+	Remotes.ReviveWindow:FireServer(true)
+	local isAccepted = Products.prompt(PRODUCT)
+	if RevivePurchase.finish(purchase, isAccepted) then
+		Remotes.ReviveWindow:FireServer(false)
+	end
+end
+
+-- Without a pointer, a button has to be focused for its key to press it.
+local function needsFocus(): boolean
+	local input = UserInputService.PreferredInput
+	return input == Enum.PreferredInput.Gamepad
+		or (
+			input == Enum.PreferredInput.KeyboardAndMouse
+			and Players.LocalPlayer:GetAttribute(Attr.Player.ControlScheme) == "keyboardOnly"
+		)
+end
 
 local function CountdownTrack(props)
 	return React.createElement("Frame", {
@@ -56,40 +122,43 @@ local function CountdownTrack(props)
 	})
 end
 
-local function buildPaidReviveButton(robuxCost: number)
+local function buildReviveButton(props)
+	local slot: RevivePurchase.Slot = props.slot
+	local isIdle = slot.action ~= "none"
 	return React.createElement("TextButton", {
-		Name = "PaidReviveButton",
+		Name = "ReviveButton",
 		LayoutOrder = 6,
-		Size = UDim2.new(1, 0, 0, 42),
-		BackgroundColor3 = ui.STEEL,
-		BackgroundTransparency = 0.25,
+		Size = UDim2.new(1, 0, 0, props.buttonHeight),
+		BackgroundColor3 = if isIdle then ui.HAZARD else ui.STEEL,
 		BorderSizePixel = 0,
-		AutoButtonColor = false,
-		Active = false,
 		Font = ui.DISPLAY_FONT,
-		TextSize = 14,
-		TextColor3 = ui.MUTED,
-		Text = `REVIVIR ESCUADRÓN ({robuxCost} R$  ·  PRÓXIMAMENTE)`,
+		TextSize = props.buttonText,
+		TextColor3 = if isIdle then ui.INK else ui.MUTED,
+		Text = slot.label,
+		ref = props.reviveRef,
+		[React.Event.Activated] = props.onRevive,
 	}, {
 		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Stroke = React.createElement(ui.Outline, { color = ui.BORDER, thickness = 1.5, transparency = 0.4 }),
 	})
 end
 
-local function buildSurrenderButton(alreadySurrendered: boolean, label: string, onSurrender: () -> ())
+local function buildSurrenderButton(props)
+	local color = if props.canSurrender then ui.STRIKE else ui.MUTED
 	return React.createElement("TextButton", {
 		Name = "SurrenderButton",
 		LayoutOrder = 7,
-		Size = UDim2.new(1, 0, 0, 44),
-		BackgroundColor3 = if alreadySurrendered then ui.STEEL else ui.STRIKE,
+		Size = UDim2.new(1, 0, 0, props.buttonHeight),
+		BackgroundColor3 = ui.STEEL,
 		BorderSizePixel = 0,
 		Font = ui.DISPLAY_FONT,
-		TextSize = 15,
-		TextColor3 = if alreadySurrendered then ui.MUTED else ui.INK,
-		Text = label,
-		[React.Event.Activated] = onSurrender,
+		TextSize = props.buttonText,
+		TextColor3 = if props.canSurrender then ui.TEXT else ui.MUTED,
+		Text = props.surrenderLabel,
+		ref = props.surrenderRef,
+		[React.Event.Activated] = props.onSurrender,
 	}, {
 		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Edge = React.createElement(ui.Outline, { color = color }),
 	})
 end
 
@@ -104,7 +173,7 @@ local function WipeRevivePlate(props)
 		strokeColor = ui.STRIKE,
 		strokeThickness = 2,
 		anchorPoint = Vector2.new(0.5, 0.5),
-		position = UDim2.fromScale(0.5, 0.5),
+		position = UDim2.new(0.5, 0, 0, props.centerY),
 	}, {
 		List = React.createElement("UIListLayout", {
 			Padding = UDim.new(0, 10),
@@ -149,40 +218,62 @@ local function WipeRevivePlate(props)
 		}),
 		Subtitle = React.createElement("TextLabel", {
 			LayoutOrder = 5,
-			Size = UDim2.new(1, 0, 0, 28),
+			-- Two lines, so the plate does not change size with the text.
+			Size = UDim2.new(1, 0, 0, 2 * props.bodyText + 8),
 			BackgroundTransparency = 1,
 			Font = ui.BODY_FONT,
-			TextSize = 13,
+			TextSize = props.bodyText,
 			TextWrapped = true,
-			TextColor3 = ui.MUTED,
-			Text = "Cuando el contador llegue a 0, el escuadrón caerá y la run terminará.",
+			TextColor3 = if props.isPaused then ui.HAZARD else ui.MUTED,
+			Text = if props.isPaused then "ALGUIEN ESTÁ PAGANDO…" else "Si llega a 0, la run termina.",
 		}),
-		ReviveOffer = buildPaidReviveButton(props.robuxCost),
-		Surrender = buildSurrenderButton(props.alreadySurrendered, props.surrenderLabel, props.onSurrender),
+		Revive = if props.slot then buildReviveButton(props) else nil,
+		Surrender = buildSurrenderButton(props),
 	})
 end
 
+-- Puts the gamepad, or a keyboard on its own, on the first button when the screen opens, and again if
+-- the focus is lost with it open. `screen.start` takes it back.
+local function useFocus(world: Instance, active: boolean, hasSlot: boolean, phase: string): (any, any)
+	local reviveRef = React.useRef(nil :: GuiObject?)
+	local surrenderRef = React.useRef(nil :: GuiObject?)
+	local function focus()
+		if isActive(world) and needsFocus() then
+			GuiService.SelectedObject = reviveRef.current or surrenderRef.current
+		end
+	end
+	React.useEffect(focus, { active })
+	-- Not when something has it: an offer that arrives late must not end up under the thumb of whoever
+	-- is about to press the other button.
+	React.useEffect(function()
+		if not GuiService.SelectedObject then
+			focus()
+		end
+	end, { hasSlot :: any, phase })
+	hooks.useSignal(preferredInputChanged, focus)
+	return reviveRef, surrenderRef
+end
+
 local function WipeReviveModal(props)
+	local world = props.world
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
-	local state = hooks.useAttributes(props.world, WIPE_ATTRIBUTES)
+	local state = hooks.useAttributes(world, WIPE_ATTRIBUTES)
 	local surrenderedAttr = hooks.useAttribute(player, Attr.Player.WipeSurrendered) == true
+	local saved = numberOf(hooks.useAttribute(player, Attr.Player.GroupRevives))
+	local offer = Products.useOffer(PRODUCT)
+	local phase = hooks.useAtom(RevivePurchase.phase)
 
 	local active = state.WipeReviveActive == true
-	local endsAt = if type(state.WipeReviveEndsAt) == "number" then state.WipeReviveEndsAt else 0
-	local duration = if type(state.WipeReviveDuration) == "number" and state.WipeReviveDuration > 0
-		then state.WipeReviveDuration
-		else Config.WIPE_REVIVE_SECONDS
-	local surrenderCount = if type(state.WipeSurrenderCount) == "number"
-		then math.floor(state.WipeSurrenderCount)
-		else 0
-	local squadCount = if type(state.WipeSquadCount) == "number"
-		then math.max(math.floor(state.WipeSquadCount), 1)
-		else 1
+	local duration = Config.WIPE_REVIVE_SECONDS
+	local surrenderCount = numberOf(state.WipeSurrenderCount)
+	local squadCount = math.max(numberOf(state.WipeSquadCount), 1)
+	local slot = RevivePurchase.slot(saved, offer, phase)
 
 	local pending, setPending = React.useState(false)
 	local remaining, setRemaining = React.useBinding(duration)
 	local fraction, setFraction = React.useBinding(1)
+	local reviveRef, surrenderRef = useFocus(world, active, slot ~= nil, phase)
 
 	React.useEffect(function()
 		if not active then
@@ -194,14 +285,14 @@ local function WipeReviveModal(props)
 
 	-- Per-frame countdown via bindings so the modal never re-renders at 60 fps (`docs/ui-architecture.md`).
 	hooks.useSignal(RunService.Heartbeat, function()
-		if props.world:GetAttribute(Attr.World.WipeReviveActive) ~= true then
+		if not isActive(world) then
 			return
 		end
-		local attrEnds = props.world:GetAttribute(Attr.World.WipeReviveEndsAt)
-		local attrDur = props.world:GetAttribute(Attr.World.WipeReviveDuration)
-		local targetEnd = if type(attrEnds) == "number" then attrEnds else endsAt
-		local targetDur = if type(attrDur) == "number" and attrDur > 0 then attrDur else Config.WIPE_REVIVE_SECONDS
-		local rem, frac = ReviveRules.wipeCountdownRemaining(targetEnd, workspace:GetServerTimeNow(), targetDur)
+		-- While it is stopped, the end already counts the whole pause: what is left is what there will be
+		-- when the pause is over.
+		local t = math.max(workspace:GetServerTimeNow(), numberOf(world:GetAttribute(Attr.World.WipePausedUntil)))
+		local endsAt = numberOf(world:GetAttribute(Attr.World.WipeReviveEndsAt))
+		local rem, frac = ReviveRules.wipeCountdownRemaining(endsAt, t, duration)
 		setRemaining(rem)
 		setFraction(frac)
 	end)
@@ -210,17 +301,28 @@ local function WipeReviveModal(props)
 		return nil
 	end
 
-	local panelWidth = math.min(if metrics.compact then 316 else 410, metrics.room.X - 2 * ui.MARGIN)
 	local isSolo = squadCount <= 1
 	local alreadySurrendered = surrenderedAttr or pending
-	local robuxCost = Config.WIPE_REVIVE_ROBUX or 10
+	local touchTarget = if metrics.touch then math.ceil(MIN_TOUCH_PIXELS / metrics.scale) else 0
+	local inset = Layout.inset()
 
 	local function onSurrender()
-		if alreadySurrendered then
+		if not alreadySurrendered and pressSurrender(world) then
+			setPending(true)
+		end
+	end
+
+	local function onRevive()
+		if not slot or not takesPress(world) then
 			return
 		end
-		setPending(true)
-		Remotes.SurrenderWipe:FireServer()
+		if slot.action == "use" then
+			Remotes.UseGroupRevive:FireServer()
+		elseif slot.action == "buy" then
+			-- The server takes this player's vote back too.
+			setPending(false)
+			buyRevive()
+		end
 	end
 
 	local surrenderLabel = if alreadySurrendered
@@ -237,16 +339,27 @@ local function WipeReviveModal(props)
 			AutoButtonColor = false,
 			Text = "",
 			Active = true,
+			-- It only stops the clicks: a gamepad has nothing to do on it.
+			Selectable = false,
 		}),
 		Plate = React.createElement(WipeRevivePlate, {
-			panelWidth = panelWidth,
+			panelWidth = math.min(if metrics.compact then 380 else 410, metrics.room.X - 2 * ui.MARGIN),
+			-- The backdrop covers the touch controls, so only Roblox's top bar is kept clear.
+			centerY = inset + (metrics.room.Y - inset) / 2,
+			buttonHeight = math.max(BUTTON_HEIGHT, touchTarget),
+			buttonText = math.max(15, math.ceil(MIN_TEXT_PIXELS / metrics.scale)),
+			bodyText = math.max(14, math.ceil(MIN_TEXT_PIXELS / metrics.scale)),
 			compact = metrics.compact,
 			isSolo = isSolo,
 			remaining = remaining,
 			fraction = fraction,
-			robuxCost = robuxCost,
-			alreadySurrendered = alreadySurrendered,
+			isPaused = numberOf(state.WipePausedUntil) > 0,
+			slot = slot,
+			reviveRef = reviveRef,
+			onRevive = onRevive,
+			canSurrender = not alreadySurrendered and phase == "idle",
 			surrenderLabel = surrenderLabel,
+			surrenderRef = surrenderRef,
 			onSurrender = onSurrender,
 		}),
 	})
@@ -256,23 +369,47 @@ local screen = {}
 
 function screen.start()
 	local world = workspace:WaitForChild("World")
+	local gui: ScreenGui? = nil
 
-	ContextActionService:BindActionAtPriority("WipeReviveSurrender", function(_, inputState: Enum.UserInputState)
-		if world:GetAttribute(Attr.World.WipeReviveActive) ~= true then
-			return Enum.ContextActionResult.Pass
+	world:GetAttributeChangedSignal(Attr.World.WipeReviveActive):Connect(function()
+		if isActive(world) then
+			openedAt = os.clock()
+			return
 		end
-		if
-			inputState == Enum.UserInputState.Begin
-			and Players.LocalPlayer:GetAttribute(Attr.Player.WipeSurrendered) ~= true
-		then
-			Remotes.SurrenderWipe:FireServer()
+		RevivePurchase.reset()
+		-- Before React takes the focused button away.
+		local focused = GuiService.SelectedObject
+		if gui and focused and focused:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil
 		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 55, Enum.KeyCode.Return, Enum.KeyCode.ButtonB)
+	end)
 
-	return UI.mount("WipeReviveModal", function()
+	ContextActionService:BindActionAtPriority(
+		"WipeReviveSurrender",
+		function(_, inputState: Enum.UserInputState, input: InputObject)
+			if not isActive(world) then
+				return Enum.ContextActionResult.Pass
+			end
+			-- Return presses the focused button, which Roblox does by itself.
+			if input.KeyCode == Enum.KeyCode.Return and GuiService.SelectedObject then
+				return Enum.ContextActionResult.Pass
+			end
+			if inputState == Enum.UserInputState.Begin then
+				pressSurrender(world)
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		Enum.ContextActionPriority.High.Value + 55,
+		Enum.KeyCode.Return,
+		Enum.KeyCode.ButtonB
+	)
+
+	local mounted = UI.mount("WipeReviveModal", function()
 		return React.createElement(WipeReviveModal, { world = world })
 	end, { displayOrder = 52 })
+	gui = mounted.gui
+	return mounted
 end
 
 return screen

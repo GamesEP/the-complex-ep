@@ -4,13 +4,16 @@ Six developer products ([the design](../plans/gdd/progression.md)). A purchase o
 buyer's saved profile: a blessing charge, a saved revive or minutes of boost. Everything else reads
 the profile, so a late, repeated or double payment needs no case of its own.
 
-*(Built: the delivery. Nothing is offered or spent yet: `RP-35` to `RP-38`.)*
+*(Built: the delivery and the group revive. The blessings and the boost are not offered or used yet: `RP-36` to
+`RP-38`.)*
 
 | Piece | Does |
 |---|---|
 | `shared/core/Config/Monetization.luau` | The products: name, text and the key of their id |
 | `shared/features/monetization/Purchases.luau` | What each product changes in a profile, and which product an id is. Pure, with a `selfTest` |
 | `server/features/monetization/PurchaseService.luau` | Receives the receipts, in both places |
+| `client/core/Products.luau` | Whether a product can be offered, its price, and its purchase window |
+| `ReviveService` ([revive.md](revive.md#the-group-revive)) | Spends the group revives |
 | `ProfileService` ([persistence.md](persistence.md)) | Saves, and says when a save is confirmed |
 
 | Product | Changes in the profile |
@@ -48,6 +51,18 @@ receipt when a player buys, and when a buyer with an unconfirmed receipt joins.
 A repeated receipt also waits for the save. The first delivery may have put the id in the profile and
 then failed to save it.
 
+## Offering a product
+
+`client/core/Products` is the only client code that calls `MarketplaceService`.
+
+- **`Products.useOffer(product)`** is a hook: `{ price, isOffered }`. It is offered only with the flag on, an
+  id that is not 0, a `ready` profile and `IsForSale`. Until all of that is known the answer is no. The price is
+  asked from the client, because it depends on the player's country. If Roblox does not answer it asks again
+  every 15 s.
+- **`Products.prompt(product)`** opens Roblox's window and yields until it closes. `true` means the player
+  accepted, not that they have it: `PromptProductPurchaseFinished` can come before the receipt, or without
+  one. Nothing is ever given for it.
+
 ## When something goes wrong
 
 | What happens | What the player gets |
@@ -74,7 +89,8 @@ they paid for, also after the flag goes off.
 
 The admin command `simulatePurchase { product, purchaseId? }` makes up a receipt and sends it through
 the same function as a real one ([debug-tools.md](debug-tools.md)). Send the same `purchaseId` twice to
-see a repeated delivery. It is refused in production, even with `DEBUG_ALLOW_IN_PRODUCTION` on.
+see a repeated delivery. With `groupRevive` during a wipe the group gets up; at any other time it stays saved
+(`GroupRevives` on the player). It opens no purchase window. It is refused in production, even with `DEBUG_ALLOW_IN_PRODUCTION` on.
 
 `make test ONLY=shared` covers `Purchases`. That Roblox calls the handler, and calls it again after a
 rejoin, needs a real product in a published universe.
@@ -88,8 +104,9 @@ make logs ARGS="--area monetization"
 | Code | Means |
 |---|---|
 | `delivered` | Saved and confirmed. The detail says `granted` or `repeated` |
+| `revive-used` | A saved group revive was spent, bought just then or earlier. Only carries `userId` |
 | `unknown-product` | A receipt for an id this build does not know. If it goes on, `Config.ENV_IDS` is wrong |
 | `on-granted-error` | What was to happen at once failed. The purchase itself is in the profile |
 
-All carry `userId`, `productId` and `purchaseId`. A save that was not confirmed is
+The others carry `userId`, `productId` and `purchaseId`. A save that was not confirmed is
 `persistence/save-unconfirmed`.

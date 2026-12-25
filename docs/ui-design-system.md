@@ -692,7 +692,7 @@ What the code does not follow yet. Closing a row means changing the code and del
 | 8 | Token renames: `HAZARD`→`FOCUS`, `STRIKE`→`DANGER`, `ARCANE_BLUE`→`ALLY`, `MONO_FONT`→`DATA_FONT`; aliases `PANEL_LIGHT`, `BORDER`, `HIGHLIGHT` removed | `Palette.luau` and every reader |
 | 9 | Hit areas under the floor on touch: menu close buttons (`36×30` / `36×32`), controls button `104×26`, touch actuators `60` and `74` | `HubPartyUi/init`, both shops, `HazardArc` |
 | 10 | Component states: hover and press exist in two files; no focus ring, no disabled or busy state on `ui.Button` | `Widgets.luau` |
-| 11 | Gamepad focus is not set in these screens (`SkillTree` sets it) | shops, `ControlsModal`, `StartScreen`, `WipeReviveModal`, `UpgradeChoice` |
+| 11 | Gamepad focus is not set in these screens (`SkillTree` sets it) | shops, `ControlsModal`, `StartScreen`, `UpgradeChoice` |
 | 12 | Key names inside strings: `CONTROLES [T]`, `CERRAR [T]`, `[Q / E / F]`, `ESQUEMA DE CONTROL [T]`, `SOBRECARGA · R` | hub, controls, upgrades, start, style badge |
 | 13 | No shared window, sheet, modal, tabs, row, toast or input-glyph component; each screen builds its own | `Widgets.luau` |
 | 14 | Actuators show `ATK` / `DSH` / `BLK` / `SOB` and teaching sub-labels; level is packed into the keycap (`1·E·N2`) | `HazardArc.luau` |

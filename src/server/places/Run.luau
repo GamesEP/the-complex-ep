@@ -91,6 +91,10 @@ local function startCombat(world: Folder)
 		onPlayerRevived = CombatService.onPlayerRevived,
 		tally = RunTally.add,
 		getModifiers = RunDirector.getModifiers,
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
+		respawnAsync = RunDirector.respawnAsync,
+		record = LogSink.record,
 	})
 	DropService.start({ world = world, onPickup = CombatService.applyDrop, isPaused = RunDirector.isPaused })
 	EnemyService.start({
@@ -215,6 +219,8 @@ local function wireRemotes()
 	Dispatcher.connect("RetryRun", RunDirector.retryRun)
 	Dispatcher.connect("ReturnToHub", RunDirector.returnToHub)
 	Dispatcher.connect("SurrenderWipe", ReviveService.surrenderWipe)
+	Dispatcher.connect("ReviveWindow", ReviveService.setWindow)
+	Dispatcher.connect("UseGroupRevive", ReviveService.onSavedRevive)
 	Dispatcher.connect("PickUpgrade", UpgradeService.onPickUpgrade)
 	Dispatcher.connect("ReplaceAbility", UpgradeService.onReplaceAbility)
 	Dispatcher.connect("RerollUpgrade", UpgradeService.onRerollUpgrade)
@@ -260,6 +266,11 @@ function Run.start()
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
 		saveAsync = ProfileService.saveAsync,
+		onGranted = function(player: Player, product: string)
+			if product == "groupRevive" then
+				ReviveService.onSavedRevive(player)
+			end
+		end,
 		record = LogSink.record,
 	})
 

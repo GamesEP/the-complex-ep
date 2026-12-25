@@ -15,7 +15,10 @@ Config.ALLY_REVIVE_EXTRA_HELPER_BONUS = 0.35
 -- Countdown (seconds) shown when the whole squad (or solo player) goes Downed before ending the run
 -- with the death screen (`plans/gdd/systems.md`: 20 s wipe-revive offer / surrender window).
 Config.WIPE_REVIVE_SECONDS = 20
--- Planned Robux cost displayed on the wipe-revive modal (developer product id goes in Config.ENV_IDS).
-Config.WIPE_REVIVE_ROBUX = 10
+-- How long the countdown can stop, in total, while members have a purchase window open. Per wipe, so
+-- opening more windows, or never closing one, holds the group no longer.
+Config.WIPE_REVIVE_PAUSE_MAX_SECONDS = 30
+-- Invulnerability after a group revive (a purchased one or a saved one).
+Config.WIPE_REVIVE_IMMUNITY_SECONDS = 3
 
 return Config

@@ -43,6 +43,8 @@ return {
 	RetryRun = remote("RetryRun"),
 	ReturnToHub = remote("ReturnToHub"),
 	SurrenderWipe = remote("SurrenderWipe"),
+	ReviveWindow = remote("ReviveWindow"),
+	UseGroupRevive = remote("UseGroupRevive"),
 	UseAbility = remote("UseAbility"),
 	Overcharge = remote("Overcharge"),
 

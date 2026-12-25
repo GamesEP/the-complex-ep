@@ -11,9 +11,8 @@
 	  - Normal damage on the rescuer does NOT reset the channel (`HS-04`); only leaving the radius,
 	    getting hard-stunned, grabbed, or downed interrupts and resets progress to 0.
 	  - Once 0 teammates stand (`shouldStartWipeCountdown` / `isSquadWiped`), the squad enters the
-	    `Config.WIPE_REVIVE_SECONDS` (20 s) wipe-revive countdown. When it expires (or everyone
-	    surrenders via `allSurrendered`), `resolveWipe(onWipeOffer)` resolves to `"defeat"` (or
-	    `"revived"` once monetization is wired).
+	    `Config.WIPE_REVIVE_SECONDS` (20 s) wipe-revive countdown. The run is lost when it expires or
+	    everyone surrenders (`allSurrendered`). It stops while someone is paying (`pausedCountdown`).
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
@@ -129,21 +128,39 @@ function ReviveRules.allSurrendered(surrenderedCount: number, squadCount: number
 	return squadCount > 0 and surrenderedCount >= squadCount
 end
 
--- Extension point for future wipe-revive offer flow (`HS-04` / `HS-28`).
--- Without a paid revive handler (`onWipeOffer == nil`), resolves to `"defeat"`.
-function ReviveRules.resolveWipe(onWipeOffer: (() -> string)?): string
-	if onWipeOffer then
-		local decision = onWipeOffer()
-		if type(decision) == "string" and decision ~= "" then
-			return decision
-		end
-	end
-	return "defeat"
+-- The end of a countdown that stops while someone has a purchase window open, and how long it has
+-- been stopped. `endsAt` is its end without any pause; `pausedFor` is what the windows already closed
+-- add up to; `openSince` is when the open one opened, or the first of several.
+function ReviveRules.pausedCountdown(
+	endsAt: number,
+	pausedFor: number,
+	openSince: number?,
+	now: number
+): (number, number)
+	local open = if openSince then math.max(now - openSince, 0) else 0
+	local paused = math.min(pausedFor + open, Config.WIPE_REVIVE_PAUSE_MAX_SECONDS)
+	return endsAt + paused, paused
 end
 
 --=============================================================================
 -- Self test
 --=============================================================================
+
+local function testPausedCountdown()
+	-- Opened at 0, so without pauses it ends at 20.
+	local function check(name: string, pausedFor: number, openSince: number?, now: number, expected: number)
+		local endsAt, paused = ReviveRules.pausedCountdown(20, pausedFor, openSince, now)
+		assert(paused == expected and endsAt == 20 + expected, `{name}: stopped for {paused}, expected {expected}`)
+	end
+	local limit = Config.WIPE_REVIVE_PAUSE_MAX_SECONDS
+	assert(limit == 30, "the numbers below are for a limit of 30 s")
+	check("no window", 0, nil, 5, 0)
+	check("a window of 10 s, still open", 0, 5, 15, 10)
+	check("the same window, closed", 10, nil, 18, 10)
+	check("a second one of 20 s, after one of 20 s", 20, 30, 50, limit)
+	check("a window left open", 0, 5, 500, limit)
+	check("another one with nothing left", limit, 40, 45, limit)
+end
 
 function ReviveRules.selfTest()
 	-- 1. Solo / last standing opens wipe countdown vs co-op ally revive while teammates stand.
@@ -217,10 +234,8 @@ function ReviveRules.selfTest()
 		ReviveRules.isSquadWiped({ { standing = false }, { standing = false } }),
 		"wiped when all members are downed"
 	)
-	assert(ReviveRules.resolveWipe(nil) == "defeat", "default wipe hook resolves to defeat")
-	assert(ReviveRules.resolveWipe(function()
-		return "revived"
-	end) == "revived", "custom wipe offer hook can override decision")
+
+	testPausedCountdown()
 end
 
 return ReviveRules

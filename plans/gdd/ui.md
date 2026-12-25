@@ -206,10 +206,11 @@ está abierta, los enemigos esperan.
 - **Hub y Lista de jugadores** (`client/features/party/ui/HubPartyUi/`): se hizo en el hito de
   **Grupos** (`HS-26`). Las reglas están en Hub y Grupos de [systems.md](systems.md); cómo está
   hecha, en [docs/hub-and-party.md](../../docs/hub-and-party.md).
-- **Cartel de revivir del grupo** (`client/features/revive/ui/WipeReviveModal.luau`): ya muestra la
-  cuenta atrás de `Config.WIPE_REVIVE_SECONDS` y el botón **RENDIRSE**; la oferta de 10 Robux sigue
-  siendo un hueco reservado hasta `RP-35`. Con ella muestra el precio leído de Roblox y, si el jugador
-  tiene un revivir guardado, lo ofrece gratis. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
+- **Cartel de revivir del grupo** (`client/features/revive/ui/WipeReviveModal.luau`): muestra la
+  cuenta atrás de `Config.WIPE_REVIVE_SECONDS`, el botón **RENDIRSE** y, encima, el de revivir: con el
+  precio leído de Roblox o, si el jugador tiene un revivir guardado, ese, gratis. Sin ninguno de los dos no
+  hay botón. Mientras alguien paga, todos leen **ALGUIEN ESTÁ PAGANDO…** y la cuenta atrás se detiene; quien
+  paga no puede rendirse, y si ya lo había hecho su voto se retira. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
 - **Árbol de progresión permanente** (`client/features/progression/ui/`, `RP-08`): se abre en el
   puesto de la pared este del Lobby ([unlocks.md](unlocks.md)). Una ventana con cuatro pestañas,
   **Árbol**, **Habilidades**, **Ventajas** y **Hazañas**, y el saldo de Cenizas siempre a la vista. El árbol

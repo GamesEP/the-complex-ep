@@ -648,9 +648,8 @@ en cada `Player`, consumidos por el anillo diegético de revivir y el HUD de esc
 **Reglas cerradas (`HS-04`, revivir entre compañeros sin Robux en Fase 2):**
 - **Interrupción del canal:** recibir daño normal **no** reinicia los `5 s` de canalización; el progreso solo se detiene/reinicia si el compañero sale del radio de `8` studs, queda abatido o recibe un **stun duro / agarre** (ej. Coloso o mazo).
 - **Vida al revivir:** el compañero vuelve al combate con el **50%** de su vida máxima y una breve inmunidad al levantarse.
-- **Derrota total en Fase 2 (sin monetización aún):** cuando todo el grupo cae, `ReviveRules` invoca un hook de extensión (`onWipeOffer`) que en Fase 2 lleva directamente a la derrota (`RunResult`), dejando el punto exacto preparado para el cartel de `10 Robux` cuando se implemente monetización.
 
-**Decidido (2026-12-23), el revivir pagado** *(sin construir: `RP-35`)*:
+**Decidido (2026-12-23), el revivir pagado** *(construido, `RP-35`; el producto aún no existe en Roblox)*:
 
 - No hay máximo de pagos por run.
 - El grupo vuelve con toda la vida y 3 segundos de invulnerabilidad. Los enemigos conservan la suya.

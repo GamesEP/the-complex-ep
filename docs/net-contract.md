@@ -93,6 +93,7 @@ are about *what this player may do there*.
 | `BuyTreeNode`, `BuyUnlockable`, `BuyPerk` | Lobby | — | Which ids exist, are open and can be afforded is `ProgressionService`'s ([progression.md](progression.md)) |
 | `ChooseDifficulty`, `StartRun` | both | — | Mean something in both: the Lobby wires them to the party, a Run to its start screen |
 | `SurrenderWipe`, `PickUpgrade`, `ReplaceAbility`, `RerollUpgrade`, `GrabEscape` | Run | — | Gated by the feature's own state (wipe offer, open offer, being grabbed) |
+| `ReviveWindow`, `UseGroupRevive` | Run | — | The first only stops the wipe countdown, up to a limit; the second spends what the saved profile has ([revive.md](revive.md#the-group-revive)) |
 | `SetControlSettings`, `Diagnostic` | both | — | Settings are editable in the Lobby, on the start screen and mid-run; see [controls.md](controls.md) |
 | `AdminCommand` | Run | — | `admin = true` |
 

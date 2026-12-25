@@ -68,8 +68,10 @@ Attr.World = group("World", {
 	Wave = "Wave",
 	WaveCount = "WaveCount",
 	WeeklyTrial = "WeeklyTrial",
+	-- Server time until which an open purchase window can keep the wipe countdown stopped; 0 when it is
+	-- running. `WipeReviveEndsAt` already counts that pause (WipeOffer).
+	WipePausedUntil = "WipePausedUntil",
 	WipeReviveActive = "WipeReviveActive",
-	WipeReviveDuration = "WipeReviveDuration",
 	WipeReviveEndsAt = "WipeReviveEndsAt",
 	WipeSquadCount = "WipeSquadCount",
 	WipeSurrenderCount = "WipeSurrenderCount",
@@ -114,6 +116,8 @@ Attr.Player = group("Player", {
 	GrabProgress = "GrabProgress",
 	GrabWarningUntil = "GrabWarningUntil",
 	Grabbed = "Grabbed",
+	-- Group revives bought and not spent; absent without a ready profile (docs/revive.md).
+	GroupRevives = "GroupRevives",
 	HasDashBoost = "HasDashBoost",
 	HasDoubleDash = "HasDoubleDash",
 	HasDoubleJump = "HasDoubleJump",

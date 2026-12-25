@@ -11,9 +11,11 @@
 	    downed resets progress cleanly).
 	  - When 0 teammates remain standing (solo or last standing teammate) -> opens the
 	    `Config.WIPE_REVIVE_SECONDS` (20 s) wipe-revive countdown (`World.WipeReviveActive`,
-	    `WipeReviveEndsAt`). When the counter expires or all players click Surrender (`SurrenderWipe`),
-	    resolves via `ReviveRules.resolveWipe`, triggers `onSquadWipe()`, and kills each player's
-	    `Humanoid` (`Health = 0`) so Roblox's real death animation plays cleanly without respawning.
+	    `WipeReviveEndsAt`), kept by `WipeOffer`. When the counter expires or all players click Surrender
+	    (`SurrenderWipe`), triggers `onSquadWipe()` and kills each player's `Humanoid` (`Health = 0`) so
+	    Roblox's real death animation plays cleanly without respawning.
+	  - A saved group revive (`groupRevives` in the profile, where a purchase puts it) spent while that
+	    countdown is open gets everybody up. See docs/revive.md.
 ]]
 
 local Players = game:GetService("Players")
@@ -25,24 +27,31 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local PermanentStats = require(Shared.features.progression.PermanentStats)
+local ProfileSchema = require(Shared.features.progression.ProfileSchema)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
+
+local WipeOffer = require(script.Parent.WipeOffer)
 
 local ReviveService = {}
 
-local world: Instance? = nil
+type ProfileData = ProfileSchema.ProfileData
+type Record = (string, string, string, { [string]: any }?) -> ()
+
 local isInRun: (() -> boolean)? = nil
 local onSquadWipe: (() -> ())? = nil
 local onPlayerDowned: ((Player) -> ())? = nil
 local onPlayerRevived: ((Player) -> ())? = nil
-local onWipeOffer: (() -> string)? = nil
 local tally: ((Player, "revives", number) -> ())? = nil
 -- What the run's protocols add to the channel.
 local getModifiers: (() -> { reviveExtraSeconds: number })? = nil
+local readProfile: ((Player) -> ProfileData?)? = nil
+local updateProfile: ((Player, (ProfileData) -> ()) -> boolean)? = nil
+local respawnAsync: ((Player) -> ())? = nil
+local record: Record? = nil
 
 local downedProgress: { [Player]: number } = {}
-local wipeOfferActive = false
-local wipeOfferEndsAt = 0
-local surrenderedPlayers: { [Player]: boolean } = {}
+-- Players a group revive is giving a new body, which takes a moment.
+local returning: { [Player]: boolean } = {}
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -60,6 +69,22 @@ local function isPlayerStanding(player: Player): boolean
 	return humanoid ~= nil and humanoid.Health > 0
 end
 
+-- Whoever is on their way back counts: otherwise the last enemy falling meanwhile would find nobody
+-- alive to clear the room for, and a teammate going down would open another wipe.
+local function countsAsStanding(player: Player): boolean
+	return returning[player] == true or isPlayerStanding(player)
+end
+
+local function isSquadWiped(leaving: Player?): boolean
+	local statuses: { ReviveRules.MemberStatus } = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= leaving then
+			table.insert(statuses, { standing = countsAsStanding(player) })
+		end
+	end
+	return ReviveRules.isSquadWiped(statuses)
+end
+
 local function rootPositionOf(player: Player): Vector3?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -74,50 +99,17 @@ local function resetChannel(player: Player)
 	player:SetAttribute(Attr.Player.ReviveSeconds, 0)
 end
 
-local function countSurrenders(): (number, number)
-	local players = Players:GetPlayers()
-	local surrendered = 0
-	for _, p in ipairs(players) do
-		if surrenderedPlayers[p] then
-			surrendered += 1
-		end
-	end
-	return surrendered, #players
-end
-
-local function syncWipeWorldAttributes()
-	if not world then
-		return
-	end
-	local surrendered, squadCount = countSurrenders()
-	world:SetAttribute(Attr.World.WipeReviveActive, wipeOfferActive)
-	world:SetAttribute(Attr.World.WipeReviveEndsAt, if wipeOfferActive then wipeOfferEndsAt else 0)
-	world:SetAttribute(Attr.World.WipeReviveDuration, Config.WIPE_REVIVE_SECONDS)
-	world:SetAttribute(Attr.World.WipeSurrenderCount, if wipeOfferActive then surrendered else 0)
-	world:SetAttribute(Attr.World.WipeSquadCount, if wipeOfferActive then squadCount else 0)
-end
-
-local function clearWipeOfferState()
-	wipeOfferActive = false
-	wipeOfferEndsAt = 0
-	table.clear(surrenderedPlayers)
-	for _, p in ipairs(Players:GetPlayers()) do
-		p:SetAttribute(Attr.Player.WipeSurrendered, false)
-	end
-	syncWipeWorldAttributes()
-end
-
 function ReviveService.isDowned(player: Player): boolean
 	return player:GetAttribute(Attr.Player.Downed) == true
 end
 
 function ReviveService.isWipeOfferActive(): boolean
-	return wipeOfferActive
+	return WipeOffer.isOpen()
 end
 
 function ReviveService.isAnyoneStanding(): boolean
 	for _, player in ipairs(Players:GetPlayers()) do
-		if isPlayerStanding(player) then
+		if countsAsStanding(player) then
 			return true
 		end
 	end
@@ -125,45 +117,34 @@ function ReviveService.isAnyoneStanding(): boolean
 end
 
 local function finalizeWipeDefeat()
-	clearWipeOfferState()
-	local outcome = ReviveRules.resolveWipe(onWipeOffer)
-	if outcome == "defeat" then
-		table.clear(downedProgress)
-		for _, p in ipairs(Players:GetPlayers()) do
-			p:SetAttribute(Attr.Player.Downed, false)
-			resetChannel(p)
-			p:SetAttribute(Attr.Player.WipeSurrendered, false)
-		end
-		-- Transition RunState to `"defeat"` BEFORE killing Humanoids so `Humanoid.Died` listeners
-		-- see the run is already over and never re-open a wipe offer or schedule a respawn.
-		if onSquadWipe then
-			onSquadWipe()
-		end
-		for _, p in ipairs(Players:GetPlayers()) do
-			local character = p.Character
-			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-			if humanoid and humanoid.Health > 0 then
-				humanoid.Health = 0
-			end
+	WipeOffer.close()
+	table.clear(downedProgress)
+	for _, p in ipairs(Players:GetPlayers()) do
+		p:SetAttribute(Attr.Player.Downed, false)
+		resetChannel(p)
+	end
+	-- Transition RunState to `"defeat"` BEFORE killing Humanoids so `Humanoid.Died` listeners
+	-- see the run is already over and never re-open a wipe offer or schedule a respawn.
+	if onSquadWipe then
+		onSquadWipe()
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		local character = p.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			humanoid.Health = 0
 		end
 	end
 end
 
 local function startWipeOffer()
-	if wipeOfferActive then
+	if WipeOffer.isOpen() or (isInRun and not isInRun()) then
 		return
 	end
-	if isInRun and not isInRun() then
-		return
-	end
-	wipeOfferActive = true
-	wipeOfferEndsAt = now() + Config.WIPE_REVIVE_SECONDS
-	table.clear(surrenderedPlayers)
+	WipeOffer.open()
 	for _, p in ipairs(Players:GetPlayers()) do
-		p:SetAttribute(Attr.Player.WipeSurrendered, false)
 		resetChannel(p)
 	end
-	syncWipeWorldAttributes()
 end
 
 -- Called by `CombatService.hurt` right when incoming damage would reduce `player` to <= 0 HP.
@@ -173,13 +154,13 @@ function ReviveService.onLethalDamage(player: Player): boolean
 	if isInRun and not isInRun() then
 		return false
 	end
-	if player:GetAttribute(Attr.Player.Downed) == true or wipeOfferActive then
+	if player:GetAttribute(Attr.Player.Downed) == true or WipeOffer.isOpen() then
 		return true
 	end
 
 	local standingOthers = 0
 	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= player and isPlayerStanding(other) then
+		if other ~= player and countsAsStanding(other) then
 			standingOthers += 1
 		end
 	end
@@ -207,14 +188,7 @@ function ReviveService.onCharacterDied(player: Player)
 	if isInRun and not isInRun() then
 		return
 	end
-	if wipeOfferActive then
-		return
-	end
-	local statuses: { ReviveRules.MemberStatus } = {}
-	for _, p in ipairs(Players:GetPlayers()) do
-		table.insert(statuses, { standing = isPlayerStanding(p) })
-	end
-	if ReviveRules.isSquadWiped(statuses) then
+	if isSquadWiped() then
 		startWipeOffer()
 	end
 end
@@ -222,20 +196,17 @@ end
 -- Remote "SurrenderWipe()": lets a player vote to skip the remaining wipe-revive countdown.
 -- Solo ends the countdown immediately; co-op ends once every active squad member surrenders.
 function ReviveService.surrenderWipe(player: Player)
-	if not wipeOfferActive then
-		return
-	end
-	surrenderedPlayers[player] = true
-	player:SetAttribute(Attr.Player.WipeSurrendered, true)
-	syncWipeWorldAttributes()
-	local surrendered, squadCount = countSurrenders()
-	if ReviveRules.allSurrendered(surrendered, squadCount) then
+	WipeOffer.surrender(player)
+	if WipeOffer.isLost() then
 		finalizeWipeDefeat()
 	end
 end
 
--- `immunityBonus` is what the rescuers' skill trees add; none when a cleared room gets them up.
-local function completeRevive(player: Player, immunityBonus: number?)
+-- Remote "ReviveWindow(open)".
+ReviveService.setWindow = WipeOffer.setWindow
+
+-- Gets up a player whose body is alive, with `immunity` seconds of invulnerability.
+local function standUp(player: Player, isFullHealth: boolean, immunity: number)
 	downedProgress[player] = nil
 	player:SetAttribute(Attr.Player.Downed, false)
 	resetChannel(player)
@@ -243,8 +214,9 @@ local function completeRevive(player: Player, immunityBonus: number?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character and humanoid and humanoid.Health > 0 then
-		humanoid.Health = ReviveRules.reviveHealth(humanoid.MaxHealth, PermanentStats.of(player).reviveHealth)
-		local immunity = Config.ALLY_REVIVE_IMMUNITY_SECONDS + (immunityBonus or 0)
+		humanoid.Health = if isFullHealth
+			then humanoid.MaxHealth
+			else ReviveRules.reviveHealth(humanoid.MaxHealth, PermanentStats.of(player).reviveHealth)
 		character:SetAttribute(Attr.Character.InvulnerableUntil, now() + immunity)
 	end
 	if onPlayerRevived then
@@ -253,6 +225,79 @@ local function completeRevive(player: Player, immunityBonus: number?)
 	local pos = rootPositionOf(player)
 	if pos then
 		Remotes.CombatSfx:FireAllClients("playerRevived", pos)
+	end
+end
+
+-- `immunityBonus` is what the rescuers' skill trees add; none when a cleared room gets them up.
+local function completeRevive(player: Player, immunityBonus: number?)
+	standUp(player, false, Config.ALLY_REVIVE_IMMUNITY_SECONDS + (immunityBonus or 0))
+end
+
+-- For a member who really died (the void, a reset) and has no body to get up. Yields.
+local function bringBack(player: Player)
+	local respawn = respawnAsync
+	if not respawn then
+		return
+	end
+	returning[player] = true
+	local ok, err = pcall(function()
+		respawn(player)
+	end)
+	returning[player] = nil
+	if not ok then
+		warn(`group revive: {player.Name} got no new body: {err}`)
+	end
+	if isPlayerStanding(player) then
+		standUp(player, true, Config.WIPE_REVIVE_IMMUNITY_SECONDS)
+	elseif player.Parent then
+		ReviveService.onCharacterDied(player)
+	end
+end
+
+local function reviveSquad()
+	WipeOffer.close()
+	table.clear(downedProgress)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			standUp(player, true, Config.WIPE_REVIVE_IMMUNITY_SECONDS)
+		else
+			player:SetAttribute(Attr.Player.Downed, false)
+			task.spawn(bringBack, player)
+		end
+	end
+end
+
+-- Absent without a ready profile.
+local function publishSavedRevives(player: Player)
+	local profile = if readProfile then readProfile(player) else nil
+	player:SetAttribute(Attr.Player.GroupRevives, if profile then profile.groupRevives else nil)
+end
+
+-- Remote "UseGroupRevive()", and every group revive just bought: the purchase is in the profile first,
+-- so one that arrives with no wipe open, or second for the same one, simply stays there. Nothing here
+-- yields: a wipe cannot close between taking the revive and using it.
+function ReviveService.onSavedRevive(player: Player)
+	local profile = if readProfile then readProfile(player) else nil
+	local isUsed = false
+	if
+		updateProfile
+		and profile
+		and profile.groupRevives > 0
+		and WipeOffer.isOpen()
+		and (isInRun == nil or isInRun())
+	then
+		isUsed = updateProfile(player, function(data)
+			data.groupRevives -= 1
+		end)
+	end
+	publishSavedRevives(player)
+	if isUsed then
+		reviveSquad()
+		if record then
+			record("monetization", "revive-used", "a saved group revive was spent", { userId = player.UserId })
+		end
 	end
 end
 
@@ -266,48 +311,26 @@ end
 
 function ReviveService.resetAll()
 	table.clear(downedProgress)
-	clearWipeOfferState()
+	WipeOffer.close()
 	for _, player in ipairs(Players:GetPlayers()) do
 		player:SetAttribute(Attr.Player.Downed, false)
 		resetChannel(player)
-		player:SetAttribute(Attr.Player.WipeSurrendered, false)
 	end
 end
 
 function ReviveService.forget(player: Player)
 	downedProgress[player] = nil
-	surrenderedPlayers[player] = nil
-	if wipeOfferActive then
-		local remaining = 0
-		local surrendered = 0
-		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player then
-				remaining += 1
-				if surrenderedPlayers[other] then
-					surrendered += 1
-				end
-			end
-		end
-		if remaining == 0 then
-			clearWipeOfferState()
-		elseif ReviveRules.allSurrendered(surrendered, remaining) then
+	returning[player] = nil
+	if WipeOffer.isOpen() then
+		WipeOffer.forget(player)
+		if WipeOffer.isLost(player) then
 			finalizeWipeDefeat()
-		else
-			syncWipeWorldAttributes()
 		end
 		return
 	end
 	-- If the last standing teammate disconnects mid-run while others remain downed, open wipe countdown.
-	if isInRun and isInRun() then
-		local statuses: { ReviveRules.MemberStatus } = {}
-		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player then
-				table.insert(statuses, { standing = isPlayerStanding(other) })
-			end
-		end
-		if #statuses > 0 and ReviveRules.isSquadWiped(statuses) then
-			startWipeOffer()
-		end
+	if isInRun and isInRun() and isSquadWiped(player) then
+		startWipeOffer()
 	end
 end
 
@@ -341,16 +364,15 @@ end
 
 local function step(dt: number)
 	if isInRun and not isInRun() then
-		if wipeOfferActive then
-			clearWipeOfferState()
+		if WipeOffer.isOpen() then
+			WipeOffer.close()
 		end
 		return
 	end
 
-	if wipeOfferActive then
-		local _, _, expired = ReviveRules.wipeCountdownRemaining(wipeOfferEndsAt, now(), Config.WIPE_REVIVE_SECONDS)
-		local surrendered, squadCount = countSurrenders()
-		if expired or ReviveRules.allSurrendered(surrendered, squadCount) then
+	if WipeOffer.isOpen() then
+		WipeOffer.step()
+		if WipeOffer.isLost() then
 			finalizeWipeDefeat()
 		end
 		return
@@ -359,18 +381,13 @@ local function step(dt: number)
 	if next(downedProgress) == nil then
 		return
 	end
-
-	local t = now()
-	local players = Players:GetPlayers()
-	local statuses: { ReviveRules.MemberStatus } = {}
-	for _, p in ipairs(players) do
-		table.insert(statuses, { standing = isPlayerStanding(p) })
-	end
-	if ReviveRules.isSquadWiped(statuses) then
+	if isSquadWiped() then
 		startWipeOffer()
 		return
 	end
 
+	local t = now()
+	local players = Players:GetPlayers()
 	for player, curProg in pairs(downedProgress) do
 		if not player.Parent or player:GetAttribute(Attr.Player.Downed) ~= true then
 			downedProgress[player] = nil
@@ -406,36 +423,49 @@ local function step(dt: number)
 	end
 end
 
-function ReviveService.start(deps: {
-	world: Instance?,
-	isInRun: (() -> boolean)?,
-	onSquadWipe: (() -> ())?,
-	onPlayerDowned: ((Player) -> ())?,
-	onPlayerRevived: ((Player) -> ())?,
-	onWipeOffer: (() -> string)?,
-	tally: ((Player, "revives", number) -> ())?,
-	getModifiers: (() -> { reviveExtraSeconds: number })?,
-})
-	world = deps.world
+function ReviveService.start(
+	deps: {
+		world: Instance?,
+		isInRun: (() -> boolean)?,
+		onSquadWipe: (() -> ())?,
+		onPlayerDowned: ((Player) -> ())?,
+		onPlayerRevived: ((Player) -> ())?,
+		tally: ((Player, "revives", number) -> ())?,
+		getModifiers: (() -> { reviveExtraSeconds: number })?,
+		-- Nil when the player has no profile that can be saved.
+		readProfile: ((Player) -> ProfileData?)?,
+		updateProfile: ((Player, (ProfileData) -> ()) -> boolean)?,
+		-- A new body for a player who died, in the room. Yields.
+		respawnAsync: ((Player) -> ())?,
+		record: Record?,
+	}
+)
 	isInRun = deps.isInRun
 	onSquadWipe = deps.onSquadWipe
 	onPlayerDowned = deps.onPlayerDowned
 	onPlayerRevived = deps.onPlayerRevived
-	onWipeOffer = deps.onWipeOffer
 	tally = deps.tally
 	getModifiers = deps.getModifiers
+	readProfile = deps.readProfile
+	updateProfile = deps.updateProfile
+	respawnAsync = deps.respawnAsync
+	record = deps.record
 
-	syncWipeWorldAttributes()
+	WipeOffer.start(deps.world)
 
-	Players.PlayerAdded:Connect(function(player: Player)
+	local function onPlayer(player: Player)
 		player:SetAttribute(Attr.Player.Downed, false)
 		resetChannel(player)
 		player:SetAttribute(Attr.Player.WipeSurrendered, false)
-	end)
+		player:GetAttributeChangedSignal(Attr.Player.ProfileStatus):Connect(function()
+			publishSavedRevives(player)
+		end)
+		-- It may have turned `ready` before we were watching.
+		publishSavedRevives(player)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
 	for _, player in ipairs(Players:GetPlayers()) do
-		player:SetAttribute(Attr.Player.Downed, false)
-		resetChannel(player)
-		player:SetAttribute(Attr.Player.WipeSurrendered, false)
+		onPlayer(player)
 	end
 
 	RunService.Heartbeat:Connect(step)

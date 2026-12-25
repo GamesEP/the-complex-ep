@@ -16,7 +16,7 @@ thirty-line comment block at the top of a module.
 | [kit-fit.md](kit-fit.md) | Making kit assets fit together: the faults to look for (floating parts, posts poking through, glass edges, crossed bars), how to fix them by hand or as a `part_passes.py` rule, and how to check |
 | [places.md](places.md) | The two places (Lobby and Run) of one universe: how a place knows which it is, Studio-owned worlds and `make pull`, and travel between them |
 | [hub-and-party.md](hub-and-party.md) | The Lobby's Hub room, open/private 1–4 player parties, `HubPartyUi`, and the party's hand-off to a Run |
-| [revive.md](revive.md) | Co-op Downed state, 5 s proximity ally revive, Squad Vitals HUD, and 1–4 player wave/boss scaling |
+| [revive.md](revive.md) | Co-op Downed state, 5 s proximity ally revive, the paid group revive, Squad Vitals HUD, and 1–4 player wave/boss scaling |
 | [debug-tools.md](debug-tools.md) | In-game admin Dev Panel, contracted debug commands, playtest presets, and live visual overlays |
 | [tonemapping.md](tonemapping.md) | Active AgX Punchy post-processing, reference tonemappers (Khronos PBR Neutral, AgX, ACES…) and 1024×32 LUT pipeline |
 | [persistence.md](persistence.md) | Saved player profiles: the session lock and how it crosses the teleport, `ProfileService`, when nothing is saved, and erasure requests |

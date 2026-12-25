@@ -289,11 +289,14 @@ A room's waves come from its entry in `Config.FLOORS` (see [run.md](run.md)). `R
 them to `WaveDirector.runRoom(waves, onRoomCleared)`, which runs them in order (`plans/gdd/systems.md`,
 "Ritmo"):
 
-- **Size.** `Waves.scaleHorde` multiplies every non-boss count by `Config.WAVE_SIZE_MULT` (`1.15`)
-  before difficulty and live party-size scaling (`DifficultyScaling.scaleWave`). The Horda protocol
-  multiplies the result once more, by `1.25`. It is then capped strictly at
-  `MAX_ACTIVE_ENEMIES` (`Waves.capWave`) as each wave spawns so a teammate leaving mid-run rescales
-  the next wave.
+- **Size.** `Waves.scaleHorde` multiplies every non-boss count by `Config.WAVE_SIZE_MULT` (`1.25`)
+  before difficulty and live party-size scaling (`DifficultyScaling.scaleWave`). It is then capped
+  strictly at `MAX_ACTIVE_ENEMIES` (`Waves.capWave`) as each wave spawns so a teammate leaving mid-run
+  rescales the next wave.
+- **Horda.** The protocol multiplies the capped wave by `1.25` (`Waves.splitReserve`). What does not fit
+  under the cap waits and enters in groups of `Config.WAVE_RESERVE_GROUP` (`4`) as others die
+  (`Waves.reserveEntry`), never as elites, since the wave's elites are picked from its first enemies.
+  `EnemiesLeft` counts those waiting, and the wave is not cleared before they are dead too.
 - **Where.** `Waves.spawnRingFar` distributes the wave around the outer perimeter ring (`SPAWN_INSET`
   inside the walls, rotated each wave), filtering out any slot within `Config.ENEMY_MIN_SPAWN_DISTANCE`
   (`48` studs) of any living player (falling back to the farthest perimeter arc if players cover the

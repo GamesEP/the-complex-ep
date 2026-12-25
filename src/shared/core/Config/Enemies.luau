@@ -612,6 +612,8 @@ Config.ENEMY_GRID_CELL_SIZE = 12
 Config.WAVE_SIZE_MULT = 1.25
 -- Next wave waits until the whole current wave is defeated (0 stragglers remaining).
 Config.WAVE_CHAIN_REMAINING = 0
+-- Horda's enemies that do not fit under `MAX_ACTIVE_ENEMIES` enter in groups of this many, as others die.
+Config.WAVE_RESERVE_GROUP = 4
 -- Breather between consecutive waves once a horde is cleared.
 Config.WAVE_GAP_SECONDS = 1.6
 -- Minimum planar clearance (studs) kept between every living player and any newly spawned enemy

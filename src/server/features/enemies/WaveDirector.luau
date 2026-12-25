@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Executes the waves of the current room handed to it by `RunDirector`: spawns each wave in
 	order, waits until `EnemyService.count() == 0`, then invokes `onRoomCleared`.
@@ -56,7 +57,73 @@ local function livingPlayerPositions(): { Vector3 }
 	return positions
 end
 
-local function spawnWave(waveSpec: { [string]: number }, index: number, waveCount: number)
+type Entry = {
+	diffId: string,
+	partySize: number,
+	-- How far round the ring the first one enters.
+	turn: number,
+	-- By position in `kinds`.
+	elites: { [number]: string }?,
+	-- By kind, handed out in order.
+	weapons: { [string]: { string } }?,
+}
+
+local function isBossKind(kind: string): boolean
+	local spec = Config.ENEMY_KINDS[kind]
+	return spec ~= nil and spec.isBoss == true
+end
+
+local function regularCount(kinds: { string }): number
+	local count = 0
+	for _, kind in ipairs(kinds) do
+		if not isBossKind(kind) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Bosses enter from the north door, everybody else from the outer ring, at least
+-- `ENEMY_MIN_SPAWN_DISTANCE` studs away from every living player.
+local function spawnKinds(kinds: { string }, entry: Entry)
+	local obstacles = Config.getArenaObstacles(world:GetAttribute(Attr.World.ArenaModel))
+	local farSlots = Waves.spawnRingFar(
+		regularCount(kinds),
+		livingPlayerPositions(),
+		Config.ENEMY_MIN_SPAWN_DISTANCE,
+		Config.ROOM_SIZE,
+		SPAWN_INSET,
+		0,
+		entry.turn
+	)
+	local weaponCursor: { [string]: number } = {}
+	local slotIdx = 0
+	for kindIndex, kind in ipairs(kinds) do
+		local rawPos: Vector3
+		if isBossKind(kind) then
+			-- Floor bosses enter dramatically from the North Blast Door bay!
+			rawPos = Vector3.new(0, 0, -(Config.ROOM_SIZE.Y / 2 - 18))
+		else
+			slotIdx += 1
+			rawPos = farSlots[slotIdx]
+		end
+		local weapons = if entry.weapons then entry.weapons[kind] else nil
+		local forcedWeapon: string? = nil
+		if weapons then
+			local nextIdx = (weaponCursor[kind] or 0) + 1
+			weaponCursor[kind] = nextIdx
+			forcedWeapon = weapons[nextIdx]
+		end
+		EnemyService.spawn(kind, Arena.avoidObstacles(rawPos, 3.5, obstacles), entry.diffId, {
+			weapon = forcedWeapon,
+			partySize = entry.partySize,
+			elite = if entry.elites then entry.elites[kindIndex] else nil,
+		})
+	end
+end
+
+-- Spawns the wave, and returns the kinds that did not fit under the cap (docs/combat.md).
+local function spawnWave(waveSpec: { [string]: number }, index: number, waveCount: number): { string }
 	local diffId = if getDifficulty then getDifficulty() else Config.DEFAULT_DIFFICULTY
 	-- Read current live player count right as each wave spawns so mid-run abandonment (`HS-03`)
 	-- automatically rescales subsequent waves and bosses while staying capped at MAX_ACTIVE_ENEMIES.
@@ -65,32 +132,10 @@ local function spawnWave(waveSpec: { [string]: number }, index: number, waveCoun
 	local budget = math.max(Config.MAX_ACTIVE_ENEMIES - EnemyService.count(), 1)
 	local modifiers = if getModifiers then getModifiers() else nil
 	local wave = DifficultyScaling.scaleWave(horde, diffId, partySize)
-	local scaled = Waves.capWave(Waves.scaleHorde(wave, if modifiers then modifiers.countMult else 1), budget)
+	local scaled, reserve = Waves.splitReserve(wave, if modifiers then modifiers.countMult else 1, budget)
 	local kinds = Waves.expand(scaled)
-	local obstacles = Config.getArenaObstacles(world and world:GetAttribute(Attr.World.ArenaModel))
-	local avoidPositions = livingPlayerPositions()
 
-	local regularCount = 0
-	for _, kind in ipairs(kinds) do
-		local spec = Config.ENEMY_KINDS[kind]
-		if not (spec and spec.isBoss == true) then
-			regularCount += 1
-		end
-	end
-	-- Rotate the outer perimeter ring each wave while keeping every spawn at least
-	-- `ENEMY_MIN_SPAWN_DISTANCE` studs away from every living player.
-	local turn = (index - 1) * math.pi / math.max(regularCount, 1)
-	local farSlots = Waves.spawnRingFar(
-		regularCount,
-		avoidPositions,
-		Config.ENEMY_MIN_SPAWN_DISTANCE,
-		Config.ROOM_SIZE,
-		SPAWN_INSET,
-		0,
-		turn
-	)
-
-	local floor = world and world:GetAttribute(Attr.World.Floor)
+	local floor = world:GetAttribute(Attr.World.Floor)
 	local eliteCount = Elites.countForWave(
 		if type(floor) == "number" then floor else 1,
 		index,
@@ -98,38 +143,33 @@ local function spawnWave(waveSpec: { [string]: number }, index: number, waveCoun
 		diffId,
 		if modifiers then modifiers.extraElites else 0
 	)
-	local elitePicks = Elites.pick(kinds, eliteCount, math.random)
+	spawnKinds(kinds, {
+		diffId = diffId,
+		partySize = partySize,
+		turn = (index - 1) * math.pi / math.max(regularCount(kinds), 1),
+		elites = Elites.pick(kinds, eliteCount, math.random),
+		weapons = Synergies.preferredWeaponsForWave(scaled),
+	})
+	return Waves.expand(reserve)
+end
 
-	local preferredWeapons = Synergies.preferredWeaponsForWave(scaled)
-	local preferredCursor: { [string]: number } = {}
-	local slotIdx = 0
-	for kindIndex, kind in ipairs(kinds) do
-		local spec = Config.ENEMY_KINDS[kind]
-		local rawPos: Vector3
-		if spec and spec.isBoss == true then
-			-- Floor bosses enter dramatically from the North Blast Door bay!
-			rawPos = Vector3.new(0, 0, -(Config.ROOM_SIZE.Y / 2 - 18))
-		else
-			slotIdx += 1
-			rawPos = farSlots[slotIdx]
-		end
-		local safePos = Arena.avoidObstacles(rawPos, 3.5, obstacles)
-		local prefList = preferredWeapons[kind]
-		local forcedWeapon: string? = nil
-		if prefList then
-			local nextIdx = (preferredCursor[kind] or 0) + 1
-			if nextIdx <= #prefList then
-				preferredCursor[kind] = nextIdx
-				forcedWeapon = prefList[nextIdx]
-			end
-		end
-		EnemyService.spawn(
-			kind,
-			safePos,
-			diffId,
-			{ weapon = forcedWeapon, partySize = partySize, elite = elitePicks[kindIndex] }
-		)
+-- Lets in the next group of `waiting` if enough of the wave has died. Takes them out of the list.
+local function enterReserve(waiting: { string })
+	local free = Config.MAX_ACTIVE_ENEMIES - EnemyService.count()
+	local size = Waves.reserveEntry(#waiting, free, Config.WAVE_RESERVE_GROUP)
+	if size == 0 then
+		return
 	end
+	local kinds: { string } = {}
+	for _ = 1, size do
+		-- At random, or each group would be all of one kind.
+		table.insert(kinds, table.remove(waiting, math.random(#waiting)) :: string)
+	end
+	spawnKinds(kinds, {
+		diffId = if getDifficulty then getDifficulty() else Config.DEFAULT_DIFFICULTY,
+		partySize = math.clamp(#Players:GetPlayers(), 1, Config.PARTY_MAX_PLAYERS),
+		turn = math.random() * 2 * math.pi,
+	})
 end
 
 function WaveDirector.stop()
@@ -189,19 +229,23 @@ function WaveDirector.runRoom(waves: { { [string]: number } }, onRoomCleared: ()
 			end
 			world:SetAttribute(Attr.World.RoomState, "fighting")
 			world:SetAttribute(Attr.World.Wave, index)
-			spawnWave(waveSpec, index, #waves)
-			world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
+			local waiting = spawnWave(waveSpec, index, #waves)
+			world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count() + #waiting)
 			-- A wave with another behind it hands over once only its stragglers are left; the last
 			-- wave has to be cleared for the door to open.
 			local handOver = if index < #waves then Config.WAVE_CHAIN_REMAINING else 0
 			repeat
 				task.wait(POLL_SECONDS)
 				if current() then
-					world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count())
+					if #waiting > 0 and not (isPaused and isPaused()) then
+						enterReserve(waiting)
+					end
+					world:SetAttribute(Attr.World.EnemiesLeft, EnemyService.count() + #waiting)
 				end
 			until not current()
 				or (
 					not (isPaused and isPaused())
+					and #waiting == 0
 					and EnemyService.count() <= handOver
 					and (handOver > 0 or not EnemyService.hasPendingBlasts())
 				)

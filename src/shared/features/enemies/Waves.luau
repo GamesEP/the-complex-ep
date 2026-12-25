@@ -99,6 +99,32 @@ function Waves.scaleHorde(wave: { [string]: number }, mult: number): { [string]:
 	return out
 end
 
+-- Splits a wave that a protocol grows by `mult` into what enters now and what waits its turn. `first`
+-- never passes `maxActive`; `reserve` holds the growth that did not fit, so growing a wave that was
+-- already full still means more enemies. What the cap takes from the wave itself does not come back.
+function Waves.splitReserve(
+	wave: { [string]: number },
+	mult: number,
+	maxActive: number
+): ({ [string]: number }, { [string]: number })
+	local grown = Waves.scaleHorde(Waves.capWave(wave, maxActive), mult)
+	local first = Waves.capWave(grown, maxActive)
+	local reserve: { [string]: number } = {}
+	for kind, count in pairs(grown) do
+		if count > first[kind] then
+			reserve[kind] = count - first[kind]
+		end
+	end
+	return first, reserve
+end
+
+-- How many of the `waiting` enemies enter now that there is room for `free`: a group of `group` or
+-- whatever is left of them, never one by one behind every kill.
+function Waves.reserveEntry(waiting: number, free: number, group: number): number
+	local size = math.min(waiting, group)
+	return if free >= size then size else 0
+end
+
 -- Where the i-th of n enemies appears: evenly round a ring just inside the walls, so a wave
 -- surrounds the player instead of arriving from one side.
 function Waves.spawnPoint(i: number, n: number, room: Vector2, inset: number, height: number): Vector3
@@ -286,6 +312,17 @@ function Waves.selfTest()
 	end
 	assert(total <= 25 and total >= 20, `capWave trims oversized wave to <= 25 (got {total})`)
 	assert(capped.melee >= 1 and capped.grabber >= 1, "capWave keeps every enemy type represented")
+
+	-- A protocol's extra enemies: all at once if they fit, the rest in reserve if they do not.
+	local first, reserve = Waves.splitReserve({ melee = 8, ranged = 4 }, 1.25, 32)
+	assert(first.melee == 10 and first.ranged == 5 and next(reserve) == nil, "a wave that fits enters whole")
+	first, reserve = Waves.splitReserve({ melee = 20, ranged = 12, bossOh = 1 }, 1.25, 33)
+	assert(#Waves.expand(first) == 33 and #Waves.expand(reserve) == 8, "the growth of a full wave waits")
+	assert(first.bossOh == 1 and reserve.bossOh == nil, "a boss is never held back")
+	first, reserve = Waves.splitReserve(hugeWave, 1, 32)
+	assert(#Waves.expand(first) <= 32 and next(reserve) == nil, "without a protocol nothing waits")
+	assert(Waves.reserveEntry(8, 3, 4) == 0 and Waves.reserveEntry(8, 6, 4) == 4, "they enter in groups")
+	assert(Waves.reserveEntry(2, 2, 4) == 2 and Waves.reserveEntry(0, 9, 4) == 0, "the last group is what is left")
 end
 
 return Waves

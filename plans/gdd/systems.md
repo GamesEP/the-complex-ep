@@ -137,7 +137,7 @@ Cenizas.
 
 | Protocolo | Qué cambia | Cenizas |
 |---|---|---|
-| Horda | 25% más enemigos por oleada, sin pasar de `Config.MAX_ACTIVE_ENEMIES` a la vez | +10% |
+| Horda | 25% más enemigos por oleada; los que no caben a la vez entran en grupos según mueren otros | +10% |
 | Acero | Un élite más por oleada, desde la planta 1 | +10% |
 | Prisa | Los enemigos se mueven un 15% más rápido | +10% |
 | Sangre Cara | Los enemigos hacen un 25% más de daño | +10% |
@@ -328,7 +328,8 @@ legibles que llegan desde el perímetro y escalan limpiamente entre dificultades
 
 - **Grupos vivos y equilibrados.** Cada oleada aplica `Config.WAVE_SIZE_MULT` (`×1,25`) sobre la
   tabla de sala antes del multiplicador de dificultad y cooperativo; los jefes no se multiplican.
-  El total vivo nunca pasa de `Config.MAX_ACTIVE_ENEMIES`.
+  El total vivo nunca pasa de `Config.MAX_ACTIVE_ENEMIES`. Con Horda, los que no caben esperan fuera y
+  entran de `Config.WAVE_RESERVE_GROUP` (`4`) en 4 según mueren otros; la oleada no acaba hasta matarlos.
 - **Sin oleadas encadenadas a mitad de pelea.** La siguiente oleada solo entra cuando **toda la
   oleada actual ha sido eliminada** (`Config.WAVE_CHAIN_REMAINING = 0`), seguida de un respiro de
   `Config.WAVE_GAP_SECONDS` (`1,6 s`) para recoger drops y reposicionarse.

@@ -1378,9 +1378,11 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     elite), Prisa (15 to 17.2 studs/s), Sangre Cara (8 to 10 damage), Sequía (30 to 15 health), the bonus in
     the payout, the 300 paid once at floor 3, the protocols kept by playing again, and the panel with quick
     taps, in Fácil, locked, and at 1096×623, 844×390 and 667×375.
+  - **Horda under the cap, 2026-12-25:** with 4 players the cap of 32 left it with nothing to add in 33 of 60 waves in
+    Difícil and 44 of 60 in Zona Muerta. Now what does not fit enters as others die. Seen in Studio with the cap
+    lowered to 8: never more than 8 alive, and the wave ends only after the last group.
   - **Remaining:** Lazo Frágil and a group with a locked member (two clients), a real gamepad, and the
-    choice carried by a published teleport. With 4 players the cap of 32 leaves Horda with nothing to add in
-    33 of 60 waves in Difícil and 44 of 60 in Zona Muerta.
+    choice carried by a published teleport.
 
 ### 3K. Simple Robux
 

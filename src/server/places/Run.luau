@@ -135,7 +135,6 @@ local function startRunLoop(world: Folder)
 		onReturnLobbyRequest = function(players: { Player }): boolean
 			return select(2, Travel.returnToLobby(players)) ~= "unavailable"
 		end,
-		forgetFailedReturns = Travel.forgetFailedReturns,
 		getArrival = Travel.arrival,
 		isProfileSettled = ProfileService.isSettled,
 		beginRun = ProgressionService.beginRun,

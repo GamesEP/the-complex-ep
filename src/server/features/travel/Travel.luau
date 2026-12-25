@@ -212,16 +212,6 @@ function Travel.returnToLobby(players: { Player }): (boolean, string?)
 	return true, nil
 end
 
--- A new run starts with everyone who is here. A trip that failed is old news in it; one still under
--- way goes on, because that player asked to leave.
-function Travel.forgetFailedReturns()
-	for _, player in Players:GetPlayers() do
-		if player:GetAttribute(Attr.Player.ReturnTrip) == "failed" then
-			player:SetAttribute(Attr.Player.ReturnTrip, "")
-		end
-	end
-end
-
 -- What this player's teleport data says about the party they arrived with. Parsed once: join data
 -- does not change, and a Run reads it for every arriving member.
 function Travel.arrival(player: Player): TravelPlan.Arrival

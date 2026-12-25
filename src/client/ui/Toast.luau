@@ -24,9 +24,12 @@ local function Toast(props: Props)
 	local metrics = Scaled.useLayout()
 	-- Wide: under the upgrade cards. Compact has no room there, so it takes the banner's header slot
 	-- for a moment, between the sector pill and the cards. Only a screen so narrow that the text
-	-- wraps to two lines lets it reach the cards.
+	-- wraps to two lines lets it reach the cards. One with a button always goes under the cards, or a
+	-- tap meant for a card could press it.
 	local stack = ui.upgradeBanner(metrics.compact, Layout.inset())
-	local top = if metrics.compact then stack.top else stack.top + stack.header + stack.gap + stack.card + stack.gap
+	local top = if metrics.compact and not props.action
+		then stack.top
+		else stack.top + stack.header + stack.gap + stack.card + stack.gap
 
 	return React.createElement(ui.Panel, {
 		name = props.name,

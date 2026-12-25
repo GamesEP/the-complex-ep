@@ -58,6 +58,14 @@ local function publishDeadline()
 	ctx.setEndsAt(endsAt or 0)
 end
 
+-- Not at the launch: a trip that failed just before it still has to be told, and the next run is
+-- where that player reads it (`ReturnNotice`).
+local function forgetFailedTrip(player: Player)
+	if player:GetAttribute(Attr.Player.ReturnTrip) == "failed" then
+		player:SetAttribute(Attr.Player.ReturnTrip, "")
+	end
+end
+
 local function begin()
 	isDeparting = false
 	table.clear(goingSince)
@@ -76,6 +84,9 @@ end
 -- The run is over. Does nothing if the vote is already open.
 function ReplayBoard.open()
 	if not vote then
+		for _, player in ipairs(Players:GetPlayers()) do
+			forgetFailedTrip(player)
+		end
 		begin()
 		publishDeadline()
 	end
@@ -185,6 +196,8 @@ function ReplayBoard.choose(player: Player, choice: ReplayVote.Choice)
 			return
 		end
 		answered = ReplayVote.remove(answered, player.UserId)
+	elseif choice == "again" then
+		forgetFailedTrip(player)
 	end
 	vote = answered
 	setChoice(player, choice)

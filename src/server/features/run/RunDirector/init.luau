@@ -42,7 +42,6 @@ local enemyService: any = nil
 local upgradeService: any = nil
 -- False where there is no Lobby to go to.
 local onReturnLobbyRequest: (({ Player }) -> boolean)? = nil
-local forgetFailedReturns: (() -> ())? = nil
 local getArrival: ((Player) -> Arrival)? = nil
 -- False while the player's saved profile is loading. Absent means settled.
 local isProfileSettled: ((Player) -> boolean)? = nil
@@ -410,9 +409,6 @@ local function launchFreshRun()
 	local myGen = runGeneration
 	-- First, so the board cannot ask for this run twice.
 	ReplayBoard.close()
-	if forgetFailedReturns then
-		forgetFailedReturns()
-	end
 	stopBoard()
 	resetRunState()
 	beginPayments()
@@ -817,7 +813,6 @@ function RunDirector.start(dependencies: {
 	enemyService: any,
 	upgradeService: any,
 	onReturnLobbyRequest: (({ Player }) -> boolean)?,
-	forgetFailedReturns: (() -> ())?,
 	getArrival: ((Player) -> Arrival)?,
 	isProfileSettled: ((Player) -> boolean)?,
 	beginRun: (() -> ())?,
@@ -839,7 +834,6 @@ function RunDirector.start(dependencies: {
 	enemyService = dependencies.enemyService
 	upgradeService = dependencies.upgradeService
 	onReturnLobbyRequest = dependencies.onReturnLobbyRequest
-	forgetFailedReturns = dependencies.forgetFailedReturns
 	getArrival = dependencies.getArrival
 	isProfileSettled = dependencies.isProfileSettled
 	beginRunFn = dependencies.beginRun

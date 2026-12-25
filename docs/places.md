@@ -245,7 +245,8 @@ A group goes back to the Lobby server it left, and is put back together there
   difficulty, and everyone this Run saw. That includes players who left earlier, so that early and late
   returners list each other.
 - **`Attr.Player.ReturnTrip`** is `"going"` from the request, `"failed"` when the trip is over for good
-  and the player can ask again. A new run clears a `"failed"`.
+  and the player can ask again. A `"failed"` is cleared when the player answers "play again", or when
+  the next vote opens.
 - **Failures are retried**, up to `Config.RETURN_ATTEMPTS` (4) teleports. Failures of one group within
   `RETURN_BATCH_SECONDS` share the next one.
 

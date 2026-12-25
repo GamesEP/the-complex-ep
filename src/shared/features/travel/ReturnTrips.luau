@@ -286,11 +286,11 @@ local function testLeavers()
 	ReturnTrips.remove(s, 2)
 	assert(due(s, 60) == "" and next(s) == nil, "with everyone gone nothing is left")
 
-	-- A teleport that was still being asked for when the run started again.
+	-- A late failure of a trip that is no longer kept: the player left, came back and asked again.
 	local old = ReturnTrips.begin(s, { 1 }, true, 60)
 	assert(old, "a trip")
 	table.clear(s)
-	assert(ReturnTrips.fail(s, 1, "Failure", 61, nil, old.trip) == "ignored", "a cancelled trip is not retried")
+	assert(ReturnTrips.fail(s, 1, "Failure", 61, nil, old.trip) == "ignored", "a trip that is gone is not retried")
 	ReturnTrips.begin(s, { 1 }, true, 62)
 	assert(ReturnTrips.fail(s, 1, "Failure", 63, nil, old.trip) == "ignored", "nor does it count against the next one")
 	assert(ReturnTrips.fail(s, 1, "Failure", 63) == "retry", "which has its own failures")

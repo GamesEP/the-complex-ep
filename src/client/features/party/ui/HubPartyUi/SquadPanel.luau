@@ -48,8 +48,13 @@ local CTA_HOT_GRADIENT = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(54, 22, 12)),
 })
 
+local LAUNCH_HEIGHT = 50
+local LAUNCH_HEIGHT_COMPACT = 44
+-- From this width of the panel on, a short window shows the squad two by two and not in a column.
+local SLOT_GRID_WIDTH = 500
 local PROTOCOLS_BUTTON_WIDTH = 150
 local BLESSINGS_BUTTON_HEIGHT = 32
+local SLOT_GRID_GAP = 12
 
 type DiffButtonProps = {
 	order: number,
@@ -157,6 +162,7 @@ end
 type DifficultySelectorProps = {
 	layoutOrder: number,
 	panelWidth: number,
+	touch: boolean,
 	selectedDifficulty: string,
 	isLeader: boolean,
 	isLocked: boolean,
@@ -177,7 +183,7 @@ local function DifficultySelector(props: DifficultySelectorProps)
 	local diffCount = math.max(#Config.DIFFICULTY_ORDER, 1)
 	local padH = if props.compact then 28 else 36
 	local diffBtnW = math.max(math.floor((props.panelWidth - padH - 7 * (diffCount - 1) - 6) / diffCount), 56)
-	local diffBtnH = if props.compact then 38 else 36
+	local diffBtnH = if props.touch then ui.BUTTON_HEIGHT elseif props.compact then 38 else 36
 	for idx, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local d = Config.DIFFICULTIES[diffId]
 		if d then
@@ -309,13 +315,23 @@ local function SquadSlotList(props: {
 	isLeader: boolean,
 	isLocked: boolean,
 	compact: boolean,
+	isGrid: boolean,
 })
 	local rowH = if props.compact then 30 else 34
+	local gap = if props.compact then 5 else 6
 	local slots: { [string]: any } = {
-		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, if props.compact then 5 else 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
+		Stack = if props.isGrid
+			then React.createElement("UIGridLayout", {
+				-- The caps of each slot stick out of its sides.
+				CellSize = UDim2.new(0.5, -SLOT_GRID_GAP / 2, 0, rowH),
+				CellPadding = UDim2.fromOffset(SLOT_GRID_GAP, gap),
+				FillDirectionMaxCells = 2,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			})
+			else React.createElement("UIListLayout", {
+				Padding = UDim.new(0, gap),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
 	}
 	for slotIdx = 1, Config.PARTY_MAX_PLAYERS do
 		local member = props.squadMembers[slotIdx]
@@ -445,8 +461,11 @@ local function SquadHeaderRow(props: {
 	})
 end
 
+-- Under the scroll and never in it: on a phone it was the last thing of a list nobody scrolls.
 local function ChainedLaunchButton(props: {
-	layoutOrder: number,
+	padX: number,
+	padY: number,
+	height: number,
 	view: HubViewState,
 	hovered: boolean,
 	buttonRef: any,
@@ -459,8 +478,9 @@ local function ChainedLaunchButton(props: {
 
 	return React.createElement("Frame", {
 		Name = "LaunchButtonFrame",
-		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, 50),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -props.padY),
+		Size = UDim2.new(1, -2 * props.padX, 0, props.height),
 		BackgroundTransparency = 1,
 		ZIndex = 6,
 	}, {
@@ -551,15 +571,17 @@ end
 local function DifficultyHeader(props: {
 	layoutOrder: number,
 	protocols: ProtocolChoice.View,
+	touch: boolean,
 	hoveredKey: string?,
 	onHover: (string?) -> (),
 	onProtocols: (() -> ())?,
 })
 	local onProtocols = props.onProtocols
 	local inUse = props.protocols.count > 0
+	local buttonHeight = if props.touch then 40 else 28
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
-		Size = UDim2.new(1, 0, 0, if onProtocols then 28 else 15),
+		Size = UDim2.new(1, 0, 0, if onProtocols then buttonHeight else 15),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 	}, {
@@ -585,7 +607,7 @@ local function DifficultyHeader(props: {
 					order = 1,
 					hoverId = "squad_protocols",
 					width = PROTOCOLS_BUTTON_WIDTH,
-					height = 28,
+					height = buttonHeight,
 					text = if inUse then `PROTOCOLOS · {props.protocols.bonus}` else "PROTOCOLOS",
 					rimColor = if inUse then ui.EMBER_CORE else ui.BRONZE,
 					textColor = if inUse then ui.EMBER_CORE else ui.PARCHMENT,
@@ -601,9 +623,10 @@ end
 -- Opens the blessings beside the squad, and says which ones the run would have.
 local function blessingsButton(props: SquadPanelProps, padX: number, onBlessings: () -> ())
 	local inUse = props.blessings ~= ""
+	local height = if props.touch then 40 else BLESSINGS_BUTTON_HEIGHT
 	return React.createElement("Frame", {
 		LayoutOrder = 6,
-		Size = UDim2.new(1, 0, 0, BLESSINGS_BUTTON_HEIGHT),
+		Size = UDim2.new(1, 0, 0, height),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 	}, {
@@ -611,7 +634,7 @@ local function blessingsButton(props: SquadPanelProps, padX: number, onBlessings
 			order = 1,
 			hoverId = "squad_blessings",
 			width = props.width - 2 * padX,
-			height = BLESSINGS_BUTTON_HEIGHT,
+			height = height,
 			text = if inUse then `BENDICIONES · {props.blessings}` else "BENDICIONES",
 			rimColor = if inUse then ui.EMBER_CORE else ui.BRONZE,
 			textColor = if inUse then ui.EMBER_CORE else ui.PARCHMENT,
@@ -649,6 +672,7 @@ end
 export type SquadPanelProps = {
 	width: number,
 	compact: boolean,
+	touch: boolean,
 	localUserId: number,
 	view: HubViewState,
 	protocols: ProtocolChoice.View,
@@ -665,7 +689,8 @@ export type SquadPanelProps = {
 local function SquadPanel(props: SquadPanelProps)
 	local view = props.view
 	local padX = if props.compact then 12 else 14
-	local padY = if props.compact then 10 else 12
+	local padY = if props.compact then 8 else 12
+	local launchHeight = if props.compact then LAUNCH_HEIGHT_COMPACT else LAUNCH_HEIGHT
 
 	return React.createElement("Frame", {
 		Name = "SquadPanel",
@@ -680,7 +705,7 @@ local function SquadPanel(props: SquadPanelProps)
 		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 		Edge = React.createElement(ui.Outline, { color = ui.IRON_DARK, thickness = 1.4 }),
 		Body = React.createElement("ScrollingFrame", {
-			Size = UDim2.fromScale(1, 1),
+			Size = UDim2.new(1, 0, 1, -(launchHeight + padY)),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Active = true,
@@ -704,7 +729,7 @@ local function SquadPanel(props: SquadPanelProps)
 			}),
 			HeaderRow = React.createElement(SquadHeaderRow, {
 				layoutOrder = 1,
-				buttonHeight = if props.compact then 30 else 28,
+				buttonHeight = if props.touch then 40 elseif props.compact then 30 else 28,
 				view = view,
 				hoveredKey = props.hoveredKey,
 				onHover = props.onHover,
@@ -717,10 +742,12 @@ local function SquadPanel(props: SquadPanelProps)
 				isLeader = view.isLeader,
 				isLocked = view.isLocked,
 				compact = props.compact,
+				isGrid = props.compact and props.width >= SLOT_GRID_WIDTH,
 			}),
 			DiffHeader = React.createElement(DifficultyHeader, {
 				layoutOrder = 3,
 				protocols = props.protocols,
+				touch = props.touch,
 				hoveredKey = props.hoveredKey,
 				onHover = props.onHover,
 				onProtocols = props.onProtocols,
@@ -728,6 +755,7 @@ local function SquadPanel(props: SquadPanelProps)
 			DiffRow = React.createElement(DifficultySelector, {
 				layoutOrder = 4,
 				panelWidth = props.width,
+				touch = props.touch,
 				selectedDifficulty = view.myDifficulty,
 				isLeader = view.isLeader,
 				isLocked = view.isLocked,
@@ -737,14 +765,16 @@ local function SquadPanel(props: SquadPanelProps)
 			}),
 			DiffDesc = difficultySummary(5, view.myDifficulty),
 			Blessings = if props.onBlessings then blessingsButton(props, padX, props.onBlessings) else nil,
-			LaunchButton = React.createElement(ChainedLaunchButton, {
-				layoutOrder = 7,
-				view = view,
-				hovered = props.hoveredKey == "launch_cta",
-				buttonRef = props.launchRef,
-				onHover = props.onHover,
-				onLaunchFeedback = props.onLaunchFeedback,
-			}),
+		}),
+		LaunchButton = React.createElement(ChainedLaunchButton, {
+			padX = padX,
+			padY = padY,
+			height = launchHeight,
+			view = view,
+			hovered = props.hoveredKey == "launch_cta",
+			buttonRef = props.launchRef,
+			onHover = props.onHover,
+			onLaunchFeedback = props.onLaunchFeedback,
 		}),
 	})
 end

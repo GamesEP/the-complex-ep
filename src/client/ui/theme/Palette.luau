@@ -82,7 +82,8 @@ function Theme.upgradeBanner(compact: boolean, inset: number)
 		top = Theme.MARGIN + inset + (if compact then 42 else 52),
 		header = 28,
 		gap = 8,
-		card = if compact then 74 else 92,
+		-- Taller where the cards are narrower: the text wraps to more lines.
+		card = if compact then 100 else 92,
 	}
 end
 

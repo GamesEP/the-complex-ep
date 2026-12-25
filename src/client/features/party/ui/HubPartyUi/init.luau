@@ -67,6 +67,7 @@ local THUMB_CLEARANCE = 2 * Config.THUMBSTICK_RADIUS + Config.TOUCH_MARGIN + 4
 
 local PANE_GAP = 12
 local TAB_GAP = 8
+local TABS_TOP = 46
 -- What the longest tab takes with its count. Narrower ones go without it.
 local COUNTED_TAB_WIDTH = 130
 
@@ -86,6 +87,7 @@ type RootProps = Props & { world: Instance }
 
 type PartyTabsBarProps = {
 	width: number,
+	height: number,
 	activeTab: PartyTab,
 	activeRef: any,
 	protocols: ProtocolChoice.View,
@@ -147,8 +149,8 @@ local function PartyTabsBar(props: PartyTabsBarProps)
 	end
 	return React.createElement("Frame", {
 		Name = "HubPartyTabs",
-		Position = UDim2.fromOffset(0, 46),
-		Size = UDim2.new(1, 0, 0, 32),
+		Position = UDim2.fromOffset(0, TABS_TOP),
+		Size = UDim2.new(1, 0, 0, props.height),
 		BackgroundTransparency = 1,
 		ZIndex = 5,
 	}, children)
@@ -175,7 +177,7 @@ type HubPartyWindowProps = {
 	onClose: () -> (),
 }
 
-local function HubPartyHeader(props: { compact: boolean, onClose: () -> () })
+local function HubPartyHeader(props: { compact: boolean, touch: boolean, onClose: () -> () })
 	return React.createElement("Frame", {
 		Name = "HubPartyHeader",
 		Size = UDim2.new(1, 0, 0, 32),
@@ -183,7 +185,7 @@ local function HubPartyHeader(props: { compact: boolean, onClose: () -> () })
 		ZIndex = 5,
 	}, {
 		Title = React.createElement("TextLabel", {
-			Size = UDim2.new(1, -46, 1, 0),
+			Size = UDim2.new(1, -62, 1, 0),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
 			TextSize = if props.compact then 16 else 20,
@@ -199,7 +201,7 @@ local function HubPartyHeader(props: { compact: boolean, onClose: () -> () })
 			Name = "HubCloseMenuButton",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.fromScale(1, 0.5),
-			Size = UDim2.fromOffset(36, 32),
+			Size = if props.touch then UDim2.fromOffset(52, 40) else UDim2.fromOffset(36, 32),
 			BackgroundColor3 = ui.BLOOD,
 			BackgroundTransparency = 0.08,
 			BorderSizePixel = 0,
@@ -255,6 +257,7 @@ local function windowPanes(props: HubPartyWindowProps, innerW: number): { [strin
 		panes.Squad = React.createElement(SquadPanel, {
 			width = leftW,
 			compact = props.compact,
+			touch = props.touch,
 			localUserId = localPlayer.UserId,
 			view = props.view,
 			protocols = props.protocols,
@@ -307,7 +310,8 @@ local function HubPartyWindow(props: HubPartyWindowProps)
 	local padTop = if props.compact then 14 else 16
 	local padBottom = if props.compact then 12 else 14
 	local innerW = props.panelW - 2 * padX
-	local bodyTop = if props.twoColumn then 46 else 86
+	local tabsH = if props.touch then ui.BUTTON_HEIGHT else 32
+	local bodyTop = if props.twoColumn then TABS_TOP else TABS_TOP + tabsH + 6
 
 	return React.createElement("Frame", {
 		Name = "HubPartyPanel",
@@ -346,6 +350,7 @@ local function HubPartyWindow(props: HubPartyWindowProps)
 			}),
 			Header = React.createElement(HubPartyHeader, {
 				compact = props.compact,
+				touch = props.touch,
 				onClose = props.onClose,
 			}),
 			Divider = React.createElement("Frame", {
@@ -359,6 +364,7 @@ local function HubPartyWindow(props: HubPartyWindowProps)
 			Tabs = if not props.twoColumn
 				then React.createElement(PartyTabsBar, {
 					width = innerW,
+					height = tabsH,
 					activeTab = props.activeTab,
 					activeRef = props.focus.tab,
 					protocols = props.protocols,
@@ -435,7 +441,8 @@ local function HubPartyUi(props: RootProps): any
 	local twoColumn = not compact and availableW >= 780
 	local headerClear = (if compact then 48 else 64) + (if #invites > 0 then 64 else 0)
 	local areaTop = topOffset + headerClear
-	local areaH = math.max(metrics.room.Y - areaTop - ui.MARGIN, 260)
+	-- A short screen has no height to spare under the window.
+	local areaH = math.max(metrics.room.Y - areaTop - (if compact then 8 else ui.MARGIN), 260)
 	local betweenThumbs = metrics.room.X - 2 * THUMB_CLEARANCE
 	local panelW =
 		math.min(availableW, if twoColumn then 940 else math.max(NARROW_WIDTH, math.min(COMPACT_WIDTH, betweenThumbs)))

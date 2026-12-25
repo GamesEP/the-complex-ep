@@ -224,3 +224,8 @@ The UI re-lays-out inside a box that really is 667x375, so "does this column rea
 button" has a true answer. Clear both to go back. Measure overlap by walking `PlayerGui` and
 comparing `AbsolutePosition`/`AbsoluteSize` — `AbsolutePosition` is inset-relative, so calibrate
 with a probe frame rather than reasoning about the inset.
+
+**What to look for at each size**: text whose `TextFits` is false, anything outside the viewport, texts of two
+panels that cross, and on touch a button with a side under 28 real pixels. A header too short for a finger
+keeps its look with a clear button around the chip (`RerollButton`). Whatever starts or closes something stays
+out of the scroll.

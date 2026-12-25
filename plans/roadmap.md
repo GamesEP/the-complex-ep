@@ -1057,7 +1057,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** Blind playtest with a teammate/tester who reads no instructions clears Floor 1 and
     uses dash, parry, and 1-of-3 upgrades naturally.
 
-- [ ] **RP-13 · Full responsive Hazard Arc UI audit across all viewports**
+- [~] **RP-13 · Full responsive Hazard Arc UI audit across all viewports**
   - **Area:** UI / QA · **Depends on:** `RP-08`, `RP-10`, `RP-11`
   - **Work:** Audit every ScreenGui (`CombatHud`, `UpgradeChoice`, `RunResult`, `StartScreen`,
     `HubPartyUi`, `SkillTree`, `Settings`, `BuildStamp`) across: 1920×1080, 2560×1080 ultrawide,
@@ -1069,6 +1069,12 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     Studio's captures do not show it.
   - **Verify:** Every screen passes `make test ONLY=layout` and Studio multi-resolution verification
     checklist with zero clipping or off-screen buttons.
+  - **Measured in Studio 2026-12-25**, at 1920×1080, 2560×1080, 1024×768 (mouse and touch) and 667×375: start
+    screen, HUD with three made-up companions, a boss, three protocols and every badge, the upgrade cards, the
+    replace view, the wipe, the result, the settings window, the squad panel with its tabs, and the tree. Nothing is off screen or
+    crossed. Fixed on the way: card texts cut on a phone, the launch button below the scroll, and targets too small for a finger.
+    With all nine effects on at once a phone loses the last three. **Remaining:** a real phone, the 8 px labels, and a
+    portrait phone, where the sector header covers the vitals.
 
 ### 3D. Security, Stability & Performance Hardening
 

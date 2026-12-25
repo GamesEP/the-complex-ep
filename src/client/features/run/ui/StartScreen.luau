@@ -38,6 +38,7 @@ local FOOTER_GAP = 8
 type DifficultyBarProps = {
 	currentId: string,
 	compact: boolean,
+	touch: boolean,
 }
 
 local function DifficultyBar(props: DifficultyBarProps)
@@ -65,7 +66,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 				BorderSizePixel = 0,
 				AutoButtonColor = false,
 				Font = ui.DISPLAY_FONT,
-				TextSize = if props.compact then 11 else 13,
+				TextSize = 13,
 				TextColor3 = if selected then ui.INK else ui.TEXT,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Text = def.shortName,
@@ -123,7 +124,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 		}),
 		Row = React.createElement("Frame", {
 			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 36),
+			Size = UDim2.new(1, 0, 0, if props.touch then 48 else 36),
 			BackgroundTransparency = 1,
 			ZIndex = CONTENT_Z + 1,
 		}, buttons),
@@ -133,7 +134,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 11,
+			TextSize = if props.compact then 13 else 11,
 			TextColor3 = currentDef.color,
 			TextWrapped = true,
 			Text = summary,
@@ -378,6 +379,7 @@ local function StartRunScreen(props: StartRunScreenProps): any
 					Difficulty = React.createElement(DifficultyBar, {
 						currentId = currentDifficulty,
 						compact = metrics.compact,
+						touch = metrics.touch,
 					}),
 					Loadout = React.createElement(BaseLoadoutPanel),
 				}),

@@ -22,7 +22,7 @@ type Props = {
 
 -- Its side in design units, so a screen can leave room for it.
 function SettingsButton.size(touch: boolean): number
-	return if touch then 44 else 36
+	return if touch then 52 else 36
 end
 
 function SettingsButton.Button(props: Props): any

@@ -131,7 +131,7 @@ local function CardBodyText(props: {
 			Size = UDim2.new(1, if hasSeal then -26 else 0, 0, 14),
 			BackgroundTransparency = 1,
 			Font = ui.TITLE_FONT,
-			TextSize = if compact then 9 else 10,
+			TextSize = if compact then 11 else 10,
 			TextColor3 = props.categoryColor,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -140,10 +140,11 @@ local function CardBodyText(props: {
 		}),
 		Title = React.createElement("TextLabel", {
 			Position = UDim2.fromOffset(0, if compact then 15 else 17),
-			Size = UDim2.new(1, if compact then -54 else -64, 0, if compact then 20 else 24),
+			-- On a compact card the emblem sits lower and leaves it the whole width.
+			Size = UDim2.new(1, if compact then 0 else -64, 0, if compact then 20 else 24),
 			BackgroundTransparency = 1,
 			Font = ui.DISPLAY_FONT,
-			TextSize = if compact then 15 else 18,
+			TextSize = if compact then 16 else 18,
 			TextColor3 = ui.TEXT,
 			TextStrokeColor3 = ui.INK,
 			TextStrokeTransparency = 0.25,
@@ -154,10 +155,10 @@ local function CardBodyText(props: {
 		}),
 		Effect = React.createElement("TextLabel", {
 			Position = UDim2.fromOffset(0, if compact then 37 else 43),
-			Size = UDim2.new(1, if compact then -54 else -64, 0, if compact then 28 else 34),
+			Size = UDim2.new(1, if compact then -48 else -64, 0, if compact then 52 else 34),
 			BackgroundTransparency = 1,
 			Font = ui.BODY_FONT,
-			TextSize = if compact then 10 else 11,
+			TextSize = if compact then 12 else 11,
 			TextColor3 = ui.PARCHMENT,
 			TextStrokeColor3 = ui.INK,
 			TextStrokeTransparency = 0.45,
@@ -239,6 +240,7 @@ local function UpgradeCard(props: UpgradeCardProps)
 				kind = style.emblemKind,
 				color = style.auraColor,
 				compact = compact,
+				position = if compact then UDim2.new(1, -7, 0.64, 0) else nil,
 				zIndex = 4,
 			}),
 			Keycap = React.createElement(Gothic.KeycapSeal, {

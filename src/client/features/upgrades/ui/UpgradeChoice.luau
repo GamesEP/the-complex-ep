@@ -37,11 +37,16 @@ local UpgradeCard = require(script.Parent.UpgradeCard)
 local HOTKEY_PRIORITY = Enum.ContextActionPriority.High.Value + 50
 local CARD_ACTIONS: { Prompts.Action } = { "card1", "card2", "card3", "card4" }
 local MIN_CARD_WIDTH = 104
+-- The row of three on a compact screen: as wide as the vitals leave it, between these two.
+local COMPACT_ROW = NumberRange.new(430, 530)
 -- What three cards get on a phone: a fourth never makes them narrower than that.
 local MIN_FOUR_CARD_WIDTH = 136
 -- Brief grace delay when a brand-new offer opens so a mid-combat reflex press of E (Ability) or
 -- F (Block) never picks card 2 or 3 accidentally. Clicking or tapping a card works immediately.
 local OFFER_INPUT_GRACE_SECONDS = 0.35
+
+-- Its prompt goes to the left of the word, so that the word does not move with the device.
+local BACK_CHIP_SIZE = Vector2.new(92, 20)
 
 local BRONZE_BAR_GRADIENT = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(58, 28, 22)),
@@ -126,9 +131,10 @@ type CardLayout = { width: number, columns: number, shift: number }
 -- which moves right as far as the vitals column asks; a portrait phone stacks them two by two.
 local function cardLayout(cardCount: number, gap: number, compact: boolean, roomWidth: number): CardLayout
 	local available = roomWidth - 2 * ui.MARGIN
-	local narrowRow = math.min(if compact then 430 else 756, available)
+	local left = ui.MARGIN + ui.vitalsWidth(compact, roomWidth) + gap
+	local wanted = if compact then math.clamp(roomWidth - 2 * left, COMPACT_ROW.Min, COMPACT_ROW.Max) else 756
+	local narrowRow = math.min(wanted, available)
 	if cardCount > Config.UPGRADE_CHOICES then
-		local left = ui.MARGIN + ui.vitalsWidth(compact, roomWidth) + gap
 		local row = math.min(if compact then 760 else 1000, roomWidth - ui.MARGIN - left)
 		local width = math.floor((row - gap * (cardCount - 1)) / cardCount)
 		if width >= MIN_FOUR_CARD_WIDTH then
@@ -276,6 +282,40 @@ local function CardKeys(props: { order: number, cardCount: number }): any
 	}, children)
 end
 
+local function BackButton(props: { order: number, touch: boolean })
+	return React.createElement("TextButton", {
+		LayoutOrder = props.order,
+		-- A finger gets a clear button taller than the header, as in `RerollButton`.
+		Size = UDim2.fromOffset(BACK_CHIP_SIZE.X, if props.touch then ui.BUTTON_HEIGHT else BACK_CHIP_SIZE.Y),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Text = "",
+		[React.Event.Activated] = UpgradeStore.cancelReplace,
+	}, {
+		Chip = React.createElement("TextLabel", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromOffset(BACK_CHIP_SIZE.X, BACK_CHIP_SIZE.Y),
+			BackgroundColor3 = ui.STEEL,
+			BorderSizePixel = 0,
+			Font = ui.DISPLAY_FONT,
+			TextSize = 11,
+			TextColor3 = ui.TEXT,
+			Text = "VOLVER",
+		}, {
+			Corner = React.createElement(ui.Round, { radius = 2 }),
+			Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+			Prompt = React.createElement(ui.InputGlyph, {
+				action = "back",
+				isGamepadOnly = true,
+				size = 16,
+				anchorPoint = Vector2.new(0, 0.5),
+				position = UDim2.new(0, 4, 0.5, 0),
+			}),
+		}),
+	})
+end
+
 local function UpgradeHeaderRow(props: {
 	title: string,
 	accent: Color3,
@@ -359,30 +399,7 @@ local function UpgradeHeaderRow(props: {
 					})
 					else nil,
 				CancelReplace = if props.replacing
-					then React.createElement("TextButton", {
-						LayoutOrder = 5,
-						-- The prompt goes to the left of the word, so that it does not move with the device.
-						Size = UDim2.fromOffset(92, 20),
-						BackgroundColor3 = ui.STEEL,
-						BorderSizePixel = 0,
-						Font = ui.DISPLAY_FONT,
-						TextSize = 11,
-						TextColor3 = ui.TEXT,
-						Text = "VOLVER",
-						[React.Event.Activated] = function()
-							UpgradeStore.cancelReplace()
-						end,
-					}, {
-						Corner = React.createElement(ui.Round, { radius = 2 }),
-						Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
-						Prompt = React.createElement(ui.InputGlyph, {
-							action = "back",
-							isGamepadOnly = true,
-							size = 16,
-							anchorPoint = Vector2.new(0, 0.5),
-							position = UDim2.new(0, 4, 0.5, 0),
-						}),
-					})
+					then React.createElement(BackButton, { order = 5, touch = props.touch })
 					else nil,
 			}),
 		}),

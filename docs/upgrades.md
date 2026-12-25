@@ -69,6 +69,10 @@ While `UpgradeChoice` has an active offer during `"fighting"` or `"transition"`:
 moves right just enough to clear the vitals column (`ui.vitalsWidth`), because teammates' bars and the
 passive badges hang there. A portrait phone has no room for that and shows them two by two.
 
+A compact card is taller than a desktop one, and its emblem sits under the title. The longest texts are a
+swapped ability (`Reemplaza hueco · …`) and a swapped infusion: measure those after touching the card, on a
+phone and with four cards.
+
 ## Rarities (`CD-06`)
 
 `UpgradePool.rollRoomOffer(build, options, rng, floor)` picks the cards, then remakes each

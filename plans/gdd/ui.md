@@ -103,8 +103,7 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
   mando). Mientras el banner está visible, `Q` / `E` / `F` eligen tarjeta sin activar Dash,
   Habilidad ni Bloqueo (`Shift` y ratón siguen activos para pelear sin cortes).
 - Con la ventaja *Visión Amplia* hay una cuarta tarjeta (`G`, o cruceta abajo), y con *Mano del
-  Destino* un botón para volver a tirar la oferta (`C`, o pulsar el stick derecho). *(Sin construir:
-  `RP-06`.)*
+  Destino* un botón para volver a tirar la oferta (`C`, o pulsar el stick derecho).
 - Un indicador de cola (`+N`) junto al banner cuando hay más elecciones pendientes detrás de la
   actual.
 - El **marco de cada tarjeta lleva el color de su rareza** (azul Rara, violeta Épica, dorado

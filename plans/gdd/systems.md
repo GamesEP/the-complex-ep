@@ -163,7 +163,6 @@ estadísticas y pasivas de movimiento (`Doble Salto`, `Doble Dash`).
 
 **Cambia VS-01 (2026-12-22):** el pool ya no son las 9 habilidades para todos. Cada jugador empieza
 con 3 (`Torbellino`, `Estocada`, `Santuario`) y desbloquea las demás ([unlocks.md](unlocks.md)).
-*(Sin construir: hoy siguen saliendo las 9, hasta `RP-06`.)*
 
 ---
 

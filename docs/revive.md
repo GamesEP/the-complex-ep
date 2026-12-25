@@ -123,4 +123,4 @@ says so with `ReviveWindow(open)`. That remote gives nothing, so lying in it is 
 
 - Live Studio Play verifying solo & multi-client (2–4 clients) `Downed` pose, 20 s `WipeReviveModal` countdown & `SurrenderWipe`, real Roblox death animation on countdown expiry, zero auto-respawn on `RunResult`, and clean `LoadCharacter()` on `RetryRun` / `ReturnToHub`.
 - `LoadCharacterAsync` failing or never returning: only seen with a fake player.
-- The group revive: enemies and waves going on after a wipe that did not end the run, the new body of a member who died, the button at 844x390 with touch, with a gamepad and with `keyboardOnly`, and where the focus goes when Roblox's purchase window closes. A real purchase needs the product created in Creator Hub.
+- The group revive with two clients, with a gamepad, and where the focus goes when Roblox's purchase window closes. A real purchase needs the product created in Creator Hub. With one player it has been seen: the room and the boss go on, a member who died gets a new body, and the screen fits at 844x390.

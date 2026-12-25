@@ -41,12 +41,12 @@ planta y volviendo más fuertes después de cada run.
 |---|---|---|
 | pillars | agreed | 3 pilares con descartes y fantasía definidos |
 | loop | agreed | run de 5 plantas × 5 salas (15–20 min), momento, run, abandono (`HS-03`) y motivos de sesión cerrados |
-| systems | agreed | Combate, Mejoras de run, Hub, Grupos (`HS-03`) y Abatido/Revivir (`HS-04`) cerrados. **Combate profundo** (2026-12-03): Dodge offset, Esquiva perfecta, Golpe de Gracia, legibilidad, Rango de Estilo, Élites, Rarezas, Sobrecarga e Infusiones `agreed` con números propuestos (todo `CD-01`–`CD-09` implementado). **Fase 3** (2026-12-23): Lobby con todos a la vista, Seguir juntos, Protocolos de Contención y revivir pagado cerrados, sin construir |
-| progression | agreed | Cenizas, extras (×3 como máximo), Reto semanal y productos de Robux cerrados. Falta revisar la lista de 12 Hazañas |
+| systems | agreed | Combate, Mejoras de run, Hub, Grupos (`HS-03`) y Abatido/Revivir (`HS-04`) cerrados. **Combate profundo** (2026-12-03): Dodge offset, Esquiva perfecta, Golpe de Gracia, legibilidad, Rango de Estilo, Élites, Rarezas, Sobrecarga e Infusiones `agreed` con números propuestos (todo `CD-01`–`CD-09` implementado). **Fase 3** (2026-12-23): Lobby con todos a la vista, Seguir juntos, Protocolos de Contención y revivir pagado implementados; falta probarlos con dos jugadores |
+| progression | agreed | Cenizas, extras (×3 como máximo), Reto semanal y productos de Robux implementados; faltan los productos en Creator Hub. Falta revisar la lista de 12 Hazañas, sin construir |
 | unlocks | drafted | puesto en la pared este, 42 nodos, 3 habilidades libres + 15 por desbloquear y 4 ventajas, con precios. Nodos, 3 primeras habilidades nuevas y botones aprobados; las otras 6 quedan para después de la v1 |
 | content | agreed | 6 arquetipos de enemigo (`HS-01`), 4 jefes Oh/My/Gon/OhMyGon (`HS-02`), estructura de salas y dificultad cerrados |
-| ui | agreed | CombatHud (+ Squad Vitals & BossPhase), UpgradeChoice, RunResult (+ Volver al hub) y HubPartyUi implementados; pendientes de Fase 3: Árbol, Bendiciones, Protocolos y el resultado en grupo |
-| technical | agreed | 25 enemigos simultáneos, 30 FPS móvil / 60 FPS PC, Streaming OFF, `Config.HUB_MAX_PLAYERS = 24` (`HS-03`), entrada unificada y descartes técnicos cerrados |
+| ui | agreed | CombatHud (+ Squad Vitals & BossPhase), UpgradeChoice, RunResult (+ Volver al hub) y HubPartyUi implementados, con Árbol, Protocolos, Bendiciones y el resultado en grupo de la Fase 3; pendiente: Hazañas |
+| technical | agreed | 32 enemigos simultáneos, 30 FPS móvil / 60 FPS PC, Streaming OFF, `Config.HUB_MAX_PLAYERS = 24` (`HS-03`), entrada unificada y descartes técnicos cerrados |
 | scope | agreed | Corte jugable, Una planta, Run en solitario (5 plantas + Oh/My/Gon/OhMyGon) y Grupos (Hub, Parties, Teleport y Revivir) implementados en `develop` con `make check` en verde; el viaje entre places está probado con un jugador |
 
 ## Preguntas abiertas

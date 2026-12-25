@@ -1298,19 +1298,26 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** Each feat pays once and never again after rejoining; badges awarded on a published
     server.
 
-- [ ] **RP-33 · Containment protocols & weekly trial**
+- [~] **RP-33 · Containment protocols & weekly trial**
   - **Area:** Run / Balance · **Depends on:** `RP-05`, `RP-30`
   - **Work:** The six protocols of `plans/gdd/systems.md`, chosen by the leader in the party panel and
     checked by the server against every member's profile, never against teleport data. The weekly pair
     is a pure function of the UTC week number, and its 300 Cenizas are paid once per week.
   - **Verify:** `selfTest` for the bonus sum, the unlock rule and the week change; each protocol
     measured in Studio; `Config.MAX_ACTIVE_ENEMIES` is never exceeded with Horda.
+  - **Checked 2026-12-24:** in Studio with one player: Horda and Acero in the first waves (14 enemies, one of them
+    elite), Prisa (15 to 17.2 studs/s), Sangre Cara (8 to 10 damage), Sequía (30 to 15 health), the bonus in
+    the payout, the 300 paid once at floor 3, the protocols kept by playing again, and the panel with quick
+    taps, in Fácil, locked, and at 1096×623, 844×390 and 667×375.
+  - **Remaining:** Lazo Frágil and a group with a locked member (two clients), a real gamepad, and the
+    choice carried by a published teleport. With 4 players the cap of 32 leaves Horda with nothing to add in
+    33 of 60 waves in Difícil and 44 of 60 in Zona Muerta.
 
 ### 3K. Simple Robux
 
 Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
 
-- [ ] **RP-34 · Purchases that are never lost or granted twice**
+- [~] **RP-34 · Purchases that are never lost or granted twice**
   - **Area:** Monetization / Server · **Depends on:** `RP-04`
   - **Work:** One server feature that handles receipts, started by **both** places: Roblox can deliver
     an unfinished purchase in any server of the experience, and a server without a handler accepts it
@@ -1323,8 +1330,11 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
     Run, and back in the Lobby.
   - **Known limits (from `RP-04`):** cap `purchaseIds`; `saveAsync` makes one save attempt, so repeat
     it inside its deadline.
+  - **Checked 2026-12-24:** in Studio with one player and simulated receipts: a repeated receipt gives nothing, and one
+    with no wipe open is kept. **Remaining:** the products in Creator Hub (every id is still `0`), then a real
+    purchase in the develop experience, left before it is confirmed and found after rejoining.
 
-- [ ] **RP-35 · Paid group revive**
+- [~] **RP-35 · Paid group revive**
   - **Area:** Revive / Monetization · **Depends on:** `RP-34`
   - **Work:** Build the offer on the wipe screen as in *Muerte y revivir* (`plans/gdd/systems.md`): any member
     pays, countdown paused up to 30 s while a purchase window is open, full health and 3 s of
@@ -1332,8 +1342,12 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
     `Config.WIPE_REVIVE_ROBUX` with the price read from Roblox. Update `docs/revive.md`.
   - **Verify:** `selfTest` for the pause limit and for late and double payments; 2-client test where
     one pays and both return.
+  - **Checked 2026-12-24:** in Studio with one player: reviving with a saved revive and with a simulated purchase, downed
+    and dead, in a normal room and in a boss room (the boss keeps its health); the pause; full health and the
+    immunity; the wipe screen with keyboard only and at 844×390. **Remaining:** two clients, and the button
+    with a real price.
 
-- [ ] **RP-36 · Group blessings**
+- [~] **RP-36 · Group blessings**
   - **Area:** Monetization / Combat · **Depends on:** `RP-34`, `RP-30`
   - **Work:** Four blessings, saved charges and two slots per party. Read what is armed from the owner's
     profile, not teleport data; spend the charge when the first room is cleared. Effects go through the
@@ -1341,20 +1355,28 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
   - **Verify:** `selfTest` for slot conflicts, the owner leaving early and a run that never starts, and
     that no combat blessing beats one Común card; 2-client test where both get the effect and only the
     owner's charge is spent.
+  - **Checked 2026-12-24:** in Studio with one player: the four effects, one combat blessing at a time beside Fortuna, the
+    charge taken at the first clear only, none taken when the run is lost in room 1, and none used by playing
+    again with nothing chosen. **Remaining:** two clients.
 
-- [ ] **RP-37 · Personal Cenizas boost**
+- [~] **RP-37 · Personal Cenizas boost**
   - **Area:** Monetization / Progression · **Depends on:** `RP-34`, `RP-05`
   - **Work:** 60 minutes of +100% Cenizas for the buyer; buying again adds time; a run that starts with
     it active keeps it to the end.
   - **Verify:** `selfTest` for adding time, expiry in mid-run and the ×3 limit.
+  - **Checked 2026-12-24:** in Studio with one player: the boost in the payout and on the result, and one bought in mid-run
+    adding 60 minutes. **Remaining:** a real purchase.
 
-- [ ] **RP-38 · Blessings tab in the party panel**
+- [~] **RP-38 · Blessings tab in the party panel**
   - **Area:** UI · **Depends on:** `RP-36`, `RP-37`
   - **Work:** Third tab in `HubPartyUi`, following `docs/ui-design-system.md`: charges owned, the two
     slots and who filled them, boost time left, products with their live price. Says before buying that
     the boost also runs while offline. No popups anywhere.
   - **Verify:** `make test ONLY=ui` passes; readable and usable at 667×375, with touch and gamepad;
     empty when `ROBUX_PRODUCTS` is off.
+  - **Checked 2026-12-24:** in Studio with one player and no product ids: charges, the saved revive, the boost and the two
+    slots, at 1096×623 and 844×390, and choosing the next blessings on the result. **Remaining:** the products
+    with their price and Roblox's purchase window, a real phone and a real gamepad.
 
 ---
 

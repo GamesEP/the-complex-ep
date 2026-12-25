@@ -1,5 +1,7 @@
 # Telemetry: reading a published server
 
+This is about what breaks. What players do is [analytics.md](analytics.md).
+
 **Roblox gives you no server log file.**
 
 In Studio the client and the server share a process, so the output window has everything and the

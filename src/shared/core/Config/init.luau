@@ -14,6 +14,7 @@
 
 local PARTS = {
 	"Abilities",
+	"Analytics",
 	"Animations",
 	"Audio",
 	"Combat",

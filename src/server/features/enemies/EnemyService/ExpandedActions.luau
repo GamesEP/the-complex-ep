@@ -179,6 +179,7 @@ function ExpandedActions.step(list: { TargetEntry }, t: number)
 		local blast = pendingBlasts[i]
 		if t >= blast.detonateAt then
 			table.remove(pendingBlasts, i)
+			board.attackerKind = "exploder"
 			detonatePendingBlast(blast, list)
 		end
 	end

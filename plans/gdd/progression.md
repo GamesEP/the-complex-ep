@@ -114,6 +114,22 @@ que ya pagan esos dos protocolos. Saltarse una semana no quita nada.
 **No hay rachas diarias ni premios que se pierdan por no entrar.** Se vuelve por ganas, no por miedo a
 perder algo.
 
+## Qué se mide
+
+**Decidido (2026-12-25).** Para saber si lo anterior funciona, el juego responde a tres preguntas:
+
+1. **Dónde acaban las runs.** Cuántos jugadores pasan del Lobby a lanzar una run, en grupo o en solitario, y
+   de ahí a empezarla, superar la primera sala, superar cada planta y ganar. De una run perdida: la planta,
+   la sala, la dificultad y qué tipo de enemigo hizo caer al último jugador.
+2. **Quién juega otra.** Cuántos juegan una segunda run sin salir del juego, y si lo hacen con el mismo grupo.
+3. **Qué compran.** Qué productos de Robux, y si fue en el Lobby o en la run. De las Cenizas, cuántas se
+   ganan (run, Hazaña, Reto semanal) y en qué se gastan (nodo, habilidad, ventaja).
+
+También se mide qué tarjetas de mejora se eligen y cuáles se dejan pasar.
+
+No se guarda quién es cada jugador: ni nombres ni identificadores. Las runs en las que un administrador usa sus
+herramientas no cuentan. Dónde se mira cada respuesta: [docs/analytics.md](../../docs/analytics.md).
+
 ## Robux
 
 **Decidido (2026-12-23). Con Robux nunca se compra una habilidad, un nodo del árbol, una ventaja de

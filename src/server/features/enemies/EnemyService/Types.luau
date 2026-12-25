@@ -155,6 +155,7 @@ export type ShockRing = {
 	damage: number,
 	hit: { [Player]: boolean },
 	part: Part,
+	attackerKind: string?,
 }
 
 export type HitInfo = {
@@ -186,6 +187,7 @@ export type HazardZone = {
 	armorShred: number?,
 	armorShredDuration: number?,
 	damagesEnemies: boolean?,
+	attackerKind: string?,
 	shellOrigin: Vector3,
 	partOuter: Part,
 	partShell: Part?,
@@ -326,6 +328,9 @@ export type Context = {
 	grid: SpatialGrid.Grid<Enemy>,
 	maxEnemyRadius: number,
 	debugAiMode: "normal" | "noAttack" | "frozen",
+	-- The kind of the enemy being stepped, or whose shot, zone, ring or blast is. Set by whoever is about
+	-- to call `hurt`, so that what it causes can be put down to somebody (`EnemyService.attackerKind`).
+	attackerKind: string?,
 }
 
 return {}

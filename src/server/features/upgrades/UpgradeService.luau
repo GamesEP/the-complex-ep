@@ -25,6 +25,8 @@ local UpgradeService = {}
 local builds: { [Player]: UpgradePool.PlayerBuild } = {}
 local receivedStarter: { [Player]: boolean } = {}
 local onUpgradesChanged: ((Player, number) -> ())? = nil
+-- The player chose a card: those of the offer, and which one.
+local onCardPicked: ((Player, { UpgradePool.UpgradeCard }, number) -> ())? = nil
 -- Card rarity weights lean rarer on higher floors (CD-06).
 local getFloor: (() -> number)? = nil
 
@@ -175,6 +177,7 @@ local function handlePick(player: Player, offerId: number, cardIndex: number, re
 	if not build then
 		return
 	end
+	local offer = UpgradePool.currentOffer(build)
 	local ok, healDelta = UpgradePool.applyPick(build, offerId, cardIndex, replaceSlot)
 	if not ok then
 		-- Resync current offer in case client state drifted.
@@ -185,6 +188,9 @@ local function handlePick(player: Player, offerId: number, cardIndex: number, re
 	pushOffer(player, build)
 	if onUpgradesChanged then
 		onUpgradesChanged(player, healDelta)
+	end
+	if onCardPicked and offer then
+		onCardPicked(player, offer.cards, cardIndex)
 	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -332,8 +338,13 @@ function UpgradeService.debugResetBuild(player: Player): (boolean, string?)
 	return true, "Build reset to Pillar 1 baseline"
 end
 
-function UpgradeService.start(dependencies: { onUpgradesChanged: ((Player, number) -> ())?, getFloor: (() -> number)? })
+function UpgradeService.start(dependencies: {
+	onUpgradesChanged: ((Player, number) -> ())?,
+	onCardPicked: ((Player, { UpgradePool.UpgradeCard }, number) -> ())?,
+	getFloor: (() -> number)?,
+})
 	onUpgradesChanged = dependencies.onUpgradesChanged
+	onCardPicked = dependencies.onCardPicked
 	getFloor = dependencies.getFloor
 	Players.PlayerAdded:Connect(track)
 	for _, player in ipairs(Players:GetPlayers()) do

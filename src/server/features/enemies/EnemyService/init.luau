@@ -496,6 +496,7 @@ local function step(dt: number)
 
 	-- Pass 2: execute each enemy's Brain + tactical movement.
 	for _, enemy in ipairs(enemies) do
+		ctx.attackerKind = enemy.kind
 		if not enemy.dead then
 			if aiMode == "frozen" then
 				continue
@@ -595,6 +596,7 @@ local function step(dt: number)
 	Projectiles.step(list, dt, t, ExpandedActions.hitsIceWall)
 	Hazards.stepHazardZones(list, t)
 	Hazards.stepShockRings(list, t)
+	ctx.attackerKind = nil
 	table.clear(stepCtx)
 end
 
@@ -671,6 +673,7 @@ function EnemyService.forget(player: Player)
 end
 
 EnemyService.spawn = Spawn.spawn
+EnemyService.attackerKind = Common.attackerKind
 EnemyService.releaseVictim = Grab.releaseVictim
 
 -- Rugido (taunt): this enemy targets `player` until `untilAt` (server time).

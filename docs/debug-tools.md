@@ -42,6 +42,12 @@ the result screen it changes only the next run. If
 they make the weekly trial at the current difficulty, it pays like the real one. Enemies already alive
 keep their speed. The panel has no button for it.
 
+## Commands and analytics
+
+The first command that acts on the run stops that server's runs from counting in the
+[analytics](analytics.md#what-does-not-count), until the server closes. A new command counts as one of
+those unless `DebugCommands.touchesRun` says otherwise.
+
 ## Simulated purchases
 
 `AdminCommand("simulatePurchase", { product, purchaseId? })` delivers a made-up Robux receipt through the

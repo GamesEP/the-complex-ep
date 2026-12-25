@@ -27,6 +27,9 @@ type Deps = {
 	extrasFor: ((Player) -> Progression.Extras)?,
 	-- Only the Lobby sells, so only it says whether buying is switched off (`PROGRESSION_PURCHASES`).
 	canBuy: ((Player) -> boolean)?,
+	-- Cenizas that went in or out of a profile, and what it has after them.
+	onEarned: ((Player, "run" | "trial", string, number, number) -> ())?,
+	onSpent: ((Player, Progression.PurchaseKind, string, number, number) -> ())?,
 	record: Record,
 }
 
@@ -88,6 +91,20 @@ function ProgressionService.beginRun()
 	end
 end
 
+-- `before` is the balance they are added to.
+local function reportEarned(player: Player, before: number, due: Progression.Due)
+	local onEarned = deps.onEarned
+	if not onEarned then
+		return
+	end
+	if due.run > 0 then
+		onEarned(player, "run", "run", due.run, before + due.run)
+	end
+	if due.trial > 0 then
+		onEarned(player, "trial", "weekly_trial", due.trial, before + due.run + due.trial)
+	end
+end
+
 -- Pays what `totals`, the whole run so far, is worth beyond what the run already paid. Safe to
 -- repeat. `final` says the run is over for this player, which is when it is recorded. `trialWeek` is
 -- the week whose trial the run is, if it is one.
@@ -100,6 +117,7 @@ local function pay(player: Player, totals: Progression.RunTotals, final: boolean
 	local extras = if deps.extrasFor then deps.extrasFor(player) else nil
 	local due = Progression.due(totals, extras, trialWeek, profile.weeklyTrial, ledger[userId])
 	if due.run > 0 or due.trial > 0 or due.isNewWin then
+		local before = profile.progression.currency
 		-- One update for all of it: Cenizas saved without their week would be paid again.
 		local applied = deps.updateProfile(player, function(data)
 			data.progression.currency += due.run + due.trial
@@ -115,6 +133,7 @@ local function pay(player: Player, totals: Progression.RunTotals, final: boolean
 		end
 		ledger[userId] = due.after
 		ProgressionService.publish(player)
+		reportEarned(player, before, due)
 	end
 
 	local after = due.after
@@ -164,10 +183,12 @@ local function purchase(player: Player, remote: string, kind: Progression.Purcha
 	end
 
 	local cost: number? = nil
+	local balance = 0
 	local applied = deps.updateProfile(player, function(data)
 		local after = Progression.buy(data.progression, kind, id)
 		if after then
 			cost = data.progression.currency - after.currency
+			balance = after.currency
 			-- Field by field: replacing the table would drop what a newer build added to it.
 			for key, value in after :: any do
 				(data.progression :: any)[key] = value
@@ -185,6 +206,9 @@ local function purchase(player: Player, remote: string, kind: Progression.Purcha
 		id = id,
 		cost = cost,
 	})
+	if deps.onSpent then
+		deps.onSpent(player, kind, id, cost, balance)
+	end
 end
 
 -- Remote "BuyTreeNode(id)". The contract serves the three from the Lobby only.

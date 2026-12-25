@@ -287,4 +287,9 @@ function Common.reportDamage(enemy: Enemy, before: number, by: Player?)
 	end
 end
 
+-- The kind of the enemy whose hit is landing, nil when none is.
+function Common.attackerKind(): string?
+	return ctx.attackerKind
+end
+
 return Common

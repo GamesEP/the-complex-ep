@@ -28,6 +28,8 @@ type Record = (string, string, string, { [string]: any }?) -> ()
 local RETRY_POLL_SECONDS = 0.25
 
 local onLaunchFailed: ((Player, string) -> ())? = nil
+-- Roblox accepted the trip of these players to a run of this difficulty.
+local onLaunched: (({ Player }, string) -> ())? = nil
 local isSmokeLaunch: ((TravelPlan.Launch) -> boolean)? = nil
 local record: Record? = nil
 local lastAttemptAt: { [number]: number } = {}
@@ -57,11 +59,15 @@ local function teleport(placeId: number, players: { Player }, options: TeleportO
 	return ok, if ok then nil else tostring(err)
 end
 
-local function teleportDataOf(player: Player): any
+local function joinDataOf(player: Player): { [string]: any }
 	local ok, joinData = pcall(function()
 		return player:GetJoinData()
 	end)
-	return if ok and type(joinData) == "table" then joinData.TeleportData else nil
+	return if ok and type(joinData) == "table" then joinData :: any else {}
+end
+
+local function teleportDataOf(player: Player): any
+	return joinDataOf(player).TeleportData
 end
 
 -- Sends `launch.members` into one fresh private Run server. `false, reason` when it did not start;
@@ -104,6 +110,9 @@ function Travel.launchParty(launch: TravelPlan.Launch): (boolean, string?)
 	if not ok then
 		report("launch-failed", err or "", { runPlaceId = runPlaceId, partyId = launch.partyId })
 		return false, "teleport_failed"
+	end
+	if onLaunched then
+		onLaunched(players, launch.difficulty)
 	end
 	return true, nil
 end
@@ -236,6 +245,17 @@ function Travel.ticket(player: Player): TravelPlan.Ticket?
 	return TravelPlan.parseTicket(teleportDataOf(player))
 end
 
+-- Who was in the run a player has just come back from, themselves included; nil if they come from anywhere
+-- else. Roblox vouches for the place, and only a group carries a ticket.
+function Travel.previousGroup(player: Player): { number }?
+	local runPlaceId = Environment.id("RUN_PLACE_ID")
+	if runPlaceId == 0 or joinDataOf(player).SourcePlaceId ~= runPlaceId then
+		return nil
+	end
+	local ticket = Travel.ticket(player)
+	return if ticket then ticket.members else { player.UserId }
+end
+
 -- Who leads the group in this Run, if anybody does, and everyone it saw, oldest first. Those who left
 -- are in it too.
 function Travel.roster(): (number?, { number })
@@ -312,9 +332,11 @@ end
 function Travel.start(deps: {
 	record: Record?,
 	onLaunchFailed: ((Player, string) -> ())?,
+	onLaunched: (({ Player }, string) -> ())?,
 	isSmokeLaunch: ((TravelPlan.Launch) -> boolean)?,
 })
 	record = deps.record
+	onLaunched = deps.onLaunched
 	onLaunchFailed = deps.onLaunchFailed
 	isSmokeLaunch = deps.isSmokeLaunch
 

@@ -1246,9 +1246,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** `make check` passes with the new suite; switching the Studio locale changes every
     screen with zero untranslated strings and zero clipped labels at 667×375.
 
-- [ ] **RP-24 · Analytics & funnel instrumentation**
+- [~] **RP-24 · Analytics & funnel instrumentation**
   - **Area:** Ops / Analytics · **Depends on:** `RP-05`, `RP-18`
-  - **Work:** Analytics is not in `plans/gdd/` yet — lock the questions first (in
+  - **Work:** Lock the questions first (in
     `progression.md`, next to what brings a player back): where players leave the
     Hub → party → run start → floor → boss → victory funnel, which enemy and room kill them, which
     1-of-3 cards are picked or skipped, how the permanent currency is earned and spent, whether groups
@@ -1262,6 +1262,11 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     a publish. Add `docs/analytics.md` and its row in `docs/README.md`.
   - **Verify:** A full staging run produces every funnel step once, in order, on the Creator Hub
     analytics dashboard; the pure event-mapping rules pass `selfTest`; `make check` passes.
+  - **Checked offline 2026-12-25:** the questions are in the GDD; two funnels, five custom events and the
+    Cenizas economy are wired in both places behind the flag `ANALYTICS` ([`docs/analytics.md`](../docs/analytics.md)).
+    `PlayEvents.selfTest` covers the steps, the fields and Roblox's limits; `make check` passes. **Left out:**
+    whether the buyer's group keeps playing, and a second run on another day. **Remaining:** a published run
+    that shows every step once in the Creator Hub dashboard, and the flag switched off there.
 
 ### 3G. Permanent Progression Content
 

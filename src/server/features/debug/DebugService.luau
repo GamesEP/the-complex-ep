@@ -37,6 +37,8 @@ export type Dependencies = {
 	spawnPoint: (number, number, Vector2, number, number) -> Vector3,
 	simulatePurchase: (Player, string, string?) -> (boolean, string?),
 	isAdmin: (Player) -> boolean,
+	-- A command is about to change the run, which stops being one that was only played.
+	onRunTouched: (() -> ())?,
 	record: ((string, string, string, { [string]: any }?, number?) -> ())?,
 }
 
@@ -109,6 +111,9 @@ function DebugService.execute(player: Player, action: string, payload: { [string
 		return false, `action "{action}" is not wired yet`
 	end
 
+	if deps and deps.onRunTouched and DebugCommands.touchesRun(action) then
+		deps.onRunTouched()
+	end
 	local ok, resultOrErr, message = pcall(handler, player, payload)
 	if not ok then
 		warn(`[DebugService] handler "{action}" errored: {resultOrErr}`)

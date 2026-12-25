@@ -256,6 +256,8 @@ make logs ARGS="--area progression"
 | `badge-failed` | `userId`, `badge` | Its Roblox badge was not awarded, and the detail says why. It is tried again when they join |
 | `bought` | `userId`, `kind`, `id`, `cost` | A purchase went through. `kind` is `node`, `ability` or `perk` |
 
+How much everybody earns and spends, in charts, is in [analytics.md](analytics.md#what-they-buy).
+
 Rooms cleared along the way are not recorded. Leaving from the result screen does not record the
 run a second time.
 

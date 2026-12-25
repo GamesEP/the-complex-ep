@@ -69,6 +69,8 @@ Config.FLAGS = {
 	PARTY_TELEPORT = { default = true },
 	-- Spending Cenizas on the tree, the abilities and the perks. What is owned keeps working.
 	PROGRESSION_PURCHASES = { default = true },
+	-- Sending play events to Roblox's dashboards. Nothing a player sees depends on it.
+	ANALYTICS = { default = true },
 } :: { [string]: { default: any, staff: boolean?, rollout: number? } }
 
 return Config

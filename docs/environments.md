@@ -258,6 +258,7 @@ end)
 | `PROGRESSION_PURCHASES` | Buying in the tree, the abilities and the perks | What is owned, and earning Cenizas | The reason on the button |
 | `ROBUX_PRODUCTS` | Offering anything for Robux | Receipts already paid, charges and boost already owned | No offers ([monetization.md](monetization.md#switching-every-offer-off)) |
 | `LOBBY_SHOPS` | The two mock shops | — | The stands do not open |
+| `ANALYTICS` | Sending play events to Roblox | Everything in the game, and `make logs` | Nothing ([analytics.md](analytics.md)) |
 
 There is no switch for saving. Stopping it would lose what players earn and leave paid receipts
 unconfirmed. When storage fails, each profile already stops by itself and says so

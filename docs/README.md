@@ -26,6 +26,7 @@ thirty-line comment block at the top of a module.
 | [ui-architecture.md](ui-architecture.md) | Screens, scaling, stores, hooks — and the rules that are not style choices |
 | [ui-design-system.md](ui-design-system.md) | The Reliquia Gótica design system: tokens, components, screen templates, HUD zones, per-input interaction rules, and what the code does not follow yet |
 | [telemetry.md](telemetry.md) | Reading a published server, and why silent failures must report |
+| [analytics.md](analytics.md) | What players do: which event answers each question, where to look in Creator Hub, why there are two funnels, and Roblox's limits |
 | [environments.md](environments.md) | Two experiences, what is live in each, and feature flags |
 | [testing.md](testing.md) | What can be checked without Studio, and what cannot |
 | [roblox-gotchas.md](roblox-gotchas.md) | Engine behaviour that has already cost somebody a day |

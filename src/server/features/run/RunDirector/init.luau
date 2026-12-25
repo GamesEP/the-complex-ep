@@ -44,6 +44,12 @@ type RunFeats = {
 	onFloorCleared: (floor: number) -> (),
 	onRunFinished: (isWon: boolean, difficulty: string) -> (),
 }
+-- What the analytics hear of a run (`EventReporter`).
+type RunEvents = {
+	onRunStarted: (difficulty: string) -> (),
+	onRoomCleared: (floor: number, room: number) -> (),
+	onRunLost: (floor: number, room: number, difficulty: string) -> (),
+}
 
 local world: Instance = nil :: any
 local worldBuilder: any = nil
@@ -66,6 +72,7 @@ local payRunFn: ((Progression.RunTotals, boolean, number?) -> ())? = nil
 local payLeaverFn: ((Player, Progression.RunTotals, number?) -> ())? = nil
 local blessings: RunBlessings? = nil
 local feats: RunFeats? = nil
+local events: RunEvents? = nil
 local autoStartScheduled = false
 local launchWaiting = false
 local expectedTeleportMembers: { number }? = nil
@@ -200,6 +207,9 @@ local function finishRoom(): RunFlow.RunStatus
 	end
 	if feats and flow.status == "victory" then
 		feats.onRunFinished(true, currentDifficulty)
+	end
+	if events then
+		events.onRoomCleared(flow.floor, flow.room)
 	end
 	syncWorldAttributes()
 	return flow.status
@@ -481,6 +491,9 @@ local function launchFreshRun()
 	BlastDoor.setOpen(false, true)
 	repositionPlayersToSpawn(true)
 	syncWorldAttributes()
+	if events then
+		events.onRunStarted(currentDifficulty)
+	end
 
 	-- Zero-pause starter 1-of-3 ability offer right as Floor 1 Room 1 opens.
 	if upgradeService then
@@ -556,6 +569,9 @@ function RunDirector.triggerWipe()
 	payEveryone()
 	if feats then
 		feats.onRunFinished(false, currentDifficulty)
+	end
+	if events then
+		events.onRunLost(flow.floor, flow.room, currentDifficulty)
 	end
 	Remotes.CombatSfx:FireAllClients("runDefeat", Vector3.new(0, 4, 0))
 	syncWorldAttributes()
@@ -905,6 +921,7 @@ function RunDirector.start(dependencies: {
 	payLeaver: ((Player, Progression.RunTotals, number?) -> ())?,
 	blessings: RunBlessings?,
 	feats: RunFeats?,
+	events: RunEvents?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -929,6 +946,7 @@ function RunDirector.start(dependencies: {
 	payLeaverFn = dependencies.payLeaver
 	blessings = dependencies.blessings
 	feats = dependencies.feats
+	events = dependencies.events
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied

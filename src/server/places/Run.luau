@@ -34,6 +34,7 @@ local ControlSettingsService = require(Server.features.controls.ControlSettingsS
 local DebugService = require(Server.features.debug.DebugService)
 local DropService = require(Server.features.drops.DropService)
 local EnemyService = require(Server.features.enemies.EnemyService)
+local EventReporter = require(Server.features.analytics.EventReporter)
 local FeatService = require(Server.features.progression.FeatService)
 local FlagService = require(Server.features.flags.FlagService)
 local LogSink = require(Server.features.telemetry.LogSink)
@@ -67,6 +68,7 @@ local function startCombat(world: Folder)
 	})
 	UpgradeService.start({
 		onUpgradesChanged = CombatService.applyUpgrades,
+		onCardPicked = EventReporter.onCardPicked,
 		getFloor = RunDirector.getFloor,
 	})
 	-- Each takes the other through its `start` rather than by path (CLAUDE.md): enemies hurt players
@@ -91,7 +93,10 @@ local function startCombat(world: Folder)
 		onSquadWipe = RunDirector.triggerWipe,
 		onPlayerDowned = CombatService.onPlayerDowned,
 		onPlayerRevived = CombatService.onPlayerRevived,
-		onFall = FeatService.onFall,
+		onFall = function()
+			FeatService.onFall()
+			EventReporter.onFall()
+		end,
 		onRescue = FeatService.onRescue,
 		tally = RunTally.add,
 		getModifiers = RunDirector.getModifiers,
@@ -159,6 +164,7 @@ local function startRunLoop(world: Folder)
 		payLeaver = ProgressionService.payLeaver,
 		blessings = BlessingService,
 		feats = FeatService,
+		events = EventReporter,
 		isAnyoneStanding = ReviveService.isAnyoneStanding,
 		isWipeOfferActive = ReviveService.isWipeOfferActive,
 		onPlayerDied = ReviveService.onCharacterDied,
@@ -190,6 +196,7 @@ local function startSupport(world: Folder)
 		spawnPoint = Waves.spawnPoint,
 		simulatePurchase = PurchaseService.simulate,
 		isAdmin = Admin.isAdmin,
+		onRunTouched = EventReporter.stopCounting,
 		record = LogSink.record,
 	})
 end
@@ -271,6 +278,16 @@ function Run.start()
 	-- environment and the build on the way up, which is the line every other line is read against.
 	LogSink.start()
 
+	-- Before anything that reports to it. It needs nothing below: a flag nobody has read yet has its default.
+	EventReporter.startRun({
+		place = Place.RUN,
+		isEnabled = function(player: Player): boolean
+			return FlagService.enabled("ANALYTICS", player)
+		end,
+		attackerKind = EnemyService.attackerKind,
+		record = LogSink.record,
+	})
+
 	-- Before anything here can yield: a receipt that finds no handler is marked as delivered and
 	-- lost. It waits for the profiles, which start below. See docs/monetization.md.
 	PurchaseService.start({
@@ -283,6 +300,7 @@ function Run.start()
 			if product == "groupRevive" then
 				ReviveService.onRevivePurchased(player)
 			end
+			EventReporter.onProductBought(player, product)
 		end,
 		record = LogSink.record,
 	})
@@ -305,12 +323,14 @@ function Run.start()
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
 		extrasFor = BlessingService.extrasFor,
+		onEarned = EventReporter.onEarned,
 		record = LogSink.record,
 	})
 	-- After the progression service, which publishes what it changes.
 	FeatService.start({
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
+		onEarned = EventReporter.onEarned,
 		record = LogSink.record,
 	})
 	-- After the profiles too.

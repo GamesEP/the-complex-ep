@@ -26,6 +26,8 @@ type ProfileData = ProfileSchema.ProfileData
 type Deps = {
 	readProfile: (Player) -> ProfileData?,
 	updateProfile: (Player, (ProfileData) -> ()) -> boolean,
+	-- Cenizas that went into a profile, and what it has after them.
+	onEarned: ((Player, "feat", string, number, number) -> ())?,
 	record: (string, string, string, { [string]: any }?) -> (),
 }
 
@@ -60,6 +62,7 @@ local function grant(player: Player, ids: { string })
 	if not outcome.isChanged then
 		return
 	end
+	local balance = profile.progression.currency
 	-- One update for all of it: Cenizas saved without their mark would be paid again.
 	local applied = deps.updateProfile(player, function(data)
 		data.featRevives = outcome.featRevives
@@ -76,6 +79,10 @@ local function grant(player: Player, ids: { string })
 		deps.record("progression", "feat-earned", def.id, { userId = player.UserId, amount = def.reward })
 		Remotes.RunNotice:FireClient(player, `Hazaña: {def.title} · +{def.reward} {Config.CURRENCY_NAME}`)
 		FeatBadges.give(player, def)
+		balance += def.reward
+		if deps.onEarned then
+			deps.onEarned(player, "feat", def.id, def.reward, balance)
+		end
 	end
 end
 

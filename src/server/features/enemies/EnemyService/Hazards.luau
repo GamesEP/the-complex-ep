@@ -159,6 +159,7 @@ function Hazards.spawnShockRing(spec: Types.ShockRingSpec)
 		damage = spec.damage,
 		hit = {},
 		part = part,
+		attackerKind = ctx.attackerKind,
 	})
 	Remotes.EnemyAnim:FireAllClients("bossShockRing", spec.origin, spec.maxRadius, dur, spec.color)
 	Remotes.CombatSfx:FireAllClients("bossGonShockRing", spec.origin)
@@ -168,6 +169,7 @@ function Hazards.stepShockRings(list: { TargetEntry }, t: number)
 	local hurt = ctx.hurt
 	for i = #shockRings, 1, -1 do
 		local ring = shockRings[i]
+		ctx.attackerKind = ring.attackerKind
 		local u = (t - ring.startedAt) / ring.duration
 		if u >= 1 or not ring.part.Parent then
 			if ring.part.Parent then
@@ -329,6 +331,7 @@ function Hazards.launchAreaHazard(
 			nextTickAt = t + telegraphDur + tickEvery,
 			armorShred = armorShred,
 			armorShredDuration = armorShredDur,
+			attackerKind = enemy.kind,
 			shellOrigin = shellOrigin,
 			partOuter = outer,
 			partShell = shell,
@@ -390,6 +393,7 @@ function Hazards.spawnCorrosivePool(
 		armorShred = Config.ALCHEMIST_CORROSIVE_ARMOR_SHRED,
 		armorShredDuration = Config.ALCHEMIST_ARMOR_SHRED_DURATION,
 		damagesEnemies = damagesEnemies,
+		attackerKind = "area",
 		shellOrigin = landPos,
 		partOuter = outer,
 		partShell = nil,
@@ -419,6 +423,7 @@ end
 function Hazards.stepHazardZones(list: { TargetEntry }, t: number)
 	for i = #hazardZones, 1, -1 do
 		local zone = hazardZones[i]
+		ctx.attackerKind = zone.attackerKind
 		if t >= zone.expiresAt then
 			destroyHazardZone(zone)
 			table.remove(hazardZones, i)

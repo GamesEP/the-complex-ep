@@ -505,6 +505,7 @@ local function hitPlayerProjectile(
 		-- Checked in 3D (X/Z + Y): a dashing or jumping player is not hit, and the shot
 		-- carries on past them; an active Barrera intercepts shots right on its outer dome.
 		if Hitbox.inEllipsoid(position, target.root.Position, hitRadius, hitHeight) then
+			ctx.attackerKind = if shot.shooter then shot.shooter.kind else nil
 			local landed, outcome =
 				ctx.hurt(target.player, shot.damage, { canBlock = true, canParry = shot.canParry, origin = position })
 			if outcome == "parry" then

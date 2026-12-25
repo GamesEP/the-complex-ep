@@ -23,6 +23,7 @@ local Dispatcher = require(Server.core.Net.Dispatcher)
 
 local BlessingService = require(Server.features.monetization.BlessingService)
 local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
+local EventReporter = require(Server.features.analytics.EventReporter)
 local FeatService = require(Server.features.progression.FeatService)
 local FlagService = require(Server.features.flags.FlagService)
 local HubService = require(Server.features.hub.HubService)
@@ -43,6 +44,16 @@ function Lobby.start()
 	-- build on the way up, which is the line every other line is read against.
 	LogSink.start()
 
+	-- Before anything that reports to it. It needs nothing below: a flag nobody has read yet has its default.
+	EventReporter.startLobby({
+		place = Place.LOBBY,
+		isEnabled = function(player: Player): boolean
+			return FlagService.enabled("ANALYTICS", player)
+		end,
+		previousGroup = Travel.previousGroup,
+		record = LogSink.record,
+	})
+
 	-- Before anything here can yield: a receipt that finds no handler is marked as delivered and
 	-- lost. It waits for the profiles, which start below. See docs/monetization.md.
 	PurchaseService.start({
@@ -50,7 +61,10 @@ function Lobby.start()
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
 		saveAsync = ProfileService.saveAsync,
-		onGranted = BlessingService.onGranted,
+		onGranted = function(player: Player, product: string)
+			BlessingService.onGranted(player)
+			EventReporter.onProductBought(player, product)
+		end,
 		record = LogSink.record,
 	})
 
@@ -69,6 +83,7 @@ function Lobby.start()
 		canBuy = function(player: Player): boolean
 			return FlagService.enabled("PROGRESSION_PURCHASES", player)
 		end,
+		onSpent = EventReporter.onSpent,
 	})
 	-- After the progression service. No Hazaña is met here: only the badges somebody is still owed.
 	FeatService.start({
@@ -93,6 +108,7 @@ function Lobby.start()
 		onLaunchFailed = function(player: Player, message: string)
 			PartyService.unlockPlayerParty(player, `Teletransporte fallido: {message}`)
 		end,
+		onLaunched = EventReporter.onLaunched,
 		isSmokeLaunch = SmokeService.isSmokeLaunch,
 	})
 	-- After the profiles, which say who has won a run.
@@ -150,6 +166,7 @@ function Lobby.start()
 		task.defer(ProfileService.forget, player)
 		BlessingService.forget(player)
 		ControlSettingsService.forget(player)
+		EventReporter.forget(player)
 		FeatService.forget(player)
 		PartyService.forget(player)
 		SmokeService.forget(player)

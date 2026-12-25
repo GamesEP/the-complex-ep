@@ -153,6 +153,9 @@ A member whose profile turns ready after the start can still fill an empty slot 
 It also tells `feats` (`FeatService`) when a run and a room begin, a boss dies, a floor is cleared and a run is won
 or lost. What that earns is [progression.md](progression.md#hazañas).
 
+And it tells `events` (`EventReporter`) when a run starts, a room is cleared and a run is lost, for
+[analytics.md](analytics.md).
+
 ## Waiting for saved profiles
 
 A run never starts combat while someone's saved profile is still loading. `StartRun`, `RetryRun`

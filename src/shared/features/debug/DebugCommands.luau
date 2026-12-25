@@ -509,6 +509,13 @@ local ACTION_VALIDATORS: { [string]: PayloadValidator } = {
 	end,
 }
 
+-- The only two that leave the run as it was played.
+local OUTSIDE_THE_RUN: { [string]: boolean } = { dumpCombatTrace = true, simulatePurchase = true }
+
+function DebugCommands.touchesRun(action: string): boolean
+	return not OUTSIDE_THE_RUN[action]
+end
+
 function DebugCommands.validate(action: any, payload: any): (boolean, string?)
 	if type(action) ~= "string" then
 		return false, "action must be a string"

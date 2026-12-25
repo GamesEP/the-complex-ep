@@ -245,7 +245,7 @@ A group goes back to the Lobby server it left, and is put back together there
   difficulty, and everyone this Run saw. That includes players who left earlier, so that early and late
   returners list each other.
 - **`Attr.Player.ReturnTrip`** is `"going"` from the request, `"failed"` when the trip is over for good
-  and the player can ask again, and `""` once a new run starts.
+  and the player can ask again. A new run clears a `"failed"`.
 - **Failures are retried**, up to `Config.RETURN_ATTEMPTS` (4) teleports. Failures of one group within
   `RETURN_BATCH_SECONDS` share the next one.
 
@@ -259,8 +259,10 @@ A group goes back to the Lobby server it left, and is put back together there
   | Neither gone nor failed in `RETURN_SILENT_SECONDS` (30) | `"failed"` |
 
 - **A player is paid before every attempt**, retries included ([progression.md](progression.md)).
-- **A new run cancels what is pending** (`Travel.cancelReturns`). A teleport Roblox has already accepted
-  cannot be called back, so somebody can still be taken out just after the run starts.
+- **A new run does not stop a trip.** The others wait `REPLAY_DEPART_SECONDS` (20) and a trip can take
+  longer, so somebody who chose the Lobby can be in the next run for a while: retries go on and take them
+  out of it. `ReturnNotice` tells them, and if the trip fails for good it offers another for
+  `RETURN_NOTICE_SECONDS` (15).
 
 Roblox does not document whether a full or closed server fails once per player or once for the group,
 nor that `ServerInstanceId` always lands there. The rules are written to work either way; only a

@@ -465,11 +465,12 @@ information, `EMBER` for a warning, `DANGER` for an error. Four seconds, then go
 time; later ones queue. A toast with a choice (an invite) carries two buttons and a countdown
 and stays until answered or expired.
 
-One exception to the four seconds: the warning that saved progress could not be loaded stays 10 s
+`client/ui/Toast` draws one. Exceptions to the four seconds: a trip to the Lobby that goes on or fails
+during the next run (`ReturnNotice`), and the warning that saved progress could not be loaded stays 10 s
 (`Config.PROFILE_NOTICE_SECONDS`), because nothing else says so. It sits 8 units under
 the upgrade cards; on a compact screen it takes the banner's header slot instead, covering the header
 while it is up. It wraps only on a screen too narrow for one line, and then, on compact, it reaches
-the cards (`ProfileNotice`, `Theme.upgradeBanner`).
+the cards (`Toast`, `Theme.upgradeBanner`).
 
 ### Settings controls
 

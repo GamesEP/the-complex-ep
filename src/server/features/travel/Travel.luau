@@ -212,12 +212,13 @@ function Travel.returnToLobby(players: { Player }): (boolean, string?)
 	return true, nil
 end
 
--- A new run starts with everyone who is here. Nobody still waiting for a retry is pulled out of it;
--- a teleport Roblox has already accepted cannot be called back.
-function Travel.cancelReturns()
-	table.clear(trips)
+-- A new run starts with everyone who is here. A trip that failed is old news in it; one still under
+-- way goes on, because that player asked to leave.
+function Travel.forgetFailedReturns()
 	for _, player in Players:GetPlayers() do
-		player:SetAttribute(Attr.Player.ReturnTrip, "")
+		if player:GetAttribute(Attr.Player.ReturnTrip) == "failed" then
+			player:SetAttribute(Attr.Player.ReturnTrip, "")
+		end
 	end
 end
 

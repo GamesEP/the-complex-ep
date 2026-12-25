@@ -91,7 +91,9 @@ salir, expulsar e iniciar la run son remotos declarados en el contrato.
   - Los demás, incluido quien no contestó, vuelven juntos al Lobby. Pulsar *Volver al Lobby* por segunda
     vez sale al momento, en solitario.
   - Los que se quedan esperan a que los demás se hayan ido, hasta 20 segundos por cada uno
-    (`Config.REPLAY_DEPART_SECONDS`). Si a alguien le falla el viaje, juega la run siguiente con ellos.
+    (`Config.REPLAY_DEPART_SECONDS`). Quien sigue esperando su viaje pasado ese tiempo empieza la run
+    con ellos y sale de ella en cuanto el viaje funciona; si falla del todo, un aviso le deja
+    reintentarlo.
   - Jugando solo, los dos botones actúan al instante.
 - **La vuelta es en grupo.** Vuelven al mismo servidor del Lobby del que salieron y siguen siendo un
   grupo. Si ese servidor se cerró o está lleno, viajan juntos a otro. Quien vuelve más tarde y solo

@@ -8,7 +8,7 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 
 | Module | Realm | Responsibility |
 |---|---|---|
-| [`Config/Run.luau`](../src/shared/core/Config/Run.luau) | Shared | `ROOMS_PER_FLOOR = 5`, `FLOORS_PER_RUN = 5`, `REPLAY_VOTE_SECONDS = 30`, `REPLAY_DEPART_SECONDS = 20`, `BLAST_DOOR_TRIGGER_Z = -60`, `BLAST_DOOR_TRIGGER_HALF_X = 12`. |
+| [`Config/Run.luau`](../src/shared/core/Config/Run.luau) | Shared | `ROOMS_PER_FLOOR = 5`, `FLOORS_PER_RUN = 5`, `REPLAY_VOTE_SECONDS = 30`, `REPLAY_DEPART_SECONDS = 20`, `BLAST_DOOR_TRIGGER_Z = -80`, `BLAST_DOOR_TRIGGER_HALF_X = 13`. |
 | [`Config/Floors.luau`](../src/shared/core/Config/Floors.luau) | Shared | `MAX_ACTIVE_ENEMIES = 25` and the 5-floor encounter pools (`Config.FLOORS[1..5]`): Floor 1 warm-up (no boss), Floors 2–5 randomized rooms + Room 5 Boss (**Oh**, **My**, **Gon**, **OhMyGon**). |
 | [`FloorGenerator.luau`](../src/shared/features/run/FloorGenerator.luau) | Shared (pure) | Generates randomized 5×5 `RunPlan` with zero back-to-back duplicate rooms/arenas. Tested offline by `make test`. |
 | [`RunFlow.luau`](../src/shared/features/run/RunFlow.luau) | Shared (pure) | Multi-floor immutable state machine (`preparing` -> `fighting` -> `transition` -> `victory` / `defeat`), `isFloorBoundary`, kill counter (summoned enemies are left out), cleared floors and bosses, `totals` for the payout, summary metrics, and `inDoorZone(pos)`. Tested offline by `make test`. |
@@ -35,7 +35,7 @@ On each `Player`: `ReplayChoice` (`""`, `"again"`, `"leave"`), `ReturnTrip` ([pl
 ## Room transitions & retry invariants
 
 1. Clearing all waves in any room but the last of Floor 5 transitions `RunState` to `"transition"`, opens `ComplexArena.BlastDoor` (`DoorLeft` / `DoorRight` slide apart `8.4` studs, `DoorStatusBar` turns `#44F098`), plays `doorOpen`, and enqueues a zero-pause 1-of-3 upgrade offer for every player.
-2. After the door slide finishes (`BLAST_DOOR_ANIM_SECONDS`, preventing accidental instant transitions when finishing the last enemy near the North wall), stepping into the open North Blast Door doorway (`Z <= -60`, `|X| <= 12`) clears leftover drops, projectiles, and active `Santuario` VFX zones, repositions all players to `SPAWN_OFFSET`, closes the door, and launches the next room.
+2. After the door slide finishes (`BLAST_DOOR_ANIM_SECONDS`, preventing accidental instant transitions when finishing the last enemy near the North wall), stepping into the open North Blast Door doorway (`Z <= -80`, `|X| <= 13`) clears leftover drops, projectiles, and active `Santuario` VFX zones, repositions all players to `SPAWN_OFFSET`, closes the door, and launches the next room.
 3. Clearing the last room of Floor 5 (OhMyGon) auto-resolves any pending upgrades, plays `bossOhVictory`, and sets `RunState = "victory"`. Entering a boss room plays the boss-specific cue from `CombatAudio.bossEntryCue` (`bossOhEntry`, `bossMyEntry`, `bossGonEntry`, `bossOhMyGonEntry`). Crossing any other floor boundary (`RunFlow.isFloorBoundary`) also auto-resolves pending upgrades, so nobody carries a queue across floors. If every player dies during combat/transition, `UpgradeService.resetAll()` clears open offers, `runDefeat` plays, and `RunState` switches to `"defeat"`.
 4. A new run after the vote increments `runGeneration`, stops active wave loops, clears enemies/drops/projectiles/zones, resets player upgrades, health, and client predicted cooldowns/selected slot (`UpgradeService.resetAll`, `CombatService.resetPlayerForRun`, `RunStartedAt` signal), closes the door, and starts a fresh Room 1 with a new starter 1-of-3 offer.
 
@@ -57,7 +57,7 @@ After `victory` or `defeat` each player chooses between another run and the Lobb
 - **A second `leave` goes home alone, at once**, without waiting for the result.
 - **Who votes** is whoever is here and not on their way home, read again every step. A late join is asked too.
 - **The leavers go in one trip, and the others wait for them to be gone**, up to `REPLAY_DEPART_SECONDS` each: enemy counts and boss health read the number of players in the server.
-- **A player whose trip fails is back in the vote** with no answer. If the others already chose to stay, that player is in their next run. If nobody stayed, the group is asked again.
+- **A player whose trip fails is back in the vote** with no answer. If the others already chose to stay, that player is in their next run, and so is one whose trip outlasts the wait, until it takes them out ([places.md](places.md#the-way-back)). If nobody stayed, the group is asked again.
 - **With no Lobby to go to** (a place file in Studio), the run restarts for everyone if anybody chose to stay, and otherwise resets to the start screen.
 
 The screen shows only what the attributes say, never what a press hoped for:

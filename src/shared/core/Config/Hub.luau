@@ -22,6 +22,8 @@ Config.REUNION_SETTLE_SECONDS = 20
 -- has neither moved the player nor failed after this long is given up on, so they can ask again.
 Config.RETURN_BATCH_SECONDS = 1
 Config.RETURN_SILENT_SECONDS = 30
+-- How long the way to try again stays up when a trip fails with the next run already going.
+Config.RETURN_NOTICE_SECONDS = 15
 
 -- How long a Run waits for the rest of an arriving party before starting without them, and the
 -- floor under that wait so the first frames of a run are never spent with the world half loaded.

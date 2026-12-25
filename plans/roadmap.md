@@ -1255,7 +1255,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     member. Published test with 2+ accounts: same server and same party after a run, both when the
     original Lobby is alive and when it has closed.
   - **Checked 2026-12-24:** offline only (`make check`): forged tickets, a missing member, a full party, a
-    kicked member, every arrival order, and each way a trip can fail.
+    kicked member, several arrival orders, and each way a trip can fail.
   - **Remaining:** all of it published, with two accounts. Roblox does not document whether the group
     lands in the same server, nor what a full or closed one reports
     ([`places.md`](../docs/places.md#the-way-back)).
@@ -1271,7 +1271,8 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Checked 2026-12-24:** the rules offline, and in Studio with one player: play again and leave act at
     once, and a triple click on leave counts as one. The group's screen was seen with stand-in rows at
     seven sizes from 320×568 to 1096×623: buttons always in view and 44 px tall on touch.
-  - **Remaining:** a real vote with 2+ clients, and a real gamepad (`A` on the focused button).
+  - **Remaining:** a real vote with 2+ clients (the group paths of `ReplayBoard` have never run), a trip
+    that outlasts the wait, and a real gamepad (`A` on the focused button).
 
 - [~] **RP-31 · Group result titles**
   - **Area:** Run / UI · **Depends on:** `RP-30`

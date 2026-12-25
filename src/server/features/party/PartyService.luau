@@ -351,6 +351,15 @@ function PartyService.requestLaunch(player: Player)
 	-- What the panel shows, not all that was asked for: otherwise somebody's first win in that run would
 	-- turn the rest on, unannounced, in the next one.
 	payload.protocols = GroupProtocols.launchText(groupKey(player))
+	local held = GroupProtocols.heldNotice(groupKey(player))
+	if held then
+		for _, userId in ipairs(payload.members) do
+			local member = Players:GetPlayerByUserId(userId)
+			if member then
+				notify(member, "notice", { tone = "warn", text = held })
+			end
+		end
+	end
 	if onLaunchRequest then
 		local ok, reason = onLaunchRequest(payload)
 		if not ok then

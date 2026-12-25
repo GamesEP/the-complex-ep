@@ -33,6 +33,8 @@ export type Result = {
 	believed: Protocols.Using,
 	-- What to tell every member now.
 	notice: string?,
+	-- What they have not been told, because a profile is still loading: for a group that leaves before.
+	held: string?,
 }
 
 -- By `Group.key`.
@@ -87,6 +89,10 @@ local function offText(why: Protocols.OffReason, group: Group, left: { string })
 		reason = if alone
 			then "no pudimos cargar tu progreso"
 			else `no pudimos cargar el progreso de {Protocols.nameList(names)}`
+	elseif standing == "loading" then
+		reason = if alone
+			then "tu progreso aún no carga"
+			else `el progreso de {Protocols.nameList(names)} aún no carga`
 	else
 		reason = if alone
 			then "completa una run para desbloquearlos"
@@ -106,16 +112,21 @@ function ProtocolNotice.resolve(before: Results, group: Group, week: number): Re
 	-- A party just formed has no last result of its own: what its leader had alone went off with it.
 	local last = before[group.key] or before[ProtocolNotice.soloKey(group.leaderId)]
 	local believed: Protocols.Using = { ids = ids, allUnlocked = allUnlocked }
-	local notice: string? = nil
-	if last and standing == "loading" then
+	local why: Protocols.OffReason? = if last then Protocols.whyOff(last.believed, group.asked, context) else nil
+	local text = if why then offText(why, group, ids) else nil
+	local isHeld = last ~= nil and standing == "loading"
+	if last and isHeld then
 		-- Only for now. What they had, and anything turned on since, is measured again once it settles.
 		local had = `{Protocols.encode(last.believed.ids)},{Protocols.encode(ids)}`
 		believed = { ids = Protocols.parse(had), allUnlocked = last.believed.allUnlocked }
-	elseif last then
-		local why: Protocols.OffReason? = Protocols.whyOff(last.believed, group.asked, context)
-		notice = if why then offText(why, group, ids) else nil
 	end
-	return { ids = ids, allUnlocked = allUnlocked, believed = believed, notice = notice }
+	return {
+		ids = ids,
+		allUnlocked = allUnlocked,
+		believed = believed,
+		notice = if isHeld then nil else text,
+		held = if isHeld then text else nil,
+	}
 end
 
 --=============================================================================
@@ -130,7 +141,7 @@ local NAMES = { "Ana", "Beto", "Caro" }
 -- one stands, and returns what the group is told and what it uses.
 local function lobby(asked: { string })
 	local results: Results = {}
-	return function(key: string, who: { [number]: Standing }, changes: { [string]: any }?): (string?, string)
+	return function(key: string, who: { [number]: Standing }, changes: { [string]: any }?): (string?, string, string?)
 		local members: { Member } = {}
 		for userId, name in ipairs(NAMES) do
 			local standing: Standing? = who[userId]
@@ -145,7 +156,7 @@ local function lobby(asked: { string })
 		end
 		local result = ProtocolNotice.resolve(results, group :: any, group.week or WEEK)
 		results = { [key] = result }
-		return result.notice, Protocols.encode(result.ids)
+		return result.notice, Protocols.encode(result.ids), result.held
 	end
 end
 
@@ -187,6 +198,17 @@ local function testWaitsForProfile()
 		arrival("unsaved") == "Protocolos desactivados: no pudimos cargar el progreso de Beto.",
 		"or whose profile did not load"
 	)
+
+	local launch = lobby({ "horde" })
+	launch("party_1", { [ANA] = "unlocked" })
+	local _, _, held: string? = launch("party_1", { [ANA] = "unlocked", [BETO] = "loading" })
+	assert(held == "Protocolos desactivados: el progreso de Beto aún no carga.", "a group that leaves now is told")
+	held = select(3, launch("party_1", { [ANA] = "unlocked", [BETO] = "unlocked" }))
+	assert(held == nil, "nothing to tell once it settles")
+	launch = lobby({})
+	launch("party_1", { [ANA] = "unlocked" })
+	held = select(3, launch("party_1", { [ANA] = "unlocked", [BETO] = "loading" }))
+	assert(held == nil, "nor with nothing chosen")
 
 	local step = lobby({ "horde" })
 	step("party_1", { [ANA] = "unlocked" })

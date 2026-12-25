@@ -77,6 +77,13 @@ function GroupProtocols.launchText(key: string): string?
 	return if group and #group.ids > 0 then Protocols.encode(group.ids) else nil
 end
 
+-- What the group with `key` has to hear if it leaves now: some are off only because a profile is still
+-- loading, and the word on that waits for it to settle.
+function GroupProtocols.heldNotice(key: string): string?
+	local group = results[key]
+	return if group then group.held else nil
+end
+
 function GroupProtocols.start(deps: { hasProtocols: (Player) -> boolean })
 	hasProtocols = deps.hasProtocols
 end

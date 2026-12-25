@@ -119,6 +119,7 @@ function Lobby.start()
 	HubWeaponShopUi.start({ isCovered = ControlStore.isOpen })
 	SkillTree.start({
 		onDismiss = HubZones.dismissTree,
+		isCovered = ControlStore.isOpen,
 	})
 	HubPartyUi.start({
 		onLaunchFeedback = function()

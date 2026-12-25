@@ -53,7 +53,8 @@ player without a party, sends the whole choice with `SetProtocols`.
 - **It is worked out again** when the members, the choice, the difficulty, a `ProfileStatus` or the week
   change. The week is checked every 2 s. If something in use went off, everyone in the group gets one
   notice with the reason. [`ProtocolNotice`](../src/shared/features/party/ProtocolNotice.luau) decides
-  it, with its own `selfTest`.
+  it, with its own `selfTest`. The Run says it with the same words if it has to start without some of them
+  ([run.md](run.md#containment-protocols)).
 - **"Has not won", "loading" and "could not be loaded" are three things** (`ProtocolNotice.standing`), for
   a teammate too, and the panel and the notice name whoever it is. A loading profile keeps the protocols
   off, but the group hears nothing until it settles, and nothing at all if they come back on. That is
@@ -62,7 +63,7 @@ player without a party, sends the whole choice with `SetProtocols`.
 - **A party just formed is compared with what its leader had alone**: a party has a new key, so without
   that the change would have nothing to be measured against and nobody would be told.
 - **The greeting goes before the notice** (`Te uniste al grupo.`, `Tu grupo sigue junto.`): a client shows
-  one notice at a time, the last one.
+  one notice at a time, the last one. It is at least 12 real pixels and wraps inside the screen.
 - **In a group without the unlock, pressing the trial replaces the choice that was kept.** A press starts
   from what the panel shows, which is what the group uses, so from then on the choice is the week's pair
   alone (or none, if it was turned off). The protocols from before do not come back when the member
@@ -101,7 +102,8 @@ on its own tab with one.
   ends while it is open, the squad takes its place.
 - **The two slots are worked out here.** `Blessings.resolve` gets the members' own attributes, the same rule
   the Run applies, so the panel says who would fill each if the run started now.
-- **A player whose slot somebody else fills is told that their charge is not spent.**
+- **A player whose slot somebody else fills is told that their charge is not spent** (`Blessings.coveredText`,
+  which the result screen uses too).
 - **Pressing a blessing sends `ArmBlessing`** and changes nothing on screen until the attribute does.
 - **A buy button that opens nothing says why** (`CARGANDO…`, `SIN PRECIO`, `CONFIRMANDO…`) and keeps the
   gamepad's focus.

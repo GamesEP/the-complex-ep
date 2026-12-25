@@ -115,14 +115,14 @@ local function stepTab(delta: number)
 end
 
 -- Bound for as long as the screen is open, and unbound with it.
-local function bindGamepad(onClose: () -> ()): () -> ()
+local function bindGamepad(onClose: () -> (), isCovered: () -> boolean): () -> ()
 	local function bind(name: string, key: Enum.KeyCode, act: () -> ())
 		ContextActionService:BindActionAtPriority(name, function(_, state: Enum.UserInputState)
 			-- The unbinding comes a render after the store closes.
 			if not ProgressionStore.open() then
 				return Enum.ContextActionResult.Pass
 			end
-			if state == Enum.UserInputState.Begin then
+			if state == Enum.UserInputState.Begin and not isCovered() then
 				act()
 			end
 			return Enum.ContextActionResult.Sink
@@ -318,7 +318,7 @@ local function findItem(items: { Items.Item }, id: string?): Items.Item?
 	return nil
 end
 
-local function SkillTree(props: { onDismiss: () -> () }): any
+local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean }): any
 	local metrics = Scaled.useLayout()
 	local isOpen = hooks.useAtom(ProgressionStore.open)
 	local tab: ProgressionStore.Tab = hooks.useAtom(ProgressionStore.tab) :: any
@@ -331,15 +331,16 @@ local function SkillTree(props: { onDismiss: () -> () }): any
 	local scroll, setScroll = React.useBinding(0)
 	local firstItemRef = React.useRef(nil :: GuiObject?)
 
-	local onDismiss = props.onDismiss
+	local onDismiss, isCovered = props.onDismiss, props.isCovered
+	local covered = hooks.useAtom(isCovered)
 	local close = React.useCallback(function()
 		SoundPlayer.play("uiClick")
 		onDismiss()
 	end, { onDismiss })
 
 	React.useEffect(function(): (() -> ())?
-		return if isOpen then bindGamepad(close) else nil
-	end, { isOpen :: any, close })
+		return if isOpen then bindGamepad(close, isCovered) else nil
+	end, { isOpen :: any, close, isCovered })
 
 	React.useEffect(function(): (() -> ())?
 		return if isOpen then closeOnDeath() else nil
@@ -347,15 +348,26 @@ local function SkillTree(props: { onDismiss: () -> () }): any
 
 	local focusFirst = React.useCallback(function()
 		-- `start` releases it when the store closes.
-		if ProgressionStore.open() and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		if
+			ProgressionStore.open()
+			and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+			and not isCovered()
+		then
 			GuiService.SelectedObject = firstItemRef.current
 		end
-	end, {})
+	end, { isCovered })
 
 	React.useEffect(function()
 		setScroll(0)
 		focusFirst()
 	end, { isOpen :: any, tab })
+
+	-- It opened under the controls window, which has just closed.
+	React.useEffect(function()
+		if not GuiService.SelectedObject then
+			focusFirst()
+		end
+	end, { covered })
 
 	-- A gamepad picked up with the screen already open.
 	hooks.useSignal(preferredInputChanged, focusFirst)
@@ -463,10 +475,11 @@ end
 local screen = {}
 
 -- `onDismiss` is the close button and the gamepad's B. It has to end in
--- `ProgressionStore.setOpen(false)`.
-function screen.start(deps: { onDismiss: () -> () }): UI.Screen
+-- `ProgressionStore.setOpen(false)`. `isCovered` says whether the controls window is open over this
+-- screen: the focus and the keys are then that window's.
+function screen.start(deps: { onDismiss: () -> (), isCovered: () -> boolean }): UI.Screen
 	local mounted = UI.mount("SkillTree", function()
-		return React.createElement(SkillTree, { onDismiss = deps.onDismiss })
+		return React.createElement(SkillTree, { onDismiss = deps.onDismiss, isCovered = deps.isCovered })
 	end, { displayOrder = DISPLAY_ORDER })
 
 	-- However it closes, and before React takes the focused button away.

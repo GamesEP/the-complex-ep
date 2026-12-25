@@ -52,6 +52,8 @@ local saveProfileAsync: ((Player) -> boolean)? = nil
 local releaseGrab: ((Player) -> ())? = nil
 local record: Record? = nil
 
+local SAVED_NOTICE = "Tu revivir queda guardado: úsalo gratis en otra caída."
+
 local downedProgress: { [Player]: number } = {}
 
 local function now(): number
@@ -297,8 +299,8 @@ end
 
 -- Remote "UseGroupRevive()", and every group revive just bought: the purchase is in the profile first,
 -- so one that arrives with no wipe open, or second for the same one, simply stays there. Nothing here
--- yields: a wipe cannot close between taking the revive and using it.
-function ReviveService.onSavedRevive(player: Player)
+-- yields: a wipe cannot close between taking the revive and using it. True when it was spent.
+function ReviveService.onSavedRevive(player: Player): boolean
 	local profile = if readProfile then readProfile(player) else nil
 	local isUsed = false
 	if
@@ -318,6 +320,14 @@ function ReviveService.onSavedRevive(player: Player)
 		if record then
 			record("monetization", "revive-used", "a saved group revive was spent", { userId = player.UserId })
 		end
+	end
+	return isUsed
+end
+
+-- A group revive was just bought. Whoever paid for one that nothing used would see no sign of it.
+function ReviveService.onRevivePurchased(player: Player)
+	if not ReviveService.onSavedRevive(player) then
+		Remotes.RunNotice:FireClient(player, SAVED_NOTICE)
 	end
 end
 

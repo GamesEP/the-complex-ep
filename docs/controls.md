@@ -128,13 +128,16 @@ closes this window and leaves the one behind open, L1 and R1 change its tab. The
 had it. On a slider, the D-pad's left and right move it one step.
 
 - **A menu that takes the focus by itself has to be told that it is covered** (`isCovered`), as the party
-  menu, both shops, the start screen, the wipe screen and the result are.
+  menu, both shops, the skill tree, the start screen, the wipe screen and the result are.
 - **A key of the fight that is also a D-pad press lets it through while something has the focus**
   (`UpgradeChoice`, the ability slots). Otherwise walking the window would pick a card.
 - **`ButtonSelect` is sunk.** Roblox uses it to start a selection of its own in whatever is on screen, so
   every menu has to set its own focus. The two mock shops did not and could only be used that way; they use
-  [`MenuFocus`](../src/client/ui/MenuFocus.luau) now. The retry button of `ReturnNotice`, over a fight, still
+  [`MenuFocus`](../src/client/ui/MenuFocus.luau) now. The retry button of `RunNotice`, over a fight, still
   has no focus and cannot be pressed with a gamepad: that player can ask again on the result screen.
+
+The start screen's keys (start, and the difficulty to each side) and the tree's `L1` / `R1` do nothing while
+the window covers them, and a gamepad still moves and presses inside it.
 
 Seen in Studio with the keyboard, before the tabs; not yet with a real gamepad.
 

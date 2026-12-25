@@ -82,6 +82,15 @@ local MEMBER_ATTRIBUTES = {
 	Attr.Player.ReplayChoice,
 	Attr.Player.ReturnTrip,
 }
+-- What says whose blessing fills each slot of the next run.
+local NEXT_MEMBER_ATTRIBUTES = {
+	Attr.Player.BlessingCharges,
+	Attr.Player.BlessingsArmed,
+	Attr.Player.PartyRole,
+	Attr.Player.PartyOrder,
+	Attr.Player.ReplayChoice,
+	Attr.Player.ReturnTrip,
+}
 
 local preferredInputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput")
 
@@ -100,12 +109,18 @@ local HUB_HEIGHT = 38
 local BLESSING_HEIGHT = 36
 local BUTTON_GAP = 8
 local STAT_ROWS = 5
+-- From this many on, the blessings go in two rows if the middle keeps at least this height.
+local TWO_ROW_OPTIONS = 4
+local TWO_ROW_MIDDLE = 3 * StatRow.HEIGHT + 2 * StatRow.GAP
 local ACCENT_WIDTH = 5
 -- On the player's screen, in real pixels, however small the scale.
 local MIN_TOUCH_PIXELS = 44
 local MIN_TEXT_PIXELS = 12
 local TEXT_SIZE = 14
 local BUTTON_TEXT_SIZE = 16
+
+-- When the screen last opened, by `os.clock`.
+local openedAt = 0
 
 type Sizes = {
 	pad: number,
@@ -126,6 +141,7 @@ type PlateLayout = {
 	inner: number,
 	height: number,
 	hasSubtitle: boolean,
+	hasBadge: boolean,
 	-- 0 for what the plate does not have.
 	title: number,
 	group: number,
@@ -170,6 +186,8 @@ type PlateProps = {
 	members: { ReplayPanel.Member },
 	note: string?,
 	options: { Blessings.Option },
+	covered: string?,
+	canPress: () -> boolean,
 	again: ReplayStore.Button,
 	leave: ReplayStore.Button,
 	secondsLeft: any,
@@ -189,15 +207,22 @@ local function contentHeight(wide: boolean, earned: RunEarnings.Earned?, credits
 end
 
 -- What the plate has besides the stats and the Cenizas. `members` is 0 when alone; `credits` and
--- `options` count the blessings of this run and those to prepare.
-type Extras = { members: number, hasTitle: boolean, hasNote: boolean, credits: number, options: number }
+-- `options` count the blessings of this run and those to prepare, and `covered` is the line under those.
+type Extras = {
+	members: number,
+	hasTitle: boolean,
+	hasNote: boolean,
+	credits: number,
+	options: number,
+	covered: string?,
+}
 
 local function atLeastPixels(size: number, pixels: number, scale: number): number
 	return math.max(size, math.ceil(pixels / scale))
 end
 
 -- Every height on the plate is fixed, so whether it fits is known before it is drawn. When it does
--- not, the subtitle goes, the middle scrolls, and the group and the buttons stay.
+-- not, the subtitle goes, the middle scrolls, then the badge goes, and the group and the buttons stay.
 local function plateLayout(
 	metrics: Layout.Metrics,
 	available: number,
@@ -223,8 +248,9 @@ local function plateLayout(
 		width = inner,
 		textSize = text,
 		buttonHeight = math.max(BLESSING_HEIGHT, touchTarget),
+		perRow = if wide then math.max(extras.options, 1) else 2,
 	}
-	local blessings = NextBlessings.height(extras.options, blessingSizes)
+	local blessings = NextBlessings.height(extras.options, blessingSizes, extras.covered)
 
 	-- Padding, badge, heading, divider and buttons, with the four gaps between those and the middle.
 	local fixed = 2 * sizes.pad + BADGE_HEIGHT + sizes.heading + DIVIDER_HEIGHT + 4 * sizes.gap
@@ -235,10 +261,24 @@ local function plateLayout(
 		end
 	end
 	local content = contentHeight(wide, earned, extras.credits)
+	-- In one row a phone cuts their names.
+	if wide and extras.options >= TWO_ROW_OPTIONS then
+		local inTwoRows = table.clone(blessingSizes)
+		inTwoRows.perRow = math.ceil(extras.options / 2)
+		local more = NextBlessings.height(extras.options, inTwoRows, extras.covered) - blessings
+		if fixed + more + math.min(content, TWO_ROW_MIDDLE) <= available then
+			blessingSizes = inTwoRows
+			fixed += more
+		end
+	end
 	local subtitle = sizes.subtitle + sizes.gap
 	local hasSubtitle = fixed + subtitle + content <= available
 	if hasSubtitle then
 		fixed += subtitle
+	end
+	local hasBadge = fixed + StatRow.HEIGHT <= available
+	if not hasBadge then
+		fixed -= BADGE_HEIGHT + sizes.gap
 	end
 	local middle = math.min(content, math.max(available - fixed, StatRow.HEIGHT))
 	return {
@@ -248,6 +288,7 @@ local function plateLayout(
 		inner = inner,
 		height = fixed + middle,
 		hasSubtitle = hasSubtitle,
+		hasBadge = hasBadge,
 		title = title,
 		group = group,
 		note = note,
@@ -374,15 +415,19 @@ local function plateHeader(props: PlateProps): { [string]: any }
 	local floorTag = string.format("PISO %02d/%02d", stats.floor, stats.floorCount)
 
 	return {
-		Badge = React.createElement("TextLabel", {
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, BADGE_HEIGHT),
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = 12,
-			TextColor3 = props.accent,
-			Text = if props.isVictory then `{floorTag}  ·  SANTUARIO PURGADO` else `{floorTag}  ·  COMPAÑÍA CAÍDA`,
-		}),
+		Badge = if props.layout.hasBadge
+			then React.createElement("TextLabel", {
+				LayoutOrder = 1,
+				Size = UDim2.new(1, 0, 0, BADGE_HEIGHT),
+				BackgroundTransparency = 1,
+				Font = ui.MONO_FONT,
+				TextSize = 12,
+				TextColor3 = props.accent,
+				Text = if props.isVictory
+					then `{floorTag}  ·  SANTUARIO PURGADO`
+					else `{floorTag}  ·  COMPAÑÍA CAÍDA`,
+			})
+			else nil,
 		Heading = React.createElement("TextLabel", {
 			LayoutOrder = 2,
 			Size = UDim2.new(1, 0, 0, sizes.heading),
@@ -572,7 +617,9 @@ local function RunResultPlate(props: PlateProps): any
 		children.Blessings = React.createElement(NextBlessings.Panel, {
 			layoutOrder = 9,
 			options = props.options,
+			covered = props.covered,
 			sizes = layout.blessingSizes,
+			canPress = props.canPress,
 		})
 	end
 	children.Buttons = React.createElement(PlateButtons, props)
@@ -619,52 +666,25 @@ local function readMembers(): { ReplayPanel.Member }
 	return members
 end
 
--- Everyone in the server, as they come, go and answer. One state and one effect, however many.
-local function useMembers(): { ReplayPanel.Member }
-	local members, setMembers = React.useState(readMembers)
-
-	React.useEffect(function()
-		local connections: { [Player]: { RBXScriptConnection } } = {}
-		local function refresh()
-			setMembers(readMembers())
+-- Who would start the next run, for whose blessing fills each slot. As the server counts them
+-- (`BlessingService`), and without those who chose the Lobby: they are gone before it starts.
+local function readNextMembers(): { Blessings.Member }
+	local members: { Blessings.Member } = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local order = player:GetAttribute(Attr.Player.PartyOrder)
+		if
+			player:GetAttribute(Attr.Player.ReplayChoice) ~= "leave"
+			and player:GetAttribute(Attr.Player.ReturnTrip) ~= "going"
+		then
+			table.insert(members, {
+				userId = player.UserId,
+				isLeader = player:GetAttribute(Attr.Player.PartyRole) == "leader",
+				order = if type(order) == "number" then order else math.huge,
+				armed = Blessings.decodeArmed(player:GetAttribute(Attr.Player.BlessingsArmed)),
+				charges = Blessings.decodeCharges(player:GetAttribute(Attr.Player.BlessingCharges)),
+			})
 		end
-		local function watch(player: Player)
-			local list: { RBXScriptConnection } = {}
-			for _, name in ipairs(MEMBER_ATTRIBUTES) do
-				table.insert(list, player:GetAttributeChangedSignal(name):Connect(refresh))
-			end
-			connections[player] = list
-		end
-		local function unwatch(player: Player)
-			for _, connection in ipairs(connections[player] or {}) do
-				connection:Disconnect()
-			end
-			connections[player] = nil
-		end
-
-		local added = Players.PlayerAdded:Connect(function(player)
-			watch(player)
-			refresh()
-		end)
-		local removing = Players.PlayerRemoving:Connect(function(player)
-			unwatch(player)
-			-- They are still in the list until this returns.
-			task.defer(refresh)
-		end)
-		for _, player in ipairs(Players:GetPlayers()) do
-			watch(player)
-		end
-		refresh()
-
-		return function()
-			added:Disconnect()
-			removing:Disconnect()
-			for player in pairs(table.clone(connections)) do
-				unwatch(player)
-			end
-		end
-	end, {})
-
+	end
 	return members
 end
 
@@ -693,20 +713,25 @@ local function isOver(world: Instance): boolean
 	return runState == "victory" or runState == "defeat"
 end
 
+-- Whether a press on this screen counts now.
+local function takesPress(world: Instance): boolean
+	return isOver(world) and os.clock() - openedAt >= Config.UI_ARM_SECONDS
+end
+
 -- What a press goes by: the attributes as they are now, which the last render may not show yet.
 local function situationNow(world: Instance): ReplayStore.Situation
 	return situationOf(readMembers(), world:GetAttribute(Attr.World.ReplayEndsAt), ReplayStore.leaveHeldUntil() > 0)
 end
 
 local function pressAgain(world: Instance)
-	if isOver(world) and ReplayStore.again(situationNow(world)).enabled then
+	if takesPress(world) and ReplayStore.again(situationNow(world)).enabled then
 		SoundPlayer.play("uiClick")
 		Remotes.RetryRun:FireServer()
 	end
 end
 
 local function pressLeave(world: Instance)
-	if isOver(world) and ReplayStore.leave(situationNow(world)).enabled then
+	if takesPress(world) and ReplayStore.leave(situationNow(world)).enabled then
 		ReplayStore.leavePressed(os.clock())
 		SoundPlayer.play("uiClick")
 		Remotes.ReturnToHub:FireServer()
@@ -781,7 +806,8 @@ local function RunResult(props: { world: Instance, isCovered: () -> boolean }): 
 	local metrics = Scaled.useLayout()
 	local state = hooks.useAttributes(world, RESULT_ATTRIBUTES)
 	local player = hooks.useAttributes(Players.LocalPlayer, PLAYER_ATTRIBUTES)
-	local members = useMembers()
+	local members = hooks.usePlayers(MEMBER_ATTRIBUTES, readMembers)
+	local nextMembers = hooks.usePlayers(NEXT_MEMBER_ATTRIBUTES, readNextMembers)
 	local leaveHeld = useLeaveHold(situationOf(members, 0, false).choice)
 	local secondsLeft = useSecondsLeft(world)
 	local runState = state.RunState
@@ -803,6 +829,10 @@ local function RunResult(props: { world: Instance, isCovered: () -> boolean }): 
 	local note = ReplayStore.note(situation)
 	local stats = readResultMetrics(state, player)
 	local options = readOptions(player)
+	-- A phone has no room for both lines, and the note is about what is happening now.
+	local covered = if #options > 0 and not note
+		then Blessings.coveredText(nextMembers, Players.LocalPlayer.UserId)
+		else nil
 
 	return React.createElement(Scaled.Frame, nil, {
 		Backdrop = React.createElement("TextButton", {
@@ -823,6 +853,7 @@ local function RunResult(props: { world: Instance, isCovered: () -> boolean }): 
 				hasNote = note ~= nil,
 				credits = #stats.credits,
 				options = #options,
+				covered = covered,
 			}),
 			centerY = Layout.inset() + available / 2,
 			isVictory = isVictory,
@@ -834,6 +865,10 @@ local function RunResult(props: { world: Instance, isCovered: () -> boolean }): 
 			members = rows,
 			note = note,
 			options = options,
+			covered = covered,
+			canPress = function()
+				return takesPress(world)
+			end,
 			again = ReplayStore.again(situation),
 			leave = ReplayStore.leave(situation),
 			secondsLeft = secondsLeft,
@@ -860,9 +895,11 @@ function screen.start(deps: { isCovered: () -> boolean }): UI.Screen
 		return gui ~= nil and focused ~= nil and focused:IsDescendantOf(gui)
 	end
 
-	-- Before React takes the focused button away.
 	world:GetAttributeChangedSignal(Attr.World.RunState):Connect(function()
-		if not isOver(world) and hasFocus() then
+		if isOver(world) then
+			openedAt = os.clock()
+		elseif hasFocus() then
+			-- Before React takes the focused button away.
 			GuiService.SelectedObject = nil
 		end
 	end)

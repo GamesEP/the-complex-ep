@@ -43,6 +43,8 @@ local deps: Deps
 local run: RunDeps? = nil
 
 local actives: Blessings.Actives = {}
+-- The slots a member whose profile turns ready now can still fill; none once a room is cleared.
+local openSlots: Blessings.OpenSlots = {}
 -- os.time(), like the profile's `boostEndsAt`. Nil while no run has begun.
 local runStartedAt: number? = nil
 local arrivedAt: { [Player]: number } = {}
@@ -123,6 +125,19 @@ local function membersOfNow(roster: () -> (number?, { number })): { Blessings.Me
 	return members
 end
 
+-- A profile turned ready with the run going on: its owner arrived after the start.
+local function fillLate(player: Player)
+	if not run or next(openSlots) == nil or not run.isInRun() then
+		return
+	end
+	for _, member in ipairs(membersOfNow(run.roster)) do
+		if member.userId == player.UserId then
+			actives, openSlots = Blessings.fillLate(actives, openSlots, member, player.DisplayName)
+			publishRun(run.world)
+		end
+	end
+end
+
 -- A run starts, once every profile has settled. Before the players' stats are worked out for it, so
 -- they start with the health of their blessing.
 function BlessingService.beginRun()
@@ -141,6 +156,7 @@ function BlessingService.beginRun()
 			charged = false,
 		}
 	end
+	openSlots = Blessings.openSlots(actives)
 	publishRun(run.world)
 	for _, player in Players:GetPlayers() do
 		hasBoost(player)
@@ -151,7 +167,7 @@ end
 function BlessingService.clearRun()
 	runStartedAt = nil
 	table.clear(boosted)
-	actives = {}
+	actives, openSlots = {}, {}
 	if run then
 		publishRun(run.world)
 	end
@@ -186,6 +202,7 @@ function BlessingService.onRoomCleared()
 			end
 		end
 		actives = Blessings.charge(actives, take)
+		openSlots = {}
 		publishRun(run.world)
 	end
 end
@@ -230,6 +247,7 @@ local function onPlayer(player: Player)
 		publishProfile(player)
 		-- Now, not at the next payment: a boost bought in between must not count.
 		hasBoost(player)
+		fillLate(player)
 	end
 	player:GetAttributeChangedSignal(Attr.Player.ProfileStatus):Connect(onStatus)
 	-- It may have turned `ready` before we were watching.

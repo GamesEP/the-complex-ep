@@ -10,6 +10,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Difficulty = require(script.Parent.Parent.Parent.core.Difficulty)
 
 local TravelPlan = {}
 
@@ -240,6 +241,22 @@ end
 function TravelPlan.roster(arrivals: { Arrived }): (number?, { number })
 	local leaderId = electLeader(arrivals)
 	return leaderId, rosterOrder(arrivals, leaderId)
+end
+
+-- The arrival whose difficulty and protocols the run is played with: the leader's, else the first that
+-- names a difficulty. Never the last to come in: anybody can write their own.
+function TravelPlan.launchArrival(arrivals: { Arrived }): Arrival?
+	local leaderId = electLeader(arrivals)
+	local first: Arrival? = nil
+	for _, arrived in ipairs(arrivals) do
+		if Difficulty.isValid(arrived.arrival.difficulty) then
+			if arrived.userId == leaderId then
+				return arrived.arrival
+			end
+			first = first or arrived.arrival
+		end
+	end
+	return first
 end
 
 -- The ticket for the players this Run saw, or nil when there is no group to keep together. Give it
@@ -508,6 +525,24 @@ local function testTicketFor()
 	assert(TravelPlan.homeServer({ launched(1) }) == nil, "no home is known")
 end
 
+local function testLaunchArrival()
+	local function chosen(...: Arrived): string?
+		local arrival = TravelPlan.launchArrival({ ... })
+		return if arrival then `{arrival.difficulty} {arrival.protocols}` else nil
+	end
+	local function named(userId: number, leaderId: number?, difficulty: string?, protocols: string?): Arrived
+		return { userId = userId, arrival = { leaderId = leaderId, difficulty = difficulty, protocols = protocols } }
+	end
+	local ana, beto = named(1, 1, "hard", "horde"), named(2, 1, "hard", "horde")
+	local forged = named(3, 3, "easy", "horde,steel,haste,blood,drought,frailBond")
+	assert(chosen(beto, ana, forged) == "hard horde", "the leader's, whoever comes last")
+	assert(chosen(forged, beto, ana) == "hard horde", "or first")
+	assert(chosen(beto, named(3, 1, "easy", "steel")) == "hard horde", "without the leader, the first to come in")
+	assert(chosen(named(4), beto) == "hard horde", "that names a difficulty")
+	assert(chosen(named(1, 1, "bogus", "steel"), beto) == "hard horde", "one that exists")
+	assert(chosen(named(4)) == nil and chosen() == nil, "nobody names one: nothing to take")
+end
+
 local function testNextAttempt()
 	local function expect(result: string, attempt: number, toHome: boolean, wanted: string)
 		local step = TravelPlan.nextAttempt(result, attempt, toHome)
@@ -543,6 +578,7 @@ function TravelPlan.selfTest()
 	testProtocolHint()
 	testTicketRoundTrip()
 	testTicketFor()
+	testLaunchArrival()
 	testNextAttempt()
 end
 

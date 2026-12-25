@@ -15,7 +15,7 @@ How 1–4 player downed state, 5-second proximity ally revives, the 20-second wi
 
 ## Server & Client Integration
 
-- **Server (`ReviveService.luau`, `WipeOffer.luau` for the wipe countdown, and `GroupReturn.luau` for the members a group revive gives a new body):** Wired into `CombatService.hurt` via `onLethalDamage`, into `RunDirector` via `isWipeOfferActive` / `onPlayerDied`, and into `Dispatcher` via `SurrenderWipe`, `ReviveWindow` and `UseGroupRevive`. Replicates `World.WipeReviveActive`, `WipeReviveEndsAt`, `WipePausedUntil`, `WipeSurrenderCount`, `WipeSquadCount`, and per-player `Downed`, `ReviveProgress`, `ReviveSeconds`, `WipeSurrendered` and `GroupRevives` attributes. While `WipeReviveActive == true`, `RunDirector.isPaused()` returns `true` so enemies and drops freeze cleanly.
+- **Server (`ReviveService.luau`, `WipeOffer.luau` for the wipe countdown, and `GroupReturn.luau` for the members a group revive gives a new body):** Wired into `CombatService.hurt` via `onLethalDamage`, into `RunDirector` via `isWipeOfferActive` / `onPlayerDied`, and into `Dispatcher` via `SurrenderWipe`, `ReviveWindow` and `UseGroupRevive`. Replicates `World.WipeReviveActive`, `WipeReviveEndsAt`, `WipePausedUntil`, `WipeSurrenderCount`, `WipeSquadCount`, and per-player `Downed`, `ReviveProgress`, `ReviveSeconds`, `WipeSurrendered` and `GroupRevives` attributes. `GroupRevives` has two writers, for one number of the profile: `ReviveService` when it spends one or gives it back, and `BlessingService` when the profile loads or a purchase lands, because the Lobby has no `ReviveService` and shows them too. While `WipeReviveActive == true`, `RunDirector.isPaused()` returns `true` so enemies and drops freeze cleanly.
 - **Client wipe countdown modal (`WipeReviveModal.luau`):** Mounted at `displayOrder = 52` (below `RunResult` at `55`). Drives the 20 s timer and depleting bar with React bindings (no per-frame re-renders), shows the group revive button when there is something to use or buy, and provides a `RENDIRSE` button firing `Remotes.SurrenderWipe`.
 - **Client visuals & animation (`ReviveVisuals.luau`, `PlayerAnimator.luau`, `CombatInput/Status.luau`):** `ReviveVisuals` renders an 8-stud diegetic ground ring and overhead `BillboardGui` (`CAÍDO` / `REANIMANDO X.Xs`) over every downed player; `PlayerAnimator` applies `CombatAnim.downedPose` while `Downed == true` and yields completely to Roblox's death animation once `Humanoid.Health <= 0`; `CombatInput`'s `Status.syncMovementPolicy` locks locomotion (`WalkSpeed = 0`, `JumpPower = 0`, `AutoRotate = false`) while `Downed`, `WipeReviveActive`, or `RunState == "defeat"`.
 - **HUD (`CombatHud/SquadVitals.luau`, `CombatHud/UrgentOverlays.luau`):** Displays compact **Co-op Squad Vitals** strips beneath top-left `Vitals` whenever teammates are present (showing HP bars and `CAÍDO` / `REAN. XX%` / `ATRAPADO` badges) plus a bottom-center `DownedBanner` when the local player is downed (hidden while `WipeReviveModal` is open).
@@ -36,12 +36,15 @@ A finished revive counts for each rescuer towards the run's titles ([run.md](run
 
 One product, `groupRevive` ([monetization.md](monetization.md)). **A purchase is first a saved revive in
 the buyer's profile (`groupRevives`), and is spent at once if a wipe is open.** Both paths are the same
-function, `ReviveService.onSavedRevive`: `PurchaseService`'s `onGranted` calls it before the purchase is
-saved, and the remote `UseGroupRevive()` calls it for one saved earlier.
+function, `ReviveService.onSavedRevive`: `PurchaseService`'s `onGranted` reaches it, through
+`onRevivePurchased`, before the purchase is saved, and the remote `UseGroupRevive()` calls it for one saved
+earlier.
 
 It takes one from the profile and gets everybody up, without yielding in between, so a wipe cannot close
 halfway. With no wipe open, no run, nothing saved or a profile that cannot be written, it spends nothing.
-That covers these cases:
+Whoever has just bought one that was not spent is told once, by the server (`Remotes.RunNotice`), over the
+fight or the result: `Tu revivir queda guardado: úsalo gratis en otra caída.` The client cannot work it out:
+the count goes up and down again when one is bought and spent. That covers these cases:
 
 | What happens | Result |
 |---|---|
@@ -67,14 +70,15 @@ spent. Each use is given back once at most:
 
 | What happens while the bodies load | Result |
 |---|---|
-| The buyer leaves, or goes to the Lobby | They get it back at once: their profile closes before the result is known. Whoever gets up afterwards keeps playing |
-| The run starts again | It is given back |
+| The buyer leaves, or goes to the Lobby | They get it back at once: their profile closes before the result is known. Whoever gets up afterwards keeps playing. If the buyer is still here when their own body comes, it has half health and no immunity: they do not keep the revive and its effect too |
+| The run starts again, or ends | It is given back, and a body that comes later belongs to the new run: nothing here touches it (`GroupReturn.cancel`) |
 | Another member's receipt arrives | There is no countdown open, so it stays saved |
 | The profile cannot be written at the end | It cannot be given back. `revive-returned` records it with `isBack = false` |
 
 **A body that comes after the 10 s** depends on what it finds. With the countdown open it lies down like
 the rest, and the next revive gets it up or the defeat takes it. With a teammate standing it gets up as it
-would have in time, or at half health and without immunity if the revive was already given back. With the run over nothing happens to it.
+would have in time, or at half health and without immunity if the revive was already given back. With the
+run over, or another one started, nothing happens to it.
 
 **`server/core/CharacterLoader` is the only caller of `LoadCharacterAsync`**, because Roblox advises
 against a second call before the first one ends. Whoever asks second waits for the first body, so a
@@ -110,7 +114,10 @@ says so with `ReviveWindow(open)`. That remote gives nothing, so lying in it is 
 
 - While the countdown is stopped everyone reads `ALGUIEN ESTÁ PAGANDO…`.
 - The player who is paying cannot surrender.
-- **Presses do nothing for the first 0.6 s** (`ARM_SECONDS`): whoever just fell is still pressing attack.
+- **If a teammate has a saved revive and the player has none**, a line says so: `{name} TIENE UN REVIVIR
+  GUARDADO` (`RevivePurchase.teammateText`, from the `GroupRevives` of the others). The buy button stays.
+- **Presses do nothing for the first 0.6 s** (`Config.UI_ARM_SECONDS`, the result screen's too): whoever just
+  fell is still pressing attack.
 - A gamepad, or the `keyboardOnly` scheme, starts with the first button focused. Return presses the
   focused button; with none focused it surrenders, and so does the gamepad's B.
 
@@ -121,6 +128,7 @@ says so with `ReviveWindow(open)`. That remote gives nothing, so lying in it is 
 
 ## Not Yet Verified in Studio
 
-- Live Studio Play verifying solo & multi-client (2–4 clients) `Downed` pose, 20 s `WipeReviveModal` countdown & `SurrenderWipe`, real Roblox death animation on countdown expiry, zero auto-respawn on `RunResult`, and clean `LoadCharacter()` on `RetryRun` / `ReturnToHub`.
+- With 2–4 clients: the `Downed` pose, the 20 s `WipeReviveModal` countdown and the `SurrenderWipe` vote. And, with any number: the real Roblox death animation on countdown expiry, zero auto-respawn on `RunResult`, and clean `LoadCharacter()` on `RetryRun` / `ReturnToHub`.
 - `LoadCharacterAsync` failing or never returning: only seen with a fake player.
-- The group revive with two clients, with a gamepad, and where the focus goes when Roblox's purchase window closes. A real purchase needs the product created in Creator Hub. With one player it has been seen: the room and the boss go on, a member who died gets a new body, and the screen fits at 844x390.
+- The group revive with two clients, with a gamepad, and where the focus goes when Roblox's purchase window closes. A real purchase needs the product created in Creator Hub. With one player it has been seen: the room and the boss go on, a member who died gets a new body, and the screen works with the keyboard alone and fits at 844x390.
+- The teammate's line, the two-line badge of a phone held upright, and the notice of a revive that was only saved.

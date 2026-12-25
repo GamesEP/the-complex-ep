@@ -2,7 +2,8 @@
 --[[
 	What a group in the Lobby plays with, and the one word it gets when some of its protocols go off by
 	themselves (docs/hub-and-party.md, Protocols in the Lobby): who keeps them off, against what the
-	change is measured, and what is said. `GroupProtocols` publishes the answer.
+	change is measured, and what is said. `GroupProtocols` publishes the answer. The Run says it with the
+	same words when it starts without some of them (`runText`).
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
@@ -75,15 +76,10 @@ function ProtocolNotice.soloKey(userId: number): string
 	return `solo_{userId}`
 end
 
-local function offText(why: Protocols.OffReason, group: Group, left: { string }): string
-	if why == "difficulty" then
-		local least = Config.DIFFICULTIES[Config.WEEKLY_TRIAL_MIN_DIFFICULTY]
-		return `Reto semanal desactivado: cuenta desde {least.shortName}.`
-	elseif why == "week" then
-		return "Empieza otra semana: el Reto semanal ha cambiado."
-	end
-	local standing, names = ProtocolNotice.blocking(group.members)
-	local alone = #group.members == 1
+-- Who keeps them off; `left` is what stays on.
+local function blockedText(members: { Member }, left: { string }): string
+	local standing, names = ProtocolNotice.blocking(members)
+	local alone = #members == 1
 	local reason
 	if standing == "unsaved" then
 		reason = if alone
@@ -100,6 +96,22 @@ local function offText(why: Protocols.OffReason, group: Group, left: { string })
 	end
 	local outcome = if #left > 0 then "Solo queda el Reto semanal" else "Protocolos desactivados"
 	return `{outcome}: {reason}.`
+end
+
+local function offText(why: Protocols.OffReason, group: Group, left: { string }): string
+	if why == "difficulty" then
+		local least = Config.DIFFICULTIES[Config.WEEKLY_TRIAL_MIN_DIFFICULTY]
+		return `Reto semanal desactivado: cuenta desde {least.shortName}.`
+	elseif why == "week" then
+		return "Empieza otra semana: el Reto semanal ha cambiado."
+	end
+	return blockedText(group.members, left)
+end
+
+-- What a run says when it starts with `used` instead of what was `asked` for; nil when they are the
+-- same. Only a member without the unlock can make them differ (`Protocols.allowed`).
+function ProtocolNotice.runText(members: { Member }, asked: { string }, used: { string }): string?
+	return if #used < #asked then blockedText(members, used) else nil
 end
 
 -- What `group` uses in `week`. `before` holds the last results of every group.
@@ -279,7 +291,34 @@ local function testTexts()
 	)
 end
 
+local function testRun()
+	local pair = Protocols.weeklyPair(WEEK)
+	local all = Config.PROTOCOL_ORDER
+	local function said(standings: { Standing }, asked: { string }, used: { string }): string?
+		local members: { Member } = {}
+		for index, standing in ipairs(standings) do
+			table.insert(members, { name = NAMES[index], standing = standing :: Standing })
+		end
+		return ProtocolNotice.runText(members, asked, used)
+	end
+	assert(said({ "unlocked", "unlocked" }, all, all) == nil, "what was asked for: nothing to say")
+	assert(said({ "locked" }, {}, {}) == nil, "nor with none asked for")
+	assert(said({ "locked", "unlocked" }, pair, pair) == nil, "nor in the weekly trial, which needs no unlock")
+	assert(
+		said({ "unlocked", "unsaved" }, { "horde" }, {})
+			== "Protocolos desactivados: no pudimos cargar el progreso de Beto.",
+		"a profile that loaded in the Lobby and not here"
+	)
+	assert(said({ "unlocked", "locked" }, { "horde" }, {}) == MISSING_BETO, "or somebody who has not won")
+	assert(
+		said({ "unlocked", "unsaved" }, all, pair)
+			== "Solo queda el Reto semanal: no pudimos cargar el progreso de Beto.",
+		"and what is left"
+	)
+end
+
 function ProtocolNotice.selfTest()
+	testRun()
 	testStanding()
 	testTexts()
 	testWaitsForProfile()

@@ -11,6 +11,8 @@ Config.FLOORS_PER_RUN = 5
 -- stay wait for one leaver to be gone before their next run starts anyway.
 Config.REPLAY_VOTE_SECONDS = 30
 Config.REPLAY_DEPART_SECONDS = 20
+-- How long a line of news stays up (`RunNews`). Longer than another toast: nothing else says it.
+Config.RUN_NEWS_SECONDS = 8
 
 -- North Gothic Gate doorway trigger zone (arena-local coordinates in the 180x180 ComplexArena* maps).
 Config.BLAST_DOOR_TRIGGER_Z = -80

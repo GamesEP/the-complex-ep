@@ -58,6 +58,8 @@ Attr.World = group("World", {
 	-- The Containment Protocols of the run (`Protocols.encode` text), what they add to the payout as a
 	-- fraction, and whether it is the weekly trial (RunDirector/ActiveProtocols).
 	ProtocolBonus = "ProtocolBonus",
+	-- Why the run is not played with the protocols that were asked for, to be read once; "" when it is.
+	ProtocolNotice = "ProtocolNotice",
 	Protocols = "Protocols",
 	-- Server time at which the vote to play again closes; 0 with no vote or no deadline (ReplayBoard).
 	ReplayEndsAt = "ReplayEndsAt",

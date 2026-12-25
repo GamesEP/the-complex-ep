@@ -129,8 +129,14 @@ local function InviteToastStack(props: InviteToastStackProps): any
 	})
 end
 
+-- On the player's screen, in real pixels, however small the scale.
+local MIN_TEXT_PIXELS = 12
+local NOTICE_PAD = 12
+
 type NoticeBannerProps = {
 	notice: PartyStore.NoticeItem,
+	availableWidth: number,
+	scale: number,
 }
 
 local function NoticeBanner(props: NoticeBannerProps)
@@ -151,15 +157,21 @@ local function NoticeBanner(props: NoticeBannerProps)
 	}, {
 		Corner = React.createElement(ui.Round, { radius = 2 }),
 		Edge = React.createElement(ui.Outline, { color = rim, thickness = 1.4 }),
-		Pad = React.createElement(ui.Pad, { left = 12, right = 12, top = 6, bottom = 6 }),
+		Pad = React.createElement(ui.Pad, { left = NOTICE_PAD, right = NOTICE_PAD, top = 6, bottom = 6 }),
 		Text = React.createElement("TextLabel", {
-			Size = UDim2.fromOffset(0, 16),
-			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 0),
+			AutomaticSize = Enum.AutomaticSize.XY,
 			BackgroundTransparency = 1,
 			Font = ui.BODY_FONT,
-			TextSize = 12,
+			TextSize = math.max(MIN_TEXT_PIXELS, math.ceil(MIN_TEXT_PIXELS / props.scale)),
 			TextColor3 = ui.TEXT,
+			-- One line wherever it fits; a narrower screen wraps it instead of clipping it.
+			TextWrapped = true,
 			Text = notice.text,
+		}, {
+			MaxWidth = React.createElement("UISizeConstraint", {
+				MaxSize = Vector2.new(props.availableWidth - 2 * NOTICE_PAD, math.huge),
+			}),
 		}),
 	})
 end
@@ -168,6 +180,7 @@ export type HubHeaderProps = {
 	topOffset: number,
 	compact: boolean,
 	availableWidth: number,
+	scale: number,
 	invites: { PartyStore.InviteItem },
 	notice: PartyStore.NoticeItem?,
 	clockNow: number,
@@ -215,7 +228,13 @@ local function HubHeader(props: HubHeaderProps)
 				availableWidth = props.availableWidth,
 			})
 			else nil,
-		NoticeBar = if props.notice then React.createElement(NoticeBanner, { notice = props.notice }) else nil,
+		NoticeBar = if props.notice
+			then React.createElement(NoticeBanner, {
+				notice = props.notice,
+				availableWidth = props.availableWidth,
+				scale = props.scale,
+			})
+			else nil,
 	})
 end
 

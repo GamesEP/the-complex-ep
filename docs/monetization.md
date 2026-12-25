@@ -49,7 +49,8 @@ receipt when a player buys, and when a buyer with an unconfirmed receipt joins.
 4. `Purchases.apply` gives the product and adds the `PurchaseId` to the profile, in one change. If the
    id is already there it gives nothing.
 5. `onGranted` runs, only if something was given: it can spend the purchase at once, and that is saved
-   with it. If it errors, that is recorded and the delivery goes on.
+   with it. If it errors, that is recorded and the delivery goes on. A group revive that was not spent there
+   is announced to its buyer ([revive.md](revive.md#the-group-revive)).
 6. `ProfileService.saveAsync`. Confirmed → `PurchaseGranted`. Not confirmed → `NotProcessedYet`.
 
 A repeated receipt also waits for the save. The first delivery may have put the id in the profile and
@@ -113,7 +114,7 @@ A blessing acts on the whole group for one run. The numbers are `Config.BLESSING
 |---|---|
 | The Lobby, or a Run whose run has not started or is over | `ArmBlessing(slot, id)` writes the choice in the player's saved profile; `""` disarms. It needs a charge and spends nothing |
 | A run starts, with every profile settled | `Blessings.resolve` picks one per slot (`combat`, `fortune`) from the profiles: the leader's, else the oldest member's. Whoever is already on their way to the Lobby is left out |
-| Someone joins later | The blessings act on them too. What they had armed waits for the next run |
+| Someone joins later, or their profile loads later | The blessings act on them too. Until the first room is cleared, what they had armed fills a slot that was empty when the run started (`Blessings.fillLate`), and it is charged with the others. Of two, the first to be ready has it. A slot somebody filled is not taken, and one whose owner left stays empty |
 | The first room is cleared, whichever room it is | One charge is taken from each owner and their slot is disarmed, even with charges left. From here it lasts to the end of the run, with or without its owner |
 | The owner leaves before that, or is on their way to the Lobby when the room is cleared | It ends for everyone, uncharged. The next in line does not take the slot |
 | Their profile refuses the write | The same: it ends, uncharged |
@@ -124,8 +125,9 @@ A blessing acts on the whole group for one run. The numbers are `Config.BLESSING
 - **Playing again reads the profiles again**, so each run is prepared on purpose.
 - **A combat blessing is a permanent stat for one run:** `PermanentStats` reads `Player.Blessing` like
   the tree's nodes. It is set before the stats are reset for the run, so everyone starts with the
-  health of Baluarte. When one ends midway, `UpgradeService` lowers the maximum, and the health with it
-  if it was above.
+  health of Baluarte. One that comes late raises the maximum for everyone, and the health by those same
+  points at most. When one ends midway, `UpgradeService` lowers the maximum, and the health with it if it
+  was above.
 - Admin commands: jumping from the start screen begins no run, so it reads no blessings. Forcing a
   victory clears no room, so it charges nothing.
 
@@ -145,13 +147,16 @@ a moment, which only matters for a boost ending as the run starts.
 | `Player.BlessingCharges` | `"edge:2,wind:1"`; read with `Blessings.decodeCharges` |
 | `Player.BlessingsArmed` | `"combat:edge"`, for the next run; read with `Blessings.decodeArmed` |
 | `Player.BoostEndsAt` | Unix time, 0 with none. Compare it with `workspace:GetServerTimeNow()` |
+| `Player.GroupRevives` | The saved group revives. Two writers, `BlessingService` and `ReviveService` ([revive.md](revive.md#server--client-integration)) |
 | `Player.Blessing` | Run only: the combat blessing acting on them, or `""` |
 | `World.BlessingCombat`, `World.BlessingFortune` | Run only: the id in each slot of this run, or `""`. They stay on the result screen |
 | `World.BlessingCombatBy`, `World.BlessingFortuneBy` | The display name of who brought it |
 
-The first three are absent without a profile that can be saved. In the Lobby nobody has won a slot yet: the panel gets
-the winners by giving `Blessings.resolve` the members' own attributes, with `PartyRole` and
-`PartyOrder`.
+The first four are absent without a profile that can be saved. In the Lobby and on the result screen nobody
+has won a slot yet: the winners come from giving `Blessings.resolve` the members' own attributes, with
+`PartyRole` and `PartyOrder`. In the Lobby `PartyService` writes those two; in the Run, `Travel`, as each
+member arrives. Whoever prepared a slot that somebody else fills reads the same line on both
+(`Blessings.coveredText`). The result leaves out those who chose the Lobby.
 
 A refused `ArmBlessing` is silent, and `core/Net/Telemetry` counts why: `unknown` (slot or id), `none`
 (no charge), `in-run` or `unsaved`.

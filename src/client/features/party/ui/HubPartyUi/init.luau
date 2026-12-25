@@ -448,6 +448,7 @@ local function HubPartyUi(props: RootProps): any
 			topOffset = topOffset,
 			compact = compact,
 			availableWidth = availableW,
+			scale = metrics.scale,
 			invites = invites,
 			notice = notice,
 			clockNow = clockNow,

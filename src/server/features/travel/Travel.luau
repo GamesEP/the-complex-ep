@@ -242,6 +242,38 @@ function Travel.roster(): (number?, { number })
 	return TravelPlan.roster(seen)
 end
 
+-- Tells the clients who leads and in what order, as the Lobby does: the result screen needs both to
+-- know whose blessing fills a slot.
+local function publishRoster()
+	local leaderId, order = Travel.roster()
+	for index, userId in ipairs(order) do
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			player:SetAttribute(Attr.Player.PartyRole, if userId == leaderId then "leader" else "member")
+			player:SetAttribute(Attr.Player.PartyOrder, index)
+		end
+	end
+end
+
+local function see(player: Player)
+	for _, arrived in ipairs(seen) do
+		if arrived.userId == player.UserId then
+			return
+		end
+	end
+	table.insert(seen, { userId = player.UserId, arrival = Travel.arrival(player) })
+	publishRoster()
+end
+
+-- What the run is to be played with, as the group's leader brought it (`TravelPlan.launchArrival`).
+function Travel.launchArrival(): TravelPlan.Arrival?
+	-- Whoever asks may hear of an arrival before the handler below does.
+	for _, player in ipairs(Players:GetPlayers()) do
+		see(player)
+	end
+	return TravelPlan.launchArrival(seen)
+end
+
 function Travel.forget(player: Player)
 	lastAttemptAt[player.UserId] = nil
 	arrivals[player] = nil
@@ -270,14 +302,7 @@ end
 function Travel.startReturns(deps: { getDifficulty: () -> string, payLeaver: (Player) -> () })
 	getDifficulty = deps.getDifficulty
 	payLeaver = deps.payLeaver
-	eachPlayer(function(player: Player)
-		for _, arrived in ipairs(seen) do
-			if arrived.userId == player.UserId then
-				return
-			end
-		end
-		table.insert(seen, { userId = player.UserId, arrival = Travel.arrival(player) })
-	end)
+	eachPlayer(see)
 end
 
 function Travel.start(deps: {

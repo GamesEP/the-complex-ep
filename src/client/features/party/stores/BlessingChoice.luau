@@ -72,8 +72,6 @@ export type View = {
 	summary: string,
 }
 
-local SLOT_TITLES: { [string]: string } = { combat = "COMBATE", fortune = "CENIZAS" }
-
 -- The offers that put a product on the list. One that is not for sale is there only if it is owned.
 local LISTED: { [string]: boolean } = { waiting = true, loading = true, failed = true, offered = true }
 
@@ -182,28 +180,15 @@ local function rowsOf(situation: Situation, options: { [string]: Blessings.Optio
 	return rows
 end
 
-local function statusOf(
-	situation: Situation,
-	options: { [string]: Blessings.Option },
-	winners: { [string]: Blessings.Winner },
-	me: Member?
-): string
+local function statusOf(situation: Situation, options: { [string]: Blessings.Option }, me: Member?): string
 	if situation.profileStatus == "unsaved" then
 		return "NO PUDIMOS CARGAR TU PROGRESO: NO PUEDES COMPRAR"
 	elseif situation.profileStatus ~= "ready" then
 		return "CARGANDO TU PROGRESO…"
 	end
-	-- What this player prepared for a slot that somebody else fills.
-	local covered: { string } = {}
-	for _, slot in ipairs(Config.BLESSING_SLOTS) do
-		local id = if me then me.armed[slot] else nil
-		local winner = winners[slot]
-		if id and options[id] and me and winner and winner.userId ~= me.userId then
-			table.insert(covered, SLOT_TITLES[slot])
-		end
-	end
-	if #covered > 0 then
-		return `{table.concat(covered, " Y ")}: YA LO CUBRE OTRO, TU CARGA NO SE GASTA`
+	local covered = if me then Blessings.coveredText(situation.members :: any, me.userId) else nil
+	if covered then
+		return covered
 	elseif next(options) then
 		return "ELIGE CUÁLES USAR EN LA PRÓXIMA RUN"
 	end
@@ -233,7 +218,7 @@ function BlessingChoice.view(situation: Situation): View
 			table.insert(filled, name)
 		end
 		table.insert(slots, {
-			title = SLOT_TITLES[slot],
+			title = Blessings.SLOT_TITLES[slot],
 			text = if winner then `{name} · {names[winner.userId]}` else "VACÍO",
 			isFilled = winner ~= nil,
 		})
@@ -243,7 +228,7 @@ function BlessingChoice.view(situation: Situation): View
 	return {
 		isVisible = #rows > 0,
 		slots = slots,
-		status = statusOf(situation, options, winners, me),
+		status = statusOf(situation, options, me),
 		rows = rows,
 		summary = table.concat(filled, " + "),
 	}

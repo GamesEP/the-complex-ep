@@ -20,7 +20,7 @@ export type Dependencies = {
 	respawnAsync: (Player) -> (),
 	-- Gets up a player whose body is alive.
 	standUp: (Player) -> (),
-	-- Leaves one who came after the revive was given back as a new room would.
+	-- Leaves one who comes with the revive already given back as a new room would.
 	arrive: (Player) -> (),
 	-- No body came in time.
 	onFailed: (Player) -> (),
@@ -36,6 +36,8 @@ type Revival = { payer: Player, isSettled: boolean, isGivenBack: boolean }
 
 local deps: Dependencies
 local returning: { [Player]: Revival } = {}
+-- Raised by `cancel`: a body asked for in an earlier run is none of this one's business.
+local runCount = 0
 
 local function giveBack(revival: Revival, leaving: Player?)
 	if not revival.isSettled then
@@ -59,7 +61,12 @@ local function finish(player: Player, revival: Revival): boolean
 	returning[player] = nil
 	if CharacterLoader.livingHumanoid(player) then
 		revival.isSettled = true
-		deps.standUp(player)
+		-- They asked to leave and got it back, but are still here: not the revive and its effect too.
+		if revival.isGivenBack and player == revival.payer then
+			deps.arrive(player)
+		else
+			deps.standUp(player)
+		end
 		return true
 	end
 	-- Before `onFailed`, which opens the countdown again: the button there needs the revive back.
@@ -71,6 +78,7 @@ end
 -- Yields, for ever if Roblox never answers: the limit runs apart.
 local function bringBack(player: Player, revival: Revival)
 	local isLate = false
+	local ownRun = runCount
 	local function isWaiting(): boolean
 		return returning[player] == revival
 	end
@@ -106,6 +114,7 @@ local function bringBack(player: Player, revival: Revival)
 		finish(player, revival)
 	elseif
 		isLate
+		and ownRun == runCount
 		and not returning[player]
 		and player.Parent
 		and CharacterLoader.livingHumanoid(player)
@@ -156,6 +165,7 @@ end
 
 -- The run is over or starts again, and whoever was on their way back is its business now.
 function GroupReturn.cancel()
+	runCount += 1
 	local unfinished = table.clone(returning)
 	table.clear(returning)
 	for _, revival in unfinished do

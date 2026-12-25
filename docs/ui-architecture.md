@@ -77,13 +77,14 @@ branching once at build time.
 
 ## State
 
-Three sources, three hooks, in `client/ui/hooks.luau`.
+Four sources and their hooks, in `client/ui/hooks.luau`.
 
 | Source | Hook | Use for |
 |---|---|---|
 | A replicated attribute | `useAttribute` / `useAttributes` | Anything the server owns |
 | A Charm atom (a store) | `useAtom` / `useAtomBinding` | Anything the client computes |
 | An `RBXScriptSignal` | `useSignal` | Events, including server broadcasts |
+| Attributes of every player here | `usePlayers` | A list of the group: read again as they come, go and change |
 
 **A feature flag is an attribute too.** The server resolves it per player and writes it, so a
 screen reads it with the same hook as everything else and no remote is involved:

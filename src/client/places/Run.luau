@@ -41,7 +41,7 @@ local ProfileNotice = require(Client.features.persistence.ui.ProfileNotice)
 local ReviveVisuals = require(Client.features.revive.ReviveVisuals)
 local WipeReviveModal = require(Client.features.revive.ui.WipeReviveModal)
 local RunResult = require(Client.features.run.ui.RunResult)
-local ReturnNotice = require(Client.features.run.ui.ReturnNotice)
+local RunNotice = require(Client.features.run.ui.RunNotice)
 local StartScreen = require(Client.features.run.ui.StartScreen)
 local TonemapperController = require(Client.features.tonemapping.TonemapperController)
 local TravelCurtain = require(Client.features.travel.TravelCurtain)
@@ -112,7 +112,7 @@ function Run.start()
 	})
 	WipeReviveModal.start({ isCovered = ControlStore.isOpen })
 	RunResult.start({ isCovered = ControlStore.isOpen })
-	ReturnNotice.start()
+	RunNotice.start()
 end
 
 return Run

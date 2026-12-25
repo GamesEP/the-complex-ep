@@ -179,7 +179,8 @@ las cartas.
 
 **El jugador puede:**
 - Reiniciar la run/planta inmediatamente con un toque o botón de confirmación, sin pasos extra.
-- Preparar para la siguiente run una bendición que ya tenga. Comprar, solo en el Lobby.
+- Preparar para la siguiente run una bendición que ya tenga. Comprar, solo en el Lobby. Si ese hueco lo llena
+  otro, una línea le dice que su carga no se gasta.
 
 **En pantalla pequeña (móvil):**
 - Panel centrado compacto con el resumen, las Cenizas y el botón **Reintentar** grande en la parte
@@ -218,7 +219,8 @@ está abierta, los enemigos esperan.
   cuenta atrás de `Config.WIPE_REVIVE_SECONDS`, el botón **RENDIRSE** y, encima, el de revivir: con el
   precio leído de Roblox o, si el jugador tiene un revivir guardado, ese, gratis. Sin ninguno de los dos no
   hay botón. Mientras alguien paga, todos leen **ALGUIEN ESTÁ PAGANDO…** y la cuenta atrás se detiene; quien
-  paga no puede rendirse, y si ya lo había hecho su voto se retira. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
+  paga no puede rendirse, y si ya lo había hecho su voto se retira. Si un compañero tiene un revivir guardado
+  y el jugador no, una línea lo dice: **{nombre} TIENE UN REVIVIR GUARDADO**; el botón de pagar sigue ahí. Cómo está hecho: [docs/revive.md](../../docs/revive.md).
 - **Árbol de progresión permanente** (`client/features/progression/ui/`, `RP-08`): se abre en el
   puesto de la pared este del Lobby ([unlocks.md](unlocks.md)). Una ventana con cuatro pestañas,
   **Árbol**, **Habilidades**, **Ventajas** y **Hazañas**, y el saldo de Cenizas siempre a la vista. El árbol
@@ -238,4 +240,4 @@ está abierta, los enemigos esperan.
   tocarlo. Bloqueados, dicen `COMPLETA UNA RUN PARA DESBLOQUEAR`, o a quién le falta la primera victoria
   si es un grupo; si el progreso de alguien todavía carga o no se pudo cargar, dicen eso y de quién es. Si
   alguno se apaga solo (entra alguien sin desbloquearlos, cambia la dificultad o empieza otra semana), un
-  aviso lo dice una vez, a todo el grupo. Mientras carga un perfil están apagados sin aviso.
+  aviso lo dice una vez, a todo el grupo. Si la run tiene que empezar sin alguno, otro aviso dice por qué. Mientras carga un perfil están apagados sin aviso.

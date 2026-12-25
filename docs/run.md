@@ -31,6 +31,7 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 - `RunStartedAt`, `RunElapsed`, `RunKills`, `RoomsCleared`
 - `ReplayEndsAt`: server time at which the vote closes; `0` with no vote or no deadline
 - `Protocols` (ids as text, read with `Protocols.parse`), `ProtocolBonus` (`0..0.5`), `WeeklyTrial` (`boolean`): what this run is played with; empty, `0` and `false` outside a run
+- `ProtocolNotice`: why the run is not played with the protocols that were asked for, as the text to show; `""` when it is
 - `BlessingCombat`, `BlessingCombatBy`, `BlessingFortune`, `BlessingFortuneBy`: the group's blessings in
   this run and who brought each ([monetization.md](monetization.md#attributes))
 
@@ -48,7 +49,7 @@ On each `Player`: `ReplayChoice` (`""`, `"again"`, `"leave"`), `ReturnTrip` ([pl
 Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated in [`Contract.luau`](../src/shared/core/Net/Contract.luau):
 
 - `ChooseDifficulty(diffId: string)` — allowed while `RunState == "preparing"`.
-- `StartRun()` — transitions `preparing` -> Room 1 `fighting`, once every profile has settled (below). In a Run reached by teleport this happens on its own once the party has arrived (`RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), using the arrival data's difficulty; the start button is only needed when there is no arrival data (Studio, direct join). The start screen itself shows whenever `RunState` is `preparing`, so a teleported party can see it during that wait, and for longer if a profile is slow to load. In the Lobby the same remote goes to the party instead ([hub-and-party.md](hub-and-party.md)).
+- `StartRun()` — transitions `preparing` -> Room 1 `fighting`, once every profile has settled (below). In a Run reached by teleport this happens on its own once the party has arrived (`RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), using the difficulty of the leader's arrival (below); the start button is only needed when there is no arrival data (Studio, direct join). The start screen itself shows whenever `RunState` is `preparing`, so a teleported party can see it during that wait, and for longer if a profile is slow to load. In the Lobby the same remote goes to the party instead ([hub-and-party.md](hub-and-party.md)).
 - `RetryRun()` — the answer "play again" once the run is over; ignored before that.
 - `ReturnToHub()` — once the run is over, the answer "back to the Lobby". Before that it takes the sender there at once. They are paid first (below).
 
@@ -68,7 +69,12 @@ The screen shows only what the attributes say, never what a press hoped for:
 
 - **The leave button ignores presses for `LEAVE_HOLD_SECONDS` (1)** after the server has the first one, and then reads `SALIR YA`. Otherwise a double click would send the player home alone.
 - **Return and the gamepad's A press the focused button**, on this screen or another. With none focused they play again, only alone and never after `leave`.
-- **When the plate does not fit**, the subtitle goes first and then the stats scroll. The group's rows and the buttons are always in view.
+- **Presses do nothing for the first 0.6 s** (`Config.UI_ARM_SECONDS`, the wipe screen's too): whoever was jumping as the boss died would press the focused `REINTENTAR` and never see the Cenizas.
+- **When the plate does not fit**, the subtitle goes first, then the stats scroll, and last the badge goes. The group's rows and the buttons are always in view.
+- **Four blessings to prepare go in two rows** if the stats keep at least three rows of height, so their names are read whole. On a 667x375 phone that is so alone, and not in a group of four.
+- **Under them, whoever prepared a slot that somebody else fills reads that their charge is not spent** ([monetization.md](monetization.md#attributes)). A phone has no room for that line and the vote's note, so the note goes first.
+
+[`RunNotice`](../src/client/features/run/ui/RunNotice.luau) draws the toasts of a run, over the fight and over the result, one at a time: the trip home, and then the news `RunNews` holds (a revive that was only saved, protocols that are off), `RUN_NEWS_SECONDS` (8) each. It waits while the notice about saved progress has the same place.
 
 ## Containment Protocols
 
@@ -80,10 +86,15 @@ reads the result.
   until it ends, even if the week turns or somebody leaves. Each new run decides again, with whoever is
   there then.
 - **The leader chooses them in the Lobby** ([hub-and-party.md](hub-and-party.md#protocols-in-the-lobby)).
-- **What was asked for comes in the teleport data**, with the difficulty, and the vote to play again
-  keeps it. A client can forge it, so `Protocols.allowed` has the last word: with one player who has not
+- **What was asked for comes in the teleport data**, with the difficulty: the one of the leader most
+  arrivals name, or of the first arrival that has any until that leader is here (`TravelPlan.launchArrival`).
+  It is taken again only when it comes from another arrival, so a companion who arrives later does not undo a
+  change made on the start screen, and an admin's choice is never replaced. The vote to play again keeps it. A client can forge it, so `Protocols.allowed` has the last word: with one player who has not
   won a run (or has no ready profile) only the week's pair is left, and only if the run is the trial.
   A player whose trip home has not left yet still counts.
+- **If the run starts with fewer than were asked for, everyone reads why, once**: whose progress did not load,
+  or who has not won yet, in the Lobby's words (`ProtocolNotice.runText`, `World.ProtocolNotice`). A profile
+  can load in the Lobby and fail here.
 - **The week** comes from the server's clock and turns on Monday 00:00 UTC. `Protocols.weeklyPair` works
   the pair out from the week's number and nothing is stored, so **reordering `PROTOCOL_ORDER`, or adding
   to it, changes every week's pair**.
@@ -114,6 +125,9 @@ What they pay is in [progression.md](progression.md#protocols-and-the-weekly-tri
 - `onRoomCleared()`, in `finishRoom`, before the payment: Fortuna pays only once it is charged.
 - `clearRun()`, when a run is abandoned for the start screen. A victory or a defeat keeps them, for the
   result screen.
+
+A member whose profile turns ready after the start can still fill an empty slot until the first clear;
+`BlessingService` sees to that by itself.
 
 ## Titles
 

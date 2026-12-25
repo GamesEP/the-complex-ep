@@ -148,6 +148,7 @@ local function startRunLoop(world: Folder)
 			return select(2, Travel.returnToLobby(players)) ~= "unavailable"
 		end,
 		getArrival = Travel.arrival,
+		getLaunchArrival = Travel.launchArrival,
 		isProfileSettled = ProfileService.isSettled,
 		hasProtocols = ProgressionService.hasProtocols,
 		beginRun = ProgressionService.beginRun,
@@ -275,7 +276,7 @@ function Run.start()
 		onGranted = function(player: Player, product: string)
 			BlessingService.onGranted(player)
 			if product == "groupRevive" then
-				ReviveService.onSavedRevive(player)
+				ReviveService.onRevivePurchased(player)
 			end
 		end,
 		record = LogSink.record,

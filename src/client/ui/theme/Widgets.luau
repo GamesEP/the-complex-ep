@@ -83,10 +83,10 @@ function ui.Pad(props)
 end
 
 -- The box of something that is on or off, at the left of what it belongs to. Its fill says it without
--- relying on the colour.
+-- relying on the colour. Disabled, only the border of an empty one goes dim: what is on still reads.
 ui.CHECK_SIZE = 14
 
-function ui.CheckBox(props: { on: boolean, zIndex: number? })
+function ui.CheckBox(props: { on: boolean, isDisabled: boolean?, zIndex: number? })
 	local zIndex = props.zIndex or 1
 	return React.createElement("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -97,7 +97,7 @@ function ui.CheckBox(props: { on: boolean, zIndex: number? })
 		ZIndex = zIndex,
 	}, {
 		Edge = React.createElement(ui.Outline, {
-			color = if props.on then Theme.EMBER_CORE else Theme.GOLD_OLD,
+			color = if props.on then Theme.EMBER_CORE elseif props.isDisabled then Theme.IRON_LIGHT else Theme.GOLD_OLD,
 			thickness = 1.4,
 		}),
 		Fill = if props.on

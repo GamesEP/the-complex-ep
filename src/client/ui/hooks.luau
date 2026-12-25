@@ -1,6 +1,6 @@
 --[[
-	The three ways a component reads something that lives outside React: an attribute, an atom,
-	a signal.
+	The ways a component reads something that lives outside React: an attribute, an atom, a signal, the
+	players in the server.
 
 	**Every hook here re-reads inside its effect before trusting its subscription.** Seeding
 	happens during render and subscribing happens later, so anything that moves in between is
@@ -9,6 +9,7 @@
 	See docs/ui-architecture.md#state for the rest, including when to use a binding instead.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
@@ -172,6 +173,62 @@ function hooks.useSignal(signal: RBXScriptSignal, handler: (...any) -> ())
 			connection:Disconnect()
 		end
 	end, { signal })
+end
+
+--=============================================================================
+-- Players
+--=============================================================================
+
+-- What `read` answers about the players in the server, read again when one of them comes or goes or
+-- one of these attributes of theirs changes. One state and one effect, however many players there are.
+--
+-- `names` and `read` are treated as fixed for the lifetime of the component.
+function hooks.usePlayers<T>(names: { string }, read: () -> T): T
+	local value, setValue = React.useState(read)
+
+	React.useEffect(function()
+		local connections: { [Player]: { RBXScriptConnection } } = {}
+		local function refresh()
+			setValue(read())
+		end
+		local function watch(player: Player)
+			local list: { RBXScriptConnection } = {}
+			for _, name in ipairs(names) do
+				table.insert(list, player:GetAttributeChangedSignal(name):Connect(refresh))
+			end
+			connections[player] = list
+		end
+		local function unwatch(player: Player)
+			for _, connection in ipairs(connections[player] or {}) do
+				connection:Disconnect()
+			end
+			connections[player] = nil
+		end
+
+		local added = Players.PlayerAdded:Connect(function(player)
+			watch(player)
+			refresh()
+		end)
+		local removing = Players.PlayerRemoving:Connect(function(player)
+			unwatch(player)
+			-- They are still in the list until this returns.
+			task.defer(refresh)
+		end)
+		for _, player in ipairs(Players:GetPlayers()) do
+			watch(player)
+		end
+		refresh()
+
+		return function()
+			added:Disconnect()
+			removing:Disconnect()
+			for player in pairs(table.clone(connections)) do
+				unwatch(player)
+			end
+		end
+	end, {})
+
+	return value
 end
 
 return hooks

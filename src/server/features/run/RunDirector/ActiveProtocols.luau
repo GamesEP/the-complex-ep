@@ -4,7 +4,7 @@
 	(docs/run.md). `Protocols` has the rules; `init.luau` says when a run starts.
 
 	What the run uses, the week included, is fixed when it starts. Everything it changes reads the one
-	`Modifiers` table from `getModifiers`.
+	`Modifiers` table from `getModifiers`. If it is not what was asked for, `World.ProtocolNotice` says why.
 ]]
 
 local Players = game:GetService("Players")
@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 local Protocols = require(Shared.features.run.Protocols)
 
 local ActiveProtocols = {}
@@ -22,7 +23,7 @@ local hasProtocols: ((Player) -> boolean)? = nil
 
 -- What the next run will ask for. Kept between runs, so the vote to play again keeps them.
 local asked: { string } = {}
--- An admin set them: the unlock does not count.
+-- An admin set them: the unlock does not count, and no arrival changes them.
 local skipsUnlock = false
 
 local modifiers = Protocols.modifiers({})
@@ -38,36 +39,41 @@ local function use(ids: { string }, week: number?)
 	world:SetAttribute(Attr.World.WeeklyTrial, week ~= nil)
 end
 
-local function everyoneHasThem(): boolean
+local function membersNow(): { ProtocolNotice.Member }
+	local members: { ProtocolNotice.Member } = {}
 	for _, player in ipairs(Players:GetPlayers()) do
-		if not hasProtocols or not hasProtocols(player) then
-			return false
-		end
+		local isUnlocked = hasProtocols ~= nil and hasProtocols(player)
+		local standing = ProtocolNotice.standing(isUnlocked, player:GetAttribute(Attr.Player.ProfileStatus))
+		table.insert(members, { name = player.DisplayName, standing = standing :: ProtocolNotice.Standing })
 	end
-	return true
+	return members
 end
 
 -- `text` comes from teleport data, which a client can forge: it is only what they would like.
 function ActiveProtocols.ask(text: string?)
-	asked = Protocols.parse(text)
-	skipsUnlock = false
+	if not skipsUnlock then
+		asked = Protocols.parse(text)
+	end
 end
 
 -- Decides what this run is played with. Everyone's profile must have settled: one that is still
 -- loading counts as locked.
 function ActiveProtocols.beginRun(difficulty: string)
 	local week = Protocols.weekOf(os.time())
+	local members = membersNow()
 	local ids = Protocols.allowed(asked, {
 		week = week,
 		difficulty = difficulty,
-		allUnlocked = skipsUnlock or everyoneHasThem(),
+		allUnlocked = skipsUnlock or ProtocolNotice.blocking(members) == nil,
 	})
 	use(ids, if Protocols.isWeeklyTrial(ids, week, difficulty) then week else nil)
+	world:SetAttribute(Attr.World.ProtocolNotice, ProtocolNotice.runText(members, asked, ids) or "")
 end
 
 -- No run, no protocols. What was asked for stays.
 function ActiveProtocols.clear()
 	use({}, nil)
+	world:SetAttribute(Attr.World.ProtocolNotice, "")
 end
 
 -- Admin: asked for from now on, unlocked or not.

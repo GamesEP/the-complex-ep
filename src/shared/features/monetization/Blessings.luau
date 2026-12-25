@@ -31,6 +31,12 @@ export type Option = { id: string, slot: string, charges: number, isArmed: boole
 export type Active = { id: string, userId: number, by: string, charged: boolean }
 export type Actives = { [string]: Active }
 
+-- The slots a late member may still fill in the run being played.
+export type OpenSlots = { [string]: boolean }
+
+-- What each slot is called on screen.
+Blessings.SLOT_TITLES = { combat = "COMBATE", fortune = "CENIZAS" } :: { [string]: string }
+
 local function fits(slot: string, id: string): boolean
 	local def = Config.BLESSINGS[id]
 	return def ~= nil and def.slot == slot
@@ -109,6 +115,49 @@ function Blessings.resolve(members: { Member }): { [string]: Winner }
 		end
 	end
 	return winners
+end
+
+-- A run starts with `actives`: the slots nobody filled. They stay open until the first room is cleared.
+function Blessings.openSlots(actives: Actives): OpenSlots
+	local open: OpenSlots = {}
+	for _, slot in ipairs(Config.BLESSING_SLOTS) do
+		if not actives[slot] then
+			open[slot] = true
+		end
+	end
+	return open
+end
+
+-- `member`, called `name`, turned up after the start: they fill what is open with what they had
+-- prepared. A slot is filled once: if its owner leaves, it does not open again.
+function Blessings.fillLate(actives: Actives, open: OpenSlots, member: Member, name: string): (Actives, OpenSlots)
+	local after, left = table.clone(actives), table.clone(open)
+	for slot, winner in pairs(Blessings.resolve({ member })) do
+		if left[slot] then
+			left[slot] = nil
+			after[slot] = { id = winner.id, userId = winner.userId, by = name, charged = false }
+		end
+	end
+	return after, left
+end
+
+-- The line for `userId` when somebody else fills a slot they prepared too, or nil. `members` is who
+-- would start the next run, them included.
+function Blessings.coveredText(members: { Member }, userId: number): string?
+	local own: { [string]: Winner } = {}
+	for _, member in ipairs(members) do
+		if member.userId == userId then
+			own = Blessings.resolve({ member })
+		end
+	end
+	local winners = Blessings.resolve(members)
+	local covered: { string } = {}
+	for _, slot in ipairs(Config.BLESSING_SLOTS) do
+		if own[slot] and winners[slot].userId ~= userId then
+			table.insert(covered, Blessings.SLOT_TITLES[slot])
+		end
+	end
+	return if #covered > 0 then `{table.concat(covered, " Y ")}: YA LO CUBRE OTRO, TU CARGA NO SE GASTA` else nil
 end
 
 -- A room was cleared: every blessing not charged yet is, through `take`, or ends if it cannot be.
@@ -283,6 +332,62 @@ local function testResolve()
 	assert(both.combat.userId == 2 and both.fortune.userId == 5, "two members can fill the two slots")
 end
 
+local function testLate()
+	local function describe(actives: Actives): string
+		local parts: { string } = {}
+		for _, slot in ipairs(Config.BLESSING_SLOTS) do
+			local active = actives[slot]
+			table.insert(parts, if active then `{active.id} {active.by}` else "-")
+		end
+		return table.concat(parts, ", ")
+	end
+	local ana: Active = { id = "edge", userId = 1, by = "Ana", charged = false }
+	local both = { combat = "wind", fortune = "fortune" }
+
+	local start: Actives = { combat = ana }
+	local open = Blessings.openSlots(start)
+	local actives, left = Blessings.fillLate(start, open, member(2, 1, both, true), "Beto")
+	assert(describe(actives) == "edge Ana, fortune Beto", "only the empty slot, even for the leader")
+	assert(not actives.fortune.charged, "charged at the first clear like the others")
+	assert(describe(start) == "edge Ana, -" and open.fortune, "without changing what it was given")
+	assert(next(left) == nil, "nothing is left to fill")
+
+	actives, left = Blessings.fillLate({}, Blessings.openSlots({}), member(2, 2, { combat = "wind" }), "Beto")
+	assert(describe(actives) == "wind Beto, -" and left.fortune, "one slot leaves the other open")
+	actives, left = Blessings.fillLate(actives, left, member(3, 1, { combat = "edge" }, true), "Caro")
+	assert(describe(actives) == "wind Beto, -", "of two late ones, the first to be ready has it")
+
+	actives = Blessings.withoutOwner(actives, 2)
+	actives, left = Blessings.fillLate(actives, left, member(3, 1, { combat = "edge" }), "Caro")
+	assert(describe(actives) == "-, -", "a late owner who leaves does not open it again")
+	actives = Blessings.withoutOwner(start, 1)
+	actives = Blessings.fillLate(actives, open, member(3, 1, { combat = "edge" }), "Caro")
+	assert(describe(actives) == "-, -", "nor does one who was there at the start")
+
+	local spent = member(2, 1, { combat = "edge" })
+	spent.charges = {}
+	assert(describe((Blessings.fillLate({}, Blessings.openSlots({}), spent, "Beto"))) == "-, -", "it needs a charge")
+	assert(describe((Blessings.fillLate({}, {}, member(2, 1, both), "Beto"))) == "-, -", "closed after the first clear")
+end
+
+local function testCovered()
+	local ana = member(1, 1, { combat = "edge", fortune = "fortune" })
+	local beto = member(2, 2, { combat = "wind", fortune = "fortune" })
+	assert(Blessings.coveredText({ ana, beto }, 1) == nil, "whoever fills the slots has nothing to read")
+	assert(
+		Blessings.coveredText({ ana, beto }, 2) == "COMBATE Y CENIZAS: YA LO CUBRE OTRO, TU CARGA NO SE GASTA",
+		"both slots in one line"
+	)
+	beto.armed = { combat = "wind" }
+	assert(
+		Blessings.coveredText({ ana, beto }, 2) == "COMBATE: YA LO CUBRE OTRO, TU CARGA NO SE GASTA",
+		"only the slots they prepared"
+	)
+	beto.charges = {}
+	assert(Blessings.coveredText({ ana, beto }, 2) == nil, "without a charge there is none to keep")
+	assert(Blessings.coveredText({ ana }, 2) == nil, "nor for somebody who will not be there")
+end
+
 local function testRun()
 	local actives: Actives = {
 		combat = { id = "edge", userId = 1, by = "Ana", charged = false },
@@ -370,6 +475,8 @@ function Blessings.selfTest()
 	testArm()
 	testSpend()
 	testResolve()
+	testLate()
+	testCovered()
 	testRun()
 	testBoost()
 	testText()

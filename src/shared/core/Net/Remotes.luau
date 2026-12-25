@@ -45,6 +45,9 @@ return {
 	SurrenderWipe = remote("SurrenderWipe"),
 	ReviveWindow = remote("ReviveWindow"),
 	UseGroupRevive = remote("UseGroupRevive"),
+	-- Server -> one client: a line of news to show once during a run. No Contract entry: server ->
+	-- client only (docs/net-contract.md).
+	RunNotice = remote("RunNotice"),
 	UseAbility = remote("UseAbility"),
 	Overcharge = remote("Overcharge"),
 

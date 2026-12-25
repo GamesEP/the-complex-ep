@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Wipe-revive countdown modal (`plans/gdd/systems.md`, `docs/revive.md`).
 
@@ -40,14 +41,18 @@ local WIPE_ATTRIBUTES = {
 	Attr.World.WipePausedUntil,
 }
 
+local TEAMMATE_ATTRIBUTES = { Attr.Player.GroupRevives }
+
 local PRODUCT = "groupRevive"
--- Buttons and keys do nothing this long after the screen opens: whoever just fell is still pressing
--- attack, and a stray press would surrender or spend a saved revive.
-local ARM_SECONDS = 0.6
 local BUTTON_HEIGHT = 44
 -- On the player's screen, in real pixels, however small the scale.
 local MIN_TOUCH_PIXELS = 44
 local MIN_TEXT_PIXELS = 12
+local BADGE_TEXT = 12
+local PADDING = 20
+local ACCENT_WIDTH = 5
+-- What the longest badge takes on one line, with room to spare, in text sizes.
+local BADGE_WIDTH = 26
 
 local preferredInputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput")
 
@@ -64,7 +69,7 @@ end
 
 -- Whether a press on this screen counts now.
 local function takesPress(world: Instance): boolean
-	return isActive(world) and os.clock() - openedAt >= ARM_SECONDS
+	return isActive(world) and os.clock() - openedAt >= Config.UI_ARM_SECONDS
 end
 
 -- True when the vote was sent. Not while this player is paying: alone, it would end the run under
@@ -101,7 +106,45 @@ local function needsFocus(): boolean
 		)
 end
 
-local function CountdownTrack(props)
+local function readTeammates(): { RevivePurchase.Teammate }
+	local teammates: { RevivePurchase.Teammate } = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= Players.LocalPlayer then
+			table.insert(teammates, {
+				userId = player.UserId,
+				name = player.DisplayName,
+				saved = numberOf(player:GetAttribute(Attr.Player.GroupRevives)),
+			})
+		end
+	end
+	return teammates
+end
+
+type PlateProps = {
+	panelWidth: number,
+	centerY: number,
+	buttonHeight: number,
+	buttonText: number,
+	bodyText: number,
+	badgeText: number,
+	compact: boolean,
+	isSolo: boolean,
+	-- Bindings.
+	remaining: any,
+	fraction: any,
+	isPaused: boolean,
+	-- A teammate who can revive the group for free.
+	teammateText: string?,
+	slot: RevivePurchase.Slot?,
+	reviveRef: any,
+	onRevive: () -> (),
+	canSurrender: boolean,
+	surrenderLabel: string,
+	surrenderRef: any,
+	onSurrender: () -> (),
+}
+
+local function CountdownTrack(props: { layoutOrder: number, fraction: any })
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
 		Size = UDim2.new(1, 0, 0, 12),
@@ -122,12 +165,11 @@ local function CountdownTrack(props)
 	})
 end
 
-local function buildReviveButton(props)
-	local slot: RevivePurchase.Slot = props.slot
+local function buildReviveButton(props: PlateProps, slot: RevivePurchase.Slot): any
 	local isIdle = slot.action ~= "none"
 	return React.createElement("TextButton", {
 		Name = "ReviveButton",
-		LayoutOrder = 6,
+		LayoutOrder = 7,
 		Size = UDim2.new(1, 0, 0, props.buttonHeight),
 		BackgroundColor3 = if isIdle then ui.HAZARD else ui.STEEL,
 		BorderSizePixel = 0,
@@ -142,11 +184,11 @@ local function buildReviveButton(props)
 	})
 end
 
-local function buildSurrenderButton(props)
+local function buildSurrenderButton(props: PlateProps): any
 	local color = if props.canSurrender then ui.STRIKE else ui.MUTED
 	return React.createElement("TextButton", {
 		Name = "SurrenderButton",
-		LayoutOrder = 7,
+		LayoutOrder = 8,
 		Size = UDim2.new(1, 0, 0, props.buttonHeight),
 		BackgroundColor3 = ui.STEEL,
 		BorderSizePixel = 0,
@@ -162,14 +204,14 @@ local function buildSurrenderButton(props)
 	})
 end
 
-local function WipeRevivePlate(props)
+local function WipeRevivePlate(props: PlateProps): any
 	return React.createElement(ui.Panel, {
 		name = "WipeRevivePlate",
 		width = props.panelWidth,
-		padding = 20,
+		padding = PADDING,
 		accentColor = ui.STRIKE,
 		accent = "left",
-		accentWidth = 5,
+		accentWidth = ACCENT_WIDTH,
 		strokeColor = ui.STRIKE,
 		strokeThickness = 2,
 		anchorPoint = Vector2.new(0.5, 0.5),
@@ -182,10 +224,13 @@ local function WipeRevivePlate(props)
 		}),
 		Badge = React.createElement("TextLabel", {
 			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 16),
+			-- Two lines on a phone held upright.
+			Size = UDim2.new(1, 0, 0, props.badgeText + 4),
+			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 12,
+			TextSize = props.badgeText,
+			TextWrapped = true,
 			TextColor3 = ui.STRIKE,
 			Text = if props.isSolo
 				then "CAÍDO  //  ÚLTIMA OPORTUNIDAD"
@@ -227,7 +272,20 @@ local function WipeRevivePlate(props)
 			TextColor3 = if props.isPaused then ui.HAZARD else ui.MUTED,
 			Text = if props.isPaused then "ALGUIEN ESTÁ PAGANDO…" else "Si llega a 0, la run termina.",
 		}),
-		Revive = if props.slot then buildReviveButton(props) else nil,
+		Teammate = if props.teammateText
+			then React.createElement("TextLabel", {
+				LayoutOrder = 6,
+				Size = UDim2.new(1, 0, 0, props.bodyText + 4),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				Font = ui.BODY_FONT,
+				TextSize = props.bodyText,
+				TextWrapped = true,
+				TextColor3 = ui.HAZARD,
+				Text = props.teammateText,
+			})
+			else nil,
+		Revive = if props.slot then buildReviveButton(props, props.slot) else nil,
 		Surrender = buildSurrenderButton(props),
 	})
 end
@@ -261,7 +319,7 @@ local function useFocus(
 	return reviveRef, surrenderRef
 end
 
-local function WipeReviveModal(props)
+local function WipeReviveModal(props: { world: Instance, isCovered: () -> boolean }): any
 	local world = props.world
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
@@ -269,7 +327,8 @@ local function WipeReviveModal(props)
 	local surrenderedAttr = hooks.useAttribute(player, Attr.Player.WipeSurrendered) == true
 	local saved = numberOf(hooks.useAttribute(player, Attr.Player.GroupRevives))
 	local offer = Products.useOffer(PRODUCT)
-	local phase = hooks.useAtom(RevivePurchase.phase)
+	local teammates = hooks.usePlayers(TEAMMATE_ATTRIBUTES, readTeammates)
+	local phase: RevivePurchase.Phase = hooks.useAtom(RevivePurchase.phase) :: any
 
 	local active = state.WipeReviveActive == true
 	local duration = Config.WIPE_REVIVE_SECONDS
@@ -312,6 +371,9 @@ local function WipeReviveModal(props)
 	local alreadySurrendered = surrenderedAttr or pending
 	local touchTarget = if metrics.touch then math.ceil(MIN_TOUCH_PIXELS / metrics.scale) else 0
 	local inset = Layout.inset()
+	local badgeText = math.max(BADGE_TEXT, math.ceil(MIN_TEXT_PIXELS / metrics.scale))
+	local panelWidth =
+		math.max(if metrics.compact then 380 else 410, BADGE_WIDTH * badgeText + 2 * PADDING + ACCENT_WIDTH)
 
 	local function onSurrender()
 		if not alreadySurrendered and pressSurrender(world) then
@@ -333,7 +395,7 @@ local function WipeReviveModal(props)
 	end
 
 	local surrenderLabel = if alreadySurrendered
-		then (if isSolo then "RINDIÉNDOSE..." else `ESPERANDO ESCUADRÓN ({surrenderCount}/{squadCount})`)
+		then (if isSolo then "RINDIÉNDOSE…" else `ESPERANDO ESCUADRÓN ({surrenderCount}/{squadCount})`)
 		elseif isSolo then "RENDIRSE AHORA"
 		else `RENDIRSE ({surrenderCount}/{squadCount})`
 
@@ -350,17 +412,19 @@ local function WipeReviveModal(props)
 			Selectable = false,
 		}),
 		Plate = React.createElement(WipeRevivePlate, {
-			panelWidth = math.min(if metrics.compact then 380 else 410, metrics.room.X - 2 * ui.MARGIN),
+			panelWidth = math.min(panelWidth, metrics.room.X - 2 * ui.MARGIN),
 			-- The backdrop covers the touch controls, so only Roblox's top bar is kept clear.
 			centerY = inset + (metrics.room.Y - inset) / 2,
 			buttonHeight = math.max(BUTTON_HEIGHT, touchTarget),
 			buttonText = math.max(15, math.ceil(MIN_TEXT_PIXELS / metrics.scale)),
 			bodyText = math.max(14, math.ceil(MIN_TEXT_PIXELS / metrics.scale)),
+			badgeText = badgeText,
 			compact = metrics.compact,
 			isSolo = isSolo,
 			remaining = remaining,
 			fraction = fraction,
 			isPaused = numberOf(state.WipePausedUntil) > 0,
+			teammateText = RevivePurchase.teammateText(saved, teammates),
 			slot = slot,
 			reviveRef = reviveRef,
 			onRevive = onRevive,
@@ -375,7 +439,7 @@ end
 local screen = {}
 
 -- `isCovered` says whether the controls window is open over this screen: the keys are then that window's.
-function screen.start(deps: { isCovered: () -> boolean })
+function screen.start(deps: { isCovered: () -> boolean }): UI.Screen
 	local world = workspace:WaitForChild("World")
 	local gui: ScreenGui? = nil
 
@@ -394,7 +458,7 @@ function screen.start(deps: { isCovered: () -> boolean })
 
 	ContextActionService:BindActionAtPriority(
 		"WipeReviveSurrender",
-		function(_, inputState: Enum.UserInputState, input: InputObject)
+		function(_, inputState: Enum.UserInputState, input: InputObject): Enum.ContextActionResult?
 			if not isActive(world) then
 				return Enum.ContextActionResult.Pass
 			end

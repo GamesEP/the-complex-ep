@@ -9,6 +9,7 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -393,28 +394,31 @@ end
 
 local screen = {}
 
-function screen.start(
-	deps: {
-		onOpenControls: (() -> ())?,
-		-- Whether the settings window is open over this screen: its keys are the window's then.
-		isCovered: (() -> boolean)?,
-	}?
-)
+-- `isCovered` says whether the controls window is open over this screen: the keys are then that window's.
+function screen.start(deps: { onOpenControls: () -> (), isCovered: () -> boolean })
 	local world = workspace:WaitForChild("World")
-	local onOpenControls = if deps then deps.onOpenControls else nil
-	local isCovered = if deps then deps.isCovered else nil
+	local onOpenControls = deps.onOpenControls
 
 	local function isStartScreenActive(): boolean
-		if isCovered and isCovered() then
-			return false
-		end
 		local rs = world:GetAttribute(Attr.World.RunState)
 		return rs == nil or rs == "preparing"
 	end
 
-	ContextActionService:BindActionAtPriority("StartRunConfirm", function(_, inputState: Enum.UserInputState)
+	-- What to do with a key instead of acting on it, or nil. While covered, a gamepad still moves and
+	-- presses inside the window, which Roblox does by itself.
+	local function notOurs(): Enum.ContextActionResult?
 		if not isStartScreenActive() then
 			return Enum.ContextActionResult.Pass
+		elseif deps.isCovered() then
+			return if GuiService.SelectedObject then Enum.ContextActionResult.Pass else Enum.ContextActionResult.Sink
+		end
+		return nil
+	end
+
+	ContextActionService:BindActionAtPriority("StartRunConfirm", function(_, inputState: Enum.UserInputState)
+		local result = notOurs()
+		if result then
+			return result
 		end
 		if inputState == Enum.UserInputState.Begin then
 			SoundPlayer.play("uiClick")
@@ -436,8 +440,9 @@ function screen.start(
 	end
 
 	ContextActionService:BindActionAtPriority("StartRunDiffPrev", function(_, inputState: Enum.UserInputState)
-		if not isStartScreenActive() then
-			return Enum.ContextActionResult.Pass
+		local result = notOurs()
+		if result then
+			return result
 		end
 		if inputState == Enum.UserInputState.Begin then
 			cycleDifficulty(-1)
@@ -446,8 +451,9 @@ function screen.start(
 	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadLeft, Enum.KeyCode.Left)
 
 	ContextActionService:BindActionAtPriority("StartRunDiffNext", function(_, inputState: Enum.UserInputState)
-		if not isStartScreenActive() then
-			return Enum.ContextActionResult.Pass
+		local result = notOurs()
+		if result then
+			return result
 		end
 		if inputState == Enum.UserInputState.Begin then
 			cycleDifficulty(1)

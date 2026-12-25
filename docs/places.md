@@ -263,7 +263,7 @@ A group goes back to the Lobby server it left, and is put back together there
 - **A player is paid before every attempt**, retries included ([progression.md](progression.md)).
 - **A new run does not stop a trip.** The others wait `REPLAY_DEPART_SECONDS` (20) and a trip can take
   longer, so somebody who chose the Lobby can be in the next run for a while: retries go on and take them
-  out of it. `ReturnNotice` tells them, and if the trip fails for good it offers another for
+  out of it. `RunNotice` tells them, and if the trip fails for good it offers another for
   `RETURN_NOTICE_SECONDS` (15).
 
 Roblox does not document whether a full or closed server fails once per player or once for the group,

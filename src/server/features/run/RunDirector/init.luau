@@ -47,6 +47,9 @@ local upgradeService: any = nil
 -- False where there is no Lobby to go to.
 local onReturnLobbyRequest: (({ Player }) -> boolean)? = nil
 local getArrival: ((Player) -> Arrival)? = nil
+-- The arrival that says what the run is played with, and the last one that did.
+local getLaunchArrival: (() -> Arrival?)? = nil
+local launchArrival: Arrival? = nil
 -- False while the player's saved profile is loading. Absent means settled.
 local isProfileSettled: ((Player) -> boolean)? = nil
 local beginRunFn: (() -> ())? = nil
@@ -68,6 +71,8 @@ local bossEntryCueFn: ((string?) -> string)? = nil
 local flow: RunFlow.State = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
 local runPlan: FloorGenerator.RunPlan = FloorGenerator.generateRun()
 local currentDifficulty: string = Config.DEFAULT_DIFFICULTY
+-- An admin set it: no arrival changes it.
+local isDifficultyForced = false
 local runGeneration = 0
 
 local function now(): number
@@ -672,6 +677,7 @@ function RunDirector.debugSetDifficulty(diffId: string): (boolean, string?)
 		return false, `unknown difficulty "{diffId}"`
 	end
 	currentDifficulty = diffId
+	isDifficultyForced = true
 	if world then
 		world:SetAttribute(Attr.World.Difficulty, currentDifficulty)
 	end
@@ -810,6 +816,21 @@ local function scheduleArrivalStart()
 	end)
 end
 
+-- The difficulty and the protocols the group chose in the Lobby. Only when they come from another
+-- arrival than before: a companion coming in must not undo what was changed on the start screen.
+local function takeLaunchSettings()
+	local launch = if getLaunchArrival then getLaunchArrival() else nil
+	if not launch or launch == launchArrival then
+		return
+	end
+	launchArrival = launch
+	if not isDifficultyForced then
+		currentDifficulty = launch.difficulty :: string
+	end
+	ActiveProtocols.ask(launch.protocols)
+	syncWorldAttributes()
+end
+
 local function watchPlayer(player: Player)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
@@ -832,9 +853,7 @@ local function watchPlayer(player: Player)
 			expectedTeleportMembers = arrival.memberIds
 		end
 		if Difficulty.isValid(arrival.difficulty) then
-			currentDifficulty = arrival.difficulty :: string
-			ActiveProtocols.ask(arrival.protocols)
-			syncWorldAttributes()
+			takeLaunchSettings()
 			scheduleArrivalStart()
 		end
 	end
@@ -850,6 +869,7 @@ function RunDirector.start(dependencies: {
 	upgradeService: any,
 	onReturnLobbyRequest: (({ Player }) -> boolean)?,
 	getArrival: ((Player) -> Arrival)?,
+	getLaunchArrival: (() -> Arrival?)?,
 	isProfileSettled: ((Player) -> boolean)?,
 	hasProtocols: ((Player) -> boolean)?,
 	beginRun: (() -> ())?,
@@ -873,6 +893,7 @@ function RunDirector.start(dependencies: {
 	upgradeService = dependencies.upgradeService
 	onReturnLobbyRequest = dependencies.onReturnLobbyRequest
 	getArrival = dependencies.getArrival
+	getLaunchArrival = dependencies.getLaunchArrival
 	isProfileSettled = dependencies.isProfileSettled
 	beginRunFn = dependencies.beginRun
 	payRunFn = dependencies.payRun

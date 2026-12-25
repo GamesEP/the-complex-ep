@@ -17,6 +17,9 @@ Config.UI_SCALE_STEP = 0.05
 -- phones on one side and tablets on the other.
 Config.UI_COMPACT_WIDTH = 900
 Config.UI_COMPACT_HEIGHT = 500
+-- The wipe screen and the result ignore every press this long after they open: whoever was fighting is
+-- still pressing attack or jump, and a stray press would surrender, spend a revive or start a run.
+Config.UI_ARM_SECONDS = 0.6
 
 -- The strip along the bottom that on-screen controls own. `ScreenMetrics.band` and
 -- `.reserved` are computed from these, and panels keep out of what they describe — so if this

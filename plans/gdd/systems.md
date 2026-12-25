@@ -655,4 +655,4 @@ en cada `Player`, consumidos por el anillo diegético de revivir y el HUD de esc
 - La cuenta atrás se detiene mientras un miembro tiene abierta la ventana de compra, 30 segundos como
   mucho.
 - Un pago que llega tarde, o el segundo por la misma caída, no se pierde: queda guardado y quien lo hizo
-  puede usarlo gratis en otra caída.
+  puede usarlo gratis en otra caída. Un aviso se lo dice en el momento.

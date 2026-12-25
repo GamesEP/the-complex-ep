@@ -133,6 +133,8 @@ muestra se lee de Roblox, porque puede cambiar según el país.
 - El grupo tiene **dos huecos** por run: uno de combate (Filo, Baluarte o Viento) y uno para la
   Fortuna. Cualquiera puede llenar un hueco. Si ya está ocupado, la carga del segundo no se gasta. Si
   dos la prepararon a la vez, cuenta la del líder y, si no, la del miembro más antiguo.
+- Quien llega con la run empezada todavía puede llenar un hueco que nadie llenó, hasta que se limpia la
+  primera sala.
 - Se preparan en el Lobby, o en la pantalla de resultado antes de jugar otra vez.
 - La carga se gasta **al limpiar la primera sala**. Un viaje fallido, un corte o una salida antes de
   eso no cuestan nada. Si el dueño se va antes de ese punto, la bendición termina y no se cobra.

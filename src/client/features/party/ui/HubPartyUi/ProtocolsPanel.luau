@@ -25,8 +25,7 @@ local Iron = require(script.Parent.Iron)
 local GAP = 8
 local CELL_GAP = 6
 local CELL_PAD = 6
-local CHECK = 14
-local TEXT_X = 10 + CHECK + 10
+local TEXT_X = 10 + ui.CHECK_SIZE + 10
 local BONUS_WIDTH = 44
 local TOTAL_WIDTH = 140
 -- What the longest effect takes on one line, in units of its text size.
@@ -102,32 +101,6 @@ local function label(props: {
 	})
 end
 
-local function checkBox(on: boolean, enabled: boolean)
-	return React.createElement("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 10, 0.5, 0),
-		Size = UDim2.fromOffset(CHECK, CHECK),
-		BackgroundColor3 = ui.INK,
-		BorderSizePixel = 0,
-		ZIndex = 6,
-	}, {
-		Edge = React.createElement(ui.Outline, {
-			color = if on then ui.EMBER_CORE elseif enabled then ui.GOLD_OLD else ui.IRON_LIGHT,
-			thickness = 1.4,
-		}),
-		Fill = if on
-			then React.createElement("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.new(1, -4, 1, -4),
-				BackgroundColor3 = ui.EMBER_CORE,
-				BorderSizePixel = 0,
-				ZIndex = 7,
-			})
-			else nil,
-	})
-end
-
 -- One thing that is on or off: the trial or a protocol. On is lit and has its box filled, so the
 -- colour is not the only sign. One that cannot be pressed keeps the gamepad's focus and ignores the
 -- press, or a member could not go through them.
@@ -181,7 +154,7 @@ local function Switch(props: {
 	}, {
 		Corner = React.createElement(ui.Round, { radius = 2 }),
 		Edge = React.createElement(ui.Outline, { color = rim, thickness = if on then 2 else 1.4 }),
-		Box = checkBox(on, enabled),
+		Box = React.createElement(ui.CheckBox, { on = on, isDisabled = not enabled, zIndex = 6 }),
 		Title = label({
 			text = props.title,
 			font = ui.DISPLAY_FONT,

@@ -396,8 +396,8 @@ is too narrow for its count, the count goes and the text keeps its size.
 ### Check box
 
 `ui.CheckBox`, `14` square, at the left of a row or button that is on or off: an `INK` box with a
-`GOLD_OLD` border, filled with `EMBER_CORE` when on. The fill says it without relying on the colour. The
-row around it is the button.
+`GOLD_OLD` border, filled with `EMBER_CORE` when on. The fill says it without relying on the colour. Disabled,
+an empty one has an `IRON_LIGHT` border and one that is on stays as it is. The row around it is the button.
 
 ### Buy button
 
@@ -479,8 +479,8 @@ time; later ones queue. A toast with a choice (an invite) carries two buttons an
 and stays until answered or expired.
 
 `client/ui/Toast` draws one. Exceptions to the four seconds: a trip to the Lobby that goes on or fails
-during the next run (`ReturnNotice`), and the warning that saved progress could not be loaded stays 10 s
-(`Config.PROFILE_NOTICE_SECONDS`), because nothing else says so. It sits 8 units under
+during the next run (`RunNotice`), the news of a run (`Config.RUN_NEWS_SECONDS`, 8 s), and the warning that
+saved progress could not be loaded (`Config.PROFILE_NOTICE_SECONDS`, 10 s): nothing else says them. It sits 8 units under
 the upgrade cards; on a compact screen it takes the banner's header slot instead, covering the header
 while it is up. It wraps only on a screen too narrow for one line, and then, on compact, it reaches
 the cards (`Toast`, `Theme.upgradeBanner`).

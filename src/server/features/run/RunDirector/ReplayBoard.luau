@@ -59,7 +59,7 @@ local function publishDeadline()
 end
 
 -- Not at the launch: a trip that failed just before it still has to be told, and the next run is
--- where that player reads it (`ReturnNotice`).
+-- where that player reads it (`RunNotice`).
 local function forgetFailedTrip(player: Player)
 	if player:GetAttribute(Attr.Player.ReturnTrip) == "failed" then
 		player:SetAttribute(Attr.Player.ReturnTrip, "")

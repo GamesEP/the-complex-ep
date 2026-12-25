@@ -20,6 +20,9 @@ export type Slot = {
 	action: "use" | "buy" | "none",
 }
 
+-- Somebody else in the group; `saved` is how many group revives they have.
+export type Teammate = { userId: number, name: string, saved: number }
+
 RevivePurchase.phase = Charm.atom("idle" :: Phase)
 
 -- Which purchase is the current one: a window can outlive the wipe it was opened in.
@@ -60,6 +63,18 @@ function RevivePurchase.slot(saved: number, offer: { price: number?, isOffered: 
 	return nil
 end
 
+-- What to read when a teammate can revive the group for free and this player cannot; nil otherwise.
+-- With several, the lowest id, so the name does not change while it is read.
+function RevivePurchase.teammateText(saved: number, teammates: { Teammate }): string?
+	local best: Teammate? = nil
+	for _, teammate in ipairs(teammates) do
+		if saved <= 0 and teammate.saved > 0 and (not best or teammate.userId < best.userId) then
+			best = teammate
+		end
+	end
+	return if best then `{best.name} TIENE UN REVIVIR GUARDADO` else nil
+end
+
 local function testPurchase()
 	local phase = RevivePurchase.phase
 	local first = RevivePurchase.begin()
@@ -94,9 +109,20 @@ local function testSlot()
 	check("one that could not be used at once", 1, offer, "bought", "USAR REVIVIR GUARDADO (1)", "use")
 end
 
+local function testTeammate()
+	local ana = { userId = 1, name = "Ana", saved = 0 }
+	local beto = { userId = 2, name = "Beto", saved = 1 }
+	local caro = { userId = 3, name = "Caro", saved = 2 }
+	local text = RevivePurchase.teammateText
+	assert(text(0, { caro, ana, beto }) == "Beto TIENE UN REVIVIR GUARDADO", "one name, whatever the order")
+	assert(text(1, { beto }) == nil, "with one of your own, yours is the button")
+	assert(text(0, { ana }) == nil and text(0, {}) == nil, "nobody has one")
+end
+
 function RevivePurchase.selfTest()
 	testPurchase()
 	testSlot()
+	testTeammate()
 end
 
 return RevivePurchase

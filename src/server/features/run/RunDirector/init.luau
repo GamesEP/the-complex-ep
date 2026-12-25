@@ -24,6 +24,7 @@ local Remotes = require(Shared.core.Net.Remotes)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
 local RunFlow = require(Shared.features.run.RunFlow)
 
+local CharacterLoader = require(script.Parent.Parent.Parent.core.CharacterLoader)
 local ActiveProtocols = require(script.ActiveProtocols)
 local BlastDoor = require(script.BlastDoor)
 local ReplayBoard = require(script.ReplayBoard)
@@ -68,9 +69,6 @@ local flow: RunFlow.State = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOOR
 local runPlan: FloorGenerator.RunPlan = FloorGenerator.generateRun()
 local currentDifficulty: string = Config.DEFAULT_DIFFICULTY
 local runGeneration = 0
--- Bodies swapped out on purpose by `LoadCharacterAsync`. The old humanoid still fires `Died` as it is
--- removed, which mid-run read as a real death: a lone player in god mode lost the run to a respawn.
-local replacedCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -203,49 +201,46 @@ local function clearExtras()
 	end
 end
 
-local function repositionPlayersToSpawn(fullHeal: boolean)
-	local spawnCF = getArenaPivot() * Config.SPAWN_OFFSET
-	local myGen = runGeneration
+-- Each at their own spot of the room's entrance.
+local function placeAtSpawn(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false
+	end
 	local players = Players:GetPlayers()
-	for idx, player in ipairs(players) do
-		local offset = Vector3.new(((idx - 1) % 2 - 0.5) * 4, 0, math.floor((idx - 1) / 2) * 4)
-		if #players == 1 then
-			offset = Vector3.zero
-		end
+	local offset = RunFlow.spawnOffset(table.find(players, player) or 1, #players)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = getArenaPivot() * Config.SPAWN_OFFSET * CFrame.new(offset)
+	return true
+end
+
+local function repositionPlayersToSpawn(fullHeal: boolean)
+	local myGen = runGeneration
+	for _, player in ipairs(Players:GetPlayers()) do
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if not character or not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
 			-- Respawn dead/voided players on both fresh runs (`fullHeal = true`) and room advances
 			-- (`fullHeal = false`, at co-op revive HP) so nobody stays stuck dead for the rest of a run.
-			if character then
-				replacedCharacters[character] = true
-			end
 			task.spawn(function()
+				local isOurs = CharacterLoader.loadAsync(player)
 				if not player.Parent or runGeneration ~= myGen then
 					return
 				end
-				player:LoadCharacterAsync()
-				if not player.Parent or runGeneration ~= myGen then
-					return
-				end
-				local freshChar = player.Character
-				local freshRoot = freshChar and freshChar:FindFirstChild("HumanoidRootPart")
-				if freshRoot and freshRoot:IsA("BasePart") then
-					freshRoot.AssemblyLinearVelocity = Vector3.zero
-					freshRoot.CFrame = spawnCF * CFrame.new(offset)
-				end
-				if not fullHeal and freshChar then
-					local freshHum = freshChar:FindFirstChildOfClass("Humanoid")
-					if freshHum and freshHum.Health > 0 then
+				placeAtSpawn(player)
+				-- A body somebody else asked for has its own health: a group revive gives all of it.
+				if not fullHeal and isOurs then
+					local freshHum = CharacterLoader.livingHumanoid(player)
+					if freshHum then
 						local bonus = PermanentStats.of(player).reviveHealth
 						freshHum.Health = ReviveRules.reviveHealth(freshHum.MaxHealth, bonus)
 					end
 				end
 			end)
 		else
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.CFrame = spawnCF * CFrame.new(offset)
+			placeAtSpawn(player)
 			if fullHeal and combatService and combatService.resetPlayerForRun then
 				combatService.resetPlayerForRun(player)
 			end
@@ -533,23 +528,9 @@ function RunDirector.triggerWipe()
 	syncWorldAttributes()
 end
 
-local function placeAtSpawn(player: Player): boolean
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
-		return false
-	end
-	root.AssemblyLinearVelocity = Vector3.zero
-	root.CFrame = getArenaPivot() * Config.SPAWN_OFFSET
-	return true
-end
-
 -- A new body for a player who died, at the entrance of the room they are in by then. Yields.
 function RunDirector.respawnAsync(player: Player)
-	if player.Character then
-		replacedCharacters[player.Character] = true
-	end
-	player:LoadCharacterAsync()
+	CharacterLoader.loadAsync(player)
 	placeAtSpawn(player)
 end
 
@@ -751,19 +732,14 @@ function RunDirector.debugTeleportToSpawn(player: Player): (boolean, string?)
 end
 
 function RunDirector.debugRespawnPlayer(player: Player): (boolean, string?)
-	if player.Character then
-		replacedCharacters[player.Character] = true
-	end
-	task.spawn(function()
-		player:LoadCharacterAsync()
-	end)
+	task.spawn(CharacterLoader.loadAsync, player)
 	return true, "Respawning player"
 end
 
 local function watchCharacter(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	humanoid.Died:Connect(function()
-		if replacedCharacters[character] then
+		if CharacterLoader.wasReplaced(character) then
 			return
 		end
 		local player = Players:GetPlayerFromCharacter(character)
@@ -781,7 +757,7 @@ local function watchCharacter(character: Model)
 					local curChar = player.Character
 					local curHum = curChar and curChar:FindFirstChildOfClass("Humanoid")
 					if not curChar or not curHum or curHum.Health <= 0 then
-						player:LoadCharacterAsync()
+						CharacterLoader.loadAsync(player)
 					end
 				end)
 			end

@@ -13,7 +13,7 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `shared/features/combat/CombatAudio` | Pure: combo, ability (`abilityCastCue`), boss-entry (`bossEntryCue`) and ranged-weapon (`rangedFireCue`) cue selection, uploaded-vs-fallback id resolution, pitch variation. |
 | `shared/features/combat/CombatModifiers` | Pure: what a run-upgrade attribute means once read — a missing or nonsense value is no bonus (a multiplier is 1, never 0), how far a cooldown multiplier may shrink, and how the dash and ability cooldowns combine their factors. The reads are `CombatService/CombatModifiers`. |
 | `shared/features/combat/CombatState` | Pure: player combat state machine, movement policy (`WalkSpeed=0`/`AutoRotate=false` during Startup/Active/Lunge/Hitstop/Ability, opposite-direction lunge abort, Startup ±35° micro-pivot, hitstop/whiff cancel timing, Recovery move-cancel, heavy-only HeavyCharge interruption), and shared client/server action gates (`canPerformAction`, `blockCooldown`). |
-| `shared/features/combat/Defense` | Pure: hit resolution priority (`invulnerable > parry > block > hit`), 50% defense buff stacking, and WalkSpeed calculation (including `attackLocked`). |
+| `shared/features/combat/Defense` | Pure: what nothing goes through (`immunity`), hit resolution priority (`invulnerable > parry > block > hit`), 50% defense buff stacking, and WalkSpeed calculation (including `attackLocked`). |
 | `shared/features/combat/Targeting` | Pure: the soft target lock — whether a lock is still alive, how big an enemy body is for targeting, and which enemy an attack snaps onto (scored by `Melee.pickTarget`). The client half that reads the bodies is `CombatInput/TargetLock`. |
 | `shared/features/combat/Melee` | Pure: the combo, the swing arc, the spin radius, forward target selection and attack lunge math. Both realms call it. `EnemyService` gets `Melee.inArc` through `start` for the boss heavy arc. |
 | `shared/features/combat/DropBuffs` | Pure: what a picked-up drop does — heal clamp, damage/speed/defense buff windows, HUD remaining fraction, and the extra Dash charge a Speed Buff grants. |
@@ -212,7 +212,7 @@ in `EnemyExpandedVfx`) and `enemySynergyLink` audio so players can read and coun
 (the Gothic Coloso skinned rig, mounted at `ReplicatedStorage.Models.EnemyGrabber`), a grabber enters
 `windup` (`0.55 s`) showing its `TelegraphHighlight`, playing `enemyGrabberWindup`, and displaying
 the overhead yellow `!` triangle (`AlertIcon`). If the player does not
-escape reach or Dash i-frames (`CombatService.canGrab`), the grabber enters `holding`, locks
+escape reach, Dash i-frames or the immunity after a revive (`CombatService.canGrab`), the grabber enters `holding`, locks
 movement (`Grabbed = true`), and ticks 6 HP/s (`Config.GRAB_DAMAGE_TICK_SECONDS`). While trapped,
 pressing Attack (mouse/gamepad/touch) fires the contracted `GrabEscape` remote (10 presses,
 `Config.GRAB_ESCAPE_PRESSES`); teammates attacking the grabber also contribute
@@ -601,7 +601,8 @@ weapon-specific melee strikes, single-sword Paso Fantasma (`phantomStep`) multi-
 dashes
 (`phantomStepPose` + neon afterimage silhouettes in `_EnemyCorpses`, 3+ hops via
 `Tactics.phantomStepWaypoint` into an unavoidable parry-only finisher slash that shadows the player
-and passes `canDodge = false, canBlock = false, canParry = true` to `CombatService.hurt`,
+and passes `canDodge = false, canBlock = false, canParry = true` to `CombatService.hurt`
+(only the immunity after a revive stops it as well: [revive.md](revive.md)),
 telegraphed by an overhead yellow warning triangle `!` + pulsing `PhantomStepParryGlint`),
 dual-blade DPS tornado spin (`spinPose` + danger disc), heavy axe throw (`axeThrowWindupPose` ->
 spinning `ThrownAxe` projectile; on miss embeds `DroppedEnemyAxe` on the floor and transitions

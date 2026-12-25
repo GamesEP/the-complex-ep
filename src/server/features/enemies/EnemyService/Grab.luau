@@ -56,6 +56,16 @@ local function releaseGrab(enemy: Enemy, t: number, playEscapeSfx: boolean)
 end
 Grab.releaseGrab = releaseGrab
 
+-- Whoever holds `player` lets go. For a victim who leaves, goes down or dies: `stepHeldGrab` sees the last
+-- two by itself, but not while the run is paused, and going down can pause it.
+function Grab.releaseVictim(player: Player)
+	for _, enemy in ipairs(enemies) do
+		if enemy.grabTarget == player then
+			releaseGrab(enemy, Common.now(), false)
+		end
+	end
+end
+
 function Grab.stepHeldGrab(enemy: Enemy, t: number)
 	local victim = enemy.grabTarget
 	if not victim then

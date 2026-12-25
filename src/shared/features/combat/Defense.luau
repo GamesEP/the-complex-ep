@@ -16,6 +16,7 @@ export type HitOutcome = "invulnerable" | "parry" | "block" | "hit"
 export type HitContext = {
 	now: number,
 	invulnerableUntil: any,
+	reviveImmuneUntil: any?,
 	blocking: boolean,
 	parryUntil: any,
 	defenseBuffUntil: any,
@@ -47,14 +48,31 @@ export type WalkSpeedContext = {
 	slowFactor: number?,
 }
 
+-- What stops every part of an attack from reaching a player: the Dash's i-frames, unless the attack
+-- `canDodge = false`, or the moment after a revive, which has no exception. An attack swallowed by both
+-- is a dodge, so a Dash keeps its reward.
+function Defense.immunity(
+	now: number,
+	invulnerableUntil: any,
+	reviveImmuneUntil: any,
+	canDodge: boolean?
+): "dodge" | "revive" | nil
+	if canDodge ~= false and type(invulnerableUntil) == "number" and now < invulnerableUntil then
+		return "dodge"
+	end
+	if type(reviveImmuneUntil) == "number" and now < reviveImmuneUntil then
+		return "revive"
+	end
+	return nil
+end
+
 -- Resolves incoming damage against Dash i-frames, Parry window, Block guard (with optional
 -- guard-break multiplier for Mace `Rompeguardias`), Defense buff, and Armor-Shred debuff.
 function Defense.resolveHit(rawDamage: number, ctx: HitContext): (number, HitOutcome)
 	if rawDamage <= 0 then
 		return 0, "hit"
 	end
-	local canDodge = if ctx.canDodge ~= nil then ctx.canDodge else true
-	if canDodge and type(ctx.invulnerableUntil) == "number" and ctx.now < ctx.invulnerableUntil then
+	if Defense.immunity(ctx.now, ctx.invulnerableUntil, ctx.reviveImmuneUntil, ctx.canDodge) then
 		return 0, "invulnerable"
 	end
 
@@ -224,6 +242,23 @@ local function testSpecialHits(base: HitContext)
 	phantomParryCtx.parryUntil = 10.2
 	local pParryDmg, pParryOut = Defense.resolveHit(15, phantomParryCtx)
 	assert(pParryDmg == 0 and pParryOut == "parry", "parry negates parry-only strike completely")
+
+	-- Getting up from a revive: nothing reaches the player, and the finisher is no exception.
+	local revivedCtx = table.clone(phantomDashCtx)
+	revivedCtx.reviveImmuneUntil = 10.5
+	local revivedDmg, revivedOut = Defense.resolveHit(15, revivedCtx)
+	assert(revivedDmg == 0 and revivedOut == "invulnerable", "the finisher does not hit a player just revived")
+	revivedCtx.reviveImmuneUntil = 10
+	assert(Defense.resolveHit(15, revivedCtx) == 15, "until the immunity ends")
+end
+
+local function testImmunity()
+	assert(Defense.immunity(10, 10.2, nil, true) == "dodge", "i-frames")
+	assert(Defense.immunity(10, 10.2, nil, false) == nil, "an attack that cannot be dodged ignores i-frames")
+	assert(Defense.immunity(10, nil, 10.2, false) == "revive", "but not a revive's immunity")
+	assert(Defense.immunity(10, 10.2, 10.2, true) == "dodge", "a Dash during it still counts as a dodge")
+	assert(Defense.immunity(10, 10, 10, true) == nil, "both over")
+	assert(Defense.immunity(10, nil, nil, true) == nil, "neither")
 end
 
 local function testWalkSpeed()
@@ -319,6 +354,7 @@ end
 
 function Defense.selfTest()
 	testPerfectDodge()
+	testImmunity()
 	local base: HitContext = {
 		now = 10,
 		invulnerableUntil = 0,

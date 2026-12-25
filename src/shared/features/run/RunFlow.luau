@@ -225,11 +225,32 @@ function RunFlow.inDoorZone(pos: Vector3): boolean
 	return pos.Z <= Config.BLAST_DOOR_TRIGGER_Z and math.abs(pos.X) <= Config.BLAST_DOOR_TRIGGER_HALF_X
 end
 
+-- Where the player number `index` of `count` stands, from the room's spawn: two abreast, 4 studs apart.
+function RunFlow.spawnOffset(index: number, count: number): Vector3
+	if count <= 1 then
+		return Vector3.zero
+	end
+	return Vector3.new(((index - 1) % 2 - 0.5) * 4, 0, math.floor((index - 1) / 2) * 4)
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
 
+local function testSpawnOffset()
+	assert(RunFlow.spawnOffset(1, 1) == Vector3.zero, "alone, right on the spawn")
+	for count = 2, 4 do
+		for a = 1, count do
+			for b = a + 1, count do
+				local apart = (RunFlow.spawnOffset(a, count) - RunFlow.spawnOffset(b, count)).Magnitude
+				assert(apart >= 4, `players {a} and {b} of {count} land {apart} studs apart`)
+			end
+		end
+	end
+end
+
 function RunFlow.selfTest()
+	testSpawnOffset()
 	local function is(a: any, b: any): boolean
 		return a == b
 	end

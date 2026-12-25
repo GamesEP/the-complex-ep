@@ -241,6 +241,9 @@ Attr.Player = group("Player", {
 -- The player's character model. Gone with the body, which is the point for i-frames.
 Attr.Character = group("Character", {
 	InvulnerableUntil = "InvulnerableUntil",
+	-- After a revive. Apart from the i-frames because it also stops what cannot be dodged, and because
+	-- a Dash writes over those.
+	ReviveImmuneUntil = "ReviveImmuneUntil",
 })
 
 -- An enemy model under `World.Enemies`. `Phase` and its siblings drive every client's animator.

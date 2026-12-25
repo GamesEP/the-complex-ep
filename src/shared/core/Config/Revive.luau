@@ -20,5 +20,9 @@ Config.WIPE_REVIVE_SECONDS = 20
 Config.WIPE_REVIVE_PAUSE_MAX_SECONDS = 30
 -- Invulnerability after a group revive (a purchased one or a saved one).
 Config.WIPE_REVIVE_IMMUNITY_SECONDS = 3
+-- How long a group revive waits for the new body of a member who really died, and how often it asks again
+-- after a failure. If nobody got up by then, the revive goes back to whoever spent it.
+Config.WIPE_REVIVE_BODY_SECONDS = 10
+Config.WIPE_REVIVE_BODY_RETRY_SECONDS = 1
 
 return Config

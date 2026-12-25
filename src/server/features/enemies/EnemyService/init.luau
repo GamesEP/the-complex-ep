@@ -658,16 +658,15 @@ function EnemyService.forget(player: Player)
 		if enemy.myDashHit then
 			enemy.myDashHit[player] = nil
 		end
-		if enemy.grabTarget == player then
-			Grab.releaseGrab(enemy, now(), false)
-		end
 	end
+	Grab.releaseVictim(player)
 	for _, ring in ipairs(shockRings) do
 		ring.hit[player] = nil
 	end
 end
 
 EnemyService.spawn = Spawn.spawn
+EnemyService.releaseVictim = Grab.releaseVictim
 
 -- Rugido (taunt): this enemy targets `player` until `untilAt` (server time).
 function EnemyService.taunt(enemy: Enemy, player: Player, untilAt: number)

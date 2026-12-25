@@ -97,10 +97,14 @@ function CombatDefense.hurt(
 	end
 
 	local t = now()
-	local canDodge = if options then options.canDodge ~= false else true
 	local invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil)
-	if canDodge and type(invulnerableUntil) == "number" and t < invulnerableUntil then
-		CombatDodge.onDodged(player, t, if options then options.origin else nil)
+	local reviveImmuneUntil = character:GetAttribute(Attr.Character.ReviveImmuneUntil)
+	local immunity =
+		Defense.immunity(t, invulnerableUntil, reviveImmuneUntil, if options then options.canDodge else nil)
+	if immunity then
+		if immunity == "dodge" then
+			CombatDodge.onDodged(player, t, if options then options.origin else nil)
+		end
 		return false, "invulnerable"
 	end
 
@@ -151,6 +155,7 @@ function CombatDefense.hurt(
 	local finalDamage, resolvedOutcome = Defense.resolveHit(amount, {
 		now = t,
 		invulnerableUntil = invulnerableUntil,
+		reviveImmuneUntil = reviveImmuneUntil,
 		blocking = player:GetAttribute(Attr.Player.Blocking) == true,
 		parryUntil = player:GetAttribute(Attr.Player.ParryUntil),
 		defenseBuffUntil = player:GetAttribute(Attr.Player.DefenseBuffUntil),
@@ -248,7 +253,7 @@ function CombatDefense.hurt(
 end
 
 -- Returns whether a grabber may latch onto `player` right now. Respects Dash invulnerability
--- (`InvulnerableUntil`), active Barrera, existing grabs, and post-escape immunity.
+-- (`InvulnerableUntil`), the immunity after a revive, active Barrera, existing grabs, and post-escape immunity.
 function CombatDefense.canGrab(player: Player): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -259,8 +264,13 @@ function CombatDefense.canGrab(player: Player): boolean
 		return false
 	end
 	local t = now()
-	local invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil)
-	if type(invulnerableUntil) == "number" and t < invulnerableUntil then
+	if
+		Defense.immunity(
+			t,
+			character:GetAttribute(Attr.Character.InvulnerableUntil),
+			character:GetAttribute(Attr.Character.ReviveImmuneUntil)
+		)
+	then
 		return false
 	end
 	if

@@ -159,6 +159,7 @@ make logs ARGS="--area monetization"
 |---|---|
 | `delivered` | Saved and confirmed. The detail says `granted` or `repeated` |
 | `revive-used` | A saved group revive was spent, bought just then or earlier. Only carries `userId` |
+| `revive-returned` | A group revive got nobody up in time and went back to `userId`. With `isBack = false` it could not: their profile was not writable ([revive.md](revive.md#new-bodies)) |
 | `unknown-product` | A receipt for an id this build does not know. If it goes on, `Config.ENV_IDS` is wrong |
 | `on-granted-error` | What was to happen at once failed. The purchase itself is in the profile |
 | `blessing-charged` | The first room was cleared and `userId`'s charge taken. The detail is the blessing |

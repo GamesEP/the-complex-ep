@@ -89,10 +89,14 @@ local function formatFlagsLine(world: Instance, player: Player): string
 	local t = workspace:GetServerTimeNow()
 	local char = player.Character
 	local invulnUntil = if char then char:GetAttribute(Attr.Character.InvulnerableUntil) else nil
+	local reviveUntil = if char then char:GetAttribute(Attr.Character.ReviveImmuneUntil) else nil
 	local parryUntil = player:GetAttribute(Attr.Player.ParryUntil)
 	local tags = {}
 	if type(invulnUntil) == "number" and t < invulnUntil then
 		table.insert(tags, "IFRAMES")
+	end
+	if type(reviveUntil) == "number" and t < reviveUntil then
+		table.insert(tags, "REVIVE")
 	end
 	if type(parryUntil) == "number" and t < parryUntil then
 		table.insert(tags, "PARRY")

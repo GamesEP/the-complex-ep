@@ -30,6 +30,7 @@ local DropBuffs = require(Shared.features.combat.DropBuffs)
 local Melee = require(Shared.features.combat.Melee)
 local PermanentStats = require(Shared.features.progression.PermanentStats)
 
+local CharacterLoader = require(script.Parent.Parent.Parent.core.CharacterLoader)
 local Types = require(script.Types)
 local CombatModifiers = require(script.CombatModifiers)
 local CombatCommon = require(script.CombatCommon)
@@ -371,7 +372,7 @@ local function onPlayer(player: Player)
 		-- load their initial avatar explicitly on join.
 		task.spawn(function()
 			if player.Parent and not player.Character then
-				player:LoadCharacterAsync()
+				CharacterLoader.loadAsync(player)
 			end
 		end)
 	end
@@ -400,7 +401,7 @@ function CombatService.start(dependencies: {
 	ctx.onBreakProps = dependencies.onBreakProps
 	ctx.getModifiers = dependencies.getModifiers
 	-- Disable Roblox auto-respawn so dead players never respawn mid-run or behind the defeat screen;
-	-- RunDirector and HubService call `player:LoadCharacter()` explicitly on retry / hub / join.
+	-- whoever needs a new body asks `CharacterLoader` for it.
 	Players.CharacterAutoLoads = false
 	Players.RespawnTime = Config.RESPAWN_SECONDS
 	Players.PlayerAdded:Connect(onPlayer)
@@ -534,7 +535,7 @@ function CombatService.resetPlayerForRun(player: Player)
 	if not character or not humanoid or humanoid.Health <= 0 then
 		task.spawn(function()
 			if player.Parent then
-				player:LoadCharacterAsync()
+				CharacterLoader.loadAsync(player)
 			end
 		end)
 		return

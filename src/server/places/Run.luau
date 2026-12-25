@@ -94,7 +94,9 @@ local function startCombat(world: Folder)
 		getModifiers = RunDirector.getModifiers,
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
+		saveProfileAsync = ProfileService.saveAsync,
 		respawnAsync = RunDirector.respawnAsync,
+		releaseGrab = EnemyService.releaseVictim,
 		record = LogSink.record,
 	})
 	DropService.start({ world = world, onPickup = CombatService.applyDrop, isPaused = RunDirector.isPaused })
@@ -314,7 +316,13 @@ function Run.start()
 	-- below takes the folder it returns.
 	local world = WorldBuilder.build()
 	Travel.start({ record = LogSink.record })
-	Travel.startReturns({ getDifficulty = RunDirector.getDifficulty, payLeaver = RunDirector.payLeaver })
+	Travel.startReturns({
+		getDifficulty = RunDirector.getDifficulty,
+		payLeaver = function(player: Player)
+			ReviveService.settleLeaver(player)
+			RunDirector.payLeaver(player)
+		end,
+	})
 	-- Before the run loop, which starts and charges them.
 	BlessingService.startRun({ world = world, isInRun = RunDirector.isInRun, roster = Travel.roster })
 

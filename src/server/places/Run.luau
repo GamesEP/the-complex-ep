@@ -235,8 +235,10 @@ local function onPlayerRemoving(player: Player)
 	ControlSettingsService.forget(player)
 	DebugService.forget(player)
 	EnemyService.forget(player)
-	ReviveService.forget(player)
+	-- Before the revive service: losing its last undecided player can end the run there and then, and
+	-- the titles are picked among whoever still has counters.
 	RunTally.forget(player)
+	ReviveService.forget(player)
 	Travel.forget(player)
 	UpgradeService.forget(player)
 end

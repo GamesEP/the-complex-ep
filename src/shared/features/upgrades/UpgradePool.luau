@@ -743,6 +743,10 @@ local function testCopySanitizationAndSynergies()
 		"protectField level copy mentions duration"
 	)
 	assert(
+		string.find(makeAbilityCard("frostSeal", "upgradeAbility", 2).effect, "duración") ~= nil,
+		"frostSeal level copy mentions duration"
+	)
+	assert(
 		string.find(makeAbilityCard("healPulse", "upgradeAbility", 2).effect, "curación") ~= nil,
 		"healPulse level copy mentions healing"
 	)

@@ -41,7 +41,7 @@ local PASSIVE_COLOR = Color3.fromRGB(56, 212, 255) -- ui.KINETIC
 local function upgradeEffectCopy(abilityId: string, levelsGained: number): string
 	local steps = math.max(levelsGained, 1)
 	local cdPct = math.round(Config.ABILITY_LEVEL_COOLDOWN_STEP * 100 * steps)
-	if abilityId == "bulwark" or abilityId == "protectField" then
+	if abilityId == "bulwark" or abilityId == "protectField" or abilityId == "frostSeal" then
 		local durPct = 20 * steps
 		return `+{durPct}% duración · -{cdPct}% recarga`
 	elseif abilityId == "healPulse" then

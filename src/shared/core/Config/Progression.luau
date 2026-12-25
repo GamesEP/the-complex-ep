@@ -332,13 +332,16 @@ end
 
 -- Everyone drafts from these; the rest join a player's 1-of-3 pool once bought.
 Config.FREE_ABILITIES = { "spin", "stinger", "healPulse" }
--- Only abilities that exist: the 9 new ones in plans/gdd/unlocks.md join as RP-26 builds them.
+-- Only abilities that exist: the other 6 in plans/gdd/unlocks.md join as they are built.
 Config.ABILITY_UNLOCKS = {
 	{ id = "taunt", cost = 100 },
 	{ id = "shockwave", cost = 200 },
 	{ id = "bulwark", cost = 300 },
 	{ id = "execute", cost = 400 },
+	{ id = "lightLance", cost = 500 },
+	{ id = "frostSeal", cost = 500 },
 	{ id = "protectField", cost = 600 },
+	{ id = "plagueScythe", cost = 600 },
 	{ id = "overdrive", cost = 800 },
 } :: { AbilityUnlockDef }
 

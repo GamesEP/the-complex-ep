@@ -64,7 +64,7 @@ Config.SWIFT_DASH_COOLDOWN_MULT = 0.75
 -- Mid-air jump velocity for the Double Jump movement passive (matches Roblox JumpPower scale).
 Config.DOUBLE_JUMP_POWER = 54
 
--- All 9 active abilities available in the roguelite 1-of-3 pool (with concise card copy).
+-- All 12 active abilities available in the roguelite 1-of-3 pool (with concise card copy).
 Config.UPGRADE_ABILITY_ORDER = {
 	"spin",
 	"taunt",
@@ -75,6 +75,9 @@ Config.UPGRADE_ABILITY_ORDER = {
 	"healPulse",
 	"protectField",
 	"shockwave",
+	"lightLance",
+	"frostSeal",
+	"plagueScythe",
 }
 
 Config.UPGRADE_ABILITY_COPY = {
@@ -87,6 +90,9 @@ Config.UPGRADE_ABILITY_COPY = {
 	healPulse = "Santuario curativo de 10 s",
 	protectField = "Barrera de vitral (100% escudo absorbente)",
 	shockwave = "Empuje y rayos de tormenta (×6)",
+	lightLance = "Lanza que atraviesa a todos en línea",
+	frostSeal = "Sello que ralentiza a quien lo pisa",
+	plagueScythe = "Corte ancho que envenena",
 } :: { [string]: string }
 
 -- Repeatable stat upgrades in the 1-of-3 pool.

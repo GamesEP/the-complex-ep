@@ -1031,8 +1031,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     persist across sessions; `make check` passes.
   - **Written 2026-12-24:** the Controls window became the one settings window, with a second tab, so
     the settings stay in its store and its remote (`SetControlSettings`) and not in the profile
-    ([docs/controls.md](../docs/controls.md)). Pending in Studio: everything under **Verify** but
-    `make check`, and the window with a real gamepad.
+    ([docs/controls.md](../docs/controls.md)). **Seen in Studio 2026-12-24**, one player with a mouse: a drag moves only
+    its own slider and keeps its value when it ends outside, and the volumes, the shake and the lighter effects
+    apply at once. **Remaining:** a finger, a real gamepad, and the settings over a rejoin and over Lobby → Run.
 
 - [~] **RP-11 · Dynamic input glyph prompts (PC / Xbox / PlayStation / Touch)**
   - **Area:** UI / Input · **Depends on:** `RP-08`
@@ -1043,8 +1044,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** Switching between keyboard, gamepad, and touch emulation in Studio updates all visible
     prompts cleanly with zero layout overflow.
   - **Written 2026-12-24:** the helper listens to `PreferredInput`, not to the last input, which misfires on
-    hybrid devices ([docs/controls.md](../docs/controls.md#prompts)). Pending in Studio: everything under
-    **Verify**, and the button images with a real Xbox and PlayStation gamepad.
+    hybrid devices ([docs/controls.md](../docs/controls.md#prompts)). **Seen in Studio 2026-12-24**: the prompts of the keyboard schemes,
+    and those of a gamepad with the mode forced, in the Run and in the Lobby. **Remaining:** a real Xbox and
+    PlayStation gamepad (Studio cannot simulate one), a phone, and picking up another device mid-menu.
 
 - [ ] **RP-12 · Zero-text "Learn by Fighting" onboarding & combat feedback polish**
   - **Area:** UX / Polish · **Depends on:** `HS-32`
@@ -1070,7 +1072,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
 
 ### 3D. Security, Stability & Performance Hardening
 
-- [ ] **RP-14 · Security & Net Contract exploit audit**
+- [~] **RP-14 · Security & Net Contract exploit audit**
   - **Area:** Security / Net · **Depends on:** `RP-06`, `RP-10`, `RP-30`, `RP-33`, `RP-38`
   - **Work:** Audit every remote in `src/shared/core/Net/Contract.luau` and every server handler:
     confirm strict rate limits, NaN/Inf/magnitude checks on `Vector3`/numbers, server-side ownership
@@ -1080,6 +1082,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     Studio.
   - **Verify:** Fuzzing invalid arguments, rapid spam, and out-of-phase remote calls produces zero
     server errors and zero exploit gains; `make check` passes.
+  - **Checked 2026-12-24:** every handler read, and 1,974 malformed calls in the Run and 1,290 in the Lobby
+    from one Studio client: no server error, nothing gained. **Remaining:** two clients against each other, and a
+    published server.
 
 - [ ] **RP-15 · Engine gotchas, teardown & memory-leak soak test**
   - **Area:** Stability / QA · **Depends on:** `RP-13`
@@ -1128,8 +1133,8 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** `Flags.selfTest` passes; toggling a flag override in Staging DataStore disables the
     gated behavior within `FLAG_REFRESH_SECONDS` (60 s) without republishing.
   - **Checked offline 2026-12-24:** `PARTY_TELEPORT` and `PROGRESSION_PURCHASES`. No `PERSISTENCE_WRITES`: stopping
-    saves would lose progress and leave paid receipts unconfirmed. **Remaining:** Studio, and an override in the
-    develop experience.
+    saves would lose progress and leave paid receipts unconfirmed. **Seen in Studio**: both
+    switched off and on in a live Lobby. **Remaining:** an override in the develop experience.
 
 - [ ] **RP-20 · Live Staging publish & end-to-end multi-device smoke test**
   - **Area:** Ops / QA · **Depends on:** `RP-17`, `RP-18`, `RP-19`, `RP-38`, `RP-22` (the real

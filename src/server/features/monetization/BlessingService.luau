@@ -55,6 +55,8 @@ local function publishProfile(player: Player)
 	player:SetAttribute(Attr.Player.BlessingCharges, if data then Blessings.encode(data.blessings.charges) else nil)
 	player:SetAttribute(Attr.Player.BlessingsArmed, if data then Blessings.encode(data.blessings.armed) else nil)
 	player:SetAttribute(Attr.Player.BoostEndsAt, if data then data.boostEndsAt else nil)
+	-- `ReviveService` spends them and exists only in the Run; the Lobby has to show them too.
+	player:SetAttribute(Attr.Player.GroupRevives, if data then data.groupRevives else nil)
 end
 
 local function applyTo(player: Player)

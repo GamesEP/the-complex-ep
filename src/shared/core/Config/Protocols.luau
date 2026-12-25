@@ -21,6 +21,10 @@ local function percentOver(mult: number): number
 	return math.round((mult - 1) * 100)
 end
 
+local function percentUnder(mult: number): number
+	return math.round((1 - mult) * 100)
+end
+
 -- `bonus` is a fraction of the base payout. All of them together reach
 -- `CURRENCY_EXTRA_MAX.protocols`.
 Config.PROTOCOLS = {
@@ -46,7 +50,7 @@ Config.PROTOCOLS = {
 	},
 	drought = {
 		title = "Sequía",
-		effect = "Los drops de curación curan la mitad",
+		effect = `Los drops de curación curan un {percentUnder(Config.PROTOCOL_DROUGHT_HEAL_MULT)}% menos`,
 		bonus = 0.05,
 	},
 	frailBond = {

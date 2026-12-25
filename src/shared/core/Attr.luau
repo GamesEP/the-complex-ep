@@ -65,6 +65,8 @@ Attr.World = group("World", {
 	RunStartedAt = "RunStartedAt",
 	RunState = "RunState",
 	TotalRoomCount = "TotalRoomCount",
+	-- Lobby only: the week whose trial is on, as `Protocols.weekOf` counts them (GroupProtocols).
+	TrialWeek = "TrialWeek",
 	Wave = "Wave",
 	WaveCount = "WaveCount",
 	WeeklyTrial = "WeeklyTrial",
@@ -157,10 +159,14 @@ Attr.Player = group("Player", {
 	ParryUntil = "ParryUntil",
 	ParryWarningUntil = "ParryWarningUntil",
 	PartyDifficulty = "PartyDifficulty",
+	-- Every member of the group has the protocols unlocked (GroupProtocols).
+	PartyHasProtocols = "PartyHasProtocols",
 	PartyId = "PartyId",
 	PartyLocked = "PartyLocked",
 	PartyOrder = "PartyOrder",
 	PartyPrivacy = "PartyPrivacy",
+	-- The protocols the group will play with, as `Protocols.encode` text (GroupProtocols).
+	PartyProtocols = "PartyProtocols",
 	PartyRole = "PartyRole",
 	PlagueScytheReadyAt = "PlagueScytheReadyAt",
 	-- The saved profile: "loading", "ready" or "unsaved" (docs/persistence.md).
@@ -203,6 +209,9 @@ Attr.Player = group("Player", {
 	StyleMeter = "StyleMeter",
 	StyleRank = "StyleRank",
 	TauntReadyAt = "TauntReadyAt",
+	-- The last week whose trial paid this player, 0 for none; absent without a ready profile. Paid this
+	-- week if it is not below `World.TrialWeek`, so a new week needs no write (docs/progression.md).
+	TrialPaidWeek = "TrialPaidWeek",
 	UpgradeCooldownMult = "UpgradeCooldownMult",
 	UpgradeCritChance = "UpgradeCritChance",
 	UpgradeDamageMult = "UpgradeDamageMult",

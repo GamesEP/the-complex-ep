@@ -39,6 +39,8 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   `NORMAL` / `DIFÍCIL` / `ZONA MUERTA`), planta/sala (en Hito 2) y oleada o enemigos restantes (los
   avisos de habilidades enemigas —Coloso, Paso Fantasma y Oh— aparecen como un icono triangular
   amarillo con `!` directamente sobre la cabeza de cada enemigo, sin carteles de texto invasivos).
+- Si la run lleva Protocolos, una segunda línea en esa misma pastilla con sus nombres y lo que suman
+  (`RETO SEMANAL · Horda · Prisa · +20%`). En móvil, si son más de tres, solo cuántos son.
 - Barra de vida del jefe (`UNIT // OH — TITÁN DEL SECTOR`) en la parte inferior central cuando el
   jefe está vivo en la sala (libre de colisiones con el banner superior de `UpgradeChoice` y fuera
   de las zonas táctiles); cuando está visible, las placas urgentes de carga pesada, aturdimiento o
@@ -156,7 +158,7 @@ las cartas.
 - Resumen breve de la run: salas superadas, tiempo y enemigos derrotados.
 - La **nota de estilo** del jugador: letra media y mejor letra alcanzada (`CD-04`).
 - Las **Cenizas** ganadas, desglosadas en enemigos, salas, plantas y jefes, con el total y el saldo
-  nuevo. Si la partida no se pudo guardar, una sola línea lo dice en su lugar: `Esta partida no se pudo
+  nuevo. Lo que sumaron los Protocolos y el premio del Reto semanal tienen su línea solo si los hubo. Si la partida no se pudo guardar, una sola línea lo dice en su lugar: `Esta partida no se pudo
   guardar: no suma Cenizas.`
 - Solo, el **título** del jugador, y los botones **Reintentar run** y **Volver al Lobby**. Los dos actúan al
   instante.
@@ -222,5 +224,10 @@ está abierta, los enemigos esperan.
 - **Bendiciones** (`RP-38`): tercera pestaña del panel de grupo del ascensor. Muestra las cargas que
   tiene el jugador, los dos huecos del grupo y quién llenó cada uno, el tiempo que queda del impulso y
   los productos con su precio. Las reglas están en Robux, en [progression.md](progression.md).
-- **Protocolos** (`RP-33`): los activa el líder en el panel de grupo, junto a la dificultad. Los demás
-  ven cuáles están activos y cuántas Cenizas suman.
+- **Protocolos** (`RP-33`): los elige el líder, o quien juega solo, en el panel de grupo: el botón
+  **PROTOCOLOS** junto a la dificultad y, en móvil, una pestaña propia. Hay seis interruptores con su
+  nombre, su efecto y las Cenizas que suman, el total, y el Reto semanal como un solo botón con sus dos
+  nombres y si el premio de la semana sigue por ganar. Los demás miembros ven lo mismo sin poder
+  tocarlo. Bloqueados, dicen `COMPLETA UNA RUN PARA DESBLOQUEAR`, o a quién le falta la primera victoria
+  si es un grupo. Si alguno se apaga solo (entra alguien sin desbloquearlos, cambia la dificultad o
+  empieza otra semana), un aviso lo dice una vez.

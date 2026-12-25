@@ -2,7 +2,8 @@
 --[[
 	Top-center Gothic stone & wrought-iron Sector Banner: floor, room, difficulty, wave and
 	hostiles, read from the attributes the server keeps on the World folder. Framed with a top
-	skull crest and spiked circular side medallions (`docs/ui-design-system.md`).
+	skull crest and spiked circular side medallions (`docs/ui-design-system.md`). A run with
+	Containment Protocols names them on a second line, and the bar grows down to the upgrade cards.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
+local Protocols = require(Shared.features.run.Protocols)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -18,6 +20,12 @@ local Client = script:FindFirstAncestor("Client")
 local ui = require(Client.ui.theme.Widgets)
 
 local Gothic = ui.Gothic
+
+-- More than this many are counted instead of named where there is little room.
+local COMPACT_NAMES = 3
+-- What the second line adds to the bar, by whether the screen is compact.
+local PROTOCOLS_HEIGHT = { [true] = 12, [false] = 10 }
+local PROTOCOLS_CHAR_WIDTH = 6.2
 
 local function roomLabel(room: { [string]: any }, compact: boolean): (string, Color3)
 	local diff = Difficulty.get(room.Difficulty)
@@ -66,9 +74,32 @@ local function roomLabel(room: { [string]: any }, compact: boolean): (string, Co
 		diff.color
 end
 
+-- The protocols this run is played with, or nil without any.
+local function protocolsLabel(room: { [string]: any }, compact: boolean): string?
+	local ids = Protocols.parse(room.Protocols)
+	if #ids == 0 then
+		return nil
+	end
+	local parts: { string } = {}
+	if room.WeeklyTrial == true then
+		table.insert(parts, "RETO SEMANAL")
+	end
+	if compact and #ids > COMPACT_NAMES then
+		table.insert(parts, `{#ids} PROTOCOLOS`)
+	else
+		for _, id in ipairs(ids) do
+			table.insert(parts, Config.PROTOCOLS[id].title)
+		end
+	end
+	local bonus = if type(room.ProtocolBonus) == "number" then room.ProtocolBonus else 0
+	table.insert(parts, `+{math.round(bonus * 100)}%`)
+	return table.concat(parts, " · ")
+end
+
 type SectorHeaderProps = {
 	topOffset: number,
 	text: string,
+	protocols: string?,
 	accent: Color3?,
 	compact: boolean?,
 }
@@ -76,10 +107,14 @@ type SectorHeaderProps = {
 local function SectorHeader(props: SectorHeaderProps)
 	local accent = props.accent or ui.GOLD_OLD
 	local compact = props.compact == true
-	local barH = if compact then 28 else 36
+	local protocols = props.protocols
+	local textH = if compact then 28 else 36
+	-- Down to where the upgrade cards begin (`ui.upgradeBanner`), and no further.
+	local barH = textH + (if protocols then PROTOCOLS_HEIGHT[compact] else 0)
 	local charW = if compact then 6.8 else 8.8
+	local longest = math.max(#props.text * charW, if protocols then #protocols * PROTOCOLS_CHAR_WIDTH else 0)
 	local barW = math.clamp(
-		math.floor(#props.text * charW) + (if compact then 34 else 68),
+		math.floor(longest) + (if compact then 34 else 68),
 		if compact then 164 else 380,
 		if compact then 420 else 720
 	)
@@ -130,7 +165,7 @@ local function SectorHeader(props: SectorHeaderProps)
 				})
 				else nil,
 			Label = React.createElement("TextLabel", {
-				Size = UDim2.fromScale(1, 1),
+				Size = UDim2.new(1, 0, 0, if protocols then textH - 4 else textH),
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
 				TextSize = if compact then 13 else 16,
@@ -141,11 +176,26 @@ local function SectorHeader(props: SectorHeaderProps)
 				Text = props.text,
 				ZIndex = 5,
 			}),
+			Protocols = if protocols
+				then React.createElement("TextLabel", {
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.new(0, 0, 1, -4),
+					Size = UDim2.new(1, 0, 0, 14),
+					BackgroundTransparency = 1,
+					Font = ui.TITLE_FONT,
+					TextSize = 12,
+					TextColor3 = ui.EMBER_CORE,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					Text = protocols,
+					ZIndex = 5,
+				})
+				else nil,
 		}),
 	})
 end
 
 return {
 	roomLabel = roomLabel,
+	protocolsLabel = protocolsLabel,
 	SectorHeader = SectorHeader,
 }

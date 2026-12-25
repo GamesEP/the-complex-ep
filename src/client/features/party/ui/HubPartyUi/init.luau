@@ -7,13 +7,15 @@
 	  - Left/Top panel: Squad Roster (1-4 slots), Open/Private privacy toggle, Leader Kick controls,
 	    Difficulty selector (`Fácil`, `Normal`, `Difícil`, `Zona Muerta`), and bold **INICIAR RUN**
 	    button (solo or leader).
+	  - Containment Protocols (`ProtocolsPanel`): where the player list goes while they are open, or a tab
+	    of their own in a window of one column.
 	  - Right/Bottom panel: Live scrollable Hub player list (`Active = true` for input sinking) with
 	    one-click **UNIRSE** (to open parties) or **INVITAR** (creates/invites to party).
 	  - Top-center toast: Private party invitation banner with live countdown bar (`PARTY_INVITE_SECONDS`)
 	    and **ACEPTAR** / **RECHAZAR** buttons, plus status notices.
 
 	Root component and mount; every hook is called from `HubPartyUi` below in a fixed order, and
-	child modules (`HubHeader`, `SquadPanel`, `HubRosterPanel`) are hook-free (`docs/ui-architecture.md`).
+	child modules (`HubHeader`, `SquadPanel`, `ProtocolsPanel`, `HubRosterPanel`) are hook-free (`docs/ui-architecture.md`).
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -27,7 +29,9 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 
-local React = require(ReplicatedStorage:WaitForChild("Packages").react)
+local Packages = ReplicatedStorage:WaitForChild("Packages")
+local Charm = require(Packages.charm)
+local React = require(Packages.react)
 
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
@@ -38,16 +42,27 @@ local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
 local PartyStore = require(script.Parent.Parent.stores.PartyStore)
+local ProtocolChoice = require(script.Parent.Parent.stores.ProtocolChoice)
 
+local GamepadFocus = require(script.GamepadFocus)
 local HubHeader = require(script.HubHeader)
 local HubRosterPanel = require(script.HubRosterPanel)
 local HubState = require(script.HubState)
+local ProtocolsPanel = require(script.ProtocolsPanel)
 local SquadPanel = require(script.SquadPanel)
 
 local localPlayer = Players.LocalPlayer
 local Gothic = ui.Gothic
 
-type PartyTab = "squad" | "roster"
+-- One column, and the three columns that the protocols need to be seen whole in a short window.
+local NARROW_WIDTH = 580
+local COMPACT_WIDTH = 780
+-- What the thumbstick takes from each side, in design units.
+local THUMB_CLEARANCE = 2 * Config.THUMBSTICK_RADIUS + Config.TOUCH_MARGIN + 4
+
+local PANE_GAP = 12
+
+type PartyTab = "squad" | "protocols" | "roster"
 
 type Props = {
 	onLaunchFeedback: (() -> ())?,
@@ -55,8 +70,12 @@ type Props = {
 	onDismissMenu: (() -> ())?,
 }
 
+type RootProps = Props & { world: Instance }
+
 type PartyTabsBarProps = {
 	activeTab: PartyTab,
+	activeRef: any,
+	protocols: ProtocolChoice.View,
 	squadCount: number,
 	rosterCount: number,
 	onSelect: (PartyTab) -> (),
@@ -65,6 +84,10 @@ type PartyTabsBarProps = {
 local function PartyTabsBar(props: PartyTabsBarProps)
 	local tabs: { { id: PartyTab, label: string } } = {
 		{ id = "squad", label = `ESCUADRÓN ({props.squadCount}/{Config.PARTY_MAX_PLAYERS})` },
+		{
+			id = "protocols",
+			label = if props.protocols.count > 0 then `PROTOCOLOS {props.protocols.bonus}` else "PROTOCOLOS",
+		},
 		{ id = "roster", label = `AGENTES ({props.rosterCount}/{Config.HUB_MAX_PLAYERS})` },
 	}
 	local children: { [string]: any } = {
@@ -79,7 +102,8 @@ local function PartyTabsBar(props: PartyTabsBarProps)
 		children[`Tab_{tab.id}`] = React.createElement("TextButton", {
 			Name = `HubPartyTab_{tab.id}`,
 			LayoutOrder = idx,
-			Size = UDim2.new(0.5, -4, 1, 0),
+			ref = if active then props.activeRef else nil,
+			Size = UDim2.new(1 / #tabs, -8 * (#tabs - 1) / #tabs, 1, 0),
 			BackgroundColor3 = if active then ui.BRONZE_DARK else ui.OBSIDIAN,
 			BackgroundTransparency = 0.08,
 			BorderSizePixel = 0,
@@ -112,6 +136,7 @@ end
 
 type HubPartyWindowProps = {
 	compact: boolean,
+	touch: boolean,
 	twoColumn: boolean,
 	panelW: number,
 	panelH: number,
@@ -120,6 +145,9 @@ type HubPartyWindowProps = {
 	onSelectTab: (PartyTab) -> (),
 	roster: { HubState.PlayerSnapshot },
 	view: HubState.HubViewState,
+	protocols: ProtocolChoice.View,
+	week: number?,
+	focus: GamepadFocus.Refs,
 	hoveredKey: string?,
 	onHover: (string?) -> (),
 	onLaunchFeedback: (() -> ())?,
@@ -171,37 +199,57 @@ local function HubPartyHeader(props: { compact: boolean, onClose: () -> () })
 	})
 end
 
-local function HubPartyWindow(props: HubPartyWindowProps)
-	local padX = if props.compact then 12 else 16
-	local padTop = if props.compact then 14 else 16
-	local padBottom = if props.compact then 12 else 14
-	local innerW = props.panelW - 2 * padX
-	local paneGap = 12
-	local leftW = if props.twoColumn then math.floor((innerW - paneGap) * 0.58) else innerW
-	local rightW = if props.twoColumn then innerW - paneGap - leftW else innerW
-	local bodyTop = if props.twoColumn then 46 else 86
-
-	local bodyChildren: { [string]: any } = {}
+-- The squad and, beside it or on tabs of their own, the player list and the protocols.
+local function windowPanes(props: HubPartyWindowProps, innerW: number): { [string]: any }
+	local leftW = if props.twoColumn then math.floor((innerW - PANE_GAP) * 0.58) else innerW
+	local rightW = if props.twoColumn then innerW - PANE_GAP - leftW else innerW
+	local panes: { [string]: any } = {}
 	if props.twoColumn then
-		bodyChildren.Layout = React.createElement("UIListLayout", {
+		panes.Layout = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, paneGap),
+			Padding = UDim.new(0, PANE_GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		})
 	end
+	local showsProtocols = props.activeTab == "protocols"
 	if props.twoColumn or props.activeTab == "squad" then
-		bodyChildren.Squad = React.createElement(SquadPanel, {
+		panes.Squad = React.createElement(SquadPanel, {
 			width = leftW,
 			compact = props.compact,
 			localUserId = localPlayer.UserId,
 			view = props.view,
+			protocols = props.protocols,
+			launchRef = props.focus.launch,
 			hoveredKey = props.hoveredKey,
 			onHover = props.onHover,
+			onProtocols = if props.twoColumn
+				then function()
+					SoundPlayer.play("uiClick")
+					props.onSelectTab(if showsProtocols then "squad" else "protocols")
+				end
+				else nil,
 			onLaunchFeedback = props.onLaunchFeedback,
 		})
 	end
-	if props.twoColumn or props.activeTab == "roster" then
-		bodyChildren.Players = React.createElement(HubRosterPanel, {
+	if showsProtocols then
+		panes.Protocols = React.createElement(ProtocolsPanel, {
+			layoutOrder = 2,
+			width = rightW,
+			compact = props.compact,
+			touch = props.touch,
+			view = props.protocols,
+			week = props.week,
+			hoveredKey = props.hoveredKey,
+			onHover = props.onHover,
+			onBack = if props.twoColumn
+				then function()
+					SoundPlayer.play("uiClick")
+					props.onSelectTab("squad")
+				end
+				else nil,
+		})
+	elseif props.twoColumn or props.activeTab == "roster" then
+		panes.Players = React.createElement(HubRosterPanel, {
 			width = rightW,
 			compact = props.compact,
 			roster = props.roster,
@@ -209,6 +257,15 @@ local function HubPartyWindow(props: HubPartyWindowProps)
 			view = props.view,
 		})
 	end
+	return panes
+end
+
+local function HubPartyWindow(props: HubPartyWindowProps)
+	local padX = if props.compact then 12 else 16
+	local padTop = if props.compact then 14 else 16
+	local padBottom = if props.compact then 12 else 14
+	local innerW = props.panelW - 2 * padX
+	local bodyTop = if props.twoColumn then 46 else 86
 
 	return React.createElement("Frame", {
 		Name = "HubPartyPanel",
@@ -260,6 +317,8 @@ local function HubPartyWindow(props: HubPartyWindowProps)
 			Tabs = if not props.twoColumn
 				then React.createElement(PartyTabsBar, {
 					activeTab = props.activeTab,
+					activeRef = props.focus.tab,
+					protocols = props.protocols,
 					squadCount = #props.view.squadMembers,
 					rosterCount = #props.roster,
 					onSelect = props.onSelectTab,
@@ -272,12 +331,12 @@ local function HubPartyWindow(props: HubPartyWindowProps)
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				ZIndex = 4,
-			}, bodyChildren),
+			}, windowPanes(props, innerW)),
 		}),
 	})
 end
 
-local function HubPartyUi(props: Props): any
+local function HubPartyUi(props: RootProps): any
 	local metrics = Scaled.useLayout()
 	local roster = HubState.useHubRoster()
 	local invites = hooks.useAtom(PartyStore.invites)
@@ -287,6 +346,16 @@ local function HubPartyUi(props: Props): any
 	local clockNow = HubState.useHubClock()
 	local hoveredKey, setHoveredKey = React.useState("")
 	local activeTab, setActiveTab = React.useState("squad" :: PartyTab)
+	local protocols = HubState.useProtocols(props.world)
+
+	local function closeMenu()
+		if props.onDismissMenu then
+			props.onDismissMenu()
+		else
+			PartyStore.setMenuOpen(false)
+		end
+	end
+	local focus = GamepadFocus.use(menuOpen, closeMenu)
 
 	React.useEffect(function(): (() -> ())?
 		setHoveredKey("")
@@ -318,8 +387,10 @@ local function HubPartyUi(props: Props): any
 	local headerClear = (if compact then 48 else 64) + (if #invites > 0 then 64 else 0)
 	local areaTop = topOffset + headerClear
 	local areaH = math.max(metrics.room.Y - areaTop - ui.MARGIN, 260)
-	local panelW = math.min(availableW, if twoColumn then 940 else 580)
-	local panelH = math.min(areaH, if twoColumn then 480 else 440)
+	local betweenThumbs = metrics.room.X - 2 * THUMB_CLEARANCE
+	local panelW =
+		math.min(availableW, if twoColumn then 940 else math.max(NARROW_WIDTH, math.min(COMPACT_WIDTH, betweenThumbs)))
+	local panelH = math.min(areaH, if twoColumn then 530 else 440)
 	local centerY: number = areaTop + math.floor(areaH * 0.5)
 
 	local function onSelectTab(tab: PartyTab)
@@ -328,14 +399,6 @@ local function HubPartyUi(props: Props): any
 
 	local function onHover(key: string?)
 		setHoveredKey(key or "")
-	end
-
-	local function closeMenu()
-		if props.onDismissMenu then
-			props.onDismissMenu()
-		else
-			PartyStore.setMenuOpen(false)
-		end
 	end
 
 	return React.createElement(Scaled.Frame, nil, {
@@ -373,14 +436,18 @@ local function HubPartyUi(props: Props): any
 		Window = if menuOpen
 			then React.createElement(HubPartyWindow, {
 				compact = compact,
+				touch = metrics.touch,
 				twoColumn = twoColumn,
 				panelW = panelW,
 				panelH = panelH,
 				centerY = centerY,
-				activeTab = (if activeTab == "roster" then "roster" else "squad") :: PartyTab,
+				activeTab = activeTab :: PartyTab,
 				onSelectTab = onSelectTab,
 				roster = roster,
 				view = view,
+				protocols = HubState.protocolsView(protocols, view),
+				week = protocols.week,
+				focus = focus,
 				hoveredKey = if hoveredKey ~= "" then hoveredKey else nil,
 				onHover = onHover,
 				onLaunchFeedback = props.onLaunchFeedback,
@@ -393,8 +460,8 @@ end
 local screen = {}
 
 function screen.start(deps: Props?)
-	-- Nothing here reads the room; waiting for it keeps the panels from mounting over a void.
-	workspace:WaitForChild("World")
+	-- It carries the week of the trial, and waiting for it keeps the panels from mounting over a void.
+	local world = workspace:WaitForChild("World")
 	-- The AGENTES tab is this place's player list. Roblox's own sits over CONTROLES and over the
 	-- close button of every window here, and takes their clicks.
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
@@ -463,13 +530,22 @@ function screen.start(deps: Props?)
 		Enum.KeyCode.ButtonA
 	)
 
-	return UI.mount("HubPartyUi", function()
+	local mounted = UI.mount("HubPartyUi", function()
 		return React.createElement(HubPartyUi, {
+			world = world,
 			onLaunchFeedback = onLaunchFeedback,
 			onOpenControls = onOpenControls,
 			onDismissMenu = onDismissMenu,
 		})
 	end, { displayOrder = 48 })
+	-- However it closes, and before React takes the focused button away.
+	Charm.subscribe(PartyStore.menuOpen, function(isOpen: boolean)
+		local focused = GuiService.SelectedObject
+		if not isOpen and focused and focused:IsDescendantOf(mounted.gui) then
+			GuiService.SelectedObject = nil
+		end
+	end)
+	return mounted
 end
 
 return screen

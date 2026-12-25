@@ -14,6 +14,9 @@ local Difficulty = require(script.Parent.Parent.Parent.core.Difficulty)
 
 local PartyRules = {}
 
+-- Room for every id a few times over. A longer text is not a choice.
+local MAX_PROTOCOLS_TEXT = 128
+
 export type Privacy = "open" | "private"
 
 export type Party = {
@@ -204,8 +207,51 @@ function PartyRules.leave(state: State, userId: number): (boolean, string?, numb
 	return true, "left", newLeader
 end
 
--- Creates a new party with `userId` as leader. Leaves any previous party first cleanly.
-function PartyRules.createParty(state: State, userId: number, privacy: any?, difficulty: any?): (Party?, string?)
+-- `ids` once each and in the listed order, or nil unless it is a list of protocols and nothing else.
+local function knownProtocols(ids: any): { string }?
+	if type(ids) ~= "table" then
+		return nil
+	end
+	local listed = 0
+	for _, id in ipairs(ids) do
+		listed += 1
+		if not Config.PROTOCOLS[id] then
+			return nil
+		end
+	end
+	for _ in pairs(ids) do
+		listed -= 1
+	end
+	-- What `ipairs` did not reach: a named key, or what comes after a hole.
+	if listed ~= 0 then
+		return nil
+	end
+	local known: { string } = {}
+	for _, id in ipairs(Config.PROTOCOL_ORDER) do
+		if table.find(ids, id) then
+			table.insert(known, id)
+		end
+	end
+	return known
+end
+
+-- A choice as a client sends it: comma-separated ids, "" for none. nil if it is anything else.
+function PartyRules.readProtocols(text: any): { string }?
+	if type(text) ~= "string" or #text > MAX_PROTOCOLS_TEXT then
+		return nil
+	end
+	return knownProtocols(if text == "" then {} else string.split(text, ","))
+end
+
+-- Creates a new party with `userId` as leader. Leaves any previous party first cleanly. `protocols` are
+-- the ones that player had chosen alone.
+function PartyRules.createParty(
+	state: State,
+	userId: number,
+	privacy: any?,
+	difficulty: any?,
+	protocols: any?
+): (Party?, string?)
 	local existing = PartyRules.getPlayerParty(state, userId)
 	if existing and existing.locked then
 		return nil, "party_locked"
@@ -224,7 +270,7 @@ function PartyRules.createParty(state: State, userId: number, privacy: any?, dif
 		leaderId = userId,
 		privacy = resolvedPrivacy,
 		difficulty = resolvedDiff,
-		protocols = {},
+		protocols = knownProtocols(protocols) or {},
 		locked = false,
 		members = { userId },
 	}
@@ -267,25 +313,6 @@ function PartyRules.setDifficulty(state: State, userId: number, difficulty: any)
 	end
 	party.difficulty = difficulty :: string
 	return true, nil
-end
-
--- `ids` once each and in the listed order, or nil if one of them is not a protocol.
-local function knownProtocols(ids: any): { string }?
-	if type(ids) ~= "table" then
-		return nil
-	end
-	for _, id in ipairs(ids) do
-		if not Config.PROTOCOLS[id] then
-			return nil
-		end
-	end
-	local known: { string } = {}
-	for _, id in ipairs(Config.PROTOCOL_ORDER) do
-		if table.find(ids, id) then
-			table.insert(known, id)
-		end
-	end
-	return known
 end
 
 local function encodeProtocols(ids: { string }): string?
@@ -392,12 +419,13 @@ function PartyRules.inviteWithParty(
 	userId: number,
 	targetId: number,
 	soloDifficulty: any?,
-	now: number
+	now: number,
+	soloProtocols: any?
 ): (Invite?, string?)
 	if PartyRules.getPlayerParty(state, userId) then
 		return PartyRules.invite(state, userId, targetId, now)
 	end
-	PartyRules.createParty(state, userId, "private", soloDifficulty)
+	PartyRules.createParty(state, userId, "private", soloDifficulty, soloProtocols)
 	local invite, err = PartyRules.invite(state, userId, targetId, now)
 	if not invite then
 		PartyRules.leave(state, userId)
@@ -619,9 +647,13 @@ local function testProtocols()
 	assert(#party.protocols == 2, "and apart from the caller's list")
 	assert(refusal(2, { "steel" }) == "not_leader", "a member does not")
 	assert(refusal(9, { "steel" }) == "not_in_party", "nor does a player without a party")
-	for _, wrong in ipairs({ { "steel", "nope" }, { 7 }, "steel", false } :: { any }) do
-		assert(refusal(1, wrong) == "invalid_protocols", "an unknown one refuses the whole choice")
+	for _, wrong in
+		ipairs({ { "steel", "nope" }, { 7 }, "steel", false, { horde = true }, { "steel", x = 1 } } :: { any })
+	do
+		assert(refusal(1, wrong) == "invalid_protocols", "a malformed choice is refused whole")
 	end
+	assert(refusal(1, { [2] = "steel" }) == "invalid_protocols", "and so is a list with a hole")
+	assert(table.concat(party.protocols, ",") == "horde,blood", "none of which clears what was chosen")
 
 	local launch = PartyRules.lockForRun(s, 1)
 	assert(launch and launch.protocols == "horde,blood", "the launch carries them")
@@ -639,9 +671,57 @@ local function testProtocols()
 	end
 end
 
+local function testReadProtocols()
+	local function read(text: any): string?
+		local ids = PartyRules.readProtocols(text)
+		return if ids then table.concat(ids, ",") else nil
+	end
+	assert(read("blood,horde") == "horde,blood", "a client's choice, in the listed order")
+	assert(read("") == "", "an empty one turns them all off")
+	for _, wrong in
+		ipairs(
+			{ "nope", "horde,nope", "horde,", ",", " horde", string.rep("horde,", 40) .. "horde", 7, false } :: { any }
+		)
+	do
+		assert(read(wrong) == nil, `{wrong} is refused, not read as none`)
+	end
+end
+
+-- What the leader chose belongs to the party, whatever happens around it.
+local function testProtocolsSurvive()
+	local s = PartyRules.new()
+	local party = PartyRules.createParty(s, 1, "open", "hard", { "steel", "horde" })
+	assert(party, "a party made by a player who had chosen some")
+	local function kept(): boolean
+		return table.concat(party.protocols, ",") == "horde,steel"
+	end
+	assert(kept(), "starts with them")
+
+	PartyRules.joinOpen(s, 2, party.id)
+	assert(PartyRules.invite(s, 1, 3, 100) and PartyRules.respondInvite(s, 3, party.id, true, 101), "3 is invited")
+	assert(#party.members == 3 and kept(), "they survive new members")
+
+	PartyRules.leave(s, 1)
+	assert(party.leaderId == 2 and kept(), "a new leader")
+	assert(PartyRules.setProtocols(s, 2, { "horde", "steel" }) and kept(), "who can now choose")
+
+	local launch = PartyRules.lockForRun(s, 2)
+	assert(launch and launch.protocols == "horde,steel", "a launch")
+	PartyRules.unlockParty(s, launch.partyId)
+	assert(kept(), "that fails")
+
+	assert(PartyRules.inviteWithParty(s, 9, 8, "hard", 100, { "blood" }), "a solo player who invites somebody")
+	local own = PartyRules.getPlayerParty(s, 9)
+	assert(own and table.concat(own.protocols, ",") == "blood", "keeps theirs in the party it opens")
+	local plain = PartyRules.createParty(s, 7, "open", "hard", { "nope" })
+	assert(plain and #plain.protocols == 0, "an unknown one leaves none")
+end
+
 function PartyRules.selfTest()
 	testParties()
 	testProtocols()
+	testReadProtocols()
+	testProtocolsSurvive()
 end
 
 return PartyRules

@@ -56,6 +56,7 @@ return {
 	RespondInvite = remote("RespondInvite"),
 	LeaveParty = remote("LeaveParty"),
 	KickMember = remote("KickMember"),
+	SetProtocols = remote("SetProtocols"),
 	-- Server -> one client push for private party invites, expirations, and launch/party notices.
 	-- No Contract entry: server -> client only (docs/net-contract.md).
 	PartyEvent = remote("PartyEvent"),

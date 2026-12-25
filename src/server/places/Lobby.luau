@@ -77,7 +77,7 @@ function Lobby.start()
 		end,
 		isSmokeLaunch = SmokeService.isSmokeLaunch,
 	})
-	PartyService.start({ onLaunchRequest = Travel.launchParty, record = LogSink.record })
+	PartyService.start({ onLaunchRequest = Travel.launchParty, record = LogSink.record, world = world })
 	-- After the party service, which regroups the players who come back from the same run.
 	Travel.watchTickets(PartyService.reunite)
 	-- After the party service, whose launch it calls. Dev-only: it refuses in production.
@@ -105,6 +105,7 @@ function Lobby.start()
 	Dispatcher.connect("RespondInvite", PartyService.respondInvite)
 	Dispatcher.connect("LeaveParty", PartyService.leaveParty)
 	Dispatcher.connect("KickMember", PartyService.kickMember)
+	Dispatcher.connect("SetProtocols", PartyService.setProtocols)
 	Dispatcher.connect("BuyTreeNode", ProgressionService.buyTreeNode)
 	Dispatcher.connect("BuyUnlockable", ProgressionService.buyUnlockable)
 	Dispatcher.connect("BuyPerk", ProgressionService.buyPerk)

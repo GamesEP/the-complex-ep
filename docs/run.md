@@ -9,7 +9,7 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 | Module | Realm | Responsibility |
 |---|---|---|
 | [`Config/Run.luau`](../src/shared/core/Config/Run.luau) | Shared | `ROOMS_PER_FLOOR = 5`, `FLOORS_PER_RUN = 5`, `REPLAY_VOTE_SECONDS = 30`, `REPLAY_DEPART_SECONDS = 20`, `BLAST_DOOR_TRIGGER_Z = -80`, `BLAST_DOOR_TRIGGER_HALF_X = 13`. |
-| [`Config/Floors.luau`](../src/shared/core/Config/Floors.luau) | Shared | `MAX_ACTIVE_ENEMIES = 25` and the 5-floor encounter pools (`Config.FLOORS[1..5]`): Floor 1 warm-up (no boss), Floors 2–5 randomized rooms + Room 5 Boss (**Oh**, **My**, **Gon**, **OhMyGon**). |
+| [`Config/Floors.luau`](../src/shared/core/Config/Floors.luau) | Shared | `MAX_ACTIVE_ENEMIES = 32` and the 5-floor encounter pools (`Config.FLOORS[1..5]`): Floor 1 warm-up (no boss), Floors 2–5 randomized rooms + Room 5 Boss (**Oh**, **My**, **Gon**, **OhMyGon**). |
 | [`FloorGenerator.luau`](../src/shared/features/run/FloorGenerator.luau) | Shared (pure) | Generates randomized 5×5 `RunPlan` with zero back-to-back duplicate rooms/arenas. Tested offline by `make test`. |
 | [`RunFlow.luau`](../src/shared/features/run/RunFlow.luau) | Shared (pure) | Multi-floor immutable state machine (`preparing` -> `fighting` -> `transition` -> `victory` / `defeat`), `isFloorBoundary`, kill counter (summoned enemies are left out), cleared floors and bosses, `totals` for the payout, summary metrics, and `inDoorZone(pos)`. Tested offline by `make test`. |
 | [`WorldBuilder.luau`](../src/server/features/world/WorldBuilder.luau) | Server | Moves the Studio-owned maps (`Workspace.Maps`: `ComplexArena`, `ComplexArenaCross`, `ComplexArenaReactor`, `ComplexArenaCorridor`, `ComplexArenaVault`) into `ServerStorage` at boot, then clones and swaps the room's arena safely via `swapArena` without dropping players ([places.md](places.md#the-run-world)). |
@@ -77,6 +77,7 @@ reads the result.
 - **They are decided when a run starts**, after everyone's profile has settled, and stay as they are
   until it ends, even if the week turns or somebody leaves. Each new run decides again, with whoever is
   there then.
+- **The leader chooses them in the Lobby** ([hub-and-party.md](hub-and-party.md#protocols-in-the-lobby)).
 - **What was asked for comes in the teleport data**, with the difficulty, and the vote to play again
   keeps it. A client can forge it, so `Protocols.allowed` has the last word: with one player who has not
   won a run (or has no ready profile) only the week's pair is left, and only if the run is the trial.
@@ -94,6 +95,11 @@ reads the result.
   | `damageMult` | `RunDirector.raiseEnemyDamage`, around the `hurt` that `EnemyService` gets |
   | `healDropMult` | `CombatService.applyDrop` |
   | `reviveExtraSeconds` | `ReviveService` ([revive.md](revive.md)) |
+
+**On screen**, `SectorHeader` names them on a second line of the top bar (`RETO SEMANAL · Horda · Prisa ·
++20%`), read from `World.Protocols`, `ProtocolBonus` and `WeeklyTrial`. On a compact screen more than three
+are counted instead (`4 PROTOCOLOS`). That line takes the bar down to exactly where the upgrade cards
+begin (`Theme.upgradeBanner`), so there is no room for a third. Without protocols the bar does not change.
 
 What they pay is in [progression.md](progression.md#protocols-and-the-weekly-trial).
 

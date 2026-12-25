@@ -25,6 +25,9 @@ export type Earned = {
 	rooms: number,
 	floors: number,
 	bosses: number,
+	-- What the protocols added and the weekly trial's prize; 0 is no line.
+	protocols: number,
+	trial: number,
 	total: number,
 }
 
@@ -43,8 +46,9 @@ function RunEarnings.height(earned: Earned?): number
 	if not earned then
 		return StatRow.HEIGHT + StatRow.GAP + NOTICE_HEIGHT
 	end
-	-- The heading and six rows, the divider, and the gaps between those eight.
-	return 7 * StatRow.HEIGHT + 1 + 7 * StatRow.GAP
+	-- The heading and at least six rows, the divider, and the gaps between them all.
+	local rows = 7 + (if earned.protocols > 0 then 1 else 0) + (if earned.trial > 0 then 1 else 0)
+	return rows * StatRow.HEIGHT + 1 + rows * StatRow.GAP
 end
 
 function RunEarnings.Panel(props: Props): any
@@ -80,14 +84,20 @@ function RunEarnings.Panel(props: Props): any
 		children.Rooms = row(3, "SALAS", `+{Progression.formatAmount(earned.rooms)}`)
 		children.Floors = row(4, "PLANTAS", `+{Progression.formatAmount(earned.floors)}`)
 		children.Bosses = row(5, "JEFES", `+{Progression.formatAmount(earned.bosses)}`)
+		if earned.protocols > 0 then
+			children.Protocols = row(6, "PROTOCOLOS", `+{Progression.formatAmount(earned.protocols)}`)
+		end
+		if earned.trial > 0 then
+			children.Trial = row(7, "RETO SEMANAL", `+{Progression.formatAmount(earned.trial)}`, ui.GOLD_OLD)
+		end
 		children.Divider = React.createElement("Frame", {
-			LayoutOrder = 6,
+			LayoutOrder = 8,
 			Size = UDim2.new(1, 0, 0, 1),
 			BackgroundColor3 = ui.BORDER,
 			BorderSizePixel = 0,
 		})
-		children.Total = row(7, "CENIZAS GANADAS", `+{Progression.formatAmount(earned.total)}`, props.accent)
-		children.Wallet = row(8, "SALDO", Progression.formatAmount(props.wallet))
+		children.Total = row(9, "CENIZAS GANADAS", `+{Progression.formatAmount(earned.total)}`, props.accent)
+		children.Wallet = row(10, "SALDO", Progression.formatAmount(props.wallet))
 	else
 		children.Unsaved = React.createElement("TextLabel", {
 			LayoutOrder = 2,

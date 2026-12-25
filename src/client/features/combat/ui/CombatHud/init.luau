@@ -68,6 +68,9 @@ local ROOM_ATTRIBUTES = {
 	Attr.World.EnemiesLeft,
 	Attr.World.RoomState,
 	Attr.World.Difficulty,
+	Attr.World.Protocols,
+	Attr.World.ProtocolBonus,
+	Attr.World.WeeklyTrial,
 	Attr.World.BossName,
 	Attr.World.BossHealth,
 	Attr.World.BossMaxHealth,
@@ -262,6 +265,7 @@ local function CombatHud(props: any): any
 			topOffset = topOffset,
 			compact = metrics.compact,
 			text = sectorText,
+			protocols = SectorHeader.protocolsLabel(room, metrics.compact),
 			accent = sectorAccent,
 		}),
 		BossBar = if boss

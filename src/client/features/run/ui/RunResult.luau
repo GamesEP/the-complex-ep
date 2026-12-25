@@ -61,6 +61,8 @@ local PLAYER_ATTRIBUTES = {
 	Attr.Player.RunEarnedRooms,
 	Attr.Player.RunEarnedFloors,
 	Attr.Player.RunEarnedBosses,
+	Attr.Player.RunEarnedProtocols,
+	Attr.Player.RunEarnedTrial,
 	Attr.Player.RunEarnedTotal,
 }
 -- What the screen shows of every player in the server.
@@ -271,6 +273,8 @@ local function readEarned(player: { [string]: any }): RunEarnings.Earned?
 		rooms = player.RunEarnedRooms or 0,
 		floors = player.RunEarnedFloors or 0,
 		bosses = player.RunEarnedBosses or 0,
+		protocols = player.RunEarnedProtocols or 0,
+		trial = player.RunEarnedTrial or 0,
 		total = player.RunEarnedTotal,
 	}
 end

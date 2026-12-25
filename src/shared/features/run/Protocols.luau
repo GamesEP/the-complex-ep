@@ -25,6 +25,11 @@ export type Context = {
 	allUnlocked: boolean,
 }
 
+-- What a group is using, and whether every member had them unlocked.
+export type Using = { ids: { string }, allUnlocked: boolean }
+
+export type OffReason = "locked" | "difficulty" | "week"
+
 local WEEK_SECONDS = 7 * 86400
 -- The Unix epoch was a Thursday, three days into its week.
 local EPOCH_OFFSET_SECONDS = 3 * 86400
@@ -65,11 +70,16 @@ function Protocols.encode(ids: { string }): string
 	return table.concat(ids, ",")
 end
 
--- Whether a run with `ids` is the weekly trial: the week's pair is in it, on a difficulty that counts.
-function Protocols.isWeeklyTrial(ids: { string }, week: number, difficulty: string): boolean
+-- Whether the weekly trial counts on `difficulty`.
+function Protocols.trialCounts(difficulty: string): boolean
 	local rank = table.find(Config.DIFFICULTY_ORDER, difficulty)
 	local least = table.find(Config.DIFFICULTY_ORDER, Config.WEEKLY_TRIAL_MIN_DIFFICULTY)
-	if not rank or not least or rank < least then
+	return rank ~= nil and least ~= nil and rank >= least
+end
+
+-- Whether a run with `ids` is the weekly trial: the week's pair is in it, on a difficulty that counts.
+function Protocols.isWeeklyTrial(ids: { string }, week: number, difficulty: string): boolean
+	if not Protocols.trialCounts(difficulty) then
 		return false
 	end
 	for _, id in ipairs(Protocols.weeklyPair(week)) do
@@ -89,6 +99,33 @@ function Protocols.allowed(ids: { string }, context: Context): { string }
 		return Protocols.weeklyPair(context.week)
 	end
 	return {}
+end
+
+-- Why some of the protocols a group was `using` went off with nobody turning them off, or nil if none
+-- did. `asked` is the leader's choice as it is now.
+function Protocols.whyOff(using: Using, asked: { string }, context: Context): OffReason?
+	local left = Protocols.allowed(asked, context)
+	local lost = false
+	for _, id in ipairs(using.ids) do
+		if table.find(asked, id) and not table.find(left, id) then
+			lost = true
+		end
+	end
+	if not lost then
+		return nil
+	elseif using.allUnlocked then
+		return "locked"
+	end
+	-- Without the unlock they were the trial's.
+	return if Protocols.trialCounts(context.difficulty) then "week" else "difficulty"
+end
+
+-- Whose first win is missing, short enough for a line: "Ana y Beto", "Ana y 2 más".
+function Protocols.nameList(names: { string }): string
+	if #names > 2 then
+		return `{names[1]} y {#names - 1} más`
+	end
+	return table.concat(names, " y ")
 end
 
 -- What they add to the payout, as a fraction of the base.
@@ -217,7 +254,40 @@ local function testModifiers()
 	end
 end
 
+local function testWhyOff()
+	local week = Protocols.weekOf(MONDAY)
+	local pair = Protocols.weeklyPair(week)
+	local all = Config.PROTOCOL_ORDER
+	-- From one situation to the next with the same choice, or with `chosen` as the new one.
+	local function why(asked: { string }, before: Context, now: Context, chosen: { string }?): string?
+		local using = { ids = Protocols.allowed(asked, before), allUnlocked = before.allUnlocked }
+		return Protocols.whyOff(using, chosen or asked, now)
+	end
+	local function context(difficulty: string, allUnlocked: boolean, at: number?): Context
+		return { week = at or week, difficulty = difficulty, allUnlocked = allUnlocked }
+	end
+	local free, locked = context("normal", true), context("normal", false)
+
+	assert(why(all, free, locked) == "locked", "somebody without the unlock turns them off")
+	assert(why({ "horde" }, context("easy", true), context("easy", false)) == "locked", "on any difficulty")
+	assert(why(pair, free, locked) == nil, "but not the trial, which needs none")
+	assert(why(pair, locked, context("easy", false)) == "difficulty", "an easier difficulty turns the trial off")
+	assert(why(pair, locked, context("normal", false, week + 1)) == "week", "and so does a new week")
+	assert(why(pair, free, context("normal", true, week + 1)) == nil, "which changes nothing with all unlocked")
+	assert(why(all, locked, free) == nil, "getting them back is not losing them")
+	assert(why(all, free, free, {}) == nil, "nor is turning them off by hand")
+	assert(why(pair, locked, locked, {}) == nil, "the trial included")
+end
+
+local function testNameList()
+	assert(Protocols.nameList({ "Ana" }) == "Ana", "one")
+	assert(Protocols.nameList({ "Ana", "Beto" }) == "Ana y Beto", "two")
+	assert(Protocols.nameList({ "Ana", "Beto", "Caro", "Dani" }) == "Ana y 3 más", "more do not fit in a line")
+end
+
 function Protocols.selfTest()
+	testWhyOff()
+	testNameList()
 	testWeeks()
 	testParse()
 	testAllowed()

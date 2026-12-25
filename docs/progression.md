@@ -105,8 +105,9 @@ On the `Player`, registered in `Attr.Player`:
 | `RunEarnedTrial` | 300 in the run that paid the weekly trial, absent in any other |
 | `RunEarnedTotal` | What this run has paid, the trial included |
 | `HasProtocols` | Whether they have won a run. `false`, not absent, without a ready profile |
+| `TrialPaidWeek` | The last week whose trial paid them (`profile.weeklyTrial`), 0 for none. This week's is paid if it is not below `World.TrialWeek`, so a new week needs no write |
 
-The first four are written when `ProfileStatus` turns `ready`, after a payment and after a purchase.
+The first four and `TrialPaidWeek` are written when `ProfileStatus` turns `ready`, after a payment and after a purchase.
 Without a ready profile only `HasProtocols` is, so an absent `Currency` means "not known", not 0.
 
 The `RunEarned…` ones are absent until the run has paid this player. A run worth nothing writes
@@ -179,6 +180,8 @@ The breakdown shows only when `ProfileStatus` is `ready` and `RunEarnedTotal` is
 Otherwise one line says the run was not saved, and it gives way to the breakdown if the profile turns
 `ready` while the screen is open. Amounts are written by `Progression.formatAmount`.
 
+`PROTOCOLOS` and `RETO SEMANAL` have a line only when they paid something.
+
 Every height on the plate is fixed, so `plateLayout` knows what fits before drawing. It has
 the whole screen under the top bar: the backdrop covers the touch controls, so their band is not kept
 free.
@@ -216,8 +219,6 @@ run a second time.
 - A kill by a poison tick counts for whoever cast the poison. If they have left the game it has no
   killer, so no `dropChance` counts for it.
 - The blessing and the boost are not passed to `Progression.payout` yet: `RP-36` and `RP-37` add them.
-- The result screen does not draw `RunEarnedProtocols` and `RunEarnedTrial` yet, so in a run with
-  protocols its lines add up to less than the total.
 
 ## Verifying
 

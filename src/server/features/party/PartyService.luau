@@ -5,7 +5,7 @@
 	Owns `PartyRules` state and publishes each player's party membership cleanly onto `Player`
 	attributes (`PartyId`, `PartyRole`, `PartyPrivacy`, `PartyDifficulty`, `PartyLocked`,
 	`PartyOrder`) so every client in the Hub sees live open parties and their own squad roster
-	without custom replication boilerplate.
+	without custom replication boilerplate. What the group will play with is `GroupProtocols`'.
 ]]
 
 local Players = game:GetService("Players")
@@ -19,12 +19,18 @@ local PartyRules = require(Shared.features.party.PartyRules)
 local Remotes = require(Shared.core.Net.Remotes)
 local Reunion = require(Shared.features.party.Reunion)
 
+local GroupProtocols = require(script.Parent.GroupProtocols)
+
 local PartyService = {}
 
 type Record = (string, string, string, { [string]: any }?) -> ()
 
 local state: PartyRules.State = PartyRules.new()
 local soloDifficulty: { [Player]: string } = {}
+-- What a player without a party chose; it goes with them into the party they open.
+local soloProtocols: { [Player]: { string } } = {}
+-- `workspace.World`, which carries the week of the trial.
+local world: Instance = nil :: any
 local onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))? = nil
 local record: Record? = nil
 
@@ -58,10 +64,43 @@ local function syncPlayerAttributes(player: Player)
 	player:SetAttribute(Attr.Player.PartyOrder, order)
 end
 
+local function groupKey(player: Player): string
+	local party = PartyRules.getPlayerParty(state, player.UserId)
+	return if party then party.id else `solo_{player.UserId}`
+end
+
+-- After anything that can change what a group will play with: who is in it, what its leader chose, the
+-- difficulty, somebody's profile or the week.
+local function syncProtocols()
+	local groups: { GroupProtocols.Group } = {}
+	local byKey: { [string]: GroupProtocols.Group } = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local key = groupKey(player)
+		local known = byKey[key]
+		if known then
+			table.insert(known.members, player)
+		else
+			local party = PartyRules.getPlayerParty(state, player.UserId)
+			local group: GroupProtocols.Group = {
+				key = key,
+				members = { player },
+				difficulty = PartyService.getDifficultyFor(player),
+				asked = if party then party.protocols else soloProtocols[player] or {},
+			}
+			byKey[key] = group
+			table.insert(groups, group)
+		end
+	end
+	GroupProtocols.sync(world, groups, function(player: Player, text: string)
+		notify(player, "notice", { tone = "warn", text = text })
+	end)
+end
+
 local function syncAllPlayers()
 	for _, player in ipairs(Players:GetPlayers()) do
 		syncPlayerAttributes(player)
 	end
+	syncProtocols()
 end
 
 function PartyService.getDifficultyFor(player: Player): string
@@ -79,7 +118,7 @@ function PartyService.setDifficulty(player: Player, diffId: string): boolean
 	local party = PartyRules.getPlayerParty(state, player.UserId)
 	if not party then
 		soloDifficulty[player] = diffId
-		syncPlayerAttributes(player)
+		syncAllPlayers()
 		return true
 	end
 	local ok, err = PartyRules.setDifficulty(state, player.UserId, diffId)
@@ -96,13 +135,39 @@ function PartyService.setDifficulty(player: Player, diffId: string): boolean
 	return true
 end
 
+-- Remote "SetProtocols(ids)": the whole choice, comma-separated, "" for none. A malformed one is
+-- refused. What is chosen is kept even while the group may not use it.
+function PartyService.setProtocols(player: Player, text: string)
+	local ids = PartyRules.readProtocols(text)
+	if not ids then
+		return
+	end
+	if not PartyRules.getPlayerParty(state, player.UserId) then
+		soloProtocols[player] = ids
+		syncProtocols()
+		return
+	end
+	local ok, err = PartyRules.setProtocols(state, player.UserId, ids)
+	if not ok then
+		notify(player, "notice", {
+			tone = "warn",
+			text = if err == "not_leader"
+				then "Solo el líder puede elegir los protocolos."
+				else "No se pudieron cambiar los protocolos.",
+		})
+		return
+	end
+	syncProtocols()
+end
+
 function PartyService.createParty(player: Player, privacy: string)
 	local resolvedPrivacy = if PartyRules.isValidPrivacy(privacy) then privacy else "open"
 	local party, err = PartyRules.createParty(
 		state,
 		player.UserId,
 		resolvedPrivacy,
-		soloDifficulty[player] or Config.DEFAULT_DIFFICULTY
+		soloDifficulty[player] or Config.DEFAULT_DIFFICULTY,
+		soloProtocols[player]
 	)
 	if not party then
 		notify(player, "notice", {
@@ -161,7 +226,8 @@ function PartyService.invitePlayer(player: Player, targetUserId: number)
 		player.UserId,
 		target.UserId,
 		soloDifficulty[player] or Config.DEFAULT_DIFFICULTY,
-		now()
+		now(),
+		soloProtocols[player]
 	)
 	if not invite then
 		local text = "No se pudo enviar la invitación."
@@ -242,9 +308,14 @@ function PartyService.reunite(player: Player, ticket: PartyRules.Ticket)
 	if not party then
 		if (how == "waiting" or how == "party_full") and Difficulty.isValid(ticket.difficulty) then
 			soloDifficulty[player] = ticket.difficulty
-			syncPlayerAttributes(player)
+			syncAllPlayers()
 		end
 		return
+	end
+	if how == "formed" then
+		-- The leader may have chosen some while they waited alone.
+		local leader = Players:GetPlayerByUserId(party.leaderId)
+		PartyRules.setProtocols(state, party.leaderId, if leader then soloProtocols[leader] or {} else {})
 	end
 	syncAllPlayers()
 	if record then
@@ -273,6 +344,9 @@ function PartyService.requestLaunch(player: Player)
 		return
 	end
 	syncAllPlayers()
+	-- What the panel shows, not all that was asked for: otherwise somebody's first win in that run would
+	-- turn the rest on, unannounced, in the next one.
+	payload.protocols = GroupProtocols.launchText(groupKey(player))
 	if onLaunchRequest then
 		local ok, reason = onLaunchRequest(payload)
 		if not ok then
@@ -304,6 +378,7 @@ end
 
 function PartyService.forget(player: Player)
 	soloDifficulty[player] = nil
+	soloProtocols[player] = nil
 	local _, newLeaderId = PartyRules.removePlayer(state, player.UserId)
 	syncAllPlayers()
 	if newLeaderId then
@@ -321,24 +396,32 @@ end
 function PartyService.start(deps: {
 	onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))?,
 	record: Record?,
+	world: Instance,
 })
 	onLaunchRequest = deps.onLaunchRequest
 	record = deps.record
+	world = deps.world
 
-	Players.PlayerAdded:Connect(function(player: Player)
+	local function onPlayer(player: Player)
 		-- Kept if set: `reunite` hears about the same join, and may have run first.
 		soloDifficulty[player] = soloDifficulty[player] or Config.DEFAULT_DIFFICULTY
-		syncPlayerAttributes(player)
-	end)
+		-- Their profile turned ready, or stopped being it.
+		player:GetAttributeChangedSignal(Attr.Player.HasProtocols):Connect(syncProtocols)
+		syncAllPlayers()
+	end
+	Players.PlayerAdded:Connect(onPlayer)
 	for _, player in ipairs(Players:GetPlayers()) do
-		soloDifficulty[player] = soloDifficulty[player] or Config.DEFAULT_DIFFICULTY
-		syncPlayerAttributes(player)
+		onPlayer(player)
 	end
 
-	-- Periodic sweep of expired private invites so clients clear stale toasts cleanly.
+	-- Every couple of seconds: a new week, and the expired private invites, so that clients clear stale
+	-- toasts cleanly.
 	task.spawn(function()
 		while true do
 			task.wait(2)
+			if GroupProtocols.isStale(world) then
+				syncProtocols()
+			end
 			local expired = PartyRules.pruneExpiredInvites(state, now())
 			for _, inv in ipairs(expired) do
 				local target = Players:GetPlayerByUserId(inv.targetId)

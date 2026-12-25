@@ -79,7 +79,7 @@ says so with `ReviveWindow(open)`. That remote gives nothing, so lying in it is 
 
 ## Co-op Scaling & Abandonment Rescaling
 
-- [`DifficultyScaling.luau`](../src/shared/features/enemies/DifficultyScaling.luau) scales wave enemy counts (`COOP_WAVE_COUNT_SCALE`, strictly clamped to `Config.MAX_ACTIVE_ENEMIES = 25` by `Waves.capWave`) and boss health (`COOP_BOSS_HEALTH_SCALE`, never duplicating bosses) for `1..4` players.
+- [`DifficultyScaling.luau`](../src/shared/features/enemies/DifficultyScaling.luau) scales wave enemy counts (`COOP_WAVE_COUNT_SCALE`, strictly clamped to `Config.MAX_ACTIVE_ENEMIES = 32` by `Waves.capWave`) and boss health (`COOP_BOSS_HEALTH_SCALE`, never duplicating bosses) for `1..4` players.
 - [`WaveDirector.luau`](../src/server/features/enemies/WaveDirector.luau) reads the live `#Players:GetPlayers()` count right as each wave spawns, so mid-run abandonment (`HS-03`) automatically rescales subsequent waves and bosses to the remaining squad size.
 
 ## Not Yet Verified in Studio

@@ -97,6 +97,8 @@ Contract.remotes = {
 	RespondInvite = { place = LOBBY, rate = 4, args = { Validate.string, Validate.boolean } },
 	LeaveParty = { place = LOBBY, rate = 4 },
 	KickMember = { place = LOBBY, rate = 4, args = { Validate.number } },
+	-- The whole choice at once, comma-separated. Above the others: six toggles can be tapped in a second.
+	SetProtocols = { place = LOBBY, rate = 8, args = { Validate.string } },
 	-- Permanent unlocks by catalogue id (docs/progression.md). Whether the id exists, is open and can be
 	-- afforded is ProgressionService's.
 	BuyTreeNode = { place = LOBBY, rate = 4, args = { Validate.string } },

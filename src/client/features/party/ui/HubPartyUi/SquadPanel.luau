@@ -21,7 +21,9 @@ local SoundPlayer = require(Client.core.SoundPlayer)
 local ui = require(Client.ui.theme.Widgets)
 
 local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
+local ProtocolChoice = require(script.Parent.Parent.Parent.stores.ProtocolChoice)
 local HubState = require(script.Parent.HubState)
+local Iron = require(script.Parent.Iron)
 
 local Gothic = ui.Gothic
 
@@ -32,18 +34,6 @@ local SLOT_GRADIENT = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, ui.STONE_SLOT_TOP),
 	ColorSequenceKeypoint.new(0.5, ui.STONE_SLOT),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 18, 22)),
-})
-
-local IRON_BTN_GRADIENT = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 36, 42)),
-	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(24, 22, 26)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 13, 16)),
-})
-
-local MOLTEN_GRADIENT = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(168, 86, 26)),
-	ColorSequenceKeypoint.new(0.48, Color3.fromRGB(116, 52, 16)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(64, 24, 10)),
 })
 
 local CTA_IDLE_GRADIENT = ColorSequence.new({
@@ -57,6 +47,8 @@ local CTA_HOT_GRADIENT = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(102, 46, 18)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(54, 22, 12)),
 })
+
+local PROTOCOLS_BUTTON_WIDTH = 150
 
 type DiffButtonProps = {
 	order: number,
@@ -125,7 +117,7 @@ local function DifficultyPlate(props: DiffButtonProps)
 				Corner = React.createElement(ui.Round, { radius = 2 }),
 				Grad = React.createElement("UIGradient", {
 					Rotation = 90,
-					Color = if props.selected then MOLTEN_GRADIENT else IRON_BTN_GRADIENT,
+					Color = if props.selected then Iron.MOLTEN else Iron.COLD,
 				}),
 			}),
 			Edge = React.createElement(ui.Outline, {
@@ -350,67 +342,6 @@ local function SquadSlotList(props: {
 	}, slots)
 end
 
-local function IronSmallButton(props: {
-	order: number,
-	hoverId: string,
-	width: number,
-	height: number,
-	text: string,
-	rimColor: Color3,
-	textColor: Color3?,
-	hovered: boolean,
-	onHover: (string?) -> (),
-	onActivated: () -> (),
-})
-	local hovered = props.hovered
-	return React.createElement("TextButton", {
-		LayoutOrder = props.order,
-		Size = UDim2.fromOffset(props.width, props.height),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		AutoButtonColor = false,
-		Text = "",
-		ZIndex = 6,
-		[React.Event.MouseEnter] = function()
-			props.onHover(props.hoverId)
-		end,
-		[React.Event.MouseLeave] = function()
-			if hovered then
-				props.onHover(nil)
-			end
-		end,
-		[React.Event.Activated] = props.onActivated,
-	}, {
-		Bg = React.createElement("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-			BorderSizePixel = 0,
-			ZIndex = 5,
-		}, {
-			Corner = React.createElement(ui.Round, { radius = 2 }),
-			Grad = React.createElement("UIGradient", {
-				Rotation = 90,
-				Color = if hovered then MOLTEN_GRADIENT else IRON_BTN_GRADIENT,
-			}),
-		}),
-		Edge = React.createElement(ui.Outline, {
-			color = if hovered then ui.EMBER_CORE else props.rimColor,
-			thickness = 1.4,
-		}),
-		Label = React.createElement("TextLabel", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Font = ui.DISPLAY_FONT,
-			TextSize = 13,
-			TextColor3 = if hovered then ui.EMBER_CORE else (props.textColor or ui.TEXT),
-			TextStrokeColor3 = ui.INK,
-			TextStrokeTransparency = 0.25,
-			Text = props.text,
-			ZIndex = 7,
-		}),
-	})
-end
-
 local function SquadHeaderRow(props: {
 	layoutOrder: number,
 	buttonHeight: number,
@@ -455,7 +386,7 @@ local function SquadHeaderRow(props: {
 				Padding = UDim.new(0, 6),
 			}),
 			PrivacyBtn = if not view.inParty
-				then React.createElement(IronSmallButton, {
+				then React.createElement(Iron.SmallButton, {
 					order = 1,
 					hoverId = "hdr_create",
 					width = 114,
@@ -472,7 +403,7 @@ local function SquadHeaderRow(props: {
 						end
 					end,
 				})
-				elseif view.isLeader then React.createElement(IronSmallButton, {
+				elseif view.isLeader then React.createElement(Iron.SmallButton, {
 					order = 1,
 					hoverId = "hdr_privacy",
 					width = 96,
@@ -491,7 +422,7 @@ local function SquadHeaderRow(props: {
 				})
 				else nil,
 			LeaveBtn = if view.inParty
-				then React.createElement(IronSmallButton, {
+				then React.createElement(Iron.SmallButton, {
 					order = 2,
 					hoverId = "hdr_leave",
 					width = 72,
@@ -517,6 +448,7 @@ local function ChainedLaunchButton(props: {
 	layoutOrder: number,
 	view: HubViewState,
 	hovered: boolean,
+	buttonRef: any,
 	onHover: (string?) -> (),
 	onLaunchFeedback: (() -> ())?,
 })
@@ -541,6 +473,7 @@ local function ChainedLaunchButton(props: {
 			})
 			else nil,
 		Btn = React.createElement("TextButton", {
+			ref = props.buttonRef,
 			Name = "HubStartRunButton",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
@@ -603,19 +536,96 @@ local function ChainedLaunchButton(props: {
 	})
 end
 
+-- `onProtocols` opens the protocols beside the squad; without it they are a tab of their own.
+local function DifficultyHeader(props: {
+	layoutOrder: number,
+	protocols: ProtocolChoice.View,
+	hoveredKey: string?,
+	onHover: (string?) -> (),
+	onProtocols: (() -> ())?,
+})
+	local onProtocols = props.onProtocols
+	local inUse = props.protocols.count > 0
+	return React.createElement("Frame", {
+		LayoutOrder = props.layoutOrder,
+		Size = UDim2.new(1, 0, 0, if onProtocols then 28 else 15),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, {
+		Text = React.createElement("TextLabel", {
+			Size = UDim2.new(1, if onProtocols then -(PROTOCOLS_BUTTON_WIDTH + 8) else 0, 1, 0),
+			BackgroundTransparency = 1,
+			Font = ui.TITLE_FONT,
+			TextSize = 11,
+			TextColor3 = ui.MUTED,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = `DIFICULTAD  ·  {Config.FLOORS_PER_RUN} PLANTAS ({Config.FLOORS_PER_RUN * Config.ROOMS_PER_FLOOR} SALAS)`,
+			ZIndex = 5,
+		}),
+		Protocols = if onProtocols
+			then React.createElement("Frame", {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				Size = UDim2.new(0, PROTOCOLS_BUTTON_WIDTH, 1, 0),
+				BackgroundTransparency = 1,
+				ZIndex = 5,
+			}, {
+				Button = React.createElement(Iron.SmallButton, {
+					order = 1,
+					hoverId = "squad_protocols",
+					width = PROTOCOLS_BUTTON_WIDTH,
+					height = 28,
+					text = if inUse then `PROTOCOLOS · {props.protocols.bonus}` else "PROTOCOLOS",
+					rimColor = if inUse then ui.EMBER_CORE else ui.BRONZE,
+					textColor = if inUse then ui.EMBER_CORE else ui.PARCHMENT,
+					hovered = props.hoveredKey == "squad_protocols",
+					onHover = props.onHover,
+					onActivated = onProtocols,
+				}),
+			})
+			else nil,
+	})
+end
+
+local function difficultySummary(layoutOrder: number, difficulty: string)
+	local diffDef = Difficulty.get(difficulty)
+	return React.createElement("TextLabel", {
+		LayoutOrder = layoutOrder,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Font = ui.BODY_FONT,
+		TextSize = 11,
+		TextColor3 = ui.PARCHMENT,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		Text = string.format(
+			"%s  ·  Enemigos ×%.2g  ·  Daño ×%.2g  ·  Vel. ×%.2g  ·  Vida ×%.2g",
+			diffDef.description,
+			diffDef.countMultiplier,
+			diffDef.damageMultiplier,
+			diffDef.speedMultiplier,
+			diffDef.healthMultiplier
+		),
+		ZIndex = 5,
+	})
+end
+
 export type SquadPanelProps = {
 	width: number,
 	compact: boolean,
 	localUserId: number,
 	view: HubViewState,
+	protocols: ProtocolChoice.View,
+	launchRef: any,
 	hoveredKey: string?,
 	onHover: (string?) -> (),
+	onProtocols: (() -> ())?,
 	onLaunchFeedback: (() -> ())?,
 }
 
 local function SquadPanel(props: SquadPanelProps)
 	local view = props.view
-	local diffDef = Difficulty.get(view.myDifficulty)
 	local padX = if props.compact then 12 else 14
 	local padY = if props.compact then 10 else 12
 
@@ -636,6 +646,8 @@ local function SquadPanel(props: SquadPanelProps)
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Active = true,
+			-- Otherwise a gamepad stops on it on the way to its buttons.
+			Selectable = false,
 			ScrollBarThickness = 4,
 			ScrollBarImageColor3 = ui.BRONZE,
 			CanvasSize = UDim2.fromScale(0, 0),
@@ -668,16 +680,12 @@ local function SquadPanel(props: SquadPanelProps)
 				isLocked = view.isLocked,
 				compact = props.compact,
 			}),
-			DiffHeader = React.createElement("TextLabel", {
-				LayoutOrder = 3,
-				Size = UDim2.new(1, 0, 0, 15),
-				BackgroundTransparency = 1,
-				Font = ui.TITLE_FONT,
-				TextSize = 11,
-				TextColor3 = ui.MUTED,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = `DIFICULTAD  ·  {Config.FLOORS_PER_RUN} PLANTAS ({Config.FLOORS_PER_RUN * Config.ROOMS_PER_FLOOR} SALAS)`,
-				ZIndex = 5,
+			DiffHeader = React.createElement(DifficultyHeader, {
+				layoutOrder = 3,
+				protocols = props.protocols,
+				hoveredKey = props.hoveredKey,
+				onHover = props.onHover,
+				onProtocols = props.onProtocols,
 			}),
 			DiffRow = React.createElement(DifficultySelector, {
 				layoutOrder = 4,
@@ -689,30 +697,12 @@ local function SquadPanel(props: SquadPanelProps)
 				hoveredKey = props.hoveredKey,
 				onHover = props.onHover,
 			}),
-			DiffDesc = React.createElement("TextLabel", {
-				LayoutOrder = 5,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-				Font = ui.BODY_FONT,
-				TextSize = 11,
-				TextColor3 = ui.PARCHMENT,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextWrapped = true,
-				Text = string.format(
-					"%s  ·  Enemigos ×%.2g  ·  Daño ×%.2g  ·  Vel. ×%.2g  ·  Vida ×%.2g",
-					diffDef.description,
-					diffDef.countMultiplier,
-					diffDef.damageMultiplier,
-					diffDef.speedMultiplier,
-					diffDef.healthMultiplier
-				),
-				ZIndex = 5,
-			}),
+			DiffDesc = difficultySummary(5, view.myDifficulty),
 			LaunchButton = React.createElement(ChainedLaunchButton, {
 				layoutOrder = 6,
 				view = view,
 				hovered = props.hoveredKey == "launch_cta",
+				buttonRef = props.launchRef,
 				onHover = props.onHover,
 				onLaunchFeedback = props.onLaunchFeedback,
 			}),

@@ -21,7 +21,7 @@ no en PC.
 
 | | |
 |---|---|
-| Máximo de enemigos activos simultáneos | 25 (`Config.MAX_ACTIVE_ENEMIES`) |
+| Máximo de enemigos activos simultáneos | 32 (`Config.MAX_ACTIVE_ENEMIES`) |
 | Objetivo de rendimiento en móvil | 30 FPS estables (mínimo en gama baja) |
 | Objetivo de rendimiento en PC | 60 FPS estables |
 

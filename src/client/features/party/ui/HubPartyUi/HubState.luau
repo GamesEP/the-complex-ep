@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Replicated Hub roster snapshot, custom hooks, and derived squad view state for `HubPartyUi`.
-	Both hooks (`useHubRoster`, `useHubClock`) are called unconditionally from the root component
+	The hooks (`useHubRoster`, `useHubClock`, `useProtocols`) are called unconditionally from the root component
 	in `HubPartyUi/init.luau` (`docs/ui-architecture.md`).
 ]]
 
@@ -16,7 +16,11 @@ local Difficulty = require(Shared.core.Difficulty)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
+local Client = script:FindFirstAncestor("Client")
+local hooks = require(Client.ui.hooks)
+
 local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
+local ProtocolChoice = require(script.Parent.Parent.Parent.stores.ProtocolChoice)
 
 local localPlayer = Players.LocalPlayer
 
@@ -30,6 +34,8 @@ export type PlayerSnapshot = {
 	partyDifficulty: string,
 	partyLocked: boolean,
 	partyOrder: number,
+	hasProtocols: boolean,
+	partyHasProtocols: boolean,
 }
 
 export type HubViewState = {
@@ -51,6 +57,21 @@ local PARTY_ATTRIBUTES = {
 	Attr.Player.PartyDifficulty,
 	Attr.Player.PartyLocked,
 	Attr.Player.PartyOrder,
+	Attr.Player.HasProtocols,
+	Attr.Player.PartyHasProtocols,
+}
+-- Only the local player's.
+local PROTOCOL_ATTRIBUTES = {
+	Attr.Player.PartyProtocols,
+	Attr.Player.ProfileStatus,
+	Attr.Player.TrialPaidWeek,
+}
+
+export type ProtocolState = {
+	ids: { string },
+	week: number?,
+	paidWeek: number?,
+	profileStatus: string?,
 }
 
 local HubState = {}
@@ -74,6 +95,8 @@ local function snapshotPlayers(): { PlayerSnapshot }
 			partyDifficulty = if Difficulty.isValid(diff) then diff :: string else Config.DEFAULT_DIFFICULTY,
 			partyLocked = locked,
 			partyOrder = if type(order) == "number" then order else 0,
+			hasProtocols = p:GetAttribute(Attr.Player.HasProtocols) == true,
+			partyHasProtocols = p:GetAttribute(Attr.Player.PartyHasProtocols) == true,
 		})
 	end
 	table.sort(list, function(a, b)
@@ -177,6 +200,60 @@ function HubState.useHubClock(): number
 	end, {})
 
 	return clockNow
+end
+
+-- What the group will play with, the week's trial and whether it has already paid this player.
+function HubState.useProtocols(world: Instance): ProtocolState
+	local draft = hooks.useAtom(ProtocolChoice.draft)
+	local own = hooks.useAttributes(localPlayer, PROTOCOL_ATTRIBUTES)
+	local week = hooks.useAttribute(world, Attr.World.TrialWeek)
+	local published = own.PartyProtocols
+
+	React.useEffect(function(): (() -> ())?
+		if not draft then
+			return nil
+		elseif draft == published then
+			ProtocolChoice.settle(draft)
+			return nil
+		end
+		local thread = task.delay(ProtocolChoice.UNANSWERED_SECONDS, ProtocolChoice.settle, draft)
+		return function()
+			if coroutine.status(thread) == "suspended" then
+				task.cancel(thread)
+			end
+		end
+	end, { draft :: any, published })
+
+	local status = own.ProfileStatus
+	return {
+		ids = ProtocolChoice.current(published),
+		week = if type(week) == "number" then week else nil,
+		-- It outlives a profile that stopped being ready.
+		paidWeek = if status == "ready" and type(own.TrialPaidWeek) == "number" then own.TrialPaidWeek else nil,
+		profileStatus = if type(status) == "string" then status else nil,
+	}
+end
+
+function HubState.protocolsView(protocols: ProtocolState, view: HubViewState): ProtocolChoice.View
+	local members: { ProtocolChoice.Member } = {}
+	for _, entry in ipairs(view.squadMembers) do
+		table.insert(members, {
+			name = entry.name,
+			isLocal = entry.userId == localPlayer.UserId,
+			hasProtocols = entry.hasProtocols,
+		})
+	end
+	return ProtocolChoice.view({
+		ids = protocols.ids,
+		difficulty = view.myDifficulty,
+		week = protocols.week,
+		paidWeek = protocols.paidWeek,
+		canChoose = view.isLeader and not view.isLocked,
+		isLeader = view.isLeader,
+		unlocked = view.me ~= nil and view.me.partyHasProtocols,
+		profileStatus = protocols.profileStatus,
+		members = members,
+	})
 end
 
 function HubState.resolveViewState(roster: { PlayerSnapshot }, localUserId: number, launching: boolean): HubViewState

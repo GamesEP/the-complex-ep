@@ -53,6 +53,7 @@ local function publishProfile(player: Player)
 	if not data then
 		return
 	end
+	player:SetAttribute(Attr.Player.TrialPaidWeek, data.weeklyTrial)
 	local progression = data.progression
 	player:SetAttribute(Attr.Player.Currency, progression.currency)
 	player:SetAttribute(Attr.Player.OwnedNodes, Progression.encodeIds(progression.nodes))

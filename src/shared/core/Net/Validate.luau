@@ -44,4 +44,21 @@ function Validate.table(value: any): boolean
 	return type(value) == "table"
 end
 
+function Validate.selfTest()
+	local nan = 0 / 0
+	for _, bad in { nan, math.huge, -math.huge, "1", true } :: { any } do
+		assert(not Validate.number(bad), `{bad} is not a number to trust`)
+	end
+	assert(Validate.number(0) and Validate.number(-3.5), "finite numbers pass")
+
+	assert(Validate.vector3(Vector3.new(1, 0, -1)), "a finite vector passes")
+	assert(not Validate.vector3(Vector3.new(math.huge, 0, 0)), "an infinite component is refused")
+	assert(not Validate.vector3(Vector3.new(0, nan, 0)), "a NaN component is refused")
+	assert(not Validate.vector3({ X = 1, Y = 1, Z = 1 }), "a table shaped like a vector is refused")
+
+	assert(Validate.string("") and not Validate.string(1), "string")
+	assert(Validate.boolean(false) and not Validate.boolean(nil), "boolean")
+	assert(Validate.table({}) and not Validate.table("{}"), "table")
+end
+
 return Validate

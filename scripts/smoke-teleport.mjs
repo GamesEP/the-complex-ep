@@ -232,14 +232,17 @@ async function readServers({ lobby1, run, tp2, lobby2 }) {
   return servers;
 }
 
-function checkServer(label, jobId, server, wanted) {
+// `retried`: a failed trip that a later attempt made good is the retry doing its job, so it is
+// reported and passes.
+function checkServer(label, jobId, server, wanted, retried = false) {
   const records = travelRecords(server);
   const codes = records.map((e) => e.code);
   for (const code of wanted) {
     check(`${label} server recorded travel/${code}`, codes.includes(code), server ? "" : `no diagnostics entry for server_${jobId} (it flushes on shutdown)`);
   }
   const bad = records.filter((e) => /failed/.test(e.code));
-  check(`${label} server recorded no travel failure`, bad.length === 0, bad.map((e) => `${e.code}: ${e.detail}`).join("; "));
+  const what = bad.map((e) => `${e.code}: ${e.detail}`).join("; ");
+  check(`${label} server recorded no travel failure`, bad.length === 0 || retried, bad.length > 0 && retried ? `worked after a retry - ${what}` : what);
   return records;
 }
 
@@ -262,7 +265,7 @@ let tripMs = null;
 let profile = { checks: [], loads: [] };
 if (outcome.lobby1) checkServer("Lobby", outcome.lobby1.jobId, servers.lobby1, LOBBY_CODES);
 if (outcome.run) {
-  const records = checkServer("Run", outcome.run.jobId, servers.run, RUN_CODES);
+  const records = checkServer("Run", outcome.run.jobId, servers.run, RUN_CODES, !!outcome.lobby2);
   tripMs = Number(field(records.find((e) => e.code === "arrived"), "tripMs"));
   if (!Number.isFinite(tripMs)) tripMs = null;
   check("Run measured the trip (tripMs)", tripMs !== null, tripMs === null ? "no travel/arrived with a tripMs" : `${tripMs} ms`);

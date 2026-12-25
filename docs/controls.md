@@ -44,7 +44,7 @@ player list, although both places hide it: it sits over the `≡` button and tak
 
 The settings of the scheme (`ControlScheme`, `MouseAimAssist`, `MouseDashToCursor`, `CursorReticle`) and the
 preferences (`MusicVolume`, `SfxVolume`, `ScreenShake`, `ReducedVfx`) are `Attr.Player.*` attributes written by the server. The client sends a partial patch through
-`SetControlSettings` (rate 4, no `place` and no phase — both places serve it: it is editable in
+`SetControlSettings` (rate 8, no `place` and no phase — both places serve it: it is editable in
 the Lobby, on the start screen and mid-run) and reads the result back from the attributes like every other replicated value. The
 server applies the patch with `ControlSchemes.merge` and `Preferences.merge`, field by field, so a malformed field keeps
 the player's current value. Sanitizing the merged table instead would reset it to the default —
@@ -161,6 +161,9 @@ touch. A screen names the action and never the key.
   its own for touch. Only the test override (`LayoutTouch`) moves both.
 - **An ability slot shows what to press now** (`Prompts.slot`): what casts it if it is the selected one,
   and if not what selects it. On a gamepad that is the direction of the D-pad that steps to it.
+- **The upgrade cards take inputs from the fight while they are up** (`E`, the D-pad, and `B` in the view that
+  replaces an ability). `UpgradeStore.takenActions` says which, the wiring gives it to `CombatHud`, and
+  `Prompts.unless` leaves the actuator without a prompt rather than with one that would pick a card.
 - **`isGamepadOnly` is for what a keyboard has no key for**: the tabs of a window and its way back.
 - `GetImageForKeyCode` answers `""` where the platform has no image. The glyph is then a keycap with the
   name of the button.

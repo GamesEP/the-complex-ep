@@ -403,7 +403,7 @@ end
 
 local screen = {}
 
--- `isCovered` says whether the controls window is open over this screen: the keys are then that window's.
+-- `isCovered` says whether the settings window is open over this screen: the keys are then that window's.
 function screen.start(deps: { onOpenControls: () -> (), isCovered: () -> boolean })
 	local world = workspace:WaitForChild("World")
 	local onOpenControls = deps.onOpenControls

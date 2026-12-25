@@ -133,7 +133,7 @@ function Prompts.modeOf(preferredInput: string, forcedTouch: boolean?): Mode
 	if forcedTouch or (preferredInput == "Touch" and forcedTouch == nil) then
 		return "touch"
 	end
-	return if preferredInput == "Gamepad" or preferredInput == "MicroGamepad" then "gamepad" else "keyboard"
+	return if preferredInput == "Gamepad" then "gamepad" else "keyboard"
 end
 
 local function inputsOf(action: Action, mode: Mode, scheme: ControlSchemes.SchemeId): { string }
@@ -152,6 +152,17 @@ end
 
 function Prompts.prompt(action: Action, mode: Mode, scheme: ControlSchemes.SchemeId): Prompt
 	return promptOf(inputsOf(action, mode, scheme)[1], mode)
+end
+
+-- `prompt`, or nothing to show while one of `taken` answers to the same input first.
+function Prompts.unless(prompt: Prompt, taken: { Action }, mode: Mode, scheme: ControlSchemes.SchemeId): Prompt
+	local input = prompt.text or prompt.button
+	for _, action: Action in taken do
+		if input and table.find(inputsOf(action, mode, scheme), input) then
+			return {}
+		end
+	end
+	return prompt
 end
 
 local SLOT_ACTIONS: { Action } = { "slot1", "slot2", "slot3" }
@@ -282,10 +293,26 @@ local function testModes()
 	local modeOf = Prompts.modeOf
 	assert(modeOf("Touch") == "touch" and modeOf("Gamepad") == "gamepad", "the engine's answer")
 	assert(modeOf("KeyboardAndMouse") == "keyboard", "for each device")
-	assert(modeOf("MicroGamepad") == "gamepad", "a remote is a gamepad too")
+	assert(modeOf("MicroGamepad") == "keyboard", "a remote has no buttons to fight with, and no menu focuses for it")
 	assert(modeOf("KeyboardAndMouse", true) == "touch", "a layout forced to touch shows no keys")
 	assert(modeOf("Touch", false) == "keyboard", "and one forced off touch shows them")
 	assert(modeOf("Gamepad", false) == "gamepad", "unless it was not touch to begin with")
+end
+
+-- The upgrade cards take their inputs from the fight while they are up.
+local function testTaken()
+	local cards: { Action } = { "card1", "card2", "card3" }
+	local function selected(mode: Mode, scheme: ControlSchemes.SchemeId, taken: { Action }): Prompt
+		return Prompts.unless(Prompts.slot(1, 1, mode, scheme), taken, mode, scheme)
+	end
+	assert(next(selected("keyboard", "movement", cards)) == nil, "E picks a card while there are two")
+	assert(selected("keyboard", "movement", { "card1" }).text == "E", "and casts while there is one")
+	assert(selected("keyboard", "keyboardOnly", cards).text == "U", "a slot's own key is never a card's")
+	assert(selected("gamepad", "movement", cards).button == "ButtonY", "nor is the button that casts")
+	local other = Prompts.unless(Prompts.slot(2, 1, "gamepad", "movement"), cards, "gamepad", "movement")
+	assert(next(other) == nil, "but the D-pad is")
+	local dash = Prompts.unless(Prompts.prompt("dash", "gamepad", "movement"), { "back" }, "gamepad", "movement")
+	assert(next(dash) == nil, "and B leaves the view that replaces an ability")
 end
 
 -- The D-pad steps from the selected slot and wraps, as `AbilityStore.cycle` does.
@@ -331,6 +358,7 @@ function Prompts.selfTest()
 	testActions()
 	testModes()
 	testSlots()
+	testTaken()
 	testRows()
 	testLabels()
 end

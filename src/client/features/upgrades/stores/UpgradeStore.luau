@@ -10,7 +10,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
-local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.core.Config)
+local Prompts = require(Shared.features.controls.Prompts)
 
 local UpgradeStore = {}
 
@@ -55,6 +57,22 @@ function UpgradeStore.canReroll(): boolean
 	local cur = UpgradeStore.offer()
 	return cur ~= nil and not cur.isStarter and UpgradeStore.rerolls() > 0 and UpgradeStore.replacingCardIndex() == nil
 end
+
+local CARD_ACTIONS: { Prompts.Action } = { "card1", "card2", "card3", "card4" }
+
+-- What `UpgradeChoice.bindHotkeys` keeps from the fight now, for whoever shows the fight's prompts.
+UpgradeStore.takenActions = Charm.computed(function(): { Prompts.Action }
+	local taken: { Prompts.Action } = {}
+	for index, action in CARD_ACTIONS do
+		if UpgradeStore.isCardShown(index) then
+			table.insert(taken, action)
+		end
+	end
+	if UpgradeStore.replacingCardIndex() then
+		table.insert(taken, "back")
+	end
+	return taken
+end)
 
 function UpgradeStore.setServerState(offer: OfferData?, pending: number, rerolls: number)
 	local prev = UpgradeStore.offer()
@@ -291,6 +309,7 @@ local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardDat
 	assert(Config.UPGRADE_CHOICES == 3, "config keeps 3 upgrade choices")
 	UpgradeStore.reset()
 	assert(not UpgradeStore.isCardShown(1), "reset clears offer")
+	assert(#UpgradeStore.takenActions() == 0, "and gives the fight its inputs back")
 end
 
 local function testRerollAndFourthCard(
@@ -318,6 +337,7 @@ local function testRerollAndFourthCard(
 	UpgradeStore.beginReplace(4)
 	assert(not UpgradeStore.canReroll(), "no reroll while choosing a slot")
 	assert(UpgradeStore.isCardShown(3) and not UpgradeStore.isCardShown(4), "the replace view shows the slots only")
+	assert(table.concat(UpgradeStore.takenActions(), " ") == "card1 card2 card3 back", "and takes the way back too")
 
 	UpgradeStore.setServerState({ offerId = 4, isStarter = false, cards = four }, 1, 1)
 	assert(UpgradeStore.replacingCardIndex() == nil, "a rerolled offer closes the replace view")

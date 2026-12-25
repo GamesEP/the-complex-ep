@@ -46,6 +46,7 @@ local StartScreen = require(Client.features.run.ui.StartScreen)
 local TonemapperController = require(Client.features.tonemapping.TonemapperController)
 local TravelCurtain = require(Client.features.travel.TravelCurtain)
 local UpgradeChoice = require(Client.features.upgrades.ui.UpgradeChoice)
+local UpgradeStore = require(Client.features.upgrades.stores.UpgradeStore)
 
 local Run = {}
 
@@ -97,6 +98,7 @@ function Run.start()
 	ControlsModal.start()
 	CombatHud.start({
 		onOpenControls = ControlsModal.toggle,
+		takenActions = UpgradeStore.takenActions,
 	})
 	-- Zero-pause 1-of-3 upgrade banner sits over the HUD without blocking combat.
 	UpgradeChoice.start({

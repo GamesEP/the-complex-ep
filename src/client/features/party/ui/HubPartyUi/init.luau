@@ -78,7 +78,7 @@ type Props = {
 	onLaunchFeedback: (() -> ())?,
 	onOpenControls: (() -> ())?,
 	onDismissMenu: (() -> ())?,
-	-- Whether the Controls window is open over the menu.
+	-- Whether the settings window is open over the menu.
 	isCovered: (() -> boolean)?,
 }
 

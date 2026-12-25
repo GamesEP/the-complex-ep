@@ -97,6 +97,7 @@ end
 -- component: it adds no layer to the tree and calls no hook.
 local function abilityActuator(spec: AbilitySlotSpec, props: any, touch: boolean, clear: number, skillSize: number): any
 	local slot = spec.slot
+	local mode, scheme = props.input.mode, props.input.scheme
 	local abilityId = props.slotAbility[slot]
 	if not abilityId then
 		return nil
@@ -119,7 +120,7 @@ local function abilityActuator(spec: AbilitySlotSpec, props: any, touch: boolean
 		subLabel = abilityTimer(timer.remain),
 		subTextSize = if touch then 17 else 16,
 		subColor = ui.TEXT,
-		prompt = Prompts.slot(slot, props.activeSlot, props.input.mode, props.input.scheme),
+		prompt = Prompts.unless(Prompts.slot(slot, props.activeSlot, mode, scheme), props.taken, mode, scheme),
 		-- A phone's actuators have no room for it.
 		tag = if level >= 2 and not touch then `N{level}` else nil,
 		interactive = true,
@@ -136,6 +137,7 @@ local function HazardArc(props: any)
 	-- Roblox's built-in bottom-right jump button using real-pixel-compensated `Layout.jumpClearance()`
 	-- so jump is never obscured at any UIScale; on PC/console they fan tightly in the corner.
 	local touch = props.touch
+	local mode, scheme = props.input.mode, props.input.scheme
 	local arcMargin = if touch then TOUCH_ARC_MARGIN else ui.MARGIN
 	local clear = if touch then math.max(props.jumpClear - arcMargin, MIN_TOUCH_CLEAR) else 0
 	local atkSize = if touch then 74 else 64
@@ -178,7 +180,7 @@ local function HazardArc(props: any)
 			fill = props.dashCharge,
 			label = "DSH",
 			subLabel = props.dashSubLabel,
-			action = "dash",
+			prompt = Prompts.unless(Prompts.prompt("dash", mode, scheme), props.taken, mode, scheme),
 			interactive = touch,
 			onPress = CombatInput.dash,
 		}),

@@ -389,7 +389,7 @@ local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean 
 		focusFirst()
 	end, { isOpen :: any, tab })
 
-	-- It opened under the controls window, which has just closed.
+	-- It opened under the settings window, which has just closed.
 	React.useEffect(function()
 		if not GuiService.SelectedObject then
 			focusFirst()
@@ -502,7 +502,7 @@ end
 local screen = {}
 
 -- `onDismiss` is the close button and the gamepad's B. It has to end in
--- `ProgressionStore.setOpen(false)`. `isCovered` says whether the controls window is open over this
+-- `ProgressionStore.setOpen(false)`. `isCovered` says whether the settings window is open over this
 -- screen: the focus and the keys are then that window's.
 function screen.start(deps: { onDismiss: () -> (), isCovered: () -> boolean }): UI.Screen
 	local mounted = UI.mount("SkillTree", function()

@@ -32,6 +32,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Blessings = require(Shared.features.monetization.Blessings)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
+local Prompts = require(Shared.features.controls.Prompts)
 local StyleRankRule = require(Shared.features.style.StyleRank)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -102,6 +103,7 @@ local function CombatHud(props: any): any
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
 	local input = Scaled.useInput()
+	local takenActions = hooks.useAtom(props.takenActions)
 
 	local health = hooks.useAttribute(player, Attr.Player.Health) or 0
 	local maxHealth = hooks.useAttribute(player, Attr.Player.MaxHealth) or Config.PLAYER_MAX_HEALTH
@@ -315,6 +317,7 @@ local function CombatHud(props: any): any
 			slotLevel = slotLevel,
 			slotTimers = slotTimers,
 			input = input,
+			taken = takenActions,
 			overchargeReady = hasOvercharge and overchargeMeter >= 1 and overchargeUntil <= 0,
 		}),
 		-- In the corner, with the style plate moved in: any lower on the right is the upgrade cards'.
@@ -331,15 +334,24 @@ end
 
 local screen = {}
 
-function screen.start(deps: { onOpenControls: (() -> ())? }?)
+type Dependencies = {
+	onOpenControls: (() -> ())?,
+	-- The actions whose inputs something over the HUD answers to first.
+	takenActions: () -> { Prompts.Action },
+}
+
+function screen.start(deps: Dependencies)
 	-- Yields until the server has built the room; the HUD has nothing to show before that.
 	local world = workspace:WaitForChild("World")
 	-- Roblox's own sits over the settings button and the style plate, and takes their clicks. Who is in
 	-- the run is on the squad bars.
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
-	local onOpenControls = if deps then deps.onOpenControls else nil
 	local mounted = UI.mount("CombatHud", function()
-		return React.createElement(CombatHud, { world = world, onOpenControls = onOpenControls })
+		return React.createElement(CombatHud, {
+			world = world,
+			onOpenControls = deps.onOpenControls,
+			takenActions = deps.takenActions,
+		})
 	end)
 	return mounted
 end

@@ -4,7 +4,8 @@
 
 	Visible only when `World.RunState` is `"victory"` (Boss Oh defeated in Room 5) or `"defeat"`
 	(squad wipe). Displays rooms cleared, elapsed run time, hostiles defeated, difficulty, the
-	Cenizas the run paid (`RunEarnings`), the players' titles, and the two answers to what comes next:
+	Cenizas the run paid (`RunEarnings`), who brought its blessings, the charges to prepare for the next
+	run (`NextBlessings`), the players' titles, and the two answers to what comes next:
 	`Remotes.RetryRun` and `Remotes.ReturnToHub`. In a group those are votes, and `ReplayPanel` shows
 	everyone's. What each state says is `ReplayStore`'s.
 ]]
@@ -21,6 +22,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Difficulty = require(Shared.core.Difficulty)
+local Blessings = require(Shared.features.monetization.Blessings)
 local RunTitles = require(Shared.features.run.RunTitles)
 local StyleRank = require(Shared.features.style.StyleRank)
 
@@ -28,6 +30,7 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 local ReplayStore = require(Client.features.run.stores.ReplayStore)
+local NextBlessings = require(Client.features.run.ui.NextBlessings)
 local ReplayPanel = require(Client.features.run.ui.ReplayPanel)
 local RunEarnings = require(Client.features.run.ui.RunEarnings)
 local StatRow = require(Client.features.run.ui.StatRow)
@@ -49,9 +52,13 @@ local RESULT_ATTRIBUTES = {
 	Attr.World.RunKills,
 	Attr.World.Difficulty,
 	Attr.World.ReplayEndsAt,
+	Attr.World.BlessingCombat,
+	Attr.World.BlessingCombatBy,
+	Attr.World.BlessingFortune,
+	Attr.World.BlessingFortuneBy,
 }
 -- The local player's style grade for the run (CD-04), from StyleService, and what the run paid
--- them (docs/progression.md).
+-- them (docs/progression.md). And the blessings they own.
 local PLAYER_ATTRIBUTES = {
 	Attr.Player.StyleAverage,
 	Attr.Player.StyleBest,
@@ -62,8 +69,12 @@ local PLAYER_ATTRIBUTES = {
 	Attr.Player.RunEarnedFloors,
 	Attr.Player.RunEarnedBosses,
 	Attr.Player.RunEarnedProtocols,
+	Attr.Player.RunEarnedBlessing,
+	Attr.Player.RunEarnedBoost,
 	Attr.Player.RunEarnedTrial,
 	Attr.Player.RunEarnedTotal,
+	Attr.Player.BlessingCharges,
+	Attr.Player.BlessingsArmed,
 }
 -- What the screen shows of every player in the server.
 local MEMBER_ATTRIBUTES = {
@@ -86,6 +97,7 @@ local BADGE_HEIGHT = 16
 local DIVIDER_HEIGHT = 1
 local RETRY_HEIGHT = 44
 local HUB_HEIGHT = 38
+local BLESSING_HEIGHT = 36
 local BUTTON_GAP = 8
 local STAT_ROWS = 5
 local ACCENT_WIDTH = 5
@@ -118,6 +130,7 @@ type PlateLayout = {
 	title: number,
 	group: number,
 	note: number,
+	blessingSizes: NextBlessings.Sizes,
 	retryButton: number,
 	hubButton: number,
 	-- Of the title, the group's rows and the note.
@@ -138,6 +151,8 @@ type ResultMetrics = {
 	kills: number,
 	styleAverage: number,
 	styleBest: number,
+	-- "Bendición del Filo, de Ana", one per blessing of the run.
+	credits: { string },
 }
 
 type Title = { name: string, line: string }
@@ -154,6 +169,7 @@ type PlateProps = {
 	title: Title?,
 	members: { ReplayPanel.Member },
 	note: string?,
+	options: { Blessings.Option },
 	again: ReplayStore.Button,
 	leave: ReplayStore.Button,
 	secondsLeft: any,
@@ -162,15 +178,19 @@ type PlateProps = {
 	onLeave: () -> (),
 }
 
-local STATS_HEIGHT = STAT_ROWS * StatRow.HEIGHT + (STAT_ROWS - 1) * StatRow.GAP
-
-local function contentHeight(wide: boolean, earned: RunEarnings.Earned?): number
-	local earnings = RunEarnings.height(earned)
-	return if wide then math.max(STATS_HEIGHT, earnings) else STATS_HEIGHT + STACK_GAP + earnings
+local function statsHeight(credits: number): number
+	local rows = STAT_ROWS + credits
+	return rows * StatRow.HEIGHT + (rows - 1) * StatRow.GAP
 end
 
--- What the plate has besides the stats and the Cenizas. `members` is 0 when alone.
-type Extras = { members: number, hasTitle: boolean, hasNote: boolean }
+local function contentHeight(wide: boolean, earned: RunEarnings.Earned?, credits: number): number
+	local stats, earnings = statsHeight(credits), RunEarnings.height(earned)
+	return if wide then math.max(stats, earnings) else stats + STACK_GAP + earnings
+end
+
+-- What the plate has besides the stats and the Cenizas. `members` is 0 when alone; `credits` and
+-- `options` count the blessings of this run and those to prepare.
+type Extras = { members: number, hasTitle: boolean, hasNote: boolean, credits: number, options: number }
 
 local function atLeastPixels(size: number, pixels: number, scale: number): number
 	return math.max(size, math.ceil(pixels / scale))
@@ -198,16 +218,23 @@ local function plateLayout(
 	local title = if extras.hasTitle then (if wide then 1 else 2) * (text + 4) else 0
 	local group = if extras.members > 0 then ReplayPanel.height(extras.members, inner, text) else 0
 	local note = if extras.hasNote then ReplayPanel.noteHeight(inner, text) else 0
+	local blessingSizes: NextBlessings.Sizes = {
+		wide = wide,
+		width = inner,
+		textSize = text,
+		buttonHeight = math.max(BLESSING_HEIGHT, touchTarget),
+	}
+	local blessings = NextBlessings.height(extras.options, blessingSizes)
 
 	-- Padding, badge, heading, divider and buttons, with the four gaps between those and the middle.
 	local fixed = 2 * sizes.pad + BADGE_HEIGHT + sizes.heading + DIVIDER_HEIGHT + 4 * sizes.gap
 	fixed += if wide then retryButton else retryButton + BUTTON_GAP + hubButton
-	for _, height in ipairs({ title, group, note }) do
+	for _, height in ipairs({ title, group, note, blessings }) do
 		if height > 0 then
 			fixed += height + sizes.gap
 		end
 	end
-	local content = contentHeight(wide, earned)
+	local content = contentHeight(wide, earned, extras.credits)
 	local subtitle = sizes.subtitle + sizes.gap
 	local hasSubtitle = fixed + subtitle + content <= available
 	if hasSubtitle then
@@ -224,6 +251,7 @@ local function plateLayout(
 		title = title,
 		group = group,
 		note = note,
+		blessingSizes = blessingSizes,
 		retryButton = retryButton,
 		hubButton = hubButton,
 		text = text,
@@ -259,6 +287,7 @@ local function readResultMetrics(state: { [string]: any }, player: { [string]: a
 		kills = if type(state.RunKills) == "number" then math.floor(state.RunKills) else 0,
 		styleAverage = if type(player.StyleAverage) == "number" then player.StyleAverage else 1,
 		styleBest = if type(player.StyleBest) == "number" then player.StyleBest else 1,
+		credits = Blessings.credits(state),
 	}
 end
 
@@ -274,9 +303,22 @@ local function readEarned(player: { [string]: any }): RunEarnings.Earned?
 		floors = player.RunEarnedFloors or 0,
 		bosses = player.RunEarnedBosses or 0,
 		protocols = player.RunEarnedProtocols or 0,
+		blessing = player.RunEarnedBlessing or 0,
+		boost = player.RunEarnedBoost or 0,
 		trial = player.RunEarnedTrial or 0,
 		total = player.RunEarnedTotal,
 	}
+end
+
+-- The charges to prepare. None without a ready profile, like the Cenizas.
+local function readOptions(player: { [string]: any }): { Blessings.Option }
+	if player.ProfileStatus ~= "ready" then
+		return {}
+	end
+	return Blessings.options(
+		Blessings.decodeCharges(player.BlessingCharges),
+		Blessings.decodeArmed(player.BlessingsArmed)
+	)
 end
 
 local function ResultStats(props: { stats: ResultMetrics, accent: Color3 }): any
@@ -289,11 +331,7 @@ local function ResultStats(props: { stats: ResultMetrics, accent: Color3 }): any
 			color = color,
 		})
 	end
-	return React.createElement("Frame", {
-		LayoutOrder = 1,
-		Size = UDim2.new(1, 0, 0, STATS_HEIGHT),
-		BackgroundTransparency = 1,
-	}, {
+	local children: { [string]: any } = {
 		Stack = React.createElement("UIListLayout", {
 			Padding = UDim.new(0, StatRow.GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -307,7 +345,25 @@ local function ResultStats(props: { stats: ResultMetrics, accent: Color3 }): any
 			"ESTILO (MEDIA · MEJOR)",
 			`{StyleRank.letter(stats.styleAverage)} · {StyleRank.letter(stats.styleBest)}`
 		),
-	})
+	}
+	for index, credit in ipairs(stats.credits) do
+		children[`Credit_{index}`] = React.createElement("TextLabel", {
+			LayoutOrder = STAT_ROWS + index,
+			Size = UDim2.new(1, 0, 0, StatRow.HEIGHT),
+			BackgroundTransparency = 1,
+			Font = ui.BODY_FONT,
+			TextSize = 13,
+			TextColor3 = ui.GOLD_OLD,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Text = credit,
+		})
+	end
+	return React.createElement("Frame", {
+		LayoutOrder = 1,
+		Size = UDim2.new(1, 0, 0, statsHeight(#stats.credits)),
+		BackgroundTransparency = 1,
+	}, children)
 end
 
 -- The badge, heading, the player's title when alone, subtitle and divider, as children of the
@@ -431,7 +487,7 @@ local function PlateButtons(props: PlateProps): any
 	local wide = layout.wide
 	local again, leave = props.again, props.leave
 	return React.createElement("Frame", {
-		LayoutOrder = 9,
+		LayoutOrder = 10,
 		Size = UDim2.new(
 			1,
 			0,
@@ -510,6 +566,13 @@ local function RunResultPlate(props: PlateProps): any
 			text = props.note,
 			width = layout.inner,
 			textSize = layout.text,
+		})
+	end
+	if #props.options > 0 then
+		children.Blessings = React.createElement(NextBlessings.Panel, {
+			layoutOrder = 9,
+			options = props.options,
+			sizes = layout.blessingSizes,
 		})
 	end
 	children.Buttons = React.createElement(PlateButtons, props)
@@ -731,6 +794,8 @@ local function RunResult(props: { world: Instance }): any
 	local rows = if situation.isGroup then members else {}
 	local title = if situation.isGroup then nil else titleOf(Players.LocalPlayer)
 	local note = ReplayStore.note(situation)
+	local stats = readResultMetrics(state, player)
+	local options = readOptions(player)
 
 	return React.createElement(Scaled.Frame, nil, {
 		Backdrop = React.createElement("TextButton", {
@@ -745,21 +810,23 @@ local function RunResult(props: { world: Instance }): any
 			Selectable = false,
 		}),
 		Plate = React.createElement(RunResultPlate, {
-			layout = plateLayout(
-				metrics,
-				available,
-				earned,
-				{ members = #rows, hasTitle = title ~= nil, hasNote = note ~= nil }
-			),
+			layout = plateLayout(metrics, available, earned, {
+				members = #rows,
+				hasTitle = title ~= nil,
+				hasNote = note ~= nil,
+				credits = #stats.credits,
+				options = #options,
+			}),
 			centerY = Layout.inset() + available / 2,
 			isVictory = isVictory,
 			accent = accent,
-			stats = readResultMetrics(state, player),
+			stats = stats,
 			earned = earned,
 			wallet = if type(player.Currency) == "number" then player.Currency else 0,
 			title = title,
 			members = rows,
 			note = note,
+			options = options,
 			again = ReplayStore.again(situation),
 			leave = ReplayStore.leave(situation),
 			secondsLeft = secondsLeft,

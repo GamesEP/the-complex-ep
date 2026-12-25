@@ -226,8 +226,6 @@ run a second time.
   the bar stays full a little longer. The seconds shown are right.
 - A kill by a poison tick counts for whoever cast the poison. If they have left the game it has no
   killer, so no `dropChance` counts for it.
-- The result screen does not draw `RunEarnedBlessing` and `RunEarnedBoost` yet (`RP-38`), so in a run
-  with either its lines add up to less than the total.
 
 ## Verifying
 

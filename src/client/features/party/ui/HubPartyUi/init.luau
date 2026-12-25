@@ -9,13 +9,15 @@
 	    button (solo or leader).
 	  - Containment Protocols (`ProtocolsPanel`): where the player list goes while they are open, or a tab
 	    of their own in a window of one column.
+	  - Blessings and Robux products (`BlessingsPanel`): in the same place, or the tab after it, while there
+	    is something to buy or something bought.
 	  - Right/Bottom panel: Live scrollable Hub player list (`Active = true` for input sinking) with
 	    one-click **UNIRSE** (to open parties) or **INVITAR** (creates/invites to party).
 	  - Top-center toast: Private party invitation banner with live countdown bar (`PARTY_INVITE_SECONDS`)
 	    and **ACEPTAR** / **RECHAZAR** buttons, plus status notices.
 
 	Root component and mount; every hook is called from `HubPartyUi` below in a fixed order, and
-	child modules (`HubHeader`, `SquadPanel`, `ProtocolsPanel`, `HubRosterPanel`) are hook-free (`docs/ui-architecture.md`).
+	child modules (`HubHeader`, `SquadPanel`, `ProtocolsPanel`, `BlessingsPanel`, `HubRosterPanel`) are hook-free (`docs/ui-architecture.md`).
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -41,9 +43,11 @@ local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
+local BlessingChoice = require(script.Parent.Parent.stores.BlessingChoice)
 local PartyStore = require(script.Parent.Parent.stores.PartyStore)
 local ProtocolChoice = require(script.Parent.Parent.stores.ProtocolChoice)
 
+local BlessingsPanel = require(script.BlessingsPanel)
 local GamepadFocus = require(script.GamepadFocus)
 local HubHeader = require(script.HubHeader)
 local HubRosterPanel = require(script.HubRosterPanel)
@@ -61,8 +65,13 @@ local COMPACT_WIDTH = 780
 local THUMB_CLEARANCE = 2 * Config.THUMBSTICK_RADIUS + Config.TOUCH_MARGIN + 4
 
 local PANE_GAP = 12
+local TAB_GAP = 8
+-- What the longest tab takes with its count. Narrower ones go without it.
+local COUNTED_TAB_WIDTH = 130
 
-type PartyTab = "squad" | "protocols" | "roster"
+type PartyTab = "squad" | "protocols" | "blessings" | "roster"
+
+type Tab = { id: PartyTab, label: string, count: string }
 
 type Props = {
 	onLaunchFeedback: (() -> ())?,
@@ -75,27 +84,35 @@ type Props = {
 type RootProps = Props & { world: Instance }
 
 type PartyTabsBarProps = {
+	width: number,
 	activeTab: PartyTab,
 	activeRef: any,
 	protocols: ProtocolChoice.View,
 	squadCount: number,
 	rosterCount: number,
+	hasBlessings: boolean,
 	onSelect: (PartyTab) -> (),
 }
 
 local function PartyTabsBar(props: PartyTabsBarProps)
-	local tabs: { { id: PartyTab, label: string } } = {
-		{ id = "squad", label = `ESCUADRÓN ({props.squadCount}/{Config.PARTY_MAX_PLAYERS})` },
+	local tabs: { Tab } = {
+		{ id = "squad", label = "ESCUADRÓN", count = `({props.squadCount}/{Config.PARTY_MAX_PLAYERS})` },
 		{
 			id = "protocols",
-			label = if props.protocols.count > 0 then `PROTOCOLOS {props.protocols.bonus}` else "PROTOCOLOS",
+			label = "PROTOCOLOS",
+			count = if props.protocols.count > 0 then props.protocols.bonus else "",
 		},
-		{ id = "roster", label = `AGENTES ({props.rosterCount}/{Config.HUB_MAX_PLAYERS})` },
+		{ id = "roster", label = "AGENTES", count = `({props.rosterCount}/{Config.HUB_MAX_PLAYERS})` },
 	}
+	if props.hasBlessings then
+		local blessings: Tab = { id = "blessings", label = "BENDICIONES", count = "" }
+		table.insert(tabs, 3, blessings)
+	end
+	local hasCounts = (props.width - TAB_GAP * (#tabs - 1)) / #tabs >= COUNTED_TAB_WIDTH
 	local children: { [string]: any } = {
 		Row = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 8),
+			Padding = UDim.new(0, TAB_GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	}
@@ -105,7 +122,7 @@ local function PartyTabsBar(props: PartyTabsBarProps)
 			Name = `HubPartyTab_{tab.id}`,
 			LayoutOrder = idx,
 			ref = if active then props.activeRef else nil,
-			Size = UDim2.new(1 / #tabs, -8 * (#tabs - 1) / #tabs, 1, 0),
+			Size = UDim2.new(1 / #tabs, -TAB_GAP * (#tabs - 1) / #tabs, 1, 0),
 			BackgroundColor3 = if active then ui.BRONZE_DARK else ui.OBSIDIAN,
 			BackgroundTransparency = 0.08,
 			BorderSizePixel = 0,
@@ -113,7 +130,7 @@ local function PartyTabsBar(props: PartyTabsBarProps)
 			Font = ui.MONO_FONT,
 			TextSize = 12,
 			TextColor3 = if active then ui.GOLD_OLD else ui.TEXT,
-			Text = tab.label,
+			Text = if hasCounts and tab.count ~= "" then `{tab.label} {tab.count}` else tab.label,
 			ZIndex = 6,
 			[React.Event.Activated] = function()
 				SoundPlayer.play("uiClick")
@@ -149,6 +166,7 @@ type HubPartyWindowProps = {
 	view: HubState.HubViewState,
 	protocols: ProtocolChoice.View,
 	week: number?,
+	blessings: BlessingChoice.View,
 	focus: GamepadFocus.Refs,
 	hoveredKey: string?,
 	onHover: (string?) -> (),
@@ -201,7 +219,7 @@ local function HubPartyHeader(props: { compact: boolean, onClose: () -> () })
 	})
 end
 
--- The squad and, beside it or on tabs of their own, the player list and the protocols.
+-- The squad and, beside it or on tabs of their own, the player list, the protocols and the blessings.
 local function windowPanes(props: HubPartyWindowProps, innerW: number): { [string]: any }
 	local leftW = if props.twoColumn then math.floor((innerW - PANE_GAP) * 0.58) else innerW
 	local rightW = if props.twoColumn then innerW - PANE_GAP - leftW else innerW
@@ -213,7 +231,17 @@ local function windowPanes(props: HubPartyWindowProps, innerW: number): { [strin
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		})
 	end
-	local showsProtocols = props.activeTab == "protocols"
+	-- What opens a panel over the player list, and closes it if it is the open one. A window of one column
+	-- has tabs instead.
+	local function toggle(tab: PartyTab): (() -> ())?
+		if not props.twoColumn then
+			return nil
+		end
+		return function()
+			SoundPlayer.play("uiClick")
+			props.onSelectTab(if props.activeTab == tab then "squad" else tab)
+		end
+	end
 	if props.twoColumn or props.activeTab == "squad" then
 		panes.Squad = React.createElement(SquadPanel, {
 			width = leftW,
@@ -224,16 +252,13 @@ local function windowPanes(props: HubPartyWindowProps, innerW: number): { [strin
 			launchRef = props.focus.launch,
 			hoveredKey = props.hoveredKey,
 			onHover = props.onHover,
-			onProtocols = if props.twoColumn
-				then function()
-					SoundPlayer.play("uiClick")
-					props.onSelectTab(if showsProtocols then "squad" else "protocols")
-				end
-				else nil,
+			onProtocols = toggle("protocols"),
+			blessings = props.blessings.summary,
+			onBlessings = if props.blessings.isVisible then toggle("blessings") else nil,
 			onLaunchFeedback = props.onLaunchFeedback,
 		})
 	end
-	if showsProtocols then
+	if props.activeTab == "protocols" then
 		panes.Protocols = React.createElement(ProtocolsPanel, {
 			layoutOrder = 2,
 			width = rightW,
@@ -243,12 +268,18 @@ local function windowPanes(props: HubPartyWindowProps, innerW: number): { [strin
 			week = props.week,
 			hoveredKey = props.hoveredKey,
 			onHover = props.onHover,
-			onBack = if props.twoColumn
-				then function()
-					SoundPlayer.play("uiClick")
-					props.onSelectTab("squad")
-				end
-				else nil,
+			onBack = toggle("protocols"),
+		})
+	elseif props.activeTab == "blessings" then
+		panes.Blessings = React.createElement(BlessingsPanel, {
+			layoutOrder = 2,
+			width = rightW,
+			compact = props.compact,
+			touch = props.touch,
+			view = props.blessings,
+			hoveredKey = props.hoveredKey,
+			onHover = props.onHover,
+			onBack = toggle("blessings"),
 		})
 	elseif props.twoColumn or props.activeTab == "roster" then
 		panes.Players = React.createElement(HubRosterPanel, {
@@ -318,11 +349,13 @@ local function HubPartyWindow(props: HubPartyWindowProps)
 			}),
 			Tabs = if not props.twoColumn
 				then React.createElement(PartyTabsBar, {
+					width = innerW,
 					activeTab = props.activeTab,
 					activeRef = props.focus.tab,
 					protocols = props.protocols,
 					squadCount = #props.view.squadMembers,
 					rosterCount = #props.roster,
+					hasBlessings = props.blessings.isVisible,
 					onSelect = props.onSelectTab,
 				})
 				else nil,
@@ -382,6 +415,11 @@ local function HubPartyUi(props: RootProps): any
 	end, { menuOpen })
 
 	local view = HubState.resolveViewState(roster, localPlayer.UserId, launching)
+	local blessings = HubState.useBlessings(view)
+	-- The blessings can go away while they are open: the boost ends, or the shop closes.
+	local shownTab: PartyTab = if activeTab == "blessings" and not blessings.isVisible
+		then "squad"
+		else activeTab :: PartyTab
 	local compact = metrics.compact
 	local topOffset = ui.MARGIN + Layout.inset()
 	local availableW = metrics.room.X - 2 * ui.MARGIN
@@ -443,12 +481,13 @@ local function HubPartyUi(props: RootProps): any
 				panelW = panelW,
 				panelH = panelH,
 				centerY = centerY,
-				activeTab = activeTab :: PartyTab,
+				activeTab = shownTab,
 				onSelectTab = onSelectTab,
 				roster = roster,
 				view = view,
 				protocols = HubState.protocolsView(protocols, view),
 				week = protocols.week,
+				blessings = blessings,
 				focus = focus,
 				hoveredKey = if hoveredKey ~= "" then hoveredKey else nil,
 				onHover = onHover,

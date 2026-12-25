@@ -53,6 +53,7 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   `U`/`I`/`O` en el esquema *Solo teclado*, o toque directo en móvil), mostrando dinámicamente las
   teclas del esquema activo, además de indicadores discretos para pasivas de movimiento activas
   (doble salto, doble dash).
+- Quién trajo cada bendición de la run (`Bendición del Filo, de Ana`), bajo la vida del grupo.
 - Botón discreto de **Controles (`T`)** accesible desde el Hub, `StartScreen` y `CombatHud` que abre
   `ControlsModal` (`client/features/controls/ui/ControlsModal.luau`) sin pausar la run, donde el
   jugador elige entre **Movimiento (Clásico)**, **Apuntado con ratón** (con opciones de asistencia,
@@ -157,9 +158,11 @@ las cartas.
 - Estado claro (**Planta completada** o **Derrota**).
 - Resumen breve de la run: salas superadas, tiempo y enemigos derrotados.
 - La **nota de estilo** del jugador: letra media y mejor letra alcanzada (`CD-04`).
+- Quién trajo cada bendición de la run: `Bendición del Filo, de Ana`.
 - Las **Cenizas** ganadas, desglosadas en enemigos, salas, plantas y jefes, con el total y el saldo
-  nuevo. Lo que sumaron los Protocolos y el premio del Reto semanal tienen su línea solo si los hubo. Si la partida no se pudo guardar, una sola línea lo dice en su lugar: `Esta partida no se pudo
-  guardar: no suma Cenizas.`
+  nuevo. Lo que sumaron los Protocolos, la Bendición de la Fortuna y el impulso, y el premio del Reto
+  semanal, tienen su línea solo si los hubo. Si la partida no se pudo guardar, una sola línea lo
+  dice en su lugar: `Esta partida no se pudo guardar: no suma Cenizas.`
 - Solo, el **título** del jugador, y los botones **Reintentar run** y **Volver al Lobby**. Los dos actúan al
   instante.
 
@@ -169,11 +172,10 @@ las cartas.
   después de elegirlo dice **Salir ya**.
 - Mientras se espera a los que se van, una línea lo dice. Si el viaje al Lobby falla, otra lo dice y el
   jugador vuelve a elegir.
-- *(Sin construir, con las bendiciones: `RP-36`.)* Quien tenga una puede prepararla aquí para la
-  siguiente run; comprar, solo en el Lobby.
 
 **El jugador puede:**
 - Reiniciar la run/planta inmediatamente con un toque o botón de confirmación, sin pasos extra.
+- Preparar para la siguiente run una bendición que ya tenga. Comprar, solo en el Lobby.
 
 **En pantalla pequeña (móvil):**
 - Panel centrado compacto con el resumen, las Cenizas y el botón **Reintentar** grande en la parte
@@ -221,7 +223,8 @@ está abierta, los enemigos esperan.
   [docs/ui-design-system.md](../../docs/ui-design-system.md#tree-node).
   **Hazañas** llega con `RP-32`; hasta entonces hay tres pestañas. Tocar algo solo lo elige: se compra
   con el botón, que lleva el precio o dice por qué no se puede.
-- **Bendiciones** (`RP-38`): tercera pestaña del panel de grupo del ascensor. Muestra las cargas que
+- **Bendiciones** (`RP-38`): en el panel de grupo del ascensor, el botón **BENDICIONES** y, en móvil, la
+  tercera pestaña. Muestra las cargas que
   tiene el jugador, los dos huecos del grupo y quién llenó cada uno, el tiempo que queda del impulso y
   los productos con su precio. Las reglas están en Robux, en [progression.md](progression.md).
 - **Protocolos** (`RP-33`): los elige el líder, o quien juega solo, en el panel de grupo: el botón

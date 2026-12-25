@@ -123,7 +123,7 @@ bindings.
 
 | Module | What it draws |
 |---|---|
-| `VitalsPanel` | Top-left column: the vitals plate, squadmates' rows (`SquadVitals`), passive badges and the timed buff chips (`Buffs`). |
+| `VitalsPanel` | Top-left column: the vitals plate, squadmates' rows (`SquadVitals`), passive badges, who brought the run's blessings and the timed buff chips (`Buffs`). |
 | `SectorHeader` | Top-center: floor, room, difficulty, wave and hostiles, and the run's protocols. |
 | `BossHealthBar` | Bottom-center boss plate, when `read` finds a boss worth a bar. |
 | `UrgentOverlays` | Bottom-center: downed/revive, heavy charge, stun and grab escape, lifted above the boss bar when one is showing. |

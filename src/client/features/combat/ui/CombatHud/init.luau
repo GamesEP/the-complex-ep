@@ -30,6 +30,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local ControlSchemes = require(Shared.features.controls.ControlSchemes)
+local Blessings = require(Shared.features.monetization.Blessings)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local StyleRankRule = require(Shared.features.style.StyleRank)
 
@@ -76,6 +77,10 @@ local ROOM_ATTRIBUTES = {
 	Attr.World.BossMaxHealth,
 	Attr.World.BossPhase,
 	Attr.World.WipeReviveActive,
+	Attr.World.BlessingCombat,
+	Attr.World.BlessingCombatBy,
+	Attr.World.BlessingFortune,
+	Attr.World.BlessingFortuneBy,
 }
 
 -- How far the urgent plates lift to sit above the boss bar when one is showing.
@@ -241,6 +246,7 @@ local function CombatHud(props: any): any
 			hpRatio = hpRatio,
 			hpTone = hpTone,
 			squadMates = squadMates,
+			blessings = Blessings.credits(room),
 			hasDoubleJump = hasDoubleJump,
 			hasDoubleDash = hasDoubleDash,
 			hasDashBoost = hasDashBoost,

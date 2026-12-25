@@ -5,6 +5,7 @@
 	the result are BlessingService's. See docs/monetization.md.
 ]]
 
+local Attr = require(script.Parent.Parent.Parent.core.Attr)
 local Config = require(script.Parent.Parent.Parent.core.Config)
 local ProfileSchema = require(script.Parent.Parent.progression.ProfileSchema)
 
@@ -22,6 +23,9 @@ export type Member = {
 }
 
 export type Winner = { id: string, userId: number }
+
+-- A blessing a player has charges of, and whether it is the one prepared in its slot.
+export type Option = { id: string, slot: string, charges: number, isArmed: boolean }
 
 -- A blessing in the run being played, by slot. `by` is its owner's name, for after they leave.
 export type Active = { id: string, userId: number, by: string, charged: boolean }
@@ -51,6 +55,19 @@ function Blessings.arm(data: ProfileData, slot: string, id: string): string?
 	end
 	blessings.armed[slot] = id
 	return nil
+end
+
+-- What a player can prepare, in the order it is sold.
+function Blessings.options(charges: { [string]: number }, armed: { [string]: string }): { Option }
+	local options: { Option } = {}
+	for _, id in ipairs(Config.PRODUCT_ORDER) do
+		local def = Config.BLESSINGS[id]
+		local count = charges[id] or 0
+		if def and count >= 1 then
+			table.insert(options, { id = id, slot = def.slot, charges = count, isArmed = armed[def.slot] == id })
+		end
+	end
+	return options
 end
 
 -- Takes one charge of `id` and leaves its slot empty: each run is prepared on purpose. False when
@@ -164,6 +181,23 @@ function Blessings.decodeCharges(text: any): { [string]: number }
 	return charges
 end
 
+-- Who brought each blessing of the run, one line per slot in use. `world` holds the attributes of
+-- `workspace.World` by name.
+function Blessings.credits(world: { [string]: any }): { string }
+	local lines: { string } = {}
+	for _, slot in ipairs({
+		{ id = world[Attr.World.BlessingCombat], by = world[Attr.World.BlessingCombatBy] },
+		{ id = world[Attr.World.BlessingFortune], by = world[Attr.World.BlessingFortuneBy] },
+	}) do
+		if type(slot.id) == "string" and Config.BLESSINGS[slot.id] then
+			local title = Config.PRODUCTS[slot.id].title
+			local isNamed = type(slot.by) == "string" and slot.by ~= ""
+			table.insert(lines, if isNamed then `{title}, de {slot.by}` else title)
+		end
+	end
+	return lines
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
@@ -175,6 +209,7 @@ local function testCatalogue()
 	end
 	for id, def in pairs(Config.BLESSINGS) do
 		assert(Config.PRODUCTS[id], `blessing "{id}" is for sale`)
+		assert(string.find(Config.PRODUCTS[id].title, def.name, 1, true), `and its title says "{def.name}"`)
 		assert(table.find(Config.BLESSING_SLOTS, def.slot), `blessing "{id}" has a slot`)
 		if def.slot == "combat" then
 			for stat, amount in pairs(def.stats) do
@@ -294,6 +329,42 @@ local function testText()
 	assert(next(Blessings.decodeCharges(nil)) == nil, "an attribute that has not arrived is nothing")
 end
 
+local function testOptions()
+	local function describe(charges: { [string]: number }, armed: { [string]: string }): string
+		local parts: { string } = {}
+		for _, option in ipairs(Blessings.options(charges, armed)) do
+			table.insert(parts, `{option.id}:{option.charges}{if option.isArmed then "*" else ""}`)
+		end
+		return table.concat(parts, " ")
+	end
+	assert(describe({}, {}) == "", "nothing to prepare")
+	assert(describe({ fortune = 1, wind = 2, edge = 0 }, {}) == "wind:2 fortune:1", "only what there are charges of")
+	assert(describe({ wind = 1, edge = 1 }, { combat = "edge" }) == "edge:1* wind:1", "one prepared per slot")
+	assert(describe({ wind = 1 }, { combat = "edge" }) == "wind:1", "one without charges is not prepared")
+	assert(describe({ retired = 3 }, {}) == "", "nor one this build does not have")
+end
+
+local function testCredits()
+	local function credits(combat: any, combatBy: any, fortune: any, fortuneBy: any): string
+		return table.concat(
+			Blessings.credits({
+				BlessingCombat = combat,
+				BlessingCombatBy = combatBy,
+				BlessingFortune = fortune,
+				BlessingFortuneBy = fortuneBy,
+			}),
+			"|"
+		)
+	end
+	assert(credits("", "", "", "") == "" and credits(nil, nil, nil, nil) == "", "no blessings, no lines")
+	assert(credits("edge", "Ana", "", "") == "Bendición del Filo, de Ana", "who brought it")
+	assert(
+		credits("wind", "Ana", "fortune", "Luis") == "Bendición del Viento, de Ana|Bendición de la Fortuna, de Luis",
+		"one line per slot"
+	)
+	assert(credits("edge", "", "", "") == "Bendición del Filo", "without a name it is still said")
+end
+
 function Blessings.selfTest()
 	testCatalogue()
 	testArm()
@@ -302,6 +373,8 @@ function Blessings.selfTest()
 	testRun()
 	testBoost()
 	testText()
+	testOptions()
+	testCredits()
 end
 
 return Blessings

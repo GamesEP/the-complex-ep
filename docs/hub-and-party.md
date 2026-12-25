@@ -34,7 +34,7 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 - **Pure rules:** [`src/shared/features/party/PartyRules.luau`](../src/shared/features/party/PartyRules.luau) (`selfTest` verified by `make test`). Handles open/private creation, open join (capped at 4), private invitations with `20 s` TTL, accept/decline, leader-only kick & difficulty/privacy changes, automatic leader transfer to the longest-standing remaining member on leave/disconnect, and run-launch locking. `setProtocols` keeps the [protocols](run.md#containment-protocols) the leader asks for, whether or not the group may use them ([below](#protocols-in-the-lobby)). Regrouping after a run is [`Reunion.luau`](../src/shared/features/party/Reunion.luau), on top of these rules and with its own `selfTest` ([below](#back-from-a-run)). Inviting without a party opens a private one (`inviteWithParty`) and undoes it if the invitation cannot be sent. A new party starts with the difficulty and the protocols its leader had chosen alone.
 - **Server (`PartyService.luau`):** Replicates `PartyId`, `PartyRole`, `PartyPrivacy`, `PartyDifficulty`, `PartyLocked`, and `PartyOrder` onto each `Player`, sweeps expired invites, pushes private invite toasts and error notices over `Remotes.PartyEvent`, and cleans up in `onPlayerRemoving`.
 - **Contracted remotes (`Contract.luau`):** `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember`, `SetProtocols` (all declared `place = Place.LOBBY`, so the Dispatcher refuses to connect them in the Run), `ChooseDifficulty` and `StartRun` (no `place`: the Lobby wires them to the party, a Run wires them to its start screen), and `ReturnToHub` (`place = Place.RUN`). See [net-contract.md](net-contract.md#places-and-phases).
-- **Client UI:** [`PartyStore.luau`](../src/client/features/party/stores/PartyStore.luau) (tested offline under `make test ONLY=ui`) and [`HubPartyUi/`](../src/client/features/party/ui/HubPartyUi/init.luau) (`init.luau`, `HubState`, `HubHeader`, `SquadPanel`, `ProtocolsPanel`, `HubRosterPanel`, `GamepadFocus`, and `Iron` for the small buttons — unified Reliquia Gótica window containing its close button, compact `ESCUADRÓN` / `PROTOCOLOS` / `AGENTES` tabs, squad roster, difficulty selector, scrollable `Active = true` Hub player list, and countdown invite toast).
+- **Client UI:** [`PartyStore.luau`](../src/client/features/party/stores/PartyStore.luau) (tested offline under `make test ONLY=ui`) and [`HubPartyUi/`](../src/client/features/party/ui/HubPartyUi/init.luau) (`init.luau`, `HubState`, `HubHeader`, `SquadPanel`, `ProtocolsPanel`, `BlessingsPanel`, `HubRosterPanel`, `GamepadFocus`, and `Iron` for the small buttons — unified Reliquia Gótica window containing its close button, compact `ESCUADRÓN` / `PROTOCOLOS` / `BENDICIONES` / `AGENTES` tabs, squad roster, difficulty selector, scrollable `Active = true` Hub player list, and countdown invite toast).
 
 - **With a gamepad** ([`GamepadFocus`](../src/client/features/party/ui/HubPartyUi/GamepadFocus.luau)) something in the open menu always has the focus, and B closes it. With no focus A starts the run (`HubStartRunConfirm`), so the focus goes back to the launch button, or to the open tab, when the button that had it goes away. While the Controls window is open over the menu, the focus and B are that
   window's ([controls.md](controls.md#the-controls-window)): the wiring passes `isCovered`, and neither A nor
@@ -89,6 +89,28 @@ list when the window has two columns, opened with **PROTOCOLOS** beside the diff
 when it has one. A toggle that cannot be pressed still takes the gamepad's focus, so a member can read them
 all.
 
+## Blessings in the Lobby
+
+What the blessings and the products do is in [monetization.md](monetization.md); here they are prepared and
+bought. [`BlessingsPanel`](../src/client/features/party/ui/HubPartyUi/BlessingsPanel.luau) goes where the
+protocols go: over the player list with two columns, opened with **BENDICIONES** above the launch button, and
+on its own tab with one.
+
+- **It is there only if there is something in it:** a product for sale, or something already bought. If that
+  ends while it is open, the squad takes its place.
+- **The two slots are worked out here.** `Blessings.resolve` gets the members' own attributes, the same rule
+  the Run applies, so the panel says who would fill each if the run started now.
+- **A player whose slot somebody else fills is told that their charge is not spent.**
+- **Pressing a blessing sends `ArmBlessing`** and changes nothing on screen until the attribute does.
+- **A buy button that opens nothing says why** (`CARGANDO…`, `SIN PRECIO`, `CONFIRMANDO…`) and keeps the
+  gamepad's focus.
+- **Nothing here hurries a purchase:** no offer window, no countdown to buy. The only time shown is what is
+  left of a boost the player has, in minutes.
+
+[`BlessingChoice`](../src/client/features/party/stores/BlessingChoice.luau) decides every text and is tested
+offline. With four tabs, one narrower than 130 units drops its count (`ESCUADRÓN (2/4)` → `ESCUADRÓN`)
+rather than shrinking its text.
+
 ## Travel
 
 Teleporting is [`Travel`](../src/server/features/travel/Travel.luau) (pure half: [`TravelPlan`](../src/shared/features/travel/TravelPlan.luau)); how a trip works and what keeps it short is in [places.md](places.md#travelling-between-places). From the party's side:
@@ -112,6 +134,8 @@ A group that comes back from a run is still a party (`plans/gdd/systems.md`, Seg
 ## Not Yet Verified
 
 - The protocols panel in Studio: at 844x390 with touch, at 1920x1080 and with a gamepad, alone, as a leader and as a member. Its sizes come from measuring the texts offline.
+- The blessings panel in Studio, at the same sizes and with a gamepad. No product has an id yet, so its prices,
+  Roblox's window and the wait for a receipt need one in `Config.ENV_IDS`.
 - Regrouping after a run, with two real accounts on a published server: the rules are only covered by `Reunion.selfTest`.
 
 - **The teleport between the places has only been run with one player** ([places.md](places.md#what-has-been-verified)). A party of 2+ landing on the same reserved server is not recorded.

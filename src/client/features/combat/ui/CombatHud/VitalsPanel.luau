@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Top-left column: the local player's vitals plate, squadmates' rows, passive badges and the
-	timed buff chips, stacked by one UIListLayout.
+	Top-left column: the local player's vitals plate, squadmates' rows, passive badges, who brought the
+	run's blessings and the timed buff chips, stacked by one UIListLayout.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,6 +51,28 @@ local function PassiveBadge(props: any)
 	})
 end
 
+-- It wraps rather than cutting the name, which is what it is there to say.
+local function BlessingCredits(props: any)
+	return React.createElement("TextLabel", {
+		Name = "BlessingCredits",
+		LayoutOrder = 3,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = ui.PANEL,
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		Font = ui.BODY_FONT,
+		TextSize = 12,
+		TextWrapped = true,
+		TextColor3 = ui.PARCHMENT,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = table.concat(props.blessings, "\n"),
+	}, {
+		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
+		Pad = React.createElement(ui.Pad, { left = 6, right = 6, top = 3, bottom = 3 }),
+	})
+end
+
 local function VitalsPanel(props: any)
 	local squadStripChildren = SquadVitals.strip(props.squadMates)
 
@@ -70,7 +92,7 @@ local function VitalsPanel(props: any)
 		}),
 		Vitals = React.createElement(ui.Panel, {
 			name = "Vitals",
-			order = 1,
+			order = 0,
 			size = UDim2.new(1, 0, 0, 0),
 			padding = PLATE_PADDING,
 			accentColor = props.hpTone,
@@ -119,7 +141,7 @@ local function VitalsPanel(props: any)
 		SquadVitals = if squadStripChildren
 			then React.createElement("Frame", {
 				Name = "SquadVitals",
-				LayoutOrder = 2,
+				LayoutOrder = 1,
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
@@ -131,7 +153,7 @@ local function VitalsPanel(props: any)
 				or props.hasSwiftDash
 			then React.createElement("Frame", {
 				Name = "PassivesRow",
-				LayoutOrder = 3,
+				LayoutOrder = 2,
 				Size = UDim2.new(1, 0, 0, BADGE_HEIGHT),
 				BackgroundTransparency = 1,
 			}, {
@@ -154,6 +176,8 @@ local function VitalsPanel(props: any)
 					else nil,
 			})
 			else nil,
+		Blessings = if #props.blessings > 0 then React.createElement(BlessingCredits, props) else nil,
+		-- Its chips are ordered from 4 on.
 		Buffs = React.createElement(Buffs.BuffStrip, { timers = props.buffTimers }),
 	})
 end

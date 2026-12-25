@@ -7,7 +7,8 @@ local Config = {}
 -- `idKey` is the product's key in `Config.ENV_IDS`.
 export type ProductDef = { idKey: string, title: string, effect: string }
 
-export type BlessingDef = { slot: string, stats: { [string]: number } }
+-- `name` is what its title is cut to where there is little room.
+export type BlessingDef = { name: string, slot: string, stats: { [string]: number } }
 
 -- A group has one blessing of each kind per run.
 Config.BLESSING_SLOTS = { "combat", "fortune" }
@@ -15,10 +16,10 @@ Config.BLESSING_SLOTS = { "combat", "fortune" }
 -- What each group blessing adds to everyone for one run. A combat one uses the stats of
 -- `Config/Progression` and equals one Común card; `payout` is a fraction of the base payout.
 local BLESSINGS: { [string]: BlessingDef } = {
-	edge = { slot = "combat", stats = { damage = 0.20 } },
-	bulwark = { slot = "combat", stats = { maxHealth = 25 } },
-	wind = { slot = "combat", stats = { speed = 0.12 } },
-	fortune = { slot = "fortune", stats = { payout = 0.5 } },
+	edge = { name = "Filo", slot = "combat", stats = { damage = 0.20 } },
+	bulwark = { name = "Baluarte", slot = "combat", stats = { maxHealth = 25 } },
+	wind = { name = "Viento", slot = "combat", stats = { speed = 0.12 } },
+	fortune = { name = "Fortuna", slot = "fortune", stats = { payout = 0.5 } },
 }
 Config.BLESSINGS = BLESSINGS
 

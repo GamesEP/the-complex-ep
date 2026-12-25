@@ -114,7 +114,7 @@ acaban:
 | Bendición de la Fortuna | +50% de Cenizas a todo el grupo, una run | 25 |
 | Impulso de Cenizas | +100% de Cenizas a quien lo compra, 60 minutos | 49 |
 
-*(Sin construir: la tienda, `RP-38`.)* Todos son productos de desarrollador. Sus ids van en
+Todos son productos de desarrollador. Sus ids van en
 `Config.ENV_IDS`, nunca en el código, porque son distintos en pruebas y en producción. El precio que se
 muestra se lee de Roblox, porque puede cambiar según el país.
 

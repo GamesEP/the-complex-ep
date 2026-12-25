@@ -390,7 +390,20 @@ opened it. A modal that must be answered (wipe revive) has no scrim-close and no
 
 A row of `Secondary` buttons joined into one bar inside the menu's panel; the current tab is
 `Selected`. Gamepad shoulders (`L1` / `R1`) move between tabs and the glyphs sit at the bar's two
-ends. At most four tabs; on compact the bar spans the full inner width without overflowing.
+ends. At most four tabs; on compact the bar spans the full inner width without overflowing. Where a tab
+is too narrow for its count, the count goes and the text keeps its size.
+
+### Check box
+
+`ui.CheckBox`, `14` square, at the left of a row or button that is on or off: an `INK` box with a
+`GOLD_OLD` border, filled with `EMBER_CORE` when on. The fill says it without relying on the colour. The
+row around it is the button.
+
+### Buy button
+
+A `Secondary` button beside the row of its product: `COMPRAR` over the price Roblox gives, never one from
+the code. While there is nothing to press it is dimmed, its label says why (`CARGANDO…`, `SIN PRECIO`,
+`COMPRANDO…`, `CONFIRMANDO…`) and it keeps the gamepad's focus.
 
 ### Row
 

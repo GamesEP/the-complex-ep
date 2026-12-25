@@ -25,8 +25,11 @@ export type Earned = {
 	rooms: number,
 	floors: number,
 	bosses: number,
-	-- What the protocols added and the weekly trial's prize; 0 is no line.
+	-- What the protocols, the group's blessing and the player's boost added, and the weekly trial's prize;
+	-- 0 is no line.
 	protocols: number,
+	blessing: number,
+	boost: number,
 	trial: number,
 	total: number,
 }
@@ -47,7 +50,10 @@ function RunEarnings.height(earned: Earned?): number
 		return StatRow.HEIGHT + StatRow.GAP + NOTICE_HEIGHT
 	end
 	-- The heading and at least six rows, the divider, and the gaps between them all.
-	local rows = 7 + (if earned.protocols > 0 then 1 else 0) + (if earned.trial > 0 then 1 else 0)
+	local rows = 7
+	for _, extra in ipairs({ earned.protocols, earned.blessing, earned.boost, earned.trial }) do
+		rows += if extra > 0 then 1 else 0
+	end
 	return rows * StatRow.HEIGHT + 1 + rows * StatRow.GAP
 end
 
@@ -87,17 +93,23 @@ function RunEarnings.Panel(props: Props): any
 		if earned.protocols > 0 then
 			children.Protocols = row(6, "PROTOCOLOS", `+{Progression.formatAmount(earned.protocols)}`)
 		end
+		if earned.blessing > 0 then
+			children.Blessing = row(7, "FORTUNA", `+{Progression.formatAmount(earned.blessing)}`)
+		end
+		if earned.boost > 0 then
+			children.Boost = row(8, "IMPULSO", `+{Progression.formatAmount(earned.boost)}`)
+		end
 		if earned.trial > 0 then
-			children.Trial = row(7, "RETO SEMANAL", `+{Progression.formatAmount(earned.trial)}`, ui.GOLD_OLD)
+			children.Trial = row(9, "RETO SEMANAL", `+{Progression.formatAmount(earned.trial)}`, ui.GOLD_OLD)
 		end
 		children.Divider = React.createElement("Frame", {
-			LayoutOrder = 8,
+			LayoutOrder = 10,
 			Size = UDim2.new(1, 0, 0, 1),
 			BackgroundColor3 = ui.BORDER,
 			BorderSizePixel = 0,
 		})
-		children.Total = row(9, "CENIZAS GANADAS", `+{Progression.formatAmount(earned.total)}`, props.accent)
-		children.Wallet = row(10, "SALDO", Progression.formatAmount(props.wallet))
+		children.Total = row(11, "CENIZAS GANADAS", `+{Progression.formatAmount(earned.total)}`, props.accent)
+		children.Wallet = row(12, "SALDO", Progression.formatAmount(props.wallet))
 	else
 		children.Unsaved = React.createElement("TextLabel", {
 			LayoutOrder = 2,

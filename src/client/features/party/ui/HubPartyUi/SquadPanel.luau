@@ -49,6 +49,7 @@ local CTA_HOT_GRADIENT = ColorSequence.new({
 })
 
 local PROTOCOLS_BUTTON_WIDTH = 150
+local BLESSINGS_BUTTON_HEIGHT = 32
 
 type DiffButtonProps = {
 	order: number,
@@ -587,6 +588,30 @@ local function DifficultyHeader(props: {
 	})
 end
 
+-- Opens the blessings beside the squad, and says which ones the run would have.
+local function blessingsButton(props: SquadPanelProps, padX: number, onBlessings: () -> ())
+	local inUse = props.blessings ~= ""
+	return React.createElement("Frame", {
+		LayoutOrder = 6,
+		Size = UDim2.new(1, 0, 0, BLESSINGS_BUTTON_HEIGHT),
+		BackgroundTransparency = 1,
+		ZIndex = 5,
+	}, {
+		Button = React.createElement(Iron.SmallButton, {
+			order = 1,
+			hoverId = "squad_blessings",
+			width = props.width - 2 * padX,
+			height = BLESSINGS_BUTTON_HEIGHT,
+			text = if inUse then `BENDICIONES · {props.blessings}` else "BENDICIONES",
+			rimColor = if inUse then ui.EMBER_CORE else ui.BRONZE,
+			textColor = if inUse then ui.EMBER_CORE else ui.PARCHMENT,
+			hovered = props.hoveredKey == "squad_blessings",
+			onHover = props.onHover,
+			onActivated = onBlessings,
+		}),
+	})
+end
+
 local function difficultySummary(layoutOrder: number, difficulty: string)
 	local diffDef = Difficulty.get(difficulty)
 	return React.createElement("TextLabel", {
@@ -621,6 +646,9 @@ export type SquadPanelProps = {
 	hoveredKey: string?,
 	onHover: (string?) -> (),
 	onProtocols: (() -> ())?,
+	-- The blessings of the next run, "" with none, and what opens them where they are not a tab.
+	blessings: string,
+	onBlessings: (() -> ())?,
 	onLaunchFeedback: (() -> ())?,
 }
 
@@ -698,8 +726,9 @@ local function SquadPanel(props: SquadPanelProps)
 				onHover = props.onHover,
 			}),
 			DiffDesc = difficultySummary(5, view.myDifficulty),
+			Blessings = if props.onBlessings then blessingsButton(props, padX, props.onBlessings) else nil,
 			LaunchButton = React.createElement(ChainedLaunchButton, {
-				layoutOrder = 6,
+				layoutOrder = 7,
 				view = view,
 				hovered = props.hoveredKey == "launch_cta",
 				buttonRef = props.launchRef,

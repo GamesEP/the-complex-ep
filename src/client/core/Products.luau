@@ -23,15 +23,21 @@ local hooks = require(Client.ui.hooks)
 
 local Products = {}
 
-export type Offer = { price: number?, isOffered: boolean }
+-- "off": the flag, or no id. "waiting": the player's profile is not ready, so a purchase could not be
+-- saved. "loading", "failed": Roblox has not given the price yet, or did not answer and is asked again.
+-- "unavailable": it is not for sale.
+export type Status = "off" | "waiting" | "loading" | "failed" | "unavailable" | "offered"
+-- `isOffered` is "offered", the only one with a price to pay.
+export type Offer = { price: number?, isOffered: boolean, status: Status }
 type Info = { price: number?, isForSale: boolean }
 
 local FLAG = "ROBUX_PRODUCTS"
 -- After Roblox did not answer.
 local RETRY_SECONDS = 15
 
--- What Roblox answered, kept for the session. A failure is not kept.
+-- What Roblox answered, kept for the session, and what it did not answer the last time it was asked.
 local infos: { [string]: Info } = {}
+local failures: { [string]: boolean } = {}
 
 local function idOf(product: string): number
 	return Environment.id(Config.PRODUCTS[product].idKey)
@@ -42,6 +48,7 @@ local function fetch(product: string): Info?
 	local ok, result = pcall(function()
 		return MarketplaceService:GetProductInfoAsync(idOf(product), Enum.InfoType.Product)
 	end)
+	failures[product] = not ok
 	if not ok then
 		Diagnostics.fault("monetization", "product-info-failed", tostring(result), { product = product })
 		return nil
@@ -55,41 +62,71 @@ local function fetch(product: string): Info?
 	return info
 end
 
--- A hook. `product` must not change between renders. Not offered until everything is known: the flag,
--- an id, a profile the purchase can be saved in, and that it is for sale.
-function Products.useOffer(product: string): Offer
+local function offerOf(product: string, isOn: boolean, isReady: boolean): Offer
+	local info = infos[product]
+	local status: Status = "offered"
+	if not isOn or idOf(product) == 0 then
+		status = "off"
+	elseif not isReady then
+		status = "waiting"
+	elseif not info then
+		status = if failures[product] then "failed" else "loading"
+	elseif not info.isForSale or info.price == nil then
+		status = "unavailable"
+	end
+	return { price = if info then info.price else nil, isOffered = status == "offered", status = status }
+end
+
+-- A hook, for however many products: a hook per product could not go in a loop. Nothing is offered
+-- until everything is known: the flag, an id, a profile the purchase can be saved in, and that it is
+-- for sale. Every other status is for a screen that says why not.
+function Products.useOffers(products: { string }): { [string]: Offer }
 	local player = Players.LocalPlayer
 	local isOn = hooks.useAttribute(player, Flags.attribute(FLAG)) == true
 	local isReady = hooks.useAttribute(player, Attr.Player.ProfileStatus) == "ready"
-	local canOffer = isOn and isReady and idOf(product) ~= 0
-	local info: Info?, setInfo = React.useState(infos[product] :: Info?)
+	-- Only to draw again: the answers are in `infos` and `failures`.
+	local _, setAnswers = React.useState(0)
 
 	React.useEffect(function(): (() -> ())?
-		if not canOffer or info then
+		if not isOn or not isReady then
 			return nil
 		end
 		local active = true
-		task.spawn(function()
+		local function ask(product: string)
 			while active do
 				local found = infos[product] or fetch(product)
+				if active then
+					setAnswers(function(count: number)
+						return count + 1
+					end)
+				end
 				if found then
-					if active then
-						setInfo(found)
-					end
 					return
 				end
 				task.wait(RETRY_SECONDS)
 			end
-		end)
+		end
+		for _, product in ipairs(products) do
+			if idOf(product) ~= 0 then
+				task.spawn(ask, product)
+			end
+		end
 		return function()
 			active = false
 		end
-	end, { canOffer :: any, info })
+		-- By content: a caller may build the list on every render.
+	end, { isOn :: any, isReady, table.concat(products, ",") })
 
-	return {
-		price = if info then info.price else nil,
-		isOffered = canOffer and info ~= nil and info.isForSale and info.price ~= nil,
-	}
+	local offers: { [string]: Offer } = {}
+	for _, product in ipairs(products) do
+		offers[product] = offerOf(product, isOn, isReady)
+	end
+	return offers
+end
+
+-- The same for one product.
+function Products.useOffer(product: string): Offer
+	return Products.useOffers({ product })[product]
 end
 
 -- Opens Roblox's purchase window and yields until it closes. True when the player accepted, which

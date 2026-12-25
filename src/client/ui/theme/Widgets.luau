@@ -82,6 +82,37 @@ function ui.Pad(props)
 	})
 end
 
+-- The box of something that is on or off, at the left of what it belongs to. Its fill says it without
+-- relying on the colour.
+ui.CHECK_SIZE = 14
+
+function ui.CheckBox(props: { on: boolean, zIndex: number? })
+	local zIndex = props.zIndex or 1
+	return React.createElement("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		Size = UDim2.fromOffset(ui.CHECK_SIZE, ui.CHECK_SIZE),
+		BackgroundColor3 = Theme.INK,
+		BorderSizePixel = 0,
+		ZIndex = zIndex,
+	}, {
+		Edge = React.createElement(ui.Outline, {
+			color = if props.on then Theme.EMBER_CORE else Theme.GOLD_OLD,
+			thickness = 1.4,
+		}),
+		Fill = if props.on
+			then React.createElement("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.new(1, -4, 1, -4),
+				BackgroundColor3 = Theme.EMBER_CORE,
+				BorderSizePixel = 0,
+				ZIndex = zIndex + 1,
+			})
+			else nil,
+	})
+end
+
 --=============================================================================
 -- Surfaces
 --=============================================================================

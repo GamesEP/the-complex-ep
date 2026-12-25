@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Replicated Hub roster snapshot, custom hooks, and derived squad view state for `HubPartyUi`.
-	The hooks (`useHubRoster`, `useHubClock`, `useProtocols`) are called unconditionally from the root component
+	The hooks (`useHubRoster`, `useHubClock`, `useProtocols`, `useBlessings`) are called unconditionally from the root component
 	in `HubPartyUi/init.luau` (`docs/ui-architecture.md`).
 ]]
 
@@ -13,14 +13,18 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
+local Blessings = require(Shared.features.monetization.Blessings)
 local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
+local Products = require(Client.core.Products)
 local hooks = require(Client.ui.hooks)
 
+local BlessingChoice = require(script.Parent.Parent.Parent.stores.BlessingChoice)
 local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
+local ProductPurchase = require(script.Parent.Parent.Parent.stores.ProductPurchase)
 local ProtocolChoice = require(script.Parent.Parent.Parent.stores.ProtocolChoice)
 
 local localPlayer = Players.LocalPlayer
@@ -38,6 +42,9 @@ export type PlayerSnapshot = {
 	partyOrder: number,
 	standing: ProtocolNotice.Standing,
 	partyHasProtocols: boolean,
+	-- As the attributes have them, in text.
+	blessingCharges: any,
+	blessingsArmed: any,
 }
 
 export type HubViewState = {
@@ -62,12 +69,20 @@ local PARTY_ATTRIBUTES = {
 	Attr.Player.HasProtocols,
 	Attr.Player.ProfileStatus,
 	Attr.Player.PartyHasProtocols,
+	Attr.Player.BlessingCharges,
+	Attr.Player.BlessingsArmed,
 }
 -- Only the local player's.
 local PROTOCOL_ATTRIBUTES = {
 	Attr.Player.PartyProtocols,
 	Attr.Player.ProfileStatus,
 	Attr.Player.TrialPaidWeek,
+}
+
+local BLESSING_ATTRIBUTES = {
+	Attr.Player.ProfileStatus,
+	Attr.Player.GroupRevives,
+	Attr.Player.BoostEndsAt,
 }
 
 export type ProtocolState = {
@@ -102,6 +117,8 @@ local function snapshotPlayers(): { PlayerSnapshot }
 				p:GetAttribute(Attr.Player.ProfileStatus)
 			),
 			partyHasProtocols = p:GetAttribute(Attr.Player.PartyHasProtocols) == true,
+			blessingCharges = p:GetAttribute(Attr.Player.BlessingCharges),
+			blessingsArmed = p:GetAttribute(Attr.Player.BlessingsArmed),
 		})
 	end
 	table.sort(list, function(a, b)
@@ -255,6 +272,68 @@ function HubState.protocolsView(protocols: ProtocolState, view: HubViewState): P
 		mine = if view.me then view.me.standing else "loading",
 		members = members,
 	})
+end
+
+-- Draws again each time the minutes left until `endsAt`, in Unix time, change.
+local function useMinutesTo(endsAt: number)
+	local _, setTicks = React.useState(0)
+	React.useEffect(function(): (() -> ())?
+		local active = true
+		local function schedule()
+			local left = endsAt - workspace:GetServerTimeNow()
+			if left > 0 then
+				task.delay(left % 60 + 0.05, function()
+					if active then
+						setTicks(function(count: number)
+							return count + 1
+						end)
+						schedule()
+					end
+				end)
+			end
+		end
+		schedule()
+		return function()
+			active = false
+		end
+	end, { endsAt })
+end
+
+-- The panel of blessings and products. It also ends each purchase the server already has.
+function HubState.useBlessings(view: HubViewState): BlessingChoice.View
+	local own = hooks.useAttributes(localPlayer, BLESSING_ATTRIBUTES)
+	local offers = Products.useOffers(Config.PRODUCT_ORDER)
+	local purchases = hooks.useAtom(ProductPurchase.all)
+	local boostEndsAt = if type(own.BoostEndsAt) == "number" then own.BoostEndsAt else 0
+	useMinutesTo(boostEndsAt)
+
+	local members: { BlessingChoice.Member } = {}
+	for _, entry in ipairs(view.squadMembers) do
+		table.insert(members, {
+			userId = entry.userId,
+			name = entry.name,
+			isLocal = entry.userId == localPlayer.UserId,
+			isLeader = not view.inParty or entry.partyRole == "leader",
+			order = entry.partyOrder,
+			armed = Blessings.decodeArmed(entry.blessingsArmed),
+			charges = Blessings.decodeCharges(entry.blessingCharges),
+		})
+	end
+	local situation: BlessingChoice.Situation = {
+		profileStatus = if type(own.ProfileStatus) == "string" then own.ProfileStatus else nil,
+		members = members,
+		revives = if type(own.GroupRevives) == "number" then own.GroupRevives else 0,
+		boostEndsAt = boostEndsAt,
+		now = workspace:GetServerTimeNow(),
+		offers = offers :: any,
+		purchases = purchases :: any,
+	}
+
+	-- On every render: it is what the player has now, and it changes nothing unless something arrived.
+	React.useEffect(function()
+		ProductPurchase.settle(BlessingChoice.held(situation))
+	end)
+	return BlessingChoice.view(situation)
 end
 
 function HubState.resolveViewState(roster: { PlayerSnapshot }, localUserId: number, launching: boolean): HubViewState

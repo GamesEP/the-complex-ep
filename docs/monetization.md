@@ -4,8 +4,8 @@ Six developer products ([the design](../plans/gdd/progression.md)). A purchase o
 buyer's saved profile: a blessing charge, a saved revive or minutes of boost. Everything else reads
 the profile, so a late, repeated or double payment needs no case of its own.
 
-*(Built: the delivery, the group revive, the blessings and the boost. Only the revive is offered to the
-player yet; the rest is `RP-38`.)*
+*(Built, and all six are offered in the Lobby. No product exists in Creator Hub yet, so nothing has been
+bought with Robux; see [Ids and the flag](#ids-and-the-flag).)*
 
 | Piece | Does |
 |---|---|
@@ -13,6 +13,8 @@ player yet; the rest is `RP-38`.)*
 | `shared/features/monetization/Purchases.luau` | What each product changes in a profile, and which product an id is. Pure, with a `selfTest` |
 | `server/features/monetization/PurchaseService.luau` | Receives the receipts, in both places |
 | `client/core/Products.luau` | Whether a product can be offered, its price, and its purchase window |
+| `client/features/party/stores/ProductPurchase.luau` | Where a purchase made in the Lobby is, from the press until the server has it. Tested offline |
+| `client/features/party/stores/BlessingChoice.luau` | What the Lobby's panel says. Pure, with a `selfTest` |
 | `ReviveService` ([revive.md](revive.md#the-group-revive)) | Spends the group revives |
 | `shared/features/monetization/Blessings.luau` | The rules of blessings and boost: arm, resolve, charge, and their attributes as text. Pure, with a `selfTest` |
 | `server/features/monetization/BlessingService.luau` | Arms and publishes them in both places; in the Run, starts, charges and ends them |
@@ -57,13 +59,37 @@ then failed to save it.
 
 `client/core/Products` is the only client code that calls `MarketplaceService`.
 
-- **`Products.useOffer(product)`** is a hook: `{ price, isOffered }`. It is offered only with the flag on, an
-  id that is not 0, a `ready` profile and `IsForSale`. Until all of that is known the answer is no. The price is
-  asked from the client, because it depends on the player's country. If Roblox does not answer it asks again
-  every 15 s.
+- **`Products.useOffers(products)`** is a hook: `{ price, isOffered, status }` for each, and
+  **`Products.useOffer(product)`** is the same for one. It is offered only with the flag on, an id that is not 0,
+  a `ready` profile and `IsForSale`. Until all of that is known the answer is no. The price is asked from the
+  client, because it depends on the player's country. If Roblox does not answer it asks again every 15 s.
+- **`status` is why not:** `off` (flag or id), `waiting` (the profile), `loading`, `failed` (Roblox did not
+  answer) or `unavailable` (not for sale). Only `offered` has a price that may be shown.
 - **`Products.prompt(product)`** opens Roblox's window and yields until it closes. `true` means the player
   accepted, not that they have it: `PromptProductPurchaseFinished` can come before the receipt, or without
   one. Nothing is ever given for it.
+
+### From the press to the receipt
+
+The Lobby's panel sells all six products ([hub-and-party.md](hub-and-party.md#blessings-in-the-lobby)). What the
+player owns is always read from the attributes. `ProductPurchase` keeps only what they cannot say: that a
+purchase is on its way.
+
+| Phase | From | Until | The button |
+|---|---|---|---|
+| `window` | The press | Roblox's window closes | `COMPRANDO…`, and no other product can be bought: Roblox shows one window at a time |
+| `paid` | The player accepted | The server's count of that product goes above what it was before | `CONFIRMANDO…` |
+| `late` | 20 s without that | The same | `SIN CONFIRMAR`, and the row says a paid one arrives when they rejoin |
+
+A cancelled window leaves no trace. The receipt may come before the window closes, so a purchase ends only
+once both have happened. One that is `paid` or `late` is not sold again in that session.
+
+**With the flag off or no ids there is no shop**, but whoever has charges, a saved revive or boost time still
+sees them, without prices, and can prepare the charges.
+
+**The result screen sells nothing.** `NextBlessings` only prepares charges the player already owns. The Cenizas of
+the blessing and of the boost have a line each, `FORTUNA` and `IMPULSO`, only when they paid something.
+`Blessings.credits` writes who brought each blessing, for the HUD and the result screen.
 
 ## When something goes wrong
 
@@ -123,7 +149,7 @@ a moment, which only matters for a boost ending as the run starts.
 | `World.BlessingCombat`, `World.BlessingFortune` | Run only: the id in each slot of this run, or `""`. They stay on the result screen |
 | `World.BlessingCombatBy`, `World.BlessingFortuneBy` | The display name of who brought it |
 
-The first three are absent without a profile that can be saved. In the Lobby nobody has won a slot yet: a panel gets
+The first three are absent without a profile that can be saved. In the Lobby nobody has won a slot yet: the panel gets
 the winners by giving `Blessings.resolve` the members' own attributes, with `PartyRole` and
 `PartyOrder`.
 
@@ -146,7 +172,8 @@ the same function as a real one ([debug-tools.md](debug-tools.md)). Send the sam
 see a repeated delivery. With `groupRevive` during a wipe the group gets up; at any other time it stays saved
 (`GroupRevives` on the player). It opens no purchase window. It is refused in production, even with `DEBUG_ALLOW_IN_PRODUCTION` on.
 
-`make test ONLY=shared` covers `Purchases` and `Blessings`. That Roblox calls the handler, and calls it again after a
+`make test ONLY=shared` covers `Purchases` and `Blessings`, and `make test ONLY=ui` what the Lobby's panel says and the
+phases of a purchase. That Roblox calls the handler, and calls it again after a
 rejoin, needs a real product in a published universe.
 
 ## Reading what happened

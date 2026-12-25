@@ -158,6 +158,8 @@ Attr.Player = group("Player", {
 	MaxHealth = "MaxHealth",
 	MouseAimAssist = "MouseAimAssist",
 	MouseDashToCursor = "MouseDashToCursor",
+	-- The person's sound and picture settings, 0..1 (docs/controls.md).
+	MusicVolume = "MusicVolume",
 	OverDriveChargeStart = "OverDriveChargeStart",
 	OverDriveCharging = "OverDriveCharging",
 	OverDriveReadyAt = "OverDriveReadyAt",
@@ -188,6 +190,8 @@ Attr.Player = group("Player", {
 	ProtectFieldReadyAt = "ProtectFieldReadyAt",
 	ProtectShieldHP = "ProtectShieldHP",
 	ProtectShieldMaxHP = "ProtectShieldMaxHP",
+	-- Fewer sparks, lights and ambience; never a warning (docs/controls.md).
+	ReducedVfx = "ReducedVfx",
 	-- This player's answer once the run is over: "" (or absent), "again" or "leave" (ReplayBoard).
 	ReplayChoice = "ReplayChoice",
 	-- The trip back to the Lobby: "" (or absent), "going" while it is being tried, "failed" once it
@@ -209,6 +213,8 @@ Attr.Player = group("Player", {
 	RunEarnedTrial = "RunEarnedTrial",
 	-- What this player did best, as a `RunTitles` id; absent until the run ends (RunTally).
 	RunTitle = "RunTitle",
+	ScreenShake = "ScreenShake",
+	SfxVolume = "SfxVolume",
 	ShockwaveReadyAt = "ShockwaveReadyAt",
 	SlowFactor = "SlowFactor",
 	SlowUntil = "SlowUntil",

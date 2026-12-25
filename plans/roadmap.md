@@ -1020,7 +1020,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** Zero cues fall back to placeholder Studio IDs in `AssetIds.json`; audio mix tested
     across Hub, combat, boss fights, and menus.
 
-- [ ] **RP-10 · Build Settings panel (`client/features/settings/ui/Settings.luau`)**
+- [~] **RP-10 · Build Settings panel (the window of `client/features/controls/`)**
   - **Area:** UI / Settings · **Depends on:** `RP-04`
   - **Work:** Create a compact Hazard Arc Settings screen (accessible in Hub and via unobtrusive HUD
     button without pausing co-op runs): BGM volume slider, SFX volume slider (built with `GuiButton`
@@ -1029,6 +1029,10 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     `UpdateSettings` remote).
   - **Verify:** Sliders sink input on mouse & touch, audio volumes update live, and preferences
     persist across sessions; `make check` passes.
+  - **Written 2026-12-24:** the Controls window became the one settings window, with a second tab, so
+    the settings stay in its store and its remote (`SetControlSettings`) and not in the profile
+    ([docs/controls.md](../docs/controls.md)). Pending in Studio: everything under **Verify** but
+    `make check`, and the window with a real gamepad.
 
 - [ ] **RP-11 · Dynamic input glyph prompts (PC / Xbox / PlayStation / Touch)**
   - **Area:** UI / Input · **Depends on:** `RP-08`
@@ -1055,9 +1059,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     1024×768 tablet, and 667×375 small phone. Verify `IgnoreGuiInset = true` + `Layout.inset()`,
     `ResetOnSpawn = false`, no `UIScale` double-shrinking, and zero overlaps when multiple panels
     coexist (e.g., BossBar + UpgradeChoice + Squad Vitals + GrabEscape).
-  - **Known before starting:** Roblox's own player list takes the top right 165 px of a Run, over the
-    style rank. Hide it as the Lobby does (then `Tab` does nothing), or move the rank. Studio's
-    captures do not show it.
+  - **Known before starting:** Roblox's own player list took the top right 165 px of a Run, over the
+    style rank. `RP-10` hides it as the Lobby does, because the `≡` is there too, so `Tab` does nothing.
+    Studio's captures do not show it.
   - **Verify:** Every screen passes `make test ONLY=layout` and Studio multi-resolution verification
     checklist with zero clipping or off-screen buttons.
 

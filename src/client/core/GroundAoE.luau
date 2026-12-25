@@ -24,6 +24,7 @@ local VfxTextures = require(Shared.core.VfxTextures)
 
 local GroundSigilFallback = require(script.Parent.GroundSigilFallback)
 local Vfx = require(script.Parent.Vfx)
+local VfxBudget = require(script.Parent.VfxBudget)
 
 local GroundAoE = {}
 
@@ -486,6 +487,7 @@ local function configureRig(rig: RigInternal, preset: Preset, center: Vector3, r
 
 	rig.light.Color = preset.poolGlowColor
 	rig.light.Range = rig.radius * 2.35
+	rig.light.Enabled = true
 	rig.light.Brightness = 0
 
 	rig.impactBurst.Color = ColorSequence.new({
@@ -530,13 +532,15 @@ local function detonateRig(rig: RigInternal, clock: number)
 
 	-- Beat 2: Immediate impact punch — emit pooled 4x4 flipbook splash + flat ground rings.
 	if rig.preset.impactBurstCount > 0 then
-		rig.impactBurst:Emit(rig.preset.impactBurstCount)
+		rig.impactBurst:Emit(VfxBudget.count(rig.preset.impactBurstCount))
 	end
 	if rig.preset.impactGroundRingCount > 0 then
-		rig.groundSplatter:Emit(rig.preset.impactGroundRingCount)
+		rig.groundSplatter:Emit(VfxBudget.count(rig.preset.impactGroundRingCount))
 	end
 	rig.ambientVapor.Enabled = rig.textures.useVapor
 	rig.ambientSparks.Enabled = rig.textures.useSparks
+	-- Only from here on: before the hit, this light is part of the warning.
+	rig.light.Enabled = VfxBudget.allowsLights()
 	rig.light.Brightness = rig.preset.impactLightPeak
 
 	rig.teleOuter.ImageTransparency = 1

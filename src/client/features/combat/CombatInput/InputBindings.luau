@@ -7,6 +7,7 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -199,7 +200,8 @@ function InputBindings.bindInputs()
 	-- Switch active swordsman ability with keys 1, 2, 3 (and gamepad D-pad left/right).
 	for _, binding in ipairs(ABILITY_SLOT_BINDINGS) do
 		ContextActionService:BindActionAtPriority(binding.name, function(_, state: Enum.UserInputState)
-			if state ~= Enum.UserInputState.Begin then
+			-- With something focused the D-pad is walking a menu, the settings window over the fight.
+			if state ~= Enum.UserInputState.Begin or GuiService.SelectedObject ~= nil then
 				return Enum.ContextActionResult.Pass
 			end
 			binding.run()

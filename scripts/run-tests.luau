@@ -23,6 +23,7 @@ local Sandbox = require("./lib/sandbox")
 local CombatSim = require("./lib/combat-sim-harness")
 
 local LAYOUT_SOURCE = "src/client/ui/ScreenMetrics.luau"
+local VFX_BUDGET_SOURCE = "src/client/core/VfxBudget.luau"
 local FEATURES_DIR = "src/client/features"
 local CHARM_DIR = "Packages/_Index/littensy_charm@0.11.0/charm/src"
 local SHARED_DIR = "src/shared"
@@ -476,6 +477,23 @@ local function layoutSuite(): string
 		.. `compact under {Config.UI_COMPACT_WIDTH}x{Config.UI_COMPACT_HEIGHT}`
 end
 
+-- A client module that needs no service but the lookup that finds Shared and Charm.
+local function pureClientModule(path: string, who: string): any
+	return Sandbox.run(path, {
+		game = {
+			GetService = function(_self: any, service: string): any
+				if service == "ReplicatedStorage" then
+					return replicatedStorageStub()
+				end
+				return Sandbox.service(service)
+			end,
+		},
+		require = requireStub(who),
+		print = collect,
+		warn = collect,
+	})
+end
+
 -- Every store under every client feature, discovered by walking `features/*/stores/` rather than
 -- listed here. A store is the seam between the plain modules and React, and its rules are
 -- usually orderings that two clients and a stopwatch cannot be relied on to reproduce. Pure
@@ -495,19 +513,7 @@ local function uiSuite(): string
 			if not name then
 				continue
 			end
-			local module = Sandbox.run(`{dir}/{entry}`, {
-				game = {
-					GetService = function(_self: any, service: string): any
-						if service == "ReplicatedStorage" then
-							return replicatedStorageStub()
-						end
-						return Sandbox.service(service)
-					end,
-				},
-				require = requireStub(`store {feature}/{name}`),
-				print = collect,
-				warn = collect,
-			})
+			local module = pureClientModule(`{dir}/{entry}`, `store {feature}/{name}`)
 			if module.selfTest then
 				module.selfTest()
 				table.insert(tested, `{feature}/{name}`)
@@ -515,9 +521,10 @@ local function uiSuite(): string
 		end
 	end
 
-	if #tested == 0 then
-		return "no store carries a selfTest yet"
-	end
+	-- The one rule in `client/core` that is not a store and still needs no instance to be asserted.
+	pureClientModule(VFX_BUDGET_SOURCE, "VfxBudget").selfTest()
+	table.insert(tested, "core/VfxBudget")
+
 	return table.concat(tested, ", ")
 end
 

@@ -1,0 +1,103 @@
+--!strict
+--[[
+	Makes the saved sound and picture preferences happen, and saves the ones the player moves.
+
+	The setters come from the place wiring, because the camera and the sounds belong to other modules.
+	See docs/controls.md, "Sound and picture".
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.core.Config)
+local Remotes = require(Shared.core.Net.Remotes)
+local Preferences = require(Shared.features.controls.Preferences)
+
+local PreferenceDraft = require(script.Parent.stores.PreferenceDraft)
+
+local PreferencesApplier = {}
+
+type Setters = {
+	setMusic: (number) -> (),
+	setSfx: (number) -> (),
+	setShake: (number) -> (),
+	setReducedVfx: (boolean) -> (),
+}
+type Listener = (Preferences.Values) -> ()
+
+local setters: Setters? = nil
+local listeners: { [Listener]: boolean } = {}
+local sendToken = 0
+local lastSentAt = -math.huge
+
+-- What the player sees and hears: the saved values, with what is not confirmed yet on top.
+function PreferencesApplier.shown(): Preferences.Values
+	local saved = Preferences.fromAttributes(Players.LocalPlayer:GetAttributes())
+	return Preferences.merge(saved, PreferenceDraft.values())
+end
+
+local function apply()
+	local values = PreferencesApplier.shown()
+	if setters then
+		setters.setMusic(values.musicVolume)
+		setters.setSfx(values.sfxVolume)
+		setters.setShake(values.screenShake)
+		setters.setReducedVfx(values.reducedVfx)
+	end
+	for listener in pairs(listeners) do
+		listener(values)
+	end
+end
+
+-- Calls `listener` now and on every change, until the function it returns is called.
+function PreferencesApplier.watch(listener: Listener): () -> ()
+	listeners[listener] = true
+	listener(PreferencesApplier.shown())
+	return function()
+		listeners[listener] = nil
+	end
+end
+
+-- Applies a change without saving it: a drag calls this on every step.
+function PreferencesApplier.preview(patch: { [string]: any })
+	PreferenceDraft.set(patch)
+	apply()
+end
+
+-- Saves what was previewed, in one patch. Never sooner than the last one allows, or the server's
+-- rate limit would drop it without a word.
+function PreferencesApplier.commit(delay: number?)
+	sendToken += 1
+	local token = sendToken
+	local wait = math.max(delay or 0, lastSentAt + Config.PREFERENCE_SEND_DELAY - os.clock())
+	local function send()
+		if token ~= sendToken then
+			return
+		end
+		local patch = PreferenceDraft.take()
+		if patch then
+			lastSentAt = os.clock()
+			Remotes.SetControlSettings:FireServer(patch)
+		end
+	end
+	if wait > 0 then
+		task.delay(wait, send)
+	else
+		send()
+	end
+end
+
+function PreferencesApplier.start(deps: Setters)
+	setters = deps
+	local player = Players.LocalPlayer
+	for field, name in pairs(Preferences.ATTRIBUTES) do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			PreferenceDraft.settle(field, player:GetAttribute(name))
+			apply()
+		end)
+	end
+	apply()
+end
+
+return PreferencesApplier

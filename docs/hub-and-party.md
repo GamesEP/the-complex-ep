@@ -25,8 +25,9 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 
   A stand has to read from the Lobby camera, which looks at the south and east walls from behind: anything tall at the wall hides what is in front of it.
 - **The two shops are behind a flag ([`HubZones`](../src/client/features/hub/HubZones.luau)):** the merchant and the weapon rack are mock shops, open only where `LOBBY_SHOPS` is on (Studio, the develop universe, staff). While it is off their prompts are disabled, walking up to the merchant opens nothing, and a shop that was open closes. The props stay as decoration. See [environments.md](environments.md#feature-flags).
-- **Roblox's player list is hidden here** (`HubPartyUi.start`). It sits in the top right corner, over **CONTROLES** and over the close button of every window, and takes their clicks. The `AGENTES` tab replaces it. Studio's screen captures do not show it, so a button that ignores the mouse in that corner is worth checking against `CoreGui`.
-- **Ambience:** [`HubAmbience`](../src/client/features/hub/HubAmbience.luau) flickers the room's warm point lights.
+- **Roblox's player list is hidden here** (`HubPartyUi.start`). It sits in the top right corner, over the `≡` button and over the close button of every window, and takes their clicks. The `AGENTES` tab replaces it. Studio's screen captures do not show it, so a button that ignores the mouse in that corner is worth checking against `CoreGui`.
+- **Ambience:** [`HubAmbience`](../src/client/features/hub/HubAmbience.luau) flickers the room's warm point lights, and hands its flames to [`VfxBudget`](controls.md#sound-and-picture), which puts them out with lighter effects.
+- **Settings:** the `≡` in the top right corner opens the [settings window](controls.md#the-settings-window) on every input mode. It replaced the music button.
 - **Controls:** the Lobby uses Roblox's default character controls plus the party screen. That is a placeholder; Lobby controls are not designed yet ([places.md](places.md#not-done)).
 
 ## Party State Machine & Remotes
@@ -36,8 +37,8 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 - **Contracted remotes (`Contract.luau`):** `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember`, `SetProtocols` (all declared `place = Place.LOBBY`, so the Dispatcher refuses to connect them in the Run), `ChooseDifficulty` and `StartRun` (no `place`: the Lobby wires them to the party, a Run wires them to its start screen), and `ReturnToHub` (`place = Place.RUN`). See [net-contract.md](net-contract.md#places-and-phases).
 - **Client UI:** [`PartyStore.luau`](../src/client/features/party/stores/PartyStore.luau) (tested offline under `make test ONLY=ui`) and [`HubPartyUi/`](../src/client/features/party/ui/HubPartyUi/init.luau) (`init.luau`, `HubState`, `HubHeader`, `SquadPanel`, `ProtocolsPanel`, `BlessingsPanel`, `HubRosterPanel`, `GamepadFocus`, and `Iron` for the small buttons — unified Reliquia Gótica window containing its close button, compact `ESCUADRÓN` / `PROTOCOLOS` / `BENDICIONES` / `AGENTES` tabs, squad roster, difficulty selector, scrollable `Active = true` Hub player list, and countdown invite toast).
 
-- **With a gamepad** ([`GamepadFocus`](../src/client/features/party/ui/HubPartyUi/GamepadFocus.luau)) something in the open menu always has the focus, and B closes it. With no focus A starts the run (`HubStartRunConfirm`), so the focus goes back to the launch button, or to the open tab, when the button that had it goes away. While the Controls window is open over the menu, the focus and B are that
-  window's ([controls.md](controls.md#the-controls-window)): the wiring passes `isCovered`, and neither A nor
+- **With a gamepad** ([`GamepadFocus`](../src/client/features/party/ui/HubPartyUi/GamepadFocus.luau)) something in the open menu always has the focus, and B closes it. With no focus A starts the run (`HubStartRunConfirm`), so the focus goes back to the launch button, or to the open tab, when the button that had it goes away. While the settings window is open over the menu, the focus and B are that
+  window's ([controls.md](controls.md#the-settings-window)): the wiring passes `isCovered`, and neither A nor
   Enter starts the run behind it.
 
 ## Protocols in the Lobby

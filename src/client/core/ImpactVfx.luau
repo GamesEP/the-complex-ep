@@ -17,6 +17,7 @@ local Config = require(Shared.core.Config)
 local VfxTextures = require(Shared.core.VfxTextures)
 
 local Vfx = require(script.Parent.Vfx)
+local VfxBudget = require(script.Parent.VfxBudget)
 
 local ImpactVfx = {}
 
@@ -248,6 +249,7 @@ function ImpactVfx.play(presetName: string, position: Vector3)
 	rig.root.CFrame = CFrame.new(position)
 	rig.light.Color = preset.ringColor
 	rig.light.Range = preset.lightRange
+	rig.light.Enabled = VfxBudget.allowsLights()
 	rig.light.Brightness = preset.lightBrightness
 
 	rig.sparks.Color = ColorSequence.new({
@@ -255,7 +257,7 @@ function ImpactVfx.play(presetName: string, position: Vector3)
 		ColorSequenceKeypoint.new(1, preset.ringColor),
 	})
 	if preset.sparkCount > 0 then
-		rig.sparks:Emit(preset.sparkCount)
+		rig.sparks:Emit(VfxBudget.count(preset.sparkCount))
 	end
 
 	rig.smoke.Texture = smokeTex.uri
@@ -264,7 +266,7 @@ function ImpactVfx.play(presetName: string, position: Vector3)
 		else Enum.ParticleFlipbookLayout.None
 	rig.smoke.Color = ColorSequence.new(preset.smokeColor)
 	if preset.smokeCount > 0 then
-		rig.smoke:Emit(preset.smokeCount)
+		rig.smoke:Emit(VfxBudget.count(preset.smokeCount))
 	end
 
 	rig.flatRing.Texture = if ringTex.uri ~= "" then ringTex.uri else FALLBACK_SPARK_TEXTURE
@@ -273,7 +275,7 @@ function ImpactVfx.play(presetName: string, position: Vector3)
 		ColorSequenceKeypoint.new(1, preset.ringColor),
 	})
 	if preset.flatRingCount > 0 then
-		rig.flatRing:Emit(preset.flatRingCount)
+		rig.flatRing:Emit(VfxBudget.count(preset.flatRingCount))
 	end
 
 	local item: LiveImpact = {

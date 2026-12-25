@@ -14,6 +14,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
+local VfxBudget = require(script.Parent.Parent.Parent.core.VfxBudget)
+
 local ArenaTheme = {}
 
 type Accents = {
@@ -82,6 +84,8 @@ local function collectAccents(arena: Instance): Accents
 			else
 				table.insert(out.secondaryLights, desc)
 			end
+		elseif desc:IsA("ParticleEmitter") then
+			VfxBudget.adoptAmbience(desc)
 		end
 	end
 	return out
@@ -280,6 +284,8 @@ local function watchWorld(world: Instance)
 					table.insert(accents.secondaryLights, desc)
 					desc.Color = theme.secondary
 				end
+			elseif desc:IsA("ParticleEmitter") then
+				VfxBudget.adoptAmbience(desc)
 			end
 		end)
 	end

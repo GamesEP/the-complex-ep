@@ -1,8 +1,8 @@
 --!strict
 --[[
-	Top-right Style Rank plate (plans/gdd/ui.md "CombatHud", roadmap CD-04): the player's letter,
-	the progress to the next one, and the squad letter under it. Hook-free: `CombatHud` reads the
-	attributes and passes them in (docs/ui-architecture.md).
+	Style Rank plate at the top right, beside the settings button (plans/gdd/ui.md "CombatHud",
+	roadmap CD-04): the player's letter, the progress to the next one, and the squad letter under it.
+	Hook-free: `CombatHud` reads the attributes and passes them in (docs/ui-architecture.md).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,6 +49,7 @@ export type Props = {
 	-- 1 the instant the letter climbs, easing to 0 (a binding from CombatHud).
 	kick: any,
 	topOffset: number,
+	rightOffset: number,
 	compact: boolean,
 }
 
@@ -69,7 +70,7 @@ local function StyleBadge(props: Props)
 	return React.createElement("Frame", {
 		Name = "StyleBadge",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -ui.MARGIN, 0, props.topOffset),
+		Position = UDim2.new(1, -props.rightOffset, 0, props.topOffset),
 		Size = UDim2.fromOffset(width, overchargeTop + (if overcharge then OVERCHARGE_HEIGHT + 4 else 0)),
 		BackgroundTransparency = 1,
 	}, {

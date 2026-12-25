@@ -16,6 +16,7 @@ local Config = require(Shared.core.Config)
 local VfxTextures = require(Shared.core.VfxTextures)
 
 local Vfx = require(script.Parent.Vfx)
+local VfxBudget = require(script.Parent.VfxBudget)
 
 local SlashVfx = {}
 
@@ -386,10 +387,11 @@ function SlashVfx.play(spec: PlaySpec)
 		ColorSequenceKeypoint.new(1, preset.outerColor),
 	})
 	if preset.sparkCount > 0 then
-		rig.sparks:Emit(preset.sparkCount)
+		rig.sparks:Emit(VfxBudget.count(preset.sparkCount))
 	end
 	rig.light.Color = preset.outerColor
 	rig.light.Range = radius * 2.2
+	rig.light.Enabled = VfxBudget.allowsLights()
 	rig.light.Brightness = preset.lightBrightness
 
 	local item: LiveSlash = {

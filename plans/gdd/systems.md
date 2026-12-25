@@ -204,7 +204,7 @@ con 3 (`Torbellino`, `Estocada`, `Santuario`) y desbloquea las demás ([unlocks.
 - Cada control (ataque, dash, cada habilidad) tiene que poder usarse con teclado y ratón, solo
   teclado, táctil y mando (ver [technical.md](technical.md)).
 - **Esquemas de control opcionales en escritorio:** el jugador puede elegir en cualquier momento
-  (Hub, pantalla inicial o durante la run, botón **Controles** o tecla `T`) entre tres esquemas
+  (Hub, pantalla inicial o durante la run, ventana **AJUSTES**: botón `≡`, tecla `T` o Select en el mando) entre tres esquemas
   guardados por jugador, sin cambiar nunca alcances, hitboxes ni reglas de servidor:
   - **Movimiento (Clásico, por defecto):** igual que en mando y táctil — los ataques básicos y
     habilidades toman la dirección en la que se mueve o mira el personaje, enganchan al enemigo más

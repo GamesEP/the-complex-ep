@@ -11,6 +11,7 @@ local Client = script:FindFirstAncestor("Client")
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
+local SettingsButton = require(Client.ui.SettingsButton)
 local ui = require(Client.ui.theme.Widgets)
 
 --[[
@@ -38,11 +39,11 @@ local function BuildStamp()
 	end
 
 	-- Desktop keeps BuildStamp in the bottom-left corner; on touch screens that corner belongs
-	-- to Roblox's thumbstick, so move BuildStamp to the open top-right corner below the topbar.
+	-- to Roblox's thumbstick, so move BuildStamp to the top right, beside the settings button.
 	local touch = metrics.touch
 	local anchor = if touch then Vector2.new(1, 0) else Vector2.new(0, 1)
 	local pos = if touch
-		then UDim2.fromOffset(metrics.room.X - ui.MARGIN, Layout.inset() + ui.MARGIN)
+		then UDim2.fromOffset(metrics.room.X - ui.MARGIN - SettingsButton.size(true) - 8, Layout.inset() + ui.MARGIN)
 		else UDim2.fromOffset(ui.MARGIN, metrics.room.Y - ui.MARGIN)
 
 	return React.createElement(Scaled.Frame, nil, {

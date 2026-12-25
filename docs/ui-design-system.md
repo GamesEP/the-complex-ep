@@ -294,7 +294,7 @@ No sound on hover. One sound per press.
 
 | Layer | Order | Holds |
 |---|---|---|
-| `HUD` | `10` | `CombatHud`, `MusicVolumeButton` |
+| `HUD` | `10` | `CombatHud` |
 | `BANNER` | `20` | `UpgradeChoice`, toasts, invites |
 | `STATION` | `40` | Party, shops, skill tree |
 | `MOMENT` | `50` | `StartScreen`, `RunResult` |
@@ -488,7 +488,9 @@ the cards (`Toast`, `Theme.upgradeBanner`).
 ### Settings controls
 
 - **Toggle:** a row whose trailing element is a two-state switch; the whole row is pressable.
-- **Slider:** the track is a `GuiButton` so a drag never turns the camera. Value shown as `DATA`.
+- **Slider** (`theme/Slider.luau`): the track is a `GuiButton` so a drag never turns the camera. Value
+  shown as `DATA`. It takes a binding, follows the pointer outside itself until it is let go, and with
+  the focus takes the D-pad's left and right. The caller decides the step and when to save.
 - **Choice:** two to four options as tabs; more than four as a list of rows.
 
 ### Tree node
@@ -703,17 +705,16 @@ What the code does not follow yet. Closing a row means changing the code and del
 | 6 | Font literals outside the palette (10) | several `ui/` files |
 | 7 | 44 uses of `radius = 2`, plus `0`, `1`, `4`, `5`, `11`, against `CORNER = 3` | several `ui/` files |
 | 8 | Token renames: `HAZARD`→`FOCUS`, `STRIKE`→`DANGER`, `ARCANE_BLUE`→`ALLY`, `MONO_FONT`→`DATA_FONT`; aliases `PANEL_LIGHT`, `BORDER`, `HIGHLIGHT` removed | `Palette.luau` and every reader |
-| 9 | Hit areas under the floor on touch: menu close buttons (`36×30` / `36×32`), controls button `104×26`, touch actuators `60` and `74` | `HubPartyUi/init`, both shops, `HazardArc` |
+| 9 | Hit areas under the floor on touch: menu close buttons (`36×30` / `36×32`), touch actuators `60` and `74` | `HubPartyUi/init`, both shops, `HazardArc` |
 | 10 | Component states: hover and press exist in two files; no focus ring, no disabled or busy state on `ui.Button` | `Widgets.luau` |
-| 11 | Gamepad focus is not set in these screens (`SkillTree` sets it) | shops, `StartScreen`, `UpgradeChoice` |
-| 12 | Key names inside strings: `CONTROLES [T]`, `CERRAR [T]`, `[Q / E / F]`, `ESQUEMA DE CONTROL [T]`, `SOBRECARGA · R` | hub, controls, upgrades, start, style badge |
+| 11 | Gamepad focus is not set in these screens (they bind their own buttons) | `StartScreen`, `UpgradeChoice` |
+| 12 | Key names inside strings: `[Q / E / F]`, `SOBRECARGA · R` | upgrades, style badge |
 | 13 | No shared window, sheet, modal, tabs, row, toast or input-glyph component; each screen builds its own | `Widgets.luau` |
 | 14 | Actuators show `ATK` / `DSH` / `BLK` / `SOB` and teaching sub-labels; level is packed into the keycap (`1·E·N2`) | `HazardArc.luau` |
 | 15 | Two emblem sets for the same abilities | `features/combat/ui/AbilityEmblems.luau` and `ui/theme/CardEmblems/AbilityEmblems.luau` |
 | 16 | Ornament on a HUD element (crest and medallions on the sector header) | `CombatHud/SectorHeader.luau` |
 | 17 | Buffs are stacked text chips; passives are text badges in the vitals column | `CombatHud/Buffs.luau`, `VitalsPanel.luau` |
 | 18 | Heavy charge and stun are HUD plates rather than marks on the character | `CombatHud/UrgentOverlays.luau` |
-| 19 | The controls button is hidden on touch; there is no single `≡` entry | `HubPartyUi/init`, `CombatHud` |
 | 20 | Mixed sci-fi and gothic vocabulary; English abbreviations | most screens; needs a glossary in `plans/gdd/` |
 | 21 | "Hazard Arc" still names the system | `Widgets.luau` and `HazardArc.luau` headers, `AbilityEmblems.luau`, `plans/roadmap.md` |
 | 22 | Nothing enforces tokens. A `ui-tokens` suite in `make test` should fail on a colour, font, text-size, radius or `displayOrder` literal under `client/features/*/ui/` | `scripts/run-tests.luau` |

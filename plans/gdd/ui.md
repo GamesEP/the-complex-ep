@@ -54,10 +54,16 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   teclas del esquema activo, además de indicadores discretos para pasivas de movimiento activas
   (doble salto, doble dash).
 - Quién trajo cada bendición de la run (`Bendición del Filo, de Ana`), bajo la vida del grupo.
-- Botón discreto de **Controles (`T`)** accesible desde el Hub, `StartScreen` y `CombatHud` que abre
-  `ControlsModal` (`client/features/controls/ui/ControlsModal.luau`) sin pausar la run, donde el
-  jugador elige entre **Movimiento (Clásico)**, **Apuntado con ratón** (con opciones de asistencia,
-  dash al cursor y mira en el suelo) y **Solo teclado**, con resumen visual de atajos en vivo.
+- Botón discreto `≡`, el mismo en el Hub (arriba a la derecha), `StartScreen` y `CombatHud` (en la
+  esquina, junto al rango de estilo) y en todos los dispositivos, que abre la ventana **AJUSTES**
+  (`client/features/controls/ui/ControlsModal.luau`) sin pausar la run. También la abren `T` y el botón
+  Select del mando. Tiene dos pestañas; en táctil se abre en la segunda:
+  - **CONTROLES:** el jugador elige entre **Movimiento (Clásico)**, **Apuntado con ratón** (con
+    opciones de asistencia, dash al cursor y mira en el suelo) y **Solo teclado**, con resumen visual
+    de atajos en vivo.
+  - **SONIDO Y PANTALLA:** volumen de la música, volumen de los efectos y temblor de cámara, de 0 a
+    100 %, y **efectos ligeros**: menos chispas, humo, escombros y luces, y el fuego del escenario
+    apagado. Los avisos de peligro no cambian nunca. Se guardan por jugador.
 - **Combate profundo** (`CD-02`–`CD-08`, ver [systems.md](systems.md)):
   - La **letra de Rango de Estilo** propia, grande y con su color, en la esquina superior
     derecha, con una barra de progreso a la siguiente letra y la letra del escuadrón debajo

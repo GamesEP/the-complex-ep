@@ -1,4 +1,9 @@
-# Control schemes
+# Controls and settings
+
+The settings window (**AJUSTES**) has two tabs: the control schemes, and the
+[sound and picture](#sound-and-picture) preferences.
+
+## Control schemes
 
 Desktop players choose between three control schemes (`plans/gdd/systems.md`, "Esquemas de
 control"). The choice changes **which keys do what and where aim comes from** — never ranges,
@@ -10,40 +15,71 @@ hitboxes, cooldowns or any server rule. Touch and gamepad are unaffected by it.
 | `mouseAim` | The cursor projected onto the character's floor plane, + cursor soft lock | Same keys as `movement` |
 | `keyboardOnly` | Same as `movement` | J attack/heavy, K block, L/Shift dash, U/I/O cast slot 1/2/3, H/R Overcharge |
 
-`T` toggles the Controls overlay in every scheme. **`Tab` is never bound** — it is Roblox's
-player list (hidden in the Lobby, [hub-and-party.md](hub-and-party.md#the-shared-lobby)). Q/E/F stay free in `keyboardOnly` for the 1-of-3 upgrade cards.
+`T` toggles the settings window in every scheme. **`Tab` is never bound** — it is Roblox's
+player list, although both places hide it: it sits over the `≡` button and takes its clicks. Q/E/F stay free in `keyboardOnly` for the 1-of-3 upgrade cards.
 
 ## Where things live
 
 | Module | Role |
 |---|---|
-| `shared/core/Config/Controls` | Defaults, the DataStore name, cursor-assist cones and pads |
+| `shared/core/Config/Controls` | Defaults, the DataStore name, cursor-assist cones and pads, the slider step and how much lighter effects keep |
 | `shared/features/controls/ControlSchemes` | Pure: scheme defs, `sanitize`, `merge`, HUD `keycaps`, cheat-sheet rows, `intersectPlane`, `aimFromPoint`. `selfTest` |
+| `shared/features/controls/Preferences` | Pure: the sound and picture values, `sanitize`, `merge`, `step`, and the attribute of each. `selfTest` |
 | `shared/features/combat/Targeting.chooseCursor` | Pure: hovered enemy first, then the normal `Melee.pickTarget` cone around the cursor direction. `selfTest` |
 | `server/features/controls/ControlSettingsService` | Loads/saves per-player settings, publishes them as attributes, handles `SetControlSettings` |
 | `client/features/combat/CombatInput/AimResolver` | The only place that decides aim, steering and dash direction per scheme and device |
 | `client/features/combat/CombatInput/InputBindings` | Rebinds the scheme's actions whenever `Attr.Player.ControlScheme` changes |
 | `client/features/combat/Effects/CursorAimIndicator` | Pooled ground reticle + foot chevron in Mouse Aim |
-| `client/features/controls/` | `ControlStore` (open/closed) and `ui/ControlsModal`, with `ui/ControlsFocus` for the gamepad |
+| `client/features/controls/stores/` | `ControlStore`: open or closed, and on which tab. `PreferenceDraft`: what the player moved and the server has not confirmed |
+| `client/features/controls/PreferencesApplier` | Applies the preferences through the setters the place wiring gives it, and saves what was previewed |
+| `client/features/controls/ui/` | `ControlsModal` is the window and holds every hook; `ControlsPanel` and `PreferencesPanel` are its tabs, `ToggleRow` their switch, `ControlsFocus` the gamepad |
+| `client/core/VfxBudget` | How many sparks, lights and flames to draw |
+| `client/ui/SettingsButton` | The `≡`, on the Lobby, the start screen and the HUD |
 | `client/ui/GothicCursor` | Hides the pointer during active combat in `keyboardOnly` until the mouse moves |
 
 ## Settings are attributes, not a reply
 
-The four settings (`ControlScheme`, `MouseAimAssist`, `MouseDashToCursor`, `CursorReticle`) are
-`Attr.Player.*` attributes written by the server. The client sends a partial patch through
+The settings of the scheme (`ControlScheme`, `MouseAimAssist`, `MouseDashToCursor`, `CursorReticle`) and the
+preferences (`MusicVolume`, `SfxVolume`, `ScreenShake`, `ReducedVfx`) are `Attr.Player.*` attributes written by the server. The client sends a partial patch through
 `SetControlSettings` (rate 4, no `place` and no phase — both places serve it: it is editable in
 the Lobby, on the start screen and mid-run) and reads the result back from the attributes like every other replicated value. The
-server applies the patch with `ControlSchemes.merge`, field by field, so a malformed field keeps
+server applies the patch with `ControlSchemes.merge` and `Preferences.merge`, field by field, so a malformed field keeps
 the player's current value. Sanitizing the merged table instead would reset it to the default —
-`{ scheme = "bogus" }` would quietly move a Mouse Aim player back to Movement.
+`{ scheme = "bogus" }` would quietly move a Mouse Aim player back to Movement, and a volume of `NaN` would turn the music back on.
 
 Persistence is a DataStore (`Config.SETTINGS_STORE`) keyed by `UserId`, written on a debounce
 (`SETTINGS_SAVE_DEBOUNCE`) and flushed on leave and `BindToClose`, so a choice made in the Lobby is
 meant to be there in the Run after the teleport (both places read the same DataStore; whether a
-setting survives the trip has not been checked, see [places.md](places.md#not-done)). Defaults are stamped on join before the read returns,
-and **a read that lands after the player already changed something is discarded** — otherwise the
-stored value from last session overwrites the click they just made. A Studio session without API
-access gets no store and keeps in-session switching only.
+setting survives the trip has not been checked, see [places.md](places.md#not-done)). Both kinds go in
+one flat table, so one saved before the preferences existed takes their defaults and needs no migration.
+They stay out of the [profile](persistence.md) because they must work before it is ready and when it
+never is.
+
+Defaults are stamped on join before the read returns. **A patch that arrives while the table is still
+being read is applied again on top of it**: discarding the read would save the defaults over every
+field the player had not touched. Nothing is written before the read has answered, so a player who
+leaves in that moment loses that change and keeps the rest. A Studio session without API access gets no
+store and keeps in-session switching only.
+
+## Sound and picture
+
+| Preference | What it moves |
+|---|---|
+| `musicVolume` | `SoundPlayer.setBgmVolumeScale` |
+| `sfxVolume` | The `ComplexSfx` `SoundGroup`, which holds every sound of `SoundPlayer` but the music, the ones playing included |
+| `screenShake` | Multiplies the amplitude in `IsoCamera`; at 0 the camera never kicks |
+| `reducedVfx` | `VfxBudget`: `REDUCED_VFX_COUNT_MULT` of the sparks, smoke and debris of each burst (never fewer than one), no flash lights, and the scenery's emitters off until it is turned back |
+
+**Lighter effects never touch a warning.** A telegraph, a danger ring, a zone's edge and the marker on a
+character do not ask `VfxBudget`. The light of a ground zone is part of its warning until the hit, and only
+goes off from there on. Outside the budget: the emitters and lights that a single ability makes for itself.
+
+A slider **previews** while it moves (`PreferencesApplier.preview`) and saves one patch when it is let go
+(`commit`). The preview lives in `PreferenceDraft`, over the attributes and never instead of them, until the
+attribute comes back with the same value; otherwise the slider would jump back between the two. With a
+gamepad the patch waits `PREFERENCE_SEND_DELAY` after the last press, and two patches are never closer than
+that: the server's rate limit drops the excess without a word. Closing the window or changing tab saves
+what is showing.
 
 ## Mouse Aim is the classic scheme with a different steering vector
 
@@ -78,14 +114,29 @@ touch-only device, or when the last input was touch or a gamepad. Then Mouse Aim
 like `movement`, so a mouse left resting on the desk cannot steer a controller player's swings.
 Gamepad bindings are part of every scheme's action map.
 
-## The Controls window
+## The settings window
 
-It opens over any other screen, so with a gamepad
-[`ControlsFocus`](../src/client/features/controls/ui/ControlsFocus.luau) keeps the focus inside it and
-binds B above the menus it covers (`High + 80` against their `+55`): B closes this window and leaves the one
-behind open. The focus then goes back to what had it. A menu that takes the focus by itself has to be told
-that it is covered (`isCovered`), as the party menu, the wipe screen and the result are. Seen in Studio with the
-keyboard; not yet with a real gamepad.
+One `≡` button opens it on every input mode: top right in the Lobby and in the HUD, with the style plate
+to its left, and beside **INICIAR RUN** on the start screen. So do `T` and the gamepad's `ButtonSelect`. With
+touch it opens on the second tab, because a scheme changes nothing there.
+
+### With a gamepad
+
+It opens over any other screen, so [`ControlsFocus`](../src/client/features/controls/ui/ControlsFocus.luau)
+keeps the focus inside it and binds B, L1 and R1 above the menus it covers (`High + 80` against their `+55`): B
+closes this window and leaves the one behind open, L1 and R1 change its tab. The focus then goes back to what
+had it. On a slider, the D-pad's left and right move it one step.
+
+- **A menu that takes the focus by itself has to be told that it is covered** (`isCovered`), as the party
+  menu, both shops, the start screen, the wipe screen and the result are.
+- **A key of the fight that is also a D-pad press lets it through while something has the focus**
+  (`UpgradeChoice`, the ability slots). Otherwise walking the window would pick a card.
+- **`ButtonSelect` is sunk.** Roblox uses it to start a selection of its own in whatever is on screen, so
+  every menu has to set its own focus. The two mock shops did not and could only be used that way; they use
+  [`MenuFocus`](../src/client/ui/MenuFocus.luau) now. The retry button of `ReturnNotice`, over a fight, still
+  has no focus and cannot be pressed with a gamepad: that player can ask again on the result screen.
+
+Seen in Studio with the keyboard, before the tabs; not yet with a real gamepad.
 
 ## Rebinding
 
@@ -97,7 +148,9 @@ order handlers, and the cache may not have refreshed yet. `AimResolver` caches t
 
 ## Verifying
 
-`make test` covers `ControlSchemes` (sanitize, keycaps, plane maths) and `Targeting.chooseCursor`.
+`make test` covers `ControlSchemes` (sanitize, keycaps, plane maths), `Preferences`, `Targeting.chooseCursor`,
+the two stores and the counts of `VfxBudget`.
 Everything else needs Studio: reticle alignment under window resizes, kiting in Mouse Aim with
 assist on and off, a full room in `keyboardOnly` without touching the mouse, switching scheme
-mid-fight, persistence across the Hub → Run teleport, and the gamepad/touch fallback.
+mid-fight, persistence across the Hub → Run teleport, the gamepad/touch fallback, and all of the settings
+window: a drag with the mouse and a finger, the volumes, the shake, lighter effects in a full room.

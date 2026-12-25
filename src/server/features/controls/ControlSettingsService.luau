@@ -1,11 +1,13 @@
 --!strict
 --[[
-	Loads, publishes, and persists each player's desktop control-scheme preferences across Hub <-> Run
-	teleports and future sessions (docs/controls.md).
+	Loads, publishes, and persists what each player chose in the settings window — the desktop control
+	scheme, and the sound and picture preferences — across Hub <-> Run teleports and future sessions
+	(docs/controls.md).
 
-	Published as replicated Player attributes (`Attr.Player.ControlScheme`, `MouseAimAssist`,
-	`MouseDashToCursor`, `CursorReticle`) rather than a request/reply remote, matching `FlagService`.
-	Validation and defaults live in `shared/features/controls/ControlSchemes`.
+	Published as replicated Player attributes rather than a request/reply remote, matching
+	`FlagService`. Validation and defaults live in `shared/features/controls/ControlSchemes` and
+	`Preferences`. It has its own store and not a place in the profile, because it must work before the
+	profile is ready and when it never is.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -16,11 +18,17 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local ControlSchemes = require(Shared.features.controls.ControlSchemes)
+local Preferences = require(Shared.features.controls.Preferences)
 
 local ControlSettingsService = {}
 
 type Dependencies = {
 	record: ((area: string, code: string, detail: string, fields: { [string]: any }?) -> ())?,
+}
+
+type Saved = {
+	controls: ControlSchemes.Settings,
+	preferences: Preferences.Values,
 }
 
 local deps: Dependencies = {}
@@ -34,10 +42,12 @@ do
 	store = if ok then opened else nil
 end
 
-local currentSettings: { [Player]: ControlSchemes.Settings } = {}
+local currentSettings: { [Player]: Saved } = {}
 local dirty: { [Player]: boolean } = {}
 local saveTokens: { [Player]: number } = {}
-local mutatedInSession: { [Player]: boolean } = {}
+-- The patches that arrived while the saved table was still being read. They are applied again on top
+-- of it: keeping only them would save the defaults over every field the player had not touched.
+local loading: { [Player]: { any } } = {}
 
 local function storeKey(userId: number): string
 	return `player_{userId}`
@@ -49,20 +59,47 @@ local function fault(code: string, detail: string, fields: { [string]: any }?)
 	end
 end
 
-local function publish(player: Player, settings: ControlSchemes.Settings)
-	currentSettings[player] = settings
-	player:SetAttribute(Attr.Player.ControlScheme, settings.scheme)
-	player:SetAttribute(Attr.Player.MouseAimAssist, settings.mouseAimAssist)
-	player:SetAttribute(Attr.Player.MouseDashToCursor, settings.mouseDashToCursor)
-	player:SetAttribute(Attr.Player.CursorReticle, settings.cursorReticle)
+local function sanitize(raw: any): Saved
+	return { controls = ControlSchemes.sanitize(raw), preferences = Preferences.sanitize(raw) }
 end
 
-local function persistNow(userId: number, settings: ControlSchemes.Settings)
+local function merge(base: Saved, patch: any): Saved
+	return {
+		controls = ControlSchemes.merge(base.controls, patch),
+		preferences = Preferences.merge(base.preferences, patch),
+	}
+end
+
+-- One flat table, as it was before the preferences existed, so an old save needs no migration.
+local function flatten(settings: Saved): { [string]: any }
+	local flat: { [string]: any } = {}
+	for key, value in pairs(settings.controls :: any) do
+		flat[key] = value
+	end
+	for key, value in pairs(settings.preferences :: any) do
+		flat[key] = value
+	end
+	return flat
+end
+
+local function publish(player: Player, settings: Saved)
+	currentSettings[player] = settings
+	local controls = settings.controls
+	player:SetAttribute(Attr.Player.ControlScheme, controls.scheme)
+	player:SetAttribute(Attr.Player.MouseAimAssist, controls.mouseAimAssist)
+	player:SetAttribute(Attr.Player.MouseDashToCursor, controls.mouseDashToCursor)
+	player:SetAttribute(Attr.Player.CursorReticle, controls.cursorReticle)
+	for field, name in pairs(Preferences.ATTRIBUTES) do
+		player:SetAttribute(name, (settings.preferences :: any)[field])
+	end
+end
+
+local function persistNow(userId: number, settings: Saved)
 	if not store or userId <= 0 then
 		return
 	end
 	local ok, err = pcall(function()
-		(store :: DataStore):SetAsync(storeKey(userId), settings)
+		(store :: DataStore):SetAsync(storeKey(userId), flatten(settings))
 	end)
 	if not ok then
 		fault("save-failed", tostring(err), { userId = userId })
@@ -74,7 +111,8 @@ local function scheduleSave(player: Player)
 	local nextToken = (saveTokens[player] or 0) + 1
 	saveTokens[player] = nextToken
 	task.delay(Config.SETTINGS_SAVE_DEBOUNCE, function()
-		if saveTokens[player] ~= nextToken or not dirty[player] then
+		-- Still being read: `loadForPlayer` schedules the save once it knows what was there.
+		if saveTokens[player] ~= nextToken or not dirty[player] or loading[player] then
 			return
 		end
 		local settings = currentSettings[player]
@@ -88,11 +126,13 @@ end
 local function loadForPlayer(player: Player)
 	-- Stamp defaults immediately so the client always has valid attributes on frame 1.
 	if not currentSettings[player] then
-		publish(player, ControlSchemes.defaults())
+		publish(player, sanitize(nil))
 	end
 	if not store or player.UserId <= 0 then
 		return
 	end
+	local patches: { any } = {}
+	loading[player] = patches
 	task.spawn(function()
 		local ok, raw = pcall(function()
 			return (store :: DataStore):GetAsync(storeKey(player.UserId))
@@ -100,37 +140,41 @@ local function loadForPlayer(player: Player)
 		if not player.Parent then
 			return
 		end
+		loading[player] = nil
 		if not ok then
 			fault("load-failed", tostring(raw), { userId = player.UserId })
-			return
+		else
+			local settings = sanitize(raw)
+			for _, patch in ipairs(patches) do
+				settings = merge(settings, patch)
+			end
+			publish(player, settings)
 		end
-		-- Never overwrite a change the player already made while the DataStore read was in flight.
-		if mutatedInSession[player] then
-			return
-		end
-		if raw ~= nil then
-			publish(player, ControlSchemes.sanitize(raw))
+		if #patches > 0 then
+			scheduleSave(player)
 		end
 	end)
 end
 
--- Remote "SetControlSettings": merges and sanitizes a partial or full settings table from the
--- client, updates the replicated attributes immediately, and schedules a debounced save.
+-- Remote "SetControlSettings": merges a partial or full settings table from the client, updates the
+-- replicated attributes immediately, and schedules a debounced save.
 function ControlSettingsService.setSettings(player: Player, payload: { [any]: any })
-	local base = currentSettings[player] or ControlSchemes.defaults()
-	local clean = ControlSchemes.merge(base, payload)
-	mutatedInSession[player] = true
-	publish(player, clean)
+	local patches = loading[player]
+	if patches then
+		table.insert(patches, payload)
+	end
+	publish(player, merge(currentSettings[player] or sanitize(nil), payload))
 	scheduleSave(player)
 end
 
 function ControlSettingsService.forget(player: Player)
-	local wasDirty = dirty[player] == true
+	-- Leaving before the read answered saves nothing: it would write the defaults over the rest.
+	local wasDirty = dirty[player] == true and loading[player] == nil
 	local settings = currentSettings[player]
 	dirty[player] = nil
 	saveTokens[player] = nil
 	currentSettings[player] = nil
-	mutatedInSession[player] = nil
+	loading[player] = nil
 	if wasDirty and settings then
 		task.spawn(persistNow, player.UserId, settings)
 	end
@@ -146,7 +190,7 @@ function ControlSettingsService.start(dependencies: Dependencies?)
 	end
 	game:BindToClose(function()
 		for player, isDirty in pairs(dirty) do
-			if isDirty then
+			if isDirty and not loading[player] then
 				local settings = currentSettings[player]
 				dirty[player] = nil
 				if settings then

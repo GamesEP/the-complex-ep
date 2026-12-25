@@ -15,6 +15,7 @@ local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
+local MenuFocus = require(Client.ui.MenuFocus)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
@@ -163,13 +164,35 @@ local function ShopItemCard(props: {
 	})
 end
 
-local function HubShopUi(props: { onDismiss: (() -> ())? }): any
+type Props = {
+	onDismiss: (() -> ())?,
+	-- Whether the settings window is open over this one.
+	isCovered: (() -> boolean)?,
+}
+
+local function HubShopUi(props: Props): any
 	local isOpen = hooks.useAtom(ShopStore.open)
 	local selectedCategory = hooks.useAtom(ShopStore.category)
 	local coins = hooks.useAtom(ShopStore.coins)
 	local owned = hooks.useAtom(ShopStore.owned)
 	local notice = hooks.useAtom(ShopStore.notice)
 	local metrics = Scaled.useLayout()
+
+	local function closeMenu()
+		SoundPlayer.play("uiClick")
+		if props.onDismiss then
+			props.onDismiss()
+		else
+			ShopStore.setOpen(false)
+		end
+	end
+
+	local firstTab = MenuFocus.use({
+		name = "HubShop",
+		open = ShopStore.open,
+		onClose = closeMenu,
+		isCovered = props.isCovered,
+	})
 
 	if not isOpen then
 		return nil
@@ -191,6 +214,7 @@ local function HubShopUi(props: { onDismiss: (() -> ())? }): any
 	for idx, cat in ipairs(Config.SHOP_CATEGORIES) do
 		local active = selectedCategory == cat.id
 		tabChildren[`Tab_{cat.id}`] = React.createElement("TextButton", {
+			ref = if idx == 1 then firstTab else nil,
 			LayoutOrder = idx,
 			Size = UDim2.new(1 / tabCount, -math.ceil(tabGap * (tabCount - 1) / tabCount), 1, 0),
 			BackgroundColor3 = if active then Color3.fromRGB(58, 44, 24) else ui.INK,
@@ -233,15 +257,6 @@ local function HubShopUi(props: { onDismiss: (() -> ())? }): any
 				compact = compact,
 				layoutOrder = order,
 			})
-		end
-	end
-
-	local function closeMenu()
-		SoundPlayer.play("uiClick")
-		if props.onDismiss then
-			props.onDismiss()
-		else
-			ShopStore.setOpen(false)
 		end
 	end
 
@@ -367,13 +382,11 @@ end
 
 local screen = {}
 
-function screen.start(deps: { onDismiss: (() -> ())? }?)
+function screen.start(deps: Props?)
 	workspace:WaitForChild("World")
-	local onDismiss = if deps then deps.onDismiss else nil
+	local props: Props = deps or {}
 	return UI.mount("HubShopUi", function()
-		return React.createElement(HubShopUi, {
-			onDismiss = onDismiss,
-		})
+		return React.createElement(HubShopUi, props)
 	end, { displayOrder = 49 })
 end
 

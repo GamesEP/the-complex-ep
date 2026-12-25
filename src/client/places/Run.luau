@@ -20,6 +20,7 @@ local Client = script.Parent.Parent
 local Layout = require(Client.ui.ScreenMetrics)
 local GothicCursor = require(Client.ui.GothicCursor)
 local SoundPlayer = require(Client.core.SoundPlayer)
+local VfxBudget = require(Client.core.VfxBudget)
 
 local BuildStamp = require(Client.features.environment.ui.BuildStamp)
 local ArenaTheme = require(Client.features.world.ArenaTheme)
@@ -27,6 +28,7 @@ local CombatHud = require(Client.features.combat.ui.CombatHud)
 local CombatInput = require(Client.features.combat.CombatInput)
 local ControlStore = require(Client.features.controls.stores.ControlStore)
 local ControlsModal = require(Client.features.controls.ui.ControlsModal)
+local PreferencesApplier = require(Client.features.controls.PreferencesApplier)
 local DevPanel = require(Client.features.debug.ui.DevPanel)
 local DoorGuide = require(Client.features.run.DoorGuide)
 local DropVisuals = require(Client.features.drops.DropVisuals)
@@ -60,6 +62,12 @@ function Run.start()
 	EnemyAnimator.start()
 	PlayerAnimator.start()
 	SoundPlayer.start()
+	PreferencesApplier.start({
+		setMusic = SoundPlayer.setBgmVolumeScale,
+		setSfx = SoundPlayer.setSfxVolumeScale,
+		setShake = IsoCamera.setShakeScale,
+		setReducedVfx = VfxBudget.setReduced,
+	})
 	CombatInput.start({
 		shake = IsoCamera.shake,
 		onRecorderCommand = if Environment.isStudio() then DevPanel.handleRecorderCommand else nil,
@@ -100,6 +108,7 @@ function Run.start()
 	-- full-squad downed countdown; RunResult opens on victory/defeat.
 	StartScreen.start({
 		onOpenControls = ControlsModal.toggle,
+		isCovered = ControlStore.isOpen,
 	})
 	WipeReviveModal.start({ isCovered = ControlStore.isOpen })
 	RunResult.start({ isCovered = ControlStore.isOpen })

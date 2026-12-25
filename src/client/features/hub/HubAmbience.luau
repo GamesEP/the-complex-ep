@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Firelight flicker on the Hub's torches and candelabras, so the room behind the Hub UI feels
-	alive. Cosmetic and client-local.
+	alive, and the smoke and flames that lighter effects switch off. Cosmetic and client-local.
 
 	The lights are whatever the Lobby place has: every warm PointLight under `workspace.World`
 	(more red than blue), which is how the room's fire is told from its cold stained-glass light.
@@ -9,6 +9,8 @@
 ]]
 
 local RunService = game:GetService("RunService")
+
+local VfxBudget = require(script.Parent.Parent.Parent.core.VfxBudget)
 
 local HubAmbience = {}
 
@@ -30,6 +32,8 @@ local function adopt(inst: Instance)
 		local light = inst :: PointLight
 		baseBrightness[light] = light.Brightness
 		table.insert(lights, light)
+	elseif inst:IsA("ParticleEmitter") then
+		VfxBudget.adoptAmbience(inst)
 	end
 end
 

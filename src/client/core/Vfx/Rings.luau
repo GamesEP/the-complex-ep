@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 
+local VfxBudget = require(script.Parent.Parent.VfxBudget)
 local Types = require(script.Parent.Types)
 
 local Rings = {}
@@ -266,13 +267,16 @@ function Rings.burst(spec: Types.BurstSpec)
 	emitter.RotSpeed = BURST_ROT_SPEED
 	emitter.Enabled = false
 	emitter.Parent = host
-	emitter:Emit(spec.count)
+	emitter:Emit(VfxBudget.count(spec.count))
 	Debris:AddItem(host, emitter.Lifetime.Max + BURST_DEBRIS_GRACE)
 end
 
 -- A brief point light that lights the floor and anything standing near the effect. At
 -- Config.VFX_MAX_LIVE_FLASHES it re-arms the nearest live flash instead of adding a light.
 function Rings.flash(spec: Types.FlashSpec)
+	if not VfxBudget.allowsLights() then
+		return
+	end
 	local brightness = spec.brightness or DEFAULT_FLASH_BRIGHTNESS
 	local duration = spec.duration or DEFAULT_FLASH_DURATION
 	if #flashes >= Config.VFX_MAX_LIVE_FLASHES then

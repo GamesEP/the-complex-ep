@@ -13,6 +13,19 @@ Config.DEFAULT_MOUSE_AIM_ASSIST = true
 Config.DEFAULT_MOUSE_DASH_TO_CURSOR = false
 Config.DEFAULT_CURSOR_RETICLE = true
 
+-- Sound and picture, 0..1. They apply on every device.
+Config.DEFAULT_MUSIC_VOLUME = 1
+Config.DEFAULT_SFX_VOLUME = 1
+Config.DEFAULT_SCREEN_SHAKE = 1
+Config.DEFAULT_REDUCED_VFX = false
+-- What one press of a slider moves, and the grid every value lands on.
+Config.PREFERENCE_STEP = 0.05
+-- How long a slider moved with a gamepad waits for another press before it saves. It is also the
+-- least time between two patches, which keeps them under the rate of `SetControlSettings`.
+Config.PREFERENCE_SEND_DELAY = 0.3
+-- Share of the sparks, smoke and debris that is left with lighter effects.
+Config.REDUCED_VFX_COUNT_MULT = 0.35
+
 -- Mouse Aim target selection: direct cursor hover within `enemyRadius + MOUSE_AIM_HOVER_PAD`
 -- wins first; otherwise a tighter cone around the cursor ray snaps & lunges cleanly without
 -- hijacking swings toward off-cursor enemies.

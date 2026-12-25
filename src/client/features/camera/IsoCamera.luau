@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The isometric camera (plans/gdd/technical.md): fixed yaw and pitch, following the player.
 
@@ -18,6 +19,12 @@ local IsoCamera = {}
 local shakeAmplitude = 0
 local shakeStartedAt = 0
 local shakeDuration = 0
+-- The person's preference: 0 is a camera that never kicks (docs/controls.md).
+local shakeScale = 1
+
+function IsoCamera.setShakeScale(scale: number)
+	shakeScale = math.clamp(scale, 0, 1)
+end
 
 -- Brief decaying camera impact kick (used by hitstop / parry feedback). Never stacks infinitely;
 -- a stronger shake overrides a weaker one while an ongoing stronger kick finishes smoothly.
@@ -52,7 +59,7 @@ local function update()
 		local elapsed = os.clock() - shakeStartedAt
 		if elapsed < shakeDuration then
 			local decay = 1 - elapsed / shakeDuration
-			local mag = shakeAmplitude * decay * decay
+			local mag = shakeAmplitude * shakeScale * decay * decay
 			focus += Vector3.new(
 				math.sin(elapsed * 190) * mag,
 				math.cos(elapsed * 150) * mag * 0.6,

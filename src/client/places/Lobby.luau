@@ -19,12 +19,13 @@ local Client = script.Parent.Parent
 
 local Layout = require(Client.ui.ScreenMetrics)
 local GothicCursor = require(Client.ui.GothicCursor)
-local MusicVolumeButton = require(Client.ui.MusicVolumeButton)
 local SoundPlayer = require(Client.core.SoundPlayer)
+local VfxBudget = require(Client.core.VfxBudget)
 
 local BuildStamp = require(Client.features.environment.ui.BuildStamp)
 local ControlStore = require(Client.features.controls.stores.ControlStore)
 local ControlsModal = require(Client.features.controls.ui.ControlsModal)
+local PreferencesApplier = require(Client.features.controls.PreferencesApplier)
 local HubAmbience = require(Client.features.hub.HubAmbience)
 local HubPartyUi = require(Client.features.party.ui.HubPartyUi)
 local HubShopUi = require(Client.features.shop.ui.HubShopUi)
@@ -54,6 +55,12 @@ function Lobby.start()
 
 	IsoCamera.start()
 	SoundPlayer.start()
+	PreferencesApplier.start({
+		setMusic = SoundPlayer.setBgmVolumeScale,
+		setSfx = SoundPlayer.setSfxVolumeScale,
+		setShake = IsoCamera.setShakeScale,
+		setReducedVfx = VfxBudget.setReduced,
+	})
 	HubAmbience.start()
 	TonemapperController.start()
 
@@ -67,7 +74,6 @@ function Lobby.start()
 	end
 
 	ControlsModal.start()
-	MusicVolumeButton.start()
 	HubZones.start({
 		onEnterElevator = function()
 			ShopStore.setOpen(false)
@@ -108,8 +114,9 @@ function Lobby.start()
 	})
 	HubShopUi.start({
 		onDismiss = HubZones.dismissShop,
+		isCovered = ControlStore.isOpen,
 	})
-	HubWeaponShopUi.start()
+	HubWeaponShopUi.start({ isCovered = ControlStore.isOpen })
 	SkillTree.start({
 		onDismiss = HubZones.dismissTree,
 	})

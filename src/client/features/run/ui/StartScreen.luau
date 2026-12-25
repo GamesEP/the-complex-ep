@@ -25,11 +25,14 @@ local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
+local SettingsButton = require(Client.ui.SettingsButton)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
 local Gothic = ui.Gothic
 local CONTENT_Z = 5
+local FOOTER_HEIGHT = 48
+local FOOTER_GAP = 8
 
 type DifficultyBarProps = {
 	currentId: string,
@@ -197,8 +200,6 @@ local function BaseLoadoutPanel()
 end
 
 type StartFooterProps = {
-	compact: boolean,
-	showControls: boolean,
 	color: Color3,
 	pending: boolean,
 	onActivate: () -> (),
@@ -206,48 +207,27 @@ type StartFooterProps = {
 }
 
 local function StartFooter(props: StartFooterProps)
-	local stacked = props.compact and props.showControls
-	local footerH = if stacked then 88 else 48
-	local showControls = props.showControls and props.onOpenControls ~= nil
+	local settingsW = if props.onOpenControls then FOOTER_HEIGHT + FOOTER_GAP else 0
 
 	return React.createElement("Frame", {
 		Name = "StartFooter",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, footerH),
+		Size = UDim2.new(1, 0, 0, FOOTER_HEIGHT),
 		BackgroundTransparency = 1,
 		ZIndex = CONTENT_Z,
 	}, {
-		Layout = React.createElement("UIListLayout", {
-			FillDirection = if stacked then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal,
-			HorizontalAlignment = Enum.HorizontalAlignment.Right,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Controls = if showControls
-			then React.createElement("TextButton", {
-				Name = "StartControlsButton",
-				LayoutOrder = 1,
-				Size = if stacked then UDim2.new(1, 0, 0, 34) else UDim2.new(0.42, -4, 1, 0),
-				BackgroundColor3 = ui.OBSIDIAN,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Font = ui.MONO_FONT,
-				TextSize = 12,
-				TextColor3 = ui.GOLD_OLD,
-				Text = "ESQUEMA DE CONTROL  [T]",
-				ZIndex = CONTENT_Z + 1,
-				[React.Event.Activated] = props.onOpenControls,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+		Settings = if props.onOpenControls
+			then React.createElement(SettingsButton.Button, {
+				size = FOOTER_HEIGHT,
+				zIndex = CONTENT_Z + 1,
+				onActivated = props.onOpenControls,
 			})
 			else nil,
 		StartButton = React.createElement("TextButton", {
 			Name = "StartRunButton",
-			LayoutOrder = 2,
-			Size = if showControls and not stacked then UDim2.new(0.58, -4, 1, 0) else UDim2.new(1, 0, 0, 46),
+			Position = UDim2.fromOffset(settingsW, 0),
+			Size = UDim2.new(1, -settingsW, 1, 0),
 			BackgroundColor3 = props.color,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
@@ -305,9 +285,7 @@ local function StartRunScreen(props: StartRunScreenProps): any
 	local panelW = math.min(metrics.room.X - 2 * ui.MARGIN, 660)
 	local maxH = math.max(metrics.room.Y - Layout.inset() - 2 * ui.MARGIN, 280)
 	local panelH = math.min(maxH, if metrics.compact then 456 else 520)
-	local showControls = not metrics.touch and props.onOpenControls ~= nil
-	local footerH = if metrics.compact and showControls then 88 else 48
-	local footerClear = footerH + 18
+	local footerClear = FOOTER_HEIGHT + 18
 
 	local function startRun()
 		if pending then
@@ -395,7 +373,7 @@ local function StartRunScreen(props: StartRunScreenProps): any
 				}),
 				FooterDivider = React.createElement("Frame", {
 					AnchorPoint = Vector2.new(0, 1),
-					Position = UDim2.new(0, 0, 1, -(footerH + 10)),
+					Position = UDim2.new(0, 0, 1, -(FOOTER_HEIGHT + 10)),
 					Size = UDim2.new(1, 0, 0, 1),
 					BackgroundColor3 = ui.BRONZE,
 					BackgroundTransparency = 0.4,
@@ -403,8 +381,6 @@ local function StartRunScreen(props: StartRunScreenProps): any
 					ZIndex = CONTENT_Z,
 				}),
 				Footer = React.createElement(StartFooter, {
-					compact = metrics.compact,
-					showControls = showControls,
 					color = currentDef.color,
 					pending = pending,
 					onActivate = startRun,
@@ -417,11 +393,21 @@ end
 
 local screen = {}
 
-function screen.start(deps: { onOpenControls: (() -> ())? }?)
+function screen.start(
+	deps: {
+		onOpenControls: (() -> ())?,
+		-- Whether the settings window is open over this screen: its keys are the window's then.
+		isCovered: (() -> boolean)?,
+	}?
+)
 	local world = workspace:WaitForChild("World")
 	local onOpenControls = if deps then deps.onOpenControls else nil
+	local isCovered = if deps then deps.isCovered else nil
 
 	local function isStartScreenActive(): boolean
+		if isCovered and isCovered() then
+			return false
+		end
 		local rs = world:GetAttribute(Attr.World.RunState)
 		return rs == nil or rs == "preparing"
 	end

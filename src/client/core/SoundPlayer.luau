@@ -36,6 +36,9 @@ local bgmBaseVolume = 0.28
 local bgmVolumeScale = 1.0
 local templateFolder: Folder? = nil
 local sfxTemplates: { [string]: Sound } = {}
+-- Every sound but the music plays through this group, so one number turns them all down, the ones
+-- already playing included.
+local sfxGroup: SoundGroup? = nil
 
 -- Private uploaded audio is rejected or stalled in unpublished local Studio sessions (`GameId == 0`);
 -- jump straight to the public Creator Store fallback locally while published staging/prod universes
@@ -64,6 +67,19 @@ local function ensureTemplateFolder(): Folder
 	return created
 end
 
+local function ensureSfxGroup(): SoundGroup
+	local existing = sfxGroup
+	if existing then
+		return existing
+	end
+	local created = Instance.new("SoundGroup")
+	created.Name = "ComplexSfx"
+	created.Volume = 1
+	created.Parent = SoundService
+	sfxGroup = created
+	return created
+end
+
 local function getOrCreateTemplate(cue: string, spec: CombatAudio.SfxSpec): Sound?
 	local existing = sfxTemplates[cue]
 	if existing and existing.Parent then
@@ -77,6 +93,7 @@ local function getOrCreateTemplate(cue: string, spec: CombatAudio.SfxSpec): Soun
 	tmpl.Name = cue
 	tmpl.SoundId = `rbxassetid://{assetId}`
 	tmpl.Volume = spec.volume
+	tmpl.SoundGroup = ensureSfxGroup()
 	tmpl.Parent = ensureTemplateFolder()
 	sfxTemplates[cue] = tmpl
 	return tmpl
@@ -104,8 +121,8 @@ function SoundPlayer.setBgmVolumeScale(scale: number)
 	applyBgmVolume()
 end
 
-function SoundPlayer.getBgmVolumeScale(): number
-	return bgmVolumeScale
+function SoundPlayer.setSfxVolumeScale(scale: number)
+	ensureSfxGroup().Volume = math.clamp(scale, 0, 1)
 end
 
 local function startBgm()

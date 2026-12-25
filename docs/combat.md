@@ -699,6 +699,8 @@ light, and inert parts with:
   floor and whoever stands in it. Every hit flashes, so at most `Config.VFX_MAX_LIVE_FLASHES` (8) are
   alive at once; past that a new flash re-arms the nearest live one (measured: 30 requested at once,
   8 lights, 0 left 1.2 s later).
+- **Every count and every flash goes through `VfxBudget`**, which draws fewer with lighter effects
+  ([controls.md](controls.md#sound-and-picture)). A new `:Emit(` asks `VfxBudget.count`; a telegraph never does.
 - **`Vfx.pillar` / `Vfx.lightning` / `Vfx.tether` / `Vfx.debris`** — vertical energy columns,
   re-seeded branching electric arcs, curved `Beam` tethers (with optional scrolling `VfxTextures`
   keys such as `"beamEnergy"` or `"chainLinks"`), and gravity-stepped tumbling debris chunks, all

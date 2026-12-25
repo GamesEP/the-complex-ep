@@ -15,6 +15,7 @@ local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
+local MenuFocus = require(Client.ui.MenuFocus)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
@@ -186,7 +187,17 @@ local function WeaponItemCard(props: {
 	})
 end
 
-local function HubWeaponShopUi(): any
+type Props = {
+	-- Whether the settings window is open over this one.
+	isCovered: (() -> boolean)?,
+}
+
+local function closeMenu()
+	SoundPlayer.play("uiClick")
+	WeaponShopStore.setOpen(false)
+end
+
+local function HubWeaponShopUi(props: Props): any
 	local isOpen = hooks.useAtom(WeaponShopStore.open)
 	local selectedCategory = hooks.useAtom(WeaponShopStore.category)
 	local coins = hooks.useAtom(WeaponShopStore.coins)
@@ -194,6 +205,12 @@ local function HubWeaponShopUi(): any
 	local equipped = hooks.useAtom(WeaponShopStore.equipped)
 	local notice = hooks.useAtom(WeaponShopStore.notice)
 	local metrics = Scaled.useLayout()
+	local firstTab = MenuFocus.use({
+		name = "HubWeaponShop",
+		open = WeaponShopStore.open,
+		onClose = closeMenu,
+		isCovered = props.isCovered,
+	})
 
 	if not isOpen then
 		return nil
@@ -215,6 +232,7 @@ local function HubWeaponShopUi(): any
 	for idx, cat in ipairs(Config.WEAPON_SHOP_CATEGORIES) do
 		local active = selectedCategory == cat.id
 		tabChildren[`Tab_{cat.id}`] = React.createElement("TextButton", {
+			ref = if idx == 1 then firstTab else nil,
 			LayoutOrder = idx,
 			Size = UDim2.new(1 / tabCount, -math.ceil(tabGap * (tabCount - 1) / tabCount), 1, 0),
 			BackgroundColor3 = if active then Color3.fromRGB(58, 44, 24) else ui.INK,
@@ -326,10 +344,7 @@ local function HubWeaponShopUi(): any
 						TextColor3 = ui.TEXT,
 						Text = "X",
 						ZIndex = 8,
-						[React.Event.Activated] = function()
-							SoundPlayer.play("uiClick")
-							WeaponShopStore.setOpen(false)
-						end,
+						[React.Event.Activated] = closeMenu,
 					}, {
 						Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
 						Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
@@ -386,10 +401,11 @@ end
 
 local screen = {}
 
-function screen.start()
+function screen.start(deps: Props?)
 	workspace:WaitForChild("World")
+	local props: Props = deps or {}
 	return UI.mount("HubWeaponShopUi", function()
-		return React.createElement(HubWeaponShopUi)
+		return React.createElement(HubWeaponShopUi, props)
 	end, { displayOrder = 49 })
 end
 

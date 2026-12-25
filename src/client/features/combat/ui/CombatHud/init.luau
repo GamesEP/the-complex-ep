@@ -25,6 +25,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
@@ -41,6 +42,7 @@ local Client = script:FindFirstAncestor("Client")
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
+local SettingsButton = require(Client.ui.SettingsButton)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
@@ -85,6 +87,7 @@ local ROOM_ATTRIBUTES = {
 
 -- How far the urgent plates lift to sit above the boss bar when one is showing.
 local BOSS_BAR_CLEARANCE = 62
+local SETTINGS_GAP = 8
 -- How long the style letter's climb kick lasts.
 local STYLE_KICK_SECONDS = 0.35
 local SMOKE_BLIND_COLOR = Color3.fromRGB(28, 12, 42)
@@ -129,7 +132,6 @@ local function CombatHud(props: any): any
 		then rawControlScheme :: ControlSchemes.SchemeId
 		else ControlSchemes.defaults().scheme
 	local keycaps = ControlSchemes.keycaps(controlScheme)
-	local schemeDef = ControlSchemes.DEFS[controlScheme]
 
 	-- Active ability slots and levels come from drafted run upgrades (`AbilitySlot1..3`).
 	local rawSlot1 = hooks.useAttribute(player, Attr.Player.AbilitySlot1)
@@ -194,6 +196,7 @@ local function CombatHud(props: any): any
 	end)
 
 	local topOffset = ui.MARGIN + Layout.inset()
+	local settingsSize = SettingsButton.size(metrics.touch)
 	local displayHealth = if downed then 0 else health
 	local hpRatio = math.clamp(displayHealth / math.max(maxHealth, 1), 0, 1)
 	local hpTone = Common.healthColor(hpRatio)
@@ -264,6 +267,7 @@ local function CombatHud(props: any): any
 				overchargeKey = keycaps.overcharge,
 				kick = styleKick,
 				topOffset = topOffset,
+				rightOffset = ui.MARGIN + settingsSize + SETTINGS_GAP,
 				compact = metrics.compact,
 			})
 			else nil,
@@ -319,25 +323,13 @@ local function CombatHud(props: any): any
 			keycaps = keycaps,
 			overchargeReady = hasOvercharge and overchargeMeter >= 1 and overchargeUntil <= 0,
 		}),
-		ControlsChip = if not metrics.touch and props.onOpenControls
-			then React.createElement("TextButton", {
-				Name = "ControlsShortcut",
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, ui.MARGIN, 1, -ui.MARGIN),
-				Size = UDim2.fromOffset(0, 26),
-				AutomaticSize = Enum.AutomaticSize.X,
-				BackgroundColor3 = ui.OBSIDIAN,
-				BackgroundTransparency = 0.12,
-				BorderSizePixel = 0,
-				Font = ui.MONO_FONT,
-				TextSize = 11,
-				TextColor3 = ui.GOLD_OLD,
-				Text = `CONTROLES [{keycaps.controlsMenu}]  ·  {schemeDef.shortLabel}`,
-				[React.Event.Activated] = props.onOpenControls,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = 2 }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
-				Pad = React.createElement(ui.Pad, { left = 9, right = 9 }),
+		-- In the corner, with the style plate moved in: any lower on the right is the upgrade cards'.
+		Settings = if props.onOpenControls
+			then React.createElement(SettingsButton.Button, {
+				size = settingsSize,
+				anchorPoint = Vector2.new(1, 0),
+				position = UDim2.new(1, -ui.MARGIN, 0, topOffset),
+				onActivated = props.onOpenControls,
 			})
 			else nil,
 	})
@@ -348,6 +340,9 @@ local screen = {}
 function screen.start(deps: { onOpenControls: (() -> ())? }?)
 	-- Yields until the server has built the room; the HUD has nothing to show before that.
 	local world = workspace:WaitForChild("World")
+	-- Roblox's own sits over the settings button and the style plate, and takes their clicks. Who is in
+	-- the run is on the squad bars.
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 	local onOpenControls = if deps then deps.onOpenControls else nil
 	local mounted = UI.mount("CombatHud", function()
 		return React.createElement(CombatHud, { world = world, onOpenControls = onOpenControls })

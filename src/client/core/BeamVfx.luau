@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 
 local Vfx = require(script.Parent.Vfx)
+local VfxBudget = require(script.Parent.VfxBudget)
 
 local BeamVfx = {}
 
@@ -252,15 +253,16 @@ function BeamVfx.play(presetName: string, origin: Vector3, endPos: Vector3)
 	rig.aura.Enabled = true
 
 	rig.light.Color = preset.energyColor
+	rig.light.Enabled = VfxBudget.allowsLights()
 	rig.light.Brightness = preset.lightBrightness
 
 	rig.muzzleSparks.Color = ColorSequence.new(preset.coreColor, preset.auraColor)
 	if preset.muzzleSparks > 0 then
-		rig.muzzleSparks:Emit(preset.muzzleSparks)
+		rig.muzzleSparks:Emit(VfxBudget.count(preset.muzzleSparks))
 	end
 	rig.impactSparks.Color = ColorSequence.new(preset.coreColor, preset.auraColor)
 	if preset.impactSparks > 0 then
-		rig.impactSparks:Emit(preset.impactSparks)
+		rig.impactSparks:Emit(VfxBudget.count(preset.impactSparks))
 	end
 
 	local item: LiveBeam = {

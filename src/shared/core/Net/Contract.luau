@@ -121,8 +121,8 @@ Contract.remotes = {
 		args = { Validate.string, Validate.vector3 },
 	},
 
-	-- Player control-scheme preferences (docs/controls.md). Both places, no phase: editable in the
-	-- Lobby, StartScreen, mid-Run, or RunResult; applied field by field by `ControlSchemes.merge` in `ControlSettingsService`.
+	-- What the settings window saves (docs/controls.md). Both places, no phase: editable in the Lobby,
+	-- StartScreen, mid-Run, or RunResult; applied field by field by `ControlSettingsService`.
 	SetControlSettings = { rate = 4, args = { Validate.table } },
 
 	-- A client saying what broke on it. Metered hard and shape-checked twice — once here as a

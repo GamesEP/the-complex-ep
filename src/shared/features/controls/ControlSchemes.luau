@@ -4,7 +4,7 @@
 	keycaps, and pure ray-to-plane cursor aiming math (plans/gdd/systems.md, docs/controls.md).
 
 	Shared across client and server so `ControlSettingsService` validates payloads with the exact
-	same defaults and schema that `CombatInput`, `CombatHud`, and `ControlsModal` read.
+	same defaults and schema that `CombatInput`, `CombatHud`, and `ControlsPanel` read.
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
@@ -24,7 +24,6 @@ export type Settings = {
 export type SchemeDef = {
 	id: SchemeId,
 	title: string,
-	shortLabel: string,
 	summary: string,
 	badge: string,
 }
@@ -36,7 +35,6 @@ export type Keycaps = {
 	ability: string,
 	slotCastKeys: { string }?,
 	overcharge: string,
-	controlsMenu: string,
 	directSlotCast: boolean,
 }
 
@@ -51,21 +49,18 @@ ControlSchemes.DEFS = {
 	movement = {
 		id = "movement",
 		title = "Movimiento (Clásico)",
-		shortLabel = "Movimiento",
 		summary = "Atacas y apuntas hacia donde te mueves con asistencia de objetivo de 120°.",
 		badge = "WASD + RATÓN",
 	},
 	mouseAim = {
 		id = "mouseAim",
 		title = "Apuntado con ratón",
-		shortLabel = "Ratón",
 		summary = "Mismo combate e impulso, pero el cursor del ratón dirige ataques y habilidades.",
 		badge = "WASD + CURSOR",
 	},
 	keyboardOnly = {
 		id = "keyboardOnly",
 		title = "Solo teclado",
-		shortLabel = "Solo teclado",
 		summary = "Combate completo con ambas manos sin ratón: J/K/L para pelear y U/I/O por ranura.",
 		badge = "WASD + JKL / UIO",
 	},
@@ -148,7 +143,6 @@ function ControlSchemes.keycaps(scheme: SchemeId): Keycaps
 			ability = "U",
 			slotCastKeys = { "U", "I", "O" },
 			overcharge = "H",
-			controlsMenu = "T",
 			directSlotCast = true,
 		}
 	end
@@ -159,7 +153,6 @@ function ControlSchemes.keycaps(scheme: SchemeId): Keycaps
 		ability = "E",
 		slotCastKeys = nil,
 		overcharge = "R",
-		controlsMenu = "T",
 		directSlotCast = false,
 	}
 end
@@ -174,7 +167,7 @@ function ControlSchemes.controlsRows(scheme: SchemeId): { ControlRow }
 			{ action = "Habilidades (Ranura 1 / 2 / 3)", keys = "U  ·  I  ·  O" },
 			{ action = "Sobrecarga", keys = "H  /  R" },
 			{ action = "Mejoras 1-de-3", keys = "Q  ·  E  ·  F" },
-			{ action = "Abrir / cerrar Controles", keys = "T" },
+			{ action = "Abrir / cerrar Ajustes", keys = "T" },
 		}
 	end
 	local aimNote = if scheme == "mouseAim" then "Cursor del ratón" else "Dirección de movimiento"
@@ -186,7 +179,7 @@ function ControlSchemes.controlsRows(scheme: SchemeId): { ControlRow }
 		{ action = "Dash", keys = "Shift  /  Q" },
 		{ action = "Cambiar / lanzar habilidad", keys = "1 · 2 · 3  →  E" },
 		{ action = "Sobrecarga", keys = "R" },
-		{ action = "Mejoras 1-de-3 / Controles", keys = "Q · E · F  /  T" },
+		{ action = "Mejoras 1-de-3 / Ajustes", keys = "Q · E · F  /  T" },
 	}
 end
 
@@ -256,7 +249,6 @@ local function testSanitizeAndKeycaps()
 	assert(kb.attack == "J" and kb.block == "K" and kb.dash == "L", "keyboard-only home-row combat keys")
 	assert(kb.directSlotCast and kb.slotCastKeys and kb.slotCastKeys[1] == "U", "keyboard-only direct U/I/O")
 	assert(kb.slotCastKeys[2] == "I" and kb.slotCastKeys[3] == "O", "keyboard-only slots 2 and 3")
-	assert(kb.controlsMenu == "T", "controls menu shortcut is T, never Tab")
 
 	local classic = ControlSchemes.keycaps("movement")
 	assert(classic.attack == "LMB" and classic.block == "RMB" and not classic.directSlotCast, "classic mouse keycaps")

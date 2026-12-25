@@ -10,6 +10,7 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -476,7 +477,8 @@ end
 local function bindHotkeys(world: Instance)
 	local function bind(actionName: string, isAvailable: () -> boolean, act: () -> (), ...: Enum.KeyCode)
 		ContextActionService:BindActionAtPriority(actionName, function(_, state: Enum.UserInputState)
-			if not isRunActive(world) or not isAvailable() then
+			-- With something focused the D-pad is walking a menu, the settings window over the cards.
+			if not isRunActive(world) or not isAvailable() or GuiService.SelectedObject ~= nil then
 				return Enum.ContextActionResult.Pass
 			end
 			if os.clock() - offerOpenedAt < OFFER_INPUT_GRACE_SECONDS then
@@ -505,7 +507,7 @@ local function bindHotkeys(world: Instance)
 	bind("UpgradeReroll", UpgradeStore.canReroll, triggerReroll, Enum.KeyCode.C, Enum.KeyCode.ButtonR3)
 
 	ContextActionService:BindActionAtPriority("UpgradeCancelReplace", function(_, state: Enum.UserInputState)
-		if not isRunActive(world) or not UpgradeStore.replacingCardIndex() then
+		if not isRunActive(world) or not UpgradeStore.replacingCardIndex() or GuiService.SelectedObject ~= nil then
 			return Enum.ContextActionResult.Pass
 		end
 		if state == Enum.UserInputState.Begin then

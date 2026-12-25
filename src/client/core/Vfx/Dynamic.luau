@@ -8,6 +8,7 @@
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
 
+local VfxBudget = require(script.Parent.Parent.VfxBudget)
 local Parts = require(script.Parent.Parts)
 local Types = require(script.Parent.Types)
 
@@ -456,7 +457,7 @@ end
 -- Ballistic tumbling debris / spark shards stepped on the single shared Heartbeat loop.
 function Dynamic.debris(spec: Types.DebrisSpec)
 	local now = os.clock()
-	local count = math.clamp(spec.count, 1, 24)
+	local count = VfxBudget.count(math.clamp(spec.count, 1, 24))
 	local radius = spec.radius or 1.2
 	local baseSpd = spec.speed or 18
 	local baseUp = spec.upSpeed or 16

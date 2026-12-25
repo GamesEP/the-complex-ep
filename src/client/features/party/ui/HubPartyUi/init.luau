@@ -40,6 +40,7 @@ local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
+local SettingsButton = require(Client.ui.SettingsButton)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
@@ -451,26 +452,13 @@ local function HubPartyUi(props: RootProps): any
 			notice = notice,
 			clockNow = clockNow,
 		}),
-		-- Desktop-only shortcut to the shared Controls overlay; the callback is injected by the
-		-- bootstrap so this feature never requires `controls` by path.
-		ControlsButton = if not metrics.touch and props.onOpenControls
-			then React.createElement("TextButton", {
-				Name = "HubControlsButton",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -ui.MARGIN, 0, topOffset),
-				Size = UDim2.fromOffset(if compact then 104 else 128, if compact then 26 else 30),
-				BackgroundColor3 = ui.OBSIDIAN,
-				BackgroundTransparency = 0.08,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Font = ui.MONO_FONT,
-				TextSize = if compact then 10 else 11,
-				TextColor3 = ui.GOLD_OLD,
-				Text = "CONTROLES [T]",
-				[React.Event.Activated] = props.onOpenControls,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = 2 }),
-				Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
+		-- The callback comes from the wiring, so this feature never requires `controls` by path.
+		Settings = if props.onOpenControls
+			then React.createElement(SettingsButton.Button, {
+				size = SettingsButton.size(metrics.touch),
+				anchorPoint = Vector2.new(1, 0),
+				position = UDim2.new(1, -ui.MARGIN, 0, topOffset),
+				onActivated = props.onOpenControls,
 			})
 			else nil,
 		Window = if menuOpen
@@ -503,8 +491,8 @@ local screen = {}
 function screen.start(deps: Props?)
 	-- It carries the week of the trial, and waiting for it keeps the panels from mounting over a void.
 	local world = workspace:WaitForChild("World")
-	-- The AGENTES tab is this place's player list. Roblox's own sits over CONTROLES and over the
-	-- close button of every window here, and takes their clicks.
+	-- The AGENTES tab is this place's player list. Roblox's own sits over the settings button
+	-- and over the close button of every window here, and takes their clicks.
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil
 	local onOpenControls = if deps then deps.onOpenControls else nil

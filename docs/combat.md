@@ -264,7 +264,8 @@ Muerta*) via the contracted `ChooseDifficulty` remote in `StartScreen`, stored o
 `DifficultyScaling.scaleWave` (reserving bosses at `1`, then capped by `Waves.capWave`), and
 `EnemySpecs.resolve` runs `DifficultyScaling.scaleResolvedSpec` on every enemy's resolved spec to scale `health`, movement speeds,
 and every phase's attack damage and speed fields uniformly. The Prisa protocol is not part of that:
-`Spawn` applies `DifficultyScaling.scaleMovement`, which changes walking speed and leaves attacks alone. Changing difficulty while the room is
+`Spawn` applies `DifficultyScaling.scaleMovement`, which changes walking speed and no attack's timing or
+damage. Two attacks move at a fraction of walking speed (`spin`, `contactSurge`), so those travel faster too. Changing difficulty while the room is
 paused resets the queued wave cleanly.
 
 **Boss "Oh" (Floor 2, Room 5, `assets/models/BossOh.rbxmx`).** An 11-stud rigged mechanical titan spawning

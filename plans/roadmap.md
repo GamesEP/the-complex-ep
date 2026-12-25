@@ -630,8 +630,7 @@ Parties, private reserved Run servers, Downed state & 5 s Ally Revive — withou
   - **Work:** Implement pure rules with `selfTest`: player drops to `downed` state instead of dead
     while ≥1 teammate stands; proximity channel progress (`ALLY_REVIVE_SECONDS = 5`,
     `ALLY_REVIVE_RADIUS`), damage interruption rule per `HS-04`, multiple allies assisting, full-party
-    wipe detection (`allDowned`), and an explicit extension hook (`onWipeOffer`) that currently goes
-    straight to defeat/surrender (ready for future 10-Robux revive without refactoring).
+    wipe detection (`allDowned`), and an extension point for the paid group revive (built in `RP-35`).
   - **Verify:** `ReviveRules.selfTest` asserts solo instant wipe, 2–4 player downed state, 5 s
     channel completion, interruption/reset, and simultaneous all-downed wipe; `make test` green.
 
@@ -1327,7 +1326,7 @@ Products, prices and rules: [`plans/gdd/progression.md`](gdd/progression.md).
 
 - [ ] **RP-35 · Paid group revive**
   - **Area:** Revive / Monetization · **Depends on:** `RP-34`
-  - **Work:** Fill the `onWipeOffer` hook as in *Muerte y revivir* (`plans/gdd/systems.md`): any member
+  - **Work:** Build the offer on the wipe screen as in *Muerte y revivir* (`plans/gdd/systems.md`): any member
     pays, countdown paused up to 30 s while a purchase window is open, full health and 3 s of
     invulnerability, and late or double payments saved as a free revive. Replace
     `Config.WIPE_REVIVE_ROBUX` with the price read from Roblox. Update `docs/revive.md`.

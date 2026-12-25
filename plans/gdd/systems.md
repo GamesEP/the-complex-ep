@@ -123,8 +123,6 @@ salir, expulsar e iniciar la run son remotos declarados en el contrato.
 
 `server/features/run/`, `shared/features/run/`
 
-*(Sin construir: `RP-33`.)*
-
 **Qué hace:** da a quien ya venció a OhMyGon una forma de hacer la run más difícil a cambio de más
 Cenizas.
 

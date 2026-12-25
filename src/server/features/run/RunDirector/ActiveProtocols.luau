@@ -70,11 +70,10 @@ function ActiveProtocols.clear()
 	use({}, nil)
 end
 
--- Admin: from now on, in the run being played too.
-function ActiveProtocols.force(text: string, difficulty: string)
+-- Admin: asked for from now on, unlocked or not.
+function ActiveProtocols.force(text: string)
 	asked = Protocols.parse(text)
 	skipsUnlock = true
-	ActiveProtocols.beginRun(difficulty)
 end
 
 function ActiveProtocols.getModifiers(): Protocols.Modifiers

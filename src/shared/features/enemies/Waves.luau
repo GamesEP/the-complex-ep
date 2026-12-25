@@ -31,9 +31,9 @@ function Waves.expand(wave: { [string]: number }): { string }
 end
 
 -- Trims non-boss enemy counts proportionally so no single wave ever spawns more than `maxActive`
--- simultaneous hostiles (`Config.MAX_ACTIVE_ENEMIES = 25`), even under Zona Muerta difficulty.
+-- simultaneous hostiles (`Config.MAX_ACTIVE_ENEMIES`), even under Zona Muerta difficulty.
 function Waves.capWave(wave: { [string]: number }, maxActive: number?): { [string]: number }
-	local cap = math.max(maxActive or Config.MAX_ACTIVE_ENEMIES or 25, 1)
+	local cap = math.max(maxActive or Config.MAX_ACTIVE_ENEMIES, 1)
 	local out = table.clone(wave)
 	local bossCount = 0
 	local normalKinds: { string } = {}
@@ -277,7 +277,7 @@ function Waves.selfTest()
 		end
 	end
 
-	-- Active enemy cap: Zona Muerta oversized wave is capped cleanly at <= Config.MAX_ACTIVE_ENEMIES (25).
+	-- Active enemy cap: Zona Muerta oversized wave is capped cleanly at the limit it is given.
 	local hugeWave = { melee = 12, ranged = 10, exploder = 8, area = 6, contact = 6, grabber = 4 }
 	local capped = Waves.capWave(hugeWave, 25)
 	local total = 0

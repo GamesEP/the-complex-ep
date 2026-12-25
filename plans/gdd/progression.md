@@ -92,7 +92,7 @@ insignia de Roblox.
 
 ## Reto semanal
 
-*(Sin construir: `RP-33`.)* Cada semana hay una pareja fija de Protocolos, la misma para todos, que
+Cada semana hay una pareja fija de Protocolos, la misma para todos, que
 sale del número de semana en UTC. No hace falta haberlos desbloqueado y cuenta en Normal o más. La
 primera vez en la semana que un jugador supera la planta 3 con ella gana **300 Cenizas**, además de lo
 que ya pagan esos dos protocolos. Saltarse una semana no quita nada.

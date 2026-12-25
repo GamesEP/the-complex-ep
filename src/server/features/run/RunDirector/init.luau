@@ -354,7 +354,8 @@ function RunDirector.getDifficulty(): string
 	return currentDifficulty
 end
 
--- What the run's Containment Protocols change (`ActiveProtocols`). Neutral outside a run.
+-- What the run's Containment Protocols change (`ActiveProtocols`). Those of the last run stay until
+-- the next one starts or everything is reset.
 RunDirector.getModifiers = ActiveProtocols.getModifiers
 RunDirector.raiseEnemyDamage = ActiveProtocols.raiseEnemyDamage
 
@@ -675,9 +676,13 @@ function RunDirector.debugSetDifficulty(diffId: string): (boolean, string?)
 	return true, `Difficulty -> {diffId}`
 end
 
--- Skips the unlock. Whether it is the weekly trial depends on the difficulty at this moment.
+-- Skips the unlock. Whether it is the weekly trial depends on the difficulty at this moment. A run
+-- that is over keeps what it was played with, or whoever goes home would be paid the difference.
 function RunDirector.debugSetProtocols(ids: string): (boolean, string?)
-	ActiveProtocols.force(ids, currentDifficulty)
+	ActiveProtocols.force(ids)
+	if not isOver() then
+		ActiveProtocols.beginRun(currentDifficulty)
+	end
 	return true, `Protocols -> {if ids == "" then "none" else ids}`
 end
 

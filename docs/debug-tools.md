@@ -37,7 +37,8 @@ How the admin playtesting and debugging panel works across all three realms, how
 - **Server → Admin Client:** `DebugEvent(kind: "commandResult" | "combatLog" | "openOverlay", data: table)`
 
 `setProtocols { ids }` takes a comma-separated list (`"horde,blood"`, or `""` for none) and plays with
-those [protocols](run.md#containment-protocols) from that moment, unlocked or not, in later runs too. If
+those [protocols](run.md#containment-protocols) from that moment, unlocked or not, in later runs too. On
+the result screen it changes only the next run. If
 they make the weekly trial at the current difficulty, it pays like the real one. Enemies already alive
 keep their speed. The panel has no button for it.
 

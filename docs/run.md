@@ -67,7 +67,7 @@ After `victory` or `defeat` each player chooses between another run and the Lobb
 
 The screen shows only what the attributes say, never what a press hoped for:
 
-- **The leave button ignores presses for `LEAVE_HOLD_SECONDS` (1)** after the server has the first one, and then reads `SALIR YA`. Otherwise a double click would send the player home alone.
+- **The leave button ignores presses for `ReplayStore.LEAVE_HOLD_SECONDS` (1)** after the server has the first one, and then reads `SALIR YA`. Otherwise a double click would send the player home alone.
 - **Return and the gamepad's A press the focused button**, on this screen or another. With none focused they play again, only alone and never after `leave`.
 - **Presses do nothing for the first 0.6 s** (`Config.UI_ARM_SECONDS`, the wipe screen's too): whoever was jumping as the boss died would press the focused `REINTENTAR` and never see the Cenizas.
 - **When the plate does not fit**, the subtitle goes first, then the stats scroll, and last the badge goes. The group's rows and the buttons are always in view.

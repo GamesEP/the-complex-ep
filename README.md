@@ -8,20 +8,20 @@ The game design lives in [`plans/gdd/`](plans/gdd/).
 
 ## Current state
 
-**Phases 1 and 2 of [`plans/roadmap.md`](plans/roadmap.md) are implemented on `develop`; Phase 3
-has not started.** A run is 5 floors of 5 randomized rooms across 5 arena layouts, against all 6
-enemy archetypes and the bosses Oh, My, Gon and the two-phase OhMyGon. Everyone starts with the
-same sword and builds up to 3 of the 9 abilities through zero-pause 1-of-3 upgrades. Parties of
-1–4 form in the Lobby place, travel to a Run place on a private server of their own,
-and revive each other when downed. The game is split into those two places in one universe
+**Phases 1 and 2 of [`plans/roadmap.md`](plans/roadmap.md) are implemented, and most of Phase 3 is
+built.** A run is 5 floors of 5 randomized rooms across 5 arena
+layouts, against 14 kinds of enemy and the bosses Oh, My, Gon and the two-phase OhMyGon. Everyone
+starts with the same sword and builds up to 3 abilities, out of the 12 there are, through zero-pause
+1-of-3 upgrades. Parties of 1–4 form in the Lobby place, travel to a Run place on a private server
+of their own, revive each other when downed, and can play again together. A run pays Cenizas, which
+buy permanent unlocks in the Lobby. The game is split into those two places in one universe
 ([`docs/places.md`](docs/places.md)); both exist in the develop universe, where a one-player
-Lobby → Run → Lobby teleport has been run (3.9 s out); production has no Run place yet. All 20 `.ogg` files in `assets/` are uploaded (`src/shared/core/Assets/AssetIds.json`).
+Lobby → Run → Lobby teleport has been run; production has no Run place yet.
 
-Not done yet: several Phase 2 rows are implemented but not yet verified in Studio (`[~]` in the
-roadmap), including the multi-client co-op QA pass (`HS-32`) and a physical gamepad check
-(`VS-09`); Phase 3 (saved progression, playing again together, reasons to return, simple Robux and
-release readiness) has its design agreed, its pure progression rules written and saved profiles in
-both places; nothing earns or spends Cenizas yet. The roadmap is the authoritative list; the design is in
+Not done yet: what is marked `[~]` in the roadmap has not been checked everywhere, above all with
+several players (`HS-32`), a physical gamepad and a phone; the Hazañas (`RP-32`) wait for their list
+to be agreed; the Robux products have no real ids; localization, analytics and the release itself
+have not started. The roadmap is the authoritative list; the design is in
 [`plans/gdd/`](plans/gdd/scope.md), and how each subsystem is built is in [`docs/`](docs/README.md).
 Structural clean-up that is not a feature is tracked in
 [`plans/structure-hardening.md`](plans/structure-hardening.md).

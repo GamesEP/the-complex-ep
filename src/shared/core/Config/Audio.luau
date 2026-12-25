@@ -900,7 +900,7 @@ Config.SFX_FADE_OUT_SECONDS = 0.08
 -- Minimum interval between `playerHurt` cues per player so rapid DoT ticks do not stack audio.
 Config.PLAYER_HURT_SFX_COOLDOWN = 0.22
 
--- Temporary looped combat soundtrack for playtesting. Uses `assets/bgm-complex.ogg` automatically
+-- Temporary looped combat soundtrack for playtesting. Uses `assets/bgm-complex.mp3` automatically
 -- once uploaded into `Assets/AssetIds.json`, falling back to a public Creator Store combat track
 -- in unpublished local Studio sessions.
 Config.BGM = {

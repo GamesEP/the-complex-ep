@@ -10,7 +10,7 @@ Status: drafted
 | The Complex (Sala de combate) | 140 × 140 studs (`Config.ROOM_SIZE`), 5 plantas × 5 salas en v1 | Complejo industrial sci-fi (mapa `ComplexArena`, construido en Studio: `places/run/Workspace/Maps/`) cuya **paleta de neones e iluminación cambia suavemente al pasar de oleada** (`Config.WAVE_THEMES`, de cyan/ámbar en Oleada 1 hasta reactor rojo/oro en Oleada 6 y verde al limpiar la sala): hormigón oscuro, acero, franjas de peligro amarillas, puerta blindada de sector con paneles holográficos en el muro norte, ventanal de observación en el muro oeste, grúas/pasarelas superiores y puentes de conductos de energía, plataforma de elevador central, rejillas de turbinas empotradas en el suelo, **4 pilares reactores sólidos en cuadrantes (`±38, ±38`, pilar SE rebajado a `8,5` studs, no escalables) y 5 búnkeres tácticos de cobertura a media altura (únicas estructuras a las que el jugador sí puede subirse encima)** (`Config.ARENA_PILLARS`) que detienen proyectiles, además de tanques criogénicos, racks de servidores, cajas de carga, barriles, consolas iluminadas, palets bajos y rampas de cables (todos sólidos y no escalables). **Hitos fijos en todas las variantes de arena:** el Obelisco Rúnico siempre en el centro (el jugador aparece justo al sur), La Plañidera y el Elevador de Oleadas en el flanco oeste, y el Confesionario en Ruinas al norte. Ver [loop.md](loop.md). |
 
 > Maps live as tracked models under `assets/`. Spawns on one are offsets from the model's
-> pivot, never world positions — see [CLAUDE.md](../../CLAUDE.md#two-kinds-of-world-and-which-rule-applies).
+> pivot, never world positions — see [docs/places.md](../../docs/places.md).
 
 **Estructura de salas por planta:**
 - En el **Hito 2 (MVP de una planta)**, las 5 salas se juegan en **orden fijo**, diseñadas a mano
@@ -100,7 +100,7 @@ stuns duros al 50% de duración).
 
 Los números de cada tipo (vida, velocidad, daño, alcance, tiempos) están en
 `Config.ENEMY_KINDS`, sus ataques en `Config.ENEMY_ATTACKS`, y las oleadas de cada sala en
-`Config.FLOORS`. Las 6 oleadas fijas de la antigua sala de prueba (`Config.WAVES`, con **Oh** en la
+`Config.FLOORS`. Las 6 oleadas fijas de la antigua sala de prueba (con **Oh** en la
 oleada 6) ya no se juegan: desde la run de 5 plantas, Oh aparece en la sala 5 de la planta 2.
 
 El Coloso es el caso extremo: el único enemigo que castiga ir solo, porque un compañero puede

@@ -293,7 +293,7 @@ Valores de prueba del corte de combate, para ajustar jugando:
 | Vida del jugador | 100 (`Config.PLAYER_MAX_HEALTH`) |
 | Golpes del combo básico | 3, con daño 10 / 10 / 20: el último es el fuerte (`Config.COMBO_HITS`, `Config.COMBO_DAMAGE`) |
 | Ataque pesado cargado | Mantener Atacar 0,8 s (`Config.HEAVY_CHARGE_SECONDS`): 55 de daño en arco frontal de 160° y 13 studs (`Config.HEAVY_ATTACK_DAMAGE`, `Config.HEAVY_ATTACK_RANGE`, `Config.HEAVY_ATTACK_ARC`) |
-| Tiempo para encadenar el combo | 1,15 s (`Config.COMBO_WINDOW`); cadencia cancelable 0,27 s golpes ligeros / 0,38 s remate (`Config.ATTACK_INTERVAL`, `Config.ATTACK_FINISHER_INTERVAL`), búfer 0,18 s (`Config.COMBO_INPUT_BUFFER`) |
+| Tiempo para encadenar el combo | 1,15 s (`Config.COMBO_WINDOW`); cadencia cancelable 0,24 s golpes ligeros / 0,34 s remate (`Config.ATTACK_INTERVAL`, `Config.ATTACK_FINISHER_INTERVAL`), búfer 0,18 s (`Config.COMBO_INPUT_BUFFER`) |
 | Enganche y bloqueo suave de objetivo | Cono de 120° hasta 18 studs (retención en 120° o sin dirección pulsada hasta 22 studs durante 2,4 s), con impulso frenado en punto dulce de hasta 12 studs (11 en Giro) a 78 studs/s (`Config.AIM_ASSIST_CONE`, `Config.TARGET_LOCK_CONE`, `Config.AIM_ASSIST_RANGE`, `Config.TARGET_LOCK_BREAK_RANGE`, `Config.ATTACK_LUNGE_MAX_DISTANCE`, `Config.ATTACK_LUNGE_SPEED`) |
 | Hitstun y supresión de enemigos | 0,62 s ligero / 0,82 s medio / 1,05 s pesado (+0,10 s por acumulación hasta 4), retraso de acción +0,35 s y ralentización progresiva 60% → 40% → 25% → 15% durante 1,8 s (`Config.ENEMY_HITSTUN_*`, `Config.ENEMY_DAZE_*`) |
 | Velocidad al correr | 28 studs/s; la de Roblox por defecto es 16 (`Config.MOVE_SPEED`) |
@@ -326,7 +326,7 @@ legibles que llegan desde el perímetro y escalan limpiamente entre dificultades
 
 **Reglas:**
 
-- **Grupos vivos y equilibrados.** Cada oleada aplica `Config.WAVE_SIZE_MULT` (`×1,15`) sobre la
+- **Grupos vivos y equilibrados.** Cada oleada aplica `Config.WAVE_SIZE_MULT` (`×1,25`) sobre la
   tabla de sala antes del multiplicador de dificultad y cooperativo; los jefes no se multiplican.
   El total vivo nunca pasa de `Config.MAX_ACTIVE_ENEMIES`.
 - **Sin oleadas encadenadas a mitad de pelea.** La siguiente oleada solo entra cuando **toda la
@@ -346,7 +346,7 @@ legibles que llegan desde el perímetro y escalan limpiamente entre dificultades
 
 | | |
 |---|---|
-| Tamaño de las oleadas | ×1,15 sobre la tabla de cada sala (`Config.WAVE_SIZE_MULT`) |
+| Tamaño de las oleadas | ×1,25 sobre la tabla de cada sala (`Config.WAVE_SIZE_MULT`) |
 | Transición entre oleadas | Solo al limpiar toda la oleada actual (`0` vivos), tras `1,6 s` (`Config.WAVE_CHAIN_REMAINING`, `Config.WAVE_GAP_SECONDS`) |
 | Distancia mínima de aparición | Anillo perimetral a `≥ 48` studs de cada jugador vivo (`Config.ENEMY_MIN_SPAWN_DISTANCE`) |
 | Atacantes cuerpo a cuerpo simultáneos | 2 por jugador (`Config.AI_MAX_MELEE_ATTACKERS`) |

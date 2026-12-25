@@ -90,7 +90,7 @@ make test ONLY=ui       # just one
 
 `make test` never needs Studio and takes under a second. It is the right thing to run on every
 save. It cannot tell you whether the game *feels* right, and it cannot touch an instance — see
-[CLAUDE.md](CLAUDE.md#verifying-a-change) for what does and does not belong in it, and for the
+[docs/testing.md](docs/testing.md) for what does and does not belong in it, and for the
 Studio verification steps that catch the rest.
 
 ## Branches and places

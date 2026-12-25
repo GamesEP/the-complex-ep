@@ -463,16 +463,16 @@ Every attack and ability carries a longer, deliberate animation (`Config.ANIMATI
 scaled ~1.5x–2.4x) driven by the shared state machine in `shared/features/combat/CombatState.luau`:
 
 - **Committed attack movement (zero sideways/backward skating or jitter between hits):** During
-  `ApproachLunge` (stopping close at `targetRadius + ATTACK_LUNGE_STOP_DISTANCE` = `1.1` studs with
+  the approach lunge (stopping close at `targetRadius + ATTACK_LUNGE_STOP_DISTANCE` = `1.1` studs with
   a `0.035 s` `ATTACK_POST_LUNGE_SETTLE_SECONDS` arrival-replication beat so the first hit always
-  connects on the server), `Startup`, `Active`, `Hitstop`, `AbilityCommit`, `Dash`, `ParryCounter`,
+  connects on the server), `Startup`, `Active`, `Hitstop`, a committed ability, `Dash`, `ParryCounter`,
   and `Recovery`, `CombatInput` keeps `Humanoid.WalkSpeed = 0` and `Humanoid.AutoRotate = false` so
   **only the attack or ability's own motion** moves the player. While locked onto a target (neutral
   or general-direction input inside `TARGET_LOCK_CONE`), the player continuously rotates to face the
   target across `Startup`, `Active`, `Hitstop`, and `Recovery`, and never obeys `WalkSpeed` between
   buffered/chained combo hits.
 - **Opposite-direction lunge abort (`LUNGE_ABORT_ANGLE = 120°`):** Steering more than 120° away
-  from an active melee `ApproachLunge` aborts the lunge immediately, drops the old lock, searches
+  from an active melee lunge aborts the lunge immediately, drops the old lock, searches
   `MoveDir` for a new target, and fires the swing/step along the new direction.
 - **Lingering multi-frame active hitboxes (`CombatService` + `Melee.inHitbox`):** Basic combo
   swings (`ATTACK_ACTIVE_SECONDS = 0.16 s` light / `ATTACK_FINISHER_ACTIVE_SECONDS = 0.22 s`
@@ -555,7 +555,7 @@ share one player without cross-feature requires):
   `Assets.id(spec.file)` once uploaded via `make sync-assets`, and falls back to a verified
   public Creator Store `fallbackId` so unpublished local Studio sessions are audible immediately.
 - **Looped playtest soundtrack (`Config.BGM`):** `SoundPlayer.start` loops a non-spatial 2D
-  `Sound` (`ComplexBgm`) under `SoundService` backed by `assets/bgm-complex.ogg` once synced into
+  `Sound` (`ComplexBgm`) under `SoundService` backed by `assets/bgm-complex.mp3` once synced into
   `Assets/AssetIds.json`, falling back to `Config.BGM.fallbackId` until uploaded.
 
 ## Player animations
@@ -629,7 +629,7 @@ FPS without Humanoids.
   sit **buttressed cathedral reliquary pillars** (SE kept short for camera sightline) plus
   **climbable chest-high stone altar cover bunkers** (`Config.ARENA_LAYOUTS`). `Arena.avoidObstacles`
   and `Arena.hitsObstacle` keep enemy movement, spawns, drops, and custom `.rbxmx` ranged
-  projectiles (`ProjectileBolt`, `ProjectileBuckshot`, `ProjectileShard`, `ProjectileEmberSlug`)
+  projectiles (`assets/models/Projectile*.rbxmx`)
   respecting every pillar and bunker as real tactical cover. Every standing structure and perimeter
   prop except the cover bunkers carries a full-height invisible anti-climb collision hull paired
   with a 4-wall + ceiling containment shell. Client horizontal impulses (Dash, Estocada, Attack

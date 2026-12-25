@@ -33,6 +33,8 @@ local RunDirector = {}
 
 -- What a Run needs from an arriving player's teleport data (`TravelPlan.Arrival` satisfies it).
 type Arrival = { difficulty: string?, memberIds: { number }?, protocols: string? }
+-- The group's blessings, which last one run (`BlessingService`).
+type RunBlessings = { beginRun: () -> (), onRoomCleared: () -> (), clearRun: () -> () }
 
 local world: Instance = nil :: any
 local worldBuilder: any = nil
@@ -50,6 +52,7 @@ local beginRunFn: (() -> ())? = nil
 -- The boolean: the run is over. The number: the week whose trial it is, if it is one.
 local payRunFn: ((Progression.RunTotals, boolean, number?) -> ())? = nil
 local payLeaverFn: ((Player, Progression.RunTotals, number?) -> ())? = nil
+local blessings: RunBlessings? = nil
 local autoStartScheduled = false
 local launchWaiting = false
 local expectedTeleportMembers: { number }? = nil
@@ -171,12 +174,32 @@ local function payEveryone()
 	end
 end
 
+-- The room is cleared: charged, paid and published, in that order. The payment needs the charge, and
+-- the result screen the payment.
+local function finishRoom(): RunFlow.RunStatus
+	flow = RunFlow.onRoomCleared(flow, now())
+	if blessings then
+		blessings.onRoomCleared()
+	end
+	payEveryone()
+	syncWorldAttributes()
+	return flow.status
+end
+
 -- Whatever the last run paid says nothing about the next one, and neither do its titles. Not part of
 -- `resetRunState`: a wipe calls that before the run it lost is counted.
 local function beginPayments()
 	RunTally.reset()
 	if beginRunFn then
 		beginRunFn()
+	end
+end
+
+-- No run: no protocols and no blessings.
+local function clearExtras()
+	ActiveProtocols.clear()
+	if blessings then
+		blessings.clearRun()
 	end
 end
 
@@ -263,17 +286,14 @@ local function beginCurrentRoom(myGen: number, arenaAlreadySwapped: boolean?)
 		then
 			return
 		end
-		local nextFlow = RunFlow.onRoomCleared(flow, now())
-		flow = nextFlow
-		payEveryone()
-		syncWorldAttributes()
+		local status = finishRoom()
 
-		if nextFlow.status == "victory" then
+		if status == "victory" then
 			if upgradeService then
 				upgradeService.autoResolveAll()
 			end
 			Remotes.CombatSfx:FireAllClients("bossOhVictory", Vector3.new(0, 4, 0))
-		elseif nextFlow.status == "transition" then
+		elseif status == "transition" then
 			-- Zero-pause 1-of-3 upgrade offer on every room clear + unlock North Blast Door!
 			if upgradeService then
 				upgradeService.offerRoomClearAll()
@@ -420,6 +440,10 @@ local function launchFreshRun()
 	-- First, so the board cannot ask for this run twice.
 	ReplayBoard.close()
 	stopBoard()
+	-- Before the players' stats are reset, which reads them.
+	if blessings then
+		blessings.beginRun()
+	end
 	resetRunState()
 	beginPayments()
 	ActiveProtocols.beginRun(currentDifficulty)
@@ -487,7 +511,7 @@ function RunDirector.resetToPreparing()
 	stopBoard()
 	resetRunState()
 	beginPayments()
-	ActiveProtocols.clear()
+	clearExtras()
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
 	BlastDoor.setOpen(false, true)
 	syncWorldAttributes()
@@ -631,23 +655,20 @@ function RunDirector.debugClearRoom(): (boolean, string?)
 	end
 
 	if flow.status == "fighting" then
-		local nextFlow = RunFlow.onRoomCleared(flow, now())
-		flow = nextFlow
-		payEveryone()
-		syncWorldAttributes()
-		if nextFlow.status == "victory" then
+		local status = finishRoom()
+		if status == "victory" then
 			if upgradeService then
 				upgradeService.autoResolveAll()
 			end
 			Remotes.CombatSfx:FireAllClients("bossOhVictory", Vector3.new(0, 4, 0))
 			return true, "Final room cleared (Victory)"
-		elseif nextFlow.status == "transition" then
+		elseif status == "transition" then
 			if upgradeService then
 				upgradeService.offerRoomClearAll()
 			end
 			BlastDoor.setOpen(true, false)
 			Remotes.CombatSfx:FireAllClients("doorOpen", Vector3.new(0, 6, -65))
-			return true, `Room {nextFlow.room} cleared (Door open)`
+			return true, `Room {flow.room} cleared (Door open)`
 		end
 	elseif flow.status == "transition" then
 		BlastDoor.setOpen(true, false)
@@ -693,7 +714,7 @@ function RunDirector.debugForceState(status: "preparing" | "victory" | "defeat")
 	flow = RunFlow.forceStatus(flow, status, now())
 	if status == "preparing" then
 		beginPayments()
-		ActiveProtocols.clear()
+		clearExtras()
 	else
 		payEveryone()
 	end
@@ -858,6 +879,7 @@ function RunDirector.start(dependencies: {
 	beginRun: (() -> ())?,
 	payRun: ((Progression.RunTotals, boolean, number?) -> ())?,
 	payLeaver: ((Player, Progression.RunTotals, number?) -> ())?,
+	blessings: RunBlessings?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -879,6 +901,7 @@ function RunDirector.start(dependencies: {
 	beginRunFn = dependencies.beginRun
 	payRunFn = dependencies.payRun
 	payLeaverFn = dependencies.payLeaver
+	blessings = dependencies.blessings
 	isAnyoneStandingFn = dependencies.isAnyoneStanding
 	isWipeOfferActiveFn = dependencies.isWipeOfferActive
 	onPlayerDiedFn = dependencies.onPlayerDied

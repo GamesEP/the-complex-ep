@@ -4,8 +4,8 @@ Six developer products ([the design](../plans/gdd/progression.md)). A purchase o
 buyer's saved profile: a blessing charge, a saved revive or minutes of boost. Everything else reads
 the profile, so a late, repeated or double payment needs no case of its own.
 
-*(Built: the delivery and the group revive. The blessings and the boost are not offered or used yet: `RP-36` to
-`RP-38`.)*
+*(Built: the delivery, the group revive, the blessings and the boost. Only the revive is offered to the
+player yet; the rest is `RP-38`.)*
 
 | Piece | Does |
 |---|---|
@@ -14,6 +14,8 @@ the profile, so a late, repeated or double payment needs no case of its own.
 | `server/features/monetization/PurchaseService.luau` | Receives the receipts, in both places |
 | `client/core/Products.luau` | Whether a product can be offered, its price, and its purchase window |
 | `ReviveService` ([revive.md](revive.md#the-group-revive)) | Spends the group revives |
+| `shared/features/monetization/Blessings.luau` | The rules of blessings and boost: arm, resolve, charge, and their attributes as text. Pure, with a `selfTest` |
+| `server/features/monetization/BlessingService.luau` | Arms and publishes them in both places; in the Run, starts, charges and ends them |
 | `ProfileService` ([persistence.md](persistence.md)) | Saves, and says when a save is confirmed |
 
 | Product | Changes in the profile |
@@ -69,12 +71,64 @@ then failed to save it.
 |---|---|
 | The player leaves during the save | `saveAsync` answers `false` as soon as `ProfileService.forget` ends the session, so the answer is `NotProcessedYet`. That last save carries the product and the id together. The next delivery finds the id and only confirms |
 | That last save fails too | Neither the product nor the id is on disk, so the next delivery gives it |
-| The data store is down | `saveAsync` tries again every 3 s for 30 s, then `NotProcessedYet`. The product can already be used in this session |
+| The data store is down | `saveAsync` saves again 3 s after each failure, for 30 s, then `NotProcessedYet`. The product can already be used in this session |
 | Two servers get the same receipt | Only the one holding the profile can write to it. The other gets the profile later, with the id inside |
 | The profile did not load | `NotProcessedYet`. It is delivered the next time they join with a profile that loads |
 
 A profile remembers its last 200 purchase ids (`Config.PURCHASE_IDS_KEPT`). A receipt sent again after
 200 newer purchases would be delivered twice.
+
+## Blessings
+
+A blessing acts on the whole group for one run. The numbers are `Config.BLESSINGS`, and the texts in
+`Config.PRODUCTS` are written from them.
+
+| When | What happens |
+|---|---|
+| The Lobby, or a Run whose run has not started or is over | `ArmBlessing(slot, id)` writes the choice in the player's saved profile; `""` disarms. It needs a charge and spends nothing |
+| A run starts, with every profile settled | `Blessings.resolve` picks one per slot (`combat`, `fortune`) from the profiles: the leader's, else the oldest member's. Whoever is already on their way to the Lobby is left out |
+| Someone joins later | The blessings act on them too. What they had armed waits for the next run |
+| The first room is cleared, whichever room it is | One charge is taken from each owner and their slot is disarmed, even with charges left. From here it lasts to the end of the run, with or without its owner |
+| The owner leaves before that | It ends for everyone, uncharged. The next in line does not take the slot |
+| Their profile refuses the write | The same: it ends, uncharged |
+
+- **Teleport data only says who leads and who is older.** What is armed is read from the profiles.
+- **Fortuna pays only once it is charged**, first room included. A run lost in its first room costs no
+  charge, so it pays no extra either; otherwise it could be repeated for free.
+- **Playing again reads the profiles again**, so each run is prepared on purpose.
+- **A combat blessing is a permanent stat for one run:** `PermanentStats` reads `Player.Blessing` like
+  the tree's nodes. It is set before the stats are reset for the run, so everyone starts with the
+  health of Baluarte. When one ends midway, `UpgradeService` lowers the maximum, and the health with it
+  if it was above.
+- Admin commands: jumping from the start screen begins no run, so it reads no blessings. Forcing a
+  victory clears no room, so it charges nothing.
+
+## The boost
+
+`boostEndsAt` is Unix time and runs offline too. Whether it counts in a run is decided **once per
+player**: it was active when the run started, or when they arrived if that was later. So one that ends
+midway pays to the end, and one bought midway is for the next run.
+
+A profile that turns `ready` late is judged by those same two moments. Two servers' clocks may differ by
+a moment, which only matters for a boost ending as the run starts.
+
+## Attributes
+
+| Attribute | Holds |
+|---|---|
+| `Player.BlessingCharges` | `"edge:2,wind:1"`; read with `Blessings.decodeCharges` |
+| `Player.BlessingsArmed` | `"combat:edge"`, for the next run; read with `Blessings.decodeArmed` |
+| `Player.BoostEndsAt` | Unix time, 0 with none. Compare it with `workspace:GetServerTimeNow()` |
+| `Player.Blessing` | Run only: the combat blessing acting on them, or `""` |
+| `World.BlessingCombat`, `World.BlessingFortune` | Run only: the id in each slot of this run, or `""`. They stay on the result screen |
+| `World.BlessingCombatBy`, `World.BlessingFortuneBy` | The display name of who brought it |
+
+The first three are absent without a ready profile. In the Lobby nobody has won a slot yet: a panel gets
+the winners by giving `Blessings.resolve` the members' own attributes, with `PartyRole` and
+`PartyOrder`.
+
+A refused `ArmBlessing` is silent, and `core/Net/Telemetry` counts why: `unknown` (slot or id), `none`
+(no charge), `in-run` or `unsaved`.
 
 ## Ids and the flag
 
@@ -92,7 +146,7 @@ the same function as a real one ([debug-tools.md](debug-tools.md)). Send the sam
 see a repeated delivery. With `groupRevive` during a wipe the group gets up; at any other time it stays saved
 (`GroupRevives` on the player). It opens no purchase window. It is refused in production, even with `DEBUG_ALLOW_IN_PRODUCTION` on.
 
-`make test ONLY=shared` covers `Purchases`. That Roblox calls the handler, and calls it again after a
+`make test ONLY=shared` covers `Purchases` and `Blessings`. That Roblox calls the handler, and calls it again after a
 rejoin, needs a real product in a published universe.
 
 ## Reading what happened
@@ -107,6 +161,8 @@ make logs ARGS="--area monetization"
 | `revive-used` | A saved group revive was spent, bought just then or earlier. Only carries `userId` |
 | `unknown-product` | A receipt for an id this build does not know. If it goes on, `Config.ENV_IDS` is wrong |
 | `on-granted-error` | What was to happen at once failed. The purchase itself is in the profile |
+| `blessing-charged` | The first room was cleared and `userId`'s charge taken. The detail is the blessing |
+| `blessing-not-charged` | It could not be taken, so the blessing ended |
 
-The others carry `userId`, `productId` and `purchaseId`. A save that was not confirmed is
+`delivered`, `unknown-product` and `on-granted-error` carry `userId`, `productId` and `purchaseId`. A save that was not confirmed is
 `persistence/save-unconfirmed`.

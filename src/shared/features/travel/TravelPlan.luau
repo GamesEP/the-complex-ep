@@ -236,11 +236,16 @@ local function rosterOrder(arrivals: { Arrived }, leaderId: number?): { number }
 	return ordered
 end
 
+-- Who leads the group, if the arrivals agree on somebody, and everybody's user id, oldest first.
+function TravelPlan.roster(arrivals: { Arrived }): (number?, { number })
+	local leaderId = electLeader(arrivals)
+	return leaderId, rosterOrder(arrivals, leaderId)
+end
+
 -- The ticket for the players this Run saw, or nil when there is no group to keep together. Give it
 -- those who already left too: two players only find each other if both their tickets list both.
 function TravelPlan.ticketFor(runId: string, arrivals: { Arrived }, difficulty: string): Ticket?
-	local leaderId = electLeader(arrivals)
-	local members = rosterOrder(arrivals, leaderId)
+	local leaderId, members = TravelPlan.roster(arrivals)
 	if #members < 2 then
 		return nil
 	end
@@ -458,6 +463,8 @@ local function testTicketFor()
 	local full = TravelPlan.ticketFor("run", { launched(3), launched(2), launched(1) }, "hard")
 	assert(full and table.concat(full.members, ",") == "1,2,3", "members follow the launch roster, not the arrival")
 	assert(full.leaderId == 2 and full.privacy == "open", "the launch's leader and privacy carry over")
+	local leader, alone = TravelPlan.roster({ arrivalOf(1, {}) })
+	assert(leader == nil and #alone == 1, "a solo player is a roster of one that nobody leads")
 	assert(full.runId == "run" and full.difficulty == "hard", "the run and the difficulty it was played at")
 
 	local late = TravelPlan.ticketFor("run", { arrivalOf(9, {}), launched(3), launched(2) }, "hard")

@@ -214,7 +214,8 @@ function UpgradeService.onRerollUpgrade(player: Player, offerId: number)
 	pushOffer(player, build)
 end
 
--- The profile can turn ready after the run began, so what it owns is applied when it arrives.
+-- The profile can turn ready after the run began, so what it owns is applied when it arrives. The
+-- run's blessing can end midway too.
 local function onOwnedChanged(player: Player)
 	local build = builds[player]
 	if not build then
@@ -231,7 +232,7 @@ end
 
 local function track(player: Player)
 	ensureBuild(player)
-	for _, name in ipairs({ Attr.Player.OwnedNodes, Attr.Player.OwnedPerks }) do
+	for _, name in ipairs({ Attr.Player.OwnedNodes, Attr.Player.OwnedPerks, Attr.Player.Blessing }) do
 		player:GetAttributeChangedSignal(name):Connect(function()
 			onOwnedChanged(player)
 		end)

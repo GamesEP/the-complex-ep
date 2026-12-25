@@ -236,6 +236,12 @@ function Travel.ticket(player: Player): TravelPlan.Ticket?
 	return TravelPlan.parseTicket(teleportDataOf(player))
 end
 
+-- Who leads the group in this Run, if anybody does, and everyone it saw, oldest first. Those who left
+-- are in it too.
+function Travel.roster(): (number?, { number })
+	return TravelPlan.roster(seen)
+end
+
 function Travel.forget(player: Player)
 	lastAttemptAt[player.UserId] = nil
 	arrivals[player] = nil

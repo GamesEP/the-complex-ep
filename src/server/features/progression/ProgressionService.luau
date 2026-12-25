@@ -23,6 +23,8 @@ type Record = (string, string, string, { [string]: any }?) -> ()
 type Deps = {
 	readProfile: (Player) -> ProfileData?,
 	updateProfile: (Player, (ProfileData) -> ()) -> boolean,
+	-- What this player's run pays on top: the group's blessing and their own boost.
+	extrasFor: ((Player) -> Progression.Extras)?,
 	record: Record,
 }
 
@@ -30,12 +32,9 @@ local deps: Deps
 
 -- What this run has paid each user id. By id, not Player, so someone who drops and reconnects is
 -- not paid again; that is also why there is no `forget`.
-local ledger: { [number]: number } = {}
+local ledger: { [number]: Progression.Paid } = {}
 -- The run total `run-paid` last recorded, so leaving from the result screen does not repeat it.
 local recorded: { [number]: number } = {}
--- What the weekly trial paid in this run, and whose win is already in their profile.
-local trialPaid: { [number]: number } = {}
-local winCounted: { [number]: boolean } = {}
 -- The newest payment made to everyone, for a player whose profile turns ready after it was made.
 local latest: { totals: Progression.RunTotals, final: boolean, trialWeek: number? }? = nil
 
@@ -67,8 +66,9 @@ local function publishEarnings(player: Player, payout: Progression.Payout?, tria
 	player:SetAttribute(Attr.Player.RunEarnedRooms, if payout then payout.rooms else nil)
 	player:SetAttribute(Attr.Player.RunEarnedFloors, if payout then payout.floors else nil)
 	player:SetAttribute(Attr.Player.RunEarnedBosses, if payout then payout.bosses else nil)
-	-- The protocols are the only extra there is.
-	player:SetAttribute(Attr.Player.RunEarnedProtocols, if payout then payout.extra else nil)
+	player:SetAttribute(Attr.Player.RunEarnedProtocols, if payout then payout.protocols else nil)
+	player:SetAttribute(Attr.Player.RunEarnedBlessing, if payout then payout.blessing else nil)
+	player:SetAttribute(Attr.Player.RunEarnedBoost, if payout then payout.boost else nil)
 	player:SetAttribute(Attr.Player.RunEarnedTrial, trial)
 	player:SetAttribute(Attr.Player.RunEarnedTotal, total)
 end
@@ -77,8 +77,6 @@ end
 function ProgressionService.beginRun()
 	table.clear(ledger)
 	table.clear(recorded)
-	table.clear(trialPaid)
-	table.clear(winCounted)
 	latest = nil
 	for _, player in Players:GetPlayers() do
 		publishEarnings(player, nil, nil, nil)
@@ -94,43 +92,35 @@ local function pay(player: Player, totals: Progression.RunTotals, final: boolean
 		return
 	end
 	local userId = player.UserId
-	local payout = Progression.payout(totals)
-	local paid = ledger[userId] or 0
-	local owed = Progression.owed(payout.total, paid)
-	local trialOwed = Progression.weeklyOwed(totals.floorsCleared, trialWeek, profile.weeklyTrial)
-	local isNewWin = totals.won and not winCounted[userId]
-	if owed > 0 or trialOwed > 0 or isNewWin then
+	local extras = if deps.extrasFor then deps.extrasFor(player) else nil
+	local due = Progression.due(totals, extras, trialWeek, profile.weeklyTrial, ledger[userId])
+	if due.run > 0 or due.trial > 0 or due.isNewWin then
 		-- One update for all of it: Cenizas saved without their week would be paid again.
 		local applied = deps.updateProfile(player, function(data)
-			data.progression.currency += owed + trialOwed
-			if trialWeek and trialOwed > 0 then
+			data.progression.currency += due.run + due.trial
+			if trialWeek and due.trial > 0 then
 				data.weeklyTrial = trialWeek
 			end
-			if isNewWin then
+			if due.isNewWin then
 				data.clears += 1
 			end
 		end)
 		if not applied then
 			return
 		end
-		ledger[userId] = paid + owed
-		if trialOwed > 0 then
-			trialPaid[userId] = trialOwed
-		end
-		if isNewWin then
-			winCounted[userId] = true
-		end
+		ledger[userId] = due.after
 		publishProfile(player)
 	end
 
-	local trial = trialPaid[userId]
-	local total = paid + owed + (trial or 0)
-	publishEarnings(player, payout, trial, total)
+	local after = due.after
+	local trial = if after.trial > 0 then after.trial else nil
+	local total = after.run + after.trial
+	publishEarnings(player, due.payout, trial, total)
 	if final and recorded[userId] ~= total then
 		recorded[userId] = total
 		deps.record("progression", "run-paid", "a run was paid", {
 			userId = userId,
-			amount = owed + trialOwed,
+			amount = due.run + due.trial,
 			total = total,
 			trial = trial,
 		})

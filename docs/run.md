@@ -31,6 +31,8 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 - `RunStartedAt`, `RunElapsed`, `RunKills`, `RoomsCleared`
 - `ReplayEndsAt`: server time at which the vote closes; `0` with no vote or no deadline
 - `Protocols` (ids as text, read with `Protocols.parse`), `ProtocolBonus` (`0..0.5`), `WeeklyTrial` (`boolean`): what this run is played with; empty, `0` and `false` outside a run
+- `BlessingCombat`, `BlessingCombatBy`, `BlessingFortune`, `BlessingFortuneBy`: the group's blessings in
+  this run and who brought each ([monetization.md](monetization.md#attributes))
 
 On each `Player`: `ReplayChoice` (`""`, `"again"`, `"leave"`), `ReturnTrip` ([places.md](places.md#the-way-back)) and `RunTitle` (a `RunTitles` id, absent until the run ends).
 
@@ -102,6 +104,16 @@ are counted instead (`4 PROTOCOLOS`). That line takes the bar down to exactly wh
 begin (`Theme.upgradeBanner`), so there is no room for a third. Without protocols the bar does not change.
 
 What they pay is in [progression.md](progression.md#protocols-and-the-weekly-trial).
+
+## Blessings
+
+`BlessingService` owns them ([monetization.md](monetization.md#blessings)). `RunDirector` gets it as
+`blessings` in `start(deps)` and only says when:
+
+- `beginRun()`, in `launchFreshRun`, before the players' builds and health are reset.
+- `onRoomCleared()`, in `finishRoom`, before the payment: Fortuna pays only once it is charged.
+- `clearRun()`, when a run is abandoned for the start screen. A victory or a defeat keeps them, for the
+  result screen.
 
 ## Titles
 

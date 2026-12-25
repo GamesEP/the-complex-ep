@@ -21,6 +21,7 @@ local Server = script.Parent.Parent
 local Admin = require(Server.core.Admin)
 local Dispatcher = require(Server.core.Net.Dispatcher)
 
+local BlessingService = require(Server.features.monetization.BlessingService)
 local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
 local FlagService = require(Server.features.flags.FlagService)
 local HubService = require(Server.features.hub.HubService)
@@ -48,6 +49,7 @@ function Lobby.start()
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
 		saveAsync = ProfileService.saveAsync,
+		onGranted = BlessingService.onGranted,
 		record = LogSink.record,
 	})
 
@@ -60,6 +62,12 @@ function Lobby.start()
 	ProfileService.start({ record = LogSink.record })
 	-- After the profiles, which it reads and watches.
 	ProgressionService.start({
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
+		record = LogSink.record,
+	})
+	-- After the profiles too.
+	BlessingService.start({
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
 		record = LogSink.record,
@@ -109,6 +117,7 @@ function Lobby.start()
 	Dispatcher.connect("BuyTreeNode", ProgressionService.buyTreeNode)
 	Dispatcher.connect("BuyUnlockable", ProgressionService.buyUnlockable)
 	Dispatcher.connect("BuyPerk", ProgressionService.buyPerk)
+	Dispatcher.connect("ArmBlessing", BlessingService.arm)
 	Dispatcher.connect("SetControlSettings", ControlSettingsService.setSettings)
 	Dispatcher.connect("Diagnostic", LogSink.onClientReport)
 	Dispatcher.seal()
@@ -120,6 +129,7 @@ function Lobby.start()
 		-- a teleport owes is written before it starts. First, so an error below cannot skip it and
 		-- leave the profile locked. See docs/persistence.md.
 		task.defer(ProfileService.forget, player)
+		BlessingService.forget(player)
 		ControlSettingsService.forget(player)
 		PartyService.forget(player)
 		SmokeService.forget(player)

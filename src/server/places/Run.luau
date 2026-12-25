@@ -28,6 +28,7 @@ local Admin = require(Server.core.Admin)
 local Dispatcher = require(Server.core.Net.Dispatcher)
 local VfxAssetResolver = require(Server.core.VfxAssetResolver)
 
+local BlessingService = require(Server.features.monetization.BlessingService)
 local CombatService = require(Server.features.combat.CombatService)
 local ControlSettingsService = require(Server.features.controls.ControlSettingsService)
 local DebugService = require(Server.features.debug.DebugService)
@@ -150,6 +151,7 @@ local function startRunLoop(world: Folder)
 		beginRun = ProgressionService.beginRun,
 		payRun = ProgressionService.payRun,
 		payLeaver = ProgressionService.payLeaver,
+		blessings = BlessingService,
 		isAnyoneStanding = ReviveService.isAnyoneStanding,
 		isWipeOfferActive = ReviveService.isWipeOfferActive,
 		onPlayerDied = ReviveService.onCharacterDied,
@@ -224,6 +226,7 @@ local function wireRemotes()
 	Dispatcher.connect("PickUpgrade", UpgradeService.onPickUpgrade)
 	Dispatcher.connect("ReplaceAbility", UpgradeService.onReplaceAbility)
 	Dispatcher.connect("RerollUpgrade", UpgradeService.onRerollUpgrade)
+	Dispatcher.connect("ArmBlessing", BlessingService.arm)
 	Dispatcher.connect("UseAbility", CombatService.useAbility)
 	Dispatcher.connect("Overcharge", CombatService.overcharge)
 	Dispatcher.connect("SetControlSettings", ControlSettingsService.setSettings)
@@ -241,6 +244,7 @@ local function onPlayerRemoving(player: Player)
 	-- Every feature holding per-player state forgets it here. One line per feature, in the
 	-- same file as the joins, so "what leaks when somebody leaves" is answerable by reading
 	-- rather than by grepping for PlayerRemoving.
+	BlessingService.forget(player)
 	CombatService.forget(player)
 	ControlSettingsService.forget(player)
 	DebugService.forget(player)
@@ -267,6 +271,7 @@ function Run.start()
 		updateProfile = ProfileService.update,
 		saveAsync = ProfileService.saveAsync,
 		onGranted = function(player: Player, product: string)
+			BlessingService.onGranted(player)
 			if product == "groupRevive" then
 				ReviveService.onSavedRevive(player)
 			end
@@ -291,6 +296,13 @@ function Run.start()
 	ProgressionService.start({
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
+		extrasFor = BlessingService.extrasFor,
+		record = LogSink.record,
+	})
+	-- After the profiles too.
+	BlessingService.start({
+		readProfile = ProfileService.read,
+		updateProfile = ProfileService.update,
 		record = LogSink.record,
 	})
 
@@ -303,6 +315,8 @@ function Run.start()
 	local world = WorldBuilder.build()
 	Travel.start({ record = LogSink.record })
 	Travel.startReturns({ getDifficulty = RunDirector.getDifficulty, payLeaver = RunDirector.payLeaver })
+	-- Before the run loop, which starts and charges them.
+	BlessingService.startRun({ world = world, isInRun = RunDirector.isInRun, roster = Travel.roster })
 
 	startCombat(world)
 	startRunLoop(world)

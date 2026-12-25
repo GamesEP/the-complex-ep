@@ -1,7 +1,7 @@
 --!strict
 --[[
-	What a player's skill tree and run perks add to their stats, read from the `OwnedNodes` and
-	`OwnedPerks` attributes. Both sides read it here, so a client's prediction and the server's check
+	What a player's skill tree, run perks and the run's combat blessing add to their stats, read from
+	the `OwnedNodes`, `OwnedPerks` and `Blessing` attributes. Both sides read it here, so a client's prediction and the server's check
 	use the same number (roadmap RP-06). See docs/progression.md.
 ]]
 
@@ -23,32 +23,41 @@ type RunBonuses = {
 	heavyChargeMult: number,
 }
 
-type Cached = { nodes: any, perks: any, stats: Stats }
+type Cached = { nodes: any, perks: any, blessing: any, stats: Stats }
 
 local OWNED_NODES = Attr.Player.OwnedNodes
 local OWNED_PERKS = Attr.Player.OwnedPerks
+local BLESSING = Attr.Player.Blessing
 
 local cache: { [Instance]: Cached } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Takes the raw attribute values: nil, a profile that is not ready, is every bonus at 0.
-function PermanentStats.from(nodes: any, perks: any): Stats
+function PermanentStats.from(nodes: any, perks: any, blessing: any): Stats
 	local profile = Progression.emptyProfile()
 	profile.nodes = Progression.decodeIds(nodes)
 	profile.perks = Progression.decodeIds(perks)
+	local stats = Progression.bonuses(profile)
+	local blessed = Config.BLESSINGS[blessing or ""]
+	if blessed and blessed.slot == "combat" then
+		for stat, amount in pairs(blessed.stats) do
+			stats[stat] += amount
+		end
+	end
 	-- Frozen because `of` hands the same table to every caller.
-	return table.freeze(Progression.bonuses(profile))
+	return table.freeze(stats)
 end
 
 -- Cheap enough for every frame: it only decodes again when an attribute changed.
 function PermanentStats.of(player: Instance): Stats
 	local nodes = player:GetAttribute(OWNED_NODES)
 	local perks = player:GetAttribute(OWNED_PERKS)
+	local blessing = player:GetAttribute(BLESSING)
 	local cached = cache[player]
-	if cached and cached.nodes == nodes and cached.perks == perks then
+	if cached and cached.nodes == nodes and cached.perks == perks and cached.blessing == blessing then
 		return cached.stats
 	end
-	local stats = PermanentStats.from(nodes, perks)
-	cache[player] = { nodes = nodes, perks = perks, stats = stats }
+	local stats = PermanentStats.from(nodes, perks, blessing)
+	cache[player] = { nodes = nodes, perks = perks, blessing = blessing, stats = stats }
 	return stats
 end
 
@@ -77,6 +86,12 @@ local function testFrom()
 	local damage = PermanentStats.from("offense_1,offense_a1", nil).damage
 	assert(math.abs(damage - 0.06) < 1e-9, `two damage nodes add up (got {damage})`)
 	assert(PermanentStats.from(nil, "fast_revive").reviveSeconds == 1.5, "a perk counts too")
+
+	local blessed = PermanentStats.from("vitality_1", nil, "bulwark")
+	assert(blessed.maxHealth == 30 and blessed.damage == 0, "a blessing adds to its stat, on top of the tree")
+	assert(PermanentStats.from(nil, nil, "").maxHealth == 0, "no blessing, nothing")
+	assert(PermanentStats.from(nil, nil, "retired").maxHealth == 0, "nor from one this build does not have")
+	assert(PermanentStats.from(nil, nil, "fortune").damage == 0, "Fortuna is no stat of a player")
 end
 
 local function testOf()
@@ -95,6 +110,10 @@ local function testOf()
 	local perk = PermanentStats.of(stub)
 	assert(perk ~= node and perk.rerolls == 1 and perk.maxHealth == 5, "and so is a perk")
 	assert(PermanentStats.of(stub) == perk, "then it is cached again")
+	attributes[Attr.Player.Blessing] = "bulwark"
+	assert(PermanentStats.of(stub).maxHealth == 30, "a blessing is seen when it appears")
+	attributes[Attr.Player.Blessing] = ""
+	assert(PermanentStats.of(stub).maxHealth == 5, "and when it ends")
 end
 
 local function testMerged()

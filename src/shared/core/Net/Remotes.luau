@@ -65,6 +65,8 @@ return {
 	BuyTreeNode = remote("BuyTreeNode"),
 	BuyUnlockable = remote("BuyUnlockable"),
 	BuyPerk = remote("BuyPerk"),
+	-- Prepares a group blessing for the next run (docs/monetization.md).
+	ArmBlessing = remote("ArmBlessing"),
 
 	-- Zero-pause 1-of-3 run upgrades: client picks a card (or replaces slot 1..3) or rerolls the
 	-- offer; server pushes active offer, queue depth and rerolls left to the owning player via

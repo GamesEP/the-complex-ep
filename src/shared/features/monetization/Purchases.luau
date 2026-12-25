@@ -37,9 +37,12 @@ function Purchases.apply(data: ProfileData, purchaseId: string, product: string,
 		data.groupRevives += 1
 	elseif product == "ashBoost" then
 		data.boostEndsAt = math.max(data.boostEndsAt, now) + Config.ASH_BOOST_SECONDS
-	else
+	elseif Config.BLESSINGS[product] then
 		local charges = data.blessings.charges
 		charges[product] = (charges[product] or 0) + 1
+	else
+		-- Not confirmed to Roblox, so a build that does know what it gives can still deliver it.
+		error(`nothing says what "{product}" gives`)
 	end
 	table.insert(ids, purchaseId)
 	while #ids > Config.PURCHASE_IDS_KEPT do
@@ -54,11 +57,21 @@ end
 
 local function testCatalogue()
 	local listed = 0
+	local seen: { [string]: { [number]: string } } = {
+		[Config.ENV_PRODUCTION] = {},
+		[Config.ENV_DEVELOPMENT] = {},
+	}
 	for _, product in ipairs(Config.PRODUCT_ORDER) do
 		local def = Config.PRODUCTS[product]
 		assert(def, `PRODUCT_ORDER names "{product}", which is not in PRODUCTS`)
-		for _, environment in { Config.ENV_PRODUCTION, Config.ENV_DEVELOPMENT } do
-			assert(Config.ENV_IDS[environment][def.idKey], `ENV_IDS.{environment} has no {def.idKey}`)
+		assert(Purchases.apply(ProfileSchema.empty(), "a", product, 100) == "granted", `"{product}" gives something`)
+		for environment, products in pairs(seen) do
+			local id = Config.ENV_IDS[environment][def.idKey]
+			assert(id, `ENV_IDS.{environment} has no {def.idKey}`)
+			if id ~= 0 then
+				assert(not products[id], `{environment}: "{product}" and "{products[id]}" have the same id`)
+				products[id] = product
+			end
 		end
 		listed += 1
 	end
@@ -66,6 +79,8 @@ local function testCatalogue()
 		listed -= 1
 	end
 	assert(listed == 0, "every product is listed once in PRODUCT_ORDER")
+	assert(Config.PRODUCTS.edge.effect == "+20% de daño a todo el grupo, una run", "a text carries the number applied")
+	assert(Config.PRODUCTS.ashBoost.effect == "+100% de Cenizas para ti, 60 minutos", "the boost's too")
 end
 
 local function testProductFor()

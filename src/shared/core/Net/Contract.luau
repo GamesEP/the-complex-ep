@@ -104,6 +104,9 @@ Contract.remotes = {
 	BuyTreeNode = { place = LOBBY, rate = 4, args = { Validate.string } },
 	BuyUnlockable = { place = LOBBY, rate = 4, args = { Validate.string } },
 	BuyPerk = { place = LOBBY, rate = 4, args = { Validate.string } },
+	-- (slot, blessing id or ""). No phase: it means something in the Lobby and on the result screen, and
+	-- BlessingService refuses it during a run.
+	ArmBlessing = { rate = 4, args = { Validate.string, Validate.string } },
 	-- Zero-pause 1-of-3 upgrade picks (offerId, cardIndex [, slotIndex]). No phase: an open offer
 	-- is the gate, and UpgradeService is what knows whether one is open.
 	PickUpgrade = { place = RUN, rate = 6, args = { Validate.number, Validate.number } },

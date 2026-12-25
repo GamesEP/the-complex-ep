@@ -9,7 +9,7 @@ Config.PROFILE_STORE = "Profiles_v1"
 Config.PROFILE_LOAD_SECONDS = 60
 -- How long to wait for a save to be confirmed before calling it failed.
 Config.PROFILE_SAVE_CONFIRM_SECONDS = 30
--- How often a save that is not confirmed yet is tried again, inside that limit.
+-- How long after a save fails it is tried again, inside that limit.
 Config.PROFILE_SAVE_RETRY_SECONDS = 3
 -- A load quicker than this shows no "loading" notice.
 Config.PROFILE_NOTICE_DELAY = 4

@@ -7,8 +7,8 @@ and [`plans/gdd/unlocks.md`](../plans/gdd/unlocks.md).
 | Piece | Does |
 |---|---|
 | `shared/core/Config/Progression.luau` | The amounts, the difficulty multipliers and the catalogue |
-| `shared/features/progression/Progression.luau` | The rules: `payout`, `owed`, `weeklyOwed`, `refusal`, `buy`, `encodeIds`. Pure, with a `selfTest` |
-| `shared/features/progression/PermanentStats.luau` | What the owned nodes and perks add, read by the server's rules and the client's prediction |
+| `shared/features/progression/Progression.luau` | The rules: `payout`, `due` (what one payment still owes), `weeklyOwed`, `refusal`, `buy`, `encodeIds`. Pure, with a `selfTest` |
+| `shared/features/progression/PermanentStats.luau` | What the owned nodes and perks, and the run's combat blessing, add; read by the server's rules and the client's prediction |
 | `shared/features/run/RunFlow.luau` | Counts what a run is paid for; `totals` hands it over |
 | `server/features/progression/ProgressionService.luau` | Pays, sells, and publishes the attributes. Started in both places |
 | `client/features/progression/` | The unlocks screen in the Lobby: `ProgressionStore` and `ui/SkillTree` |
@@ -40,7 +40,7 @@ The profile itself, and what `update` promises, is in [persistence.md](persisten
 ## The ledger
 
 Every payment is for the whole run so far. `ProgressionService` remembers what the run already paid
-each user id and adds only the difference (`Progression.owed`), so paying twice for the same
+each user id and adds only the difference (`Progression.due`), so paying twice for the same
 progress adds nothing.
 
 - It goes up only when `ProfileService.update` answered `true`. A payment that was refused is still
@@ -65,6 +65,14 @@ Which protocols a run has is [run.md](run.md#containment-protocols). They pay in
 - **`clears` goes up once per run won**, for everyone paid for the victory, on any difficulty. The first
   one unlocks the protocols. `RunTotals.won` is false for a victory forced by an admin
   (`RunFlow.State.forced`).
+
+## The blessing and the boost
+
+`extrasFor(player)`, from `BlessingService`, gives `Progression.payout` the two extras that belong to the
+players: `blessing`, the same for the whole group, and `boost`, their own
+([monetization.md](monetization.md#blessings)). They add to the protocols and never multiply, up to
+`CURRENCY_EXTRA_MAX`. Neither goes down during a run, so a payment never has to be taken back. Fortuna
+starts at the first cleared room, and that payment covers what was paid without it.
 
 ## Purchases
 
@@ -101,7 +109,7 @@ On the `Player`, registered in `Attr.Player`:
 | `Currency` | The balance |
 | `OwnedNodes`, `OwnedAbilities`, `OwnedPerks` | Owned ids as text; read them with `Progression.decodeIds` |
 | `RunEarnedEnemies`, `RunEarnedRooms`, `RunEarnedFloors`, `RunEarnedBosses` | The lines of this run's payment |
-| `RunEarnedProtocols` | What the protocols added to it; 0 without any |
+| `RunEarnedProtocols`, `RunEarnedBlessing`, `RunEarnedBoost` | What each extra added to it; 0 without any. With the four above and the trial they add up to the total |
 | `RunEarnedTrial` | 300 in the run that paid the weekly trial, absent in any other |
 | `RunEarnedTotal` | What this run has paid, the trial included |
 | `HasProtocols` | Whether they have won a run. `false`, not absent, without a ready profile |
@@ -119,7 +127,7 @@ profile stops being `ready` during the run they keep the last payment, so read t
 
 `PermanentStats.of(player)` sums what the player owns, one number per `MetaStat`
 (`Config/Progression.luau` says which are fractions, points or flat amounts). It reads the replicated
-`OwnedNodes` and `OwnedPerks`, so the server and that player's client get the same numbers from the
+`OwnedNodes`, `OwnedPerks` and `Blessing`, so the server and that player's client get the same numbers from the
 same call. A server rule and its prediction must both use it, or the HUD and the server disagree.
 
 - The table is frozen and cached until an attribute changes: cheap in a hot path, so nobody copies
@@ -218,7 +226,8 @@ run a second time.
   the bar stays full a little longer. The seconds shown are right.
 - A kill by a poison tick counts for whoever cast the poison. If they have left the game it has no
   killer, so no `dropChance` counts for it.
-- The blessing and the boost are not passed to `Progression.payout` yet: `RP-36` and `RP-37` add them.
+- The result screen does not draw `RunEarnedBlessing` and `RunEarnedBoost` yet (`RP-38`), so in a run
+  with either its lines add up to less than the total.
 
 ## Verifying
 

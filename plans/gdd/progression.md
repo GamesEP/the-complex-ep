@@ -42,7 +42,6 @@ haya progresión.
 
 Con todo a la vez una run paga ×3 como mucho. Las Hazañas y el Reto semanal pagan cantidades fijas
 que ningún extra multiplica. Los máximos están en `Config.CURRENCY_EXTRA_MAX`.
-*(Sin construir: de dónde salen los extras. Hoy todas las runs pagan la base.)*
 
 Lo que sale de esos números en Normal, calculado con las tablas de salas, sin probar jugando:
 
@@ -137,13 +136,16 @@ muestra se lee de Roblox, porque puede cambiar según el país.
 - Se preparan en el Lobby, o en la pantalla de resultado antes de jugar otra vez.
 - La carga se gasta **al limpiar la primera sala**. Un viaje fallido, un corte o una salida antes de
   eso no cuestan nada. Si el dueño se va antes de ese punto, la bendición termina y no se cobra.
+- La Fortuna paga desde que se gasta la carga, primera sala incluida. Una run perdida en la primera sala
+  no gasta la carga ni paga el extra.
 - El HUD y el resultado dicen quién la trajo: *Bendición del Filo, de Ana*.
 
 **Impulso personal:**
 
 - El reloj empieza al comprar y corre también sin estar conectado; la pantalla lo avisa antes de
   pagar. Comprar otro suma 60 minutos.
-- La run que empieza con el impulso activo lo conserva hasta el final, dure lo que dure.
+- La run que empieza con el impulso activo lo conserva hasta el final, dure lo que dure. Uno comprado a
+  mitad de una run cuenta desde la siguiente.
 
 **Dónde se compra:** en la pestaña **Bendiciones** del panel de grupo, en el ascensor del Lobby.
 

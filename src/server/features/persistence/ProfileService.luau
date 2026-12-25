@@ -37,7 +37,14 @@ type Session = {
 	EndSession: (Session) -> (),
 }
 
-type Entry = { status: Status, session: Session? }
+type Entry = {
+	status: Status,
+	session: Session?,
+	-- Requests of this profile that failed, and how many of those a later save already covers.
+	failures: number,
+	covered: number,
+	failedAt: number,
+}
 
 -- The template is what a new player gets: without it their profile is `{}`, which is refused.
 local store: any = (ProfileStore :: any).New(Config.PROFILE_STORE, ProfileSchema.empty())
@@ -50,6 +57,10 @@ local requesting: { [number]: boolean } = {}
 local function setStatus(player: Player, entry: Entry, status: Status)
 	entry.status = status
 	player:SetAttribute(Attr.Player.ProfileStatus, status)
+end
+
+local function profileKey(userId: number): string
+	return `player_{userId}`
 end
 
 local function readySession(player: Player): Session?
@@ -87,7 +98,7 @@ local function load(player: Player, entry: Entry)
 
 	requesting[userId] = true
 	local ok, result = pcall(function(): Session?
-		return store:StartSessionAsync(`player_{userId}`, {
+		return store:StartSessionAsync(profileKey(userId), {
 			Cancel = function(): boolean
 				return not isLoading()
 			end,
@@ -157,7 +168,7 @@ local function onPlayer(player: Player)
 		return
 	end
 	supersede(player.UserId)
-	local entry: Entry = { status = "loading", session = nil }
+	local entry: Entry = { status = "loading", session = nil, failures = 0, covered = 0, failedAt = 0 }
 	entries[player] = entry
 	setStatus(player, entry, "loading")
 	task.spawn(load, player, entry)
@@ -206,9 +217,31 @@ function ProfileService.update(player: Player, change: (ProfileData) -> ()): boo
 	return true
 end
 
--- True once a save holding everything changed so far is confirmed. Yields, and tries the save again
--- while it is not; false after PROFILE_SAVE_CONFIRM_SECONDS, or as soon as the session ends.
+-- The library's `OnError`: one of its data store requests failed.
+local function onRequestFailed(_message: string, storeName: string, key: string)
+	if storeName ~= Config.PROFILE_STORE then
+		return
+	end
+	for player, entry in entries do
+		if profileKey(player.UserId) == key then
+			entry.failures += 1
+			entry.failedAt = os.clock()
+		end
+	end
+end
+
+-- The library queues the saves of a profile one behind another, so another is asked for only once
+-- one has failed: asked for while the last is just slow, they would pile up in front of the player's
+-- final save. One covers every failure before it, whoever asks.
+local function save(entry: Entry, session: Session)
+	entry.covered = entry.failures
+	session:Save()
+end
+
+-- True once a save holding everything changed so far is confirmed. Yields, and saves again after a
+-- failed one; false after PROFILE_SAVE_CONFIRM_SECONDS, or as soon as the session ends.
 function ProfileService.saveAsync(player: Player): boolean
+	local entry = entries[player]
 	local session = readySession(player)
 	local raised = ProfileService.update(player, function(data)
 		data.revision += 1
@@ -228,12 +261,11 @@ function ProfileService.saveAsync(player: Player): boolean
 	end
 	local connection = session.OnAfterSave:Connect(check)
 	local deadline = os.clock() + Config.PROFILE_SAVE_CONFIRM_SECONDS
+	save(entry, session)
 	-- The library does not repeat a save that fails while the session is open.
-	local nextSave = os.clock()
 	while not confirmed and session:IsActive() and os.clock() < deadline do
-		if os.clock() >= nextSave then
-			nextSave = os.clock() + Config.PROFILE_SAVE_RETRY_SECONDS
-			session:Save()
+		if entry.failures > entry.covered and os.clock() >= entry.failedAt + Config.PROFILE_SAVE_RETRY_SECONDS then
+			save(entry, session)
 		end
 		task.wait()
 	end
@@ -261,6 +293,7 @@ end
 
 function ProfileService.start(dependencies: { record: Record })
 	deps = dependencies
+	ProfileStore.OnError:Connect(onRequestFailed)
 	Players.PlayerAdded:Connect(onPlayer)
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)

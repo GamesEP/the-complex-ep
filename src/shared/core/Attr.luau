@@ -37,6 +37,12 @@ Attr.Game = group("Game", {
 -- `workspace.World`: the room and the run, read by every client's HUD.
 Attr.World = group("World", {
 	ArenaModel = "ArenaModel",
+	-- The group blessing in each slot of this run and its owner's display name; "" with none
+	-- (BlessingService).
+	BlessingCombat = "BlessingCombat",
+	BlessingCombatBy = "BlessingCombatBy",
+	BlessingFortune = "BlessingFortune",
+	BlessingFortuneBy = "BlessingFortuneBy",
 	BossHealth = "BossHealth",
 	BossMaxHealth = "BossMaxHealth",
 	BossName = "BossName",
@@ -90,8 +96,15 @@ Attr.Player = group("Player", {
 	AbilitySlot3 = "AbilitySlot3",
 	ArmorShredFactor = "ArmorShredFactor",
 	ArmorShredUntil = "ArmorShredUntil",
+	-- The combat blessing acting on this player in the run, as an id; read by `PermanentStats.of`.
+	Blessing = "Blessing",
+	-- What the saved profile has, as `Blessings.encode` text: "edge:2,wind:1" and "combat:edge".
+	BlessingCharges = "BlessingCharges",
+	BlessingsArmed = "BlessingsArmed",
 	BlockReadyAt = "BlockReadyAt",
 	Blocking = "Blocking",
+	-- When the saved Cenizas boost ends, in Unix time; 0 with none. Absent without a ready profile.
+	BoostEndsAt = "BoostEndsAt",
 	BulwarkReadyAt = "BulwarkReadyAt",
 	BulwarkUntil = "BulwarkUntil",
 	ChargingHeavy = "ChargingHeavy",
@@ -184,6 +197,8 @@ Attr.Player = group("Player", {
 	-- How long the revive channel on this player takes with the rescuers it has now; 0 with none.
 	ReviveSeconds = "ReviveSeconds",
 	-- What this run has paid, for RunResult; absent until it has paid (docs/progression.md).
+	RunEarnedBlessing = "RunEarnedBlessing",
+	RunEarnedBoost = "RunEarnedBoost",
 	RunEarnedBosses = "RunEarnedBosses",
 	RunEarnedEnemies = "RunEarnedEnemies",
 	RunEarnedFloors = "RunEarnedFloors",

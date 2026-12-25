@@ -133,6 +133,7 @@ A group that comes back from a run is still a party (`plans/gdd/systems.md`, Seg
 - **The original leader leads if they are back within `REUNION_SETTLE_SECONDS` (20) of the party forming**; until then, the oldest one present. After that the lead stays where it is.
 - **A late one follows a companion only into a party that companion leads**, never into a stranger's, and only if there is room and it has not launched. That party keeps the leader and settings it has.
 - **Whoever left that group, or was kicked, is not brought back** by sending the ticket again (`State.departed`); an invitation still works. Losing the connection does not count as leaving, but only a teleport from the run brings a ticket: whoever rejoins by hand needs an invitation.
+- **Whom the leader kicked cannot walk back into an open party** (`Party.kicked`); an invitation lifts it. It lasts as long as the party.
 - A launch whose teleport fails keeps all this. Known gap: a companion who returns while the party is locked for that launch is not added when it unlocks, and needs an invitation.
 
 ## Not Yet Verified

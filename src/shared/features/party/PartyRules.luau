@@ -30,6 +30,8 @@ export type Party = {
 	locked: boolean,
 	-- Ordered oldest-to-newest so leader transfer always promotes the longest-standing member.
 	members: { number },
+	-- Whom the leader kicked: an open party is not open to them until they are invited again.
+	kicked: { [number]: boolean }?,
 	-- Set on a party that `Reunion.reunite` formed: whose places it is still putting back, and until when.
 	reunion: Reunion?,
 }
@@ -367,6 +369,9 @@ function PartyRules.joinOpen(state: State, userId: number, partyId: string): (bo
 	if table.find(target.members, userId) ~= nil then
 		return true, nil
 	end
+	if target.kicked and target.kicked[userId] then
+		return false, "kicked"
+	end
 	if #target.members >= Config.PARTY_MAX_PLAYERS then
 		return false, "party_full"
 	end
@@ -496,6 +501,9 @@ function PartyRules.respondInvite(
 	table.insert(party.members, targetId)
 	state.playerParty[targetId] = party.id
 	state.invited[targetId] = nil
+	if party.kicked then
+		party.kicked[targetId] = nil
+	end
 	return true, "joined"
 end
 
@@ -517,6 +525,9 @@ function PartyRules.kick(state: State, leaderId: number, targetId: number): (boo
 		return false, "target_not_in_party"
 	end
 	PartyRules.leave(state, targetId)
+	local kicked: { [number]: boolean } = party.kicked or {}
+	kicked[targetId] = true
+	party.kicked = kicked
 	return true, nil
 end
 
@@ -612,6 +623,8 @@ local function testParties()
 	-- 3. Leader kicks member 104, switches to private; open join now refused.
 	assert((PartyRules.kick(s, 101, 104)) == true, "leader kicks member 4")
 	assert(#p1.members == 3 and PartyRules.getPlayerParty(s, 104) == nil, "kicked member removed")
+	local okBack, errBack = PartyRules.joinOpen(s, 104, p1.id)
+	assert(not okBack and errBack == "kicked", "a kicked player does not walk back in")
 	assert((PartyRules.setPrivacy(s, 101, "private")) == true, "leader sets party private")
 	local okPrivJoin, errPrivJoin = PartyRules.joinOpen(s, 105, p1.id)
 	assert(not okPrivJoin and errPrivJoin == "party_private", "private party refuses direct join")

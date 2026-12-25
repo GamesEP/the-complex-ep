@@ -76,7 +76,7 @@ salir, expulsar e iniciar la run son remotos declarados en el contrato.
 
 **Reglas cerradas (`HS-03`):**
 - **Grupo privado:** solo por invitación del líder (sin botón de "pedir unirse" para evitar spam en móvil).
-- **Expulsión y traspaso de líder:** el líder puede expulsar miembros mientras están en el Hub; si el líder se desconecta, el liderazgo pasa automáticamente al miembro más antiguo del grupo.
+- **Expulsión y traspaso de líder:** el líder puede expulsar miembros mientras están en el Hub, y el expulsado solo vuelve con una invitación, aunque el grupo esté abierto; si el líder se desconecta, el liderazgo pasa automáticamente al miembro más antiguo del grupo.
 - **Desconexión en run:** no hay reconexión a mitad de una run en v1 (coherente con el cierre del grupo al iniciar). Si un jugador abandona la run, las **salas siguientes** re-escalan la dificultad al número de jugadores activos restantes.
 
 ### Seguir juntos después de la run

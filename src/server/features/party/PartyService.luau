@@ -21,6 +21,7 @@ local Remotes = require(Shared.core.Net.Remotes)
 local Reunion = require(Shared.features.party.Reunion)
 
 local GroupProtocols = require(script.Parent.GroupProtocols)
+local Telemetry = require(script.Parent.Parent.Parent.core.Net.Telemetry)
 
 local PartyService = {}
 
@@ -211,6 +212,8 @@ function PartyService.joinParty(player: Player, partyId: string)
 			text = "Ese grupo es privado (requiere invitación)."
 		elseif err == "party_locked" then
 			text = "Ese grupo ya está entrando en una run."
+		elseif err == "kicked" then
+			text = "Te expulsaron de ese grupo. Solo puedes volver con una invitación."
 		end
 		notify(player, "notice", { tone = "warn", text = text })
 		return
@@ -343,6 +346,7 @@ end
 function PartyService.requestLaunch(player: Player)
 	-- Before anything is locked, so there is nothing to undo.
 	if not canLaunch(player) then
+		Telemetry.reject(player, "StartRun", "paused")
 		notify(player, "launchFailed", {
 			reason = "paused",
 			text = "Las runs están en pausa por mantenimiento. Prueba en unos minutos.",

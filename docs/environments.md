@@ -231,7 +231,8 @@ and 3am is not when anybody should be deriving the precedence from the code. `Fl
 asserts it.
 
 A failed DataStore read keeps the last good table rather than falling back to the defaults: a
-blip must not quietly re-enable the thing somebody just turned off.
+blip must not quietly re-enable the thing somebody just turned off. **A new server has no last good
+table**: until its first read answers it uses the defaults, and the default of a kill switch is on.
 
 ### Kill switches
 

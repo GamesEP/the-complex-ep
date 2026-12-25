@@ -61,6 +61,8 @@ local MAX_TRIP_MS = 5 * 60 * 1000
 -- Above PARTY_MAX_PLAYERS on purpose: this is a shape bound against a forged roster, not the rule.
 local MAX_MEMBERS = 16
 local MAX_JOB_ID_LENGTH = 64
+-- A party id is `party_` and a number; a difficulty and a privacy are one word.
+local MAX_NAME_LENGTH = 32
 -- Room for every protocol id and to spare: a bound against a forged value, not the rule.
 local MAX_PROTOCOLS_LENGTH = 128
 
@@ -110,16 +112,20 @@ local function isJobId(value: any): boolean
 	return type(value) == "string" and #value <= MAX_JOB_ID_LENGTH and string.match(value, "^[%w%-]+$") ~= nil
 end
 
+local function isName(value: any): boolean
+	return type(value) == "string" and #value <= MAX_NAME_LENGTH
+end
+
 function TravelPlan.parseArrival(teleportData: any): Arrival
 	local arrival: Arrival = {}
 	if type(teleportData) ~= "table" then
 		return arrival
 	end
 	local data = teleportData :: { [string]: any }
-	if type(data.difficulty) == "string" then
+	if isName(data.difficulty) then
 		arrival.difficulty = data.difficulty
 	end
-	if type(data.partyId) == "string" then
+	if isName(data.partyId) then
 		arrival.partyId = data.partyId
 	end
 	if type(data.sentAtMs) == "number" and data.sentAtMs == data.sentAtMs then
@@ -134,7 +140,7 @@ function TravelPlan.parseArrival(teleportData: any): Arrival
 	if type(data.leaderId) == "number" and data.leaderId == data.leaderId then
 		arrival.leaderId = data.leaderId
 	end
-	if type(data.privacy) == "string" then
+	if isName(data.privacy) then
 		arrival.privacy = data.privacy
 	end
 	if type(data.protocols) == "string" and #data.protocols <= MAX_PROTOCOLS_LENGTH then
@@ -322,8 +328,8 @@ function TravelPlan.parseTicket(teleportData: any): Ticket?
 	if
 		not members
 		or not isJobId(data.runId)
-		or type(data.privacy) ~= "string"
-		or type(data.difficulty) ~= "string"
+		or not isName(data.privacy)
+		or not isName(data.difficulty)
 		or type(data.leaderId) ~= "number"
 		or not table.find(members, data.leaderId)
 	then
@@ -418,6 +424,9 @@ local function testLaunchHints()
 	local wrong = TravelPlan.parseArrival({ leaderId = "5", privacy = 1 })
 	assert(wrong.leaderId == nil and wrong.privacy == nil, "wrongly typed hints are dropped")
 	assert(TravelPlan.parseArrival({ leaderId = 0 / 0 }).leaderId == nil, "a NaN leader is dropped")
+	local long = string.rep("a", MAX_NAME_LENGTH + 1)
+	local bloated = TravelPlan.parseArrival({ partyId = long, difficulty = long, privacy = long })
+	assert(next(bloated) == nil, "no name is longer than any the Lobby writes")
 end
 
 local function testProtocolHint()

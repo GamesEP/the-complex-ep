@@ -31,6 +31,9 @@ type Saved = {
 	preferences: Preferences.Values,
 }
 
+-- Longer than any scheme id, the only setting that is a string.
+local MAX_VALUE_LENGTH = 32
+
 local deps: Dependencies = {}
 
 -- Studio without API access cannot open a DataStore; players still get live in-session switching.
@@ -83,6 +86,18 @@ local function flatten(settings: Saved): { [string]: any }
 		flat[key] = value
 	end
 	return flat
+end
+
+-- The fields of `payload` that a setting reads, so what waits for the read is never bigger than that.
+local function knownFields(payload: { [any]: any }): { [string]: any }
+	local known: { [string]: any } = {}
+	for field in pairs(flatten(sanitize(nil))) do
+		local value = payload[field]
+		if type(value) ~= "table" and (type(value) ~= "string" or #value <= MAX_VALUE_LENGTH) then
+			known[field] = value
+		end
+	end
+	return known
 end
 
 local function publish(player: Player, settings: Saved)
@@ -178,7 +193,7 @@ end
 function ControlSettingsService.setSettings(player: Player, payload: { [any]: any })
 	local patches = loading[player]
 	if patches then
-		table.insert(patches, payload)
+		table.insert(patches, knownFields(payload))
 	end
 	publish(player, merge(currentSettings[player] or sanitize(nil), payload))
 	scheduleSave(player)

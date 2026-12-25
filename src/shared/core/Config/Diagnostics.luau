@@ -40,5 +40,7 @@ Config.DIAG_CLIENT_RATE = 1
 -- Distinct causes kept from every client of one server together. The names are the client's, so
 -- without a limit one of them could grow the key past what a DataStore takes and lose the server's own.
 Config.DIAG_CLIENT_CAUSES = 60
+-- And how much of the tail they may fill between them.
+Config.DIAG_CLIENT_TAIL = 150
 
 return Config

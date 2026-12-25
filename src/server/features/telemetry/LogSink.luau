@@ -57,6 +57,8 @@ local dirty = false
 -- How many of `causes` came from clients, and how many entries nobody has written yet.
 local clientCauses = 0
 local unwritten = 0
+-- How many entries of `tail` came from clients.
+local clientTail = 0
 local lastFlushAt = -math.huge
 local writes, failures = 0, 0
 local started = os.time()
@@ -93,13 +95,36 @@ local function fieldText(fields: { [string]: any }?): string
 	for _, key in ipairs(keys) do
 		table.insert(parts, `{key}={tostring(fields[key])}`)
 	end
-	return storable(table.concat(parts, " "))
+	return clip(table.concat(parts, " "))
+end
+
+local function isClientArea(area: string?): boolean
+	return area ~= nil and area:sub(1, #CLIENT_AREA) == CLIENT_AREA
+end
+
+local function dropAt(index: number)
+	local entry = table.remove(tail, index)
+	if entry and isClientArea(entry.area) then
+		clientTail -= 1
+	end
 end
 
 local function push(entry)
 	table.insert(tail, entry)
+	if isClientArea(entry.area) then
+		clientTail += 1
+	end
+	-- Over their share, clients push out each other's entries and not the server's.
+	if clientTail > Config.DIAG_CLIENT_TAIL then
+		for index, old in ipairs(tail) do
+			if isClientArea(old.area) then
+				dropAt(index)
+				break
+			end
+		end
+	end
 	while #tail > Config.DIAG_MAX_ENTRIES do
-		table.remove(tail, 1)
+		dropAt(1)
 	end
 	dirty = true
 	unwritten += 1
@@ -119,7 +144,7 @@ local function countCause(
 )
 	local cause = causes[key]
 	if not cause then
-		if area:sub(1, #CLIENT_AREA) == CLIENT_AREA then
+		if isClientArea(area) then
 			if clientCauses >= Config.DIAG_CLIENT_CAUSES then
 				return
 			end

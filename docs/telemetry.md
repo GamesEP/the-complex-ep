@@ -68,7 +68,7 @@ read-back for a trip you just made.
 
 The buffer is bounded twice: distinct causes are counted rather than repeated, and the tail is
 capped. The names of a client's causes are the client's, so all of them together stop at
-`DIAG_CLIENT_CAUSES`; past that a new one is only in the tail. Text that is not valid UTF-8 has its odd
+`DIAG_CLIENT_CAUSES`; past that a new one is only in the tail, where clients share `DIAG_CLIENT_TAIL` entries. Text that is not valid UTF-8 has its odd
 bytes replaced first, because one such string makes a DataStore refuse the whole table. What survives a storm is the first of each kind and the most recent lines — which is what
 a post-mortem actually reads.
 

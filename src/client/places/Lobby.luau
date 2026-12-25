@@ -22,6 +22,7 @@ local GothicCursor = require(Client.ui.GothicCursor)
 local SoundPlayer = require(Client.core.SoundPlayer)
 local VfxBudget = require(Client.core.VfxBudget)
 
+local Abyss = require(Client.features.world.Abyss)
 local BuildStamp = require(Client.features.environment.ui.BuildStamp)
 local ControlStore = require(Client.features.controls.stores.ControlStore)
 local ControlsModal = require(Client.features.controls.ui.ControlsModal)
@@ -54,6 +55,7 @@ function Lobby.start()
 	LoadingCurtain.start()
 
 	IsoCamera.start()
+	Abyss.start()
 	SoundPlayer.start()
 	PreferencesApplier.start({
 		setMusic = SoundPlayer.setBgmVolumeScale,

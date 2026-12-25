@@ -316,6 +316,31 @@ function PartyRules.invite(state: State, leaderId: number, targetId: number, now
 	return invite, nil
 end
 
+-- Invites on behalf of a player who may have no party: it opens a private one for them, and undoes it
+-- if the invitation cannot be sent. Undoing it is not leaving, so a player who was waiting for the
+-- group they came back from still is.
+function PartyRules.inviteWithParty(
+	state: State,
+	userId: number,
+	targetId: number,
+	soloDifficulty: any?,
+	now: number
+): (Invite?, string?)
+	if PartyRules.getPlayerParty(state, userId) then
+		return PartyRules.invite(state, userId, targetId, now)
+	end
+	local waiting = state.returns[userId]
+	-- Set aside, or `leave` below would take it for leaving the group.
+	state.returns[userId] = nil
+	PartyRules.createParty(state, userId, "private", soloDifficulty)
+	local invite, err = PartyRules.invite(state, userId, targetId, now)
+	if not invite then
+		PartyRules.leave(state, userId)
+	end
+	state.returns[userId] = waiting
+	return invite, err
+end
+
 function PartyRules.respondInvite(
 	state: State,
 	targetId: number,
@@ -400,11 +425,10 @@ function PartyRules.lockForRun(state: State, userId: number, soloDifficulty: any
 	if party.locked then
 		return nil, "party_locked"
 	end
+	-- The members stay in `returns`: if the teleport fails, whoever returns next still finds them.
+	-- If it works, leaving the server ends their wait.
 	party.locked = true
 	clearInvitesForParty(state, party.id)
-	for _, memberId in ipairs(party.members) do
-		state.returns[memberId] = nil
-	end
 	return {
 		partyId = party.id,
 		leaderId = party.leaderId,
@@ -526,14 +550,15 @@ local function formReunion(state: State, group: { number }, now: number): (Party
 	end
 	party.reunion = reunion
 	restoreOrder(party, reunion)
-	return party, nil
+	return party, "formed"
 end
 
 --[[
 	Puts a player who came back from a run with `ticket` together with the companions who are
 	already here. They follow a companion only into a party that companion leads, never into a
 	stranger's; that party keeps the settings and leader it has unless `reunite` formed it moments
-	ago. `nil, "waiting"` leaves them remembered, for the next one to return.
+	ago. The second value says whether the party was "formed" now or "joined", or why there is none:
+	`nil, "waiting"` leaves them remembered, for the next one to return.
 ]]
 function PartyRules.reunite(state: State, userId: number, ticket: Ticket, now: number): (Party?, string?)
 	if not table.find(ticket.members, userId) then
@@ -559,7 +584,7 @@ function PartyRules.reunite(state: State, userId: number, ticket: Ticket, now: n
 				if reunion and reunion.runId == ticket.runId and now < reunion.settlesAt then
 					restoreOrder(party, reunion)
 				end
-				return party, nil
+				return party, "joined"
 			end
 			full = true
 		end
@@ -675,8 +700,8 @@ local function testReunionForms()
 		local alone, why = PartyRules.reunite(s, order[1], ticket, 100)
 		assert(alone == nil and why == "waiting", "one alone waits for the others")
 		assert(describe(s, order[1]) == "none", "and waits without a party")
-		local party, err = PartyRules.reunite(s, order[2], ticket, 101)
-		assert(party and err == nil and describe(s, 1) == "2: 1,2", "two return and the original leader leads")
+		local party, how = PartyRules.reunite(s, order[2], ticket, 101)
+		assert(party and how == "formed" and describe(s, 1) == "2: 1,2", "two return and the original leader leads")
 		assert(PartyRules.getPlayerParty(s, 2) == party, "both are in the same party")
 		assert(party.difficulty == "hard" and party.privacy == "open", "with the settings they left with")
 		local again, inParty = PartyRules.reunite(s, 1, ticket, 102)
@@ -712,7 +737,8 @@ local function testReunionSettles()
 	PartyRules.reunite(s, 4, ticket, 100)
 	PartyRules.reunite(s, 3, ticket, 100)
 	assert(describe(s, 3) == "3: 3,4", "without the leader the oldest one leads")
-	PartyRules.reunite(s, 1, ticket, 110)
+	local _, how = PartyRules.reunite(s, 1, ticket, 110)
+	assert(how == "joined", "a later one joins the party that is already there")
 	assert(describe(s, 3) == "1: 1,3,4", "an older one takes over while the group settles")
 	PartyRules.reunite(s, 2, ticket, settled - 0.1)
 	assert(describe(s, 3) == "2: 1,2,3,4", "and the original leader does, if they make it in time")
@@ -833,10 +859,14 @@ local function testReunionForgets()
 	assert(describe(s, 2) == "1: 1,2", "but somebody who only lost the connection gets back in")
 
 	s = reunited()
-	assert(PartyRules.lockForRun(s, 1), "the pair launches")
-	assert(next(s.returns) == nil, "a launch ends the reunion for the whole party")
+	local launch = PartyRules.lockForRun(s, 1)
+	assert(launch, "the pair launches")
 	local _, launched = PartyRules.reunite(s, 3, ticket, 101)
 	assert(launched == "waiting", "a party on its way to a run takes nobody")
+	PartyRules.removePlayer(s, 3)
+	PartyRules.unlockParty(s, launch.partyId)
+	PartyRules.reunite(s, 3, ticket, 102)
+	assert(describe(s, 3) == "1: 1,2,3", "but one whose teleport failed still takes its own back")
 
 	s = PartyRules.new()
 	PartyRules.reunite(s, 1, ticket, 100)
@@ -847,6 +877,32 @@ local function testReunionForgets()
 	assert(next(s.returns) == nil, "and so does launching alone")
 end
 
+local function testInviteWhileWaiting()
+	local ticket = testTicket(1, { 1, 2 })
+	local s = PartyRules.new()
+	PartyRules.reunite(s, 1, ticket, 100)
+	local none, why = PartyRules.inviteWithParty(s, 1, 1, "hard", 100)
+	assert(none == nil and why == "cannot_invite_self", "an invitation that cannot be sent")
+	assert(describe(s, 1) == "none", "leaves no party behind")
+	assert(next(s.departed) == nil, "does not count as leaving the group")
+	PartyRules.reunite(s, 2, ticket, 101)
+	assert(describe(s, 2) == "1: 1,2", "nor ends the wait for the group")
+
+	s = PartyRules.new()
+	PartyRules.reunite(s, 1, ticket, 100)
+	assert(PartyRules.inviteWithParty(s, 1, 50, "hard", 100), "one that can be sent")
+	local own = PartyRules.getPlayerParty(s, 1)
+	assert(own and own.privacy == "private" and own.difficulty == "hard", "opens a private party for it")
+	assert(PartyRules.inviteWithParty(s, 1, 51, "easy", 100), "and the next one")
+	assert(PartyRules.getPlayerParty(s, 1) == own, "comes from the same party")
+	PartyRules.reunite(s, 2, ticket, 101)
+	assert(describe(s, 2) == "1: 1,2", "which the group still comes back to")
+
+	PartyRules.kick(s, 1, 2)
+	assert(PartyRules.inviteWithParty(s, 1, 1, "hard", 102) == nil, "a refused invitation")
+	assert(PartyRules.getPlayerParty(s, 1) == own, "does not undo a party that was already there")
+end
+
 function PartyRules.selfTest()
 	testParties()
 	testReunionForms()
@@ -854,6 +910,7 @@ function PartyRules.selfTest()
 	testReunionForged()
 	testReunionFollows()
 	testReunionForgets()
+	testInviteWhileWaiting()
 end
 
 return PartyRules

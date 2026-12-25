@@ -153,6 +153,9 @@ Attr.Player = group("Player", {
 	ProtectFieldReadyAt = "ProtectFieldReadyAt",
 	ProtectShieldHP = "ProtectShieldHP",
 	ProtectShieldMaxHP = "ProtectShieldMaxHP",
+	-- The trip back to the Lobby: "" (or absent), "going" while it is being tried, "failed" once it
+	-- is over for good and the player can ask again (Travel).
+	ReturnTrip = "ReturnTrip",
 	ReviveProgress = "ReviveProgress",
 	-- How long the revive channel on this player takes with the rescuers it has now; 0 with none.
 	ReviveSeconds = "ReviveSeconds",

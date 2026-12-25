@@ -1,11 +1,11 @@
 --!strict
 --[[
 	Moving players between the two places: a party from the Lobby into a private Run server, and
-	a player from a Run back to the Lobby (`plans/gdd/systems.md`, Grupos).
+	a group from a Run back to the Lobby it left (`plans/gdd/systems.md`, Grupos).
 
-	Both directions live here because both places need one half each and the two halves share the
-	failure handling. The rules — can a teleport happen from here, what an arrival may be believed
-	about — are `shared/features/travel/TravelPlan`. See docs/places.md.
+	Each place needs one half. The rules are `shared/features/travel`: `TravelPlan` says whether a
+	teleport can happen from here and what teleport data may be believed about, `ReturnTrips` who
+	is on the way home and what is tried after a failure. See docs/places.md.
 ]]
 
 local HttpService = game:GetService("HttpService")
@@ -14,19 +14,31 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TeleportService = game:GetService("TeleportService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Environment = require(Shared.core.Environment)
+local ReturnTrips = require(Shared.features.travel.ReturnTrips)
 local TravelPlan = require(Shared.features.travel.TravelPlan)
 
 local Travel = {}
 
 type Record = (string, string, string, { [string]: any }?) -> ()
 
+-- How often a Run with somebody on the way home looks for a retry that is due.
+local RETRY_POLL_SECONDS = 0.25
+
 local onLaunchFailed: ((Player, string) -> ())? = nil
 local isSmokeLaunch: ((TravelPlan.Launch) -> boolean)? = nil
 local record: Record? = nil
 local lastAttemptAt: { [number]: number } = {}
 local arrivals: { [Player]: TravelPlan.Arrival } = {}
+
+-- The Run's half. `seen` keeps players who left: early and late returners must list each other.
+local seen: { TravelPlan.Arrived } = {}
+local trips: ReturnTrips.State = ReturnTrips.new()
+local isRetrying = false
+local getDifficulty: (() -> string)? = nil
+local payLeaver: ((Player) -> ())? = nil
 
 local function nowMs(): number
 	return DateTime.now().UnixTimestampMillis
@@ -43,6 +55,13 @@ local function teleport(placeId: number, players: { Player }, options: TeleportO
 		TeleportService:TeleportAsync(placeId, players, options)
 	end)
 	return ok, if ok then nil else tostring(err)
+end
+
+local function teleportDataOf(player: Player): any
+	local ok, joinData = pcall(function()
+		return player:GetJoinData()
+	end)
+	return if ok and type(joinData) == "table" then joinData.TeleportData else nil
 end
 
 -- Sends `launch.members` into one fresh private Run server. `false, reason` when it did not start;
@@ -79,7 +98,7 @@ function Travel.launchParty(launch: TravelPlan.Launch): (boolean, string?)
 	-- The smoke flag rides the teleport data so the Run knows to send the party back; the Run
 	-- asks `SmokePlan` before believing it. See docs/places.md#the-smoke-test.
 	local smoke = isSmokeLaunch ~= nil and isSmokeLaunch(launch)
-	options:SetTeleportData(TravelPlan.launchData(launch, nowMs(), smoke))
+	options:SetTeleportData(TravelPlan.launchData(launch, nowMs(), smoke, game.JobId))
 
 	local ok, err = teleport(runPlaceId, players, options)
 	if not ok then
@@ -89,19 +108,117 @@ function Travel.launchParty(launch: TravelPlan.Launch): (boolean, string?)
 	return true, nil
 end
 
--- Sends one player back to a public Lobby server. `false, "unavailable"` where there is no Lobby
--- to go to (a place file in Studio, an unregistered universe), so the caller can fall back.
-function Travel.returnToLobby(player: Player): (boolean, string?)
-	local lobbyPlaceId = Environment.id("LOBBY_PLACE_ID")
-	if not TravelPlan.canTeleport(lobbyPlaceId, game.PlaceId, game.GameId) then
+-- The player stays here: `ReturnTrip` is what tells them, and lets them ask again.
+local function giveUp(player: Player, result: string, message: string)
+	player:SetAttribute(Attr.Player.ReturnTrip, "failed")
+	report("return-failed", message, { userId = player.UserId, result = result })
+end
+
+-- One teleport home for everyone in `send` who is still here.
+local function sendHome(send: ReturnTrips.Send)
+	local players: { Player } = {}
+	for _, userId in ipairs(send.userIds) do
+		local player = Players:GetPlayerByUserId(userId)
+		if player then
+			-- Before every attempt: a retry can start well after the first, with the run still going
+			-- and more to pay. Once it starts, the next server may hold the profile.
+			if payLeaver then
+				payLeaver(player)
+			end
+			table.insert(players, player)
+		end
+	end
+	if #players == 0 then
+		return
+	end
+
+	local home = if send.toHome then TravelPlan.homeServer(seen) else nil
+	local difficulty = if getDifficulty then getDifficulty() else Config.DEFAULT_DIFFICULTY
+	local ticket = TravelPlan.ticketFor(game.JobId, seen, difficulty)
+	local options = Instance.new("TeleportOptions")
+	if home then
+		options.ServerInstanceId = home
+	end
+	options:SetTeleportData(TravelPlan.returnData(ticket, nowMs()))
+
+	local fields = { count = #players, to = if home then "home" else "public", serverId = home }
+	local ok, err = teleport(Environment.id("LOBBY_PLACE_ID"), players, options)
+	if ok then
+		report("returned", `{#players} sent to the Lobby`, fields)
+		return
+	end
+	report("return-failed", err or "", fields)
+	-- An error names no result and no player: it is a plain failure of everyone in the call.
+	for _, player in ipairs(players) do
+		if ReturnTrips.fail(trips, player.UserId, "Failure", os.clock(), nil, send.trip) == "over" then
+			giveUp(player, "Failure", err or "")
+		end
+	end
+end
+
+-- Runs while anybody is on the way home. Each teleport has its own thread, because the call yields
+-- and another trip's retry must not wait for it.
+local function watchTrips()
+	if isRetrying then
+		return
+	end
+	isRetrying = true
+	task.spawn(function()
+		while next(trips) ~= nil do
+			task.wait(RETRY_POLL_SECONDS)
+			local sends, silent = ReturnTrips.step(trips, os.clock())
+			for _, userId in ipairs(silent) do
+				local player = Players:GetPlayerByUserId(userId)
+				if player then
+					giveUp(player, "Silent", "the teleport neither left nor failed")
+				end
+			end
+			for _, send in ipairs(sends) do
+				task.spawn(sendHome, send)
+			end
+		end
+		isRetrying = false
+	end)
+end
+
+-- Sends `players` back together to the Lobby server they left from, or to a public one. Does not
+-- wait for the teleport: `Attr.Player.ReturnTrip` says how each player's trip goes. Whoever is
+-- already on the way, or gone, is left alone. `false, "unavailable"` where there is no Lobby to go
+-- to (a place file in Studio, an unregistered universe), so the caller can fall back.
+function Travel.returnToLobby(players: { Player }): (boolean, string?)
+	if not TravelPlan.canTeleport(Environment.id("LOBBY_PLACE_ID"), game.PlaceId, game.GameId) then
 		return false, "unavailable"
 	end
-	local ok, err = teleport(lobbyPlaceId, { player }, nil)
-	if not ok then
-		report("return-failed", err or "", { userId = player.UserId, lobbyPlaceId = lobbyPlaceId })
-		return false, "teleport_failed"
+	local userIds: { number } = {}
+	for _, player in ipairs(players) do
+		if player.Parent ~= nil then
+			table.insert(userIds, player.UserId)
+		end
+	end
+	if #userIds == 0 then
+		return false, "no_players"
+	end
+	local send = ReturnTrips.begin(trips, userIds, TravelPlan.homeServer(seen) ~= nil, os.clock())
+	if send then
+		for _, userId in ipairs(send.userIds) do
+			local player = Players:GetPlayerByUserId(userId)
+			if player then
+				player:SetAttribute(Attr.Player.ReturnTrip, "going")
+			end
+		end
+		task.spawn(sendHome, send)
+		watchTrips()
 	end
 	return true, nil
+end
+
+-- A new run starts with everyone who is here. Nobody still waiting for a retry is pulled out of it;
+-- a teleport Roblox has already accepted cannot be called back.
+function Travel.cancelReturns()
+	table.clear(trips)
+	for _, player in Players:GetPlayers() do
+		player:SetAttribute(Attr.Player.ReturnTrip, "")
+	end
 end
 
 -- What this player's teleport data says about the party they arrived with. Parsed once: join data
@@ -111,10 +228,7 @@ function Travel.arrival(player: Player): TravelPlan.Arrival
 	if cached then
 		return cached
 	end
-	local ok, joinData = pcall(function()
-		return player:GetJoinData()
-	end)
-	local arrival = TravelPlan.parseArrival(if ok and type(joinData) == "table" then joinData.TeleportData else nil)
+	local arrival = TravelPlan.parseArrival(teleportDataOf(player))
 	arrivals[player] = arrival
 
 	-- The one number that says whether the place split is fast enough, from the only side that
@@ -126,9 +240,47 @@ function Travel.arrival(player: Player): TravelPlan.Arrival
 	return arrival
 end
 
+-- The ticket a player came back from a run with, if they did.
+function Travel.ticket(player: Player): TravelPlan.Ticket?
+	return TravelPlan.parseTicket(teleportDataOf(player))
+end
+
 function Travel.forget(player: Player)
 	lastAttemptAt[player.UserId] = nil
 	arrivals[player] = nil
+	ReturnTrips.remove(trips, player.UserId)
+end
+
+local function eachPlayer(callback: (Player) -> ())
+	Players.PlayerAdded:Connect(callback)
+	for _, player in Players:GetPlayers() do
+		task.spawn(callback, player)
+	end
+end
+
+-- The Lobby's half of the trip home: calls `onReturned` for each player who joins with a ticket.
+function Travel.watchTickets(onReturned: (Player, TravelPlan.Ticket) -> ())
+	eachPlayer(function(player: Player)
+		local ticket = Travel.ticket(player)
+		if ticket then
+			onReturned(player, ticket)
+		end
+	end)
+end
+
+-- The Run's half: remembers who arrives, for the ticket they go home with. `payLeaver` settles what
+-- the run owes a player, and is called before each teleport.
+function Travel.startReturns(deps: { getDifficulty: () -> string, payLeaver: (Player) -> () })
+	getDifficulty = deps.getDifficulty
+	payLeaver = deps.payLeaver
+	eachPlayer(function(player: Player)
+		for _, arrived in ipairs(seen) do
+			if arrived.userId == player.UserId then
+				return
+			end
+		end
+		table.insert(seen, { userId = player.UserId, arrival = Travel.arrival(player) })
+	end)
 end
 
 function Travel.start(deps: {
@@ -141,10 +293,22 @@ function Travel.start(deps: {
 	isSmokeLaunch = deps.isSmokeLaunch
 
 	TeleportService.TeleportInitFailed:Connect(
-		function(player: Player, result: Enum.TeleportResult, errorMessage: string)
-			report("init-failed", errorMessage, { userId = player.UserId, result = tostring(result) })
+		function(
+			player: Player,
+			result: Enum.TeleportResult,
+			errorMessage: string,
+			_placeId: number,
+			options: TeleportOptions?
+		)
+			report("init-failed", errorMessage, { userId = player.UserId, result = result.Name })
+			-- The Lobby only launches and the Run only returns, so a place has one of the two.
 			if onLaunchFailed then
 				onLaunchFailed(player, errorMessage)
+				return
+			end
+			local wasHome = if options then options.ServerInstanceId ~= "" else nil
+			if ReturnTrips.fail(trips, player.UserId, result.Name, os.clock(), wasHome) == "over" then
+				giveUp(player, result.Name, errorMessage)
 			end
 		end
 	)

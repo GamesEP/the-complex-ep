@@ -38,7 +38,8 @@ local combatService: any = nil
 local dropService: any = nil
 local enemyService: any = nil
 local upgradeService: any = nil
-local onReturnLobbyRequest: ((Player) -> ())? = nil
+local onReturnLobbyRequest: (({ Player }) -> ())? = nil
+local cancelReturns: (() -> ())? = nil
 local getArrival: ((Player) -> Arrival)? = nil
 -- False while the player's saved profile is loading. Absent means settled.
 local isProfileSettled: ((Player) -> boolean)? = nil
@@ -394,6 +395,10 @@ end
 local function launchFreshRun()
 	runGeneration += 1
 	local myGen = runGeneration
+	-- Before anything else: whoever is still here plays this run, and is not teleported out of it.
+	if cancelReturns then
+		cancelReturns()
+	end
 	stopBoard()
 	resetRunState()
 	beginPayments()
@@ -500,16 +505,21 @@ function RunDirector.retryRun(_player: Player)
 	launchOnceSettled()
 end
 
--- Remote "ReturnToHub()". Leaves the run for the Lobby place, from RunResult or mid-run. Only a
--- Run serves it (the contract's `place`).
-function RunDirector.returnToHub(player: Player)
-	-- Before the teleport: once it starts, the next server may already hold the profile
-	-- (docs/persistence.md).
+-- Pays one player for the run so far. Safe to repeat. Called before each teleport home: once one
+-- starts, the next server may already hold the profile (docs/persistence.md).
+function RunDirector.payLeaver(player: Player)
 	if payLeaverFn and flow.status ~= "preparing" then
 		payLeaverFn(player, RunFlow.totals(flow, currentDifficulty))
 	end
+end
+
+-- Remote "ReturnToHub()". Leaves the run for the Lobby place, from RunResult or mid-run. Only a
+-- Run serves it (the contract's `place`).
+function RunDirector.returnToHub(player: Player)
+	-- Here too, for a Run with no Lobby to go to: it resets instead, and the run is lost with it.
+	RunDirector.payLeaver(player)
 	if onReturnLobbyRequest then
-		onReturnLobbyRequest(player)
+		onReturnLobbyRequest({ player })
 	end
 end
 
@@ -767,7 +777,8 @@ function RunDirector.start(dependencies: {
 	dropService: any,
 	enemyService: any,
 	upgradeService: any,
-	onReturnLobbyRequest: ((Player) -> ())?,
+	onReturnLobbyRequest: (({ Player }) -> ())?,
+	cancelReturns: (() -> ())?,
 	getArrival: ((Player) -> Arrival)?,
 	isProfileSettled: ((Player) -> boolean)?,
 	beginRun: (() -> ())?,
@@ -789,6 +800,7 @@ function RunDirector.start(dependencies: {
 	enemyService = dependencies.enemyService
 	upgradeService = dependencies.upgradeService
 	onReturnLobbyRequest = dependencies.onReturnLobbyRequest
+	cancelReturns = dependencies.cancelReturns
 	getArrival = dependencies.getArrival
 	isProfileSettled = dependencies.isProfileSettled
 	beginRunFn = dependencies.beginRun

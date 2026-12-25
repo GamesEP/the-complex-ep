@@ -226,16 +226,21 @@ local function rosterOrder(arrivals: { Arrived }, leaderId: number?): { number }
 	return ordered
 end
 
--- The ticket for the players this Run saw, or nil when there is no group to keep together.
+-- The ticket for the players this Run saw, or nil when there is no group to keep together. Give it
+-- those who already left too: two players only find each other if both their tickets list both.
 function TravelPlan.ticketFor(runId: string, arrivals: { Arrived }, difficulty: string): Ticket?
 	local leaderId = electLeader(arrivals)
 	local members = rosterOrder(arrivals, leaderId)
 	if #members < 2 then
 		return nil
 	end
+	-- `parseTicket` refuses a longer list whole.
+	while #members > Config.PARTY_MAX_PLAYERS do
+		table.remove(members)
+	end
 	return {
 		runId = runId,
-		leaderId = leaderId or members[1],
+		leaderId = if leaderId and table.find(members, leaderId) then leaderId else members[1],
 		privacy = if leaderId then agreedPrivacy(arrivals) else "private",
 		difficulty = difficulty,
 		members = members,
@@ -448,6 +453,18 @@ local function testTicketFor()
 	assert(honest and honest.leaderId == 2, "one forged arrival does not name the leader")
 	assert(honest.privacy == "private", "nor open the group")
 	assert(table.concat(honest.members, ",") == "1,2,3", "nor put itself first")
+
+	-- A Run that saw more people than fit in a party: a longer list would be refused whole.
+	local crowd = { arrivalOf(7, {}), arrivalOf(8, {}), launched(3), launched(1), launched(2) }
+	local capped = TravelPlan.ticketFor("run", crowd, "hard")
+	assert(capped and table.concat(capped.members, ",") == "1,2,3,7", "the launch roster goes first in a full ticket")
+	assert(TravelPlan.parseTicket(TravelPlan.returnData(capped, 1000)), "and the Lobby accepts it")
+	local cut: { Arrived } = {}
+	for userId = 1, 5 do
+		table.insert(cut, arrivalOf(userId, { memberIds = { 1, 2, 3, 4 }, leaderId = 5 }))
+	end
+	local ledByNobody = TravelPlan.ticketFor("run", cut, "hard")
+	assert(ledByNobody and ledByNobody.leaderId == 1, "a leader the list had no room for does not lead")
 
 	assert(TravelPlan.ticketFor("run", { launched(2) }, "hard") == nil, "one player is not a group")
 	assert(TravelPlan.ticketFor("run", {}, "hard") == nil, "nobody is not a group")

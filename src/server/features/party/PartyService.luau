@@ -20,9 +20,12 @@ local Remotes = require(Shared.core.Net.Remotes)
 
 local PartyService = {}
 
+type Record = (string, string, string, { [string]: any }?) -> ()
+
 local state: PartyRules.State = PartyRules.new()
 local soloDifficulty: { [Player]: string } = {}
 local onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))? = nil
+local record: Record? = nil
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -151,17 +154,15 @@ function PartyService.invitePlayer(player: Player, targetUserId: number)
 		notify(player, "notice", { tone = "warn", text = "Ese jugador ya no está en el Hub." })
 		return
 	end
-	-- Auto-create a private party when a solo player invites someone so inviting is 1 click.
-	local autoCreated = false
-	if not PartyRules.getPlayerParty(state, player.UserId) then
-		PartyRules.createParty(state, player.UserId, "private", soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
-		autoCreated = true
-	end
-	local invite, err = PartyRules.invite(state, player.UserId, target.UserId, now())
+	-- A solo player gets a private party for it, so inviting is 1 click.
+	local invite, err = PartyRules.inviteWithParty(
+		state,
+		player.UserId,
+		target.UserId,
+		soloDifficulty[player] or Config.DEFAULT_DIFFICULTY,
+		now()
+	)
 	if not invite then
-		if autoCreated then
-			PartyRules.leave(state, player.UserId)
-		end
 		local text = "No se pudo enviar la invitación."
 		if err == "not_leader" then
 			text = "Solo el líder puede invitar jugadores."
@@ -233,6 +234,31 @@ function PartyService.kickMember(player: Player, targetUserId: number)
 	end
 end
 
+-- Regroups a player who came back from a run with `ticket` with the companions who are already here
+-- (`PartyRules.reunite`). Alone for now, they keep the run's difficulty as their own.
+function PartyService.reunite(player: Player, ticket: PartyRules.Ticket)
+	local party, how = PartyRules.reunite(state, player.UserId, ticket, now())
+	if not party then
+		if (how == "waiting" or how == "party_full") and Difficulty.isValid(ticket.difficulty) then
+			soloDifficulty[player] = ticket.difficulty
+			syncPlayerAttributes(player)
+		end
+		return
+	end
+	syncAllPlayers()
+	if record then
+		record("party", "reunited", `party {how}`, { runId = ticket.runId, count = #party.members })
+	end
+	-- Each member hears it once: everyone when the party forms, then only whoever joins it.
+	local told = if how == "formed" then party.members else { player.UserId }
+	for _, userId in ipairs(told) do
+		local member = Players:GetPlayerByUserId(userId)
+		if member then
+			notify(member, "notice", { tone = "info", text = "Tu grupo sigue junto." })
+		end
+	end
+end
+
 -- Remote "StartRun()" as the Lobby serves it: lock the party and send it to a Run.
 function PartyService.requestLaunch(player: Player)
 	local payload, err =
@@ -293,11 +319,14 @@ end
 
 function PartyService.start(deps: {
 	onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))?,
+	record: Record?,
 })
 	onLaunchRequest = deps.onLaunchRequest
+	record = deps.record
 
 	Players.PlayerAdded:Connect(function(player: Player)
-		soloDifficulty[player] = Config.DEFAULT_DIFFICULTY
+		-- Kept if set: `reunite` hears about the same join, and may have run first.
+		soloDifficulty[player] = soloDifficulty[player] or Config.DEFAULT_DIFFICULTY
 		syncPlayerAttributes(player)
 	end)
 	for _, player in ipairs(Players:GetPlayers()) do

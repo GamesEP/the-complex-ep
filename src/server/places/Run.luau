@@ -132,12 +132,13 @@ local function startRunLoop(world: Folder)
 		dropService = DropService,
 		enemyService = EnemyService,
 		upgradeService = UpgradeService,
-		onReturnLobbyRequest = function(player: Player)
+		onReturnLobbyRequest = function(players: { Player })
 			-- No Lobby to go to from a place file in Studio: back to this Run's own start screen.
-			if select(2, Travel.returnToLobby(player)) == "unavailable" then
+			if select(2, Travel.returnToLobby(players)) == "unavailable" then
 				RunDirector.resetToPreparing()
 			end
 		end,
+		cancelReturns = Travel.cancelReturns,
 		getArrival = Travel.arrival,
 		isProfileSettled = ProfileService.isSettled,
 		beginRun = ProgressionService.beginRun,
@@ -277,6 +278,7 @@ function Run.start()
 	-- below takes the folder it returns.
 	local world = WorldBuilder.build()
 	Travel.start({ record = LogSink.record })
+	Travel.startReturns({ getDifficulty = RunDirector.getDifficulty, payLeaver = RunDirector.payLeaver })
 
 	startCombat(world)
 	startRunLoop(world)

@@ -18,6 +18,10 @@ Config.TELEPORT_RETRY_COOLDOWN = 2
 -- how long after a returning party forms its original leader and order can still be restored.
 Config.RETURN_ATTEMPTS = 4
 Config.REUNION_SETTLE_SECONDS = 20
+-- Failures of one group's trip this close together are retried in one teleport, and a teleport that
+-- has neither moved the player nor failed after this long is given up on, so they can ask again.
+Config.RETURN_BATCH_SECONDS = 1
+Config.RETURN_SILENT_SECONDS = 30
 
 -- How long a Run waits for the rest of an arriving party before starting without them, and the
 -- floor under that wait so the first frames of a run are never spent with the world half loaded.

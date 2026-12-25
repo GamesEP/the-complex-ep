@@ -229,5 +229,6 @@ está abierta, los enemigos esperan.
   nombre, su efecto y las Cenizas que suman, el total, y el Reto semanal como un solo botón con sus dos
   nombres y si el premio de la semana sigue por ganar. Los demás miembros ven lo mismo sin poder
   tocarlo. Bloqueados, dicen `COMPLETA UNA RUN PARA DESBLOQUEAR`, o a quién le falta la primera victoria
-  si es un grupo. Si alguno se apaga solo (entra alguien sin desbloquearlos, cambia la dificultad o
-  empieza otra semana), un aviso lo dice una vez.
+  si es un grupo; si el progreso de alguien todavía carga o no se pudo cargar, dicen eso y de quién es. Si
+  alguno se apaga solo (entra alguien sin desbloquearlos, cambia la dificultad o empieza otra semana), un
+  aviso lo dice una vez, a todo el grupo. Mientras carga un perfil están apagados sin aviso.

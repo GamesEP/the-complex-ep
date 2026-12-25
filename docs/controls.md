@@ -24,7 +24,7 @@ player list (hidden in the Lobby, [hub-and-party.md](hub-and-party.md#the-shared
 | `client/features/combat/CombatInput/AimResolver` | The only place that decides aim, steering and dash direction per scheme and device |
 | `client/features/combat/CombatInput/InputBindings` | Rebinds the scheme's actions whenever `Attr.Player.ControlScheme` changes |
 | `client/features/combat/Effects/CursorAimIndicator` | Pooled ground reticle + foot chevron in Mouse Aim |
-| `client/features/controls/` | `ControlStore` (open/closed) and `ui/ControlsModal` |
+| `client/features/controls/` | `ControlStore` (open/closed) and `ui/ControlsModal`, with `ui/ControlsFocus` for the gamepad |
 | `client/ui/GothicCursor` | Hides the pointer during active combat in `keyboardOnly` until the mouse moves |
 
 ## Settings are attributes, not a reply
@@ -77,6 +77,14 @@ cursor direction. Movement stays movement.
 touch-only device, or when the last input was touch or a gamepad. Then Mouse Aim resolves exactly
 like `movement`, so a mouse left resting on the desk cannot steer a controller player's swings.
 Gamepad bindings are part of every scheme's action map.
+
+## The Controls window
+
+It opens over any other screen, so with a gamepad
+[`ControlsFocus`](../src/client/features/controls/ui/ControlsFocus.luau) keeps the focus inside it and
+binds B above the menus it covers (`High + 80` against their `+55`): B closes this window and leaves the one
+behind open. The focus then goes back to what had it. A menu that takes the focus by itself has to be told
+that it is covered, as the party menu is ([hub-and-party.md](hub-and-party.md)). Not seen in Studio yet.
 
 ## Rebinding
 

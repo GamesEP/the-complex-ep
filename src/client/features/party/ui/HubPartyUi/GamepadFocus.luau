@@ -27,7 +27,8 @@ local GamepadFocus = {}
 -- Where the focus goes when nothing has it: the launch button, or the open tab where it is not drawn.
 export type Refs = { launch: any, tab: any }
 
-function GamepadFocus.use(isOpen: boolean, onClose: () -> ()): Refs
+-- `isCovered` says whether another window is open over the menu: the focus and B are that window's.
+function GamepadFocus.use(isOpen: boolean, onClose: () -> (), isCovered: (() -> boolean)?): Refs
 	local launch = React.useRef(nil :: GuiObject?)
 	local tab = React.useRef(nil :: GuiObject?)
 	local latestClose = React.useRef(onClose)
@@ -36,6 +37,7 @@ function GamepadFocus.use(isOpen: boolean, onClose: () -> ()): Refs
 	local function focus()
 		if
 			PartyStore.menuOpen()
+			and not (isCovered and isCovered())
 			and GuiService.SelectedObject == nil
 			and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 		then

@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
+local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -23,6 +24,7 @@ local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
 local ProtocolChoice = require(script.Parent.Parent.Parent.stores.ProtocolChoice)
 
 local localPlayer = Players.LocalPlayer
+local protocolsChanged = localPlayer:GetAttributeChangedSignal(Attr.Player.PartyProtocols)
 
 export type PlayerSnapshot = {
 	player: Player,
@@ -34,7 +36,7 @@ export type PlayerSnapshot = {
 	partyDifficulty: string,
 	partyLocked: boolean,
 	partyOrder: number,
-	hasProtocols: boolean,
+	standing: ProtocolNotice.Standing,
 	partyHasProtocols: boolean,
 }
 
@@ -58,6 +60,7 @@ local PARTY_ATTRIBUTES = {
 	Attr.Player.PartyLocked,
 	Attr.Player.PartyOrder,
 	Attr.Player.HasProtocols,
+	Attr.Player.ProfileStatus,
 	Attr.Player.PartyHasProtocols,
 }
 -- Only the local player's.
@@ -71,7 +74,6 @@ export type ProtocolState = {
 	ids: { string },
 	week: number?,
 	paidWeek: number?,
-	profileStatus: string?,
 }
 
 local HubState = {}
@@ -95,7 +97,10 @@ local function snapshotPlayers(): { PlayerSnapshot }
 			partyDifficulty = if Difficulty.isValid(diff) then diff :: string else Config.DEFAULT_DIFFICULTY,
 			partyLocked = locked,
 			partyOrder = if type(order) == "number" then order else 0,
-			hasProtocols = p:GetAttribute(Attr.Player.HasProtocols) == true,
+			standing = ProtocolNotice.standing(
+				p:GetAttribute(Attr.Player.HasProtocols) == true,
+				p:GetAttribute(Attr.Player.ProfileStatus)
+			),
 			partyHasProtocols = p:GetAttribute(Attr.Player.PartyHasProtocols) == true,
 		})
 	end
@@ -204,44 +209,40 @@ end
 
 -- What the group will play with, the week's trial and whether it has already paid this player.
 function HubState.useProtocols(world: Instance): ProtocolState
-	local draft = hooks.useAtom(ProtocolChoice.draft)
+	local waiting = hooks.useAtom(ProtocolChoice.waiting)
 	local own = hooks.useAttributes(localPlayer, PROTOCOL_ATTRIBUTES)
 	local week = hooks.useAttribute(world, Attr.World.TrialWeek)
-	local published = own.PartyProtocols
 
+	-- Every change, straight from the signal: two in one render would look like one, or like none.
+	hooks.useSignal(protocolsChanged, function()
+		ProtocolChoice.answered(localPlayer:GetAttribute(Attr.Player.PartyProtocols))
+	end)
 	React.useEffect(function(): (() -> ())?
-		if not draft then
-			return nil
-		elseif draft == published then
-			ProtocolChoice.settle(draft)
+		if #waiting == 0 then
 			return nil
 		end
-		local thread = task.delay(ProtocolChoice.UNANSWERED_SECONDS, ProtocolChoice.settle, draft)
+		local thread = task.delay(ProtocolChoice.UNANSWERED_SECONDS, ProtocolChoice.giveUp, waiting)
 		return function()
 			if coroutine.status(thread) == "suspended" then
 				task.cancel(thread)
 			end
 		end
-	end, { draft :: any, published })
+	end, { waiting })
 
-	local status = own.ProfileStatus
 	return {
-		ids = ProtocolChoice.current(published),
+		ids = ProtocolChoice.current(own.PartyProtocols),
 		week = if type(week) == "number" then week else nil,
 		-- It outlives a profile that stopped being ready.
-		paidWeek = if status == "ready" and type(own.TrialPaidWeek) == "number" then own.TrialPaidWeek else nil,
-		profileStatus = if type(status) == "string" then status else nil,
+		paidWeek = if own.ProfileStatus == "ready" and type(own.TrialPaidWeek) == "number"
+			then own.TrialPaidWeek
+			else nil,
 	}
 end
 
 function HubState.protocolsView(protocols: ProtocolState, view: HubViewState): ProtocolChoice.View
-	local members: { ProtocolChoice.Member } = {}
+	local members: { ProtocolNotice.Member } = {}
 	for _, entry in ipairs(view.squadMembers) do
-		table.insert(members, {
-			name = entry.name,
-			isLocal = entry.userId == localPlayer.UserId,
-			hasProtocols = entry.hasProtocols,
-		})
+		table.insert(members, { name = entry.name, standing = entry.standing })
 	end
 	return ProtocolChoice.view({
 		ids = protocols.ids,
@@ -251,7 +252,7 @@ function HubState.protocolsView(protocols: ProtocolState, view: HubViewState): P
 		canChoose = view.isLeader and not view.isLocked,
 		isLeader = view.isLeader,
 		unlocked = view.me ~= nil and view.me.partyHasProtocols,
-		profileStatus = protocols.profileStatus,
+		mine = if view.me then view.me.standing else "loading",
 		members = members,
 	})
 end

@@ -28,6 +28,7 @@ local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
 
 local ControlStore = require(script.Parent.Parent.stores.ControlStore)
+local ControlsFocus = require(script.Parent.ControlsFocus)
 
 local Gothic = ui.Gothic
 
@@ -314,6 +315,7 @@ local function ControlsModal(): any
 	local metrics = Scaled.useLayout()
 	local isOpen = hooks.useAtom(ControlStore.open)
 	local attrs = hooks.useAttributes(player, CONTROL_ATTRIBUTES)
+	local closeRef = ControlsFocus.use(isOpen)
 
 	if not isOpen then
 		return nil
@@ -375,6 +377,7 @@ local function ControlsModal(): any
 			AutoButtonColor = false,
 			Text = "",
 			Active = true,
+			Selectable = false,
 			[React.Event.Activated] = function()
 				ControlStore.close()
 			end,
@@ -386,6 +389,12 @@ local function ControlsModal(): any
 			Size = UDim2.fromOffset(panelW, math.min(maxH, 540)),
 			BackgroundTransparency = 1,
 			Active = true,
+			-- A gamepad's focus does not walk out to the menu behind.
+			SelectionGroup = true,
+			SelectionBehaviorUp = Enum.SelectionBehavior.Stop,
+			SelectionBehaviorDown = Enum.SelectionBehavior.Stop,
+			SelectionBehaviorLeft = Enum.SelectionBehavior.Stop,
+			SelectionBehaviorRight = Enum.SelectionBehavior.Stop,
 		}, {
 			Glow = React.createElement(Gothic.GlowAura, { color = ui.EMBER, transparency = 0.72, zIndex = 0 }),
 			Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.GOLD_OLD, zIndex = 1 }),
@@ -417,6 +426,7 @@ local function ControlsModal(): any
 					CloseBtn = React.createElement("TextButton", {
 						ZIndex = CONTENT_Z,
 						Name = "CloseControls",
+						ref = closeRef,
 						AnchorPoint = Vector2.new(1, 0.5),
 						Position = UDim2.fromScale(1, 0.5),
 						Size = UDim2.fromOffset(86, 28),
@@ -477,9 +487,11 @@ function screen.start()
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.ContextActionPriority.High.Value + 80, Enum.KeyCode.T)
 
-	return UI.mount("ControlsModal", function()
+	local mounted = UI.mount("ControlsModal", function()
 		return React.createElement(ControlsModal, nil)
 	end, { displayOrder = 95 })
+	ControlsFocus.start(mounted.gui)
+	return mounted
 end
 
 return screen

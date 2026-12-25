@@ -36,7 +36,9 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 - **Contracted remotes (`Contract.luau`):** `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember`, `SetProtocols` (all declared `place = Place.LOBBY`, so the Dispatcher refuses to connect them in the Run), `ChooseDifficulty` and `StartRun` (no `place`: the Lobby wires them to the party, a Run wires them to its start screen), and `ReturnToHub` (`place = Place.RUN`). See [net-contract.md](net-contract.md#places-and-phases).
 - **Client UI:** [`PartyStore.luau`](../src/client/features/party/stores/PartyStore.luau) (tested offline under `make test ONLY=ui`) and [`HubPartyUi/`](../src/client/features/party/ui/HubPartyUi/init.luau) (`init.luau`, `HubState`, `HubHeader`, `SquadPanel`, `ProtocolsPanel`, `HubRosterPanel`, `GamepadFocus`, and `Iron` for the small buttons — unified Reliquia Gótica window containing its close button, compact `ESCUADRÓN` / `PROTOCOLOS` / `AGENTES` tabs, squad roster, difficulty selector, scrollable `Active = true` Hub player list, and countdown invite toast).
 
-- **With a gamepad** ([`GamepadFocus`](../src/client/features/party/ui/HubPartyUi/GamepadFocus.luau)) something in the open menu always has the focus, and B closes it. With no focus A starts the run (`HubStartRunConfirm`), so the focus goes back to the launch button, or to the open tab, when the button that had it goes away.
+- **With a gamepad** ([`GamepadFocus`](../src/client/features/party/ui/HubPartyUi/GamepadFocus.luau)) something in the open menu always has the focus, and B closes it. With no focus A starts the run (`HubStartRunConfirm`), so the focus goes back to the launch button, or to the open tab, when the button that had it goes away. While the Controls window is open over the menu, the focus and B are that
+  window's ([controls.md](controls.md#the-controls-window)): the wiring passes `isCovered`, and neither A nor
+  Enter starts the run behind it.
 
 ## Protocols in the Lobby
 
@@ -47,9 +49,23 @@ player without a party, sends the whole choice with `SetProtocols`.
   [`GroupProtocols`](../src/server/features/party/GroupProtocols.luau) works out the second with
   `Protocols.allowed` and publishes it, so a choice the group may not use comes back by itself when the
   member without the unlock leaves.
-- **It is worked out again** when the members, the choice, the difficulty, a `HasProtocols` or the week
+- **It is worked out again** when the members, the choice, the difficulty, a `ProfileStatus` or the week
   change. The week is checked every 2 s. If something in use went off, everyone in the group gets one
-  notice with the reason (`Protocols.whyOff`).
+  notice with the reason. [`ProtocolNotice`](../src/shared/features/party/ProtocolNotice.luau) decides
+  it, with its own `selfTest`.
+- **"Has not won", "loading" and "could not be loaded" are three things** (`ProtocolNotice.standing`), for
+  a teammate too, and the panel and the notice name whoever it is. A loading profile keeps the protocols
+  off, but the group hears nothing until it settles, and nothing at all if they come back on. That is
+  every companion who returns from a run. If somebody else is already known to lack the unlock, the
+  notice does not wait.
+- **A party just formed is compared with what its leader had alone**: a party has a new key, so without
+  that the change would have nothing to be measured against and nobody would be told.
+- **The greeting goes before the notice** (`Te uniste al grupo.`, `Tu grupo sigue junto.`): a client shows
+  one notice at a time, the last one.
+- **In a group without the unlock, pressing the trial replaces the choice that was kept.** A press starts
+  from what the panel shows, which is what the group uses, so from then on the choice is the week's pair
+  alone (or none, if it was turned off). The protocols from before do not come back when the member
+  without the unlock leaves; the leader turns them on again.
 - **The choice survives** a new leader, new members and a launch that fails.
 - **A malformed choice is refused whole** (`PartyRules.readProtocols`) and the one before it stays. `""`
   is a choice of none.
@@ -63,8 +79,11 @@ player without a party, sends the whole choice with `SetProtocols`.
 | `TrialWeek` | `workspace.World` | The week whose trial is on. Whether it has paid: `TrialPaidWeek` ([progression.md](progression.md#attributes)) |
 
 [`ProtocolChoice`](../src/client/features/party/stores/ProtocolChoice.luau) decides every text of the panel
-and is tested offline. It also keeps the choice just sent (`draft`) until the server answers, for 2 s at
-most: each press sends the whole choice, so a quick second one has to start from the first.
+and is tested offline. It also keeps the choices sent and not yet answered (`waiting`) and shows the last one,
+for 2 s at most: each press sends the whole choice, so a quick second one has to start from the first. An
+answer is a **change** of `PartyProtocols` to one of them. A choice that equals the attribute as it already
+was (on and off again) has not been answered yet: taking it as answered made the panel flicker and left on
+what the player had turned off.
 [`ProtocolsPanel`](../src/client/features/party/ui/HubPartyUi/ProtocolsPanel.luau) draws it: over the player
 list when the window has two columns, opened with **PROTOCOLOS** beside the difficulty, and on its own tab
 when it has one. A toggle that cannot be pressed still takes the gamepad's focus, so a member can read them

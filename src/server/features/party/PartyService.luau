@@ -16,6 +16,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
 local PartyRules = require(Shared.features.party.PartyRules)
+local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 local Remotes = require(Shared.core.Net.Remotes)
 local Reunion = require(Shared.features.party.Reunion)
 
@@ -66,7 +67,7 @@ end
 
 local function groupKey(player: Player): string
 	local party = PartyRules.getPlayerParty(state, player.UserId)
-	return if party then party.id else `solo_{player.UserId}`
+	return if party then party.id else ProtocolNotice.soloKey(player.UserId)
 end
 
 -- After anything that can change what a group will play with: who is in it, what its leader chose, the
@@ -83,6 +84,7 @@ local function syncProtocols()
 			local party = PartyRules.getPlayerParty(state, player.UserId)
 			local group: GroupProtocols.Group = {
 				key = key,
+				leaderId = if party then party.leaderId else player.UserId,
 				members = { player },
 				difficulty = PartyService.getDifficultyFor(player),
 				asked = if party then party.protocols else soloProtocols[player] or {},
@@ -262,10 +264,11 @@ function PartyService.respondInvite(player: Player, partyId: string, accept: boo
 		notify(player, "notice", { tone = "warn", text = text })
 		return
 	end
-	syncAllPlayers()
+	-- Before the sync: a client shows one notice, and why the protocols went off matters more.
 	if res == "joined" then
 		notify(player, "notice", { tone = "info", text = "Te uniste al grupo." })
 	end
+	syncAllPlayers()
 end
 
 function PartyService.leaveParty(player: Player)
@@ -317,11 +320,11 @@ function PartyService.reunite(player: Player, ticket: PartyRules.Ticket)
 		local leader = Players:GetPlayerByUserId(party.leaderId)
 		PartyRules.setProtocols(state, party.leaderId, if leader then soloProtocols[leader] or {} else {})
 	end
-	syncAllPlayers()
 	if record then
 		record("party", "reunited", `party {how}`, { runId = ticket.runId, count = #party.members })
 	end
-	-- Each member hears it once: everyone when the party forms, then only whoever joins it.
+	-- Each member hears it once: everyone when the party forms, then only whoever joins it. Before the
+	-- sync, as in `respondInvite`.
 	local told = if how == "formed" then party.members else { player.UserId }
 	for _, userId in ipairs(told) do
 		local member = Players:GetPlayerByUserId(userId)
@@ -329,6 +332,7 @@ function PartyService.reunite(player: Player, ticket: PartyRules.Ticket)
 			notify(member, "notice", { tone = "info", text = "Tu grupo sigue junto." })
 		end
 	end
+	syncAllPlayers()
 end
 
 -- Remote "StartRun()" as the Lobby serves it: lock the party and send it to a Run.
@@ -397,16 +401,18 @@ function PartyService.start(deps: {
 	onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))?,
 	record: Record?,
 	world: Instance,
+	hasProtocols: (Player) -> boolean,
 })
 	onLaunchRequest = deps.onLaunchRequest
 	record = deps.record
 	world = deps.world
+	GroupProtocols.start({ hasProtocols = deps.hasProtocols })
 
 	local function onPlayer(player: Player)
 		-- Kept if set: `reunite` hears about the same join, and may have run first.
 		soloDifficulty[player] = soloDifficulty[player] or Config.DEFAULT_DIFFICULTY
-		-- Their profile turned ready, or stopped being it.
-		player:GetAttributeChangedSignal(Attr.Player.HasProtocols):Connect(syncProtocols)
+		-- Their profile turned ready, will not load, or stopped being ready.
+		player:GetAttributeChangedSignal(Attr.Player.ProfileStatus):Connect(syncProtocols)
 		syncAllPlayers()
 	end
 	Players.PlayerAdded:Connect(onPlayer)

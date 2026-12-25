@@ -68,6 +68,8 @@ type Props = {
 	onLaunchFeedback: (() -> ())?,
 	onOpenControls: (() -> ())?,
 	onDismissMenu: (() -> ())?,
+	-- Whether the Controls window is open over the menu.
+	isCovered: (() -> boolean)?,
 }
 
 type RootProps = Props & { world: Instance }
@@ -355,7 +357,7 @@ local function HubPartyUi(props: RootProps): any
 			PartyStore.setMenuOpen(false)
 		end
 	end
-	local focus = GamepadFocus.use(menuOpen, closeMenu)
+	local focus = GamepadFocus.use(menuOpen, closeMenu, props.isCovered)
 
 	React.useEffect(function(): (() -> ())?
 		setHoveredKey("")
@@ -468,6 +470,7 @@ function screen.start(deps: Props?)
 	local onLaunchFeedback = if deps then deps.onLaunchFeedback else nil
 	local onOpenControls = if deps then deps.onOpenControls else nil
 	local onDismissMenu = if deps then deps.onDismissMenu else nil
+	local isCovered = if deps then deps.isCovered else nil
 
 	Remotes.PartyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		local t = workspace:GetServerTimeNow()
@@ -501,7 +504,7 @@ function screen.start(deps: Props?)
 	ContextActionService:BindActionAtPriority(
 		"HubStartRunConfirm",
 		function(_, inputState: Enum.UserInputState, inputObject: InputObject)
-			if not PartyStore.menuOpen() then
+			if not PartyStore.menuOpen() or (isCovered and isCovered()) then
 				return Enum.ContextActionResult.Pass
 			end
 			if inputObject.KeyCode == Enum.KeyCode.ButtonA and GuiService.SelectedObject ~= nil then
@@ -536,6 +539,7 @@ function screen.start(deps: Props?)
 			onLaunchFeedback = onLaunchFeedback,
 			onOpenControls = onOpenControls,
 			onDismissMenu = onDismissMenu,
+			isCovered = isCovered,
 		})
 	end, { displayOrder = 48 })
 	-- However it closes, and before React takes the focused button away.

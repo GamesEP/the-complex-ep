@@ -3,7 +3,7 @@
 	What the protocols panel says and what a press on it asks for (plans/gdd/ui.md, Protocolos).
 
 	What the group will use is the server's, read from `Attr.Player.PartyProtocols`. The only state kept
-	here is `draft`, the choice sent and not yet answered: every press sends the whole choice, so a
+	here is `waiting`, the choices sent and not yet answered: every press sends the whole choice, so a
 	second one made before the answer has to start from the first and not from the old attribute.
 ]]
 
@@ -13,11 +13,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
 local Config = require(Shared.core.Config)
 local Progression = require(Shared.features.progression.Progression)
+local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 local Protocols = require(Shared.features.run.Protocols)
 
 local ProtocolChoice = {}
-
-export type Member = { name: string, isLocal: boolean, hasProtocols: boolean }
 
 -- What the panel is drawn from.
 export type Situation = {
@@ -33,9 +32,9 @@ export type Situation = {
 	isLeader: boolean,
 	-- Everyone has them.
 	unlocked: boolean,
-	-- `Attr.Player.ProfileStatus` of the local player.
-	profileStatus: string?,
-	members: { Member },
+	-- The local player's.
+	mine: ProtocolNotice.Standing,
+	members: { ProtocolNotice.Member },
 }
 
 export type Toggle = { id: string, title: string, effect: string, bonus: string, on: boolean, enabled: boolean }
@@ -58,22 +57,38 @@ export type View = {
 -- How long an unanswered choice stands: it may have been refused.
 ProtocolChoice.UNANSWERED_SECONDS = 2
 
-ProtocolChoice.draft = Charm.atom(nil :: string?)
+-- The choices sent and not yet answered, oldest first. The panel shows the last one.
+ProtocolChoice.waiting = Charm.atom({} :: { string })
 
 function ProtocolChoice.send(text: string)
-	ProtocolChoice.draft(text)
+	local waiting = table.clone(ProtocolChoice.waiting())
+	table.insert(waiting, text)
+	ProtocolChoice.waiting(waiting)
 end
 
--- The server's answer, or the end of the wait for it. Does nothing to a newer choice.
-function ProtocolChoice.settle(text: string)
-	if ProtocolChoice.draft() == text then
-		ProtocolChoice.draft(nil)
+-- `Attr.Player.PartyProtocols` has just changed to `text`: the answer to the first choice that says so,
+-- and to those before it. Only for a change: a choice equal to the attribute as it already was, as in
+-- on and off again, has not been answered. Two answers may arrive as one change, and then what is left
+-- waits for the time limit, showing the same.
+function ProtocolChoice.answered(text: any)
+	local waiting = ProtocolChoice.waiting()
+	local index = table.find(waiting, text)
+	if index then
+		ProtocolChoice.waiting(table.move(waiting, index + 1, #waiting, 1, {}))
+	end
+end
+
+-- The end of the wait that began with `waiting`. Does nothing if something was sent or answered since.
+function ProtocolChoice.giveUp(waiting: { string })
+	if ProtocolChoice.waiting() == waiting then
+		ProtocolChoice.waiting({})
 	end
 end
 
 -- The ids a press starts from. `published` is `Attr.Player.PartyProtocols` as it is now.
 function ProtocolChoice.current(published: any): { string }
-	return Protocols.parse(ProtocolChoice.draft() or published)
+	local waiting = ProtocolChoice.waiting()
+	return Protocols.parse(waiting[#waiting] or published)
 end
 
 -- `ids` with those of `changed` turned on or off, as the text to send.
@@ -97,24 +112,19 @@ function ProtocolChoice.percent(fraction: number): string
 end
 
 local function lockText(situation: Situation): string
-	local missing: { string } = {}
-	local isMe = false
-	for _, member in ipairs(situation.members) do
-		if not member.hasProtocols then
-			table.insert(missing, member.name)
-			isMe = isMe or member.isLocal
-		end
+	local standing, names = ProtocolNotice.blocking(situation.members)
+	if not standing then
+		-- The attributes of the members and the group's own do not arrive together.
+		return "COMPROBANDO EL PROGRESO…"
 	end
-	if isMe and #missing == 1 then
-		-- Somebody who has won runs is locked too while their profile is not there.
-		if situation.profileStatus == "unsaved" then
-			return "NO PUDIMOS CARGAR TU PROGRESO"
-		elseif situation.profileStatus ~= "ready" then
-			return "CARGANDO TU PROGRESO…"
-		end
-		return "COMPLETA UNA RUN PARA DESBLOQUEAR"
+	local onlyMe = #names == 1 and situation.mine == standing
+	local list = Protocols.nameList(names)
+	if standing == "loading" then
+		return if onlyMe then "CARGANDO TU PROGRESO…" else `CARGANDO EL PROGRESO DE {list}…`
+	elseif standing == "unsaved" then
+		return if onlyMe then "NO PUDIMOS CARGAR TU PROGRESO" else `NO PUDIMOS CARGAR EL PROGRESO DE {list}`
 	end
-	return `FALTA LA PRIMERA VICTORIA DE {Protocols.nameList(missing)}`
+	return if onlyMe then "COMPLETA UNA RUN PARA DESBLOQUEAR" else `FALTA LA PRIMERA VICTORIA DE {list}`
 end
 
 local function trialOf(situation: Situation): Trial?
@@ -188,8 +198,8 @@ local function testSituation(changes: { [string]: any }): Situation
 		canChoose = true,
 		isLeader = true,
 		unlocked = true,
-		profileStatus = "ready",
-		members = { { name = "Ana", isLocal = true, hasProtocols = true } },
+		mine = "unlocked",
+		members = { { name = "Ana", standing = "unlocked" } },
 	}
 	for key, value in pairs(changes) do
 		situation[key] = value
@@ -197,21 +207,89 @@ local function testSituation(changes: { [string]: any }): Situation
 	return situation :: any
 end
 
-local function testDraft()
-	ProtocolChoice.draft(nil)
-	local function press(id: string)
-		local ids = ProtocolChoice.current("steel")
-		ProtocolChoice.send(ProtocolChoice.with(ids, { id }, table.find(ids, id) == nil))
+type Tap = { at: number, id: string }
+type Answers = { refused: boolean?, merged: boolean? }
+
+-- Taps on toggles against a server that answers each one `delay` ms later, and what the panel shows
+-- after everything that happens. `refused` is a server that takes none of them; `merged` is one
+-- whose answers reach the client as a single change, with only the last value.
+local function play(taps: { Tap }, delay: number, how: Answers?): { string }
+	ProtocolChoice.waiting({})
+	local mode: Answers = how or {}
+	local published = ""
+	local shown: { string } = {}
+	local answers: { { at: number, text: string } } = {}
+	local function publish(text: string)
+		if text ~= published then
+			published = text
+			ProtocolChoice.answered(text)
+		end
 	end
-	press("horde")
-	press("blood")
-	assert(ProtocolChoice.draft() == "horde,steel,blood", "a quick second press keeps the first")
-	ProtocolChoice.settle("horde,steel")
-	assert(ProtocolChoice.draft() ~= nil, "the answer to the first does not undo the second")
-	press("steel")
-	assert(ProtocolChoice.draft() == "horde,blood", "a press on one that is on turns it off")
-	ProtocolChoice.settle("horde,blood")
-	assert(ProtocolChoice.draft() == nil, "its own answer settles it")
+	local function show()
+		table.insert(shown, Protocols.encode(ProtocolChoice.current(published)))
+	end
+	local function answerUntil(at: number)
+		while answers[1] and answers[1].at <= at do
+			publish((table.remove(answers, 1) :: any).text)
+			show()
+		end
+	end
+	for _, tap in ipairs(taps) do
+		answerUntil(tap.at)
+		local ids = ProtocolChoice.current(published)
+		local text = ProtocolChoice.with(ids, { tap.id }, table.find(ids, tap.id) == nil)
+		ProtocolChoice.send(text)
+		if not mode.refused then
+			table.insert(answers, { at = tap.at + delay, text = text })
+		end
+		show()
+	end
+	if mode.merged and #answers > 0 then
+		answers = { answers[#answers] }
+	end
+	answerUntil(math.huge)
+	-- The time limit.
+	ProtocolChoice.giveUp(ProtocolChoice.waiting())
+	show()
+	return shown
+end
+
+local function testQuickTaps()
+	local function check(what: string, taps: { Tap }, delay: number, how: any, wanted: { string })
+		local shown = table.concat(play(taps, delay, how), " | ")
+		assert(shown == table.concat(wanted, " | "), `{what} showed "{shown}"`)
+	end
+	local onOff: { Tap } = { { at = 0, id = "horde" }, { at = 100, id = "horde" } }
+	check("on and off", onOff, 150, nil, { "horde", "", "", "", "" })
+	check("on and off, answered at once", onOff, 150, { merged = true }, { "horde", "", "", "" })
+	local other: { Tap } = { onOff[1], onOff[2], { at = 200, id = "steel" } }
+	check("on, off and another", other, 150, nil, { "horde", "", "", "steel", "steel", "steel", "steel" })
+	check("on, off and another, slowly", other, 500, nil, { "horde", "", "steel", "steel", "steel", "steel", "steel" })
+	local back: { Tap } = { { at = 0, id = "horde" }, { at = 50, id = "steel" }, { at = 100, id = "steel" } }
+	local kept = { "horde", "horde,steel", "horde", "horde", "horde", "horde", "horde" }
+	check("A, A and B, A", back, 150, nil, kept)
+	check(
+		"A, A and B, A, answered at once",
+		back,
+		150,
+		{ merged = true },
+		{ kept[1], kept[2], kept[3], kept[3], kept[3] }
+	)
+	check("a refusal", onOff, 150, { refused = true }, { "horde", "", "" })
+	check("a refusal of one", { onOff[1] }, 150, { refused = true }, { "horde", "" })
+end
+
+local function testDraft()
+	ProtocolChoice.waiting({})
+	ProtocolChoice.send("horde")
+	local first = ProtocolChoice.waiting()
+	ProtocolChoice.answered("blood")
+	assert(#ProtocolChoice.waiting() == 1, "a change nobody asked for here answers nothing")
+	ProtocolChoice.send("horde,steel")
+	ProtocolChoice.giveUp(first)
+	assert(#ProtocolChoice.waiting() == 2, "the limit of an older wait does not end a newer one")
+	ProtocolChoice.answered("horde,steel")
+	assert(#ProtocolChoice.waiting() == 0, "the answer to the last one covers those before it")
 	assert(
 		ProtocolChoice.with({ "horde" }, { "steel", "haste" }, true) == "horde,steel,haste",
 		"a pair goes on at once"
@@ -232,22 +310,26 @@ local function testToggles()
 end
 
 local function testLocks()
-	local function status(changes: { [string]: any }): string
-		changes.unlocked = false
-		local view = ProtocolChoice.view(testSituation(changes))
+	-- Ana is the local player.
+	local function status(mine: ProtocolNotice.Standing, beto: ProtocolNotice.Standing?): string
+		local members: { ProtocolNotice.Member } = { { name = "Ana", standing = mine } }
+		if beto then
+			table.insert(members, { name = "Beto", standing = beto })
+		end
+		local view = ProtocolChoice.view(testSituation({ unlocked = false, mine = mine, members = members }))
 		assert(view.locked and not view.toggles[1].enabled, "locked toggles cannot be pressed")
 		assert(view.trial and view.trial.enabled, "the trial can")
 		return view.status
 	end
-	local me = { name = "Ana", isLocal = true, hasProtocols = false }
-	local friend = { name = "Beto", isLocal = false, hasProtocols = false }
-	local veteran = { name = "Caro", isLocal = false, hasProtocols = true }
-	assert(status({ members = { me } }) == "COMPLETA UNA RUN PARA DESBLOQUEAR", "alone")
-	assert(status({ members = { me, veteran } }) == "COMPLETA UNA RUN PARA DESBLOQUEAR", "the only one in the group")
-	assert(status({ members = { veteran, friend } }) == "FALTA LA PRIMERA VICTORIA DE Beto", "somebody else")
-	assert(status({ members = { me, friend } }) == "FALTA LA PRIMERA VICTORIA DE Ana y Beto", "both")
-	assert(status({ members = { me }, profileStatus = "loading" }) == "CARGANDO TU PROGRESO…", "not known yet")
-	assert(status({ members = { me }, profileStatus = "unsaved" }) == "NO PUDIMOS CARGAR TU PROGRESO", "nor today")
+	assert(status("locked") == "COMPLETA UNA RUN PARA DESBLOQUEAR", "alone")
+	assert(status("locked", "unlocked") == "COMPLETA UNA RUN PARA DESBLOQUEAR", "the only one in the group")
+	assert(status("unlocked", "locked") == "FALTA LA PRIMERA VICTORIA DE Beto", "somebody else")
+	assert(status("locked", "locked") == "FALTA LA PRIMERA VICTORIA DE Ana y Beto", "both")
+	assert(status("loading") == "CARGANDO TU PROGRESO…", "not known yet")
+	assert(status("unlocked", "loading") == "CARGANDO EL PROGRESO DE Beto…", "nor somebody else's")
+	assert(status("unsaved") == "NO PUDIMOS CARGAR TU PROGRESO", "nor today")
+	assert(status("unlocked", "unsaved") == "NO PUDIMOS CARGAR EL PROGRESO DE Beto", "nor theirs")
+	assert(status("unlocked", "unlocked") == "COMPROBANDO EL PROGRESO…", "never a line that ends without a name")
 end
 
 local function testTrial()
@@ -272,6 +354,7 @@ local function testTrial()
 end
 
 function ProtocolChoice.selfTest()
+	testQuickTaps()
 	testDraft()
 	testToggles()
 	testLocks()

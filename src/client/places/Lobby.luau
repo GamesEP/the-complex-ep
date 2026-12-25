@@ -23,6 +23,7 @@ local MusicVolumeButton = require(Client.ui.MusicVolumeButton)
 local SoundPlayer = require(Client.core.SoundPlayer)
 
 local BuildStamp = require(Client.features.environment.ui.BuildStamp)
+local ControlStore = require(Client.features.controls.stores.ControlStore)
 local ControlsModal = require(Client.features.controls.ui.ControlsModal)
 local HubAmbience = require(Client.features.hub.HubAmbience)
 local HubPartyUi = require(Client.features.party.ui.HubPartyUi)
@@ -118,6 +119,7 @@ function Lobby.start()
 		end,
 		onOpenControls = ControlsModal.toggle,
 		onDismissMenu = HubZones.dismissElevator,
+		isCovered = ControlStore.isOpen,
 	})
 end
 

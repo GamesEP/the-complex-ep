@@ -49,6 +49,10 @@ Attr.World = group("World", {
 	Floor = "Floor",
 	FloorCount = "FloorCount",
 	IsBossRoom = "IsBossRoom",
+	-- The Containment Protocols of the run (`Protocols.encode` text), what they add to the payout as a
+	-- fraction, and whether it is the weekly trial (RunDirector/ActiveProtocols).
+	ProtocolBonus = "ProtocolBonus",
+	Protocols = "Protocols",
 	-- Server time at which the vote to play again closes; 0 with no vote or no deadline (ReplayBoard).
 	ReplayEndsAt = "ReplayEndsAt",
 	Room = "Room",
@@ -63,6 +67,7 @@ Attr.World = group("World", {
 	TotalRoomCount = "TotalRoomCount",
 	Wave = "Wave",
 	WaveCount = "WaveCount",
+	WeeklyTrial = "WeeklyTrial",
 	WipeReviveActive = "WipeReviveActive",
 	WipeReviveDuration = "WipeReviveDuration",
 	WipeReviveEndsAt = "WipeReviveEndsAt",
@@ -113,6 +118,8 @@ Attr.Player = group("Player", {
 	HasDoubleDash = "HasDoubleDash",
 	HasDoubleJump = "HasDoubleJump",
 	HasOvercharge = "HasOvercharge",
+	-- Has won a run, which unlocks the Containment Protocols; false without a ready profile.
+	HasProtocols = "HasProtocols",
 	HasSwiftDash = "HasSwiftDash",
 	HealPulseReadyAt = "HealPulseReadyAt",
 	Health = "Health",
@@ -170,8 +177,11 @@ Attr.Player = group("Player", {
 	RunEarnedBosses = "RunEarnedBosses",
 	RunEarnedEnemies = "RunEarnedEnemies",
 	RunEarnedFloors = "RunEarnedFloors",
+	RunEarnedProtocols = "RunEarnedProtocols",
 	RunEarnedRooms = "RunEarnedRooms",
 	RunEarnedTotal = "RunEarnedTotal",
+	-- The weekly trial's payment, only in the run that won it.
+	RunEarnedTrial = "RunEarnedTrial",
 	-- What this player did best, as a `RunTitles` id; absent until the run ends (RunTally).
 	RunTitle = "RunTitle",
 	ShockwaveReadyAt = "ShockwaveReadyAt",

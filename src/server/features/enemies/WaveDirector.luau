@@ -29,6 +29,8 @@ local SPAWN_INSET = 13
 local world: Instance = nil :: any
 local getDifficulty: (() -> string)? = nil
 local isPaused: (() -> boolean)? = nil
+-- What the run's protocols change in a wave.
+local getModifiers: (() -> { countMult: number, extraElites: number })? = nil
 
 -- Bumped by every `stop()` / `runRoom()`: any older loop sees a stale generation and exits cleanly.
 local generation = 0
@@ -61,7 +63,9 @@ local function spawnWave(waveSpec: { [string]: number }, index: number, waveCoun
 	local partySize = math.clamp(#Players:GetPlayers(), 1, Config.PARTY_MAX_PLAYERS)
 	local horde = Waves.scaleHorde(waveSpec, Config.WAVE_SIZE_MULT)
 	local budget = math.max(Config.MAX_ACTIVE_ENEMIES - EnemyService.count(), 1)
-	local scaled = Waves.capWave(DifficultyScaling.scaleWave(horde, diffId, partySize), budget)
+	local modifiers = if getModifiers then getModifiers() else nil
+	local wave = DifficultyScaling.scaleWave(horde, diffId, partySize)
+	local scaled = Waves.capWave(Waves.scaleHorde(wave, if modifiers then modifiers.countMult else 1), budget)
 	local kinds = Waves.expand(scaled)
 	local obstacles = Config.getArenaObstacles(world and world:GetAttribute(Attr.World.ArenaModel))
 	local avoidPositions = livingPlayerPositions()
@@ -87,7 +91,13 @@ local function spawnWave(waveSpec: { [string]: number }, index: number, waveCoun
 	)
 
 	local floor = world and world:GetAttribute(Attr.World.Floor)
-	local eliteCount = Elites.countForWave(if type(floor) == "number" then floor else 1, index, waveCount, diffId)
+	local eliteCount = Elites.countForWave(
+		if type(floor) == "number" then floor else 1,
+		index,
+		waveCount,
+		diffId,
+		if modifiers then modifiers.extraElites else 0
+	)
 	local elitePicks = Elites.pick(kinds, eliteCount, math.random)
 
 	local preferredWeapons = Synergies.preferredWeaponsForWave(scaled)
@@ -213,10 +223,12 @@ function WaveDirector.start(dependencies: {
 	world: Instance,
 	getDifficulty: (() -> string)?,
 	isPaused: (() -> boolean)?,
+	getModifiers: (() -> { countMult: number, extraElites: number })?,
 })
 	world = dependencies.world
 	getDifficulty = dependencies.getDifficulty
 	isPaused = dependencies.isPaused
+	getModifiers = dependencies.getModifiers
 	world:SetAttribute(Attr.World.Wave, 1)
 	world:SetAttribute(Attr.World.WaveCount, 1)
 	world:SetAttribute(Attr.World.EnemiesLeft, 0)

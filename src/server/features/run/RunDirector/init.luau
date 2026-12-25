@@ -24,6 +24,7 @@ local Remotes = require(Shared.core.Net.Remotes)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
 local RunFlow = require(Shared.features.run.RunFlow)
 
+local ActiveProtocols = require(script.ActiveProtocols)
 local BlastDoor = require(script.BlastDoor)
 local ReplayBoard = require(script.ReplayBoard)
 local RunTally = require(script.Parent.RunTally)
@@ -31,7 +32,7 @@ local RunTally = require(script.Parent.RunTally)
 local RunDirector = {}
 
 -- What a Run needs from an arriving player's teleport data (`TravelPlan.Arrival` satisfies it).
-type Arrival = { difficulty: string?, memberIds: { number }? }
+type Arrival = { difficulty: string?, memberIds: { number }?, protocols: string? }
 
 local world: Instance = nil :: any
 local worldBuilder: any = nil
@@ -46,9 +47,9 @@ local getArrival: ((Player) -> Arrival)? = nil
 -- False while the player's saved profile is loading. Absent means settled.
 local isProfileSettled: ((Player) -> boolean)? = nil
 local beginRunFn: (() -> ())? = nil
--- The boolean: the run is over.
-local payRunFn: ((Progression.RunTotals, boolean) -> ())? = nil
-local payLeaverFn: ((Player, Progression.RunTotals) -> ())? = nil
+-- The boolean: the run is over. The number: the week whose trial it is, if it is one.
+local payRunFn: ((Progression.RunTotals, boolean, number?) -> ())? = nil
+local payLeaverFn: ((Player, Progression.RunTotals, number?) -> ())? = nil
 local autoStartScheduled = false
 local launchWaiting = false
 local expectedTeleportMembers: { number }? = nil
@@ -154,6 +155,10 @@ local function syncWorldAttributes()
 	end
 end
 
+local function totals(): Progression.RunTotals
+	return RunFlow.totals(flow, currentDifficulty, ActiveProtocols.bonus())
+end
+
 -- Pays everyone for the run so far; repeating it is safe (docs/progression.md). Called before
 -- `syncWorldAttributes`, so the result screen never opens on a payment, or a title, that has not
 -- arrived.
@@ -162,7 +167,7 @@ local function payEveryone()
 		RunTally.publish()
 	end
 	if payRunFn then
-		payRunFn(RunFlow.totals(flow, currentDifficulty, 0), isOver())
+		payRunFn(totals(), isOver(), ActiveProtocols.trialWeek())
 	end
 end
 
@@ -349,6 +354,10 @@ function RunDirector.getDifficulty(): string
 	return currentDifficulty
 end
 
+-- What the run's Containment Protocols change (`ActiveProtocols`). Neutral outside a run.
+RunDirector.getModifiers = ActiveProtocols.getModifiers
+RunDirector.raiseEnemyDamage = ActiveProtocols.raiseEnemyDamage
+
 -- Summoned enemies are left out: a summoner kept alive would otherwise pay without end.
 function RunDirector.onEnemyKilled(kill: { summoned: boolean, isBoss: boolean }, killer: Player?)
 	if flow.status == "fighting" and not kill.summoned then
@@ -412,6 +421,7 @@ local function launchFreshRun()
 	stopBoard()
 	resetRunState()
 	beginPayments()
+	ActiveProtocols.beginRun(currentDifficulty)
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.start(RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN), now())
 	local firstDef = currentRoomPlan()
@@ -476,6 +486,7 @@ function RunDirector.resetToPreparing()
 	stopBoard()
 	resetRunState()
 	beginPayments()
+	ActiveProtocols.clear()
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)
 	BlastDoor.setOpen(false, true)
 	syncWorldAttributes()
@@ -510,7 +521,7 @@ end
 -- starts, the next server may already hold the profile (docs/persistence.md).
 function RunDirector.payLeaver(player: Player)
 	if payLeaverFn and flow.status ~= "preparing" then
-		payLeaverFn(player, RunFlow.totals(flow, currentDifficulty, 0))
+		payLeaverFn(player, totals(), ActiveProtocols.trialWeek())
 	end
 end
 
@@ -644,6 +655,12 @@ function RunDirector.debugSetDifficulty(diffId: string): (boolean, string?)
 	return true, `Difficulty -> {diffId}`
 end
 
+-- Skips the unlock. Whether it is the weekly trial depends on the difficulty at this moment.
+function RunDirector.debugSetProtocols(ids: string): (boolean, string?)
+	ActiveProtocols.force(ids, currentDifficulty)
+	return true, `Protocols -> {if ids == "" then "none" else ids}`
+end
+
 function RunDirector.debugForceState(status: "preparing" | "victory" | "defeat"): (boolean, string?)
 	runGeneration += 1
 	stopBoard()
@@ -651,6 +668,7 @@ function RunDirector.debugForceState(status: "preparing" | "victory" | "defeat")
 	flow = RunFlow.forceStatus(flow, status, now())
 	if status == "preparing" then
 		beginPayments()
+		ActiveProtocols.clear()
 	else
 		payEveryone()
 	end
@@ -798,6 +816,7 @@ local function watchPlayer(player: Player)
 		end
 		if Difficulty.isValid(arrival.difficulty) then
 			currentDifficulty = arrival.difficulty :: string
+			ActiveProtocols.ask(arrival.protocols)
 			syncWorldAttributes()
 			scheduleArrivalStart()
 		end
@@ -815,9 +834,10 @@ function RunDirector.start(dependencies: {
 	onReturnLobbyRequest: (({ Player }) -> boolean)?,
 	getArrival: ((Player) -> Arrival)?,
 	isProfileSettled: ((Player) -> boolean)?,
+	hasProtocols: ((Player) -> boolean)?,
 	beginRun: (() -> ())?,
-	payRun: ((Progression.RunTotals, boolean) -> ())?,
-	payLeaver: ((Player, Progression.RunTotals) -> ())?,
+	payRun: ((Progression.RunTotals, boolean, number?) -> ())?,
+	payLeaver: ((Player, Progression.RunTotals, number?) -> ())?,
 	isAnyoneStanding: (() -> boolean)?,
 	isWipeOfferActive: (() -> boolean)?,
 	onPlayerDied: ((Player) -> ())?,
@@ -846,6 +866,7 @@ function RunDirector.start(dependencies: {
 	resetStyleAll = dependencies.resetStyleAll
 	reviveDownedAll = dependencies.reviveDownedAll
 	bossEntryCueFn = dependencies.bossEntryCue
+	ActiveProtocols.start({ world = world, hasProtocols = dependencies.hasProtocols })
 
 	runPlan = FloorGenerator.generateRun()
 	flow = RunFlow.initial(Config.ROOMS_PER_FLOOR, Config.FLOORS_PER_RUN)

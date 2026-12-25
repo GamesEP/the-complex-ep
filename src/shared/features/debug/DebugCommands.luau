@@ -382,6 +382,17 @@ local ACTION_VALIDATORS: { [string]: PayloadValidator } = {
 		end
 		return true, nil
 	end,
+	setProtocols = function(payload)
+		if type(payload.ids) ~= "string" then
+			return false, "ids must be a comma-separated string"
+		end
+		for id in string.gmatch(payload.ids, "[^,]+") do
+			if Config.PROTOCOLS[id] == nil then
+				return false, `unknown protocol "{id}"`
+			end
+		end
+		return true, nil
+	end,
 	forceRunState = function(payload)
 		if not inList(DebugCommands.FORCE_STATES, payload.state) then
 			return false, "state must be preparing, victory, or defeat"
@@ -573,6 +584,10 @@ function DebugCommands.selfTest()
 	assert(DebugCommands.validate("setBossHpPercent", { percent = 0.5 }), "50% boss HP must pass")
 	assert(DebugCommands.validate("adjustHealth", { mode = "damage", amount = 25 }), "damage 25 must pass")
 	assert(not DebugCommands.validate("adjustHealth", { mode = "damage", amount = -5 }), "negative damage must fail")
+	assert(DebugCommands.validate("setProtocols", { ids = "horde,blood" }), "known protocols must pass")
+	assert(DebugCommands.validate("setProtocols", { ids = "" }), "no protocols must pass")
+	assert(not DebugCommands.validate("setProtocols", { ids = "horde,nope" }), "an unknown protocol must fail")
+	assert(not DebugCommands.validate("setProtocols", {}), "setProtocols without ids must fail")
 	assert(not DebugCommands.validate("unknownCommand", {}), "unknown command must fail")
 
 	-- Every preset must exist in PRESET_ORDER and every step inside every preset must validate.

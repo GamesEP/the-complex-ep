@@ -13,7 +13,8 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 | [`FloorGenerator.luau`](../src/shared/features/run/FloorGenerator.luau) | Shared (pure) | Generates randomized 5×5 `RunPlan` with zero back-to-back duplicate rooms/arenas. Tested offline by `make test`. |
 | [`RunFlow.luau`](../src/shared/features/run/RunFlow.luau) | Shared (pure) | Multi-floor immutable state machine (`preparing` -> `fighting` -> `transition` -> `victory` / `defeat`), `isFloorBoundary`, kill counter (summoned enemies are left out), cleared floors and bosses, `totals` for the payout, summary metrics, and `inDoorZone(pos)`. Tested offline by `make test`. |
 | [`WorldBuilder.luau`](../src/server/features/world/WorldBuilder.luau) | Server | Moves the Studio-owned maps (`Workspace.Maps`: `ComplexArena`, `ComplexArenaCross`, `ComplexArenaReactor`, `ComplexArenaCorridor`, `ComplexArenaVault`) into `ServerStorage` at boot, then clones and swaps the room's arena safely via `swapArena` without dropping players ([places.md](places.md#the-run-world)). |
-| [`RunDirector/`](../src/server/features/run/RunDirector/init.luau) | Server | Owns active `RunFlow` + `RunPlan`, Difficulty, `StartRun` / `RetryRun`, arena swapping, floor-exit upgrade auto-resolve, generation tokens, wipe detection, and `workspace.World` attributes. Its [`BlastDoor`](../src/server/features/run/RunDirector/BlastDoor.luau) sibling tweens the North Blast Door and remembers when it opened; [`ReplayBoard`](../src/server/features/run/RunDirector/ReplayBoard.luau) runs the vote after the run ([below](#playing-again)). |
+| [`RunDirector/`](../src/server/features/run/RunDirector/init.luau) | Server | Owns active `RunFlow` + `RunPlan`, Difficulty, `StartRun` / `RetryRun`, arena swapping, floor-exit upgrade auto-resolve, generation tokens, wipe detection, and `workspace.World` attributes. Its [`BlastDoor`](../src/server/features/run/RunDirector/BlastDoor.luau) sibling tweens the North Blast Door and remembers when it opened; [`ReplayBoard`](../src/server/features/run/RunDirector/ReplayBoard.luau) runs the vote after the run ([below](#playing-again)); [`ActiveProtocols`](../src/server/features/run/RunDirector/ActiveProtocols.luau) keeps the run's protocols ([below](#containment-protocols)). |
+| [`Config/Protocols.luau`](../src/shared/core/Config/Protocols.luau) / [`Protocols.luau`](../src/shared/features/run/Protocols.luau) | Shared (pure) | The Containment Protocols: numbers and texts, and the rules: which ones a group may use, what they change and pay, and the week's pair. |
 | [`ReplayVote.luau`](../src/shared/features/run/ReplayVote.luau) | Shared (pure) | The vote's rules: who is asked, what a second press means, when it is decided, how long the leavers are waited for. |
 | [`RunTitles.luau`](../src/shared/features/run/RunTitles.luau) / [`RunTally.luau`](../src/server/features/run/RunTally.luau) | Shared (pure) / Server | One title per player at the end, and the counters behind it ([below](#titles)). |
 | [`WaveDirector.luau`](../src/server/features/enemies/WaveDirector.luau) | Server | Executes the waves for the current room (`runRoom(waves, onRoomCleared)`), enforces `MAX_ACTIVE_ENEMIES` (`Waves.capWave`), uses active arena obstacles, and aborts cleanly via generation tokens (`stop()`). |
@@ -29,6 +30,7 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 - `Difficulty` (`"easy" | "normal" | "hard" | "deadzone"`)
 - `RunStartedAt`, `RunElapsed`, `RunKills`, `RoomsCleared`
 - `ReplayEndsAt`: server time at which the vote closes; `0` with no vote or no deadline
+- `Protocols` (ids as text, read with `Protocols.parse`), `ProtocolBonus` (`0..0.5`), `WeeklyTrial` (`boolean`): what this run is played with; empty, `0` and `false` outside a run
 
 On each `Player`: `ReplayChoice` (`""`, `"again"`, `"leave"`), `ReturnTrip` ([places.md](places.md#the-way-back)) and `RunTitle` (a `RunTitles` id, absent until the run ends).
 
@@ -66,6 +68,35 @@ The screen shows only what the attributes say, never what a press hoped for:
 - **Return and the gamepad's A press the focused button**, on this screen or another. With none focused they play again, only alone and never after `leave`.
 - **When the plate does not fit**, the subtitle goes first and then the stats scroll. The group's rows and the buttons are always in view.
 
+## Containment Protocols
+
+Optional handicaps that raise the payout, and the weekly trial, a pair of them that changes every week
+(`plans/gdd/systems.md`, Protocolos de Contención). `ActiveProtocols` decides them and everything else
+reads the result.
+
+- **They are decided when a run starts**, after everyone's profile has settled, and stay as they are
+  until it ends, even if the week turns or somebody leaves. Each new run decides again, with whoever is
+  there then.
+- **What was asked for comes in the teleport data**, with the difficulty, and the vote to play again
+  keeps it. A client can forge it, so `Protocols.allowed` has the last word: with one player who has not
+  won a run (or has no ready profile) only the week's pair is left, and only if the run is the trial.
+  A player whose trip home has not left yet still counts.
+- **The week** comes from the server's clock and turns on Monday 00:00 UTC. `Protocols.weeklyPair` works
+  the pair out from the week's number and nothing is stored, so **reordering `PROTOCOL_ORDER`, or adding
+  to it, changes every week's pair**.
+- **Each effect is one number of `RunDirector.getModifiers()`**, passed through `start(deps)`, and
+  neutral without protocols:
+
+  | Field | Read by |
+  |---|---|
+  | `countMult`, `extraElites` | `WaveDirector` ([combat.md](combat.md#waves)) |
+  | `moveMult` | `EnemyService/Spawn`, for every enemy, bosses and summoned ones included |
+  | `damageMult` | `RunDirector.raiseEnemyDamage`, around the `hurt` that `EnemyService` gets |
+  | `healDropMult` | `CombatService.applyDrop` |
+  | `reviveExtraSeconds` | `ReviveService` ([revive.md](revive.md)) |
+
+What they pay is in [progression.md](progression.md#protocols-and-the-weekly-trial).
+
 ## Titles
 
 `RunTally` counts, per player: damage, kills, parries, revives, the best style reached above D, and damage to bosses. The features that see each one report it through `start(deps)`. When the run ends, `RunTitles.pick` gives each player the title of the counter they had the largest share of, with no repeats; whoever is left gets a neutral one. It ranks nobody and pays nothing.
@@ -76,14 +107,16 @@ The screen shows only what the attributes say, never what a press hoped for:
 
 ## Paying for the run
 
-`RunDirector` decides when a run pays and knows nothing about how. Three functions reach it through
+`RunDirector` decides when a run pays and knows nothing about how. These functions reach it through
 `start(deps)`, all from `ProgressionService` ([progression.md](progression.md)):
 
 - `beginRun()`, from `launchFreshRun` and when a run is abandoned for the start screen: nobody has
   been paid for this run yet.
-- `payRun(totals, final)`, with `RunFlow.totals`: everyone, after a cleared room and at the end of the
-  run, always before `RunState` changes. `final` is `true` when the run is over.
-- `payLeaver(player, totals)`: one player, before each attempt to teleport them to the Lobby.
+- `payRun(totals, final, trialWeek)`, with `RunFlow.totals`: everyone, after a cleared room and at the
+  end of the run, always before `RunState` changes. `final` is `true` when the run is over. `trialWeek`
+  is the week whose trial the run is, or `nil`.
+- `payLeaver(player, totals, trialWeek)`: one player, before each attempt to teleport them to the Lobby.
+- `hasProtocols(player)`: whether they have unlocked the protocols.
 
 ## Waiting for saved profiles
 

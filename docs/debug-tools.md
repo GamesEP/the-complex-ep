@@ -36,6 +36,11 @@ How the admin playtesting and debugging panel works across all three realms, how
 - **Client → Server (contracted):** `AdminCommand(action: string, payload: table)`
 - **Server → Admin Client:** `DebugEvent(kind: "commandResult" | "combatLog" | "openOverlay", data: table)`
 
+`setProtocols { ids }` takes a comma-separated list (`"horde,blood"`, or `""` for none) and plays with
+those [protocols](run.md#containment-protocols) from that moment, unlocked or not, in later runs too. If
+they make the weekly trial at the current difficulty, it pays like the real one. Enemies already alive
+keep their speed. The panel has no button for it.
+
 ## One-click playtest presets
 
 - **`boss_oh_practice`** — Jump to Floor 2 Room 5 (`BossOh`), equip Lv.2 `spin` / `stinger` / `overdrive`, enable `HasDoubleDash`, full heal.

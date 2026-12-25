@@ -312,6 +312,8 @@ export type Context = {
 	-- RunDirector's pause (hub, the pre-run and end-of-run screens, a wipe-revive offer): the whole
 	-- board waits while it is true.
 	isPaused: (() -> boolean)?,
+	-- What the run's protocols change in every enemy that spawns.
+	getModifiers: (() -> { moveMult: number })?,
 	folder: Folder,
 	worldRef: Instance?,
 	-- The board.

@@ -36,6 +36,8 @@ local onPlayerDowned: ((Player) -> ())? = nil
 local onPlayerRevived: ((Player) -> ())? = nil
 local onWipeOffer: (() -> string)? = nil
 local tally: ((Player, "revives", number) -> ())? = nil
+-- What the run's protocols add to the channel.
+local getModifiers: (() -> { reviveExtraSeconds: number })? = nil
 
 local downedProgress: { [Player]: number } = {}
 local wipeOfferActive = false
@@ -383,7 +385,8 @@ local function step(dt: number)
 
 		local rescuers, secondsOff, immunityBonus = rescuersOf(player, downedPos, players, t)
 		local helpers = #rescuers
-		local reviveSeconds = Config.ALLY_REVIVE_SECONDS - secondsOff
+		local extraSeconds = if getModifiers then getModifiers().reviveExtraSeconds else 0
+		local reviveSeconds = Config.ALLY_REVIVE_SECONDS - secondsOff + extraSeconds
 		local nextProg, completed = ReviveRules.stepChannel(curProg, dt, helpers, reviveSeconds)
 		if completed then
 			completeRevive(player, immunityBonus)
@@ -411,6 +414,7 @@ function ReviveService.start(deps: {
 	onPlayerRevived: ((Player) -> ())?,
 	onWipeOffer: (() -> string)?,
 	tally: ((Player, "revives", number) -> ())?,
+	getModifiers: (() -> { reviveExtraSeconds: number })?,
 })
 	world = deps.world
 	isInRun = deps.isInRun
@@ -419,6 +423,7 @@ function ReviveService.start(deps: {
 	onPlayerRevived = deps.onPlayerRevived
 	onWipeOffer = deps.onWipeOffer
 	tally = deps.tally
+	getModifiers = deps.getModifiers
 
 	syncWipeWorldAttributes()
 

@@ -25,6 +25,8 @@ export type State = {
 	bossesDefeated: number,
 	startedAt: number,
 	endedAt: number?,
+	-- An admin command ended it, so a victory was not won.
+	forced: boolean?,
 }
 
 export type Summary = {
@@ -67,6 +69,7 @@ function RunFlow.start(state: State, now: number): State
 	nextState.bossesDefeated = 0
 	nextState.startedAt = now
 	nextState.endedAt = nil
+	nextState.forced = nil
 	return nextState
 end
 
@@ -152,6 +155,7 @@ function RunFlow.jumpToRoom(state: State, roomIndex: number, now: number, floorI
 		nextState.startedAt = now
 	end
 	nextState.endedAt = nil
+	nextState.forced = nil
 	return nextState
 end
 
@@ -166,6 +170,7 @@ function RunFlow.forceStatus(state: State, status: "preparing" | "victory" | "de
 	end
 	nextState.status = status
 	nextState.endedAt = now
+	nextState.forced = true
 	if status == "victory" then
 		nextState.floor = state.floorCount
 		nextState.room = state.roomCount
@@ -212,7 +217,7 @@ function RunFlow.totals(
 		bossesDefeated = state.bossesDefeated,
 		difficulty = difficulty,
 		protocols = protocols,
-		won = state.status == "victory",
+		won = state.status == "victory" and not state.forced,
 	}
 end
 
@@ -289,6 +294,12 @@ function RunFlow.selfTest()
 	assert(not lost.won, "and a wipe is not a win")
 	local midway = RunFlow.start(RunFlow.initial(5, 5), 0)
 	assert(not RunFlow.totals(midway, "normal", 0).won, "nor is a run still being played")
+	local forced = RunFlow.forceStatus(midway, "victory", 10)
+	local given = RunFlow.totals(forced, "normal", 0)
+	assert(given.floorsCleared == 5 and not given.won, "a victory an admin forces pays its floors but was not won")
+	local played = RunFlow.onRoomCleared(RunFlow.jumpToRoom(forced, 5, 20, 5), 30)
+	assert(RunFlow.totals(played, "normal", 0).won, "clearing the last room after it is a win")
+	assert(RunFlow.start(forced, 40).forced == nil, "and the next run can be won")
 
 	local again = RunFlow.start(mf, 500)
 	assert(again.floorsCleared == 0 and again.bossesDefeated == 0, "a new run starts at zero")

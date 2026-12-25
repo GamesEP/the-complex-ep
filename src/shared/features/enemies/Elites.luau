@@ -28,17 +28,25 @@ export type ArmorHit = {
 	broke: boolean,
 }
 
--- Elites in wave `waveIndex` of `waveCount` on `floor`, at difficulty `diffId`.
-function Elites.countForWave(floor: number, waveIndex: number, waveCount: number, diffId: string?): number
+-- Elites in wave `waveIndex` of `waveCount` on `floor`, at difficulty `diffId`. `extra` is added to
+-- every wave, whatever its floor gives.
+function Elites.countForWave(
+	floor: number,
+	waveIndex: number,
+	waveCount: number,
+	diffId: string?,
+	extra: number?
+): number
+	local added = extra or 0
 	local row = Config.ELITES_PER_FLOOR[floor]
 	if not row or row.perWave <= 0 then
-		return 0
+		return added
 	end
 	if row.lastWaveOnly and waveIndex < waveCount then
-		return 0
+		return added
 	end
 	local bonus = if diffId then Config.ELITE_HARD_BONUS[diffId] or 0 else 0
-	return row.perWave + bonus
+	return row.perWave + bonus + added
 end
 
 function Elites.isEligible(kind: string): boolean
@@ -161,6 +169,11 @@ local function testCounts()
 	assert(Elites.countForWave(4, 1, 3, "hard") == 2, "hard adds one")
 	assert(Elites.countForWave(4, 1, 3, "easy") == 1, "easy adds none")
 	assert(Elites.countForWave(9, 1, 1, "normal") == 0, "an unknown floor has none")
+	-- The Acero protocol adds one to every wave, also where the floor has none.
+	assert(Elites.countForWave(1, 1, 3, "normal", 1) == 1, "an extra elite works from floor 1")
+	assert(Elites.countForWave(1, 1, 3, "deadzone", 1) == 1, "where the difficulty's own bonus still does not")
+	assert(Elites.countForWave(2, 1, 3, "normal", 1) == 1, "and in floor 2's early waves")
+	assert(Elites.countForWave(5, 1, 2, "hard", 1) == 4, "on top of the floor's and the difficulty's")
 end
 
 local function testPick()
@@ -178,6 +191,7 @@ local function testPick()
 	assert(n == 2, "never more elites than eligible enemies")
 	local none = Elites.pick({ "hound", "skeleton" }, 3, math.random)
 	assert(next(none) == nil, "a wave of swarm kinds gets no elite")
+	assert(next(Elites.pick({ "bossOh", "bossMy" }, 1, math.random)) == nil, "nor does a wave of only bosses")
 end
 
 local function testAffix()

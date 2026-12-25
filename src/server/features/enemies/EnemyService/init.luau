@@ -99,6 +99,7 @@ local ctx: Types.Context = {
 	applySmokeBlind = nil,
 	inArc = nil :: any,
 	isPaused = nil,
+	getModifiers = nil,
 	folder = nil :: any,
 	worldRef = nil,
 	enemies = {},
@@ -612,6 +613,7 @@ function EnemyService.start(dependencies: {
 	applyIceSlip: ((Player, number) -> ())?,
 	applySmokeBlind: ((Player, number) -> ())?,
 	isPaused: (() -> boolean)?,
+	getModifiers: (() -> { moveMult: number })?,
 	inArc: (Vector3, Vector3, Vector3, number, number) -> boolean,
 	rangedFireCue: ((string?, string?) -> string)?,
 })
@@ -631,6 +633,7 @@ function EnemyService.start(dependencies: {
 	ctx.applyIceSlip = dependencies.applyIceSlip
 	ctx.applySmokeBlind = dependencies.applySmokeBlind
 	ctx.isPaused = dependencies.isPaused
+	ctx.getModifiers = dependencies.getModifiers
 	ctx.worldRef = dependencies.world
 	local folder = Instance.new("Folder")
 	folder.Name = "Enemies"
@@ -664,14 +667,7 @@ function EnemyService.forget(player: Player)
 	end
 end
 
-function EnemyService.spawn(
-	kind: string,
-	position: Vector3,
-	diffId: string?,
-	optionsOrPartySize: (SpawnOptions | number)?
-): Enemy?
-	return Spawn.spawn(kind, position, diffId, optionsOrPartySize)
-end
+EnemyService.spawn = Spawn.spawn
 
 -- Rugido (taunt): this enemy targets `player` until `untilAt` (server time).
 function EnemyService.taunt(enemy: Enemy, player: Player, untilAt: number)

@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Brain = require(Shared.features.enemies.Brain)
+local DifficultyScaling = require(Shared.features.enemies.DifficultyScaling)
 local Elites = require(Shared.features.enemies.Elites)
 local EnemySpecs = require(Shared.features.enemies.EnemySpecs)
 local Boss = require(script.Parent.Boss)
@@ -359,6 +360,11 @@ function Spawn.spawn(
 		effectiveSpec = Elites.applyAffix(effectiveSpec, eliteAffix) :: EnemySpecs.ResolvedEnemySpec
 	else
 		eliteAffix = nil
+	end
+	-- Here and not in the caller, so summoned enemies walk faster too.
+	local getModifiers = ctx.getModifiers
+	if getModifiers then
+		effectiveSpec = DifficultyScaling.scaleMovement(effectiveSpec, getModifiers().moveMult) :: any
 	end
 	local hasJoints = false
 	local models = modelName and ReplicatedStorage:FindFirstChild("Models")

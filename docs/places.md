@@ -218,7 +218,8 @@ data may be believed about) and `ReturnTrips` (who is on the way home, and what 
   privacy, for the way back.
 - **Arriving.** `Travel.arrival(player)` parses `GetJoinData().TeleportData` through
   `TravelPlan.parseArrival`, which trusts nothing about its shape — teleport data passes through
-  the client. `RunDirector` uses it for the difficulty and starts the run by itself once the
+  the client. `RunDirector` uses it for the difficulty and for the protocols the group asked for, which
+  are only a request ([run.md](run.md#containment-protocols)), and starts the run by itself once the
   party is in (`Config.RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`); the start button is
   only needed with no arrival data (Studio, or a direct join). The start screen shows whenever
   `RunState` is `preparing`, so an arriving party can see it during that wait, and for longer if a
@@ -243,7 +244,7 @@ A group goes back to the Lobby server it left, and is put back together there
   known. The leader is whoever most arrivals name: each client could have written its own.
 - **The ticket** is the teleport data home: the Run's server id, the leader, the privacy, the
   difficulty, and everyone this Run saw. That includes players who left earlier, so that early and late
-  returners list each other.
+  returners list each other. The protocols are not in it.
 - **`Attr.Player.ReturnTrip`** is `"going"` from the request, `"failed"` when the trip is over for good
   and the player can ask again. A `"failed"` is cleared when the player answers "play again", or when
   the next vote opens.

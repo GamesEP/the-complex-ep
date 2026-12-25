@@ -108,7 +108,9 @@ combo would chain-lock the only boss in the room.
 dependency and never touches a Humanoid. That is what makes the dash's invulnerability apply to
 every source — a melee strike, an explosion, a projectile — without any of them knowing about it.
 `hurt` returns whether the hit landed, so a projectile passes through a dashing player instead of
-disappearing on them.
+disappearing on them. In a run with the Sangre Cara protocol, the `hurt` given to `EnemyService` is
+wrapped to raise the damage ([run.md](run.md#containment-protocols)), so an enemy attack that got its
+`hurt` from anywhere else would escape it.
 
 ## Enemies
 
@@ -261,7 +263,8 @@ Muerta*) via the contracted `ChooseDifficulty` remote in `StartScreen`, stored o
 `workspace.World:GetAttribute("Difficulty")`. `WaveDirector` scales non-boss wave counts with
 `DifficultyScaling.scaleWave` (reserving bosses at `1`, then capped by `Waves.capWave`), and
 `EnemySpecs.resolve` runs `DifficultyScaling.scaleResolvedSpec` on every enemy's resolved spec to scale `health`, movement speeds,
-and every phase's attack damage and speed fields uniformly. Changing difficulty while the room is
+and every phase's attack damage and speed fields uniformly. The Prisa protocol is not part of that:
+`Spawn` applies `DifficultyScaling.scaleMovement`, which changes walking speed and leaves attacks alone. Changing difficulty while the room is
 paused resets the queued wave cleanly.
 
 **Boss "Oh" (Floor 2, Room 5, `assets/models/BossOh.rbxmx`).** An 11-stud rigged mechanical titan spawning
@@ -286,7 +289,8 @@ them to `WaveDirector.runRoom(waves, onRoomCleared)`, which runs them in order (
 "Ritmo"):
 
 - **Size.** `Waves.scaleHorde` multiplies every non-boss count by `Config.WAVE_SIZE_MULT` (`1.15`)
-  before difficulty and live party-size scaling (`DifficultyScaling.scaleWave`), capped strictly at
+  before difficulty and live party-size scaling (`DifficultyScaling.scaleWave`). The Horda protocol
+  multiplies the result once more, by `1.25`. It is then capped strictly at
   `MAX_ACTIVE_ENEMIES` (`Waves.capWave`) as each wave spawns so a teammate leaving mid-run rescales
   the next wave.
 - **Where.** `Waves.spawnRingFar` distributes the wave around the outer perimeter ring (`SPAWN_INSET`
@@ -390,8 +394,8 @@ heavier shake and a short hitstop, for the finisher's client).
 ### Elites
 
 Design and numbers: `plans/gdd/systems.md` "Élites" (`CD-02`). `spawnWave` asks
-`Elites.countForWave(floor, wave, waveCount, difficulty)` how many elites the wave gets (floor
-from `World.Floor`) and `Elites.pick(kinds, count, math.random)` which spawns become elite and with
+`Elites.countForWave(floor, wave, waveCount, difficulty, extra)` how many elites the wave gets (floor
+from `World.Floor`, `extra` from the Acero protocol, which counts on every floor) and `Elites.pick(kinds, count, math.random)` which spawns become elite and with
 which affix, then passes `elite = affix` in the spawn options. `Spawn` applies
 `Elites.applyAffix` to the resolved spec (health ×`ELITE_HEALTH_MULT`; Veloz scales movement and
 divides recovery and cooldowns but **never windups**, so the telegraph keeps its length) and
@@ -651,7 +655,7 @@ FPS without Humanoids.
   against that pitch** — the guard holds the blade level across the chest only while the mount
   angle is unchanged, so re-solve the guard if the pitch moves.
 - **Enemy drops (30% chance):** `EnemyService` invokes `DropService.maybeSpawn` on player kills
-  (`heal`, `damage`, `speed` via `Config.DROP_WEIGHTS`).
+  (`heal`, `damage`, `speed` via `Config.DROP_WEIGHTS`). With the Sequía protocol `heal` gives half.
 - **Periodic defense buff (50% reduction):** while `RoomState == "fighting"`, `DropService` spawns
   a `DropDefense` shield at a random inset room position every `Config.DEFENSE_SPAWN_INTERVAL`
   seconds (at most one active on the floor). Picking it up sets `DefenseBuffUntil` for

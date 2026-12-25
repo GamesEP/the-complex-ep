@@ -145,6 +145,8 @@ export type Context = {
 	consumeOvercharge: ((Player) -> boolean)?,
 	-- Destructible Gothic props (`ArenaDressing.tryBreakInVolume`), injected by Bootstrap.
 	onBreakProps: ((Player, Vector3, Melee.HitboxVolume) -> number)?,
+	-- What the run's protocols change in a healing drop.
+	getModifiers: (() -> { healDropMult: number })?,
 	-- Infusions (CD-09): a combo swing hit an enemy, and a combo swing first connected. Set by
 	-- `CombatInfusions` at load, read by `CombatHits` (which cannot require it: it requires CombatHits).
 	onComboHit: ((Player, Enemy) -> ())?,

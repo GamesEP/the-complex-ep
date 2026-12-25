@@ -7,12 +7,12 @@ and [`plans/gdd/unlocks.md`](../plans/gdd/unlocks.md).
 | Piece | Does |
 |---|---|
 | `shared/core/Config/Progression.luau` | The amounts, the difficulty multipliers and the catalogue |
-| `shared/features/progression/Progression.luau` | The rules: `payout`, `owed`, `refusal`, `buy`, `encodeIds`. Pure, with a `selfTest` |
+| `shared/features/progression/Progression.luau` | The rules: `payout`, `owed`, `weeklyOwed`, `refusal`, `buy`, `encodeIds`. Pure, with a `selfTest` |
 | `shared/features/progression/PermanentStats.luau` | What the owned nodes and perks add, read by the server's rules and the client's prediction |
 | `shared/features/run/RunFlow.luau` | Counts what a run is paid for; `totals` hands it over |
 | `server/features/progression/ProgressionService.luau` | Pays, sells, and publishes the attributes. Started in both places |
 | `client/features/progression/` | The unlocks screen in the Lobby: `ProgressionStore` and `ui/SkillTree` |
-| `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun`, `payRun` and `payLeaver` through `start(deps)` |
+| `server/features/run/RunDirector/` | Decides when to pay. It gets `beginRun`, `payRun`, `payLeaver` and `hasProtocols` through `start(deps)` |
 
 The profile itself, and what `update` promises, is in [persistence.md](persistence.md).
 
@@ -34,7 +34,8 @@ The profile itself, and what `update` promises, is in [persistence.md](persisten
 - "Final" only decides whether `run-paid` is recorded. A player whose teleport fails keeps playing
   and keeps being paid.
 - The admin commands that clear a room or force a victory or defeat pay like the real thing, into
-  the real profile.
+  the real profile, the weekly trial included. A forced victory is not a run won (below); clearing the
+  last room by command is.
 
 ## The ledger
 
@@ -47,8 +48,23 @@ progress adds nothing.
   reconnects, is paid at once for what the last payment to everyone covered.
 - It is keyed by user id, not by `Player`: someone who drops and reconnects to the same run is not
   paid again. That is why the service has no `forget`.
-- `beginRun` empties it, and clears the last run's breakdown. `RunDirector` calls it on every fresh
+- `beginRun` empties it, with the marks of the trial and the win, and clears the last run's breakdown. `RunDirector` calls it on every fresh
   start and retry, and when a run is abandoned for the start screen.
+
+## Protocols and the weekly trial
+
+Which protocols a run has is [run.md](run.md#containment-protocols). They pay in three ways:
+
+- **The bonus** goes into `Progression.payout` as `RunTotals.protocols`, a fraction of the base, and is
+  owed and paid like the rest.
+- **The weekly trial** pays 300 (`WEEKLY_TRIAL_PAYOUT`) once a week to each player, with the payment that
+  covers floor 3. The Cenizas and the week (`weeklyTrial`) are written in the same `update`, so they
+  cannot be saved apart, and the saved week is what stops a second payment in any run or server.
+  A run from an older week than the saved one owes nothing: writing the older week back would let the
+  newer one be paid again.
+- **`clears` goes up once per run won**, for everyone paid for the victory, on any difficulty. The first
+  one unlocks the protocols. `RunTotals.won` is false for a victory forced by an admin
+  (`RunFlow.State.forced`).
 
 ## Purchases
 
@@ -85,10 +101,13 @@ On the `Player`, registered in `Attr.Player`:
 | `Currency` | The balance |
 | `OwnedNodes`, `OwnedAbilities`, `OwnedPerks` | Owned ids as text; read them with `Progression.decodeIds` |
 | `RunEarnedEnemies`, `RunEarnedRooms`, `RunEarnedFloors`, `RunEarnedBosses` | The lines of this run's payment |
-| `RunEarnedTotal` | What this run has paid |
+| `RunEarnedProtocols` | What the protocols added to it; 0 without any |
+| `RunEarnedTrial` | 300 in the run that paid the weekly trial, absent in any other |
+| `RunEarnedTotal` | What this run has paid, the trial included |
+| `HasProtocols` | Whether they have won a run. `false`, not absent, without a ready profile |
 
 The first four are written when `ProfileStatus` turns `ready`, after a payment and after a purchase.
-Without a ready profile nothing is written, so an absent `Currency` means "not known", not 0.
+Without a ready profile only `HasProtocols` is, so an absent `Currency` means "not known", not 0.
 
 The `RunEarned…` ones are absent until the run has paid this player. A run worth nothing writes
 zeros; a run that could not be saved writes nothing, and that is how the two are told apart. If the
@@ -180,7 +199,7 @@ make logs ARGS="--area progression"
 
 | Code | Fields | Means |
 |---|---|---|
-| `run-paid` | `userId`, `amount`, `total` | A run ended for this player. `total` is what the whole run paid, `amount` the part added by this last payment |
+| `run-paid` | `userId`, `amount`, `total`, `trial` | A run ended for this player. `total` is what the whole run paid, `amount` the part added by this last payment, and `trial` the part of `total` from the weekly trial, absent if none |
 | `bought` | `userId`, `kind`, `id`, `cost` | A purchase went through. `kind` is `node`, `ability` or `perk` |
 
 Rooms cleared along the way are not recorded. Leaving from the result screen does not record the
@@ -196,8 +215,9 @@ run a second time.
   the bar stays full a little longer. The seconds shown are right.
 - A kill by a poison tick counts for whoever cast the poison. If they have left the game it has no
   killer, so no `dropChance` counts for it.
-- The extras (protocols, blessing, boost) are not passed to `Progression.payout` yet: `RP-33`,
-  `RP-36` and `RP-37` add them.
+- The blessing and the boost are not passed to `Progression.payout` yet: `RP-36` and `RP-37` add them.
+- The result screen does not draw `RunEarnedProtocols` and `RunEarnedTrial` yet, so in a run with
+  protocols its lines add up to less than the total.
 
 ## Verifying
 

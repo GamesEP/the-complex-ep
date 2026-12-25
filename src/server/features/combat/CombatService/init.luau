@@ -57,6 +57,7 @@ local ctx: Types.Context = {
 	tally = nil,
 	consumeOvercharge = nil,
 	onBreakProps = nil,
+	getModifiers = nil,
 	onComboHit = nil,
 	onComboConnect = nil,
 	currentAttacker = nil,
@@ -387,6 +388,7 @@ function CombatService.start(dependencies: {
 	tally: ((Player, "parries", number) -> ())?,
 	consumeOvercharge: ((Player) -> boolean)?,
 	onBreakProps: ((Player, Vector3, Melee.HitboxVolume) -> number)?,
+	getModifiers: (() -> { healDropMult: number })?,
 })
 	ctx.enemies = dependencies.enemies :: Enemies
 	ctx.isPaused = dependencies.isPaused
@@ -396,6 +398,7 @@ function CombatService.start(dependencies: {
 	ctx.tally = dependencies.tally
 	ctx.consumeOvercharge = dependencies.consumeOvercharge
 	ctx.onBreakProps = dependencies.onBreakProps
+	ctx.getModifiers = dependencies.getModifiers
 	-- Disable Roblox auto-respawn so dead players never respawn mid-run or behind the defeat screen;
 	-- RunDirector and HubService call `player:LoadCharacter()` explicitly on retry / hub / join.
 	Players.CharacterAutoLoads = false
@@ -591,7 +594,8 @@ function CombatService.applyDrop(player: Player, kind: Config.DropKind): boolean
 	local t = now()
 	local durationMult = 1 + PermanentStats.of(player).buffDuration
 	if kind == "heal" then
-		return heal(player, Config.DROP_HEAL_AMOUNT)
+		local getModifiers = ctx.getModifiers
+		return heal(player, Config.DROP_HEAL_AMOUNT * (if getModifiers then getModifiers().healDropMult else 1))
 	elseif kind == "damage" then
 		player:SetAttribute(Attr.Player.DamageBuffUntil, t + Config.BUFF_DAMAGE_DURATION * durationMult)
 		return true

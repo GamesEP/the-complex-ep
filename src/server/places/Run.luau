@@ -79,6 +79,7 @@ local function startCombat(world: Folder)
 		onBreakProps = function(player, origin, volume)
 			return ArenaDressing.tryBreakInVolume(world, player, origin, volume)
 		end,
+		getModifiers = RunDirector.getModifiers,
 	})
 	CombatService.startCombatTick()
 	ReviveService.start({
@@ -88,10 +89,11 @@ local function startCombat(world: Folder)
 		onPlayerDowned = CombatService.onPlayerDowned,
 		onPlayerRevived = CombatService.onPlayerRevived,
 		tally = RunTally.add,
+		getModifiers = RunDirector.getModifiers,
 	})
 	DropService.start({ world = world, onPickup = CombatService.applyDrop, isPaused = RunDirector.isPaused })
 	EnemyService.start({
-		hurt = CombatService.hurt,
+		hurt = RunDirector.raiseEnemyDamage(CombatService.hurt),
 		world = world,
 		onKill = function(pos: Vector3, kill: { summoned: boolean, isBoss: boolean, by: Player? })
 			local killer = kill.by or CombatService.currentAttacker()
@@ -113,6 +115,7 @@ local function startCombat(world: Folder)
 		applyIceSlip = CombatService.applyIceSlip,
 		applySmokeBlind = CombatService.applySmokeBlind,
 		isPaused = RunDirector.isPaused,
+		getModifiers = RunDirector.getModifiers,
 		inArc = Melee.inArc,
 		rangedFireCue = CombatAudio.rangedFireCue,
 	})
@@ -123,6 +126,7 @@ local function startRunLoop(world: Folder)
 		world = world,
 		getDifficulty = RunDirector.getDifficulty,
 		isPaused = RunDirector.isPaused,
+		getModifiers = RunDirector.getModifiers,
 	})
 	RunDirector.start({
 		world = world,
@@ -137,6 +141,7 @@ local function startRunLoop(world: Folder)
 		end,
 		getArrival = Travel.arrival,
 		isProfileSettled = ProfileService.isSettled,
+		hasProtocols = ProgressionService.hasProtocols,
 		beginRun = ProgressionService.beginRun,
 		payRun = ProgressionService.payRun,
 		payLeaver = ProgressionService.payLeaver,

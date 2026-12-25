@@ -125,6 +125,28 @@ function DifficultyScaling.scaleResolvedSpec(
 	return scaled
 end
 
+-- A copy of a resolved spec that walks `mult` times as fast in every phase. Its attacks keep their own
+-- speed, unlike under a difficulty (the Prisa protocol, plans/gdd/systems.md).
+function DifficultyScaling.scaleMovement(resolved: { [string]: any }, mult: number): { [string]: any }
+	if mult == 1 then
+		return resolved
+	end
+	local scaled = table.clone(resolved)
+	if type(scaled.speed) == "number" then
+		scaled.speed *= mult
+	end
+	local phases = {}
+	for i, phase in ipairs(resolved.phases or {}) do
+		local nextPhase = table.clone(phase)
+		if type(nextPhase.speed) == "number" then
+			nextPhase.speed *= mult
+		end
+		phases[i] = nextPhase
+	end
+	scaled.phases = phases
+	return scaled
+end
+
 --=============================================================================
 -- Self test
 --=============================================================================
@@ -211,6 +233,21 @@ function DifficultyScaling.selfTest()
 	local mob1 = DifficultyScaling.scaleResolvedSpec(mobBase, "normal", 1)
 	local mob4 = DifficultyScaling.scaleResolvedSpec(mobBase, "normal", 4)
 	assert(mob1.health == mob4.health, "regular enemy HP stays crisp in co-op while count scales")
+
+	-- The Prisa protocol: walking only, in every phase, bosses included.
+	local bossTwo = table.clone(sample) :: { [string]: any }
+	bossTwo.isBoss = true
+	local quick = DifficultyScaling.scaleMovement(bossTwo, 1.15)
+	assert(math.abs(quick.speed - 23) < 1e-6, "it walks faster")
+	assert(
+		math.abs(quick.phases[1].speed - 23) < 1e-6 and math.abs(quick.phases[2].speed - 27.6) < 1e-6,
+		"in every phase"
+	)
+	assert(
+		quick.phases[1].attacks[1].speed == 50 and quick.phases[1].attacks[2].projectileSpeed == 40,
+		"its attacks and shots do not"
+	)
+	assert(sample.speed == 20 and sample.phases[1].speed == 20, "scaleMovement never mutates the spec it is given")
 end
 
 return DifficultyScaling

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local Preferences = require(Shared.features.controls.Preferences)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -25,44 +26,28 @@ local TRACK_HEIGHT = 32
 local TRACK_HEIGHT_TOUCH = 44
 
 type Tab = "audio" | "graphics"
-type SliderSpec = { field: string, label: string }
-type SwitchSpec = { field: string, label: string, detail: string }
+-- A field's text is `settings.pref.<field>`, with a `.detail` for a switch.
+type Spec = { field: string }
 -- Only the on/off fields of `Preferences.Values`, which are what a render needs.
 export type Switches = { [string]: boolean }
 
-local SLIDERS: { [Tab]: { SliderSpec } } = {
+local SLIDERS: { [Tab]: { Spec } } = {
 	audio = {
-		{ field = "musicVolume", label = "MÚSICA" },
-		{ field = "sfxVolume", label = "EFECTOS" },
+		{ field = "musicVolume" },
+		{ field = "sfxVolume" },
 	},
 	graphics = {
-		{ field = "screenShake", label = "TEMBLOR DE CÁMARA" },
+		{ field = "screenShake" },
 	},
 }
 
-local SWITCHES: { [Tab]: { SwitchSpec } } = {
+local SWITCHES: { [Tab]: { Spec } } = {
 	audio = {},
 	graphics = {
-		{
-			field = "sceneShadows",
-			label = "SOMBRAS DEL ESCENARIO",
-			detail = "Sin ellas va más fluido y el suelo se ve más claro.",
-		},
-		{
-			field = "enemyShadows",
-			label = "SOMBRAS DE ENEMIGOS",
-			detail = "Sin ellas va algo más fluido con muchos enemigos.",
-		},
-		{
-			field = "reducedGround",
-			label = "ZONAS DE SUELO LIGERAS",
-			detail = "Charcos y sellos sin halo, humo ni luz. Su borde no cambia.",
-		},
-		{
-			field = "reducedVfx",
-			label = "EFECTOS LIGEROS",
-			detail = "Menos chispas y luces. Los avisos de peligro no cambian.",
-		},
+		{ field = "sceneShadows" },
+		{ field = "enemyShadows" },
+		{ field = "reducedGround" },
+		{ field = "reducedVfx" },
 	},
 }
 
@@ -95,13 +80,13 @@ function PreferencesPanel.switches(values: Preferences.Values, previous: Switche
 	return if same and previous then previous else switches
 end
 
-local function slider(spec: SliderSpec, order: number, values: any, touch: boolean): any
+local function slider(spec: Spec, order: number, values: any, touch: boolean): any
 	local field = spec.field
 	return React.createElement(Slider, {
 		name = field,
 		order = order,
 		zIndex = CONTENT_Z,
-		label = spec.label,
+		label = Text.t(`settings.pref.{field}`),
 		value = values:map(function(current: any): number
 			return current[field]
 		end),
@@ -133,8 +118,8 @@ function PreferencesPanel.children(tab: Tab, values: any, switches: Switches, to
 		local value = switches[field]
 		children[field] = React.createElement(ToggleRow, {
 			order = #sliders + index,
-			label = spec.label,
-			detail = spec.detail,
+			label = Text.t(`settings.pref.{field}`),
+			detail = Text.t(`settings.pref.{field}.detail`),
 			value = value,
 			onToggle = function()
 				SoundPlayer.play("uiClick")

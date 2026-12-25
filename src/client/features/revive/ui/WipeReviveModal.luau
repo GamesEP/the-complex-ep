@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local Prompts = require(Shared.features.controls.Prompts)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
 
@@ -268,9 +269,7 @@ local function WipeRevivePlate(props: PlateProps): any
 			TextSize = props.badgeText,
 			TextWrapped = true,
 			TextColor3 = ui.STRIKE,
-			Text = if props.isSolo
-				then "CAÍDO  //  ÚLTIMA OPORTUNIDAD"
-				else "ESCUADRÓN CAÍDO  //  ÚLTIMA OPORTUNIDAD",
+			Text = Text.t(if props.isSolo then "revive.wipe.badge.solo" else "revive.wipe.badge"),
 		}),
 		Heading = React.createElement("TextLabel", {
 			LayoutOrder = 2,
@@ -279,7 +278,7 @@ local function WipeRevivePlate(props: PlateProps): any
 			Font = ui.TITLE_FONT,
 			TextSize = if props.compact then 24 else 28,
 			TextColor3 = ui.TEXT,
-			Text = "¿CONTINUAR LA RUN?",
+			Text = Text.t("revive.wipe.heading"),
 		}),
 		Countdown = React.createElement("TextLabel", {
 			Name = "CountdownText",
@@ -306,7 +305,7 @@ local function WipeRevivePlate(props: PlateProps): any
 			TextSize = props.bodyText,
 			TextWrapped = true,
 			TextColor3 = if props.isPaused then ui.HAZARD else ui.MUTED,
-			Text = if props.isPaused then "ALGUIEN ESTÁ PAGANDO…" else "Si llega a 0, la run termina.",
+			Text = Text.t(if props.isPaused then "revive.wipe.paused" else "revive.wipe.rule"),
 		}),
 		Teammate = if props.teammateText
 			then React.createElement("TextLabel", {
@@ -431,10 +430,10 @@ local function WipeReviveModal(props: { world: Instance, isCovered: () -> boolea
 		end
 	end
 
-	local surrenderLabel = if alreadySurrendered
-		then (if isSolo then "RINDIÉNDOSE…" else `ESPERANDO ESCUADRÓN ({surrenderCount}/{squadCount})`)
-		elseif isSolo then "RENDIRSE AHORA"
-		else `RENDIRSE ({surrenderCount}/{squadCount})`
+	local surrenderKey = if alreadySurrendered then "revive.wipe.surrendered" else "revive.wipe.surrender"
+	local surrenderLabel = if isSolo
+		then Text.t(`{surrenderKey}.solo`)
+		else Text.t(surrenderKey, { n = surrenderCount, max = squadCount })
 
 	local canSurrender = not alreadySurrendered and phase == "idle"
 	local reviveAction: Prompts.Action?, surrenderAction: Prompts.Action? = promptActions(input, slot, canSurrender)

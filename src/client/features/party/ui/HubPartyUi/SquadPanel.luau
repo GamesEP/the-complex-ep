@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -190,7 +191,7 @@ local function DifficultySelector(props: DifficultySelectorProps)
 			buttons[diffId] = React.createElement(DifficultyPlate, {
 				order = idx,
 				diffId = diffId,
-				shortName = d.shortName,
+				shortName = Text.t(`difficulty.{diffId}.short`),
 				width = diffBtnW,
 				height = diffBtnH,
 				selected = diffId == props.selectedDifficulty,
@@ -265,8 +266,10 @@ local function SquadSlotRow(props: {
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Text = if member
-				then (if member.userId == props.localUserId then `{member.name} (TÚ)` else member.name)
-				else `RANURA 0{props.slotIdx}  ·  LIBRE`,
+				then (if member.userId == props.localUserId
+					then Text.t("hub.squad.you", { name = member.name })
+					else member.name)
+				else Text.t("hub.squad.free", { slot = props.slotIdx }),
 			ZIndex = 5,
 		}),
 		RoleBadge = if member and not props.canKick
@@ -279,7 +282,12 @@ local function SquadSlotRow(props: {
 				TextSize = 13,
 				TextColor3 = if isLeaderSlot then ui.GOLD_OLD else ui.ARCANE_CYAN,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = if not props.inParty then "SOLO" elseif member.partyRole == "leader" then "LÍDER" else "MIEMBRO",
+				Text = Text.t(
+					if not props.inParty
+						then "hub.squad.role.solo"
+						elseif member.partyRole == "leader" then "hub.squad.role.leader"
+						else "hub.squad.role.member"
+				),
 				ZIndex = 5,
 			})
 			else nil,
@@ -293,7 +301,7 @@ local function SquadSlotRow(props: {
 				Font = ui.TITLE_FONT,
 				TextSize = 10,
 				TextColor3 = ui.TEXT,
-				Text = "EXPULSAR",
+				Text = Text.t("hub.squad.kick"),
 				ZIndex = 6,
 				[React.Event.Activated] = function()
 					SoundPlayer.play("uiClick")
@@ -385,8 +393,8 @@ local function SquadHeaderRow(props: {
 			TextStrokeTransparency = 0.25,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = if view.inParty
-				then `ESCUADRÓN ({#view.squadMembers}/{Config.PARTY_MAX_PLAYERS})`
-				else "DESPLIEGUE EN SOLITARIO",
+				then Text.t("hub.squad.title", { n = #view.squadMembers, max = Config.PARTY_MAX_PLAYERS })
+				else Text.t("hub.squad.title.solo"),
 			ZIndex = 5,
 		}),
 		Controls = React.createElement("Frame", {
@@ -408,7 +416,7 @@ local function SquadHeaderRow(props: {
 					hoverId = "hdr_create",
 					width = 114,
 					height = headerBtnH,
-					text = "CREAR GRUPO",
+					text = Text.t("hub.squad.create"),
 					rimColor = ui.BRONZE,
 					textColor = ui.PARCHMENT,
 					hovered = props.hoveredKey == "hdr_create",
@@ -425,7 +433,7 @@ local function SquadHeaderRow(props: {
 					hoverId = "hdr_privacy",
 					width = 96,
 					height = headerBtnH,
-					text = if view.myPrivacy == "open" then "ABIERTO" else "PRIVADO",
+					text = Text.t(if view.myPrivacy == "open" then "hub.squad.open" else "hub.squad.private"),
 					rimColor = if view.myPrivacy == "open" then ui.VITAL else ui.GOLD_OLD,
 					textColor = if view.myPrivacy == "open" then ui.VITAL else ui.GOLD_OLD,
 					hovered = props.hoveredKey == "hdr_privacy",
@@ -444,7 +452,7 @@ local function SquadHeaderRow(props: {
 					hoverId = "hdr_leave",
 					width = 72,
 					height = headerBtnH,
-					text = "SALIR",
+					text = Text.t("hub.squad.leave"),
 					rimColor = ui.BLOOD_BRIGHT,
 					textColor = ui.BLOOD_BRIGHT,
 					hovered = props.hoveredKey == "hdr_leave",
@@ -547,10 +555,10 @@ local function ChainedLaunchButton(props: {
 				TextStrokeColor3 = ui.INK,
 				TextStrokeTransparency = 0.2,
 				Text = if view.isLocked
-					then "DESPLEGANDO ESCUADRÓN..."
-					elseif not view.isLeader then "ESPERANDO AL LÍDER..."
-					elseif view.inParty then `INICIAR RUN ({#view.squadMembers} JUG.)`
-					else "INICIAR RUN EN SOLITARIO",
+					then Text.t("hub.squad.launching")
+					elseif not view.isLeader then Text.t("hub.squad.waiting")
+					elseif view.inParty then Text.t("hub.squad.start", { n = #view.squadMembers })
+					else Text.t("hub.squad.start.solo"),
 				ZIndex = 8,
 			}),
 			Prompt = if active
@@ -592,7 +600,10 @@ local function DifficultyHeader(props: {
 			TextSize = 11,
 			TextColor3 = ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = `DIFICULTAD  ·  {Config.FLOORS_PER_RUN} PLANTAS ({Config.FLOORS_PER_RUN * Config.ROOMS_PER_FLOOR} SALAS)`,
+			Text = Text.t("hub.squad.difficulty", {
+				floors = Config.FLOORS_PER_RUN,
+				rooms = Config.FLOORS_PER_RUN * Config.ROOMS_PER_FLOOR,
+			}),
 			ZIndex = 5,
 		}),
 		Protocols = if onProtocols
@@ -608,7 +619,9 @@ local function DifficultyHeader(props: {
 					hoverId = "squad_protocols",
 					width = PROTOCOLS_BUTTON_WIDTH,
 					height = buttonHeight,
-					text = if inUse then `PROTOCOLOS · {props.protocols.bonus}` else "PROTOCOLOS",
+					text = if inUse
+						then Text.t("hub.squad.protocols", { bonus = props.protocols.bonus })
+						else Text.t("hub.tab.protocols"),
 					rimColor = if inUse then ui.EMBER_CORE else ui.BRONZE,
 					textColor = if inUse then ui.EMBER_CORE else ui.PARCHMENT,
 					hovered = props.hoveredKey == "squad_protocols",
@@ -635,7 +648,9 @@ local function blessingsButton(props: SquadPanelProps, padX: number, onBlessings
 			hoverId = "squad_blessings",
 			width = props.width - 2 * padX,
 			height = height,
-			text = if inUse then `BENDICIONES · {props.blessings}` else "BENDICIONES",
+			text = if inUse
+				then Text.t("hub.squad.blessings", { names = props.blessings })
+				else Text.t("hub.tab.blessings"),
 			rimColor = if inUse then ui.EMBER_CORE else ui.BRONZE,
 			textColor = if inUse then ui.EMBER_CORE else ui.PARCHMENT,
 			hovered = props.hoveredKey == "squad_blessings",
@@ -646,7 +661,6 @@ local function blessingsButton(props: SquadPanelProps, padX: number, onBlessings
 end
 
 local function difficultySummary(layoutOrder: number, difficulty: string)
-	local diffDef = Difficulty.get(difficulty)
 	return React.createElement("TextLabel", {
 		LayoutOrder = layoutOrder,
 		Size = UDim2.new(1, 0, 0, 0),
@@ -657,14 +671,7 @@ local function difficultySummary(layoutOrder: number, difficulty: string)
 		TextColor3 = ui.PARCHMENT,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		Text = string.format(
-			"%s  ·  Enemigos ×%.2g  ·  Daño ×%.2g  ·  Vel. ×%.2g  ·  Vida ×%.2g",
-			diffDef.description,
-			diffDef.countMultiplier,
-			diffDef.damageMultiplier,
-			diffDef.speedMultiplier,
-			diffDef.healthMultiplier
-		),
+		Text = Difficulty.summary(difficulty),
 		ZIndex = 5,
 	})
 end

@@ -7,6 +7,7 @@
 	`Modifiers` table from `getModifiers`. If it is not what was asked for, `World.ProtocolNotice` says why.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -67,7 +68,8 @@ function ActiveProtocols.beginRun(difficulty: string)
 		allUnlocked = skipsUnlock or ProtocolNotice.blocking(members) == nil,
 	})
 	use(ids, if Protocols.isWeeklyTrial(ids, week, difficulty) then week else nil)
-	world:SetAttribute(Attr.World.ProtocolNotice, ProtocolNotice.runText(members, asked, ids, week, difficulty) or "")
+	local notice = ProtocolNotice.runText(members, asked, ids, week, difficulty)
+	world:SetAttribute(Attr.World.ProtocolNotice, if notice then HttpService:JSONEncode(notice) else "")
 end
 
 -- No run, no protocols. What was asked for stays.

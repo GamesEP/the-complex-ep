@@ -35,6 +35,7 @@ added to `SUITES`.
 | `server-core` | Runs `selfTest` on every module under `server/core/` that defines one — today `Net/RateLimiter` |
 | `layout` | `ScreenMetrics.selfTest` — the scale thresholds |
 | `ui` | Runs `selfTest` on every store under `client/features/*/stores/` |
+| `text` | Both string tables have the same keys and arguments, every id in `Config` has its texts, every key is read, and nothing in `src/` writes a sentence outside them. See [localization.md](localization.md#what-the-suite-checks) |
 | `attributes` | Every attribute name in `src/` comes from `shared/core/Attr`: no string literal in an attribute call or name list, no `Attr.<Group>.<Name>` the registry lacks, no unregistered name held in Config. See [net-contract.md](net-contract.md#attribute-names-come-from-the-registry) |
 | `symmetry` | Confirms client (`CombatInput/*`) and server (`CombatService/*`) combat gates call the shared `CombatState.canPerformAction` and `CombatState.blockCooldown` helpers instead of duplicating action guards |
 | `combat-sim` | Deterministic 60 Hz frame-by-frame harness (`scripts/lib/combat-sim-harness.luau`) driving the real `CombatInput/*` + `PlayerAnimator` across 6 scenarios (3-hit buffered combo, dodge offset, wall-guard rebound, hitstop clock sync, landing-vs-block Layer 1.5/2 arbitration, CC teardown) with `0` locomotion leaks, `velCount <= 1`, and `0` pose conflicts |

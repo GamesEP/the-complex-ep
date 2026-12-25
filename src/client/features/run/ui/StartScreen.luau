@@ -17,6 +17,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Difficulty = require(Shared.core.Difficulty)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -69,7 +70,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 				TextSize = 13,
 				TextColor3 = if selected then ui.INK else ui.TEXT,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = def.shortName,
+				Text = Text.t(`difficulty.{diffId}.short`),
 				ZIndex = CONTENT_Z + 1,
 				[React.Event.Activated] = function()
 					SoundPlayer.play("uiClick")
@@ -85,14 +86,7 @@ local function DifficultyBar(props: DifficultyBarProps)
 		end
 	end
 
-	local summary = string.format(
-		"%s  ·  Enemigos ×%.2g  ·  Daño ×%.2g  ·  Vel. ×%.2g  ·  Vida ×%.2g",
-		currentDef.description,
-		currentDef.countMultiplier,
-		currentDef.damageMultiplier,
-		currentDef.speedMultiplier,
-		currentDef.healthMultiplier
-	)
+	local summary = Difficulty.summary(currentId)
 
 	return React.createElement("Frame", {
 		Name = "DifficultySelector",
@@ -119,7 +113,10 @@ local function DifficultyBar(props: DifficultyBarProps)
 			Font = ui.MONO_FONT,
 			TextSize = 12,
 			TextColor3 = ui.MUTED,
-			Text = `DIFICULTAD DEL SECTOR ({Config.FLOORS_PER_RUN} PISOS · {Config.ROOMS_PER_FLOOR} SALAS/PISO)`,
+			Text = Text.t("start.difficulty", {
+				floors = Config.FLOORS_PER_RUN,
+				rooms = Config.ROOMS_PER_FLOOR,
+			}),
 			ZIndex = CONTENT_Z + 1,
 		}),
 		Row = React.createElement("Frame", {
@@ -169,7 +166,10 @@ local function BaseLoadoutPanel()
 			TextSize = 12,
 			TextColor3 = ui.HAZARD,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = `EQUIPO INICIAL UNIVERSAL  //  {Config.FLOORS_PER_RUN} PISOS ({Config.ROOMS_PER_FLOOR} SALAS C/U)`,
+			Text = Text.t("start.kit", {
+				floors = Config.FLOORS_PER_RUN,
+				rooms = Config.ROOMS_PER_FLOOR,
+			}),
 			ZIndex = CONTENT_Z + 1,
 		}),
 		Stats = React.createElement("TextLabel", {
@@ -182,7 +182,7 @@ local function BaseLoadoutPanel()
 			TextColor3 = ui.TEXT,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Text = `Vida {Config.PLAYER_MAX_HEALTH}  ·  Velocidad {Config.MOVE_SPEED}  ·  Espada Base (Combo 3 golpes + Ataque Pesado)  ·  Dash  ·  Bloqueo / Parry`,
+			Text = Text.t("start.kit.stats", { health = Config.PLAYER_MAX_HEALTH, speed = Config.MOVE_SPEED }),
 			ZIndex = CONTENT_Z + 1,
 		}),
 		Progression = React.createElement("TextLabel", {
@@ -195,7 +195,7 @@ local function BaseLoadoutPanel()
 			TextColor3 = ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Text = "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte para derrotar al jefe de cada piso.",
+			Text = Text.t("start.kit.tips"),
 			ZIndex = CONTENT_Z + 1,
 		}),
 	})
@@ -236,7 +236,7 @@ local function StartFooter(props: StartFooterProps)
 			Font = ui.DISPLAY_FONT,
 			TextSize = 18,
 			TextColor3 = ui.INK,
-			Text = if props.pending then "INICIANDO..." else "INICIAR RUN",
+			Text = Text.t(if props.pending then "start.going" else "start.go"),
 			ZIndex = CONTENT_Z + 1,
 			[React.Event.Activated] = props.onActivate,
 		}, {
@@ -361,7 +361,7 @@ local function StartRunScreen(props: StartRunScreenProps): any
 						Font = ui.DISPLAY_FONT,
 						TextSize = if metrics.compact then 22 else 28,
 						TextColor3 = ui.GOLD_OLD,
-						Text = "EL COMPLEJO  //  SECTOR 01",
+						Text = Text.t("start.title"),
 						ZIndex = CONTENT_Z + 1,
 					}),
 					Subheading = React.createElement("TextLabel", {
@@ -373,7 +373,7 @@ local function StartRunScreen(props: StartRunScreenProps): any
 						TextSize = 14,
 						TextColor3 = ui.PARCHMENT,
 						TextWrapped = true,
-						Text = "Todos inician iguales con la Espada Base. Al entrar elegirás tu primera habilidad y mejorarás tu build tras cada sala.",
+						Text = Text.t("start.intro"),
 						ZIndex = CONTENT_Z + 1,
 					}),
 					Difficulty = React.createElement(DifficultyBar, {

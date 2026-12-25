@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Difficulty = require(Shared.core.Difficulty)
+local Text = require(Shared.core.Text)
 local Protocols = require(Shared.features.run.Protocols)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -34,44 +35,34 @@ local function roomLabel(room: { [string]: any }, compact: boolean): (string, Co
 	local roomCount = if type(room.RoomCount) == "number" then math.floor(room.RoomCount) else Config.ROOMS_PER_FLOOR
 	local runState = room.RunState
 
+	local args = {
+		floor = floorIdx,
+		nextFloor = floorIdx + 1,
+		room = roomIdx,
+		nextRoom = roomIdx + 1,
+		rooms = roomCount,
+		wave = room.Wave or 1,
+		waves = room.WaveCount or 1,
+		n = room.EnemiesLeft or 0,
+		difficulty = Text.msg(`difficulty.{diff.id}.short`),
+	}
+	local function say(state: string): string
+		return Text.t(if compact then `hud.sector.{state}.compact` else `hud.sector.{state}`, args)
+	end
+
 	if runState == "victory" then
-		return if compact then "FORTALEZA PURGADA" else `P{floorIdx}  ·  {diff.shortName}  ·  FORTALEZA PURGADA`,
-			ui.GOLD_OLD
+		return say("victory"), ui.GOLD_OLD
 	end
 	if runState == "defeat" then
-		return if compact then "DERROTA" else `P{floorIdx}  ·  {diff.shortName}  ·  CAÍDA EN COMBATE`,
-			ui.BLOOD_BRIGHT
+		return say("defeat"), ui.BLOOD_BRIGHT
 	end
 	if runState == "transition" or room.DoorOpen == true then
-		if roomIdx >= roomCount then
-			local nextFloor = floorIdx + 1
-			if compact then
-				return `PORTAL NORTE  ·  P{nextFloor} S1/{roomCount}`, ui.GOLD_OLD
-			end
-			return `PLANTA {floorIdx} PURGADA  ·  CRUZA EL PORTAL NORTE → PLANTA {nextFloor} · SALA 1/{roomCount}`,
-				ui.GOLD_OLD
-		end
-		local nextRoom = roomIdx + 1
-		if compact then
-			return `PORTAL NORTE  ·  SALA {nextRoom}/{roomCount}`, ui.GOLD_OLD
-		end
-		return `CÁMARA {roomIdx}/{roomCount} PURGADA  ·  CRUZA EL PORTAL NORTE → SALA {nextRoom}/{roomCount}`,
-			ui.GOLD_OLD
+		return say(if roomIdx >= roomCount then "nextFloor" else "nextRoom"), ui.GOLD_OLD
 	end
 	if runState ~= "fighting" and room.RoomState ~= "fighting" then
-		return if compact
-			then "PREPARANDO..."
-			else `P{floorIdx} · SALA {roomIdx}/{roomCount}  ·  {diff.shortName}  ·  PREPARANDO`,
-			ui.MUTED
+		return say("preparing"), ui.MUTED
 	end
-	local wave = room.Wave or 1
-	local waveCount = room.WaveCount or 1
-	local left = room.EnemiesLeft or 0
-	if compact then
-		return `S{roomIdx}/{roomCount} · O{wave}/{waveCount} · {left}`, diff.color
-	end
-	return `P{floorIdx} · SALA {roomIdx}/{roomCount}  ·  {diff.shortName}  ·  OLEADA {wave}/{waveCount}  ·  {left} ENEMIGOS`,
-		diff.color
+	return say("fighting"), diff.color
 end
 
 -- The protocols this run is played with, or nil without any.
@@ -82,13 +73,13 @@ local function protocolsLabel(room: { [string]: any }, compact: boolean): string
 	end
 	local parts: { string } = {}
 	if room.WeeklyTrial == true then
-		table.insert(parts, "RETO SEMANAL")
+		table.insert(parts, Text.t("hud.sector.trial"))
 	end
 	if compact and #ids > COMPACT_NAMES then
-		table.insert(parts, `{#ids} PROTOCOLOS`)
+		table.insert(parts, Text.t("hud.sector.protocols", { n = #ids }))
 	else
 		for _, id in ipairs(ids) do
-			table.insert(parts, Config.PROTOCOLS[id].title)
+			table.insert(parts, Text.t(`protocol.{id}.title`))
 		end
 	end
 	local bonus = if type(room.ProtocolBonus) == "number" then room.ProtocolBonus else 0

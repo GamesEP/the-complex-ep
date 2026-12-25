@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Place = require(Shared.core.Place)
 local SelfTests = require(Shared.core.SelfTests)
+local Text = require(Shared.core.Text)
 
 local Server = script.Parent.Parent
 
@@ -106,7 +107,7 @@ function Lobby.start()
 	Travel.start({
 		record = LogSink.record,
 		onLaunchFailed = function(player: Player, message: string)
-			PartyService.unlockPlayerParty(player, `Teletransporte fallido: {message}`)
+			PartyService.unlockPlayerParty(player, Text.msg("party.launch.teleportError", { reason = message }))
 		end,
 		onLaunched = EventReporter.onLaunched,
 		isSmokeLaunch = SmokeService.isSmokeLaunch,

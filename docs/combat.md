@@ -114,9 +114,9 @@ wrapped to raise the damage ([run.md](run.md#containment-protocols)), so an enem
 
 ## Enemies
 
-Each kind has a player-facing name in `Config.ENEMY_KINDS[kind].displayName`; the table key is the
-internal id used by `Brain`, `Tactics`, `Config.FLOORS` and the asset names, and is deliberately not
-renamed. Read the name from Config anywhere it reaches a screen — never write it into UI code.
+Each kind has a player-facing name, `enemy.<kind>.name` ([localization.md](localization.md)); the key in
+`Config.ENEMY_KINDS` is the internal id used by `Brain`, `Tactics`, `Config.FLOORS` and the asset names,
+and is deliberately not renamed. A boss also has `enemy.<kind>.title`, for its health bar.
 
 | Internal id | Name | Role |
 |---|---|---|
@@ -280,7 +280,7 @@ resistance. `Brain` cycles three telegraphed attacks:
 - **360° Plasma Nova (`bossNovaWindup` -> `bossNovaFire`):** 1.0 s reactor overcharge ring, then
   fires 2 staggered rings of 10 plasma orbs (blocked by the 4 reactor pillars or reflectable via
   Parry).
-`EnemyService` mirrors the active boss onto `workspace.World` attributes (`BossName`, `BossHealth`,
+`EnemyService` mirrors the active boss onto `workspace.World` attributes (`BossName`, which is its kind, `BossHealth`,
 `BossMaxHealth`), which `CombatHud` renders as the bottom-center `BossBar`.
 
 ## Waves

@@ -3,6 +3,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Text = require(Shared.core.Text)
+
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
@@ -65,7 +68,7 @@ local function ToggleRow(props: {
 			Font = ui.DISPLAY_FONT,
 			TextSize = 11,
 			TextColor3 = if props.value then ui.INK else ui.MUTED,
-			Text = if props.value then "ACTIVO" else "NO",
+			Text = Text.t(if props.value then "settings.on" else "settings.off"),
 		}, {
 			Corner = React.createElement(ui.Round, { radius = 2 }),
 		}),

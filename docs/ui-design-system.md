@@ -652,14 +652,15 @@ world.
 
 ## Voice and copy
 
-- **Spanish**, everywhere a player reads. No English on screen (`ATK`, `DSH`, `BLK`, `GUARD`,
+- **Spanish and English**, one language at a time ([localization.md](localization.md)). The examples here are
+  the Spanish. No English on a Spanish screen (`ATK`, `DSH`, `BLK`, `GUARD`,
   `HOLD` go; core actions are emblems).
 - **Upper case** for headlines, labels, tags and buttons. **Sentence case** for body text.
 - **Numbers first, and as digits:** `+20% daño`, not `Aumenta tu daño un veinte por ciento`.
 - **Two words on a button, six on a HUD line, one sentence in a toast.**
 - **Verbs on buttons** (`INICIAR`, `COMPRAR`, `SALIR`), never `OK` or `SÍ`.
 - **One name per thing.** What a card calls an ability is what the actuator, the tree and the
-  result screen call it; names come from `Config`, not from the screen.
+  result screen call it; the name is looked up by its id, never typed into a screen.
 - **One world.** The interface is carved stone and old gold, so the words are too. The screens
   still mix a sci-fi vocabulary (`UNIT //`, `SECTOR 01`, `AGENTES`, `HUB`) with a gothic one
   (`SANTUARIO`, `CABALLERO`, `CÁMARAS`, `COMPAÑÍA`). The gothic one is the direction; the

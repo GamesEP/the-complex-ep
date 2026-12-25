@@ -7,6 +7,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 local Protocols = require(script.Parent.Parent.run.Protocols)
 
 local ProtocolNotice = {}
@@ -33,9 +34,9 @@ export type Result = {
 	-- What the group believes it uses: the same, except while a profile loads.
 	believed: Protocols.Using,
 	-- What to tell every member now.
-	notice: string?,
+	notice: Text.Message?,
 	-- What they have not been told, because a profile is still loading: for a group that leaves before.
-	held: string?,
+	held: Text.Message?,
 }
 
 -- By `Group.key`.
@@ -77,33 +78,21 @@ function ProtocolNotice.soloKey(userId: number): string
 end
 
 -- Who keeps them off; `left` is what stays on.
-local function blockedText(members: { Member }, left: { string }): string
+local function blockedText(members: { Member }, left: { string }): Text.Message
 	local standing, names = ProtocolNotice.blocking(members)
-	local alone = #members == 1
-	local reason
-	if standing == "unsaved" then
-		reason = if alone
-			then "no pudimos cargar tu progreso"
-			else `no pudimos cargar el progreso de {Protocols.nameList(names)}`
-	elseif standing == "loading" then
-		reason = if alone
-			then "tu progreso aún no carga"
-			else `el progreso de {Protocols.nameList(names)} aún no carga`
-	else
-		reason = if alone
-			then "completa una run para desbloquearlos"
-			else `falta la primera victoria de {Protocols.nameList(names)}`
-	end
-	local outcome = if #left > 0 then "Solo queda el Reto semanal" else "Protocolos desactivados"
-	return `{outcome}: {reason}.`
+	local cause = `protocols.reason.{standing or "locked"}`
+	local reason = if #members == 1
+		then Text.msg(`{cause}.me`)
+		else Text.msg(cause, { names = Protocols.nameList(names), n = #names })
+	return Text.msg(if #left > 0 then "protocols.notice.trialLeft" else "protocols.notice.off", { reason = reason })
 end
 
-local function offText(why: Protocols.OffReason, members: { Member }, left: { string }): string
+local function offText(why: Protocols.OffReason, members: { Member }, left: { string }): Text.Message
 	if why == "difficulty" then
-		local least = Config.DIFFICULTIES[Config.WEEKLY_TRIAL_MIN_DIFFICULTY]
-		return `Reto semanal desactivado: cuenta desde {least.shortName}.`
+		local least = Text.msg(`difficulty.{Config.WEEKLY_TRIAL_MIN_DIFFICULTY}.short`)
+		return Text.msg("protocols.notice.difficulty", { difficulty = least })
 	elseif why == "week" then
-		return "Empieza otra semana: el Reto semanal ha cambiado."
+		return Text.msg("protocols.notice.week")
 	end
 	return blockedText(members, left)
 end
@@ -117,7 +106,7 @@ function ProtocolNotice.runText(
 	used: { string },
 	week: number,
 	difficulty: string
-): string?
+): Text.Message?
 	if #used >= #asked then
 		return nil
 	end
@@ -168,6 +157,10 @@ local WEEK = 2920
 local ANA, BETO, CARO = 1, 2, 3
 local NAMES = { "Ana", "Beto", "Caro" }
 
+local function read(message: Text.Message?): string?
+	return if message then Text.render(message) else nil
+end
+
 -- A Lobby that goes from one situation to the next. Each step says who is in the group and how each
 -- one stands, and returns what the group is told and what it uses.
 local function lobby(asked: { string })
@@ -187,7 +180,7 @@ local function lobby(asked: { string })
 		end
 		local result = ProtocolNotice.resolve(results, group :: any, group.week or WEEK)
 		results = { [key] = result }
-		return result.notice, Protocols.encode(result.ids), result.held
+		return read(result.notice), Protocols.encode(result.ids), read(result.held)
 	end
 end
 
@@ -318,7 +311,7 @@ local function testRun()
 		for index, standing in ipairs(standings) do
 			table.insert(members, { name = NAMES[index], standing = standing :: Standing })
 		end
-		return ProtocolNotice.runText(members, asked, used, WEEK, difficulty or "normal")
+		return read(ProtocolNotice.runText(members, asked, used, WEEK, difficulty or "normal"))
 	end
 	assert(said({ "unlocked", "unlocked" }, all, all) == nil, "what was asked for: nothing to say")
 	assert(said({ "locked" }, {}, {}) == nil, "nor with none asked for")

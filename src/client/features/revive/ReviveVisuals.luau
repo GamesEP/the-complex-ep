@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
@@ -91,6 +92,7 @@ local function createRig(player: Player): DownedRig
 	billboard.Size = UDim2.fromOffset(170, 46)
 	billboard.StudsOffset = Vector3.new(0, 4.4, 0)
 	billboard.AlwaysOnTop = true
+	billboard.AutoLocalize = false
 	billboard.Parent = folder
 
 	local frame = Instance.new("Frame")
@@ -116,7 +118,7 @@ local function createRig(player: Player): DownedRig
 	label.Font = Enum.Font.Code
 	label.TextSize = 12
 	label.TextColor3 = COLOR_DOWNED
-	label.Text = `{player.DisplayName}  ·  CAÍDO`
+	label.Text = Text.t("revive.downed", { name = player.DisplayName })
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	label.Parent = frame
 
@@ -196,10 +198,10 @@ local function step()
 						else Config.ALLY_REVIVE_SECONDS
 					local rem = math.max((1 - progress) * seconds, 0)
 					rig.statusLabel.TextColor3 = COLOR_CHANNELING
-					rig.statusLabel.Text = string.format("REANIMANDO  %.1fs", rem)
+					rig.statusLabel.Text = Text.t("revive.reviving", { s = Text.number(rem, 1) })
 				else
 					rig.statusLabel.TextColor3 = COLOR_DOWNED
-					rig.statusLabel.Text = `{player.DisplayName} · CAÍDO`
+					rig.statusLabel.Text = Text.t("revive.downed", { name = player.DisplayName })
 				end
 			end
 		end

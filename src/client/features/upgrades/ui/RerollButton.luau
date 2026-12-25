@@ -6,6 +6,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Text = require(Shared.core.Text)
+
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
@@ -57,7 +60,7 @@ local function RerollButton(props: RerollButtonProps)
 				Font = ui.DISPLAY_FONT,
 				TextSize = ui.labelSize(props.touch),
 				TextColor3 = ui.TEXT,
-				Text = `VOLVER A TIRAR ({props.rerolls})`,
+				Text = Text.t("upgrades.reroll", { n = props.rerolls }),
 			}),
 			Prompt = React.createElement(ui.InputGlyph, { layoutOrder = 2, action = "reroll", size = 16 }),
 		}),

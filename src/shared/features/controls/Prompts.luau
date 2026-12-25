@@ -8,6 +8,7 @@
 	for the cards, and each menu for its own. A key that moves there has to move here.
 ]]
 
+local Text = require(script.Parent.Parent.Parent.core.Text)
 local ControlSchemes = require(script.Parent.ControlSchemes)
 
 local Prompts = {}
@@ -211,31 +212,34 @@ function Prompts.rows(mode: Mode, scheme: ControlSchemes.SchemeId): { Row }
 
 	local isGamepad = mode == "gamepad"
 	local move = if isGamepad then { "Thumbstick1" } else { "W", "A", "S", "D" }
-	local jump = if isGamepad then { "ButtonA" } else { "ESPACIO" }
-	local rows: { Row } = { { label = "Moverse / Saltar", ways = { each(move), each(jump) } } }
+	local jump = if isGamepad then { "ButtonA" } else { Text.t("settings.key.space") }
+	local rows: { Row } = { { label = Text.t("settings.keys.move"), ways = { each(move), each(jump) } } }
 	if isGamepad or scheme ~= "keyboardOnly" then
 		local aimsWithCursor = not isGamepad and scheme == "mouseAim"
 		table.insert(rows, {
-			label = "Dirección de ataque",
+			label = Text.t("settings.keys.aim"),
 			ways = {},
-			note = if aimsWithCursor then "Cursor del ratón" else "Dirección de movimiento",
+			note = if aimsWithCursor then Text.t("settings.keys.aim.cursor") else Text.t("settings.keys.aim.movement"),
 		})
 	end
-	table.insert(rows, { label = "Ataque / Pesado (mantener)", ways = either("attack") })
-	table.insert(rows, { label = "Bloqueo / Parry", ways = either("block") })
-	table.insert(rows, { label = "Dash", ways = either("dash") })
+	table.insert(rows, { label = Text.t("settings.keys.attack"), ways = either("attack") })
+	table.insert(rows, { label = Text.t("settings.keys.block"), ways = either("block") })
+	table.insert(rows, { label = Text.t("settings.keys.dash"), ways = either("dash") })
 	if isGamepad then
-		table.insert(rows, { label = "Cambiar de habilidad", ways = { each({ "DPadLeft", "DPadRight" }) } })
-		table.insert(rows, { label = "Lanzar habilidad", ways = either("ability") })
+		table.insert(
+			rows,
+			{ label = Text.t("settings.keys.switchAbility"), ways = { each({ "DPadLeft", "DPadRight" }) } }
+		)
+		table.insert(rows, { label = Text.t("settings.keys.castAbility"), ways = either("ability") })
 	elseif scheme == "keyboardOnly" then
-		table.insert(rows, { label = "Lanzar habilidad (Ranura 1 / 2 / 3)", ways = { first(SLOT_ACTIONS) } })
+		table.insert(rows, { label = Text.t("settings.keys.castSlots"), ways = { first(SLOT_ACTIONS) } })
 	else
-		table.insert(rows, { label = "Cambiar de habilidad", ways = { first(SLOT_ACTIONS) } })
-		table.insert(rows, { label = "Lanzar habilidad", ways = either("ability") })
+		table.insert(rows, { label = Text.t("settings.keys.switchAbility"), ways = { first(SLOT_ACTIONS) } })
+		table.insert(rows, { label = Text.t("settings.keys.castAbility"), ways = either("ability") })
 	end
-	table.insert(rows, { label = "Sobrecarga", ways = either("overcharge") })
-	table.insert(rows, { label = "Mejoras 1-de-3", ways = { first({ "card1", "card2", "card3" }) } })
-	table.insert(rows, { label = "Abrir / cerrar Ajustes", ways = either("settings") })
+	table.insert(rows, { label = Text.t("settings.keys.overcharge"), ways = either("overcharge") })
+	table.insert(rows, { label = Text.t("settings.keys.cards"), ways = { first({ "card1", "card2", "card3" }) } })
+	table.insert(rows, { label = Text.t("settings.keys.settings"), ways = either("settings") })
 	return rows
 end
 

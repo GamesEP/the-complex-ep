@@ -37,7 +37,6 @@ export type SynergyId =
 
 export type SynergyDef = {
 	id: SynergyId,
-	title: string,
 	family: SynergyFamily,
 	leadKind: string,
 	leadWeapon: string?,
@@ -59,7 +58,6 @@ export type Candidate = {
 local DEFS: { [SynergyId]: SynergyDef } = {
 	suicideHook = {
 		id = "suicideHook",
-		title = "El Gancho Suicida",
 		family = "displacement",
 		leadKind = "jailer",
 		partnerKind = "exploder",
@@ -69,7 +67,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	thePincer = {
 		id = "thePincer",
-		title = "La Pinza",
 		family = "displacement",
 		leadKind = "jailer",
 		partnerKind = "grabber",
@@ -79,7 +76,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	freezeAndShatter = {
 		id = "freezeAndShatter",
-		title = "Congelar y Romper",
 		family = "displacement",
 		leadKind = "frostKnight",
 		partnerKind = "melee",
@@ -90,7 +86,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	lavaAndLaser = {
 		id = "lavaAndLaser",
-		title = "Suelo Lava y Láser",
 		family = "containment",
 		leadKind = "area",
 		partnerKind = "ranged",
@@ -101,7 +96,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	electricSuffocation = {
 		id = "electricSuffocation",
-		title = "Asfixia Eléctrica",
 		family = "containment",
 		leadKind = "hound",
 		partnerKind = "contact",
@@ -111,7 +105,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	verticalCrossfire = {
 		id = "verticalCrossfire",
-		title = "Fuego Cruzado Vertical",
 		family = "containment",
 		leadKind = "ranged",
 		leadWeapon = "minigun",
@@ -122,7 +115,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	doubleBackstab = {
 		id = "doubleBackstab",
-		title = "Doble Espalda",
 		family = "overload",
 		leadKind = "melee",
 		leadWeapon = "sword",
@@ -133,7 +125,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	armoredTop = {
 		id = "armoredTop",
-		title = "El Trompo Blindado",
 		family = "overload",
 		leadKind = "preacher",
 		partnerKind = "melee",
@@ -144,7 +135,6 @@ local DEFS: { [SynergyId]: SynergyDef } = {
 	},
 	wallOfFlesh = {
 		id = "wallOfFlesh",
-		title = "Muralla de Carne",
 		family = "overload",
 		leadKind = "necromancer",
 		partnerKind = "ranged",

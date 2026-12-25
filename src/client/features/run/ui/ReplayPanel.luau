@@ -101,7 +101,7 @@ local function memberRow(member: Member, order: number, width: number, textSize:
 			text = status,
 			font = ui.MONO_FONT,
 			textSize = textSize,
-			color = if status == "LISTO" then ui.VITAL else ui.MUTED,
+			color = if ReplayStore.isReady(member.choice, member.trip) then ui.VITAL else ui.MUTED,
 			position = UDim2.new(if oneLine then 0.7 else 0.54, 0, 0, top),
 			size = UDim2.new(if oneLine then 0.3 else 0.46, 0, 0, line),
 			alignX = Enum.TextXAlignment.Right,

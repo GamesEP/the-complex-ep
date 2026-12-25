@@ -24,49 +24,4 @@ Config.BLAST_DOOR_ANIM_SECONDS = 1.15
 Config.DOOR_GUIDE_ORBIT_RADIUS = 5.8
 Config.DOOR_GUIDE_HIDE_DISTANCE = 11
 
--- Authored 5-room progression for Floor 1 (Vertical Slice). Each room holds 1..2 waves; non-boss
--- enemy counts scale with the active Difficulty tier (`Config.DIFFICULTIES`).
-Config.FLOOR_ROOMS = {
-	-- Room 1: Warm-up atrium — melee Centinelas then crossfire Cazadores.
-	{
-		name = "PORTAL NORTE",
-		waves = {
-			{ melee = 3 },
-			{ melee = 3, ranged = 2 },
-		},
-	},
-	-- Room 2: Crossfire, Detonantes & Artillero/Voltaico intro.
-	{
-		name = "CLAUSTRO HELADO",
-		waves = {
-			{ melee = 2, ranged = 2, exploder = 1, area = 1 },
-			{ melee = 3, ranged = 2, contact = 1, area = 1 },
-		},
-	},
-	-- Room 3: Heavy breach — introduces the Coloso alongside Voltaico & Artillero pressure.
-	{
-		name = "CÁMARA DE CAMPANAS",
-		waves = {
-			{ melee = 3, ranged = 2, exploder = 1, contact = 2 },
-			{ melee = 2, ranged = 2, area = 1, grabber = 1 },
-		},
-	},
-	-- Room 4: Pre-boss gauntlet — all 6 enemy archetypes active together before Oh's throne.
-	{
-		name = "ANTESALA DE OH",
-		waves = {
-			{ melee = 3, ranged = 2, exploder = 1, area = 2, contact = 1, grabber = 1 },
-			{ melee = 3, ranged = 2, exploder = 1, area = 1, contact = 2, grabber = 1 },
-		},
-	},
-	-- Room 5: Floor Boss — Oh (first part of OhMyGon).
-	{
-		name = "TRONO DE OH",
-		isBossRoom = true,
-		waves = {
-			{ bossOh = 1 },
-		},
-	},
-} :: { { name: string, isBossRoom: boolean?, waves: { { [string]: number } } } }
-
 return Config

@@ -7,6 +7,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 local Infusions = require(script.Parent.Infusions)
 local Rarity = require(script.Parent.Rarity)
 
@@ -17,8 +18,8 @@ export type CardKind = "newAbility" | "upgradeAbility" | "replaceAbility" | "sta
 export type UpgradeCard = {
 	id: string,
 	kind: CardKind,
-	title: string,
-	effect: string,
+	title: Text.Message,
+	effect: Text.Message,
 	category: "ability" | "stat" | "passive" | "infusion",
 	abilityId: string?,
 	nextLevel: number?,
@@ -38,18 +39,18 @@ export type UpgradeCard = {
 local STAT_COLOR = Color3.fromRGB(245, 196, 0) -- ui.HAZARD
 local PASSIVE_COLOR = Color3.fromRGB(56, 212, 255) -- ui.KINETIC
 
-local function upgradeEffectCopy(abilityId: string, levelsGained: number): string
+local function upgradeEffectCopy(abilityId: string, levelsGained: number): Text.Message
 	local steps = math.max(levelsGained, 1)
 	local cdPct = math.round(Config.ABILITY_LEVEL_COOLDOWN_STEP * 100 * steps)
 	if abilityId == "bulwark" or abilityId == "protectField" or abilityId == "frostSeal" then
 		local durPct = 20 * steps
-		return `+{durPct}% duración · -{cdPct}% recarga`
+		return Text.msg("card.levelDuration", { v = durPct, cooldown = cdPct })
 	elseif abilityId == "healPulse" then
 		local healPct = math.round(Config.ABILITY_LEVEL_DAMAGE_STEP * 100 * steps)
-		return `+{healPct}% curación · -{cdPct}% recarga`
+		return Text.msg("card.levelHealing", { v = healPct, cooldown = cdPct })
 	end
 	local dmgPct = math.round(Config.ABILITY_LEVEL_DAMAGE_STEP * 100 * steps)
-	return `+{dmgPct}% daño · -{cdPct}% recarga`
+	return Text.msg("card.levelDamage", { v = dmgPct, cooldown = cdPct })
 end
 
 -- `level` is the level a Común card would give (1 for a new ability, current + 1 for a level-up);
@@ -64,17 +65,17 @@ local function makeAbilityCard(
 	local level = math.min(baseLevel + gain - 1, Config.ABILITY_MAX_LEVEL)
 	local actualGain = math.max(level - math.max(baseLevel - 1, 0), 1)
 	local def = Config.ABILITIES[abilityId]
-	local name = if def then def.name else abilityId
+	local name = Text.msg(`ability.{abilityId}.name`)
 	local color = if def and def.color then def.color else STAT_COLOR
-	local copy = Config.UPGRADE_ABILITY_COPY[abilityId] or "Habilidad activa"
+	local copy = Text.msg(`ability.{abilityId}.effect`)
 	local title = if kind == "upgradeAbility"
-		then `{name} Nv.{level}`
-		elseif kind == "replaceAbility" then `Cambiar: {name}`
-		elseif level > 1 then `{name} Nv.{level}`
+		then Text.msg("card.abilityLevel", { name = name, level = level })
+		elseif kind == "replaceAbility" then Text.msg("card.swap", { name = name })
+		elseif level > 1 then Text.msg("card.abilityLevel", { name = name, level = level })
 		else name
 	local effect = if kind == "upgradeAbility"
 		then upgradeEffectCopy(abilityId, actualGain)
-		elseif kind == "replaceAbility" then `Reemplaza hueco · {copy}`
+		elseif kind == "replaceAbility" then Text.msg("card.replacesSlot", { effect = copy })
 		else copy
 	return {
 		id = `{kind}_{abilityId}`,
@@ -95,8 +96,11 @@ local function makeStatCard(def: Config.StatUpgradeDef, rarity: string?): Upgrad
 	return {
 		id = def.id,
 		kind = "stat",
-		title = def.title,
-		effect = Rarity.statEffect(def.effect, amount, def.percent),
+		title = Text.msg(`upgrade.{def.id}.title`),
+		effect = Text.msg(`upgrade.{def.id}.effect`, {
+			v = Rarity.shownAmount(amount, def.percent),
+			crit = Config.CRIT_DAMAGE_MULTIPLIER,
+		}),
 		category = "stat",
 		statId = def.id,
 		color = STAT_COLOR,
@@ -105,20 +109,19 @@ local function makeStatCard(def: Config.StatUpgradeDef, rarity: string?): Upgrad
 	}
 end
 
-local SLOT_NAMES = { attack = "Ataque", dash = "Dash", parry = "Parry" } :: { [string]: string }
-
 -- An infusion card. When the slot already holds one, the card says what it replaces: picking it
 -- is the player's choice to swap.
 local function makeInfusionCard(def: Config.InfusionDef, loadout: { [string]: string }): UpgradeCard
 	local current = Infusions.byId(loadout[def.slot])
 	local family = Config.INFUSION_FAMILIES[def.family]
+	local copy = Text.msg(`infusion.{def.id}.effect`)
 	local effect = if current
-		then `Reemplaza {current.title} · {def.effect}`
-		else `{SLOT_NAMES[def.slot] or def.slot}: {def.effect}`
+		then Text.msg("card.replacesInfusion", { title = Text.msg(`infusion.{current.id}.title`), effect = copy })
+		else Text.msg("card.infusion", { slot = Text.msg(`infusion.slot.{def.slot}`), effect = copy })
 	return {
 		id = def.id,
 		kind = "infusion",
-		title = def.title,
+		title = Text.msg(`infusion.{def.id}.title`),
 		effect = effect,
 		category = "infusion",
 		infusionId = def.id,
@@ -132,8 +135,8 @@ local function makeDuoCard(def: Config.DuoDef): UpgradeCard
 	return {
 		id = def.id,
 		kind = "duo",
-		title = def.title,
-		effect = def.effect,
+		title = Text.msg(`infusion.{def.id}.title`),
+		effect = Text.msg(`infusion.{def.id}.effect`),
 		category = "infusion",
 		duoId = def.id,
 		color = Config.INFUSION_FAMILIES[def.families[1]].color,
@@ -146,8 +149,8 @@ local function makePassiveCard(def: Config.PassiveUpgradeDef): UpgradeCard
 	return {
 		id = def.id,
 		kind = "passive",
-		title = def.title,
-		effect = def.effect,
+		title = Text.msg(`upgrade.{def.id}.title`),
+		effect = Text.msg(`upgrade.{def.id}.effect`),
 		category = "passive",
 		passiveId = def.id,
 		color = PASSIVE_COLOR,

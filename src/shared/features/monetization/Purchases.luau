@@ -5,6 +5,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 local ProfileSchema = require(script.Parent.Parent.progression.ProfileSchema)
 
 local Purchases = {}
@@ -79,8 +80,11 @@ local function testCatalogue()
 		listed -= 1
 	end
 	assert(listed == 0, "every product is listed once in PRODUCT_ORDER")
-	assert(Config.PRODUCTS.edge.effect == "+20% de daño a todo el grupo, una run", "a text carries the number applied")
-	assert(Config.PRODUCTS.ashBoost.effect == "+100% de Cenizas para ti, 60 minutos", "the boost's too")
+	local function says(id: string): string
+		return Text.t(`product.{id}.effect`, Config.PRODUCTS[id].shown)
+	end
+	assert(says("edge") == "+20% de daño a todo el grupo, una run", "a text carries the number applied")
+	assert(says("ashBoost") == "+100% de Cenizas para ti, 60 minutos", "the boost's too")
 end
 
 local function testProductFor()

@@ -46,30 +46,26 @@ export type TreeNodeDef = {
 	id: string,
 	branch: string,
 	slot: TreeSlot,
-	title: string,
-	effect: string,
 	stat: MetaStat,
 	amount: number,
+	-- The `{v}` of its text (`node.<id>.effect`).
+	shown: number,
 	cost: number,
 	-- Owning any one of these opens the node; empty means it is open from the start.
 	requiresAny: { string },
 }
 
-export type TreeBranchDef = { id: string, displayName: string }
+export type TreeBranchDef = { id: string }
 
 export type AbilityUnlockDef = { id: string, cost: number }
 
 export type RunPerkDef = {
 	id: string,
-	title: string,
-	effect: string,
 	stat: MetaStat,
 	amount: number,
 	cost: number,
 	requiresAny: { string },
 }
-
-Config.CURRENCY_NAME = "Cenizas"
 
 -- What a run pays. Enemy < room < floor < boss, so pushing on beats farming a room.
 Config.CURRENCY_PER_ENEMY = 1
@@ -103,77 +99,61 @@ local SHAPE: { { slot: TreeSlot, cost: number, requiresAny: { TreeSlot } } } = {
 	{ slot = "top", cost = 750, requiresAny = { "a2", "b2" } },
 }
 
--- `{v}` in an effect becomes the amount as shown: a whole percent, or the number itself when
--- `flat`. Written once, so the text cannot promise a different number from the one applied.
-type NodeText = { title: string, effect: string, stat: MetaStat, amount: number, flat: boolean? }
+-- An amount is shown as a whole percent, or as the number itself when `flat`.
+type NodeBonus = { stat: MetaStat, amount: number, flat: boolean? }
 
-local BRANCHES: { { id: string, displayName: string, nodes: { [TreeSlot]: NodeText } } } = {
+local BRANCHES: { { id: string, nodes: { [TreeSlot]: NodeBonus } } } = {
 	{
 		id = "vitality",
-		displayName = "VITALIDAD",
 		nodes = {
-			["1"] = { title = "Sangre Firme", effect = "+{v} vida", stat = "maxHealth", amount = 5, flat = true },
+			["1"] = { stat = "maxHealth", amount = 5, flat = true },
 			["2"] = {
-				title = "Cáliz Recio",
-				effect = "+{v}% curación recibida",
 				stat = "healingTaken",
 				amount = 0.10,
 			},
-			a1 = { title = "Piel de Hierro", effect = "+{v} vida", stat = "maxHealth", amount = 5, flat = true },
-			a2 = { title = "Corazón de Piedra", effect = "+{v} vida", stat = "maxHealth", amount = 5, flat = true },
+			a1 = { stat = "maxHealth", amount = 5, flat = true },
+			a2 = { stat = "maxHealth", amount = 5, flat = true },
 			b1 = {
-				title = "Sed Contenida",
-				effect = "+{v} vida al eliminar",
 				stat = "lifeOnKill",
 				amount = 1,
 				flat = true,
 			},
 			b2 = {
-				title = "Cáliz Rebosante",
-				effect = "+{v}% curación recibida",
 				stat = "healingTaken",
 				amount = 0.10,
 			},
-			top = { title = "Voluntad de Piedra", effect = "+{v} vida", stat = "maxHealth", amount = 10, flat = true },
+			top = { stat = "maxHealth", amount = 10, flat = true },
 		},
 	},
 	{
 		id = "offense",
-		displayName = "OFENSIVA",
 		nodes = {
-			["1"] = { title = "Filo Templado", effect = "+{v}% daño", stat = "damage", amount = 0.03 },
-			["2"] = { title = "Golpe Certero", effect = "+{v}% crítico", stat = "crit", amount = 0.03 },
-			a1 = { title = "Acero Pesado", effect = "+{v}% daño", stat = "damage", amount = 0.03 },
-			a2 = { title = "Mano Firme", effect = "+{v}% daño", stat = "damage", amount = 0.04 },
-			b1 = { title = "Ojo del Verdugo", effect = "+{v}% crítico", stat = "crit", amount = 0.03 },
-			b2 = { title = "Quiebre", effect = "+{v}% daño al blindaje", stat = "eliteArmorDamage", amount = 0.15 },
-			top = { title = "Sentencia", effect = "+{v}% remate y pesado", stat = "heavyFinisherDamage", amount = 0.08 },
+			["1"] = { stat = "damage", amount = 0.03 },
+			["2"] = { stat = "crit", amount = 0.03 },
+			a1 = { stat = "damage", amount = 0.03 },
+			a2 = { stat = "damage", amount = 0.04 },
+			b1 = { stat = "crit", amount = 0.03 },
+			b2 = { stat = "eliteArmorDamage", amount = 0.15 },
+			top = { stat = "heavyFinisherDamage", amount = 0.08 },
 		},
 	},
 	{
 		id = "mobility",
-		displayName = "MOVILIDAD",
 		nodes = {
-			["1"] = { title = "Paso Ágil", effect = "+{v}% velocidad", stat = "speed", amount = 0.03 },
+			["1"] = { stat = "speed", amount = 0.03 },
 			["2"] = {
-				title = "Impulso Largo",
-				effect = "+{v}% distancia del Dash",
 				stat = "dashDistance",
 				amount = 0.05,
 			},
-			a1 = { title = "Zancada Firme", effect = "+{v}% velocidad", stat = "speed", amount = 0.03 },
-			a2 = { title = "Viento de Nave", effect = "+{v}% velocidad", stat = "speed", amount = 0.03 },
-			b1 = { title = "Sombra Larga", effect = "+{v}% distancia del Dash", stat = "dashDistance", amount = 0.05 },
+			a1 = { stat = "speed", amount = 0.03 },
+			a2 = { stat = "speed", amount = 0.03 },
+			b1 = { stat = "dashDistance", amount = 0.05 },
 			b2 = {
-				title = "Reflejo",
-				effect = "+{v} s de esquiva perfecta",
 				stat = "perfectDodgeWindow",
 				amount = 0.02,
 				flat = true,
 			},
 			top = {
-				title = "Paso Fantasmal",
-				effect = "La esquiva perfecta ralentiza {v} s más",
 				stat = "perfectDodgeSlowSeconds",
 				amount = 0.5,
 				flat = true,
@@ -184,32 +164,23 @@ local BRANCHES: { { id: string, displayName: string, nodes: { [TreeSlot]: NodeTe
 		-- Its haste is for abilities only. The dash is already near its cooldown floor, and its
 		-- i-frames nearly cover that floor (plans/gdd/unlocks.md).
 		id = "mastery",
-		displayName = "MAESTRÍA",
 		nodes = {
 			["1"] = {
-				title = "Pulso Rúnico",
-				effect = "-{v}% recarga de habilidades",
 				stat = "abilityCooldown",
 				amount = 0.03,
 			},
-			["2"] = { title = "Temple", effect = "-{v}% carga del pesado", stat = "heavyCharge", amount = 0.05 },
+			["2"] = { stat = "heavyCharge", amount = 0.05 },
 			a1 = {
-				title = "Cadencia Arcana",
-				effect = "-{v}% recarga de habilidades",
 				stat = "abilityCooldown",
 				amount = 0.04,
 			},
 			a2 = {
-				title = "Eco Arcano",
-				effect = "+{v}% duración de habilidades",
 				stat = "abilityDuration",
 				amount = 0.10,
 			},
-			b1 = { title = "Brazo Templado", effect = "-{v}% carga del pesado", stat = "heavyCharge", amount = 0.05 },
-			b2 = { title = "Resonancia", effect = "+{v}% puntos de estilo", stat = "styleGain", amount = 0.08 },
+			b1 = { stat = "heavyCharge", amount = 0.05 },
+			b2 = { stat = "styleGain", amount = 0.08 },
 			top = {
-				title = "Dominio",
-				effect = "-{v}% recarga de habilidades",
 				stat = "abilityCooldown",
 				amount = 0.05,
 			},
@@ -218,39 +189,28 @@ local BRANCHES: { { id: string, displayName: string, nodes: { [TreeSlot]: NodeTe
 	{
 		-- No parry bonus here: any amount above 0 switches on the whole Represalia Sagrada wave.
 		id = "guard",
-		displayName = "GUARDIA",
 		nodes = {
-			["1"] = { title = "Guardia Firme", effect = "+{v}% bloqueo", stat = "blockReduction", amount = 0.02 },
+			["1"] = { stat = "blockReduction", amount = 0.02 },
 			["2"] = {
-				title = "Ojo Atento",
-				effect = "+{v} s de ventana de parry",
 				stat = "parryWindow",
 				amount = 0.02,
 				flat = true,
 			},
-			a1 = { title = "Muro", effect = "+{v}% bloqueo", stat = "blockReduction", amount = 0.03 },
+			a1 = { stat = "blockReduction", amount = 0.03 },
 			a2 = {
-				title = "Devolución",
-				effect = "+{v}% daño de disparos devueltos",
 				stat = "parryProjectileDamage",
 				amount = 0.20,
 			},
 			b1 = {
-				title = "Muñeca Rápida",
-				effect = "-{v}% recarga del bloqueo",
 				stat = "blockCooldown",
 				amount = 0.10,
 			},
 			b2 = {
-				title = "Temple del Muro",
-				effect = "+{v} s de ventana de parry",
 				stat = "parryWindow",
 				amount = 0.02,
 				flat = true,
 			},
 			top = {
-				title = "Represalia",
-				effect = "El parry aturde {v} s más",
 				stat = "parryStunSeconds",
 				amount = 0.3,
 				flat = true,
@@ -259,33 +219,24 @@ local BRANCHES: { { id: string, displayName: string, nodes: { [TreeSlot]: NodeTe
 	},
 	{
 		id = "fellowship",
-		displayName = "HERMANDAD",
 		nodes = {
 			["1"] = {
-				title = "Pan Compartido",
-				effect = "+{v}% curación a aliados",
 				stat = "healingGiven",
 				amount = 0.10,
 			},
 			["2"] = {
-				title = "Vuelta en Pie",
-				effect = "Revives con +{v}% de vida",
 				stat = "reviveHealth",
 				amount = 0.05,
 			},
-			a1 = { title = "Aliento Hondo", effect = "Revives con +{v}% de vida", stat = "reviveHealth", amount = 0.05 },
+			a1 = { stat = "reviveHealth", amount = 0.05 },
 			a2 = {
-				title = "Regreso Seguro",
-				effect = "+{v} s de inmunidad al revivir",
 				stat = "reviveImmunitySeconds",
 				amount = 0.5,
 				flat = true,
 			},
-			b1 = { title = "Fortuna", effect = "+{v}% probabilidad de drop", stat = "dropChance", amount = 0.02 },
-			b2 = { title = "Reparto", effect = "+{v}% duración de buffs", stat = "buffDuration", amount = 0.10 },
+			b1 = { stat = "dropChance", amount = 0.02 },
+			b2 = { stat = "buffDuration", amount = 0.10 },
 			top = {
-				title = "Misericordia",
-				effect = "Golpe de Gracia: +{v} de cura",
 				stat = "coupHeal",
 				amount = 3,
 				flat = true,
@@ -299,17 +250,10 @@ local function nodeId(branch: string, slot: string): string
 	return `{branch}_{slot}`
 end
 
-local function shownAmount(node: NodeText): string
-	if node.flat then
-		return (string.gsub(tostring(node.amount), "%.", ","))
-	end
-	return tostring(math.round(node.amount * 100))
-end
-
 Config.TREE_BRANCHES = {} :: { TreeBranchDef }
 Config.TREE_NODES = {} :: { TreeNodeDef }
 for _, branch in ipairs(BRANCHES) do
-	table.insert(Config.TREE_BRANCHES, { id = branch.id, displayName = branch.displayName })
+	table.insert(Config.TREE_BRANCHES, { id = branch.id })
 	for _, shape in ipairs(SHAPE) do
 		local node = branch.nodes[shape.slot]
 		local requiresAny: { string } = {}
@@ -320,10 +264,10 @@ for _, branch in ipairs(BRANCHES) do
 			id = nodeId(branch.id, shape.slot),
 			branch = branch.id,
 			slot = shape.slot,
-			title = node.title,
-			effect = (string.gsub(node.effect, "{v}", shownAmount(node))),
 			stat = node.stat,
 			amount = node.amount,
+			-- From the amount applied, so the text cannot promise a different one.
+			shown = if node.flat then node.amount else math.round(node.amount * 100),
 			cost = shape.cost,
 			requiresAny = requiresAny,
 		})
@@ -348,8 +292,6 @@ Config.ABILITY_UNLOCKS = {
 Config.RUN_PERKS = {
 	{
 		id = "reroll_1",
-		title = "Mano del Destino I",
-		effect = "Vuelve a tirar 1 oferta por run",
 		stat = "rerolls",
 		amount = 1,
 		cost = 400,
@@ -357,8 +299,6 @@ Config.RUN_PERKS = {
 	},
 	{
 		id = "reroll_2",
-		title = "Mano del Destino II",
-		effect = "Vuelve a tirar 2 ofertas por run",
 		stat = "rerolls",
 		amount = 1,
 		cost = 900,
@@ -366,8 +306,6 @@ Config.RUN_PERKS = {
 	},
 	{
 		id = "fast_revive",
-		title = "Aliento del Santuario",
-		effect = "Revives a un aliado en 3,5 s",
 		stat = "reviveSeconds",
 		amount = 1.5,
 		cost = 500,
@@ -375,8 +313,6 @@ Config.RUN_PERKS = {
 	},
 	{
 		id = "fourth_card",
-		title = "Visión Amplia",
-		effect = "Las ofertas de sala muestran 4 tarjetas",
 		stat = "upgradeChoices",
 		amount = 1,
 		cost = 1200,

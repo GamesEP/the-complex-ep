@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -59,7 +60,7 @@ local function downedBanner(props)
 				TextSize = 14,
 				TextColor3 = reviveTone,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = if reviving then "REANIMACIÓN EN CURSO" else "CAÍDO — ESPERANDO ALIADO",
+				Text = Text.t(if reviving then "hud.urgent.reviving" else "hud.urgent.downed"),
 			}),
 			Pct = React.createElement("TextLabel", {
 				AnchorPoint = Vector2.new(1, 0),
@@ -111,7 +112,7 @@ local function heavyChargePlate(props)
 				TextSize = 14,
 				TextColor3 = ui.HEAVY,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = "ATAQUE PESADO",
+				Text = Text.t("hud.urgent.heavy"),
 			}),
 			Timer = React.createElement("TextLabel", {
 				AnchorPoint = Vector2.new(1, 0),
@@ -125,7 +126,7 @@ local function heavyChargePlate(props)
 				Text = props.heavyCharge:map(function(value: number)
 					local total = props.heavyChargeSeconds or Config.HEAVY_CHARGE_SECONDS
 					local secs = math.min(value * total, total)
-					return string.format("%.1fs / %.1fs", secs, total)
+					return `{Text.number(secs, 1)}s / {Text.number(total, 1)}s`
 				end),
 			}),
 		}),
@@ -167,7 +168,7 @@ local function stunBanner(props: any)
 			TextSize = if props.compact then 14 else 16,
 			TextColor3 = ui.HEAVY,
 			Text = props.stunRemaining:map(function(secs: number)
-				return string.format("¡ATURDIDO!  //  %.1fs", math.max(secs, 0))
+				return Text.t("hud.urgent.stunned", { s = Text.number(math.max(secs, 0), 1) })
 			end),
 		}),
 	})
@@ -212,7 +213,7 @@ local function grabEscape(props: any)
 					Font = ui.DISPLAY_FONT,
 					TextSize = 14,
 					TextColor3 = ui.GRAB,
-					Text = "¡ATRAPADO! PULSA ATACAR",
+					Text = Text.t("hud.urgent.grabbed"),
 				}),
 				Prompt = React.createElement(ui.InputGlyph, {
 					layoutOrder = 2,

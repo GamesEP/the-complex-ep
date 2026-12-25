@@ -8,7 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Progression = require(Shared.features.progression.Progression)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -71,7 +71,7 @@ function RunEarnings.Panel(props: Props): any
 			TextSize = 15,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = "CENIZAS",
+			Text = Text.t("result.earned.title"),
 		}),
 	}
 
@@ -86,21 +86,21 @@ function RunEarnings.Panel(props: Props): any
 
 	local earned = props.earned
 	if earned then
-		children.Enemies = row(2, "ENEMIGOS", `+{Progression.formatAmount(earned.enemies)}`)
-		children.Rooms = row(3, "SALAS", `+{Progression.formatAmount(earned.rooms)}`)
-		children.Floors = row(4, "PLANTAS", `+{Progression.formatAmount(earned.floors)}`)
-		children.Bosses = row(5, "JEFES", `+{Progression.formatAmount(earned.bosses)}`)
+		children.Enemies = row(2, Text.t("result.earned.enemies"), `+{Text.number(earned.enemies)}`)
+		children.Rooms = row(3, Text.t("result.earned.rooms"), `+{Text.number(earned.rooms)}`)
+		children.Floors = row(4, Text.t("result.earned.floors"), `+{Text.number(earned.floors)}`)
+		children.Bosses = row(5, Text.t("result.earned.bosses"), `+{Text.number(earned.bosses)}`)
 		if earned.protocols > 0 then
-			children.Protocols = row(6, "PROTOCOLOS", `+{Progression.formatAmount(earned.protocols)}`)
+			children.Protocols = row(6, Text.t("result.earned.protocols"), `+{Text.number(earned.protocols)}`)
 		end
 		if earned.blessing > 0 then
-			children.Blessing = row(7, "FORTUNA", `+{Progression.formatAmount(earned.blessing)}`)
+			children.Blessing = row(7, Text.t("result.earned.blessing"), `+{Text.number(earned.blessing)}`)
 		end
 		if earned.boost > 0 then
-			children.Boost = row(8, "IMPULSO", `+{Progression.formatAmount(earned.boost)}`)
+			children.Boost = row(8, Text.t("result.earned.boost"), `+{Text.number(earned.boost)}`)
 		end
 		if earned.trial > 0 then
-			children.Trial = row(9, "RETO SEMANAL", `+{Progression.formatAmount(earned.trial)}`, ui.GOLD_OLD)
+			children.Trial = row(9, Text.t("result.earned.trial"), `+{Text.number(earned.trial)}`, ui.GOLD_OLD)
 		end
 		children.Divider = React.createElement("Frame", {
 			LayoutOrder = 10,
@@ -108,8 +108,8 @@ function RunEarnings.Panel(props: Props): any
 			BackgroundColor3 = ui.BORDER,
 			BorderSizePixel = 0,
 		})
-		children.Total = row(11, "CENIZAS GANADAS", `+{Progression.formatAmount(earned.total)}`, props.accent)
-		children.Wallet = row(12, "SALDO", Progression.formatAmount(props.wallet))
+		children.Total = row(11, Text.t("result.earned.total"), `+{Text.number(earned.total)}`, props.accent)
+		children.Wallet = row(12, Text.t("result.earned.wallet"), Text.number(props.wallet))
 	else
 		children.Unsaved = React.createElement("TextLabel", {
 			LayoutOrder = 2,
@@ -121,7 +121,7 @@ function RunEarnings.Panel(props: Props): any
 			TextColor3 = ui.TEXT,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			Text = "Esta partida no se pudo guardar: no suma Cenizas.",
+			Text = Text.t("result.unsaved"),
 		})
 	end
 

@@ -9,6 +9,7 @@
 ]]
 
 local Config = require(script.Parent.Config)
+local Text = require(script.Parent.Text)
 
 local Difficulty = {}
 
@@ -23,6 +24,22 @@ function Difficulty.get(id: any): Config.DifficultyDef
 		return Config.DIFFICULTIES[id]
 	end
 	return Config.DIFFICULTIES[Config.DEFAULT_DIFFICULTY]
+end
+
+-- The line under a difficulty selector: what the tier is like and what it multiplies, for a client.
+function Difficulty.summary(id: any): string
+	local def = Difficulty.get(id)
+	-- Two significant figures, so 1.35 is shown as 1.4.
+	local function short(multiplier: number): number
+		return tonumber(string.format("%.2g", multiplier)) or multiplier
+	end
+	return Text.t("difficulty.summary", {
+		description = Text.msg(`difficulty.{def.id}.description`),
+		count = short(def.countMultiplier),
+		damage = short(def.damageMultiplier),
+		speed = short(def.speedMultiplier),
+		health = short(def.healthMultiplier),
+	})
 end
 
 --=============================================================================

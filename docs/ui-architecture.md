@@ -43,6 +43,13 @@ every button in the game and would swallow the press.
 
 ---
 
+## Words
+
+A component writes no text of its own: `Text.t("hub.squad.leave")`, and `Text.number` for an amount. See
+[localization.md](localization.md).
+
+---
+
 ## Scaling
 
 Panels are written in pixels against one reference viewport (`Config.UI_REFERENCE`, 1280x720),
@@ -151,7 +158,7 @@ never sets state, so the screen does not re-render per frame.
 moves every frame — read whatever it needs in the root, and mount it among the root's
 `Scaled.Frame` children. Any hook it would need goes in the root and is passed down.
 
-**To add a timed buff**, add one entry to `Buffs.SPECS` (attribute, duration, colour, text) and one
+**To add a timed buff**, add one entry to `Buffs.SPECS` (attribute, duration, colour, text id) and one
 more `Common.useTimerBinding(0)` to the root's `buffTimers`. `SPECS` drives both the chips and the
 timers `Clock` feeds, so chip *i* and timer *i* are the same buff by construction. The timers are
 written out rather than built in a loop because each is two hooks, and a hook count must never

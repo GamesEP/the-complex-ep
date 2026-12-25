@@ -39,6 +39,8 @@ function UI.mount(name: string, component: any, options: Options?): Screen
 	-- The line this whole comment block is about.
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	-- The text is already in the player's language: Roblox must not match it against a table of its own.
+	gui.AutoLocalize = false
 	if settings.displayOrder then
 		gui.DisplayOrder = settings.displayOrder
 	end
@@ -82,6 +84,7 @@ function UI.cursorLayer(): ScreenGui
 	gui.Name = "Cursor"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
+	gui.AutoLocalize = false
 	gui.DisplayOrder = 100
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	cursorLayer = gui

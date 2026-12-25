@@ -35,7 +35,7 @@ function Boss.syncBossHud(enemy: Enemy?)
 		return
 	end
 	if enemy and not enemy.dead and enemy.spec.isBoss == true then
-		worldRef:SetAttribute(Attr.World.BossName, enemy.spec.bossTitle or enemy.spec.displayName or "JEFE")
+		worldRef:SetAttribute(Attr.World.BossName, enemy.spec.kind)
 		worldRef:SetAttribute(Attr.World.BossHealth, math.max(enemy.health, 0))
 		worldRef:SetAttribute(Attr.World.BossMaxHealth, enemy.spec.health)
 		worldRef:SetAttribute(Attr.World.BossPhase, enemy.state.bossPhase)

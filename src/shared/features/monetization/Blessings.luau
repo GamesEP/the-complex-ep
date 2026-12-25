@@ -7,6 +7,7 @@
 
 local Attr = require(script.Parent.Parent.Parent.core.Attr)
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 local ProfileSchema = require(script.Parent.Parent.progression.ProfileSchema)
 
 local Blessings = {}
@@ -33,9 +34,6 @@ export type Actives = { [string]: Active }
 
 -- The slots a late member may still fill in the run being played.
 export type OpenSlots = { [string]: boolean }
-
--- What each slot is called on screen.
-Blessings.SLOT_TITLES = { combat = "COMBATE", fortune = "CENIZAS" } :: { [string]: string }
 
 local function fits(slot: string, id: string): boolean
 	local def = Config.BLESSINGS[id]
@@ -151,13 +149,19 @@ function Blessings.coveredText(members: { Member }, userId: number): string?
 		end
 	end
 	local winners = Blessings.resolve(members)
-	local covered: { string } = {}
+	local covered: { Text.Message } = {}
 	for _, slot in ipairs(Config.BLESSING_SLOTS) do
 		if own[slot] and winners[slot].userId ~= userId then
-			table.insert(covered, Blessings.SLOT_TITLES[slot])
+			table.insert(covered, Text.msg(`blessings.slot.{slot}`))
 		end
 	end
-	return if #covered > 0 then `{table.concat(covered, " Y ")}: YA LO CUBRE OTRO, TU CARGA NO SE GASTA` else nil
+	if #covered == 0 then
+		return nil
+	end
+	local slots = if #covered > 1
+		then Text.msg("blessings.slot.both", { a = covered[1], b = covered[2] })
+		else covered[1]
+	return Text.t("blessings.covered", { slots = slots })
 end
 
 -- A room was cleared: every blessing not charged yet is, through `take`, or ends if it cannot be.
@@ -239,9 +243,12 @@ function Blessings.credits(world: { [string]: any }): { string }
 		{ id = world[Attr.World.BlessingFortune], by = world[Attr.World.BlessingFortuneBy] },
 	}) do
 		if type(slot.id) == "string" and Config.BLESSINGS[slot.id] then
-			local title = Config.PRODUCTS[slot.id].title
+			local title = Text.t(`product.{slot.id}.title`)
 			local isNamed = type(slot.by) == "string" and slot.by ~= ""
-			table.insert(lines, if isNamed then `{title}, de {slot.by}` else title)
+			table.insert(
+				lines,
+				if isNamed then Text.t("blessings.credit", { title = title, name = slot.by }) else title
+			)
 		end
 	end
 	return lines
@@ -258,7 +265,8 @@ local function testCatalogue()
 	end
 	for id, def in pairs(Config.BLESSINGS) do
 		assert(Config.PRODUCTS[id], `blessing "{id}" is for sale`)
-		assert(string.find(Config.PRODUCTS[id].title, def.name, 1, true), `and its title says "{def.name}"`)
+		local name = Text.t(`blessing.{id}.name`)
+		assert(string.find(Text.t(`product.{id}.title`), name, 1, true), `and its title says "{name}"`)
 		assert(table.find(Config.BLESSING_SLOTS, def.slot), `blessing "{id}" has a slot`)
 		if def.slot == "combat" then
 			for stat, amount in pairs(def.stats) do

@@ -21,34 +21,14 @@ export type Settings = {
 	cursorReticle: boolean,
 }
 
-export type SchemeDef = {
-	id: SchemeId,
-	title: string,
-	summary: string,
-	badge: string,
-}
+export type SchemeDef = { id: SchemeId }
 
 ControlSchemes.ORDER = { "movement", "mouseAim", "keyboardOnly" } :: { SchemeId }
 
 ControlSchemes.DEFS = {
-	movement = {
-		id = "movement",
-		title = "Movimiento (Clásico)",
-		summary = "Atacas y apuntas hacia donde te mueves con asistencia de objetivo de 120°.",
-		badge = "TECLADO + RATÓN",
-	},
-	mouseAim = {
-		id = "mouseAim",
-		title = "Apuntado con ratón",
-		summary = "Mismo combate e impulso, pero el cursor del ratón dirige ataques y habilidades.",
-		badge = "TECLADO + CURSOR",
-	},
-	keyboardOnly = {
-		id = "keyboardOnly",
-		title = "Solo teclado",
-		summary = "Combate completo con ambas manos sin ratón: cada habilidad tiene su propia tecla.",
-		badge = "SIN RATÓN",
-	},
+	movement = { id = "movement" },
+	mouseAim = { id = "mouseAim" },
+	keyboardOnly = { id = "keyboardOnly" },
 } :: { [SchemeId]: SchemeDef }
 
 function ControlSchemes.isValidScheme(value: any): boolean

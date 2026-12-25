@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local Feats = require(Shared.features.progression.Feats)
 local Progression = require(Shared.features.progression.Progression)
 
@@ -48,11 +49,11 @@ export type FeatItem = {
 export type Look = { word: string, wordColor: Color3, ring: Color3 }
 
 Items.LOOKS = {
-	free = { word = "LIBRE", wordColor = ui.PARCHMENT, ring = ui.VITAL },
-	owned = { word = "ADQUIRIDO", wordColor = ui.PARCHMENT, ring = ui.VITAL },
-	affordable = { word = "DISPONIBLE", wordColor = ui.TEXT, ring = ui.HAZARD },
-	poor = { word = "SIN SALDO", wordColor = ui.PARCHMENT, ring = ui.BRONZE },
-	locked = { word = "BLOQUEADO", wordColor = ui.MUTED, ring = ui.IRON_DARK },
+	free = { word = Text.t("tree.state.free"), wordColor = ui.PARCHMENT, ring = ui.VITAL },
+	owned = { word = Text.t("tree.state.owned"), wordColor = ui.PARCHMENT, ring = ui.VITAL },
+	affordable = { word = Text.t("tree.state.affordable"), wordColor = ui.TEXT, ring = ui.HAZARD },
+	poor = { word = Text.t("tree.state.poor"), wordColor = ui.PARCHMENT, ring = ui.BRONZE },
+	locked = { word = Text.t("tree.state.locked"), wordColor = ui.MUTED, ring = ui.IRON_DARK },
 	unknown = { word = "", wordColor = ui.MUTED, ring = ui.IRON_DARK },
 } :: { [State]: Look }
 
@@ -120,16 +121,20 @@ local function bonusItem(
 	def: Config.TreeNodeDef | Config.RunPerkDef,
 	profile: Progression.Profile?
 ): Item
+	local requires: { string } = {}
+	for _, needed in ipairs(if profile then Progression.missing(kind, def.id, profile) else {}) do
+		table.insert(requires, Text.t(`{kind}.{needed}.title`))
+	end
 	return {
 		id = def.id,
 		kind = kind,
-		title = def.title,
-		effect = def.effect,
+		title = Text.t(`{kind}.{def.id}.title`),
+		effect = Text.t(`{kind}.{def.id}.effect`, { v = (def :: any).shown }),
 		cost = def.cost,
 		state = stateOf(profile, kind, def.id),
 		emblem = STAT_EMBLEMS[def.stat],
 		color = ui.TEXT,
-		requires = if profile then Progression.missing(kind, def.id, profile) else {},
+		requires = requires,
 	}
 end
 
@@ -138,8 +143,8 @@ local function abilityItem(id: string, cost: number, state: State): Item
 	return {
 		id = id,
 		kind = "ability",
-		title = if def then def.name else id,
-		effect = Config.UPGRADE_ABILITY_COPY[id] or "",
+		title = Text.t(`ability.{id}.name`),
+		effect = Text.t(`ability.{id}.effect`),
 		cost = cost,
 		state = state,
 		emblem = CardEmblems.resolveKind("newAbility", id, nil),
@@ -204,7 +209,7 @@ end
 -- The price, where it says something: not on what is owned, and not on what cannot be bought next.
 function Items.priceText(item: Item): string?
 	if item.state == "affordable" or item.state == "poor" or item.state == "unknown" then
-		return Progression.formatAmount(item.cost)
+		return Text.number(item.cost)
 	end
 	return nil
 end

@@ -22,6 +22,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Difficulty = require(Shared.core.Difficulty)
+local Text = require(Shared.core.Text)
 local Blessings = require(Shared.features.monetization.Blessings)
 local RunTitles = require(Shared.features.run.RunTitles)
 local StyleRank = require(Shared.features.style.StyleRank)
@@ -379,13 +380,13 @@ local function ResultStats(props: { stats: ResultMetrics, accent: Color3 }): any
 			Padding = UDim.new(0, StatRow.GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Rooms = row(1, "CÁMARAS PURGADAS", `{stats.roomsCleared} / {stats.totalRoomCount}`, props.accent),
-		Time = row(2, "TIEMPO DE INCURSIÓN", formatDuration(stats.elapsed)),
-		Kills = row(3, "ENEMIGOS ABATIDOS", tostring(stats.kills)),
-		Diff = row(4, "DIFICULTAD", stats.diff.shortName, stats.diff.color),
+		Rooms = row(1, Text.t("result.rooms"), `{stats.roomsCleared} / {stats.totalRoomCount}`, props.accent),
+		Time = row(2, Text.t("result.time"), formatDuration(stats.elapsed)),
+		Kills = row(3, Text.t("result.kills"), Text.number(stats.kills)),
+		Diff = row(4, Text.t("result.difficulty"), Text.t(`difficulty.{stats.diff.id}.short`), stats.diff.color),
 		Style = row(
 			5,
-			"ESTILO (MEDIA · MEJOR)",
+			Text.t("result.style"),
 			`{StyleRank.letter(stats.styleAverage)} · {StyleRank.letter(stats.styleBest)}`
 		),
 	}
@@ -414,7 +415,10 @@ end
 local function plateHeader(props: PlateProps): { [string]: any }
 	local stats = props.stats
 	local sizes = props.layout.sizes
-	local floorTag = string.format("PISO %02d/%02d", stats.floor, stats.floorCount)
+	local floorTag = Text.msg("result.floor", {
+		floor = string.format("%02d", stats.floor),
+		floors = string.format("%02d", stats.floorCount),
+	})
 
 	return {
 		Badge = if props.layout.hasBadge
@@ -425,9 +429,10 @@ local function plateHeader(props: PlateProps): { [string]: any }
 				Font = ui.MONO_FONT,
 				TextSize = 12,
 				TextColor3 = props.accent,
-				Text = if props.isVictory
-					then `{floorTag}  ·  SANTUARIO PURGADO`
-					else `{floorTag}  ·  COMPAÑÍA CAÍDA`,
+				Text = Text.t(
+					if props.isVictory then "result.badge.victory" else "result.badge.defeat",
+					{ floor = floorTag }
+				),
 			})
 			else nil,
 		Heading = React.createElement("TextLabel", {
@@ -437,7 +442,7 @@ local function plateHeader(props: PlateProps): { [string]: any }
 			Font = ui.TITLE_FONT,
 			TextSize = sizes.headingText,
 			TextColor3 = ui.TEXT,
-			Text = if props.isVictory then "FORTALEZA PURGADA" else "CAÍDA EN COMBATE",
+			Text = Text.t(if props.isVictory then "result.heading.victory" else "result.heading.defeat"),
 		}),
 		Title = if props.title
 			then React.createElement("TextLabel", {
@@ -461,9 +466,9 @@ local function plateHeader(props: PlateProps): { [string]: any }
 				TextColor3 = ui.MUTED,
 				Text = if props.isVictory
 					then (if stats.floorCount > 1
-						then "Has vencido a OhMyGon y purgado las 5 plantas de la fortaleza."
-						else "Has vencido a Oh y purgado la planta.")
-					else "Vuelve a intentarlo con una nueva senda de reliquias y dones.",
+						then Text.t("result.subtitle.victory", { n = stats.floorCount })
+						else Text.t("result.subtitle.oneFloor"))
+					else Text.t("result.subtitle.defeat"),
 			})
 			else nil,
 		Divider = React.createElement("Frame", {

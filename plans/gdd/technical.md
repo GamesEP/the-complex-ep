@@ -12,7 +12,27 @@ Status: agreed
 | Cámara | Isométrica, desde arriba, fija en diagonal. Se ve a todo el grupo y a la horda a la vez. |
 | Streaming | **Off** (`StreamingEnabled = false`). Las salas son cerradas y acotadas, así que la planta cabe en memoria y se evita que paredes, obstáculos o spawns desaparezcan durante el movimiento rápido. |
 | Controles del Lobby | **Sin diseñar todavía.** El Lobby usa los controles de personaje por defecto de Roblox como marcador de posición; los esquemas de control de combate (fila Entrada) solo existen en el Run. |
+| Idiomas | **Español** (idioma de origen) e **inglés**, elegido solo por el idioma de la cuenta de Roblox. Ver [Idiomas](#idiomas). |
 | Persistencia | Las Cenizas, lo comprado con ellas, lo comprado con Robux que aún no se gastó y las preferencias de control. Nada de lo ganado dentro de una run se guarda. Lista completa en [progression.md](progression.md). El perfil cruza dos places: el Lobby lo guarda y lo suelta antes de que el Run lo cargue. |
+
+## Idiomas
+
+El juego se publica en dos idiomas: **español**, en el que se escribe todo, e **inglés**.
+
+- **Cuál se ve:** si el idioma de la cuenta de Roblox empieza por `es`, español; con cualquier otro,
+  inglés. No hay un ajuste de idioma dentro del juego.
+- **Qué se traduce:** todo lo que lee el jugador: habilidades, cartas de mejora, salas, enemigos,
+  protocolos, bendiciones, Hazañas, nodos del árbol, armas, la prueba semanal y todas las pantallas.
+  La moneda es **Cenizas** en español y **Ashes** en inglés.
+- **Qué no se traduce:** los nombres propios (**The Complex** y los jefes **Oh**, **My**, **Gon** y
+  **OhMyGon**), los nombres de los jugadores y las herramientas de desarrollo.
+- **Un grupo puede mezclar idiomas:** cada jugador lee el suyo, también en los avisos sobre lo que
+  hizo otro. Por eso el servidor nunca envía una frase hecha: envía qué pasó y con qué datos, y cada
+  cliente escribe la frase.
+- **Números:** se escriben como en cada idioma: `2.000` y `1,6 s` en español, `2,000` y `1.6 s` en
+  inglés. Los valores son los mismos.
+
+Cómo está hecho y cómo se añade un texto: [docs/localization.md](../../docs/localization.md).
 
 ## Presupuesto de rendimiento
 

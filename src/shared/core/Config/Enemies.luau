@@ -50,8 +50,6 @@ export type EnemyKind = {
 	-- The name a player reads (Spanish, as in plans/gdd/content.md). The table keys below (`melee`,
 	-- `ranged`, ...) stay as internal ids: they name the role in code, Brain and the waves, and
 	-- renaming them would touch every module for no visible change.
-	displayName: string,
-	bossTitle: string?,
 	isBoss: boolean?,
 	model: string?,
 	variants: { EnemyVariant }?,
@@ -79,7 +77,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Telegraphs every swing with a windup, so a dash during it always works. Spawns across
 	-- four rigged `.rbxmx` weapon variants, each adding its signature attack ahead of `meleeStrike`.
 	melee = {
-		displayName = "Centinela",
 		model = "EnemyMelee",
 		variants = {
 			{
@@ -130,7 +127,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- (2-round arcane shard burst + charged beam), and Artillero de Órgano (6-round unparriable
 	-- organ-gun hail). All ranged units backstep-leap away when a player closes within `evade`.
 	ranged = {
-		displayName = "Cazador",
 		model = "EnemyRanged",
 		variants = {
 			{
@@ -236,7 +232,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 
 	-- Fast, fragile suicide runner ("Portador de Pólvora") whose flattened oval blast also damages nearby enemies.
 	exploder = {
-		displayName = "Portador de Pólvora",
 		model = "EnemyExploder",
 		health = 14,
 		speed = 19.5,
@@ -251,7 +246,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Muscular juggernaut: grabs up close (draining 6 HP/s until freed), or bull-rushes players
 	-- who stay outside grab reach. Grab precedes rush so close targets are always seized.
 	grabber = {
-		displayName = "Coloso",
 		model = "EnemyGrabber",
 		health = 90,
 		speed = 13.5,
@@ -271,7 +265,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- toxic miasma clouds, lobs 3 corrosive vials that shred armor, drops tactical spore smoke to
 	-- reposition, and chain-detonates on a direct back-hit to its green backpack flasks.
 	area = {
-		displayName = "Alquimista de la Peste",
 		model = "EnemyArea",
 		health = 30,
 		speed = 11.5,
@@ -289,7 +282,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- High-voltage contact hazard unit ("Flagelante de Tormenta"): fast spiral chaser with a
 	-- passive shock aura and an active storm surge.
 	contact = {
-		displayName = "Flagelante de Tormenta",
 		model = "EnemyContact",
 		health = 28,
 		speed = 17.5,
@@ -308,7 +300,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Backline Gothic cleric ("Predicador de Reliquias"): stays behind the frontline and projects
 	-- golden light beams to shield and haste up to 3 nearby allies, forcing players to dive the backline.
 	preacher = {
-		displayName = "Predicador de Reliquias",
 		model = "EnemyPreacher",
 		health = 24,
 		speed = 11.5,
@@ -326,7 +317,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Winged aerial skirmisher ("Centinela Gárgola"): hovers above low cover, fires rapid bursts
 	-- from the air, and executes parabolic dive-bomb slashes before rising back aloft.
 	gargoyle = {
-		displayName = "Centinela Gárgola",
 		model = "EnemyGargoyle",
 		health = 26,
 		speed = 16.5,
@@ -344,7 +334,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Crowd-control iron brute ("Carcelero de Cadenas"): launches fiery mid-range anchor chains
 	-- that briefly root and yank the player toward it or into nearby Exploders/Colosos.
 	jailer = {
-		displayName = "Carcelero de Cadenas",
 		model = "EnemyJailer",
 		health = 62,
 		speed = 12,
@@ -361,7 +350,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Stealth flanker ("Inquisidor Sombrío"): vanishes in dark-violet smoke to blink behind the
 	-- player's back for rapid dual-blade strikes, and blinks away when heavily damaged.
 	inquisitor = {
-		displayName = "Inquisidor Sombrío",
 		model = "EnemyInquisitor",
 		health = 26,
 		speed = 18.5,
@@ -378,7 +366,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Fast pack swarmer ("Sabueso Autómata"): fragile mechanical hounds that rush in packs of
 	-- 3-5 at high speed to surround players and flush them out of cover.
 	hound = {
-		displayName = "Sabueso Autómata",
 		model = "EnemyHound",
 		health = 12,
 		speed = 21.5,
@@ -395,7 +382,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- anchor firing stacking frost cones, raising ice stalagmite walls, releasing a reactive frost
 	-- nova under sustained melee pressure, and exposing a shatterable back crystal reliquary.
 	frostKnight = {
-		displayName = "Caballero de la Ventisca",
 		model = "EnemyFrostKnight",
 		health = 76,
 		speed = 10.5,
@@ -414,7 +400,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- raises 2-3 fragile Esqueletos Despojos, casts slow homing necrotic bolts, channels floating
 	-- bone shields onto allies, and dissolves in purple smoke via Paso Espectral when cornered.
 	necromancer = {
-		displayName = "Nigromante del Osario",
 		model = "EnemyNecromancer",
 		health = 28,
 		speed = 11.0,
@@ -432,7 +417,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 
 	-- Fragile 1-hit swarmer ("Esqueleto Despojo") raised by El Nigromante del Osario.
 	skeleton = {
-		displayName = "Esqueleto Despojo",
 		model = "EnemySkeleton",
 		health = 8,
 		speed = 20.5,
@@ -447,8 +431,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 
 	-- Boss "Oh" (Floor 2 Room 5): heavy forge titan — ember nova, meteor leap, frontal cone smash.
 	bossOh = {
-		displayName = "Oh",
-		bossTitle = "OH — TITÁN DE LA FORJA",
 		isBoss = true,
 		model = "BossOh",
 		health = 650,
@@ -466,8 +448,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 
 	-- Boss "My" (Floor 3 Room 5): agile spectral duelist — lunar sweep, chained dashes, crescent blades.
 	bossMy = {
-		displayName = "My",
-		bossTitle = "MY — LA HOJA ESPECTRAL",
 		isBoss = true,
 		model = "BossMy",
 		health = 700,
@@ -485,8 +465,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 
 	-- Boss "Gon" (Floor 4 Room 5): plague colossus — curse vortex, caustic rain, seismic rings.
 	bossGon = {
-		displayName = "Gon",
-		bossTitle = "GON — SEÑOR DE LA PLAGA",
 		isBoss = true,
 		model = "BossGon",
 		health = 780,
@@ -506,8 +484,6 @@ local ENEMY_KINDS: { [string]: EnemyKind } = {
 	-- Phase 1 recombines learned Oh/My/Gon attacks; Phase 2 (<= 50% HP) accelerates cadence by
 	-- 25% and escalates dash, nova, blade, rain, and ring counts purely through `phases[2]`.
 	bossOhMyGon = {
-		displayName = "OhMyGon",
-		bossTitle = "OHMYGON — SOBERANO PROFANO",
 		isBoss = true,
 		model = "BossOhMyGon",
 		health = 1100,

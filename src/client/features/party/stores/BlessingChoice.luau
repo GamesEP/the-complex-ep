@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Blessings = require(Shared.features.monetization.Blessings)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local BlessingChoice = {}
 
@@ -75,12 +76,6 @@ export type View = {
 -- The offers that put a product on the list. One that is not for sale is there only if it is owned.
 local LISTED: { [string]: boolean } = { waiting = true, loading = true, failed = true, offered = true }
 
-local PURCHASE_LABELS: { [string]: string } = {
-	window = "COMPRANDO…",
-	paid = "CONFIRMANDO…",
-	late = "SIN CONFIRMAR",
-}
-
 local function localMember(situation: Situation): Member?
 	for _, member in ipairs(situation.members) do
 		if member.isLocal then
@@ -119,27 +114,27 @@ end
 
 local function detailOf(id: string, offer: Offer?, purchase: Purchase?): { string }
 	if purchase and purchase.phase == "paid" then
-		return { "Esperando la confirmación de Roblox." }
+		return { Text.t("blessings.detail.paid") }
 	elseif purchase and purchase.phase == "late" then
-		return { "Si Roblox te cobró, lo recibirás al volver a entrar." }
+		return { Text.t("blessings.detail.late") }
 	elseif not purchase and offer and offer.status == "failed" then
-		return { "Roblox no da el precio. Se lo pedimos otra vez." }
+		return { Text.t("blessings.detail.failed") }
 	end
-	local effect = Config.PRODUCTS[id].effect
-	return if id == "ashBoost" then { effect, "El tiempo corre aunque no estés conectado." } else { effect }
+	local effect = Text.t(`product.{id}.effect`, Config.PRODUCTS[id].shown)
+	return if id == "ashBoost" then { effect, Text.t("blessings.detail.boost") } else { effect }
 end
 
 local function buyOf(offer: Offer?, purchase: Purchase?, isWindowOpen: boolean): Buy?
 	if purchase then
-		return { label = PURCHASE_LABELS[purchase.phase], isOffer = false }
+		return { label = Text.t(`blessings.phase.{purchase.phase}`), isOffer = false }
 	elseif not offer then
 		return nil
 	elseif offer.status == "offered" and offer.price then
-		return { label = `COMPRAR\n{offer.price} R$`, isOffer = not isWindowOpen }
+		return { label = Text.t("blessings.buy", { price = offer.price }), isOffer = not isWindowOpen }
 	elseif offer.status == "loading" then
-		return { label = "CARGANDO…", isOffer = false }
+		return { label = Text.t("blessings.buy.loading"), isOffer = false }
 	elseif offer.status == "failed" then
-		return { label = "SIN PRECIO", isOffer = false }
+		return { label = Text.t("blessings.buy.failed"), isOffer = false }
 	end
 	return nil
 end
@@ -158,7 +153,7 @@ local function rowsOf(situation: Situation, options: { [string]: Blessings.Optio
 		local owned: string? = nil
 		if id == "ashBoost" then
 			local minutes = BlessingChoice.boostMinutes(held[id], situation.now)
-			owned = if minutes > 0 then `{minutes} MIN` else nil
+			owned = if minutes > 0 then Text.t("blessings.minutes", { n = minutes }) else nil
 		elseif held[id] > 0 then
 			owned = `×{held[id]}`
 		end
@@ -166,7 +161,7 @@ local function rowsOf(situation: Situation, options: { [string]: Blessings.Optio
 			local option = options[id]
 			table.insert(rows, {
 				id = id,
-				title = Config.PRODUCTS[id].title,
+				title = Text.t(`product.{id}.title`),
 				detail = detailOf(id, offer, purchase),
 				owned = owned,
 				held = held[id],
@@ -182,17 +177,17 @@ end
 
 local function statusOf(situation: Situation, options: { [string]: Blessings.Option }, me: Member?): string
 	if situation.profileStatus == "unsaved" then
-		return "NO PUDIMOS CARGAR TU PROGRESO: NO PUEDES COMPRAR"
+		return Text.t("blessings.status.unsaved")
 	elseif situation.profileStatus ~= "ready" then
-		return "CARGANDO TU PROGRESO…"
+		return Text.t("blessings.status.loading")
 	end
 	local covered = if me then Blessings.coveredText(situation.members :: any, me.userId) else nil
 	if covered then
 		return covered
 	elseif next(options) then
-		return "ELIGE CUÁLES USAR EN LA PRÓXIMA RUN"
+		return Text.t("blessings.status.choose")
 	end
-	return "CADA CARGA DURA UNA RUN Y NO CADUCA"
+	return Text.t("blessings.status.charges")
 end
 
 function BlessingChoice.view(situation: Situation): View
@@ -213,13 +208,13 @@ function BlessingChoice.view(situation: Situation): View
 	local filled: { string } = {}
 	for _, slot in ipairs(Config.BLESSING_SLOTS) do
 		local winner = winners[slot]
-		local name = if winner then Config.BLESSINGS[winner.id].name else ""
+		local name = if winner then Text.t(`blessing.{winner.id}.name`) else ""
 		if winner then
 			table.insert(filled, name)
 		end
 		table.insert(slots, {
-			title = Blessings.SLOT_TITLES[slot],
-			text = if winner then `{name} · {names[winner.userId]}` else "VACÍO",
+			title = Text.t(`blessings.slot.{slot}`),
+			text = if winner then `{name} · {names[winner.userId]}` else Text.t("blessings.slot.empty"),
 			isFilled = winner ~= nil,
 		})
 	end
@@ -331,7 +326,7 @@ local function testShop()
 	assert(buyLabel(testView({ offers = allOffers("loading") }), "edge") == "-CARGANDO…", "no price yet")
 	local failed = testView({ offers = allOffers("failed") })
 	assert(buyLabel(failed, "edge") == "-SIN PRECIO", "no price at all")
-	assert(rowOf(failed, "edge").detail[1] ~= Config.PRODUCTS.edge.effect, "and the row says why")
+	assert(rowOf(failed, "edge").detail[1] == Text.t("blessings.detail.failed"), "and the row says why")
 
 	local waiting = testView({ offers = allOffers("waiting"), profileStatus = "loading" })
 	assert(waiting.isVisible and buyLabel(waiting, "edge") == "", "nothing is sold before the profile is there")

@@ -21,6 +21,7 @@ local process = require("@lune/process")
 
 local Sandbox = require("./lib/sandbox")
 local CombatSim = require("./lib/combat-sim-harness")
+local TextSuite = require("./lib/text-suite")
 
 local LAYOUT_SOURCE = "src/client/ui/ScreenMetrics.luau"
 local INPUT_MODE_SOURCE = "src/client/ui/InputMode.luau"
@@ -134,6 +135,10 @@ local function shared(vpath: any): any
 		print = collect,
 		warn = collect,
 	})
+	if vpath == "core/Text" then
+		-- In play a missing text is reported and drawn as its id; here it fails the suite.
+		loaded[vpath].onMissing = error
+	end
 	return loaded[vpath]
 end
 
@@ -1032,6 +1037,16 @@ type Suite = {
 	run: () -> string,
 }
 
+local function textSuite(): string
+	return TextSuite.run(
+		stripComments,
+		collect,
+		shared("core/Config"),
+		shared("core/Strings/es"),
+		shared("core/Strings/en")
+	)
+end
+
 local SUITES: { Suite } = {
 	{ name = "syntax", detail = "every .luau file compiles", run = syntaxSuite },
 	{ name = "shared", detail = "selfTest on every pure module under shared/features", run = sharedSuite },
@@ -1043,6 +1058,7 @@ local SUITES: { Suite } = {
 	},
 	{ name = "layout", detail = "ScreenMetrics.selfTest", run = layoutSuite },
 	{ name = "ui", detail = "selfTest on every store under client features", run = uiSuite },
+	{ name = "text", detail = "both string tables are whole, and nothing is written outside them", run = textSuite },
 	{
 		name = "attributes",
 		detail = "every attribute name in src/ and Config comes from shared/core/Attr",

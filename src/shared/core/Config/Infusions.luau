@@ -12,110 +12,82 @@ export type InfusionDef = {
 	id: string,
 	family: InfusionFamily,
 	slot: InfusionSlot,
-	title: string,
-	effect: string,
 }
 
 export type DuoDef = {
 	id: string,
 	families: { InfusionFamily },
-	title: string,
-	effect: string,
 }
 
 Config.INFUSION_SLOTS = { "attack", "dash", "parry" } :: { InfusionSlot }
 
 Config.INFUSION_FAMILIES = {
-	frost = { displayName = "ESCARCHA", color = Color3.fromRGB(120, 215, 255) },
-	plague = { displayName = "PESTE", color = Color3.fromRGB(130, 235, 80) },
-	storm = { displayName = "TORMENTA", color = Color3.fromRGB(170, 130, 255) },
-	relic = { displayName = "RELIQUIA", color = Color3.fromRGB(255, 225, 150) },
-} :: { [string]: { displayName: string, color: Color3 } }
+	frost = { color = Color3.fromRGB(120, 215, 255) },
+	plague = { color = Color3.fromRGB(130, 235, 80) },
+	storm = { color = Color3.fromRGB(170, 130, 255) },
+	relic = { color = Color3.fromRGB(255, 225, 150) },
+} :: { [string]: { color: Color3 } }
 
 Config.INFUSIONS = {
 	{
 		id = "inf_frost_attack",
 		family = "frost",
 		slot = "attack",
-		title = "Filo Helado",
-		effect = "Tus golpes ralentizan",
 	},
 	{
 		id = "inf_frost_dash",
 		family = "frost",
 		slot = "dash",
-		title = "Estela Gélida",
-		effect = "El Dash ralentiza alrededor",
 	},
 	{
 		id = "inf_frost_parry",
 		family = "frost",
 		slot = "parry",
-		title = "Parry Congelante",
-		effect = "El parry congela cerca",
 	},
 	{
 		id = "inf_plague_attack",
 		family = "plague",
 		slot = "attack",
-		title = "Hoja Infecta",
-		effect = "Tus golpes envenenan",
 	},
 	{
 		id = "inf_plague_dash",
 		family = "plague",
 		slot = "dash",
-		title = "Rastro Corrosivo",
-		effect = "El Dash envenena alrededor",
 	},
 	{
 		id = "inf_plague_parry",
 		family = "plague",
 		slot = "parry",
-		title = "Nube Tóxica",
-		effect = "El parry envenena cerca",
 	},
 	{
 		id = "inf_storm_attack",
 		family = "storm",
 		slot = "attack",
-		title = "Filo de Tormenta",
-		effect = "El remate encadena rayos",
 	},
 	{
 		id = "inf_storm_dash",
 		family = "storm",
 		slot = "dash",
-		title = "Paso Relámpago",
-		effect = "El Dash electrocuta cerca",
 	},
 	{
 		id = "inf_storm_parry",
 		family = "storm",
 		slot = "parry",
-		title = "Parry Voltaico",
-		effect = "El parry dispara 3 rayos",
 	},
 	{
 		id = "inf_relic_attack",
 		family = "relic",
 		slot = "attack",
-		title = "Golpe Consagrado",
-		effect = "El remate te da defensa",
 	},
 	{
 		id = "inf_relic_dash",
 		family = "relic",
 		slot = "dash",
-		title = "Paso Bendito",
-		effect = "El Dash protege a un aliado",
 	},
 	{
 		id = "inf_relic_parry",
 		family = "relic",
 		slot = "parry",
-		title = "Parry Sagrado",
-		effect = "El parry cura al grupo",
 	},
 } :: { InfusionDef }
 
@@ -123,33 +95,23 @@ Config.INFUSION_DUOS = {
 	{
 		id = "duo_frost_storm",
 		families = { "frost", "storm" },
-		title = "Ventisca Eléctrica",
-		effect = "Rayos ×2 a ralentizados",
 	},
 	{
 		id = "duo_frost_plague",
 		families = { "frost", "plague" },
-		title = "Gangrena Helada",
-		effect = "Veneno ×2 a ralentizados",
 	},
 	{
 		id = "duo_frost_relic",
 		families = { "frost", "relic" },
-		title = "Santuario Glacial",
-		effect = "Reliquia también ralentiza",
 	},
 	{
 		id = "duo_plague_storm",
 		families = { "plague", "storm" },
-		title = "Descarga Pútrida",
-		effect = "Tus rayos envenenan",
 	},
-	{ id = "duo_plague_relic", families = { "plague", "relic" }, title = "Diezmo", effect = "Envenenar te cura" },
+	{ id = "duo_plague_relic", families = { "plague", "relic" } },
 	{
 		id = "duo_storm_relic",
 		families = { "storm", "relic" },
-		title = "Égida Voltaica",
-		effect = "Reliquia también fulmina",
 	},
 } :: { DuoDef }
 

@@ -9,6 +9,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Text = require(Shared.core.Text)
+
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
 
 local RevivePurchase = {}
@@ -52,13 +55,13 @@ end
 -- Nil draws no button. A saved revive goes first, and needs no offer: it is already paid.
 function RevivePurchase.slot(saved: number, offer: { price: number?, isOffered: boolean }, phase: Phase): Slot?
 	if phase == "window" then
-		return { label = "COMPRANDO…", action = "none" }
+		return { label = Text.t("revive.buying"), action = "none" }
 	elseif saved > 0 then
-		return { label = `USAR REVIVIR GUARDADO ({saved})`, action = "use" }
+		return { label = Text.t("revive.useSaved", { n = saved }), action = "use" }
 	elseif phase == "bought" then
-		return { label = "ENTREGANDO…", action = "none" }
+		return { label = Text.t("revive.delivering"), action = "none" }
 	elseif offer.isOffered then
-		return { label = `REVIVIR AL GRUPO · {offer.price} R$`, action = "buy" }
+		return { label = Text.t("revive.buy", { price = offer.price }), action = "buy" }
 	end
 	return nil
 end
@@ -72,7 +75,7 @@ function RevivePurchase.teammateText(saved: number, teammates: { Teammate }): st
 			best = teammate
 		end
 	end
-	return if best then `{best.name} TIENE UN REVIVIR GUARDADO` else nil
+	return if best then Text.t("revive.teammateHas", { name = best.name }) else nil
 end
 
 local function testPurchase()

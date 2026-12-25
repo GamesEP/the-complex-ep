@@ -9,8 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Blessings = require(Shared.features.monetization.Blessings)
-local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -93,7 +93,7 @@ local function optionButton(option: Blessings.Option, order: number, sizes: Size
 			TextColor3 = if isArmed then ui.EMBER_CORE else ui.TEXT,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = `{Config.BLESSINGS[option.id].name} ×{option.charges}`,
+			Text = `{Text.t(`blessing.{option.id}.name`)} ×{option.charges}`,
 			ZIndex = 2,
 		}),
 	})
@@ -144,7 +144,7 @@ function NextBlessings.Panel(props: Props): any
 			TextWrapped = true,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = if sizes.wide then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center,
-			Text = "Para la próxima run",
+			Text = Text.t("result.nextBlessings"),
 		}),
 		Buttons = React.createElement("Frame", {
 			Position = UDim2.fromOffset(left, top),

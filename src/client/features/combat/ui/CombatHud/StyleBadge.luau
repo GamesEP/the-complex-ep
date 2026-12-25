@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Text = require(Shared.core.Text)
 local StyleRank = require(Shared.features.style.StyleRank)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -109,7 +110,7 @@ local function StyleBadge(props: Props)
 				TextSize = ui.labelSize(props.small),
 				TextColor3 = ui.MUTED,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = `ESCUADRÓN {StyleRank.letter(squadRank)}`,
+				Text = Text.t("hud.style.squad", { letter = StyleRank.letter(squadRank) }),
 			})
 			else nil,
 		Overcharge = if overcharge
@@ -146,7 +147,7 @@ local function StyleBadge(props: Props)
 						TextSize = ui.labelSize(props.small),
 						TextColor3 = ui.TEXT,
 						ZIndex = 2,
-						Text = "SOBRECARGA",
+						Text = Text.t("hud.style.overcharge"),
 					}),
 					Prompt = if overchargeReady
 						then React.createElement(ui.InputGlyph, {

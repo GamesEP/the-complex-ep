@@ -1230,7 +1230,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     same build stamp in `make logs`; a 2-player party launched from the staging Hub lands alone in
     a reserved Run server.
 
-- [ ] **RP-23 · Localization (design lock, string table & translated builds)**
+- [~] **RP-23 · Localization (design lock, string table & translated builds)**
   - **Area:** Design / UI · **Depends on:** `RP-13`
   - **Work:** Localization is not in `plans/gdd/` yet — lock it there first (`technical.md` and
     `ui.md`): the source language, the launch languages, and whether enemy, boss and ability names
@@ -1245,6 +1245,10 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     checks with the longest translation of each label, since `VS-09` tuned wrapping for Spanish.
   - **Verify:** `make check` passes with the new suite; switching the Studio locale changes every
     screen with zero untranslated strings and zero clipped labels at 667×375.
+  - **Checked 2026-12-25, offline only:** the design in `technical.md` and `ui.md`; both string tables, the
+    lookup, and no text left outside them, with the new `text` suite; `make check`
+    ([localization.md](../docs/localization.md)). **Remaining:** every screen in Studio in both languages,
+    and 667×375 with the longest label of each.
 
 - [~] **RP-24 · Analytics & funnel instrumentation**
   - **Area:** Ops / Analytics · **Depends on:** `RP-05`, `RP-18`

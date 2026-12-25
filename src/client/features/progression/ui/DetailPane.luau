@@ -5,8 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.core.Config)
-local Progression = require(Shared.features.progression.Progression)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -26,9 +25,9 @@ local EMBLEM = 48
 local EMBLEM_FROM_HEIGHT = 240
 
 local INVITES = {
-	tree = "Elige un nodo para ver qué hace y cuánto cuesta.",
-	ability = "Elige una habilidad para ver qué hace y cuánto cuesta.",
-	perk = "Elige una ventaja para ver qué hace y cuánto cuesta.",
+	tree = Text.t("tree.invite.tree"),
+	ability = Text.t("tree.invite.ability"),
+	perk = Text.t("tree.invite.perk"),
 } :: { [ProgressionStore.Tab]: string }
 
 type Offer = { label: string, reason: string?, failed: boolean?, enabled: boolean }
@@ -42,32 +41,36 @@ local function offerOf(
 	notLoaded: string,
 	paused: boolean
 ): Offer
-	local buy = `COMPRAR · {Progression.formatAmount(item.cost)}`
+	local buy = Text.t("tree.buy", { cost = item.cost })
 	if item.state == "owned" then
-		return { label = "ADQUIRIDO", enabled = false }
+		return { label = Text.t("tree.state.owned"), enabled = false }
 	elseif item.state == "free" then
-		return { label = "LIBRE", reason = "Todos empiezan con esta habilidad.", enabled = false }
+		return { label = Text.t("tree.state.free"), reason = Text.t("tree.reason.free"), enabled = false }
 	elseif item.state == "unknown" then
 		return { label = buy, reason = notLoaded, enabled = false }
 	elseif standing == "busy" then
-		return { label = "COMPRANDO…", enabled = false }
+		return { label = Text.t("tree.buying"), enabled = false }
 	elseif paused then
-		return { label = buy, reason = "Las compras están en pausa por mantenimiento.", enabled = false }
+		return { label = buy, reason = Text.t("tree.reason.paused"), enabled = false }
 	elseif item.state == "locked" then
+		local needed = item.requires[1] or ""
+		for index = 2, #item.requires do
+			needed = Text.t("list.or", { a = needed, b = item.requires[index] })
+		end
 		return {
-			label = "BLOQUEADO",
-			reason = `Requiere {table.concat(item.requires, " o ")}`,
+			label = Text.t("tree.state.locked"),
+			reason = Text.t("tree.reason.locked", { needed = needed }),
 			enabled = false,
 		}
 	elseif item.state == "poor" then
-		local short = Progression.formatAmount(item.cost - balance)
-		return { label = buy, reason = `Te faltan {short} {Config.CURRENCY_NAME}`, enabled = false }
+		local short = { short = item.cost - balance, currency = Text.t("currency.name") }
+		return { label = buy, reason = Text.t("tree.reason.poor", short), enabled = false }
 	elseif standing == "waiting" then
-		return { label = buy, reason = "Espera a que termine la otra compra.", enabled = false }
+		return { label = buy, reason = Text.t("tree.reason.waiting"), enabled = false }
 	elseif standing == "failed" then
 		return {
 			label = buy,
-			reason = "La compra no se completó. Inténtalo de nuevo.",
+			reason = Text.t("tree.reason.failed"),
 			failed = true,
 			enabled = true,
 		}
@@ -148,7 +151,7 @@ local function itemText(item: Items.Item, balance: number, showsEmblem: boolean,
 		Effect = Parts.label({ text = item.effect, color = ui.PARCHMENT, order = 3, grows = true }),
 		Price = if priced
 			then Parts.label({
-				text = `Cuesta {Progression.formatAmount(item.cost)} · Tienes {Progression.formatAmount(balance)}`,
+				text = Text.t("tree.price", { cost = item.cost, balance = balance }),
 				font = ui.MONO_FONT,
 				color = ui.TEXT,
 				order = 4,

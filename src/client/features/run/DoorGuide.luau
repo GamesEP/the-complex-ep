@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local Client = script:FindFirstAncestor("Client")
 local Vfx = require(Client.core.Vfx)
@@ -103,16 +104,16 @@ end
 
 local function nextDestinationTitle(): string
 	if not activeWorld then
-		return "▼  SIGUIENTE SALA  ▼"
+		return Text.t("door.nextRoom")
 	end
 	local room = tonumber(activeWorld:GetAttribute(Attr.World.Room)) or 1
 	local roomCount = tonumber(activeWorld:GetAttribute(Attr.World.RoomCount)) or Config.ROOMS_PER_FLOOR
 	local floor = tonumber(activeWorld:GetAttribute(Attr.World.Floor)) or 1
 	local floorCount = tonumber(activeWorld:GetAttribute(Attr.World.FloorCount)) or Config.FLOORS_PER_RUN
 	if room >= roomCount and floor < floorCount then
-		return "▼  SIGUIENTE PISO  ▼"
+		return Text.t("door.nextFloor")
 	end
-	return "▼  SIGUIENTE SALA  ▼"
+	return Text.t("door.nextRoom")
 end
 
 local function destroyRig()
@@ -142,6 +143,7 @@ local function createBeaconBillboard(container: Folder): (Part, TextLabel)
 	billboard.Name = "NextRoomBeacon"
 	billboard.Size = UDim2.fromOffset(220, 56)
 	billboard.AlwaysOnTop = true
+	billboard.AutoLocalize = false
 	billboard.MaxDistance = 260
 	billboard.Adornee = beaconAnchor
 	billboard.Parent = beaconAnchor
@@ -180,7 +182,7 @@ local function createBeaconBillboard(container: Folder): (Part, TextLabel)
 	subLabel.Font = Enum.Font.GothamMedium
 	subLabel.TextSize = 12
 	subLabel.TextColor3 = COLOR_GOLD
-	subLabel.Text = "Cruza el portón abierto"
+	subLabel.Text = Text.t("door.hint")
 	subLabel.Parent = frame
 
 	return beaconAnchor, titleLabel

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -37,8 +38,14 @@ local function WeaponItemCard(props: {
 	local equipped = props.equipped
 	local canBuy = not owned and props.canAfford
 
-	local actionLabel = if equipped then "EQUIPADA" elseif owned then "EQUIPAR" else "FORJAR"
-	local subLabel = if equipped then "EN USO" elseif owned then "EN ARMERÍA" else `{item.price} MONEDAS`
+	local actionLabel = if equipped
+		then Text.t("armory.equipped")
+		elseif owned then Text.t("armory.equip")
+		else Text.t("armory.forge")
+	local subLabel = if equipped
+		then Text.t("armory.inUse")
+		elseif owned then Text.t("armory.stored")
+		else Text.t("store.coins", { n = item.price })
 
 	return React.createElement("Frame", {
 		Name = `WeaponItem_{item.id}`,
@@ -85,7 +92,7 @@ local function WeaponItemCard(props: {
 					TextSize = if props.compact then 13 else 15,
 					TextColor3 = ui.GOLD_OLD,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = item.name,
+					Text = Text.t(`weapon.{item.id}.name`),
 					ZIndex = 8,
 				}),
 				Badge = React.createElement("TextLabel", {
@@ -98,7 +105,7 @@ local function WeaponItemCard(props: {
 					Font = ui.MONO_FONT,
 					TextSize = 9,
 					TextColor3 = ui.BRONZE,
-					Text = ` {item.badge} `,
+					Text = ` {Text.t(`weapon.{item.id}.badge`)} `,
 					ZIndex = 8,
 				}, {
 					Corner = React.createElement(ui.Round, { radius = 2 }),
@@ -113,7 +120,7 @@ local function WeaponItemCard(props: {
 				TextSize = 10,
 				TextColor3 = ui.EMBER,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = item.damageLabel,
+				Text = Text.t(`weapon.{item.id}.damage`),
 				ZIndex = 8,
 			}),
 			Desc = React.createElement("TextLabel", {
@@ -126,7 +133,7 @@ local function WeaponItemCard(props: {
 				TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextYAlignment = Enum.TextYAlignment.Top,
-				Text = item.description,
+				Text = Text.t(`weapon.{item.id}.description`),
 				ZIndex = 8,
 			}),
 		}),
@@ -243,7 +250,7 @@ local function HubWeaponShopUi(props: Props): any
 			TextSize = if compact then 10 else 11,
 			TextColor3 = if active then ui.GOLD_OLD else ui.TEXT,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = cat.label,
+			Text = Text.t(`weapon.category.{cat.id}`),
 			ZIndex = 7,
 			[React.Event.Activated] = function()
 				SoundPlayer.play("uiClick")
@@ -312,7 +319,7 @@ local function HubWeaponShopUi(props: Props): any
 						TextColor3 = ui.GOLD_OLD,
 						TextXAlignment = Enum.TextXAlignment.Left,
 						TextTruncate = Enum.TextTruncate.AtEnd,
-						Text = "ARMERÍA DEL SANTUARIO",
+						Text = Text.t("armory.title"),
 						ZIndex = 7,
 					}),
 					Purse = React.createElement("TextLabel", {
@@ -325,7 +332,7 @@ local function HubWeaponShopUi(props: Props): any
 						Font = ui.MONO_FONT,
 						TextSize = 11,
 						TextColor3 = ui.GOLD_OLD,
-						Text = `{coins} MONEDAS`,
+						Text = Text.t("store.coins", { n = coins }),
 						ZIndex = 7,
 					}, {
 						Corner = React.createElement(ui.Round, { radius = 2 }),
@@ -358,7 +365,7 @@ local function HubWeaponShopUi(props: Props): any
 					TextSize = 12,
 					TextColor3 = ui.BRONZE,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = "Espadas forjadas en hierro negro y bronce para descender al Abismo.",
+					Text = Text.t("armory.intro"),
 					ZIndex = 7,
 				}),
 				Tabs = React.createElement("Frame", {

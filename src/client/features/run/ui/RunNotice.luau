@@ -5,6 +5,7 @@
 	good they can ask again here, and the result screen is the only other place that can. Then `RunNews`.
 ]]
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -47,19 +49,19 @@ local function tripCard(isGoing: boolean, hasFailed: boolean): any
 	if isGoing then
 		return React.createElement(Toast, {
 			name = "ReturnNotice",
-			text = "Volviendo al Lobby…",
+			text = Text.t("run.returning"),
 			accent = ui.KINETIC,
 		})
 	elseif hasFailed then
 		return React.createElement(Toast, {
 			name = "ReturnNotice",
-			text = "No pudimos llevarte al Lobby. Sigues en la run.",
+			text = Text.t("run.returnFailed"),
 			accent = ui.EMBER,
 			action = React.createElement(ui.Button, {
 				name = "Retry",
 				order = 2,
 				size = UDim2.fromOffset(RETRY_SIZE.X, RETRY_SIZE.Y),
-				text = "REINTENTAR",
+				text = Text.t("run.retry"),
 				onActivated = function()
 					Remotes.ReturnToHub:FireServer()
 				end,
@@ -111,13 +113,18 @@ local screen = {}
 
 function screen.start()
 	local world = workspace:WaitForChild("World")
-	Remotes.RunNotice.OnClientEvent:Connect(function(text: string)
-		RunNews.add(text, false)
+	Remotes.RunNotice.OnClientEvent:Connect(function(message: any)
+		RunNews.add(Text.render(message), false)
 	end)
 	local function readProtocols()
 		local text = world:GetAttribute(Attr.World.ProtocolNotice)
-		if type(text) == "string" and text ~= "" then
-			RunNews.add(text, true)
+		if type(text) ~= "string" or text == "" then
+			return
+		end
+		-- An attribute holds no table, so this one message comes as JSON (`ActiveProtocols.beginRun`).
+		local isRead, message = pcall(HttpService.JSONDecode, HttpService, text)
+		if isRead then
+			RunNews.add(Text.render(message), true)
 		end
 	end
 	world:GetAttributeChangedSignal(Attr.World.ProtocolNotice):Connect(readProtocols)

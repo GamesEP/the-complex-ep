@@ -14,9 +14,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
-local Config = require(Shared.core.Config)
 local Flags = require(Shared.core.Flags)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local Feats = require(Shared.features.progression.Feats)
 local Progression = require(Shared.features.progression.Progression)
 
@@ -52,10 +52,10 @@ local EQUAL_TABS_FROM = 120
 local preferredInputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput")
 
 local TAB_LABELS = {
-	tree = "ÁRBOL",
-	ability = "HABILIDADES",
-	perk = "VENTAJAS",
-	feat = "HAZAÑAS",
+	tree = Text.t("tree.tab.tree"),
+	ability = Text.t("tree.tab.ability"),
+	perk = Text.t("tree.tab.perk"),
+	feat = Text.t("tree.tab.feat"),
 } :: { [ProgressionStore.Tab]: string }
 
 local PURCHASES_FLAG = Flags.attribute("PROGRESSION_PURCHASES")
@@ -219,7 +219,7 @@ local function closeButton(sizes: Parts.Sizes, onClose: () -> ())
 end
 
 local function header(sizes: Parts.Sizes, profile: Progression.Profile?, onClose: () -> ())
-	local amount = if profile then Progression.formatAmount(profile.currency) else "—"
+	local amount = if profile then Text.number(profile.currency) else "—"
 	return React.createElement("Frame", {
 		Size = UDim2.new(1, 0, 0, Parts.HEADER_HEIGHT),
 		BackgroundTransparency = 1,
@@ -231,14 +231,14 @@ local function header(sizes: Parts.Sizes, profile: Progression.Profile?, onClose
 			ZIndex = 6,
 		}, {
 			Title = Parts.label({
-				text = "ÁRBOL DE CENIZAS",
+				text = Text.t("tree.title"),
 				font = ui.DISPLAY_FONT,
 				textSize = if sizes.compact then 24 else 28,
 				color = ui.GOLD_OLD,
 				size = UDim2.new(1, -176, 1, 0),
 			}),
 			Balance = Parts.label({
-				text = `{amount} {string.upper(Config.CURRENCY_NAME)}`,
+				text = Text.t("tree.balance", { amount = amount, currency = Text.upper(Text.t("currency.name")) }),
 				font = ui.MONO_FONT,
 				anchorPoint = Vector2.new(1, 0),
 				position = UDim2.fromScale(1, 0),
@@ -469,8 +469,8 @@ local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean 
 	local notLoaded: string? = nil
 	if not profile then
 		notLoaded = if values[Attr.Player.ProfileStatus] == "unsaved"
-			then "No pudimos cargar tu progreso: no puedes comprar en esta sesión."
-			else "Tu progreso aún no ha cargado."
+			then Text.t("tree.unsavedBuy")
+			else Text.t("tree.loading")
 	end
 	local function onScroll(frame: ScrollingFrame)
 		-- `CanvasPosition` is in pixels and the rows are in design units.
@@ -488,10 +488,7 @@ local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean 
 			rect = window.whole,
 			sizes = sizes,
 			items = Items.ofFeats(saved),
-			notLoaded = if saved
-				then nil
-				elseif isUnsaved then "No pudimos cargar tu progreso en esta sesión."
-				else "Tu progreso aún no ha cargado.",
+			notLoaded = if saved then nil elseif isUnsaved then Text.t("tree.unsaved") else Text.t("tree.loading"),
 			scroll = scroll,
 			onScroll = onScroll,
 			firstItemRef = firstItemRef,

@@ -23,6 +23,16 @@ inspirado en *Diablo* y *Darkest Dungeon*, especificado en detalle en
   inferior central para no chocar nunca con elecciones pendientes ni con los controles táctiles
   laterales.
 
+## Idiomas
+
+Todas las pantallas existen en español y en inglés ([technical.md](technical.md#idiomas)). Los
+textos de este documento son los del español, que es el idioma de origen.
+
+- El inglés es corto y natural, de una longitud cercana a la del español: las cajas, los saltos de
+  línea y el ancho de los botones son los mismos en los dos.
+- Toda pantalla tiene que leerse completa en los dos idiomas a 667×375, sin cortar ninguna etiqueta.
+- Incluye la cortina de carga, los avisos del mundo 3D y los carteles de interacción del Lobby.
+
 ---
 
 ## CombatHud

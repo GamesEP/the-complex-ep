@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local Progression = require(Shared.features.progression.Progression)
 local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 local Protocols = require(Shared.features.run.Protocols)
@@ -115,16 +116,12 @@ local function lockText(situation: Situation): string
 	local standing, names = ProtocolNotice.blocking(situation.members)
 	if not standing then
 		-- The attributes of the members and the group's own do not arrive together.
-		return "COMPROBANDO EL PROGRESO…"
+		return Text.t("protocols.lock.checking")
 	end
 	local onlyMe = #names == 1 and situation.mine == standing
-	local list = Protocols.nameList(names)
-	if standing == "loading" then
-		return if onlyMe then "CARGANDO TU PROGRESO…" else `CARGANDO EL PROGRESO DE {list}…`
-	elseif standing == "unsaved" then
-		return if onlyMe then "NO PUDIMOS CARGAR TU PROGRESO" else `NO PUDIMOS CARGAR EL PROGRESO DE {list}`
-	end
-	return if onlyMe then "COMPLETA UNA RUN PARA DESBLOQUEAR" else `FALTA LA PRIMERA VICTORIA DE {list}`
+	return if onlyMe
+		then Text.t(`protocols.lock.{standing}.me`)
+		else Text.t(`protocols.lock.{standing}`, { names = Protocols.nameList(names) })
 end
 
 local function trialOf(situation: Situation): Trial?
@@ -132,20 +129,27 @@ local function trialOf(situation: Situation): Trial?
 	if not week then
 		return nil
 	end
-	local names: { string } = {}
-	for _, id in ipairs(Protocols.weeklyPair(week)) do
-		table.insert(names, Config.PROTOCOLS[id].title)
-	end
+	local pair = Protocols.weeklyPair(week)
 	local counts = Protocols.trialCounts(situation.difficulty)
-	local amount = `+{Config.WEEKLY_TRIAL_PAYOUT} {Config.CURRENCY_NAME}`
-	local detail = `{amount} al superar la planta {Config.WEEKLY_TRIAL_FLOOR}`
+	local detail = Text.t("protocols.trial.prize", {
+		amount = Config.WEEKLY_TRIAL_PAYOUT,
+		currency = Text.msg("currency.name"),
+		floor = Config.WEEKLY_TRIAL_FLOOR,
+	})
 	if not counts then
-		detail = `{amount} · Cuenta desde {Config.DIFFICULTIES[Config.WEEKLY_TRIAL_MIN_DIFFICULTY].shortName}`
+		detail = Text.t("protocols.trial.from", {
+			amount = Config.WEEKLY_TRIAL_PAYOUT,
+			currency = Text.msg("currency.name"),
+			difficulty = Text.msg(`difficulty.{Config.WEEKLY_TRIAL_MIN_DIFFICULTY}.short`),
+		})
 	elseif situation.paidWeek and Progression.weeklyOwed(Config.WEEKLY_TRIAL_FLOOR, week, situation.paidWeek) == 0 then
-		detail = "Premio de esta semana ya cobrado"
+		detail = Text.t("protocols.trial.paid")
 	end
 	return {
-		title = `RETO SEMANAL · {table.concat(names, " + ")}`,
+		title = Text.t("protocols.trial", {
+			first = Text.msg(`protocol.{pair[1]}.title`),
+			second = Text.msg(`protocol.{pair[2]}.title`),
+		}),
 		detail = detail,
 		on = Protocols.isWeeklyTrial(situation.ids, week, situation.difficulty),
 		enabled = situation.canChoose and counts,
@@ -158,18 +162,18 @@ function ProtocolChoice.view(situation: Situation): View
 		local def = Config.PROTOCOLS[id]
 		table.insert(toggles, {
 			id = id,
-			title = def.title,
-			effect = def.effect,
+			title = Text.t(`protocol.{id}.title`),
+			effect = Text.t(`protocol.{id}.effect`, { v = def.shown }),
 			bonus = ProtocolChoice.percent(def.bonus),
 			on = table.find(situation.ids, id) ~= nil,
 			enabled = situation.canChoose and situation.unlocked,
 		})
 	end
-	local status = "SE SUMAN A LA DIFICULTAD"
+	local status = Text.t("protocols.status.open")
 	if not situation.unlocked then
 		status = lockText(situation)
 	elseif not situation.isLeader then
-		status = "LOS ELIGE EL LÍDER"
+		status = Text.t("protocols.status.leader")
 	end
 	local bonus = ProtocolChoice.percent(Protocols.bonus(situation.ids))
 	return {
@@ -178,7 +182,7 @@ function ProtocolChoice.view(situation: Situation): View
 		status = status,
 		locked = not situation.unlocked,
 		bonus = bonus,
-		total = `{bonus} CENIZAS`,
+		total = Text.t("protocols.total", { bonus = bonus }),
 		count = #situation.ids,
 	}
 end
@@ -339,7 +343,7 @@ local function testTrial()
 		return view.trial
 	end
 	local pair = Protocols.weeklyPair(WEEK)
-	local first, second = Config.PROTOCOLS[pair[1]].title, Config.PROTOCOLS[pair[2]].title
+	local first, second = Text.t(`protocol.{pair[1]}.title`), Text.t(`protocol.{pair[2]}.title`)
 	local idle = trial({})
 	assert(idle.title == `RETO SEMANAL · {first} + {second}` and not idle.on, "it names its two protocols")
 	assert(idle.detail == "+300 Cenizas al superar la planta 3", "and the prize still to be won")

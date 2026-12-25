@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local Text = require(Shared.core.Text)
 local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 local Protocols = require(Shared.features.run.Protocols)
 
@@ -25,7 +26,7 @@ export type Group = {
 	asked: { string },
 }
 
-type Tell = (player: Player, text: string) -> ()
+type Tell = (player: Player, text: Text.Message) -> ()
 
 local hasProtocols: (Player) -> boolean
 -- What each group got at the last `sync`.
@@ -79,7 +80,7 @@ end
 
 -- What the group with `key` has to hear if it leaves now: some are off only because a profile is still
 -- loading, and the word on that waits for it to settle.
-function GroupProtocols.heldNotice(key: string): string?
+function GroupProtocols.heldNotice(key: string): Text.Message?
 	local group = results[key]
 	return if group then group.held else nil
 end

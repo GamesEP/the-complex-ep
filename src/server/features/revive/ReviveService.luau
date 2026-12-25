@@ -26,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local PermanentStats = require(Shared.features.progression.PermanentStats)
 local ProfileSchema = require(Shared.features.progression.ProfileSchema)
 local ReviveRules = require(Shared.features.revive.ReviveRules)
@@ -56,7 +57,7 @@ local saveProfileAsync: ((Player) -> boolean)? = nil
 local releaseGrab: ((Player) -> ())? = nil
 local record: Record? = nil
 
-local SAVED_NOTICE = "Tu revivir queda guardado: úsalo gratis en otra caída."
+local SAVED_NOTICE = Text.msg("run.reviveSaved")
 
 local downedProgress: { [Player]: number } = {}
 

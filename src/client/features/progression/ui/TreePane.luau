@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local Progression = require(Shared.features.progression.Progression)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -340,7 +341,7 @@ function TreePane.Branches(props: {
 			Corner = React.createElement(ui.Round),
 			Edge = React.createElement(ui.Outline, { color = if active then ui.HAZARD else ui.IRON_LIGHT }),
 			Name = Parts.label({
-				text = branch.displayName,
+				text = Text.t(`branch.{branch.id}.name`),
 				font = ui.MONO_FONT,
 				textSize = sizes.small,
 				color = if active then ui.TEXT else ui.PARCHMENT,

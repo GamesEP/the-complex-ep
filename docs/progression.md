@@ -215,8 +215,8 @@ nothing.
   through. That notice belongs to its item, so it is not seen while another one is selected.
 - **Without a ready profile** it shows prices and dashes, and sells nothing.
 - **It has no list of its own.** A new entry in `TREE_NODES`, `ABILITY_UNLOCKS` or `RUN_PERKS` appears
-  by itself. An ability also needs its line in `Config.UPGRADE_ABILITY_COPY`, or its effect is blank,
-  and its emblem in `ABILITY_MAP` (`client/ui/theme/CardEmblems`), or it gets the generic one.
+  by itself. It needs its texts ([localization.md](localization.md)), and an ability also needs
+  its emblem in `ABILITY_MAP` (`client/ui/theme/CardEmblems`), or it gets the generic one.
 - **The Hazañas have no detail pane.** `FeatPane` takes the whole width and each row says everything. A row is a
   `Frame` with nothing to press, `Selectable` so that a gamepad can scroll the list.
 - `SkillTree` has every hook; `TreePane`, `ListPane`, `FeatPane` and `DetailPane` have none. `Items` turns the
@@ -227,7 +227,7 @@ nothing.
 `RunResult` reads the attributes and draws them with `RunEarnings` (both in `client/features/run/ui/`).
 The breakdown shows only when `ProfileStatus` is `ready` and `RunEarnedTotal` is set, zeros included.
 Otherwise one line says the run was not saved, and it gives way to the breakdown if the profile turns
-`ready` while the screen is open. Amounts are written by `Progression.formatAmount`.
+`ready` while the screen is open. Amounts are written by `Text.number`.
 
 `PROTOCOLOS` and `RETO SEMANAL` have a line only when they paid something.
 

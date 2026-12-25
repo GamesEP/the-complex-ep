@@ -144,13 +144,6 @@ function Progression.due(totals: RunTotals, extras: Extras?, trialWeek: number?,
 	}
 end
 
--- Cenizas as the player reads them: 1.561.
-function Progression.formatAmount(amount: number): string
-	local reversed = string.reverse(string.format("%d", amount))
-	local grouped = string.gsub(reversed, "(%d%d%d)", "%1.")
-	return (string.gsub(string.reverse(grouped), "^%.", ""))
-end
-
 -- A set of ids as a text attribute. Sorted, so an unchanged set writes the same value.
 function Progression.encodeIds(ids: { [string]: boolean }): string
 	local list: { string } = {}
@@ -215,25 +208,25 @@ function Progression.catalogueFault(nodes: { Config.TreeNodeDef }): string?
 	return nil
 end
 
-type Listing = { title: string, cost: number, requiresAny: { string } }
+type Listing = { cost: number, requiresAny: { string } }
 
 local function listing(kind: PurchaseKind, id: string): Listing?
 	if kind == "node" then
 		for _, def in ipairs(Config.TREE_NODES) do
 			if def.id == id then
-				return { title = def.title, cost = def.cost, requiresAny = def.requiresAny }
+				return { cost = def.cost, requiresAny = def.requiresAny }
 			end
 		end
 	elseif kind == "ability" then
 		for _, def in ipairs(Config.ABILITY_UNLOCKS) do
 			if def.id == id then
-				return { title = def.id, cost = def.cost, requiresAny = {} }
+				return { cost = def.cost, requiresAny = {} }
 			end
 		end
 	elseif kind == "perk" then
 		for _, def in ipairs(Config.RUN_PERKS) do
 			if def.id == id then
-				return { title = def.title, cost = def.cost, requiresAny = def.requiresAny }
+				return { cost = def.cost, requiresAny = def.requiresAny }
 			end
 		end
 	end
@@ -270,18 +263,14 @@ function Progression.refusal(profile: Profile, kind: PurchaseKind, id: string): 
 	return if profile.currency < item.cost then "poor" else nil
 end
 
--- The titles of what would open a locked `id`; owning any one of them is enough. Empty when it is
+-- The ids of what would open a locked `id`; owning any one of them is enough. Empty when it is
 -- not locked.
 function Progression.missing(kind: PurchaseKind, id: string, profile: Profile): { string }
-	local titles: { string } = {}
 	local item = listing(kind, id)
 	if item and Progression.refusal(profile, kind, id) == "locked" then
-		for _, required in ipairs(item.requiresAny) do
-			local needed = listing(kind, required)
-			table.insert(titles, if needed then needed.title else required)
-		end
+		return item.requiresAny
 	end
-	return titles
+	return {}
 end
 
 -- The profile after buying `id`, or nil and why not. `profile` itself is never changed, so a caller
@@ -473,11 +462,11 @@ end
 local function testMissing()
 	local empty = Progression.emptyProfile()
 	assert(
-		table.concat(Progression.missing("node", "vitality_top", empty), "|") == "Corazón de Piedra|Cáliz Rebosante",
+		table.concat(Progression.missing("node", "vitality_top", empty), "|") == "vitality_a2|vitality_b2",
 		"either path opens the top, so both are named"
 	)
 	assert(
-		table.concat(Progression.missing("perk", "reroll_2", empty), "|") == "Mano del Destino I",
+		table.concat(Progression.missing("perk", "reroll_2", empty), "|") == "reroll_1",
 		"a perk names the perk before it"
 	)
 	assert(#Progression.missing("node", "vitality_1", empty) == 0, "a root needs nothing")
@@ -649,13 +638,7 @@ local function testIds()
 	assert(next(Progression.decodeIds(nil)) == nil, "an attribute that has not arrived is an empty set")
 end
 
-local function testAmounts()
-	assert(Progression.formatAmount(1561) == "1.561" and Progression.formatAmount(1234567) == "1.234.567", "thousands")
-	assert(Progression.formatAmount(0) == "0" and Progression.formatAmount(100) == "100", "no stray point")
-end
-
 function Progression.selfTest()
-	testAmounts()
 	testPayout()
 	testCatalogue()
 	testPurchases()

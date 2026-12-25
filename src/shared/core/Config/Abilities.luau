@@ -6,7 +6,6 @@ local Combat = require(script.Parent.Combat)
 local Config = {}
 
 export type AbilityDef = {
-	name: string,
 	cooldown: number,
 	-- The player attribute holding the server-time this ability is ready again. The three original
 	-- abilities keep the names they already had, so nothing that reads them had to change.
@@ -18,81 +17,69 @@ export type AbilityDef = {
 
 Config.ABILITIES = {
 	spin = {
-		name = "Torbellino",
 		cooldown = Combat.SPIN_COOLDOWN,
 		readyAttribute = "SpinReadyAt",
 		color = Color3.fromRGB(255, 210, 65),
 	},
 	stinger = {
-		name = "Estocada",
 		cooldown = Combat.STINGER_COOLDOWN,
 		readyAttribute = "StingerReadyAt",
 		color = Color3.fromRGB(255, 110, 70),
 	},
 	overdrive = {
-		name = "Corte Final",
 		cooldown = Combat.OVERDRIVE_COOLDOWN,
 		readyAttribute = "OverDriveReadyAt",
 		color = Color3.fromRGB(215, 110, 255),
 	},
 	taunt = {
-		name = "Rugido",
 		cooldown = 7.5,
 		readyAttribute = "TauntReadyAt",
 		color = Color3.fromRGB(255, 145, 45),
 		glyph = "!",
 	},
 	bulwark = {
-		name = "Coraza",
 		cooldown = 9,
 		readyAttribute = "BulwarkReadyAt",
 		color = Color3.fromRGB(85, 200, 255),
 		glyph = "C",
 	},
 	execute = {
-		name = "Vórtice",
 		cooldown = 4.9,
 		readyAttribute = "ExecuteReadyAt",
 		color = Color3.fromRGB(255, 65, 130),
 		glyph = "V",
 	},
 	healPulse = {
-		name = "Santuario",
 		cooldown = 10.5,
 		readyAttribute = "HealPulseReadyAt",
 		color = Color3.fromRGB(70, 245, 145),
 		glyph = "+",
 	},
 	protectField = {
-		name = "Barrera",
 		cooldown = 10.5,
 		readyAttribute = "ProtectFieldReadyAt",
 		color = Color3.fromRGB(75, 225, 255),
 		glyph = "B",
 	},
 	shockwave = {
-		name = "Repulsión",
 		cooldown = 6.75,
 		readyAttribute = "ShockwaveReadyAt",
 		color = Color3.fromRGB(205, 165, 255),
 		glyph = "~",
 	},
 	lightLance = {
-		name = "Lanza de Luz",
 		cooldown = 5,
 		readyAttribute = "LightLanceReadyAt",
 		color = Color3.fromRGB(255, 236, 170),
 		glyph = "L",
 	},
 	frostSeal = {
-		name = "Sello de Escarcha",
 		cooldown = 9,
 		readyAttribute = "FrostSealReadyAt",
 		color = Color3.fromRGB(120, 205, 255),
 		glyph = "*",
 	},
 	plagueScythe = {
-		name = "Guadaña de Peste",
 		cooldown = 6,
 		readyAttribute = "PlagueScytheReadyAt",
 		color = Color3.fromRGB(150, 215, 70),

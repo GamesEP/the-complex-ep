@@ -32,7 +32,7 @@ planta y volviendo más fuertes después de cada run.
 | [unlocks.md](unlocks.md) | Lo que compra: el árbol, las habilidades, las ventajas de run y su puesto en el Lobby |
 | [content.md](content.md) | Los datos: mapas, armas, personajes, enemigos |
 | [ui.md](ui.md) | Cada pantalla y lo que muestra |
-| [technical.md](technical.md) | Jugadores por servidor, plataformas, persistencia, presupuesto de rendimiento |
+| [technical.md](technical.md) | Jugadores por servidor, plataformas, idiomas, persistencia, presupuesto de rendimiento |
 | [scope.md](scope.md) | Hitos: qué entra en la v1 y qué queda fuera explícitamente |
 
 ## Estado de un vistazo
@@ -73,4 +73,6 @@ planta y volviendo más fuertes después de cada run.
   - Entran Hazañas, Protocolos de Contención y Reto semanal.
   - Se construyen Lanza de Luz, Sello de Escarcha y Guadaña de Peste, y quedan fijados los botones de la cuarta tarjeta y de volver a tirar.
 - **Resuelto (2026-12-25):** la lista de 12 Hazañas, sus pagos y cómo se cuentan ([progression.md](progression.md#hazañas)).
+- **Resuelto (2026-12-25):** los idiomas son español (origen) e inglés, según el idioma de la cuenta de Roblox
+  y sin ajuste propio; se traduce todo menos los nombres propios ([technical.md](technical.md#idiomas)).
 - **Open:** si los objetos para llevar a la run caben en el pilar 1 ([scope.md](scope.md)). Bloquea parte de la fase 4.

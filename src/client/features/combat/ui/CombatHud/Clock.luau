@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local CombatState = require(Shared.features.combat.CombatState)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
@@ -77,7 +78,7 @@ function Clock.tick(player: Player, sinks: Sinks)
 		sinks.setDashSubLabel(if maxDash >= 2 then `x{availableDash}` else "")
 	else
 		sinks.setDashCharge(charge(dashReadyAt, dashCooldown, now))
-		sinks.setDashSubLabel(string.format("%.1fs", dashSecs))
+		sinks.setDashSubLabel(`{Text.number(dashSecs, 1)}s`)
 	end
 	sinks.setBlockCharge(
 		charge(blockReadyAt, CombatState.blockCooldown(Config.BLOCK_COOLDOWN, stats.blockCooldown), now)

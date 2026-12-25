@@ -7,7 +7,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
-local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local WeaponShopStore = {}
 
@@ -35,20 +37,21 @@ function WeaponShopStore.selectCategory(categoryId: string)
 end
 
 function WeaponShopStore.purchaseOrEquip(item: Config.WeaponItemDef): boolean
+	local name = Text.t(`weapon.{item.id}.name`)
 	local owned = WeaponShopStore.owned()
 	if owned[item.id] then
 		if WeaponShopStore.equipped() == item.id then
-			WeaponShopStore.notice({ tone = "warn", text = `Ya llevas equipada {item.name}.` })
+			WeaponShopStore.notice({ tone = "warn", text = Text.t("armory.notice.alreadyEquipped", { item = name }) })
 			return false
 		end
 		WeaponShopStore.equipped(item.id)
-		WeaponShopStore.notice({ tone = "info", text = `{item.name} equipada.` })
+		WeaponShopStore.notice({ tone = "info", text = Text.t("armory.notice.equipped", { item = name }) })
 		return true
 	end
 
 	local balance = WeaponShopStore.coins()
 	if balance < item.price then
-		WeaponShopStore.notice({ tone = "error", text = `Faltan monedas para forjar {item.name}.` })
+		WeaponShopStore.notice({ tone = "error", text = Text.t("armory.notice.poor", { item = name }) })
 		return false
 	end
 
@@ -57,7 +60,7 @@ function WeaponShopStore.purchaseOrEquip(item: Config.WeaponItemDef): boolean
 	WeaponShopStore.owned(nextOwned)
 	WeaponShopStore.coins(balance - item.price)
 	WeaponShopStore.equipped(item.id)
-	WeaponShopStore.notice({ tone = "info", text = `{item.name} forjada y equipada.` })
+	WeaponShopStore.notice({ tone = "info", text = Text.t("armory.notice.forged", { item = name }) })
 	return true
 end
 
@@ -88,15 +91,8 @@ function WeaponShopStore.selfTest()
 
 	assert(WeaponShopStore.purchaseOrEquip(first) == false, "already equipped returns false")
 
-	local expensive = {
-		id = "espada_test",
-		name = "Espada Inalcanzable",
-		category = "espadas" :: Config.WeaponCategory,
-		price = 99999,
-		damageLabel = "99 DAÑO",
-		badge = "ESPADA",
-		description = "Prueba",
-	}
+	local expensive = table.clone(Config.WEAPON_SHOP_ITEMS[2])
+	expensive.price = 99999
 	assert(WeaponShopStore.purchaseOrEquip(expensive) == false, "rejects unaffordable sword")
 
 	WeaponShopStore.reset()

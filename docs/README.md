@@ -22,6 +22,7 @@ thirty-line comment block at the top of a module.
 | [persistence.md](persistence.md) | Saved player profiles: the session lock and how it crosses the teleport, `ProfileService`, when nothing is saved, and erasure requests |
 | [progression.md](progression.md) | Cenizas on the server: when a run pays, the ledger that stops it paying twice, the Hazañas and their badges, purchases and why they are refused, the attributes, and the unlocks screen |
 | [monetization.md](monetization.md) | Robux products: the path of a receipt, when it is confirmed, how a lost or repeated one is recovered, testing without paying, and the group blessings and Cenizas boost in a run |
+| [localization.md](localization.md) | Every text in Spanish and English: the string tables, the one lookup, how the server names a text without writing it, and how to add one |
 | [net-contract.md](net-contract.md) | How a client talks to the server, and why every remote is declared |
 | [ui-architecture.md](ui-architecture.md) | Screens, scaling, stores, hooks — and the rules that are not style choices |
 | [ui-design-system.md](ui-design-system.md) | The Reliquia Gótica design system: tokens, components, screen templates, HUD zones, per-input interaction rules, and what the code does not follow yet |

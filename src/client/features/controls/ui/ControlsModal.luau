@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local Text = require(Shared.core.Text)
 local ControlSchemes = require(Shared.features.controls.ControlSchemes)
 local Preferences = require(Shared.features.controls.Preferences)
 local Prompts = require(Shared.features.controls.Prompts)
@@ -52,12 +53,6 @@ local CONTROL_ATTRIBUTES = {
 	Attr.Player.CursorReticle,
 }
 
-local TAB_LABELS = {
-	controls = "CONTROLES",
-	audio = "AUDIO",
-	graphics = "GRÁFICOS",
-} :: { [ControlStore.Tab]: string }
-
 local function header(height: number, touch: boolean, compact: boolean, mode: Prompts.Mode)
 	return React.createElement("Frame", {
 		ZIndex = CONTENT_Z,
@@ -72,7 +67,7 @@ local function header(height: number, touch: boolean, compact: boolean, mode: Pr
 			TextSize = if compact then 17 else 20,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = "AJUSTES",
+			Text = Text.t("settings.title"),
 		}),
 		CloseBtn = React.createElement("TextButton", {
 			ZIndex = CONTENT_Z,
@@ -84,7 +79,7 @@ local function header(height: number, touch: boolean, compact: boolean, mode: Pr
 			Font = ui.DISPLAY_FONT,
 			TextSize = 11,
 			TextColor3 = ui.TEXT,
-			Text = "CERRAR",
+			Text = Text.t("settings.close"),
 			[React.Event.Activated] = function()
 				SoundPlayer.play("uiClick")
 				ControlStore.close()
@@ -109,6 +104,7 @@ local function tabBar(top: number, height: number, current: ControlStore.Tab, re
 	local share = 1 / #ControlStore.TABS
 	for index, tab: ControlStore.Tab in ControlStore.TABS do
 		local active = tab == current
+		local label = Text.t(`settings.tab.{tab}`)
 		children[`Tab_{tab}`] = React.createElement("TextButton", {
 			ref = refs[tab],
 			ZIndex = CONTENT_Z,
@@ -120,7 +116,7 @@ local function tabBar(top: number, height: number, current: ControlStore.Tab, re
 			Font = ui.DISPLAY_FONT,
 			TextSize = 13,
 			TextColor3 = if active then ui.GOLD_OLD else ui.PARCHMENT,
-			Text = if active then `◆  {TAB_LABELS[tab]}` else TAB_LABELS[tab],
+			Text = if active then `◆  {label}` else label,
 			[React.Event.Activated] = function()
 				SoundPlayer.play("uiClick")
 				ControlStore.selectTab(tab)

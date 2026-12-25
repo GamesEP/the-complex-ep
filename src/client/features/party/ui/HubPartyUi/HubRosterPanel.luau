@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -53,7 +54,7 @@ local function RosterRowActions(props: RosterRowActionsProps)
 				Font = ui.DISPLAY_FONT,
 				TextSize = 11,
 				TextColor3 = ui.TEXT,
-				Text = "UNIRSE",
+				Text = Text.t("hub.roster.join"),
 				ZIndex = 7,
 				[React.Event.Activated] = function()
 					SoundPlayer.play("uiClick")
@@ -73,7 +74,7 @@ local function RosterRowActions(props: RosterRowActionsProps)
 				Font = ui.DISPLAY_FONT,
 				TextSize = 11,
 				TextColor3 = ui.GOLD_OLD,
-				Text = "INVITAR",
+				Text = Text.t("hub.roster.invite"),
 				ZIndex = 7,
 				[React.Event.Activated] = function()
 					SoundPlayer.play("uiClick")
@@ -111,10 +112,13 @@ local function HubRosterRow(props: HubRosterRowProps)
 		and not view.isLocked
 
 	local statusText = if sameParty
-		then "EN TU ESCUADRÓN"
-		elseif entry.partyId == "" then "SOLO EN EL VESTÍBULO"
-		elseif entry.partyPrivacy == "open" then `ABIERTO ({targetCount}/{Config.PARTY_MAX_PLAYERS})`
-		else `PRIVADO ({targetCount}/{Config.PARTY_MAX_PLAYERS})`
+		then Text.t("hub.roster.yours")
+		elseif entry.partyId == "" then Text.t("hub.roster.solo")
+		elseif entry.partyPrivacy == "open" then Text.t(
+			"hub.roster.open",
+			{ n = targetCount, max = Config.PARTY_MAX_PLAYERS }
+		)
+		else Text.t("hub.roster.private", { n = targetCount, max = Config.PARTY_MAX_PLAYERS })
 
 	return React.createElement("Frame", {
 		LayoutOrder = props.layoutOrder,
@@ -203,7 +207,7 @@ local function HubRosterPanel(props: HubRosterPanelProps)
 			TextColor3 = ui.PARCHMENT,
 			TextTransparency = 0.15,
 			TextWrapped = true,
-			Text = "No hay otros agentes en este Hub todavía. Puedes iniciar en solitario o crear un grupo abierto.",
+			Text = Text.t("hub.roster.empty"),
 			ZIndex = 5,
 		})
 	end
@@ -239,7 +243,7 @@ local function HubRosterPanel(props: HubRosterPanelProps)
 				TextStrokeTransparency = 0.3,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = `AGENTES EN EL HUB ({#props.roster}/{Config.HUB_MAX_PLAYERS})`,
+				Text = Text.t("hub.roster.title", { n = #props.roster, max = Config.HUB_MAX_PLAYERS }),
 				ZIndex = 5,
 			}),
 			-- Active = true sinks touch/mouse scroll input instead of handing drags to the camera.

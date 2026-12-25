@@ -11,6 +11,7 @@
 
 local Attr = require(script.Parent.Parent.Parent.core.Attr)
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 local Infusions = require(script.Parent.Infusions)
 local Cards = require(script.Parent.Cards)
 local Rarity = require(script.Parent.Rarity)
@@ -735,23 +736,23 @@ end
 local function testCopySanitizationAndSynergies()
 	-- Honest upgrade copy per ability type.
 	assert(
-		string.find(makeAbilityCard("bulwark", "upgradeAbility", 2).effect, "duración") ~= nil,
+		string.find(Text.render(makeAbilityCard("bulwark", "upgradeAbility", 2).effect), "duración") ~= nil,
 		"bulwark level copy mentions duration"
 	)
 	assert(
-		string.find(makeAbilityCard("protectField", "upgradeAbility", 2).effect, "duración") ~= nil,
+		string.find(Text.render(makeAbilityCard("protectField", "upgradeAbility", 2).effect), "duración") ~= nil,
 		"protectField level copy mentions duration"
 	)
 	assert(
-		string.find(makeAbilityCard("frostSeal", "upgradeAbility", 2).effect, "duración") ~= nil,
+		string.find(Text.render(makeAbilityCard("frostSeal", "upgradeAbility", 2).effect), "duración") ~= nil,
 		"frostSeal level copy mentions duration"
 	)
 	assert(
-		string.find(makeAbilityCard("healPulse", "upgradeAbility", 2).effect, "curación") ~= nil,
+		string.find(Text.render(makeAbilityCard("healPulse", "upgradeAbility", 2).effect), "curación") ~= nil,
 		"healPulse level copy mentions healing"
 	)
 	assert(
-		string.find(makeAbilityCard("spin", "upgradeAbility", 2).effect, "daño") ~= nil,
+		string.find(Text.render(makeAbilityCard("spin", "upgradeAbility", 2).effect), "daño") ~= nil,
 		"spin level copy mentions damage"
 	)
 
@@ -839,24 +840,24 @@ local function testRarity()
 	end
 	local epic = makeAbilityCard("spin", "newAbility", 1, "epic")
 	assert(
-		epic.nextLevel == 2 and epic.levelGain == 2 and string.find(epic.title, "Nv.2") ~= nil,
+		epic.nextLevel == 2 and epic.levelGain == 2 and string.find(Text.render(epic.title), "Nv.2") ~= nil,
 		"Épica enters at Lv.2"
 	)
 	local epicUp = makeAbilityCard("spin", "upgradeAbility", 2, "epic")
 	assert(
-		epicUp.nextLevel == 3 and epicUp.effect == "+50% daño · -20% recarga",
-		`Épica +2 level-up scales effect copy (got "{epicUp.effect}")`
+		epicUp.nextLevel == 3 and Text.render(epicUp.effect) == "+50% daño · -20% recarga",
+		`Épica +2 level-up scales effect copy (got "{Text.render(epicUp.effect)}")`
 	)
 	local capped = makeAbilityCard("spin", "upgradeAbility", Config.ABILITY_MAX_LEVEL, "legendary")
 	assert(
-		capped.nextLevel == Config.ABILITY_MAX_LEVEL and capped.effect == "+25% daño · -10% recarga",
-		`a rare level-up never passes the cap and shows actual +1 gain (got "{capped.effect}")`
+		capped.nextLevel == Config.ABILITY_MAX_LEVEL and Text.render(capped.effect) == "+25% daño · -10% recarga",
+		`a rare level-up never passes the cap and shows actual +1 gain (got "{Text.render(capped.effect)}")`
 	)
 
 	local build = UpgradePool.initial()
 	local dmgDef = findStatDef("stat_dmg") :: Config.StatUpgradeDef
 	local rareDmg = makeStatCard(dmgDef, "rare")
-	assert(rareDmg.effect == "+26% Daño total", `Rara Filo Rúnico shows +26% (got "{rareDmg.effect}")`)
+	assert(Text.render(rareDmg.effect) == "+26% Daño total", "Rara Filo Rúnico shows +26%")
 	UpgradePool.enqueue(build, { offerId = 301, isStarter = false, cards = { epic, rareDmg } })
 	assert(UpgradePool.applyPick(build, 301, 1) and build.levels.spin == 2, "the Épica pick equips spin at Lv.2")
 	UpgradePool.enqueue(build, { offerId = 302, isStarter = false, cards = { rareDmg } })
@@ -901,7 +902,10 @@ local function testInfusions()
 	UpgradePool.enqueue(build, { offerId = 501, isStarter = false, cards = { makeInfusionCard(frost, build) } })
 	assert(UpgradePool.applyPick(build, 501, 1) and build.infusions.attack == frost.id, "an infusion fills its slot")
 	local swap = makeInfusionCard(storm, build)
-	assert(string.find(swap.effect, "Reemplaza", 1, true) ~= nil, "a card for a filled slot says it replaces")
+	assert(
+		string.find(Text.render(swap.effect), "Reemplaza", 1, true) ~= nil,
+		"a card for a filled slot says it replaces"
+	)
 	UpgradePool.enqueue(build, { offerId = 502, isStarter = false, cards = { makeInfusionCard(stormParry, build) } })
 	assert(UpgradePool.applyPick(build, 502, 1) and build.infusions.parry == stormParry.id, "a second slot")
 	local offer = UpgradePool.rollRoomOffer(build, FREE_OPTIONS, function()

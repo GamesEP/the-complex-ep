@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -319,7 +320,7 @@ local function headerRow(hover: Hover, onBack: () -> ())
 		ZIndex = 5,
 	}, {
 		Title = label({
-			text = "BENDICIONES",
+			text = Text.t("hub.tab.blessings"),
 			font = ui.DISPLAY_FONT,
 			textSize = 19,
 			color = ui.GOLD_OLD,
@@ -337,7 +338,7 @@ local function headerRow(hover: Hover, onBack: () -> ())
 				hoverId = "blessings_back",
 				width = 84,
 				height = 28,
-				text = "AGENTES",
+				text = Text.t("hub.tab.roster"),
 				rimColor = ui.BRONZE,
 				textColor = ui.PARCHMENT,
 				hovered = hover.hoveredKey == "blessings_back",

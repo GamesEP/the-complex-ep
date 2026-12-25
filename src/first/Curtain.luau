@@ -11,15 +11,36 @@
 	No scripts inside: Roblox does not run scripts in a teleport GUI.
 ]]
 
+local Players = game:GetService("Players")
+
 local Curtain = {}
+
+-- Its own words, not `shared/core/Text`: this runs before ReplicatedStorage has arrived, and
+-- waiting for the string tables is exactly the blank screen it exists to cover. Same rule as
+-- `Text.languageOf`: Spanish for an `es` locale, English for any other. See docs/localization.md.
+local WORDS = {
+	es = {
+		title = "EL COMPLEJO",
+		joining = "DESPERTANDO EL SANTUARIO...",
+		toRun = "DESCENDIENDO AL COMPLEJO...",
+		toLobby = "VOLVIENDO AL SANTUARIO...",
+	},
+	en = {
+		title = "THE COMPLEX",
+		joining = "WAKING THE SANCTUARY...",
+		toRun = "DESCENDING INTO THE COMPLEX...",
+		toLobby = "RETURNING TO THE SANCTUARY...",
+	},
+}
+local words = if string.match(string.lower(Players.LocalPlayer.LocaleId), "^es") then WORDS.es else WORDS.en
 
 -- Found by this name in PlayerGui by whoever takes the curtain over.
 Curtain.NAME = "ComplexLoadingCurtain"
 
 -- What each trip says under the title.
-Curtain.JOINING = "DESPERTANDO EL SANTUARIO..."
-Curtain.TO_RUN = "DESCENDIENDO AL COMPLEJO..."
-Curtain.TO_LOBBY = "VOLVIENDO AL SANTUARIO..."
+Curtain.JOINING = words.joining
+Curtain.TO_RUN = words.toRun
+Curtain.TO_LOBBY = words.toLobby
 
 local BACKDROP = Color3.fromRGB(10, 9, 14)
 local ACCENT = Color3.fromRGB(185, 34, 46)
@@ -43,6 +64,7 @@ function Curtain.build(subtitleText: string): ScreenGui
 	gui.Name = Curtain.NAME
 	gui.DisplayOrder = DISPLAY_ORDER
 	gui.IgnoreGuiInset = true
+	gui.AutoLocalize = false
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
@@ -62,7 +84,7 @@ function Curtain.build(subtitleText: string): ScreenGui
 	accentLine.BorderSizePixel = 0
 	accentLine.Parent = backdrop
 
-	local title = label("Title", "EL COMPLEJO", Enum.Font.Merriweather, 32, TITLE_COLOR)
+	local title = label("Title", words.title, Enum.Font.Merriweather, 32, TITLE_COLOR)
 	title.AnchorPoint = Vector2.new(0.5, 1)
 	title.Position = UDim2.new(0.5, 0, 0.5, -6)
 	title.Size = UDim2.fromOffset(420, 42)

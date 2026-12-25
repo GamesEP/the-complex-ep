@@ -127,8 +127,6 @@ export type ResolvedPhaseSpec = {
 
 export type ResolvedEnemySpec = {
 	kind: string,
-	displayName: string,
-	bossTitle: string?,
 	isBoss: boolean,
 	health: number,
 	speed: number,
@@ -478,8 +476,6 @@ function EnemySpecs.resolveRaw(
 
 	local resolved: ResolvedEnemySpec = {
 		kind = kindName,
-		displayName = rawSpec.displayName or kindName,
-		bossTitle = rawSpec.bossTitle,
 		isBoss = rawSpec.isBoss == true,
 		health = baseHealth,
 		speed = baseSpeed,
@@ -603,7 +599,6 @@ local function testSyntheticBossPhases()
 		},
 	}
 	local syntheticBoss: { [string]: any } = {
-		displayName = "TestBoss",
 		isBoss = true,
 		health = 1000,
 		speed = 15,

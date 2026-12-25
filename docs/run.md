@@ -24,14 +24,14 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 
 ## Replicated `workspace.World` attributes
 
-- `Floor` (`1..5`), `FloorCount` (`5`), `Room` (`1..5`), `RoomCount` (`5`), `TotalRoomCount` (`25`), `RoomName` (`string`), `IsBossRoom` (`boolean`), `ArenaModel` (`string`)
+- `Floor` (`1..5`), `FloorCount` (`5`), `Room` (`1..5`), `RoomCount` (`5`), `TotalRoomCount` (`25`), `RoomName` (the encounter's id; its name is `room.<id>.name`), `IsBossRoom` (`boolean`), `ArenaModel` (`string`)
 - `RunState` (`"preparing" | "fighting" | "transition" | "victory" | "defeat"`)
 - `DoorOpen` (`boolean`): `true` when the North Blast Door has slid open after a room clear
 - `Difficulty` (`"easy" | "normal" | "hard" | "deadzone"`)
 - `RunStartedAt`, `RunElapsed`, `RunKills`, `RoomsCleared`
 - `ReplayEndsAt`: server time at which the vote closes; `0` with no vote or no deadline
 - `Protocols` (ids as text, read with `Protocols.parse`), `ProtocolBonus` (`0..0.5`), `WeeklyTrial` (`boolean`): what this run is played with; empty, `0` and `false` outside a run
-- `ProtocolNotice`: why the run is not played with the protocols that were asked for, as the text to show; `""` when it is
+- `ProtocolNotice`: why the run is not played with the protocols that were asked for, as a message in JSON ([localization.md](localization.md#the-server-sends-an-id)); `""` when it is
 - `BlessingCombat`, `BlessingCombatBy`, `BlessingFortune`, `BlessingFortuneBy`: the group's blessings in
   this run and who brought each ([monetization.md](monetization.md#attributes))
 

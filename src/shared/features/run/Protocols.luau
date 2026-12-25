@@ -6,6 +6,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 
 local Protocols = {}
 
@@ -120,12 +121,15 @@ function Protocols.whyOff(using: Using, asked: { string }, context: Context): Of
 	return if Protocols.trialCounts(context.difficulty) then "week" else "difficulty"
 end
 
--- Whose first win is missing, short enough for a line: "Ana y Beto", "Ana y 2 más".
-function Protocols.nameList(names: { string }): string
+-- Whose first win is missing, short enough for a line: "Ana y Beto", "Ana y 2 más". An argument for a
+-- longer text, so it is a message unless it is one name alone.
+function Protocols.nameList(names: { string }): string | Text.Message
 	if #names > 2 then
-		return `{names[1]} y {#names - 1} más`
+		return Text.msg("list.more", { name = names[1], n = #names - 1 })
+	elseif #names == 2 then
+		return Text.msg("list.and", { a = names[1], b = names[2] })
 	end
-	return table.concat(names, " y ")
+	return names[1] or ""
 end
 
 -- What they add to the payout, as a fraction of the base.
@@ -281,8 +285,11 @@ end
 
 local function testNameList()
 	assert(Protocols.nameList({ "Ana" }) == "Ana", "one")
-	assert(Protocols.nameList({ "Ana", "Beto" }) == "Ana y Beto", "two")
-	assert(Protocols.nameList({ "Ana", "Beto", "Caro", "Dani" }) == "Ana y 3 más", "more do not fit in a line")
+	assert(Text.render(Protocols.nameList({ "Ana", "Beto" })) == "Ana y Beto", "two")
+	assert(
+		Text.render(Protocols.nameList({ "Ana", "Beto", "Caro", "Dani" })) == "Ana y 3 más",
+		"more do not fit in a line"
+	)
 end
 
 function Protocols.selfTest()

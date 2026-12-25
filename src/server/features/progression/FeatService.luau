@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local Feats = require(Shared.features.progression.Feats)
 local ProfileSchema = require(Shared.features.progression.ProfileSchema)
 
@@ -77,7 +78,9 @@ local function grant(player: Player, ids: { string })
 	ProgressionService.publish(player)
 	for _, def in ipairs(outcome.earned) do
 		deps.record("progression", "feat-earned", def.id, { userId = player.UserId, amount = def.reward })
-		Remotes.RunNotice:FireClient(player, `Hazaña: {def.title} · +{def.reward} {Config.CURRENCY_NAME}`)
+		local args =
+			{ title = Text.msg(`feat.{def.id}.title`), reward = def.reward, currency = Text.msg("currency.name") }
+		Remotes.RunNotice:FireClient(player, Text.msg("run.featDone", args))
 		FeatBadges.give(player, def)
 		balance += def.reward
 		if deps.onEarned then

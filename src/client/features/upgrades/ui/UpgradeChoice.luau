@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local Prompts = require(Shared.features.controls.Prompts)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -162,8 +163,7 @@ local function buildReplaceCards(
 	cards: { [string]: any }
 ): (string, Color3)
 	local chosen = offer.cards[replacingIndex]
-	local chosenAbility = if chosen and chosen.abilityId then Config.ABILITIES[chosen.abilityId] else nil
-	local chosenName = if chosenAbility then chosenAbility.name elseif chosen then chosen.title else "Habilidad"
+	local chosenName = if chosen and chosen.abilityId then Text.t(`ability.{chosen.abilityId}.name`) else ""
 	for s = 1, Config.ABILITY_SLOTS do
 		local abilityId = ownedSlots[s]
 		local ability = Config.ABILITIES[abilityId]
@@ -178,10 +178,10 @@ local function buildReplaceCards(
 			accent = if ability and ability.color then ability.color else ui.STRIKE,
 			kind = "replaceAbility",
 			abilityId = abilityId,
-			category = `RANURA {s}  ·  NV.{lv}`,
+			category = Text.t("upgrades.slot", { slot = s, level = lv }),
 			action = CARD_ACTIONS[s],
-			title = if ability then ability.name else abilityId,
-			effect = "Reemplazar esta habilidad",
+			title = if ability then Text.t(`ability.{abilityId}.name`) else abilityId,
+			effect = Text.t("upgrades.replaceThis"),
 			hovered = hoveredKey == name,
 			onHover = onHover,
 			onActivate = function()
@@ -189,7 +189,7 @@ local function buildReplaceCards(
 			end,
 		})
 	end
-	return `3/3 LLENAS — REEMPLAZAR PARA {string.upper(chosenName)}`, ui.BLOOD_BRIGHT
+	return Text.t("upgrades.replaceTitle", { name = Text.upper(chosenName) }), ui.BLOOD_BRIGHT
 end
 
 local function buildOfferCards(
@@ -227,7 +227,7 @@ local function buildOfferCards(
 			end,
 		})
 	end
-	local title = if offer.isStarter then "ELIGE TU HABILIDAD INICIAL" else "MEJORA DE SALA — ELIGE 1"
+	local title = if offer.isStarter then Text.t("upgrades.starterTitle") else Text.t("upgrades.roomTitle")
 	local accent = if offer.isStarter then ui.ARCANE_CYAN else ui.EMBER_CORE
 	return title, accent
 end
@@ -301,7 +301,7 @@ local function BackButton(props: { order: number, touch: boolean })
 			Font = ui.DISPLAY_FONT,
 			TextSize = ui.labelSize(props.touch),
 			TextColor3 = ui.TEXT,
-			Text = "VOLVER",
+			Text = Text.t("upgrades.back"),
 		}, {
 			Corner = React.createElement(ui.Round, { radius = 2 }),
 			Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
@@ -577,6 +577,14 @@ local function bindHotkeys(world: Instance)
 	)
 end
 
+-- The server says what each card does as messages; the store holds them as this player reads them.
+local function readCards(cards: { any })
+	for _, card in ipairs(cards) do
+		card.title = Text.render(card.title)
+		card.effect = Text.render(card.effect)
+	end
+end
+
 local screen = {}
 
 function screen.start(deps: { onPickFeedback: (() -> ())? }?)
@@ -593,6 +601,9 @@ function screen.start(deps: { onPickFeedback: (() -> ())? }?)
 		local nextId = if type(nextOffer) == "table" and type(nextOffer.offerId) == "number"
 			then nextOffer.offerId
 			else nil
+		if nextId ~= nil then
+			readCards(nextOffer.cards)
+		end
 		if nextId ~= lastOfferId then
 			lastOfferId = nextId
 			if nextId ~= nil then

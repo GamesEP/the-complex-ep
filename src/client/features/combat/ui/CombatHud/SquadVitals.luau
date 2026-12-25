@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -137,8 +138,10 @@ local function mateRow(mate: any, idx: number, small: boolean)
 		elseif mate.grabbed then ui.GRAB
 		else Common.healthColor(ratio)
 	local statusTag = if mate.downed
-		then (if mate.reviveProgress > 0.01 then `REAN. {math.floor(mate.reviveProgress * 100)}%` else "CAÍDO")
-		elseif mate.grabbed then "ATRAPADO"
+		then (if mate.reviveProgress > 0.01
+			then Text.t("hud.squad.reviving", { v = math.floor(mate.reviveProgress * 100) })
+			else Text.t("hud.squad.downed"))
+		elseif mate.grabbed then Text.t("hud.squad.grabbed")
 		else `{math.ceil(mate.health)}/{math.ceil(mate.maxHealth)}`
 	return React.createElement(ui.Panel, {
 		name = `SquadMate_{mate.userId}`,

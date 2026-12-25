@@ -4,7 +4,8 @@
 -- shared/features/run/Protocols.luau.
 local Config = {}
 
-export type ProtocolDef = { title: string, effect: string, bonus: number }
+-- `shown` is the `{v}` of its text (`protocol.<id>.effect`), from the number applied.
+export type ProtocolDef = { shown: number, bonus: number }
 
 -- What each one changes in the Run.
 Config.PROTOCOL_HORDE_COUNT_MULT = 1.25
@@ -29,33 +30,27 @@ end
 -- `CURRENCY_EXTRA_MAX.protocols`.
 Config.PROTOCOLS = {
 	horde = {
-		title = "Horda",
-		effect = `{percentOver(Config.PROTOCOL_HORDE_COUNT_MULT)}% más enemigos por oleada`,
+		shown = percentOver(Config.PROTOCOL_HORDE_COUNT_MULT),
 		bonus = 0.1,
 	},
 	steel = {
-		title = "Acero",
-		effect = `+{Config.PROTOCOL_STEEL_EXTRA_ELITES} élite por oleada, desde la planta 1`,
+		shown = Config.PROTOCOL_STEEL_EXTRA_ELITES,
 		bonus = 0.1,
 	},
 	haste = {
-		title = "Prisa",
-		effect = `Los enemigos se mueven un {percentOver(Config.PROTOCOL_HASTE_MOVE_MULT)}% más rápido`,
+		shown = percentOver(Config.PROTOCOL_HASTE_MOVE_MULT),
 		bonus = 0.1,
 	},
 	blood = {
-		title = "Sangre Cara",
-		effect = `Los enemigos hacen un {percentOver(Config.PROTOCOL_BLOOD_DAMAGE_MULT)}% más de daño`,
+		shown = percentOver(Config.PROTOCOL_BLOOD_DAMAGE_MULT),
 		bonus = 0.1,
 	},
 	drought = {
-		title = "Sequía",
-		effect = `Los drops de curación curan un {percentUnder(Config.PROTOCOL_DROUGHT_HEAL_MULT)}% menos`,
+		shown = percentUnder(Config.PROTOCOL_DROUGHT_HEAL_MULT),
 		bonus = 0.05,
 	},
 	frailBond = {
-		title = "Lazo Frágil",
-		effect = `Revivir a un compañero cuesta {Config.PROTOCOL_FRAIL_BOND_REVIVE_SECONDS} segundos más`,
+		shown = Config.PROTOCOL_FRAIL_BOND_REVIVE_SECONDS,
 		bonus = 0.05,
 	},
 } :: { [string]: ProtocolDef }

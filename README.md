@@ -20,7 +20,7 @@ Lobby → Run → Lobby teleport has been run; production has no Run place yet.
 
 Not done yet: what is marked `[~]` in the roadmap has not been checked everywhere, above all with
 several players (`HS-32`), a physical gamepad and a phone; the Robux products and the badges of the
-Hazañas (`RP-32`) have no real ids; localization, analytics and the release itself
+Hazañas (`RP-32`) have no real ids; analytics and the release itself
 have not started. The roadmap is the authoritative list; the design is in
 [`plans/gdd/`](plans/gdd/scope.md), and how each subsystem is built is in [`docs/`](docs/README.md).
 Structural clean-up that is not a feature is tracked in

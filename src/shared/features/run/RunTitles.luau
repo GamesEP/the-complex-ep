@@ -6,6 +6,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 
 local RunTitles = {}
 
@@ -27,19 +28,6 @@ local EARNED: { Counter } = { "revives", "parries", "bossDamage", "style", "kill
 
 -- For whoever earned none. One each up to a full party, so nobody repeats.
 local NEUTRAL = { "steady", "loyal", "witness", "ember" }
-
-local TEXT: { [string]: { name: string, line: string } } = {
-	revives = { name = "Mano Tendida", line = "Quien más compañeros levantó" },
-	parries = { name = "Muro Vivo", line = "Quien más golpes desvió" },
-	bossDamage = { name = "Azote de Jefes", line = "Quien más castigó a los jefes" },
-	style = { name = "Danza de Acero", line = "El estilo más alto" },
-	kills = { name = "Segador", line = "Quien más enemigos derribó" },
-	damage = { name = "Filo Incansable", line = "Quien más daño hizo" },
-	steady = { name = "Paso Firme", line = "Llegó hasta el final" },
-	loyal = { name = "Lealtad de Hierro", line = "No soltó al grupo" },
-	witness = { name = "Testigo de la Purga", line = "Lo vio todo de cerca" },
-	ember = { name = "Brasa Encendida", line = "Mantuvo vivo el fuego" },
-}
 
 function RunTitles.none(): Counters
 	return { damage = 0, kills = 0, parries = 0, revives = 0, style = 0, bossDamage = 0 }
@@ -102,8 +90,10 @@ end
 
 -- A title's name and the line under it.
 function RunTitles.text(id: string): (string, string)
-	local text = TEXT[id] or error(`no run title "{id}"`, 2)
-	return text.name, text.line
+	if not Text.has(`title.{id}.name`) then
+		error(`no run title "{id}"`, 2)
+	end
+	return Text.t(`title.{id}.name`), Text.t(`title.{id}.line`)
 end
 
 --=============================================================================

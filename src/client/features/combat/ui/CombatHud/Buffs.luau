@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -45,7 +46,7 @@ local SPECS: { BuffSpec } = {
 		fromDrop = true,
 		order = 4,
 		color = ui.BUFF_DAMAGE,
-		text = `DAÑO +{math.round((Config.BUFF_DAMAGE_MULTIPLIER - 1) * 100)}%`,
+		text = Text.t("hud.buff.damage", { v = math.round((Config.BUFF_DAMAGE_MULTIPLIER - 1) * 100) }),
 	},
 	{
 		key = "SpeedBuff",
@@ -54,7 +55,7 @@ local SPECS: { BuffSpec } = {
 		fromDrop = true,
 		order = 5,
 		color = ui.BUFF_SPEED,
-		text = `VEL +{math.round((Config.BUFF_SPEED_MULTIPLIER - 1) * 100)}% · 2x`,
+		text = Text.t("hud.buff.speed", { v = math.round((Config.BUFF_SPEED_MULTIPLIER - 1) * 100) }),
 	},
 	{
 		key = "DefenseBuff",
@@ -63,7 +64,7 @@ local SPECS: { BuffSpec } = {
 		fromDrop = true,
 		order = 6,
 		color = ui.BUFF_DEFENSE,
-		text = `DEF +{math.round(Config.BUFF_DEFENSE_REDUCTION * 100)}%`,
+		text = Text.t("hud.buff.defense", { v = math.round(Config.BUFF_DEFENSE_REDUCTION * 100) }),
 	},
 	{
 		key = "BulwarkBuff",
@@ -71,7 +72,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.BULWARK_DURATION,
 		order = 7,
 		color = Color3.fromRGB(224, 162, 84),
-		text = `CORAZA -{math.round(Config.BULWARK_REDUCTION * 100)}%`,
+		text = Text.t("hud.buff.bulwark", { v = math.round(Config.BULWARK_REDUCTION * 100) }),
 	},
 	{
 		key = "ProtectBuff",
@@ -79,7 +80,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.PROTECT_BUFF_DURATION,
 		order = 8,
 		color = Color3.fromRGB(90, 205, 255),
-		text = `BARRERA {math.round(Config.PROTECT_BUFF_REDUCTION * 100)}%`,
+		text = Text.t("hud.buff.barrier", { v = math.round(Config.PROTECT_BUFF_REDUCTION * 100) }),
 	},
 	{
 		key = "FrostDebuff",
@@ -87,7 +88,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.FROST_STACK_DURATION,
 		order = 9,
 		color = Color3.fromRGB(115, 222, 255),
-		text = "ESCARCHA",
+		text = Text.t("hud.debuff.frost"),
 	},
 	{
 		key = "SlowDebuff",
@@ -95,7 +96,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.JAILER_SHACKLE_DURATION,
 		order = 10,
 		color = Color3.fromRGB(235, 132, 62),
-		text = "GRILLETE -25%",
+		text = Text.t("hud.debuff.shackle"),
 	},
 	{
 		key = "ArmorShredDebuff",
@@ -103,7 +104,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.ALCHEMIST_ARMOR_SHRED_DURATION,
 		order = 11,
 		color = Color3.fromRGB(110, 232, 92),
-		text = "DEFENSA ROTA",
+		text = Text.t("hud.debuff.armorShred"),
 	},
 	{
 		key = "IceSlipDebuff",
@@ -111,7 +112,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.FROST_ICE_SLIP_DURATION,
 		order = 12,
 		color = Color3.fromRGB(172, 240, 255),
-		text = "HIELO RESBALADIZO",
+		text = Text.t("hud.debuff.iceSlip"),
 	},
 	{
 		key = "SmokeBlindDebuff",
@@ -119,7 +120,7 @@ local SPECS: { BuffSpec } = {
 		duration = Config.NECRO_SMOKE_BLIND_DURATION,
 		order = 13,
 		color = Color3.fromRGB(178, 96, 240),
-		text = "HUMO CEGADOR",
+		text = Text.t("hud.debuff.smokeBlind"),
 	},
 }
 
@@ -128,7 +129,7 @@ local function buffTimer(binding)
 		if secs <= 0.05 then
 			return ""
 		end
-		return string.format("%.1fs", secs)
+		return `{Text.number(secs, 1)}s`
 	end)
 end
 

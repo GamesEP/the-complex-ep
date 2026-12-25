@@ -6,6 +6,7 @@ local React = require(Packages.react)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local Client = script:FindFirstAncestor("Client")
 local hooks = require(Client.ui.hooks)
@@ -42,7 +43,7 @@ local function buildSlotButtons(
 		local id = attrs[Attr.abilitySlot(slot)]
 		local lv = attrs[Attr.abilityLevel(slot)] or 0
 		local def = if type(id) == "string" and id ~= "" then Config.ABILITIES[id] else nil
-		local label = if def then `S{slot}: {def.name} Lv.{lv}` else `S{slot}: Vacío`
+		local label = if def then `S{slot}: {Text.t(`ability.{id}.name`)} Lv.{lv}` else `S{slot}: Vacío`
 		buttons[`Slot_{slot}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = label,
 			active = targetSlot == slot,
@@ -86,7 +87,7 @@ local function buildAbilityButtons(attrs: { [string]: any }, targetSlot: number,
 		local def = Config.ABILITIES[abilityId]
 		local owned = attrs[Attr.abilitySlot(targetSlot)] == abilityId
 		buttons[`Ab_{abilityId}`] = React.createElement(DevPrimitives.ChipButton, {
-			text = if def then def.name else abilityId,
+			text = Text.t(`ability.{abilityId}.name`),
 			active = owned,
 			accent = if def and def.color then def.color else ui.HAZARD,
 			order = i,

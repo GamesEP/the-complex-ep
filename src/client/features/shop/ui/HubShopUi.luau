@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -80,7 +81,7 @@ local function ShopItemCard(props: {
 					TextSize = if props.compact then 13 else 15,
 					TextColor3 = ui.GOLD_OLD,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = item.name,
+					Text = Text.t(`shop.{item.id}.name`),
 					ZIndex = 8,
 				}),
 				Badge = React.createElement("TextLabel", {
@@ -93,7 +94,7 @@ local function ShopItemCard(props: {
 					Font = ui.MONO_FONT,
 					TextSize = 9,
 					TextColor3 = ui.BRONZE,
-					Text = ` {item.badge} `,
+					Text = ` {Text.t(`shop.{item.id}.badge`)} `,
 					ZIndex = 8,
 				}, {
 					Corner = React.createElement(ui.Round, { radius = 2 }),
@@ -110,7 +111,7 @@ local function ShopItemCard(props: {
 				TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextYAlignment = Enum.TextYAlignment.Top,
-				Text = item.description,
+				Text = Text.t(`shop.{item.id}.description`),
 				ZIndex = 8,
 			}),
 		}),
@@ -134,7 +135,7 @@ local function ShopItemCard(props: {
 				Font = ui.MONO_FONT,
 				TextSize = 11,
 				TextColor3 = if owned then ui.BRONZE elseif canBuy then ui.GOLD_OLD else ui.BLOOD_BRIGHT,
-				Text = if owned then "EN RELICARIO" else `{item.price} MONEDAS`,
+				Text = if owned then Text.t("store.stored") else Text.t("store.coins", { n = item.price }),
 				ZIndex = 8,
 			}),
 			BuyButton = React.createElement("TextButton", {
@@ -147,7 +148,7 @@ local function ShopItemCard(props: {
 				Font = ui.TITLE_FONT,
 				TextSize = 12,
 				TextColor3 = if owned then ui.BRONZE else ui.TEXT,
-				Text = if owned then "ADQUIRIDO" else "ADQUIRIR",
+				Text = if owned then Text.t("store.owned") else Text.t("store.buy"),
 				ZIndex = 8,
 				[React.Event.Activated] = function()
 					SoundPlayer.play("uiClick")
@@ -225,7 +226,7 @@ local function HubShopUi(props: Props): any
 			TextSize = if compact then 10 else 11,
 			TextColor3 = if active then ui.GOLD_OLD else ui.TEXT,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = cat.label,
+			Text = Text.t(`shop.category.{cat.id}`),
 			ZIndex = 7,
 			[React.Event.Activated] = function()
 				SoundPlayer.play("uiClick")
@@ -293,7 +294,7 @@ local function HubShopUi(props: Props): any
 						TextColor3 = ui.GOLD_OLD,
 						TextXAlignment = Enum.TextXAlignment.Left,
 						TextTruncate = Enum.TextTruncate.AtEnd,
-						Text = "MERCADER DEL SANTUARIO",
+						Text = Text.t("store.title"),
 						ZIndex = 7,
 					}),
 					Purse = React.createElement("TextLabel", {
@@ -306,7 +307,7 @@ local function HubShopUi(props: Props): any
 						Font = ui.MONO_FONT,
 						TextSize = 11,
 						TextColor3 = ui.GOLD_OLD,
-						Text = `{coins} MONEDAS`,
+						Text = Text.t("store.coins", { n = coins }),
 						ZIndex = 7,
 					}, {
 						Corner = React.createElement(ui.Round, { radius = 2 }),
@@ -339,7 +340,7 @@ local function HubShopUi(props: Props): any
 					TextSize = 12,
 					TextColor3 = ui.BRONZE,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = "Reliquias, elixires y bendiciones forjadas para quienes descienden al Abismo.",
+					Text = Text.t("store.intro"),
 					ZIndex = 7,
 				}),
 				Tabs = React.createElement("Frame", {

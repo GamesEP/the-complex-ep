@@ -7,7 +7,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
-local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local ShopStore = {}
 
@@ -34,21 +36,22 @@ function ShopStore.selectCategory(categoryId: string)
 end
 
 function ShopStore.purchaseItem(item: Config.ShopItemDef): boolean
+	local name = Text.t(`shop.{item.id}.name`)
 	local owned = ShopStore.owned()
 	if owned[item.id] then
-		ShopStore.notice({ tone = "warn", text = `Ya posees {item.name}.` })
+		ShopStore.notice({ tone = "warn", text = Text.t("store.notice.owned", { item = name }) })
 		return false
 	end
 	local balance = ShopStore.coins()
 	if balance < item.price then
-		ShopStore.notice({ tone = "error", text = `Faltan monedas para adquirir {item.name}.` })
+		ShopStore.notice({ tone = "error", text = Text.t("store.notice.poor", { item = name }) })
 		return false
 	end
 	local nextOwned = table.clone(owned)
 	nextOwned[item.id] = true
 	ShopStore.owned(nextOwned)
 	ShopStore.coins(balance - item.price)
-	ShopStore.notice({ tone = "info", text = `{item.name} guardado en tu relicario.` })
+	ShopStore.notice({ tone = "info", text = Text.t("store.notice.bought", { item = name }) })
 	return true
 end
 
@@ -80,14 +83,8 @@ function ShopStore.selfTest()
 	local dup = ShopStore.purchaseItem(first)
 	assert(dup == false, "prevents duplicate purchase")
 
-	local expensive = {
-		id = "test_expensive",
-		name = "Reliquia Inalcanzable",
-		category = "reliquias" :: Config.ShopCategory,
-		price = 99999,
-		description = "Prueba",
-		badge = "TEST",
-	}
+	local expensive = table.clone(Config.SHOP_ITEMS[2])
+	expensive.price = 99999
 	assert(ShopStore.purchaseItem(expensive) == false, "rejects purchase when coins insufficient")
 
 	ShopStore.reset()

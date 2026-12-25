@@ -4,7 +4,6 @@
 local Config = {}
 
 export type EliteAffixDef = {
-	displayName: string,
 	color: Color3,
 	armorMult: number,
 	speedMult: number,
@@ -43,14 +42,12 @@ Config.ELITE_ARMOR_REGEN_DELAY = 4
 
 Config.ELITE_AFFIXES = {
 	armored = {
-		displayName = "Blindado",
 		color = Color3.fromRGB(255, 196, 72),
 		armorMult = 2,
 		speedMult = 1,
 		cadenceMult = 1,
 	},
 	swift = {
-		displayName = "Veloz",
 		color = Color3.fromRGB(80, 220, 255),
 		armorMult = 1,
 		speedMult = 1.3,

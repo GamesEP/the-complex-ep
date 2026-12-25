@@ -6,6 +6,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Text = require(Shared.core.Text)
+
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
@@ -15,7 +18,8 @@ local ui = require(Client.ui.theme.Widgets)
 local ProgressTrack = require(script.Parent.ProgressTrack)
 
 export type Boss = {
-	name: string,
+	-- Its kind, as in `Config.ENEMIES`.
+	kind: string,
 	health: number,
 	maxHealth: number,
 	phase: number,
@@ -39,7 +43,7 @@ local function read(room: { [string]: any }): Boss?
 	local bossPhase = if type(room.BossPhase) == "number" then math.floor(room.BossPhase) else 1
 	if bossName ~= nil and bossMaxHealth > 0 and bossHealth > 0 then
 		return {
-			name = bossName,
+			kind = bossName,
 			health = bossHealth,
 			maxHealth = bossMaxHealth,
 			phase = bossPhase,
@@ -50,10 +54,13 @@ end
 
 local function BossHealthBar(props: any)
 	local ratio = math.clamp(props.health / props.maxHealth, 0, 1)
-	-- A compact plate has no room for the epithet or the maximum; the bar shows the share.
-	local name = if props.compact then string.split(props.name, " — ")[1] else props.name
-	local label = if props.phase >= 2 then `{name}  ·  FASE {props.phase}` else name
-	local health = math.ceil(props.health)
+	local name = Text.t(`enemy.{props.kind}.title`)
+	if props.compact then
+		-- No room for the epithet or the maximum; the bar shows the share.
+		name = string.split(name, " — ")[1]
+	end
+	local label = if props.phase >= 2 then Text.t("hud.boss.phase", { name = name, phase = props.phase }) else name
+	local health = Text.number(math.ceil(props.health))
 	local healthWidth = if props.compact then HEALTH_WIDTH_COMPACT else HEALTH_WIDTH
 
 	return React.createElement(ui.Panel, {
@@ -95,7 +102,7 @@ local function BossHealthBar(props: any)
 				TextSize = 14,
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = if props.compact then `{health}` else `{health} / {math.ceil(props.maxHealth)}`,
+				Text = if props.compact then health else `{health} / {Text.number(math.ceil(props.maxHealth))}`,
 			}),
 		}),
 		Track = React.createElement(ProgressTrack, {

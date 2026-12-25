@@ -153,6 +153,11 @@ attributes rather than replying to the client who fired them — that is the pat
 Getting this backwards produces the bug that is hardest to find: two sources of truth for one
 value, agreeing in every test and disagreeing on a slow connection.
 
+### A remote carries no sentences
+
+What a player reads is sent as `Text.msg(id, args)` and written on the client, in that player's
+language. See [localization.md](localization.md#the-server-sends-an-id).
+
 ### Attribute names come from the registry
 
 An attribute is addressed by nothing but its name, and nothing ties the server's spelling to the

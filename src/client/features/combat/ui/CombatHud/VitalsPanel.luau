@@ -6,6 +6,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Text = require(Shared.core.Text)
+
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
@@ -115,7 +118,7 @@ local function VitalsPanel(props: any)
 					TextSize = ui.labelSize(props.small),
 					TextColor3 = ui.HAZARD,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = "CABALLERO",
+					Text = Text.t("hud.knight"),
 				}),
 				Value = React.createElement("TextLabel", {
 					AnchorPoint = Vector2.new(1, 0),
@@ -167,25 +170,27 @@ local function VitalsPanel(props: any)
 				DoubleJumpBadge = if props.hasDoubleJump
 					then React.createElement(
 						PassiveBadge,
-						{ small = props.small, order = 1, color = ui.KINETIC, text = "2× SALTO" }
+						{ small = props.small, order = 1, color = ui.KINETIC, text = Text.t("hud.passive.doubleJump") }
 					)
 					else nil,
 				DoubleDashBadge = if props.hasDoubleDash
-					then React.createElement(
-						PassiveBadge,
-						{ small = props.small, order = 2, color = ui.BUFF_SPEED, text = "2× DASH" }
-					)
+					then React.createElement(PassiveBadge, {
+						small = props.small,
+						order = 2,
+						color = ui.BUFF_SPEED,
+						text = Text.t("hud.passive.doubleDash"),
+					})
 					else nil,
 				DashBoostBadge = if props.hasDashBoost
 					then React.createElement(
 						PassiveBadge,
-						{ small = props.small, order = 3, color = ui.HAZARD, text = "IMPULSO" }
+						{ small = props.small, order = 3, color = ui.HAZARD, text = Text.t("hud.passive.dashBoost") }
 					)
 					else nil,
 				SwiftDashBadge = if props.hasSwiftDash
 					then React.createElement(
 						PassiveBadge,
-						{ small = props.small, order = 4, color = ui.VITAL, text = "VELOZ" }
+						{ small = props.small, order = 4, color = ui.VITAL, text = Text.t("hud.passive.swiftDash") }
 					)
 					else nil,
 			})

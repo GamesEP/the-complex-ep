@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local ControlSchemes = require(Shared.features.controls.ControlSchemes)
 local Prompts = require(Shared.features.controls.Prompts)
 
@@ -37,6 +38,7 @@ local function SchemeCard(props: {
 	compact: boolean,
 })
 	local def = props.def
+	local title = Text.t(`settings.scheme.{def.id}.title`)
 	local border = if props.selected then ui.GOLD_OLD else ui.BRONZE_DARK
 	local bg = if props.selected then Color3.fromRGB(34, 26, 22) else ui.OBSIDIAN
 	return React.createElement("TextButton", {
@@ -73,7 +75,7 @@ local function SchemeCard(props: {
 				TextSize = if props.compact then 13 else 15,
 				TextColor3 = if props.selected then ui.GOLD_OLD else ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = if props.selected then `◆  {def.title}` else def.title,
+				Text = if props.selected then `◆  {title}` else title,
 			}),
 			Badge = React.createElement("TextLabel", {
 				ZIndex = CONTENT_Z,
@@ -85,7 +87,7 @@ local function SchemeCard(props: {
 				Font = ui.MONO_FONT,
 				TextSize = 10,
 				TextColor3 = if props.selected then ui.GOLD_OLD else ui.MUTED,
-				Text = def.badge,
+				Text = Text.t(`settings.scheme.{def.id}.badge`),
 			}, {
 				Corner = React.createElement(ui.Round, { radius = 2 }),
 			}),
@@ -101,7 +103,7 @@ local function SchemeCard(props: {
 			TextColor3 = ui.MUTED,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Text = def.summary,
+			Text = Text.t(`settings.scheme.{def.id}.summary`),
 		}),
 	})
 end
@@ -129,12 +131,12 @@ local function MouseOptionsSection(props: { settings: ControlSchemes.Settings, o
 			TextSize = 11,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = "OPCIONES DE APUNTADO CON RATÓN",
+			Text = Text.t("settings.mouse.heading"),
 		}),
 		Assist = React.createElement(ToggleRow, {
 			order = 2,
-			label = "Asistencia de cursor",
-			detail = "Engancha al enemigo bajo el cursor o en su cono cercano (OFF = dirección 100% libre).",
+			label = Text.t("settings.mouse.assist"),
+			detail = Text.t("settings.mouse.assist.detail"),
 			value = s.mouseAimAssist,
 			onToggle = function()
 				sendSetting({ mouseAimAssist = not s.mouseAimAssist })
@@ -142,8 +144,8 @@ local function MouseOptionsSection(props: { settings: ControlSchemes.Settings, o
 		}),
 		DashCursor = React.createElement(ToggleRow, {
 			order = 3,
-			label = "Dash hacia el cursor",
-			detail = "Por defecto (NO) el Dash sigue tus teclas de movimiento para esquivar mientras atacas al cursor.",
+			label = Text.t("settings.mouse.dash"),
+			detail = Text.t("settings.mouse.dash.detail"),
 			value = s.mouseDashToCursor,
 			onToggle = function()
 				sendSetting({ mouseDashToCursor = not s.mouseDashToCursor })
@@ -151,8 +153,8 @@ local function MouseOptionsSection(props: { settings: ControlSchemes.Settings, o
 		}),
 		Reticle = React.createElement(ToggleRow, {
 			order = 4,
-			label = "Indicador de mira en el suelo",
-			detail = "Muestra una marca sutil en el suelo y una flecha de dirección a tus pies.",
+			label = Text.t("settings.mouse.reticle"),
+			detail = Text.t("settings.mouse.reticle.detail"),
 			value = s.cursorReticle,
 			onToggle = function()
 				sendSetting({ cursorReticle = not s.cursorReticle })
@@ -224,7 +226,7 @@ local function KeybindSummary(props: { mode: Prompts.Mode, scheme: ControlScheme
 			TextSize = 11,
 			TextColor3 = ui.GOLD_OLD,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = "ATAJOS ACTIVOS",
+			Text = Text.t("settings.keys.heading"),
 		}),
 	}
 	for idx, row in ipairs(rows) do
@@ -314,7 +316,7 @@ function ControlsPanel.children(
 		TextColor3 = ui.MUTED,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		Text = "Mando y táctil mantienen apuntado por movimiento automáticamente. Santuario siempre se coloca a tus pies.",
+		Text = Text.t("settings.parity"),
 	})
 	return children
 end

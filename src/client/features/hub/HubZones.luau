@@ -13,6 +13,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Text = require(Shared.core.Text)
+
 local Diagnostics = require(script.Parent.Parent.Parent.core.Diagnostics)
 local Flags = require(ReplicatedStorage:WaitForChild("Shared").core.Flags)
 
@@ -101,7 +104,14 @@ function HubZones.dismissTree()
 	dismiss("tree")
 end
 
-local function bindZone(world: Instance, zone: Zone)
+local function writePrompt(prompt: ProximityPrompt, stand: string)
+	-- Or Roblox may translate our own translation.
+	prompt.AutoLocalize = false
+	prompt.ActionText = Text.t(`prompt.{stand}.action`)
+	prompt.ObjectText = Text.t(`prompt.{stand}.object`)
+end
+
+local function bindZone(world: Instance, stand: string, zone: Zone)
 	local model = world:FindFirstChild(zone.model, true)
 	local trigger = if model then model:FindFirstChild("Trigger") else nil
 	if not trigger or not trigger:IsA("BasePart") then
@@ -116,6 +126,8 @@ local function bindZone(world: Instance, zone: Zone)
 	zone.trigger = trigger
 	local prompt = trigger:FindFirstChildWhichIsA("ProximityPrompt")
 	if prompt then
+		-- The room is Studio's and its prompts carry the Spanish; each player reads their own here.
+		writePrompt(prompt, stand)
 		if zone.isShop then
 			gateShopPrompt(prompt)
 		end
@@ -166,8 +178,7 @@ local function bindWeaponRack(world: Instance, onInteract: (() -> ())?): BasePar
 	end
 	local prompt = anchor:FindFirstChildWhichIsA("ProximityPrompt") or Instance.new("ProximityPrompt")
 	prompt.Name = "WeaponRackPrompt"
-	prompt.ActionText = "Examinar Armas"
-	prompt.ObjectText = "Armería del Santuario"
+	writePrompt(prompt, "weapons")
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 12
@@ -201,8 +212,8 @@ function HubZones.start(callbacks: ZoneCallbacks?)
 	}
 
 	local world = workspace:WaitForChild("World")
-	for _, entry in zones do
-		bindZone(world, entry)
+	for stand, entry in zones do
+		bindZone(world, stand, entry)
 	end
 	local rackAnchor = bindWeaponRack(world, given.onInteractWeaponRack)
 

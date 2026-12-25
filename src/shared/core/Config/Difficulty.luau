@@ -4,9 +4,7 @@
 local Config = {}
 
 export type DifficultyDef = {
-	displayName: string,
-	shortName: string,
-	description: string,
+	id: string,
 	color: Color3,
 	countMultiplier: number,
 	damageMultiplier: number,
@@ -20,9 +18,7 @@ Config.DIFFICULTY_ORDER = { "easy", "normal", "hard", "deadzone" }
 
 Config.DIFFICULTIES = {
 	easy = {
-		displayName = "Fácil",
-		shortName = "FÁCIL",
-		description = "Menos enemigos, más lentos y con daño reducido.",
+		id = "easy",
 		color = Color3.fromRGB(68, 227, 123),
 		countMultiplier = 0.72,
 		damageMultiplier = 0.6,
@@ -30,9 +26,7 @@ Config.DIFFICULTIES = {
 		healthMultiplier = 0.75,
 	},
 	normal = {
-		displayName = "Normal",
-		shortName = "NORMAL",
-		description = "Equilibrio estándar de la fortaleza.",
+		id = "normal",
 		color = Color3.fromRGB(222, 174, 72),
 		countMultiplier = 1.0,
 		damageMultiplier = 1.0,
@@ -40,9 +34,7 @@ Config.DIFFICULTIES = {
 		healthMultiplier = 1.0,
 	},
 	hard = {
-		displayName = "Difícil",
-		shortName = "DIFÍCIL",
-		description = "Hordas más densas, rápidos y golpes duros.",
+		id = "hard",
 		color = Color3.fromRGB(255, 122, 56),
 		countMultiplier = 1.35,
 		damageMultiplier = 1.25,
@@ -50,9 +42,7 @@ Config.DIFFICULTIES = {
 		healthMultiplier = 1.2,
 	},
 	deadzone = {
-		displayName = "Zona Muerta",
-		shortName = "ZONA MUERTA",
-		description = "Extremo: oleadas masivas, enemigos veloces y daño letal.",
+		id = "deadzone",
 		color = Color3.fromRGB(255, 46, 76),
 		countMultiplier = 1.7,
 		damageMultiplier = 1.55,

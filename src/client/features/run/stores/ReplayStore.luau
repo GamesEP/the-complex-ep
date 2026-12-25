@@ -11,7 +11,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
-local Config = require(ReplicatedStorage:WaitForChild("Shared").core.Config)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local ReplayStore = {}
 
@@ -58,11 +60,15 @@ function ReplayStore.releaseLeave(heldUntil: number)
 	end
 end
 
+function ReplayStore.isReady(choice: string, trip: string): boolean
+	return choice == "again" and trip ~= "going"
+end
+
 function ReplayStore.status(choice: string, trip: string): string
 	if trip == "going" or choice == "leave" then
-		return "VUELVE AL LOBBY"
+		return Text.t("result.status.leaving")
 	end
-	return if choice == "again" then "LISTO" else "ELIGIENDO…"
+	return Text.t(if ReplayStore.isReady(choice, trip) then "result.status.ready" else "result.status.choosing")
 end
 
 -- "again" with no deadline is a vote that has its result: the next run is about to start.
@@ -72,12 +78,12 @@ end
 
 function ReplayStore.again(s: Situation): Button
 	if s.trip == "going" then
-		return { label = "VIAJANDO…", enabled = false, countdown = false }
+		return { label = Text.t("result.travelling"), enabled = false, countdown = false }
 	elseif isStarting(s) then
-		return { label = "CARGANDO…", enabled = false, countdown = false }
+		return { label = Text.t("result.loading"), enabled = false, countdown = false }
 	end
 	return {
-		label = if s.isGroup then "OTRA VEZ JUNTOS" else "REINTENTAR RUN",
+		label = Text.t(if s.isGroup then "result.again" else "result.again.solo"),
 		enabled = s.choice ~= "again",
 		countdown = s.isGroup and s.endsAt > 0,
 	}
@@ -85,11 +91,11 @@ end
 
 function ReplayStore.leave(s: Situation): Button
 	if s.trip == "going" then
-		return { label = "VIAJANDO…", enabled = false, countdown = false }
+		return { label = Text.t("result.travelling"), enabled = false, countdown = false }
 	end
 	local leavesNow = s.isGroup and s.choice == "leave" and not s.leaveHeld
 	return {
-		label = if leavesNow then "SALIR YA" else "VOLVER AL LOBBY",
+		label = Text.t(if leavesNow then "result.leave.now" else "result.leave"),
 		enabled = not s.leaveHeld,
 		countdown = false,
 	}
@@ -105,9 +111,9 @@ end
 function ReplayStore.note(s: Situation): string?
 	-- A new answer clears the failure: the attribute keeps it until the next trip or run.
 	if s.trip == "failed" and s.choice == "" then
-		return "No se pudo volver al Lobby. Inténtalo de nuevo."
+		return Text.t("result.leaveFailed")
 	elseif isStarting(s) and s.othersGoing then
-		return "Esperando a que los demás vuelvan al Lobby…"
+		return Text.t("result.waiting")
 	end
 	return nil
 end

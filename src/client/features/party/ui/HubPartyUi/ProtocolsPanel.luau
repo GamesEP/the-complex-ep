@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local Protocols = require(Shared.features.run.Protocols)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -207,7 +208,7 @@ local function headerRow(view: ProtocolChoice.View, sizes: Sizes, props: Props, 
 		ZIndex = 5,
 	}, {
 		Title = label({
-			text = "PROTOCOLOS",
+			text = Text.t("hub.tab.protocols"),
 			font = ui.DISPLAY_FONT,
 			textSize = 19,
 			color = ui.GOLD_OLD,
@@ -227,7 +228,7 @@ local function headerRow(view: ProtocolChoice.View, sizes: Sizes, props: Props, 
 				hoverId = "protocols_back",
 				width = 84,
 				height = 28,
-				text = "AGENTES",
+				text = Text.t("hub.tab.roster"),
 				rimColor = ui.BRONZE,
 				textColor = ui.PARCHMENT,
 				hovered = props.hoveredKey == "protocols_back",

@@ -8,6 +8,7 @@
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
+local Text = require(script.Parent.Parent.Parent.core.Text)
 
 local DebugCommands = {}
 
@@ -196,7 +197,7 @@ function DebugCommands.enemyCatalog(): { EnemyCatalogEntry }
 				table.insert(out, {
 					kind = kind,
 					weapon = variant.weapon,
-					label = `{spec.displayName} ({weaponLabel})`,
+					label = `{Text.t(`enemy.{kind}.name`)} ({weaponLabel})`,
 					isBoss = isBoss,
 				})
 			end
@@ -204,7 +205,7 @@ function DebugCommands.enemyCatalog(): { EnemyCatalogEntry }
 			table.insert(out, {
 				kind = kind,
 				weapon = nil,
-				label = spec.displayName,
+				label = Text.t(`enemy.{kind}.name`),
 				isBoss = isBoss,
 			})
 		end

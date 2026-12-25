@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local Prompts = require(Shared.features.controls.Prompts)
 
 local UpgradeStore = {}
@@ -141,30 +142,15 @@ function UpgradeStore.rarityColor(card: CardData): Color3?
 end
 
 local function kindLabel(card: CardData, willReplace: boolean?): string
-	if card.kind == "replaceAbility" or willReplace == true then
-		return "REEMPLAZAR"
-	elseif card.kind == "upgradeAbility" then
-		return "SUBIR NIVEL"
-	elseif card.kind == "newAbility" then
-		return "HABILIDAD"
-	elseif card.kind == "stat" then
-		return "ESTADÍSTICA"
-	elseif card.kind == "passive" then
-		return "PASIVA"
-	elseif card.kind == "infusion" then
-		return "INFUSIÓN"
-	elseif card.kind == "duo" then
-		return "DÚO"
-	end
-	return string.upper(card.category)
+	local kind = if willReplace == true then "replaceAbility" else card.kind
+	return Text.t(`upgrades.kind.{kind}`)
 end
 
 -- The small label on a card: its kind, prefixed by its rarity above Común ("ÉPICA · HABILIDAD").
 function UpgradeStore.categoryLabel(card: CardData, willReplace: boolean?): string
 	local label = kindLabel(card, willReplace)
-	local def = card.rarity and Config.UPGRADE_RARITIES[card.rarity]
-	if def and card.rarity ~= "common" then
-		return `{def.displayName} · {label}`
+	if card.rarity and Config.UPGRADE_RARITIES[card.rarity] and card.rarity ~= "common" then
+		return `{Text.t(`rarity.{card.rarity}`)} · {label}`
 	end
 	return label
 end

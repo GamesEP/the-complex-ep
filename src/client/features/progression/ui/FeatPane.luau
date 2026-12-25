@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -123,14 +124,14 @@ local function featRow(props: {
 			size = UDim2.new(1, -(textX + SIDE_WIDTH + 2 * GAP), 1, 0),
 			children = {
 				Title = Parts.label({
-					text = def.title,
+					text = Text.t(`feat.{def.id}.title`),
 					font = ui.TITLE_FONT,
 					textSize = if props.isNarrow then 14 else 16,
 					size = UDim2.new(1, 0, 0, TITLE_LINE),
 					order = 1,
 				}),
 				Ask = Parts.label({
-					text = def.ask,
+					text = Text.t(`feat.{def.id}.ask`, { n = def.target or Config.PARTY_MAX_PLAYERS }),
 					color = ui.PARCHMENT,
 					size = UDim2.new(1, 0, 0, if props.isNarrow then 2 * LINE else LINE),
 					alignY = if props.isNarrow then Enum.TextYAlignment.Top else nil,
@@ -145,7 +146,10 @@ local function featRow(props: {
 			size = UDim2.new(0, SIDE_WIDTH, 1, 0),
 			children = {
 				State = Parts.label({
-					text = if isDone then "CUMPLIDA" elseif item.state == "unknown" then "" else "PENDIENTE",
+					text = if isDone
+						then Text.t("tree.feat.done")
+						elseif item.state == "unknown" then ""
+						else Text.t("tree.feat.pending"),
 					font = ui.MONO_FONT,
 					textSize = sizes.small,
 					color = if isDone then ui.TEXT else ui.MUTED,
@@ -154,7 +158,7 @@ local function featRow(props: {
 					order = 1,
 				}),
 				Reward = Parts.label({
-					text = `+{def.reward} {Config.CURRENCY_NAME}`,
+					text = Text.t("tree.feat.reward", { n = def.reward, currency = Text.t("currency.name") }),
 					font = ui.MONO_FONT,
 					color = if isDone then ui.PARCHMENT else ui.TEXT,
 					size = UDim2.new(1, 0, 0, LINE),
@@ -163,7 +167,7 @@ local function featRow(props: {
 				}),
 				Badge = if def.badgeKey
 					then Parts.label({
-						text = "INSIGNIA",
+						text = Text.t("tree.feat.badge"),
 						font = ui.MONO_FONT,
 						textSize = sizes.small,
 						color = ui.GOLD_OLD,

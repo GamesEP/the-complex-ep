@@ -6,6 +6,7 @@ local React = require(Packages.react)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local Client = script:FindFirstAncestor("Client")
 local hooks = require(Client.ui.hooks)
@@ -104,7 +105,7 @@ local function buildDifficultyButtons(currentDiff: string): { [string]: any }
 	for i, diffId in ipairs(Config.DIFFICULTY_ORDER) do
 		local def = Config.DIFFICULTIES[diffId]
 		buttons[`Diff_{diffId}`] = React.createElement(DevPrimitives.ChipButton, {
-			text = def.shortName,
+			text = Text.t(`difficulty.{diffId}.short`),
 			active = currentDiff == diffId,
 			accent = def.color,
 			order = i,
@@ -174,6 +175,8 @@ local function RunTab(props: { world: Instance })
 	local currentDiff = world.Difficulty or Config.DEFAULT_DIFFICULTY
 	local runState = world.RunState or "preparing"
 	local sandbox = world.DebugSandbox == true
+	local roomId: string? = world.RoomName
+	local roomName = if roomId and roomId ~= "" then Text.t(`room.{roomId}.name`) else "-"
 
 	return React.createElement("Frame", {
 		Size = UDim2.new(1, 0, 0, 0),
@@ -186,7 +189,7 @@ local function RunTab(props: { world: Instance })
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Summary = React.createElement(ui.Title, {
-			text = `Estado: {tostring(runState):upper()} · P{currentFloor}/{Config.FLOORS_PER_RUN} · S{currentRoom}/{world.RoomCount or Config.ROOMS_PER_FLOOR} ({world.RoomName or "-"})`,
+			text = `Estado: {tostring(runState):upper()} · P{currentFloor}/{Config.FLOORS_PER_RUN} · S{currentRoom}/{world.RoomCount or Config.ROOMS_PER_FLOOR} ({roomName})`,
 			font = ui.MONO_FONT,
 			textSize = 11,
 			color = ui.KINETIC,

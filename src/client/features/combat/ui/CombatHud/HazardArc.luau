@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local Prompts = require(Shared.features.controls.Prompts)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
@@ -83,7 +84,7 @@ local function abilityTimer(binding)
 		if secs >= 10 then
 			return string.format("%.0f", math.ceil(secs))
 		end
-		return string.format("%.1f", secs)
+		return Text.number(secs, 1)
 	end)
 end
 
@@ -122,7 +123,7 @@ local function abilityActuator(spec: AbilitySlotSpec, props: any, touch: boolean
 		subColor = ui.TEXT,
 		prompt = Prompts.unless(Prompts.slot(slot, props.activeSlot, mode, scheme), props.taken, mode, scheme),
 		-- A phone's actuators have no room for it.
-		tag = if level >= 2 and not touch then `N{level}` else nil,
+		tag = if level >= 2 and not touch then Text.t("hud.abilityLevel", { level = level }) else nil,
 		interactive = true,
 		onPress = if touch
 			then spec.touchAction
@@ -157,10 +158,10 @@ local function HazardArc(props: any)
 			fillColor = if props.grabbed then ui.GRAB else ui.HEAVY,
 			fill = if props.chargingHeavy then props.heavyCharge else nil,
 			fillTransparency = 0.55,
-			label = if props.grabbed then "SOLTAR" else "ATK",
+			label = Text.t(if props.grabbed then "hud.attack.escape" else "hud.attack"),
 			subLabel = if props.grabbed
 				then `{props.grabProgress}/{props.grabGoal}`
-				elseif props.chargingHeavy then "CARGA"
+				elseif props.chargingHeavy then Text.t("hud.attack.charging")
 				else nil,
 			subColor = if props.grabbed then ui.GRAB elseif props.chargingHeavy then ui.HEAVY else ui.MUTED,
 			action = "attack",
@@ -174,7 +175,7 @@ local function HazardArc(props: any)
 			position = dashPos,
 			ringColor = ui.KINETIC,
 			fill = props.dashCharge,
-			label = "DSH",
+			label = Text.t("hud.dash"),
 			subLabel = props.dashSubLabel,
 			prompt = Prompts.unless(Prompts.prompt("dash", mode, scheme), props.taken, mode, scheme),
 			interactive = touch,
@@ -188,7 +189,7 @@ local function HazardArc(props: any)
 			fill = props.blockCharge,
 			fillColor = if props.blocking then ui.HAZARD else ui.GUARD,
 			fillTransparency = if props.blocking then 0.52 else 0.78,
-			label = "BLK",
+			label = Text.t("hud.block"),
 			action = "block",
 			interactive = touch,
 			onPress = CombatInput.beginBlock,
@@ -204,7 +205,7 @@ local function HazardArc(props: any)
 			ringColor = OVERCHARGE_COLOR,
 			fill = 1,
 			fillColor = OVERCHARGE_COLOR,
-			label = "SOB",
+			label = Text.t("hud.overcharge"),
 			interactive = true,
 			onPress = CombatInput.overcharge,
 		})

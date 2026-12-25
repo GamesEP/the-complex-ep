@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -63,7 +64,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 				TextSize = 13,
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = `{activeInvite.fromName} te convoca a su escuadrón ({math.ceil(inviteRemain)}s)`,
+				Text = Text.t("hub.invite", { name = activeInvite.fromName, s = math.ceil(inviteRemain) }),
 				ZIndex = 5,
 			}),
 			TimerTrack = React.createElement("Frame", {
@@ -98,7 +99,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 					Font = ui.TITLE_FONT,
 					TextSize = 12,
 					TextColor3 = ui.TEXT,
-					Text = "ACEPTAR",
+					Text = Text.t("hub.invite.accept"),
 					ZIndex = 6,
 					[React.Event.Activated] = function()
 						Remotes.RespondInvite:FireServer(activeInvite.partyId, true)
@@ -115,7 +116,7 @@ local function InviteToastStack(props: InviteToastStackProps): any
 					Font = ui.TITLE_FONT,
 					TextSize = 12,
 					TextColor3 = ui.TEXT,
-					Text = "RECHAZAR",
+					Text = Text.t("hub.invite.decline"),
 					ZIndex = 6,
 					[React.Event.Activated] = function()
 						Remotes.RespondInvite:FireServer(activeInvite.partyId, false)
@@ -217,7 +218,7 @@ local function HubHeader(props: HubHeaderProps)
 				TextColor3 = ui.GOLD_OLD,
 				TextStrokeColor3 = ui.INK,
 				TextStrokeTransparency = 0.25,
-				Text = "EL COMPLEJO  ·  VESTÍBULO DEL SANTUARIO",
+				Text = Text.t("hub.title"),
 				ZIndex = 5,
 			}),
 		}),

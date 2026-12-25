@@ -18,6 +18,7 @@ local Difficulty = require(Shared.core.Difficulty)
 local PartyRules = require(Shared.features.party.PartyRules)
 local ProtocolNotice = require(Shared.features.party.ProtocolNotice)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 local Reunion = require(Shared.features.party.Reunion)
 
 local GroupProtocols = require(script.Parent.GroupProtocols)
@@ -96,7 +97,7 @@ local function syncProtocols()
 			table.insert(groups, group)
 		end
 	end
-	GroupProtocols.sync(world, groups, function(player: Player, text: string)
+	GroupProtocols.sync(world, groups, function(player: Player, text: Text.Message)
 		notify(player, "notice", { tone = "warn", text = text })
 	end)
 end
@@ -131,8 +132,8 @@ function PartyService.setDifficulty(player: Player, diffId: string): boolean
 		notify(player, "notice", {
 			tone = "warn",
 			text = if err == "not_leader"
-				then "Solo el líder puede cambiar la dificultad."
-				else "No se pudo cambiar la dificultad.",
+				then Text.msg("party.difficulty.notLeader")
+				else Text.msg("party.difficulty.failed"),
 		})
 		return false
 	end
@@ -157,8 +158,8 @@ function PartyService.setProtocols(player: Player, text: string)
 		notify(player, "notice", {
 			tone = "warn",
 			text = if err == "not_leader"
-				then "Solo el líder puede elegir los protocolos."
-				else "No se pudieron cambiar los protocolos.",
+				then Text.msg("party.protocols.notLeader")
+				else Text.msg("party.protocols.failed"),
 		})
 		return
 	end
@@ -177,7 +178,9 @@ function PartyService.createParty(player: Player, privacy: string)
 	if not party then
 		notify(player, "notice", {
 			tone = "warn",
-			text = if err == "party_locked" then "El grupo está iniciando una run." else "No se pudo crear el grupo.",
+			text = if err == "party_locked"
+				then Text.msg("party.create.launching")
+				else Text.msg("party.create.failed"),
 		})
 		return
 	end
@@ -194,8 +197,8 @@ function PartyService.setPartyPrivacy(player: Player, privacy: string)
 		notify(player, "notice", {
 			tone = "warn",
 			text = if err == "not_leader"
-				then "Solo el líder puede cambiar la privacidad."
-				else "No se pudo actualizar el grupo.",
+				then Text.msg("party.privacy.notLeader")
+				else Text.msg("party.privacy.failed"),
 		})
 		return
 	end
@@ -205,15 +208,15 @@ end
 function PartyService.joinParty(player: Player, partyId: string)
 	local ok, err = PartyRules.joinOpen(state, player.UserId, partyId)
 	if not ok then
-		local text = "No se pudo unir al grupo."
+		local text = Text.msg("party.join.failed")
 		if err == "party_full" then
-			text = "El grupo ya está completo (4/4)."
+			text = Text.msg("party.join.full", { n = Config.PARTY_MAX_PLAYERS })
 		elseif err == "party_private" then
-			text = "Ese grupo es privado (requiere invitación)."
+			text = Text.msg("party.join.private")
 		elseif err == "party_locked" then
-			text = "Ese grupo ya está entrando en una run."
+			text = Text.msg("party.join.launching")
 		elseif err == "kicked" then
-			text = "Te expulsaron de ese grupo. Solo puedes volver con una invitación."
+			text = Text.msg("party.join.kicked")
 		end
 		notify(player, "notice", { tone = "warn", text = text })
 		return
@@ -224,7 +227,7 @@ end
 function PartyService.invitePlayer(player: Player, targetUserId: number)
 	local target = Players:GetPlayerByUserId(math.floor(targetUserId))
 	if not target then
-		notify(player, "notice", { tone = "warn", text = "Ese jugador ya no está en el Hub." })
+		notify(player, "notice", { tone = "warn", text = Text.msg("party.invite.gone") })
 		return
 	end
 	-- A solo player gets a private party for it, so inviting is 1 click.
@@ -237,15 +240,15 @@ function PartyService.invitePlayer(player: Player, targetUserId: number)
 		soloProtocols[player]
 	)
 	if not invite then
-		local text = "No se pudo enviar la invitación."
+		local text = Text.msg("party.invite.failed")
 		if err == "not_leader" then
-			text = "Solo el líder puede invitar jugadores."
+			text = Text.msg("party.invite.notLeader")
 		elseif err == "party_full" then
-			text = "Tu grupo ya está lleno (4/4)."
+			text = Text.msg("party.invite.full", { n = Config.PARTY_MAX_PLAYERS })
 		elseif err == "already_in_party" then
-			text = "Ese jugador ya está en tu grupo."
+			text = Text.msg("party.invite.alreadyIn")
 		elseif err == "already_invited" then
-			text = "Ya invitaste a ese jugador. Espera unos segundos."
+			text = Text.msg("party.invite.alreadySent")
 		end
 		notify(player, "notice", { tone = "warn", text = text })
 		return
@@ -257,7 +260,7 @@ function PartyService.invitePlayer(player: Player, targetUserId: number)
 		fromName = player.DisplayName,
 		expiresAt = invite.expiresAt,
 	})
-	notify(player, "notice", { tone = "info", text = `Invitación enviada a {target.DisplayName}.` })
+	notify(player, "notice", { tone = "info", text = Text.msg("party.invite.sent", { name = target.DisplayName }) })
 end
 
 function PartyService.respondInvite(player: Player, partyId: string, accept: boolean)
@@ -265,15 +268,15 @@ function PartyService.respondInvite(player: Player, partyId: string, accept: boo
 	notify(player, "inviteCleared", { partyId = partyId })
 	if not ok then
 		local text = if res == "invite_expired"
-			then "La invitación expiró."
-			elseif res == "party_full" then "El grupo se llenó antes de aceptar."
-			else "No se pudo responder a la invitación."
+			then Text.msg("party.reply.expired")
+			elseif res == "party_full" then Text.msg("party.reply.full")
+			else Text.msg("party.reply.failed")
 		notify(player, "notice", { tone = "warn", text = text })
 		return
 	end
 	-- Before the sync: a client shows one notice, and why the protocols went off matters more.
 	if res == "joined" then
-		notify(player, "notice", { tone = "info", text = "Te uniste al grupo." })
+		notify(player, "notice", { tone = "info", text = Text.msg("party.joined") })
 	end
 	syncAllPlayers()
 end
@@ -289,7 +292,7 @@ function PartyService.leaveParty(player: Player)
 		if newLeaderId then
 			local newLeader = Players:GetPlayerByUserId(newLeaderId)
 			if newLeader then
-				notify(newLeader, "notice", { tone = "info", text = "Ahora eres el líder del grupo." })
+				notify(newLeader, "notice", { tone = "info", text = Text.msg("party.newLeader") })
 			end
 		end
 	end
@@ -300,14 +303,14 @@ function PartyService.kickMember(player: Player, targetUserId: number)
 	local ok, err = PartyRules.kick(state, player.UserId, targetId)
 	if not ok then
 		if err == "not_leader" then
-			notify(player, "notice", { tone = "warn", text = "Solo el líder puede expulsar miembros." })
+			notify(player, "notice", { tone = "warn", text = Text.msg("party.kick.notLeader") })
 		end
 		return
 	end
 	syncAllPlayers()
 	local kicked = Players:GetPlayerByUserId(targetId)
 	if kicked then
-		notify(kicked, "notice", { tone = "warn", text = "Fuiste expulsado del grupo." })
+		notify(kicked, "notice", { tone = "warn", text = Text.msg("party.kicked") })
 	end
 end
 
@@ -336,7 +339,7 @@ function PartyService.reunite(player: Player, ticket: PartyRules.Ticket)
 	for _, userId in ipairs(told) do
 		local member = Players:GetPlayerByUserId(userId)
 		if member then
-			notify(member, "notice", { tone = "info", text = "Tu grupo sigue junto." })
+			notify(member, "notice", { tone = "info", text = Text.msg("party.reunited") })
 		end
 	end
 	syncAllPlayers()
@@ -349,7 +352,7 @@ function PartyService.requestLaunch(player: Player)
 		Telemetry.reject(player, "StartRun", "paused")
 		notify(player, "launchFailed", {
 			reason = "paused",
-			text = "Las runs están en pausa por mantenimiento. Prueba en unos minutos.",
+			text = Text.msg("party.launch.paused"),
 		})
 		return
 	end
@@ -357,9 +360,9 @@ function PartyService.requestLaunch(player: Player)
 		PartyRules.lockForRun(state, player.UserId, soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
 	if not payload then
 		local text = if err == "not_leader"
-			then "Solo el líder del grupo puede iniciar la run."
-			elseif err == "party_locked" then "La run ya se está iniciando..."
-			else "No se pudo iniciar la run."
+			then Text.msg("party.launch.notLeader")
+			elseif err == "party_locked" then Text.msg("party.launch.already")
+			else Text.msg("party.launch.failed")
 		notify(player, "notice", { tone = "warn", text = text })
 		return
 	end
@@ -382,9 +385,9 @@ function PartyService.requestLaunch(player: Player)
 			PartyRules.unlockParty(state, payload.partyId)
 			syncAllPlayers()
 			local msg = if reason == "teleport_cooldown"
-				then "Espera un par de segundos antes de volver a iniciar."
-				elseif reason == "unavailable" then "Este lobby no tiene un place de Run publicado al que ir."
-				else "No se pudo iniciar el teletransporte a la run. Intenta nuevamente."
+				then Text.msg("party.launch.cooldown")
+				elseif reason == "unavailable" then Text.msg("party.launch.unavailable")
+				else Text.msg("party.launch.teleport")
 			notify(player, "launchFailed", {
 				reason = reason or "error",
 				text = msg,
@@ -393,7 +396,7 @@ function PartyService.requestLaunch(player: Player)
 	end
 end
 
-function PartyService.unlockPlayerParty(player: Player, errorText: string?)
+function PartyService.unlockPlayerParty(player: Player, errorText: Text.Message?)
 	local party = PartyRules.getPlayerParty(state, player.UserId)
 	if party then
 		PartyRules.unlockParty(state, party.id)
@@ -401,7 +404,7 @@ function PartyService.unlockPlayerParty(player: Player, errorText: string?)
 	end
 	notify(player, "launchFailed", {
 		reason = "teleport_failed",
-		text = errorText or "El teletransporte falló. El grupo fue desbloqueado.",
+		text = errorText or Text.msg("party.launch.teleportFailed"),
 	})
 end
 
@@ -413,11 +416,7 @@ function PartyService.forget(player: Player)
 	if newLeaderId then
 		local newLeader = Players:GetPlayerByUserId(newLeaderId)
 		if newLeader then
-			notify(
-				newLeader,
-				"notice",
-				{ tone = "info", text = "El líder anterior salió. Ahora eres líder del grupo." }
-			)
+			notify(newLeader, "notice", { tone = "info", text = Text.msg("party.newLeader.left") })
 		end
 	end
 end

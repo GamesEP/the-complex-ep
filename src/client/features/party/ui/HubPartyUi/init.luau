@@ -30,6 +30,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
 local Charm = require(Packages.charm)
@@ -99,16 +100,16 @@ type PartyTabsBarProps = {
 
 local function PartyTabsBar(props: PartyTabsBarProps)
 	local tabs: { Tab } = {
-		{ id = "squad", label = "ESCUADRÓN", count = `({props.squadCount}/{Config.PARTY_MAX_PLAYERS})` },
+		{ id = "squad", label = Text.t("hub.tab.squad"), count = `({props.squadCount}/{Config.PARTY_MAX_PLAYERS})` },
 		{
 			id = "protocols",
-			label = "PROTOCOLOS",
+			label = Text.t("hub.tab.protocols"),
 			count = if props.protocols.count > 0 then props.protocols.bonus else "",
 		},
-		{ id = "roster", label = "AGENTES", count = `({props.rosterCount}/{Config.HUB_MAX_PLAYERS})` },
+		{ id = "roster", label = Text.t("hub.tab.roster"), count = `({props.rosterCount}/{Config.HUB_MAX_PLAYERS})` },
 	}
 	if props.hasBlessings then
-		local blessings: Tab = { id = "blessings", label = "BENDICIONES", count = "" }
+		local blessings: Tab = { id = "blessings", label = Text.t("hub.tab.blessings"), count = "" }
 		table.insert(tabs, 3, blessings)
 	end
 	local hasCounts = (props.width - TAB_GAP * (#tabs - 1)) / #tabs >= COUNTED_TAB_WIDTH
@@ -194,7 +195,7 @@ local function HubPartyHeader(props: { compact: boolean, touch: boolean, onClose
 			TextStrokeTransparency = 0.25,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
-			Text = "PORTAL DEL SANTUARIO  ·  ESCUADRÓN",
+			Text = Text.t("hub.panel"),
 			ZIndex = 6,
 		}),
 		CloseButton = React.createElement("TextButton", {
@@ -522,24 +523,24 @@ function screen.start(deps: Props?)
 			PartyStore.addInvite({
 				partyId = payload.partyId,
 				fromUserId = payload.fromUserId or 0,
-				fromName = tostring(payload.fromName or "Agente"),
+				fromName = tostring(payload.fromName or Text.t("hub.invite.someone")),
 				expiresAt = if type(payload.expiresAt) == "number"
 					then payload.expiresAt
 					else t + Config.PARTY_INVITE_SECONDS,
 			})
 		elseif kind == "inviteCleared" and type(payload) == "table" and type(payload.partyId) == "string" then
 			PartyStore.removeInvite(payload.partyId)
-		elseif kind == "notice" and type(payload) == "table" and type(payload.text) == "string" then
+		elseif kind == "notice" and type(payload) == "table" and type(payload.text) == "table" then
 			local tone: "info" | "warn" | "error" = if payload.tone == "error"
 				then "error"
 				elseif payload.tone == "warn" then "warn"
 				else "info"
-			PartyStore.showNotice(tone, payload.text, t)
+			PartyStore.showNotice(tone, Text.render(payload.text), t)
 		elseif kind == "launchFailed" then
 			PartyStore.setLaunching(false)
-			local msg = if type(payload) == "table" and type(payload.text) == "string"
-				then payload.text
-				else "No se pudo iniciar la run."
+			local msg = if type(payload) == "table" and type(payload.text) == "table"
+				then Text.render(payload.text)
+				else Text.t("party.launch.failed")
 			PartyStore.showNotice("error", msg, t, 6)
 		end
 	end)

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
@@ -23,13 +24,13 @@ local DISPLAY_ORDER = 56
 
 local NOTICES = {
 	loading = {
-		text = "Cargando tu progreso…",
+		text = Text.t("profile.loading"),
 		accent = ui.KINETIC,
 		delay = Config.PROFILE_NOTICE_DELAY,
 		duration = nil :: number?,
 	},
 	unsaved = {
-		text = "No pudimos cargar tu progreso. Lo que ganes en esta sesión no se guardará.",
+		text = Text.t("profile.unsaved"),
 		accent = ui.EMBER,
 		delay = 0,
 		duration = Config.PROFILE_NOTICE_SECONDS :: number?,

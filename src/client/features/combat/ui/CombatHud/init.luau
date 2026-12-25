@@ -30,6 +30,7 @@ local StarterGui = game:GetService("StarterGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Text = require(Shared.core.Text)
 local Blessings = require(Shared.features.monetization.Blessings)
 local CombatModifiers = require(Shared.features.combat.CombatModifiers)
 local Prompts = require(Shared.features.controls.Prompts)
@@ -279,7 +280,7 @@ local function CombatHud(props: any): any
 		}),
 		BossBar = if boss
 			then React.createElement(BossHealthBar.BossHealthBar, {
-				name = boss.name,
+				kind = boss.kind,
 				health = boss.health,
 				maxHealth = boss.maxHealth,
 				phase = boss.phase,

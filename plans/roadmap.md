@@ -1367,10 +1367,10 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     **Hazañas** tab, and a Roblox badge for four of them (ids in `Config.ENV_IDS`).
   - **Verify:** Each feat pays once and never again after rejoining; badges awarded on a published
     server.
-  - **Checked 2026-12-25:** offline only (`make check`): when each of the 12 is met, one payment each, the count
-    of 25 and of 3 runs, and a profile saved before them.
-  - **Remaining:** all of it in Studio: earning one with one player and its notice, the tab at 667×375 and with a
-    gamepad, and rejoining. With 2+ clients: the group feats, the rescues and the runs in a row. In Creator Hub:
+  - **Checked 2026-12-25:** offline: when each of the 12 is met, one payment each, the count of 25 and of 3 runs,
+    and a profile saved before them. In Studio with one player: `Primer Descenso` on finishing floor 1, its notice
+    and its 50 Cenizas, and the tab at 1920×1080, 2560×1080, 1024×768 and 667×375 with nothing cut or crossed.
+  - **Remaining:** the tab with a gamepad, and rejoining. With 2+ clients: the group feats, the rescues and the runs in a row. In Creator Hub:
     the four badges of each universe (every id is still `0`), then one awarded on a published server, also to
     somebody who had the feat before.
 

@@ -241,6 +241,8 @@ function PartyService.invitePlayer(player: Player, targetUserId: number)
 			text = "Tu grupo ya está lleno (4/4)."
 		elseif err == "already_in_party" then
 			text = "Ese jugador ya está en tu grupo."
+		elseif err == "already_invited" then
+			text = "Ya invitaste a ese jugador. Espera unos segundos."
 		end
 		notify(player, "notice", { tone = "warn", text = text })
 		return

@@ -65,6 +65,10 @@ export type State = {
 	playerParty: { [number]: string },
 	-- invites[targetId][partyId] = Invite
 	invites: { [number]: { [string]: Invite } },
+	-- invited[targetId][fromId] = until when that player cannot invite them again: declining an
+	-- invitation must not bring the next one at once. By player and not by party, because whoever wants
+	-- to insist can make a new party.
+	invited: { [number]: { [number]: number } },
 	-- Who came back from a run and may still be regrouped, by user id.
 	returns: { [number]: Ticket },
 	-- Who left or was kicked from the group of a run, by `departureKey`. It outlives their connection:
@@ -92,6 +96,7 @@ function PartyRules.new(): State
 		parties = {},
 		playerParty = {},
 		invites = {},
+		invited = {},
 		returns = {},
 		departed = {},
 	}
@@ -125,6 +130,16 @@ function PartyRules.pruneExpiredInvites(state: State, now: number): { Invite }
 		end
 		if next(bucket) == nil then
 			state.invites[targetId] = nil
+		end
+	end
+	for targetId, senders in pairs(state.invited) do
+		for fromId, untilTime in pairs(senders) do
+			if now >= untilTime then
+				senders[fromId] = nil
+			end
+		end
+		if next(senders) == nil then
+			state.invited[targetId] = nil
 		end
 	end
 	return expired
@@ -396,6 +411,12 @@ function PartyRules.invite(state: State, leaderId: number, targetId: number, now
 		return nil, "target_locked"
 	end
 
+	local senders: { [number]: number } = state.invited[targetId] or {}
+	if senders[leaderId] then
+		return nil, "already_invited"
+	end
+	state.invited[targetId] = senders
+
 	local bucket = state.invites[targetId]
 	if not bucket then
 		bucket = {}
@@ -408,6 +429,7 @@ function PartyRules.invite(state: State, leaderId: number, targetId: number, now
 		expiresAt = now + Config.PARTY_INVITE_SECONDS,
 	}
 	bucket[party.id] = invite
+	senders[leaderId] = invite.expiresAt
 	return invite, nil
 end
 
@@ -473,6 +495,7 @@ function PartyRules.respondInvite(
 	end
 	table.insert(party.members, targetId)
 	state.playerParty[targetId] = party.id
+	state.invited[targetId] = nil
 	return true, "joined"
 end
 
@@ -553,6 +576,7 @@ end
 
 function PartyRules.removePlayer(state: State, userId: number): (string?, number?)
 	state.invites[userId] = nil
+	state.invited[userId] = nil
 	state.returns[userId] = nil
 	local _, reason, newLeader = PartyRules.leave(state, userId)
 	return reason, newLeader
@@ -603,6 +627,11 @@ local function testParties()
 
 	local inv2 = PartyRules.invite(s, 101, 105, 200)
 	assert(inv2 ~= nil, "re-invite succeeds")
+	assert(PartyRules.respondInvite(s, 105, p1.id, false, 201), "105 declines")
+	local _, errAgain = PartyRules.invite(s, 101, 105, 202)
+	assert(errAgain == "already_invited", "the same player cannot insist at once")
+	local soon = 200 + Config.PARTY_INVITE_SECONDS
+	assert(PartyRules.invite(s, 101, 105, soon), "and can once that time is over")
 	local okAcc, resAcc = PartyRules.respondInvite(s, 105, p1.id, true, 205)
 	assert(okAcc and resAcc == "joined" and #p1.members == 4, "valid invite joins private party")
 

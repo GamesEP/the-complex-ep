@@ -68,7 +68,7 @@ un móvil baja de 30 FPS, se baja este número.)*
 | | |
 |---|---|
 | Máximo de jugadores por grupo | 4 (`Config.PARTY_MAX_PLAYERS`) |
-| Tiempo para responder a una invitación | 20 segundos (`Config.PARTY_INVITE_SECONDS`) |
+| Tiempo para responder a una invitación, y para poder volver a invitar al mismo jugador | 20 segundos (`Config.PARTY_INVITE_SECONDS`) |
 
 **Habla con el cliente mediante:** el grupo de cada jugador, su rol (líder o miembro) y si el
 grupo es abierto o privado, como atributos en el jugador. Invitar, aceptar, rechazar, entrar,

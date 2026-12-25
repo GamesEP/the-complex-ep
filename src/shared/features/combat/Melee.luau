@@ -66,10 +66,11 @@ function Melee.nextStep(step: number, lastAt: number, now: number, hits: number,
 end
 
 -- The horizontal part of a direction, as a unit vector — or nil when there is none, so a caller
--- with a straight-down aim falls back to the way the player is facing rather than to NaN.
+-- with a straight-down aim falls back to the way the player is facing rather than to NaN. The same for
+-- one too long to measure: each part of a client's aim can be finite and its length not.
 function Melee.flat(direction: Vector3): Vector3?
 	local flat = Vector3.new(direction.X, 0, direction.Z)
-	if flat.Magnitude < 1e-3 then
+	if flat.Magnitude < 1e-3 or flat.Magnitude == math.huge then
 		return nil
 	end
 	return flat.Unit
@@ -349,6 +350,7 @@ local function testComboAndGeometry()
 	)
 
 	assert(Melee.flat(Vector3.new(0, -3, 0)) == nil, "a vertical direction has no flat part")
+	assert(Melee.flat(Vector3.new(1e30, 0, 1e30)) == nil, "nor one whose length is infinite")
 end
 
 local function testTargetPicking()

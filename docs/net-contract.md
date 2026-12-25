@@ -88,7 +88,7 @@ are about *what this player may do there*.
 |---|---|---|---|
 | `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility`, `Overcharge` | Run | `fighting`, `standing` | `Overcharge` (rate 2): whether the player owns the passive and the meter is full is the handler's |
 | `Block`, `HeavyCharge`, `HeavyAttack` | Run | `standing` | Each carries a release; see below |
-| `RetryRun`, `ReturnToHub` | Run | — | Which run state allows a retry is `RunDirector`'s |
+| `RetryRun`, `ReturnToHub` | Run | — | What they mean depends on the run state, and that is `RunDirector`'s: once the run is over they are the two answers to a vote ([run.md](run.md#playing-again)) |
 | `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | Lobby | — | |
 | `BuyTreeNode`, `BuyUnlockable`, `BuyPerk` | Lobby | — | Which ids exist, are open and can be afforded is `ProgressionService`'s ([progression.md](progression.md)) |
 | `ChooseDifficulty`, `StartRun` | both | — | Mean something in both: the Lobby wires them to the party, a Run to its start screen |

@@ -19,6 +19,8 @@ How 1–4 player downed state, 5-second proximity ally revives, the 20-second wi
 - **Client visuals & animation (`ReviveVisuals.luau`, `PlayerAnimator.luau`, `CombatInput/Status.luau`):** `ReviveVisuals` renders an 8-stud diegetic ground ring and overhead `BillboardGui` (`CAÍDO` / `REANIMANDO X.Xs`) over every downed player; `PlayerAnimator` applies `CombatAnim.downedPose` while `Downed == true` and yields completely to Roblox's death animation once `Humanoid.Health <= 0`; `CombatInput`'s `Status.syncMovementPolicy` locks locomotion (`WalkSpeed = 0`, `JumpPower = 0`, `AutoRotate = false`) while `Downed`, `WipeReviveActive`, or `RunState == "defeat"`.
 - **HUD (`CombatHud/SquadVitals.luau`, `CombatHud/UrgentOverlays.luau`):** Displays compact **Co-op Squad Vitals** strips beneath top-left `Vitals` whenever teammates are present (showing HP bars and `CAÍDO` / `REAN. XX%` / `ATRAPADO` badges) plus a bottom-center `DownedBanner` when the local player is downed (hidden while `WipeReviveModal` is open).
 
+A finished revive counts for each rescuer towards the run's titles ([run.md](run.md#titles)).
+
 ## Co-op Scaling & Abandonment Rescaling
 
 - [`DifficultyScaling.luau`](../src/shared/features/enemies/DifficultyScaling.luau) scales wave enemy counts (`COOP_WAVE_COUNT_SCALE`, strictly clamped to `Config.MAX_ACTIVE_ENEMIES = 25` by `Waves.capWave`) and boss health (`COOP_BOSS_HEALTH_SCALE`, never duplicating bosses) for `1..4` players.

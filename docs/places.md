@@ -208,12 +208,14 @@ them:
 
 ## Travelling between places
 
-`server/features/travel/Travel` is the only module that teleports; the pure half is
-`shared/features/travel/TravelPlan` (with a `selfTest`).
+`server/features/travel/Travel` is the only module that teleports. Its pure half is in
+`shared/features/travel/`, both with a `selfTest`: `TravelPlan` (where a teleport may go and what its
+data may be believed about) and `ReturnTrips` (who is on the way home, and what comes after a failure).
 
 - **Lobby → Run.** `StartRun` reaches `PartyService.requestLaunch`, which calls
   `Travel.launchParty`. It teleports the party to `Environment.id("RUN_PLACE_ID")` with a fresh
-  `ReservedServerId` and the launch as teleport data.
+  `ReservedServerId` and the launch as teleport data, with this Lobby's server id and the party's
+  privacy, for the way back.
 - **Arriving.** `Travel.arrival(player)` parses `GetJoinData().TeleportData` through
   `TravelPlan.parseArrival`, which trusts nothing about its shape — teleport data passes through
   the client. `RunDirector` uses it for the difficulty and starts the run by itself once the
@@ -221,7 +223,8 @@ them:
   only needed with no arrival data (Studio, or a direct join). The start screen shows whenever
   `RunState` is `preparing`, so an arriving party can see it during that wait, and for longer if a
   saved profile is slow to load ([run.md](run.md#waiting-for-saved-profiles)).
-- **Run → Lobby.** `ReturnToHub` calls `Travel.returnToLobby` (`LOBBY_PLACE_ID`).
+- **Run → Lobby.** `Travel.returnToLobby(players)` (`LOBBY_PLACE_ID`), one teleport for everyone who
+  leaves together. See [the way back](#the-way-back).
 - **No destination.** `TravelPlan.canTeleport` is false when the universe is unpublished
   (`GameId == 0`), the id is unregistered (`0`) or it is this place. The Lobby then answers
   `launchFailed / unavailable`; the Run falls back to resetting to its own start screen, so a
@@ -230,6 +233,38 @@ them:
 Both ids are per universe and live in `Config.ENV_IDS` ([environments.md](environments.md)).
 The develop universe has both (`87370482122621` Lobby, `110709537241356` Run). **Production's
 are still `0`: its second place has not been created.**
+
+### The way back
+
+A group goes back to the Lobby server it left, and is put back together there
+([hub-and-party.md](hub-and-party.md#back-from-a-run)).
+
+- **Home** is the server the leader left from (`TeleportOptions.ServerInstanceId`), or the first one
+  known. The leader is whoever most arrivals name: each client could have written its own.
+- **The ticket** is the teleport data home: the Run's server id, the leader, the privacy, the
+  difficulty, and everyone this Run saw. That includes players who left earlier, so that early and late
+  returners list each other.
+- **`Attr.Player.ReturnTrip`** is `"going"` from the request, `"failed"` when the trip is over for good
+  and the player can ask again, and `""` once a new run starts.
+- **Failures are retried**, up to `Config.RETURN_ATTEMPTS` (4) teleports. Failures of one group within
+  `RETURN_BATCH_SECONDS` share the next one.
+
+  | Result | Next |
+  |---|---|
+  | Home is full, gone or refuses | A public Lobby, with everybody of the trip who is still here |
+  | A public Lobby is full | Another one, also with everybody |
+  | `Flooded` | The same again after 15 s |
+  | `Failure`, or an error from the call | The same again after 1 s; from the second attempt on, a public Lobby |
+  | `IsTeleporting` | Nothing: another teleport is under way. If that was the one home and it fails too, a public Lobby |
+  | Neither gone nor failed in `RETURN_SILENT_SECONDS` (30) | `"failed"` |
+
+- **A player is paid before every attempt**, retries included ([progression.md](progression.md)).
+- **A new run cancels what is pending** (`Travel.cancelReturns`). A teleport Roblox has already accepted
+  cannot be called back, so somebody can still be taken out just after the run starts.
+
+Roblox does not document whether a full or closed server fails once per player or once for the group,
+nor that `ServerInstanceId` always lands there. The rules are written to work either way; only a
+published server can show which one it is.
 
 ### What makes the trip short
 
@@ -365,6 +400,9 @@ still the button was not pressed.
 
 ## Not done
 
+- **The way back as a group has never run on a published server**: landing in the same Lobby, what a
+  full or closed one reports, and the regrouping. It needs two accounts. `make smoke-teleport` reads any
+  `travel/*failed*` record as a failure, so a return that worked on its second attempt fails there.
 - **The group trip is confirmed by play, not measured.** The developer played a full game with 2 or
   more players on the published version (reported 2026-12-23), so a party does land in one Run. Only
   the one-player trip has records and timings. A teleport that fails for one member is still

@@ -7,7 +7,7 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 ## The Hub room & Tunables
 
 - **World:** the Hub room is Studio-owned: `places/lobby/Workspace/World/` (`ComplexHub` and `Spawn`), authored in Studio and brought back with `make pull PLACE=lobby` ([places.md](places.md#the-lobby-world)). It is no longer a Lune-generated model in `assets/models/`, and the Lobby does not mount `assets/models/`. Lighting and atmosphere are the place's own properties.
-- **Config:** [`src/shared/core/Config/Hub.luau`](../src/shared/core/Config/Hub.luau) (`HUB_MAX_PLAYERS = 24`, `PARTY_MAX_PLAYERS = 4`, `PARTY_INVITE_SECONDS = 20`, `TELEPORT_RETRY_COOLDOWN`, `RUN_ARRIVAL_MIN_SECONDS`, `RUN_ARRIVAL_MAX_SECONDS`).
+- **Config:** [`src/shared/core/Config/Hub.luau`](../src/shared/core/Config/Hub.luau) (`HUB_MAX_PLAYERS = 24`, `PARTY_MAX_PLAYERS = 4`, `PARTY_INVITE_SECONDS = 20`, `TELEPORT_RETRY_COOLDOWN`, `RUN_ARRIVAL_MIN_SECONDS`, `RUN_ARRIVAL_MAX_SECONDS`, and `RETURN_ATTEMPTS`, `RETURN_BATCH_SECONDS`, `RETURN_SILENT_SECONDS`, `REUNION_SETTLE_SECONDS` for the way back).
 - **Place IDs:** `LOBBY_PLACE_ID` and `RUN_PLACE_ID` live per universe under `Config.ENV_IDS` in [`src/shared/core/Config/Environments.luau`](../src/shared/core/Config/Environments.luau) and resolve via `Environment.id(...)`. Both are set for the develop universe and `0` for production.
 
 ## The Shared Lobby
@@ -31,7 +31,7 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 
 ## Party State Machine & Remotes
 
-- **Pure rules:** [`src/shared/features/party/PartyRules.luau`](../src/shared/features/party/PartyRules.luau) (`selfTest` verified by `make test`). Handles open/private creation, open join (capped at 4), private invitations with `20 s` TTL, accept/decline, leader-only kick & difficulty/privacy changes, automatic leader transfer to the longest-standing remaining member on leave/disconnect, and run-launch locking.
+- **Pure rules:** [`src/shared/features/party/PartyRules.luau`](../src/shared/features/party/PartyRules.luau) (`selfTest` verified by `make test`). Handles open/private creation, open join (capped at 4), private invitations with `20 s` TTL, accept/decline, leader-only kick & difficulty/privacy changes, automatic leader transfer to the longest-standing remaining member on leave/disconnect, run-launch locking, and regrouping after a run ([below](#back-from-a-run)). Inviting without a party opens a private one (`inviteWithParty`) and undoes it if the invitation cannot be sent.
 - **Server (`PartyService.luau`):** Replicates `PartyId`, `PartyRole`, `PartyPrivacy`, `PartyDifficulty`, `PartyLocked`, and `PartyOrder` onto each `Player`, sweeps expired invites, pushes private invite toasts and error notices over `Remotes.PartyEvent`, and cleans up in `onPlayerRemoving`.
 - **Contracted remotes (`Contract.luau`):** `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` (all declared `place = Place.LOBBY`, so the Dispatcher refuses to connect them in the Run), `ChooseDifficulty` and `StartRun` (no `place`: the Lobby wires them to the party, a Run wires them to its start screen), and `ReturnToHub` (`place = Place.RUN`). See [net-contract.md](net-contract.md#places-and-phases).
 - **Client UI:** [`PartyStore.luau`](../src/client/features/party/stores/PartyStore.luau) (tested offline under `make test ONLY=ui`) and [`HubPartyUi/`](../src/client/features/party/ui/HubPartyUi/init.luau) (`init.luau`, `HubState`, `HubHeader`, `SquadPanel`, `HubRosterPanel` — unified Reliquia Gótica window containing its close button, compact `ESCUADRÓN` / `AGENTES` tabs, squad roster, difficulty selector, scrollable `Active = true` Hub player list, and countdown invite toast).
@@ -40,11 +40,25 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 
 Teleporting is [`Travel`](../src/server/features/travel/Travel.luau) (pure half: [`TravelPlan`](../src/shared/features/travel/TravelPlan.luau)); how a trip works and what keeps it short is in [places.md](places.md#travelling-between-places). From the party's side:
 
-- `StartRun` reaches `PartyService.requestLaunch`, which locks the party and hands the launch (`{ partyId, leaderId, difficulty, members }`) to `Travel.launchParty`. The party travels into one fresh reserved Run server, with the launch plus a send stamp as teleport data.
+- `StartRun` reaches `PartyService.requestLaunch`, which locks the party and hands the launch (`{ partyId, leaderId, difficulty, members, privacy }`) to `Travel.launchParty`. The party travels into one fresh reserved Run server, with the launch plus a send stamp as teleport data.
 - When there is nowhere to go (`RUN_PLACE_ID == 0`, an unpublished universe, or this place itself) or the teleport fails, the party is unlocked and the leader gets a `launchFailed` notice over `PartyEvent`. A repeat attempt inside `TELEPORT_RETRY_COOLDOWN` is refused.
-- The Run reads the arrival data and starts by itself once the party is in, so nobody has to press start again. They can see the start screen while the Run waits for the rest of the party or for a saved profile to load ([run.md](run.md#waiting-for-saved-profiles)); a Run opened with no arrival data (Studio, direct join) shows its start screen. **Volver al hub** (`ReturnToHub`) on `RunResult` calls `Travel.returnToLobby`, and falls back to resetting to the Run's own start screen where there is no Lobby to go to.
+- The Run reads the arrival data and starts by itself once the party is in, so nobody has to press start again. They can see the start screen while the Run waits for the rest of the party or for a saved profile to load ([run.md](run.md#waiting-for-saved-profiles)); a Run opened with no arrival data (Studio, direct join) shows its start screen. `ReturnToHub` leaves for the Lobby at once mid-run; once the run is over it is an answer to the vote ([run.md](run.md#playing-again)). Where there is no Lobby to go to, the Run resets to its own start screen.
+
+## Back from a run
+
+A group that comes back from a run is still a party (`plans/gdd/systems.md`, Seguir juntos). Each player arrives with a ticket in the teleport data ([places.md](places.md#the-way-back)), and `Travel.watchTickets` hands it to `PartyService.reunite`. The rules are `PartyRules.reunite`:
+
+- **Only players whose tickets name the same run and list each other are joined.** Teleport data passes through the client, so one ticket alone proves nothing, and everyone in a newly formed party must list everyone.
+- **The first one back waits without a party**, with the run's difficulty as their own. The second one forms it, and all its members get `Tu grupo sigue junto.`
+- **Leader, order, privacy and difficulty are what most of the tickets say.** Two that disagree decide nothing: the party is private, on the default difficulty, and the lower user id leads.
+- **The original leader leads if they are back within `REUNION_SETTLE_SECONDS` (20) of the party forming**; until then, the oldest one present. After that the lead stays where it is.
+- **A late one follows a companion only into a party that companion leads**, never into a stranger's, and only if there is room and it has not launched. That party keeps the leader and settings it has.
+- **Whoever left that group, or was kicked, is not brought back** by sending the ticket again (`State.departed`); an invitation still works. Losing the connection does not count as leaving.
+- A launch whose teleport fails keeps all this. Known gap: a companion who returns while the party is locked for that launch is not added when it unlocks, and needs an invitation.
 
 ## Not Yet Verified
+
+- Regrouping after a run, with two real accounts on a published server: the rules are only covered by `PartyRules.selfTest`.
 
 - **The teleport between the places has only been run with one player** ([places.md](places.md#what-has-been-verified)). A party of 2+ landing on the same reserved server is not recorded.
 - Multi-client Studio Play (2–4 clients) confirming players see and walk through each other in the Lobby, private invite acceptance, kick, and leader disconnect transfer.

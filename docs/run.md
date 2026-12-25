@@ -8,12 +8,14 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 
 | Module | Realm | Responsibility |
 |---|---|---|
-| [`Config/Run.luau`](../src/shared/core/Config/Run.luau) | Shared | `ROOMS_PER_FLOOR = 5`, `FLOORS_PER_RUN = 5`, `BLAST_DOOR_TRIGGER_Z = -60`, `BLAST_DOOR_TRIGGER_HALF_X = 12`. |
+| [`Config/Run.luau`](../src/shared/core/Config/Run.luau) | Shared | `ROOMS_PER_FLOOR = 5`, `FLOORS_PER_RUN = 5`, `REPLAY_VOTE_SECONDS = 30`, `REPLAY_DEPART_SECONDS = 20`, `BLAST_DOOR_TRIGGER_Z = -60`, `BLAST_DOOR_TRIGGER_HALF_X = 12`. |
 | [`Config/Floors.luau`](../src/shared/core/Config/Floors.luau) | Shared | `MAX_ACTIVE_ENEMIES = 25` and the 5-floor encounter pools (`Config.FLOORS[1..5]`): Floor 1 warm-up (no boss), Floors 2–5 randomized rooms + Room 5 Boss (**Oh**, **My**, **Gon**, **OhMyGon**). |
 | [`FloorGenerator.luau`](../src/shared/features/run/FloorGenerator.luau) | Shared (pure) | Generates randomized 5×5 `RunPlan` with zero back-to-back duplicate rooms/arenas. Tested offline by `make test`. |
 | [`RunFlow.luau`](../src/shared/features/run/RunFlow.luau) | Shared (pure) | Multi-floor immutable state machine (`preparing` -> `fighting` -> `transition` -> `victory` / `defeat`), `isFloorBoundary`, kill counter (summoned enemies are left out), cleared floors and bosses, `totals` for the payout, summary metrics, and `inDoorZone(pos)`. Tested offline by `make test`. |
 | [`WorldBuilder.luau`](../src/server/features/world/WorldBuilder.luau) | Server | Moves the Studio-owned maps (`Workspace.Maps`: `ComplexArena`, `ComplexArenaCross`, `ComplexArenaReactor`, `ComplexArenaCorridor`, `ComplexArenaVault`) into `ServerStorage` at boot, then clones and swaps the room's arena safely via `swapArena` without dropping players ([places.md](places.md#the-run-world)). |
-| [`RunDirector/`](../src/server/features/run/RunDirector/init.luau) | Server | Owns active `RunFlow` + `RunPlan`, Difficulty, `StartRun` / `RetryRun`, arena swapping, floor-exit upgrade auto-resolve, generation tokens, wipe detection, and `workspace.World` attributes. Its [`BlastDoor`](../src/server/features/run/RunDirector/BlastDoor.luau) sibling tweens the North Blast Door and remembers when it opened. |
+| [`RunDirector/`](../src/server/features/run/RunDirector/init.luau) | Server | Owns active `RunFlow` + `RunPlan`, Difficulty, `StartRun` / `RetryRun`, arena swapping, floor-exit upgrade auto-resolve, generation tokens, wipe detection, and `workspace.World` attributes. Its [`BlastDoor`](../src/server/features/run/RunDirector/BlastDoor.luau) sibling tweens the North Blast Door and remembers when it opened; [`ReplayBoard`](../src/server/features/run/RunDirector/ReplayBoard.luau) runs the vote after the run ([below](#playing-again)). |
+| [`ReplayVote.luau`](../src/shared/features/run/ReplayVote.luau) | Shared (pure) | The vote's rules: who is asked, what a second press means, when it is decided, how long the leavers are waited for. |
+| [`RunTitles.luau`](../src/shared/features/run/RunTitles.luau) / [`RunTally.luau`](../src/server/features/run/RunTally.luau) | Shared (pure) / Server | One title per player at the end, and the counters behind it ([below](#titles)). |
 | [`WaveDirector.luau`](../src/server/features/enemies/WaveDirector.luau) | Server | Executes the waves for the current room (`runRoom(waves, onRoomCleared)`), enforces `MAX_ACTIVE_ENEMIES` (`Waves.capWave`), uses active arena obstacles, and aborts cleanly via generation tokens (`stop()`). |
 | [`StartScreen.luau`](../src/client/features/run/ui/StartScreen.luau) | Client UI | Pre-run Difficulty + Start Run screen (visible only when `World.RunState == "preparing"`). |
 | [`RunResult.luau`](../src/client/features/run/ui/RunResult.luau) | Client UI | End-of-run Victory / Defeat summary plate displaying floor progress (`PISO 01..05`), total rooms (`0..25`), time, kills, the Cenizas earned ([progression.md](progression.md#the-result-screen)), and `REINTENTAR RUN`. |
@@ -26,13 +28,16 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 - `DoorOpen` (`boolean`): `true` when the North Blast Door has slid open after a room clear
 - `Difficulty` (`"easy" | "normal" | "hard" | "deadzone"`)
 - `RunStartedAt`, `RunElapsed`, `RunKills`, `RoomsCleared`
+- `ReplayEndsAt`: server time at which the vote closes; `0` with no vote or no deadline
+
+On each `Player`: `ReplayChoice` (`""`, `"again"`, `"leave"`), `ReturnTrip` ([places.md](places.md#the-way-back)) and `RunTitle` (a `RunTitles` id, absent until the run ends).
 
 ## Room transitions & retry invariants
 
 1. Clearing all waves in any room but the last of Floor 5 transitions `RunState` to `"transition"`, opens `ComplexArena.BlastDoor` (`DoorLeft` / `DoorRight` slide apart `8.4` studs, `DoorStatusBar` turns `#44F098`), plays `doorOpen`, and enqueues a zero-pause 1-of-3 upgrade offer for every player.
 2. After the door slide finishes (`BLAST_DOOR_ANIM_SECONDS`, preventing accidental instant transitions when finishing the last enemy near the North wall), stepping into the open North Blast Door doorway (`Z <= -60`, `|X| <= 12`) clears leftover drops, projectiles, and active `Santuario` VFX zones, repositions all players to `SPAWN_OFFSET`, closes the door, and launches the next room.
 3. Clearing the last room of Floor 5 (OhMyGon) auto-resolves any pending upgrades, plays `bossOhVictory`, and sets `RunState = "victory"`. Entering a boss room plays the boss-specific cue from `CombatAudio.bossEntryCue` (`bossOhEntry`, `bossMyEntry`, `bossGonEntry`, `bossOhMyGonEntry`). Crossing any other floor boundary (`RunFlow.isFloorBoundary`) also auto-resolves pending upgrades, so nobody carries a queue across floors. If every player dies during combat/transition, `UpgradeService.resetAll()` clears open offers, `runDefeat` plays, and `RunState` switches to `"defeat"`.
-4. `RetryRun` increments `runGeneration`, stops active wave loops, clears enemies/drops/projectiles/zones, resets player upgrades, health, and client predicted cooldowns/selected slot (`UpgradeService.resetAll`, `CombatService.resetPlayerForRun`, `RunStartedAt` signal), closes the door, and starts a fresh Room 1 with a new starter 1-of-3 offer.
+4. A new run after the vote increments `runGeneration`, stops active wave loops, clears enemies/drops/projectiles/zones, resets player upgrades, health, and client predicted cooldowns/selected slot (`UpgradeService.resetAll`, `CombatService.resetPlayerForRun`, `RunStartedAt` signal), closes the door, and starts a fresh Room 1 with a new starter 1-of-3 offer.
 
 ## Remotes
 
@@ -40,9 +45,28 @@ Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated 
 
 - `ChooseDifficulty(diffId: string)` — allowed while `RunState == "preparing"`.
 - `StartRun()` — transitions `preparing` -> Room 1 `fighting`, once every profile has settled (below). In a Run reached by teleport this happens on its own once the party has arrived (`RUN_ARRIVAL_MIN_SECONDS` / `RUN_ARRIVAL_MAX_SECONDS`), using the arrival data's difficulty; the start button is only needed when there is no arrival data (Studio, direct join). The start screen itself shows whenever `RunState` is `preparing`, so a teleported party can see it during that wait, and for longer if a profile is slow to load. In the Lobby the same remote goes to the party instead ([hub-and-party.md](hub-and-party.md)).
-- `RetryRun()` — restarts from `victory` or `defeat` back to Room 1 `fighting`, with the same wait.
+- `RetryRun()` — the answer "play again" once the run is over; ignored before that.
+- `ReturnToHub()` — once the run is over, the answer "back to the Lobby". Before that it takes the sender there at once. They are paid first (below).
 
-- `ReturnToHub()` — takes the sender to the Lobby, mid-run or from the result screen. They are paid first (below).
+## Playing again
+
+After `victory` or `defeat` each player chooses between another run and the Lobby (`plans/gdd/systems.md`, Seguir juntos). `ReplayBoard` opens with `RunState` and closes when a run starts or resets; it only asks `RunDirector` to launch.
+
+- **It is decided** when everyone has answered, or after `REPLAY_VOTE_SECONDS`. No answer means the Lobby. An answer can be changed until then.
+- **Alone there is no deadline**, and an answer acts at once.
+- **A second `leave` goes home alone, at once**, without waiting for the result.
+- **Who votes** is whoever is here and not on their way home, read again every step. A late join is asked too.
+- **The leavers go in one trip, and the others wait for them to be gone**, up to `REPLAY_DEPART_SECONDS` each: enemy counts and boss health read the number of players in the server.
+- **A player whose trip fails is back in the vote** with no answer. If the others already chose to stay, that player is in their next run. If nobody stayed, the group is asked again.
+- **With no Lobby to go to** (a place file in Studio), the run restarts for everyone if anybody chose to stay, and otherwise resets to the start screen.
+
+## Titles
+
+`RunTally` counts, per player: damage, kills, parries, revives, the best style reached above D, and damage to bosses. The features that see each one report it through `start(deps)`. When the run ends, `RunTitles.pick` gives each player the title of the counter they had the largest share of, with no repeats; whoever is left gets a neutral one. It ranks nobody and pays nothing.
+
+- Damage is the health an enemy actually lost. Poison and a parried shot sent back count for nobody.
+- A player who leaves is dropped from the tally before the titles are given.
+- An admin command that jumps to another room after the run ended leaves the old titles on until the next run.
 
 ## Paying for the run
 
@@ -53,7 +77,7 @@ Declared in [`Remotes.luau`](../src/shared/core/Net/Remotes.luau) and validated 
   been paid for this run yet.
 - `payRun(totals, final)`, with `RunFlow.totals`: everyone, after a cleared room and at the end of the
   run, always before `RunState` changes. `final` is `true` when the run is over.
-- `payLeaver(player, totals)`: one player, before `ReturnToHub` teleports them.
+- `payLeaver(player, totals)`: one player, before each attempt to teleport them to the Lobby.
 
 ## Waiting for saved profiles
 
@@ -63,7 +87,8 @@ and the automatic start after a teleport all go through `launchOnceSettled` in `
 - It waits until everyone in the server is settled: their profile is ready, or has failed to load
   ([persistence.md](persistence.md)). With everyone settled already, the run starts at once.
 - Someone who joins during the wait is waited for too. Someone who leaves no longer counts, and if
-  everyone leaves, nothing starts.
+  everyone leaves, nothing starts. After a vote it is `ReplayBoard` that waits, because meanwhile the
+  last player who wanted the run may leave.
 - `RunState` does not change while it waits, so the start screen stays up, for a party that
   teleported in too, and the difficulty can still be changed. A second `StartRun` or `RetryRun` does nothing.
 - If the run changes in the meantime (an admin jumps to a room, or resets it), the wait ends and

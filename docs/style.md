@@ -34,6 +34,8 @@ requires the style feature by path.
   parried, dodged and barrier-absorbed hits do not: they were the right answer.
 - **`perfectDodge`** from `CombatDodge.onDodged` (`CD-05`).
 
+The best score of the run, above letter D, also counts towards the result titles ([run.md](run.md#titles)).
+
 ## Live, reset and decay
 
 `StyleService.start({ isInRun, isPaused })` takes RunDirector's two predicates. Outside a fought

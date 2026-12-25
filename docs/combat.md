@@ -817,6 +817,9 @@ The public names (`CombatService.hurt`, `.stun`, `.block`, `.useAbility`, the de
 assigned on `init` from the parts, so callers and the Run's wiring never name a part. Each
 Heartbeat steps the hitboxes, then the boomerangs, then the heal zones.
 
+Damage, kills and parries also count towards the titles at the end of the run ([run.md](run.md#titles)),
+through callbacks the Run's wiring injects.
+
 ### CombatInput
 
 `init` is the public API (`beginAttack`, `dash`, `castSlot`, `beginKnockback`, …) and owns one

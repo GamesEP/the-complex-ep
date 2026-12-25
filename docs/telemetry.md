@@ -59,8 +59,10 @@ Two things feed it:
   that say which thing in whose session, rather than a sentence to grep later.
 
 `travel/*` is the area the place split reports in: `arrived` (with `tripMs`), `launch-failed`,
-`return-failed`, `init-failed`, and the dev smoke test's `smoke-*` codes
-([places.md](places.md#the-smoke-test)). `make logs ARGS="--area travel --since 10"` is the
+`returned` (a teleport home Roblox accepted: how many, and to `home` or `public`), `return-failed` (with
+`count`, a call that failed and may be retried; with `userId`, a trip that is over), `init-failed`, and
+the dev smoke test's `smoke-*` codes ([places.md](places.md#the-smoke-test)). `party/reunited` says a
+group was put back together in the Lobby. `make logs ARGS="--area travel --since 10"` is the
 read-back for a trip you just made.
 
 The buffer is bounded twice: distinct causes are counted rather than repeated, and the tail is

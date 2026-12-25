@@ -22,11 +22,13 @@ The profile itself, and what `update` promises, is in [persistence.md](persisten
 |---|---|---|
 | A room is cleared | Everyone in the server | Only if it wins the run |
 | Defeat | Everyone in the server | Yes |
-| `ReturnToHub`, unless the run has not started | The player leaving, before the teleport starts | Yes |
+| A trip to the Lobby, unless the run has not started | Each player leaving, before every teleport attempt | Yes |
 | A profile turns `ready` after one of these | That player, with the totals of the last payment made to everyone | Same as that payment |
 
 - **Payment comes before `RunState` changes**, so the result screen never opens on a payment that
   has not arrived.
+- **The run is paid before the vote to play again opens**, so the next run never starts with the last one
+  owed ([run.md](run.md#playing-again)).
 - **A teleport is paid before it starts.** Afterwards the next server may hold the profile, and
   `update` refuses. For the same reason nothing is paid from a `forget`.
 - "Final" only decides whether `run-paid` is recorded. A player whose teleport fails keeps playing

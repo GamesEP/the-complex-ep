@@ -521,8 +521,8 @@ local function returnedTogether(state: State, party: Party, runId: string): { nu
 	return group
 end
 
--- What more than half of the group's tickets say, or nil: a forged one never speaks for the others.
--- With two that disagree there is no telling which one it is, and neither counts.
+-- What more than half of the group's tickets say, or nil. With two that disagree there is no telling
+-- which one is forged, and neither counts.
 local function majority(state: State, group: { number }, read: (Ticket) -> any): any
 	local votes: { [any]: number } = {}
 	for _, userId in ipairs(group) do

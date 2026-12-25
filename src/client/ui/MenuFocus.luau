@@ -31,6 +31,15 @@ type Options = {
 	isCovered: (() -> boolean)?,
 }
 
+-- Whether a gamepad press belongs to whatever has the focus: the D-pad is then walking a menu, such as
+-- the settings window over the fight. A keyboard's keys never do, even with a selection active.
+function MenuFocus.takes(input: InputObject): boolean
+	local kind = input.UserInputType.Value
+	return GuiService.SelectedObject ~= nil
+		and kind >= Enum.UserInputType.Gamepad1.Value
+		and kind <= Enum.UserInputType.Gamepad8.Value
+end
+
 -- Called from the menu's root; the ref goes on the button that gets the focus.
 function MenuFocus.use(options: Options): any
 	local first = React.useRef(nil :: GuiObject?)

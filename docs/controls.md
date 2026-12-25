@@ -58,7 +58,9 @@ never is.
 Defaults are stamped on join before the read returns. **A patch that arrives while the table is still
 being read is applied again on top of it**: discarding the read would save the defaults over every
 field the player had not touched. Nothing is written before the read has answered, so a player who
-leaves in that moment loses that change and keeps the rest. A Studio session without API access gets no
+leaves in that moment loses that change and keeps the rest. For the same reason, when the read has failed
+`SETTINGS_LOAD_ATTEMPTS` times that session saves nothing: what the player changes lasts until they leave the
+server, and `load-failed` goes to the log. A Studio session without API access gets no
 store and keeps in-session switching only.
 
 ## Sound and picture
@@ -130,7 +132,8 @@ had it. On a slider, the D-pad's left and right move it one step.
 - **A menu that takes the focus by itself has to be told that it is covered** (`isCovered`), as the party
   menu, both shops, the skill tree, the start screen, the wipe screen and the result are.
 - **A key of the fight that is also a D-pad press lets it through while something has the focus**
-  (`UpgradeChoice`, the ability slots). Otherwise walking the window would pick a card.
+  (`MenuFocus.takes`, in `UpgradeChoice` and the ability slots). Otherwise walking the window would pick a
+  card. The keyboard's keys go on working.
 - **`ButtonSelect` is sunk.** Roblox uses it to start a selection of its own in whatever is on screen, so
   every menu has to set its own focus. The two mock shops did not and could only be used that way; they use
   [`MenuFocus`](../src/client/ui/MenuFocus.luau) now. The retry button of `RunNotice`, over a fight, still

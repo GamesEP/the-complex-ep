@@ -253,7 +253,7 @@ end
 
 function screen.start()
 	-- The gamepad button is sunk in every state: Roblox uses it to start a selection of its own, and
-	-- every menu here sets its own focus (docs/controls.md, "The window with a gamepad").
+	-- every menu here sets its own focus (docs/controls.md, "With a gamepad").
 	ContextActionService:BindActionAtPriority(
 		"ToggleControlsModal",
 		function(_, state: Enum.UserInputState, input: InputObject)

@@ -56,7 +56,13 @@ local function followPointer(track: GuiButton, rail: GuiObject, latest: { curren
 	local connections = {
 		track.InputBegan:Connect(function(input: InputObject)
 			local kind = input.UserInputType
-			if pointer == nil and (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch) then
+			-- Only a press that starts here: a finger that comes in from elsewhere is reported too, and a
+			-- drag that drifts off one slider would move the next one.
+			if
+				pointer == nil
+				and input.UserInputState == Enum.UserInputState.Begin
+				and (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch)
+			then
 				pointer = input
 				report(input)
 			end

@@ -122,8 +122,10 @@ Contract.remotes = {
 	},
 
 	-- What the settings window saves (docs/controls.md). Both places, no phase: editable in the Lobby,
-	-- StartScreen, mid-Run, or RunResult; applied field by field by `ControlSettingsService`.
-	SetControlSettings = { rate = 4, args = { Validate.table } },
+	-- StartScreen, mid-Run, or RunResult; applied field by field by `ControlSettingsService`. Twice what
+	-- the sliders send at most (`PREFERENCE_SEND_DELAY`), because the scheme buttons share it and a
+	-- dropped patch is not sent again.
+	SetControlSettings = { rate = 8, args = { Validate.table } },
 
 	-- A client saying what broke on it. Metered hard and shape-checked twice — once here as a
 	-- table, once field by field in LogSink — because unlike every other remote in this file it

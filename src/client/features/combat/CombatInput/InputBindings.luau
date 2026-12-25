@@ -7,7 +7,6 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -17,6 +16,8 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local ControlSchemes = require(Shared.features.controls.ControlSchemes)
 local DropBuffs = require(Shared.features.combat.DropBuffs)
+
+local MenuFocus = require(script:FindFirstAncestor("Client").ui.MenuFocus)
 
 local Context = require(script.Parent.Context)
 local Status = require(script.Parent.Status)
@@ -199,14 +200,19 @@ end
 function InputBindings.bindInputs()
 	-- Switch active swordsman ability with keys 1, 2, 3 (and gamepad D-pad left/right).
 	for _, binding in ipairs(ABILITY_SLOT_BINDINGS) do
-		ContextActionService:BindActionAtPriority(binding.name, function(_, state: Enum.UserInputState)
-			-- With something focused the D-pad is walking a menu, the settings window over the fight.
-			if state ~= Enum.UserInputState.Begin or GuiService.SelectedObject ~= nil then
-				return Enum.ContextActionResult.Pass
-			end
-			binding.run()
-			return Enum.ContextActionResult.Sink
-		end, false, Enum.ContextActionPriority.High.Value, binding.key)
+		ContextActionService:BindActionAtPriority(
+			binding.name,
+			function(_, state: Enum.UserInputState, input: InputObject)
+				if state ~= Enum.UserInputState.Begin or MenuFocus.takes(input) then
+					return Enum.ContextActionResult.Pass
+				end
+				binding.run()
+				return Enum.ContextActionResult.Sink
+			end,
+			false,
+			Enum.ContextActionPriority.High.Value,
+			binding.key
+		)
 	end
 
 	-- Read the attribute itself rather than AimResolver's cache: both listen to the same signal

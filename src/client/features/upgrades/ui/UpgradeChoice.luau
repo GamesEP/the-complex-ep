@@ -10,7 +10,6 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,6 +24,7 @@ local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
+local MenuFocus = require(Client.ui.MenuFocus)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
 local ui = require(Client.ui.theme.Widgets)
@@ -476,20 +476,25 @@ end
 -- picks a card accidentally.
 local function bindHotkeys(world: Instance)
 	local function bind(actionName: string, isAvailable: () -> boolean, act: () -> (), ...: Enum.KeyCode)
-		ContextActionService:BindActionAtPriority(actionName, function(_, state: Enum.UserInputState)
-			-- With something focused the D-pad is walking a menu, the settings window over the cards.
-			if not isRunActive(world) or not isAvailable() or GuiService.SelectedObject ~= nil then
-				return Enum.ContextActionResult.Pass
-			end
-			if os.clock() - offerOpenedAt < OFFER_INPUT_GRACE_SECONDS then
-				return Enum.ContextActionResult.Pass
-			end
-			if state ~= Enum.UserInputState.Begin then
-				return Enum.ContextActionResult.Pass
-			end
-			act()
-			return Enum.ContextActionResult.Sink
-		end, false, HOTKEY_PRIORITY, ...)
+		ContextActionService:BindActionAtPriority(
+			actionName,
+			function(_, state: Enum.UserInputState, input: InputObject)
+				if not isRunActive(world) or not isAvailable() or MenuFocus.takes(input) then
+					return Enum.ContextActionResult.Pass
+				end
+				if os.clock() - offerOpenedAt < OFFER_INPUT_GRACE_SECONDS then
+					return Enum.ContextActionResult.Pass
+				end
+				if state ~= Enum.UserInputState.Begin then
+					return Enum.ContextActionResult.Pass
+				end
+				act()
+				return Enum.ContextActionResult.Sink
+			end,
+			false,
+			HOTKEY_PRIORITY,
+			...
+		)
 	end
 	local function bindPick(index: number, ...: Enum.KeyCode)
 		bind(`UpgradePick{index}`, function()
@@ -506,16 +511,24 @@ local function bindHotkeys(world: Instance)
 	bindPick(4, Enum.KeyCode.G, Enum.KeyCode.DPadDown)
 	bind("UpgradeReroll", UpgradeStore.canReroll, triggerReroll, Enum.KeyCode.C, Enum.KeyCode.ButtonR3)
 
-	ContextActionService:BindActionAtPriority("UpgradeCancelReplace", function(_, state: Enum.UserInputState)
-		if not isRunActive(world) or not UpgradeStore.replacingCardIndex() or GuiService.SelectedObject ~= nil then
-			return Enum.ContextActionResult.Pass
-		end
-		if state == Enum.UserInputState.Begin then
-			SoundPlayer.play("uiClick")
-			UpgradeStore.cancelReplace()
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, HOTKEY_PRIORITY, Enum.KeyCode.Escape, Enum.KeyCode.ButtonB, Enum.KeyCode.DPadDown)
+	ContextActionService:BindActionAtPriority(
+		"UpgradeCancelReplace",
+		function(_, state: Enum.UserInputState, input: InputObject)
+			if not isRunActive(world) or not UpgradeStore.replacingCardIndex() or MenuFocus.takes(input) then
+				return Enum.ContextActionResult.Pass
+			end
+			if state == Enum.UserInputState.Begin then
+				SoundPlayer.play("uiClick")
+				UpgradeStore.cancelReplace()
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		HOTKEY_PRIORITY,
+		Enum.KeyCode.Escape,
+		Enum.KeyCode.ButtonB,
+		Enum.KeyCode.DPadDown
+	)
 end
 
 local screen = {}

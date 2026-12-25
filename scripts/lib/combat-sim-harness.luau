@@ -513,6 +513,12 @@ function Harness.new(sharedLoader: (string) -> any): any
 						return makePathNode(if t.__simPath == "" then name else `{t.__simPath}/{name}`)
 					end
 				end
+				if key == "FindFirstAncestor" then
+					-- Every module of the simulator hangs from the one root it asks for.
+					return function(_self: any, name: string): any
+						return makePathNode(name)
+					end
+				end
 				return makePathNode(if t.__simPath == "" then key else `{t.__simPath}/{key}`)
 			end,
 		})
@@ -559,6 +565,10 @@ function Harness.new(sharedLoader: (string) -> any): any
 		end
 		if p == "Client/features/combat/stores/AbilityStore" then
 			return fakeAbilityStore
+		end
+		if p == "Client/ui/MenuFocus" then
+			-- React, and no key reaches the simulator.
+			return {}
 		end
 		if moduleCache[p] ~= nil then
 			return moduleCache[p]

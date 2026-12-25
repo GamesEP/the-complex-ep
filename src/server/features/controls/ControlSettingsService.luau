@@ -48,6 +48,9 @@ local saveTokens: { [Player]: number } = {}
 -- The patches that arrived while the saved table was still being read. They are applied again on top
 -- of it: keeping only them would save the defaults over every field the player had not touched.
 local loading: { [Player]: { any } } = {}
+-- Whose saved table could not be read. What they change lasts the session and is not saved, for the
+-- same reason.
+local unreadable: { [Player]: boolean } = {}
 
 local function storeKey(userId: number): string
 	return `player_{userId}`
@@ -107,6 +110,9 @@ local function persistNow(userId: number, settings: Saved)
 end
 
 local function scheduleSave(player: Player)
+	if unreadable[player] then
+		return
+	end
 	dirty[player] = true
 	local nextToken = (saveTokens[player] or 0) + 1
 	saveTokens[player] = nextToken
@@ -134,22 +140,33 @@ local function loadForPlayer(player: Player)
 	local patches: { any } = {}
 	loading[player] = patches
 	task.spawn(function()
-		local ok, raw = pcall(function()
-			return (store :: DataStore):GetAsync(storeKey(player.UserId))
-		end)
+		local ok, raw
+		for attempt = 1, Config.SETTINGS_LOAD_ATTEMPTS do
+			ok, raw = pcall(function()
+				return (store :: DataStore):GetAsync(storeKey(player.UserId))
+			end)
+			if ok or not player.Parent then
+				break
+			end
+			if attempt < Config.SETTINGS_LOAD_ATTEMPTS then
+				task.wait(Config.SETTINGS_LOAD_RETRY_DELAY)
+			end
+		end
 		if not player.Parent then
 			return
 		end
 		loading[player] = nil
 		if not ok then
 			fault("load-failed", tostring(raw), { userId = player.UserId })
-		else
-			local settings = sanitize(raw)
-			for _, patch in ipairs(patches) do
-				settings = merge(settings, patch)
-			end
-			publish(player, settings)
+			unreadable[player] = true
+			dirty[player] = nil
+			return
 		end
+		local settings = sanitize(raw)
+		for _, patch in ipairs(patches) do
+			settings = merge(settings, patch)
+		end
+		publish(player, settings)
 		if #patches > 0 then
 			scheduleSave(player)
 		end
@@ -175,6 +192,7 @@ function ControlSettingsService.forget(player: Player)
 	saveTokens[player] = nil
 	currentSettings[player] = nil
 	loading[player] = nil
+	unreadable[player] = nil
 	if wasDirty and settings then
 		task.spawn(persistNow, player.UserId, settings)
 	end

@@ -6,6 +6,9 @@ local Config = {}
 Config.SETTINGS_STORE = "ControlSettings_v1"
 -- Debounce before flushing a player's changed control settings to DataStore.
 Config.SETTINGS_SAVE_DEBOUNCE = 1.5
+--- How often the saved settings are read before giving up, and the seconds between two tries.
+Config.SETTINGS_LOAD_ATTEMPTS = 3
+Config.SETTINGS_LOAD_RETRY_DELAY = 2
 
 -- Desktop defaults. Mobile and gamepad always use movement-directed aiming regardless of these.
 Config.DEFAULT_CONTROL_SCHEME = "movement"

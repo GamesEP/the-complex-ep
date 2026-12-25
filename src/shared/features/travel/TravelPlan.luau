@@ -3,10 +3,13 @@
 	The rules for moving a party between the two places, with no service in them.
 
 	`server/features/travel/Travel` reads the live values (place ids, Studio, the join data) and
-	asks this. Kept apart so the three things that only go wrong on a published server are asserted
-	offline: whether a teleport can happen at all from here, what a Run believes about a payload a
-	client could have forged, and how long the trip took. See docs/places.md.
+	asks this. Kept apart so the things that only go wrong on a published server are asserted
+	offline: whether a teleport can happen at all from here, what a place believes about a payload
+	a client could have forged, where a failed trip home goes next, and how long the trip took.
+	See docs/places.md.
 ]]
+
+local Config = require(script.Parent.Parent.Parent.core.Config)
 
 local TravelPlan = {}
 
@@ -15,6 +18,7 @@ export type Launch = {
 	leaderId: number,
 	difficulty: string,
 	members: { number },
+	privacy: string?,
 }
 
 -- What a Run server learns from one arriving player. Every field is optional because teleport
@@ -27,12 +31,42 @@ export type Arrival = {
 	-- Set only when the Lobby tagged the launch as the dev smoke test. A hint like the rest: the
 	-- Run still asks `SmokePlan` whether this universe may act on it.
 	smoke: boolean?,
+	-- The Lobby server the party left from, so it can go back to the same one.
+	lobbyJobId: string?,
+	leaderId: number?,
+	privacy: string?,
+}
+
+-- One player a Run saw, with what their teleport data said.
+export type Arrived = { userId: number, arrival: Arrival }
+
+-- What a group carries home so the Lobby can put it back together. `runId` is the Run server's own
+-- id and `members` go oldest first. A client can forge all of it: `PartyRules.reunite` only joins
+-- players whose tickets list each other.
+export type Ticket = {
+	runId: string,
+	leaderId: number,
+	privacy: string,
+	difficulty: string,
+	members: { number },
 }
 
 -- A trip slower than this is a stale or forged timestamp, not a measurement.
 local MAX_TRIP_MS = 5 * 60 * 1000
 -- Above PARTY_MAX_PLAYERS on purpose: this is a shape bound against a forged roster, not the rule.
 local MAX_MEMBERS = 16
+local MAX_JOB_ID_LENGTH = 64
+
+local FLOODED_RETRY_SECONDS = 15
+local FAILURE_RETRY_SECONDS = 1
+
+-- `Enum.TeleportResult` names that say this server will not take them, however often it is asked.
+local SERVER_REFUSED: { [string]: boolean } = {
+	GameFull = true,
+	GameEnded = true,
+	GameNotFound = true,
+	Unauthorized = true,
+}
 
 --[[
 	Whether a teleport to `targetPlaceId` can be attempted from this server.
@@ -45,15 +79,27 @@ function TravelPlan.canTeleport(targetPlaceId: number, currentPlaceId: number, g
 	return gameId ~= 0 and targetPlaceId > 0 and targetPlaceId ~= currentPlaceId
 end
 
-function TravelPlan.launchData(launch: Launch, sentAtMs: number, smoke: boolean?): { [string]: any }
+function TravelPlan.launchData(
+	launch: Launch,
+	sentAtMs: number,
+	smoke: boolean?,
+	lobbyJobId: string?
+): { [string]: any }
 	return {
 		smoke = if smoke then true else nil,
 		partyId = launch.partyId,
 		leaderId = launch.leaderId,
 		difficulty = launch.difficulty,
 		memberIds = launch.members,
+		privacy = launch.privacy,
+		lobbyJobId = lobbyJobId,
 		sentAtMs = sentAtMs,
 	}
+end
+
+-- A server id is a GUID. Anything else would only make the teleport that uses it fail.
+local function isJobId(value: any): boolean
+	return type(value) == "string" and #value <= MAX_JOB_ID_LENGTH and string.match(value, "^[%w%-]+$") ~= nil
 end
 
 function TravelPlan.parseArrival(teleportData: any): Arrival
@@ -73,6 +119,15 @@ function TravelPlan.parseArrival(teleportData: any): Arrival
 	end
 	if data.smoke == true then
 		arrival.smoke = true
+	end
+	if isJobId(data.lobbyJobId) then
+		arrival.lobbyJobId = data.lobbyJobId
+	end
+	if type(data.leaderId) == "number" and data.leaderId == data.leaderId then
+		arrival.leaderId = data.leaderId
+	end
+	if type(data.privacy) == "string" then
+		arrival.privacy = data.privacy
 	end
 	if type(data.memberIds) == "table" then
 		local ids: { number } = {}
@@ -102,6 +157,146 @@ function TravelPlan.tripMs(sentAtMs: number?, nowMs: number): number?
 		return nil
 	end
 	return elapsed
+end
+
+-- The first arrival that names a leader who is also here. Its hints speak for the group.
+local function findLed(arrivals: { Arrived }): Arrival?
+	for _, arrived in ipairs(arrivals) do
+		for _, other in ipairs(arrivals) do
+			if other.userId == arrived.arrival.leaderId then
+				return arrived.arrival
+			end
+		end
+	end
+	return nil
+end
+
+-- Oldest first: the order the party had when it launched, then whoever that roster does not name.
+local function rosterOrder(arrivals: { Arrived }): { number }
+	local waiting: { [number]: boolean } = {}
+	for _, arrived in ipairs(arrivals) do
+		waiting[arrived.userId] = true
+	end
+	local ordered: { number } = {}
+	local function take(userId: number)
+		if waiting[userId] then
+			waiting[userId] = nil
+			table.insert(ordered, userId)
+		end
+	end
+	for _, arrived in ipairs(arrivals) do
+		local roster = arrived.arrival.memberIds
+		if roster then
+			for _, userId in ipairs(roster) do
+				take(userId)
+			end
+			break
+		end
+	end
+	for _, arrived in ipairs(arrivals) do
+		take(arrived.userId)
+	end
+	return ordered
+end
+
+-- The ticket for the players this Run saw, or nil when there is no group to keep together.
+function TravelPlan.ticketFor(runId: string, arrivals: { Arrived }, difficulty: string): Ticket?
+	local members = rosterOrder(arrivals)
+	if #members < 2 then
+		return nil
+	end
+	local led = findLed(arrivals)
+	return {
+		runId = runId,
+		leaderId = if led and led.leaderId then led.leaderId else members[1],
+		privacy = if led and led.privacy == "open" then "open" else "private",
+		difficulty = difficulty,
+		members = members,
+	}
+end
+
+-- The Lobby server to go back to: the one the leader left from, else the first one known.
+function TravelPlan.homeServer(arrivals: { Arrived }): string?
+	local led = findLed(arrivals)
+	local first: string? = nil
+	for _, arrived in ipairs(arrivals) do
+		local jobId = arrived.arrival.lobbyJobId
+		if jobId and led and arrived.userId == led.leaderId then
+			return jobId
+		end
+		first = first or jobId
+	end
+	return first
+end
+
+function TravelPlan.returnData(ticket: Ticket?, sentAtMs: number): { [string]: any }
+	return { returned = ticket, sentAtMs = sentAtMs }
+end
+
+-- The listed members, or nil unless they are 2 to `PARTY_MAX_PLAYERS` distinct user ids.
+local function parseMembers(value: any): { number }?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local members: { number } = {}
+	for _, id in ipairs(value :: { any }) do
+		if type(id) ~= "number" or id ~= id or table.find(members, id) or #members >= Config.PARTY_MAX_PLAYERS then
+			return nil
+		end
+		table.insert(members, id)
+	end
+	return if #members >= 2 then members else nil
+end
+
+-- All or nothing: half a ticket would regroup half a party.
+function TravelPlan.parseTicket(teleportData: any): Ticket?
+	if type(teleportData) ~= "table" or type(teleportData.returned) ~= "table" then
+		return nil
+	end
+	local data = teleportData.returned :: { [string]: any }
+	local members = parseMembers(data.members)
+	if
+		not members
+		or not isJobId(data.runId)
+		or type(data.privacy) ~= "string"
+		or type(data.difficulty) ~= "string"
+		or type(data.leaderId) ~= "number"
+		or not table.find(members, data.leaderId)
+	then
+		return nil
+	end
+	return {
+		runId = data.runId,
+		leaderId = data.leaderId,
+		privacy = data.privacy,
+		difficulty = data.difficulty,
+		members = members,
+	}
+end
+
+--[[
+	What to do after attempt number `attempt` (from 1) of a trip home failed with `result`, the name
+	of an `Enum.TeleportResult`. nil means there is no next attempt: the trip is over, or, for
+	`IsTeleporting`, another one is already under way.
+]]
+function TravelPlan.nextAttempt(result: string, attempt: number, toHome: boolean): { toHome: boolean, delay: number }?
+	if attempt >= Config.RETURN_ATTEMPTS then
+		return nil
+	end
+	if SERVER_REFUSED[result] then
+		-- A public teleport picks its server again each time, so only a full one is worth repeating.
+		if toHome or result == "GameFull" then
+			return { toHome = false, delay = 0 }
+		end
+		return nil
+	end
+	if result == "Flooded" then
+		return { toHome = toHome, delay = FLOODED_RETRY_SECONDS }
+	end
+	if result == "Failure" then
+		return { toHome = toHome and attempt < 2, delay = FAILURE_RETRY_SECONDS }
+	end
+	return nil
 end
 
 local function testCanTeleport()
@@ -142,10 +337,125 @@ local function testTrip()
 	assert(TravelPlan.tripMs(0, MAX_TRIP_MS + 1) == nil, "a stale stamp is not a trip")
 end
 
+local function testLaunchHints()
+	local launch: Launch = { leaderId = 5, difficulty = "hard", members = { 5, 6 }, privacy = "open" }
+	local jobId = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	local arrival = TravelPlan.parseArrival(TravelPlan.launchData(launch, 1000, false, jobId))
+	assert(arrival.lobbyJobId == jobId, "the Lobby server a party left from survives the round trip")
+	assert(arrival.leaderId == 5 and arrival.privacy == "open", "the leader and the privacy survive")
+	local plain = TravelPlan.parseArrival(TravelPlan.launchData(launch, 1000))
+	assert(plain.lobbyJobId == nil, "a launch without a server id names no home")
+
+	local longest = string.rep("a", MAX_JOB_ID_LENGTH)
+	assert(TravelPlan.parseArrival({ lobbyJobId = longest }).lobbyJobId == longest, "64 characters is still an id")
+	for _, forged in ipairs({ longest .. "a", "", "a b", "a/b", "a\n", 7 } :: { any }) do
+		assert(TravelPlan.parseArrival({ lobbyJobId = forged }).lobbyJobId == nil, "a misshapen job id is dropped")
+	end
+	local wrong = TravelPlan.parseArrival({ leaderId = "5", privacy = 1 })
+	assert(wrong.leaderId == nil and wrong.privacy == nil, "wrongly typed hints are dropped")
+	assert(TravelPlan.parseArrival({ leaderId = 0 / 0 }).leaderId == nil, "a NaN leader is dropped")
+end
+
+local function testTicketRoundTrip()
+	local ticket: Ticket =
+		{ runId = "run-1", leaderId = 6, privacy = "open", difficulty = "hard", members = { 5, 6, -1 } }
+	local parsed = TravelPlan.parseTicket(TravelPlan.returnData(ticket, 1000))
+	assert(parsed and parsed.runId == "run-1" and parsed.leaderId == 6, "a ticket survives the round trip")
+	assert(parsed.privacy == "open" and parsed.difficulty == "hard", "with the group's settings")
+	assert(table.concat(parsed.members, ",") == "5,6,-1", "and its members in order")
+	assert(TravelPlan.returnData(ticket, 1000).sentAtMs == 1000, "the trip home is stamped too")
+	assert(TravelPlan.parseTicket(TravelPlan.returnData(nil, 1000)) == nil, "a solo return carries no ticket")
+
+	-- One field wrong at a time, so each check is what refuses it.
+	local function forged(field: string, value: any): Ticket?
+		local copy: { [string]: any } = table.clone(ticket) :: any
+		copy[field] = value
+		return TravelPlan.parseTicket({ returned = copy })
+	end
+	assert(forged("leaderId", 5) ~= nil, "the helper only breaks what it is told to")
+	for _, field in ipairs({ "runId", "leaderId", "privacy", "difficulty", "members" }) do
+		assert(forged(field, nil) == nil, `a ticket without {field} is no ticket`)
+		assert(forged(field, true) == nil, `a ticket whose {field} has the wrong type is no ticket`)
+	end
+	assert(forged("runId", string.rep("a", MAX_JOB_ID_LENGTH + 1)) == nil, "an oversized run id")
+	assert(forged("leaderId", 7) == nil, "a leader who is not listed")
+	assert(forged("members", { 6 }) == nil, "one member is not a group")
+	assert(forged("members", { 5, 6, 7, 8 }) ~= nil, "four members is a full group")
+	assert(forged("members", { 5, 6, 7, 8, 9 }) == nil, "five members is more than a group")
+	assert(forged("members", { 5, 6, 6 }) == nil, "a member listed twice")
+	assert(forged("members", { 5, 6, "7" :: any }) == nil, "a member who is not a number")
+	assert(forged("members", { 5, 6, 0 / 0 }) == nil, "a NaN member")
+	assert(TravelPlan.parseTicket(nil) == nil and TravelPlan.parseTicket("x") == nil, "no teleport data")
+	assert(TravelPlan.parseTicket({ returned = "x" }) == nil, "a ticket that is not a table")
+end
+
+local function testTicketFor()
+	local function arrivalOf(userId: number, arrival: Arrival): Arrived
+		return { userId = userId, arrival = arrival }
+	end
+	local function launched(userId: number, home: string?): Arrived
+		return arrivalOf(userId, { leaderId = 2, privacy = "open", memberIds = { 1, 2, 3 }, lobbyJobId = home })
+	end
+
+	local full = TravelPlan.ticketFor("run", { launched(3), launched(2), launched(1) }, "hard")
+	assert(full and table.concat(full.members, ",") == "1,2,3", "members follow the launch roster, not the arrival")
+	assert(full.leaderId == 2 and full.privacy == "open", "the launch's leader and privacy carry over")
+	assert(full.runId == "run" and full.difficulty == "hard", "the run and the difficulty it was played at")
+
+	local late = TravelPlan.ticketFor("run", { arrivalOf(9, {}), launched(3), launched(2) }, "hard")
+	assert(late and table.concat(late.members, ",") == "2,3,9", "whoever the roster omits goes after it")
+	assert(late.leaderId == 2, "a player with no launch data does not hide the leader")
+
+	local orphaned = TravelPlan.ticketFor("run", { launched(3), launched(1) }, "hard")
+	assert(orphaned and orphaned.leaderId == 1, "with the leader gone the first player leads")
+	assert(orphaned.privacy == "private", "and nobody present vouches for an open group")
+	local odd = TravelPlan.ticketFor("run", { arrivalOf(1, { leaderId = 1, privacy = "x" }), arrivalOf(2, {}) }, "hard")
+	assert(odd and odd.privacy == "private", "an unknown privacy closes the group rather than opening it")
+
+	assert(TravelPlan.ticketFor("run", { launched(2) }, "hard") == nil, "one player is not a group")
+	assert(TravelPlan.ticketFor("run", {}, "hard") == nil, "nobody is not a group")
+
+	assert(TravelPlan.homeServer({ launched(1, "a"), launched(2, "b") }) == "b", "home is where the leader left from")
+	assert(TravelPlan.homeServer({ launched(1), launched(2), launched(3, "c") }) == "c", "else the first one known")
+	assert(TravelPlan.homeServer({ launched(3, "c"), launched(1, "a") }) == "c", "also with the leader gone")
+	assert(TravelPlan.homeServer({ launched(1) }) == nil, "no home is known")
+end
+
+local function testNextAttempt()
+	local function expect(result: string, attempt: number, toHome: boolean, wanted: string)
+		local step = TravelPlan.nextAttempt(result, attempt, toHome)
+		local got = if step then `{if step.toHome then "home" else "public"} {step.delay}` else "over"
+		assert(got == wanted, `{result} #{attempt} {if toHome then "home" else "public"}: {got}, wanted {wanted}`)
+	end
+	for _, result in ipairs({ "GameFull", "GameEnded", "GameNotFound", "Unauthorized" }) do
+		expect(result, 1, true, "public 0")
+		expect(result, 3, true, "public 0")
+		expect(result, 1, false, if result == "GameFull" then "public 0" else "over")
+	end
+	expect("Flooded", 1, true, "home 15")
+	expect("Flooded", 3, true, "home 15")
+	expect("Flooded", 2, false, "public 15")
+	expect("Failure", 1, true, "home 1")
+	expect("Failure", 2, true, "public 1")
+	expect("Failure", 1, false, "public 1")
+	expect("Failure", 3, false, "public 1")
+	expect("IsTeleporting", 1, true, "over")
+	expect("Success", 1, true, "over")
+	for _, result in ipairs({ "GameFull", "Flooded", "Failure" }) do
+		expect(result, Config.RETURN_ATTEMPTS, true, "over")
+		expect(result, Config.RETURN_ATTEMPTS, false, "over")
+	end
+	assert(Config.RETURN_ATTEMPTS == 4, "the fourth attempt is the last")
+end
+
 function TravelPlan.selfTest()
 	testCanTeleport()
 	testArrival()
 	testTrip()
+	testLaunchHints()
+	testTicketRoundTrip()
+	testTicketFor()
+	testNextAttempt()
 end
 
 return TravelPlan

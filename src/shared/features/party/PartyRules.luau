@@ -4,7 +4,8 @@
 
 	No Roblox services: manages open/private parties up to `Config.PARTY_MAX_PLAYERS` (4),
 	private-party invitations with `Config.PARTY_INVITE_SECONDS` expiry, leader kick, automatic
-	leader transfer to the longest-standing remaining member on disconnect, and run-launch locking.
+	leader transfer to the longest-standing remaining member on disconnect, run-launch locking, and
+	putting a party back together when its members return from a run (`reunite`).
 ]]
 
 local Config = require(script.Parent.Parent.Parent.core.Config)
@@ -22,6 +23,25 @@ export type Party = {
 	locked: boolean,
 	-- Ordered oldest-to-newest so leader transfer always promotes the longest-standing member.
 	members: { number },
+	-- Set on a party that `reunite` formed: whose places it is still putting back, and until when.
+	reunion: Reunion?,
+}
+
+-- Same shape as `TravelPlan.Ticket`. Declared here because no feature requires another by path.
+export type Ticket = {
+	runId: string,
+	leaderId: number,
+	privacy: string,
+	difficulty: string,
+	-- Oldest first.
+	members: { number },
+}
+
+export type Reunion = {
+	runId: string,
+	order: { number },
+	leaderId: number,
+	settlesAt: number,
 }
 
 export type Invite = {
@@ -37,6 +57,8 @@ export type State = {
 	playerParty: { [number]: string },
 	-- invites[targetId][partyId] = Invite
 	invites: { [number]: { [string]: Invite } },
+	-- Who came back from a run and may still be regrouped, by user id.
+	returns: { [number]: { ticket: Ticket, at: number } },
 }
 
 export type LaunchPayload = {
@@ -44,6 +66,7 @@ export type LaunchPayload = {
 	leaderId: number,
 	difficulty: string,
 	members: { number },
+	privacy: string?,
 }
 
 function PartyRules.isValidPrivacy(privacy: any): boolean
@@ -56,6 +79,7 @@ function PartyRules.new(): State
 		parties = {},
 		playerParty = {},
 		invites = {},
+		returns = {},
 	}
 end
 
@@ -109,7 +133,8 @@ function PartyRules.getPendingInvites(state: State, targetId: number, now: numbe
 end
 
 -- Removes `userId` from their current party. Promotes the longest-standing remaining member if the
--- leader leaves, or disbands the party when the last member exits.
+-- leader leaves, or disbands the party when the last member exits. Either way they are no longer
+-- waiting to be regrouped: whoever left or was kicked is not brought back by the next one to return.
 function PartyRules.leave(state: State, userId: number): (boolean, string?, number?)
 	local partyId = state.playerParty[userId]
 	if not partyId then
@@ -117,6 +142,7 @@ function PartyRules.leave(state: State, userId: number): (boolean, string?, numb
 	end
 	local party = state.parties[partyId]
 	state.playerParty[userId] = nil
+	state.returns[userId] = nil
 	if not party then
 		return true, nil, nil
 	end
@@ -346,6 +372,7 @@ end
 function PartyRules.lockForRun(state: State, userId: number, soloDifficulty: any?): (LaunchPayload?, string?)
 	local party = PartyRules.getPlayerParty(state, userId)
 	if not party then
+		state.returns[userId] = nil
 		local diff = if Difficulty.isValid(soloDifficulty) then soloDifficulty :: string else Config.DEFAULT_DIFFICULTY
 		return {
 			partyId = nil,
@@ -362,11 +389,15 @@ function PartyRules.lockForRun(state: State, userId: number, soloDifficulty: any
 	end
 	party.locked = true
 	clearInvitesForParty(state, party.id)
+	for _, memberId in ipairs(party.members) do
+		state.returns[memberId] = nil
+	end
 	return {
 		partyId = party.id,
 		leaderId = party.leaderId,
 		difficulty = party.difficulty,
 		members = table.clone(party.members),
+		privacy = party.privacy :: string,
 	},
 		nil
 end
@@ -385,15 +416,146 @@ end
 
 function PartyRules.removePlayer(state: State, userId: number): (string?, number?)
 	state.invites[userId] = nil
+	state.returns[userId] = nil
 	local _, reason, newLeader = PartyRules.leave(state, userId)
 	return reason, newLeader
+end
+
+-- Whether both came back from the same run and each one's ticket lists the other. A ticket can be
+-- forged, so one side's word never joins anybody.
+local function listEachOther(state: State, a: number, b: number): boolean
+	local first, second = state.returns[a], state.returns[b]
+	return first ~= nil
+		and second ~= nil
+		and first.ticket.runId == second.ticket.runId
+		and table.find(first.ticket.members, b) ~= nil
+		and table.find(second.ticket.members, a) ~= nil
+end
+
+-- Those of `userId`'s ticket who are back, in its order.
+local function alliesOf(state: State, userId: number): { number }
+	local allies: { number } = {}
+	for _, memberId in ipairs(state.returns[userId].ticket.members) do
+		if memberId ~= userId and listEachOther(state, userId, memberId) then
+			table.insert(allies, memberId)
+		end
+	end
+	return allies
+end
+
+-- Puts the members in the order they had in the run, with anyone else after them, and gives the
+-- lead to the original leader or, without them, to the oldest one.
+local function restoreOrder(party: Party, reunion: Reunion)
+	local ordered: { number } = {}
+	for _, userId in ipairs(reunion.order) do
+		if table.find(party.members, userId) then
+			table.insert(ordered, userId)
+		end
+	end
+	for _, userId in ipairs(party.members) do
+		if not table.find(ordered, userId) then
+			table.insert(ordered, userId)
+		end
+	end
+	party.members = ordered
+	party.leaderId = if table.find(ordered, reunion.leaderId) then reunion.leaderId else ordered[1]
+end
+
+-- The one ticket a new party is built from. Honest ones only differ when somebody was missing from
+-- the run as they were written, so the longest knows most; the id only makes the choice the same
+-- whoever arrived first.
+local function sharedTicket(state: State, group: { number }): Ticket
+	local holder = group[1]
+	for _, userId in ipairs(group) do
+		local size, best = #state.returns[userId].ticket.members, #state.returns[holder].ticket.members
+		if size > best or (size == best and userId < holder) then
+			holder = userId
+		end
+	end
+	return state.returns[holder].ticket
+end
+
+local function formReunion(state: State, group: { number }, now: number): (Party?, string?)
+	local ticket = sharedTicket(state, group)
+	-- `createParty` opens anything it does not recognise; a group nobody opened stays closed.
+	local privacy = if PartyRules.isValidPrivacy(ticket.privacy) then ticket.privacy else "private"
+	local party, err = PartyRules.createParty(state, group[1], privacy, ticket.difficulty)
+	if not party then
+		return nil, err
+	end
+	for index = 2, #group do
+		table.insert(party.members, group[index])
+		state.playerParty[group[index]] = party.id
+	end
+	local reunion: Reunion = {
+		runId = ticket.runId,
+		order = table.clone(ticket.members),
+		leaderId = ticket.leaderId,
+		settlesAt = now + Config.REUNION_SETTLE_SECONDS,
+	}
+	party.reunion = reunion
+	restoreOrder(party, reunion)
+	return party, nil
+end
+
+--[[
+	Puts a player who came back from a run with `ticket` together with the companions who are
+	already here. They follow a companion only into a party that companion leads, never into a
+	stranger's; that party keeps the settings and leader it has unless `reunite` formed it moments
+	ago. `nil, "waiting"` leaves them remembered, for the next one to return.
+]]
+function PartyRules.reunite(state: State, userId: number, ticket: Ticket, now: number): (Party?, string?)
+	if not table.find(ticket.members, userId) then
+		return nil, "not_listed"
+	end
+	if PartyRules.getPlayerParty(state, userId) then
+		return nil, "in_party"
+	end
+	state.returns[userId] = { ticket = ticket, at = now }
+
+	local allies = alliesOf(state, userId)
+	local full = false
+	for _, allyId in ipairs(allies) do
+		local party = PartyRules.getPlayerParty(state, allyId)
+		if party and party.leaderId == allyId and not party.locked then
+			if #party.members < Config.PARTY_MAX_PLAYERS then
+				table.insert(party.members, userId)
+				state.playerParty[userId] = party.id
+				local reunion = party.reunion
+				if reunion and reunion.runId == ticket.runId and now < reunion.settlesAt then
+					restoreOrder(party, reunion)
+				end
+				return party, nil
+			end
+			full = true
+		end
+	end
+	if full then
+		return nil, "party_full"
+	end
+
+	-- Everyone in a new party must list everyone, or one ticket could bring in a stranger.
+	local group = { userId }
+	for _, allyId in ipairs(allies) do
+		local fits = PartyRules.getPlayerParty(state, allyId) == nil
+		for _, memberId in ipairs(group) do
+			fits = fits and listEachOther(state, allyId, memberId)
+		end
+		if fits then
+			table.insert(group, allyId)
+		end
+	end
+	if #group < 2 then
+		return nil, "waiting"
+	end
+	return formReunion(state, group, now)
 end
 
 --=============================================================================
 -- Self test
 --=============================================================================
 
-function PartyRules.selfTest()
+local function testParties()
 	local s = PartyRules.new()
 
 	-- 1. Create open party and join up to 4 players; 5th player rejected.
@@ -457,6 +619,186 @@ function PartyRules.selfTest()
 		soloPayload ~= nil and soloErr == nil and #soloPayload.members == 1 and soloPayload.difficulty == "deadzone",
 		"solo launch works"
 	)
+	assert(payload.privacy == "private" and soloPayload.privacy == nil, "only a party has a privacy to carry")
+end
+
+local function testTicket(leaderId: number, members: { number }, runId: string?): Ticket
+	return {
+		runId = runId or "run",
+		leaderId = leaderId,
+		privacy = "open",
+		difficulty = "hard",
+		members = members,
+	}
+end
+
+-- "leader: members" of the party `userId` is in, which is all most of these rules decide.
+local function describe(state: State, userId: number): string
+	local party = PartyRules.getPlayerParty(state, userId)
+	return if party then `{party.leaderId}: {table.concat(party.members, ",")}` else "none"
+end
+
+local function testReunionForms()
+	local ticket = testTicket(2, { 1, 2, 3 })
+	for _, order in ipairs({ { 1, 2 }, { 2, 1 } }) do
+		local s = PartyRules.new()
+		local alone, why = PartyRules.reunite(s, order[1], ticket, 100)
+		assert(alone == nil and why == "waiting", "one alone waits for the others")
+		assert(describe(s, order[1]) == "none", "and waits without a party")
+		local party, err = PartyRules.reunite(s, order[2], ticket, 101)
+		assert(party and err == nil and describe(s, 1) == "2: 1,2", "two return and the original leader leads")
+		assert(PartyRules.getPlayerParty(s, 2) == party, "both are in the same party")
+		assert(party.difficulty == "hard" and party.privacy == "open", "with the settings they left with")
+		local again, inParty = PartyRules.reunite(s, 1, ticket, 102)
+		assert(again == nil and inParty == "in_party", "a player with a party is not regrouped")
+	end
+
+	local s = PartyRules.new()
+	local none, notListed = PartyRules.reunite(s, 9, ticket, 100)
+	assert(none == nil and notListed == "not_listed" and s.returns[9] == nil, "a ticket for other people")
+	local odd = testTicket(1, { 1, 2 })
+	odd.privacy, odd.difficulty = "public", "impossible"
+	PartyRules.reunite(s, 1, odd, 100)
+	local party = PartyRules.reunite(s, 2, odd, 100)
+	assert(party and party.privacy == "private", "an unknown privacy does not open the group")
+	assert(party.difficulty == Config.DEFAULT_DIFFICULTY, "an unknown difficulty is the default one")
+end
+
+local function testReunionSettles()
+	local ticket = testTicket(2, { 1, 2, 3, 4 })
+	local settled = 100 + Config.REUNION_SETTLE_SECONDS
+
+	-- Whoever arrives first, the same four end up as the same party.
+	local orders = { { 1, 2, 3, 4 }, { 4, 3, 2, 1 }, { 3, 4, 1, 2 }, { 2, 4, 1, 3 }, { 4, 1, 3, 2 } }
+	for _, order in ipairs(orders) do
+		local s = PartyRules.new()
+		for _, userId in ipairs(order) do
+			PartyRules.reunite(s, userId, ticket, 100)
+		end
+		assert(describe(s, 1) == "2: 1,2,3,4", `arriving {table.concat(order, ",")} gives {describe(s, 1)}`)
+	end
+
+	local s = PartyRules.new()
+	PartyRules.reunite(s, 4, ticket, 100)
+	PartyRules.reunite(s, 3, ticket, 100)
+	assert(describe(s, 3) == "3: 3,4", "without the leader the oldest one leads")
+	PartyRules.reunite(s, 1, ticket, 110)
+	assert(describe(s, 3) == "1: 1,3,4", "an older one takes over while the group settles")
+	PartyRules.reunite(s, 2, ticket, settled - 0.1)
+	assert(describe(s, 3) == "2: 1,2,3,4", "and the original leader does, if they make it in time")
+
+	s = PartyRules.new()
+	PartyRules.reunite(s, 4, ticket, 100)
+	PartyRules.reunite(s, 3, ticket, 100)
+	PartyRules.reunite(s, 2, ticket, settled)
+	assert(describe(s, 3) == "3: 3,4,2", "a leader who returns late goes last and does not lead")
+
+	-- Tickets of one run can disagree when they were written at different moments.
+	local early, later = testTicket(3, { 1, 2, 3 }), testTicket(1, { 2, 1 })
+	for _, order in ipairs({ { 1, 2 }, { 2, 1 } }) do
+		s = PartyRules.new()
+		for _, userId in ipairs(order) do
+			PartyRules.reunite(s, userId, if userId == 1 then later else early, 100)
+		end
+		assert(describe(s, 1) == "1: 1,2", "which ticket counts does not depend on who arrived first")
+	end
+end
+
+local function testReunionForged()
+	local ticket = testTicket(1, { 1, 2 })
+	local s = PartyRules.new()
+	PartyRules.reunite(s, 66, testTicket(66, { 66, 1, 2 }), 100)
+	local _, first = PartyRules.reunite(s, 1, ticket, 100)
+	assert(first == "waiting", "a ticket naming someone who does not list back joins nobody")
+	PartyRules.reunite(s, 2, ticket, 100)
+	assert(describe(s, 1) == "1: 1,2" and describe(s, 66) == "none", "and the real pair still meets")
+	PartyRules.leave(s, 2)
+	local _, late = PartyRules.reunite(s, 67, testTicket(67, { 67, 1, 2 }), 101)
+	assert(late == "waiting", "nor does it get into the party they formed")
+
+	s = PartyRules.new()
+	PartyRules.reunite(s, 1, ticket, 100)
+	local _, otherRun = PartyRules.reunite(s, 2, testTicket(1, { 1, 2 }, "other"), 100)
+	assert(otherRun == "waiting", "the same people from another run are not this group")
+
+	-- 1 lists both, but 2 and 66 never listed each other, so 1 cannot bring them together.
+	s = PartyRules.new()
+	PartyRules.reunite(s, 2, ticket, 100)
+	PartyRules.reunite(s, 66, testTicket(1, { 1, 66 }), 100)
+	PartyRules.reunite(s, 1, testTicket(1, { 1, 2, 66 }), 100)
+	assert(describe(s, 1) == "1: 1,2" and describe(s, 66) == "none", "everyone in a new party lists everyone")
+end
+
+local function testReunionFollows()
+	local ticket = testTicket(2, { 1, 2, 3, 4 })
+	local s = PartyRules.new()
+	local strangers = PartyRules.createParty(s, 50, "open")
+	assert(strangers, "a stranger's party")
+	PartyRules.reunite(s, 1, ticket, 100)
+	PartyRules.joinOpen(s, 1, strangers.id)
+	local _, why = PartyRules.reunite(s, 2, ticket, 101)
+	assert(why == "waiting" and #strangers.members == 2, "a companion is not followed into a stranger's party")
+
+	s = PartyRules.new()
+	PartyRules.reunite(s, 1, ticket, 100)
+	local own = PartyRules.createParty(s, 1, "private", "easy")
+	assert(own, "a companion opens their own party")
+	assert(PartyRules.reunite(s, 2, ticket, 101) == own, "and is followed into it")
+	assert(describe(s, 2) == "1: 1,2" and own.difficulty == "easy", "but it stays theirs, as they set it up")
+
+	PartyRules.setPrivacy(s, 1, "open")
+	PartyRules.joinOpen(s, 50, own.id)
+	PartyRules.joinOpen(s, 51, own.id)
+	local _, full = PartyRules.reunite(s, 3, ticket, 102)
+	assert(full == "party_full" and #own.members == Config.PARTY_MAX_PLAYERS, "no seat is kept for a late one")
+
+	assert(PartyRules.lockForRun(s, 1), "the party launches")
+	PartyRules.reunite(s, 4, ticket, 103)
+	assert(describe(s, 4) == "3: 3,4", "the ones it left behind make their own")
+end
+
+local function testReunionForgets()
+	local ticket = testTicket(1, { 1, 2, 3 })
+	local function reunited(): State
+		local s = PartyRules.new()
+		PartyRules.reunite(s, 1, ticket, 100)
+		PartyRules.reunite(s, 2, ticket, 100)
+		return s
+	end
+
+	local s = reunited()
+	PartyRules.kick(s, 1, 2)
+	PartyRules.reunite(s, 3, ticket, 101)
+	assert(describe(s, 3) == "1: 1,3" and describe(s, 2) == "none", "a kicked member is not brought back")
+
+	s = reunited()
+	PartyRules.kick(s, 1, 2)
+	PartyRules.leave(s, 1)
+	local _, afterLeaving = PartyRules.reunite(s, 3, ticket, 101)
+	assert(afterLeaving == "waiting", "nor is anyone who left, or was kicked, paired again")
+
+	s = reunited()
+	assert(PartyRules.lockForRun(s, 1), "the pair launches")
+	assert(next(s.returns) == nil, "a launch ends the reunion for the whole party")
+	local _, launched = PartyRules.reunite(s, 3, ticket, 101)
+	assert(launched == "waiting", "a party on its way to a run takes nobody")
+
+	s = PartyRules.new()
+	PartyRules.reunite(s, 1, ticket, 100)
+	PartyRules.removePlayer(s, 1)
+	assert(next(s.returns) == nil, "leaving the server ends the wait")
+	PartyRules.reunite(s, 1, ticket, 100)
+	PartyRules.lockForRun(s, 1)
+	assert(next(s.returns) == nil, "and so does launching alone")
+end
+
+function PartyRules.selfTest()
+	testParties()
+	testReunionForms()
+	testReunionSettles()
+	testReunionForged()
+	testReunionFollows()
+	testReunionForgets()
 end
 
 return PartyRules

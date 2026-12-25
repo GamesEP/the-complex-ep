@@ -14,6 +14,11 @@ Config.PARTY_INVITE_SECONDS = 20
 -- Minimum wait between retry attempts after a failed live TeleportService call.
 Config.TELEPORT_RETRY_COOLDOWN = 2
 
+-- The trip home from a run: how many teleports are tried before the player is told it failed, and
+-- how long after a returning party forms its original leader and order can still be restored.
+Config.RETURN_ATTEMPTS = 4
+Config.REUNION_SETTLE_SECONDS = 20
+
 -- How long a Run waits for the rest of an arriving party before starting without them, and the
 -- floor under that wait so the first frames of a run are never spent with the world half loaded.
 Config.RUN_ARRIVAL_MIN_SECONDS = 1.0

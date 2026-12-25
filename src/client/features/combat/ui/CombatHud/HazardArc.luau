@@ -161,10 +161,6 @@ local function HazardArc(props: any)
 			subLabel = if props.grabbed
 				then `{props.grabProgress}/{props.grabGoal}`
 				elseif props.chargingHeavy then "CARGA"
-				elseif not touch then string.format(
-					"HOLD %.1fs",
-					props.heavyChargeSeconds or Config.HEAVY_CHARGE_SECONDS
-				)
 				else nil,
 			subColor = if props.grabbed then ui.GRAB elseif props.chargingHeavy then ui.HEAVY else ui.MUTED,
 			action = "attack",
@@ -193,8 +189,6 @@ local function HazardArc(props: any)
 			fillColor = if props.blocking then ui.HAZARD else ui.GUARD,
 			fillTransparency = if props.blocking then 0.52 else 0.78,
 			label = "BLK",
-			subLabel = if props.blocking then "GUARD" else "PARRY",
-			subColor = if props.blocking then ui.HAZARD else ui.MUTED,
 			action = "block",
 			interactive = touch,
 			onPress = CombatInput.beginBlock,

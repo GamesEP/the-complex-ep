@@ -34,6 +34,7 @@ export type Props = {
 }
 
 local TEXT_SHARE = 0.62
+local MIN_TEXT = 12
 local PLAIN_IMAGE_SHARE = 0.8
 
 local function keycap(props: Props, text: string): any
@@ -51,7 +52,7 @@ local function keycap(props: Props, text: string): any
 		BackgroundTransparency = if props.isPlain then 1 else 0.05,
 		BorderSizePixel = 0,
 		Font = Theme.MONO_FONT,
-		TextSize = math.floor(props.size * TEXT_SHARE + 0.5),
+		TextSize = math.max(math.floor(props.size * TEXT_SHARE + 0.5), MIN_TEXT),
 		TextColor3 = color,
 		Text = text,
 		ZIndex = props.zIndex,

@@ -111,7 +111,7 @@ local function SectorHeader(props: SectorHeaderProps)
 	local textH = if compact then 28 else 36
 	-- Down to where the upgrade cards begin (`ui.upgradeBanner`), and no further.
 	local barH = textH + (if protocols then PROTOCOLS_HEIGHT[compact] else 0)
-	local charW = if compact then 6.8 else 8.8
+	local charW = if compact then 8 else 8.8
 	local longest = math.max(#props.text * charW, if protocols then #protocols * PROTOCOLS_CHAR_WIDTH else 0)
 	local barW = math.clamp(
 		math.floor(longest) + (if compact then 34 else 68),
@@ -167,8 +167,9 @@ local function SectorHeader(props: SectorHeaderProps)
 			Label = React.createElement("TextLabel", {
 				Size = UDim2.new(1, 0, 0, if protocols then textH - 4 else textH),
 				BackgroundTransparency = 1,
-				Font = ui.DISPLAY_FONT,
-				TextSize = if compact then 13 else 16,
+				-- Compact, it is all counters.
+				Font = if compact then ui.MONO_FONT else ui.DISPLAY_FONT,
+				TextSize = if compact then 14 else 16,
 				TextColor3 = ui.TEXT,
 				TextStrokeColor3 = ui.INK,
 				TextStrokeTransparency = 0.25,
@@ -183,7 +184,7 @@ local function SectorHeader(props: SectorHeaderProps)
 					Size = UDim2.new(1, 0, 0, 14),
 					BackgroundTransparency = 1,
 					Font = ui.TITLE_FONT,
-					TextSize = 12,
+					TextSize = ui.labelSize(compact),
 					TextColor3 = ui.EMBER_CORE,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					Text = protocols,

@@ -712,7 +712,7 @@ What the code does not follow yet. Closing a row means changing the code and del
 | 10 | Component states: hover and press exist in two files; no focus ring, no disabled or busy state on `ui.Button` | `Widgets.luau` |
 | 11 | Gamepad focus is not set in these screens (they bind their own buttons) | `StartScreen`, `UpgradeChoice` |
 | 13 | No shared window, sheet, modal, tabs, row or toast component; each screen builds its own | `Widgets.luau` |
-| 14 | Actuators show `ATK` / `DSH` / `BLK` / `SOB` and teaching sub-labels | `HazardArc.luau` |
+| 14 | Actuators show `ATK` / `DSH` / `BLK` / `SOB` | `HazardArc.luau` |
 | 15 | Two emblem sets for the same abilities | `features/combat/ui/AbilityEmblems.luau` and `ui/theme/CardEmblems/AbilityEmblems.luau` |
 | 16 | Ornament on a HUD element (crest and medallions on the sector header) | `CombatHud/SectorHeader.luau` |
 | 17 | Buffs are stacked text chips; passives are text badges in the vitals column | `CombatHud/Buffs.luau`, `VitalsPanel.luau` |

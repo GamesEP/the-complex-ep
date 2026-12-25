@@ -18,7 +18,7 @@ local SquadVitals = require(script.Parent.SquadVitals)
 
 local COLUMN_GAP = 6
 local PLATE_PADDING = 8
-local HEADER_HEIGHT = 14
+local HEADER_HEIGHT = 16
 local HEALTH_BAR_HEIGHT = 10
 local HEALTH_TICKS = 3
 local BADGE_HEIGHT = 20
@@ -44,7 +44,7 @@ local function PassiveBadge(props: any)
 			AutomaticSize = Enum.AutomaticSize.X,
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 10,
+			TextSize = ui.labelSize(props.small),
 			TextColor3 = props.color,
 			Text = props.text,
 		}),
@@ -62,7 +62,7 @@ local function BlessingCredits(props: any)
 		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
 		Font = ui.BODY_FONT,
-		TextSize = 12,
+		TextSize = ui.labelSize(props.small),
 		TextWrapped = true,
 		TextColor3 = ui.PARCHMENT,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -74,7 +74,7 @@ local function BlessingCredits(props: any)
 end
 
 local function VitalsPanel(props: any)
-	local squadStripChildren = SquadVitals.strip(props.squadMates)
+	local squadStripChildren = SquadVitals.strip(props.squadMates, props.small)
 
 	-- Top-left: sharp Sector Hazard vitals plate + timed drop buffs stacked underneath so
 	-- both bottom-left BuildStamp (dev) and the mobile thumbstick stay 100% clear.
@@ -109,10 +109,10 @@ local function VitalsPanel(props: any)
 				LayoutOrder = 1,
 			}, {
 				Unit = React.createElement("TextLabel", {
-					Size = UDim2.fromScale(0.5, 1),
+					Size = UDim2.fromScale(0.6, 1),
 					BackgroundTransparency = 1,
 					Font = ui.MONO_FONT,
-					TextSize = 11,
+					TextSize = ui.labelSize(props.small),
 					TextColor3 = ui.HAZARD,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Text = "CABALLERO",
@@ -120,10 +120,10 @@ local function VitalsPanel(props: any)
 				Value = React.createElement("TextLabel", {
 					AnchorPoint = Vector2.new(1, 0),
 					Position = UDim2.fromScale(1, 0),
-					Size = UDim2.fromScale(0.55, 1),
+					Size = UDim2.fromScale(0.4, 1),
 					BackgroundTransparency = 1,
 					Font = ui.MONO_FONT,
-					TextSize = 12,
+					TextSize = ui.labelSize(props.small),
 					TextColor3 = ui.TEXT,
 					TextXAlignment = Enum.TextXAlignment.Right,
 					Text = `{math.ceil(props.displayHealth)} / {props.maxHealth}`,
@@ -154,31 +154,45 @@ local function VitalsPanel(props: any)
 			then React.createElement("Frame", {
 				Name = "PassivesRow",
 				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, BADGE_HEIGHT),
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
 				BackgroundTransparency = 1,
 			}, {
 				Row = React.createElement("UIListLayout", {
 					FillDirection = Enum.FillDirection.Horizontal,
 					Padding = UDim.new(0, BADGE_GAP),
+					Wraps = true,
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
 				DoubleJumpBadge = if props.hasDoubleJump
-					then React.createElement(PassiveBadge, { order = 1, color = ui.KINETIC, text = "2× SALTO" })
+					then React.createElement(
+						PassiveBadge,
+						{ small = props.small, order = 1, color = ui.KINETIC, text = "2× SALTO" }
+					)
 					else nil,
 				DoubleDashBadge = if props.hasDoubleDash
-					then React.createElement(PassiveBadge, { order = 2, color = ui.BUFF_SPEED, text = "2× DASH" })
+					then React.createElement(
+						PassiveBadge,
+						{ small = props.small, order = 2, color = ui.BUFF_SPEED, text = "2× DASH" }
+					)
 					else nil,
 				DashBoostBadge = if props.hasDashBoost
-					then React.createElement(PassiveBadge, { order = 3, color = ui.HAZARD, text = "IMPULSO" })
+					then React.createElement(
+						PassiveBadge,
+						{ small = props.small, order = 3, color = ui.HAZARD, text = "IMPULSO" }
+					)
 					else nil,
 				SwiftDashBadge = if props.hasSwiftDash
-					then React.createElement(PassiveBadge, { order = 4, color = ui.VITAL, text = "VELOZ" })
+					then React.createElement(
+						PassiveBadge,
+						{ small = props.small, order = 4, color = ui.VITAL, text = "VELOZ" }
+					)
 					else nil,
 			})
 			else nil,
 		Blessings = if #props.blessings > 0 then React.createElement(BlessingCredits, props) else nil,
 		-- Its chips are ordered from 4 on.
-		Buffs = React.createElement(Buffs.BuffStrip, { timers = props.buffTimers }),
+		Buffs = React.createElement(Buffs.BuffStrip, { timers = props.buffTimers, small = props.small }),
 	})
 end
 

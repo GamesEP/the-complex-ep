@@ -24,7 +24,7 @@ local ProgressTrack = require(script.Parent.ProgressTrack)
 local ROW_GAP = 4
 local MATE_PADDING = 6
 local MATE_ACCENT_WIDTH = 3
-local NAME_ROW_HEIGHT = 13
+local NAME_ROW_HEIGHT = 15
 local MATE_BAR_HEIGHT = 6
 
 local SquadVitals = {}
@@ -128,7 +128,7 @@ function SquadVitals.useSquadVitals(localPlayer: Player)
 end
 
 -- A plain element builder, not a component: it adds no layer to the tree and calls no hook.
-local function mateRow(mate: any, idx: number)
+local function mateRow(mate: any, idx: number, small: boolean)
 	local ratio = if mate.downed
 		then mate.reviveProgress
 		else math.clamp(mate.health / math.max(mate.maxHealth, 1), 0, 1)
@@ -160,10 +160,10 @@ local function mateRow(mate: any, idx: number)
 			BackgroundTransparency = 1,
 		}, {
 			Name = React.createElement("TextLabel", {
-				Size = UDim2.fromScale(0.58, 1),
+				Size = UDim2.fromScale(0.5, 1),
 				BackgroundTransparency = 1,
 				Font = ui.MONO_FONT,
-				TextSize = 10,
+				TextSize = ui.labelSize(small),
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -172,10 +172,10 @@ local function mateRow(mate: any, idx: number)
 			Status = React.createElement("TextLabel", {
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.fromScale(1, 0),
-				Size = UDim2.fromScale(0.45, 1),
+				Size = UDim2.fromScale(0.5, 1),
 				BackgroundTransparency = 1,
 				Font = ui.MONO_FONT,
-				TextSize = 10,
+				TextSize = ui.labelSize(small),
 				TextColor3 = tone,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Text = statusTag,
@@ -193,7 +193,7 @@ local function mateRow(mate: any, idx: number)
 end
 
 -- The children of the SquadVitals frame, or nil when playing alone so the frame is not mounted.
-function SquadVitals.strip(squadMates): { [string]: any }?
+function SquadVitals.strip(squadMates, small: boolean): { [string]: any }?
 	if #squadMates == 0 then
 		return nil
 	end
@@ -204,7 +204,7 @@ function SquadVitals.strip(squadMates): { [string]: any }?
 		}),
 	}
 	for idx, mate in ipairs(squadMates) do
-		strip[`Mate_{mate.userId}`] = mateRow(mate, idx)
+		strip[`Mate_{mate.userId}`] = mateRow(mate, idx, small)
 	end
 	return strip
 end

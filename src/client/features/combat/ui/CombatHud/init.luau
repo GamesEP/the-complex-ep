@@ -151,7 +151,7 @@ local function CombatHud(props: any): any
 	-- Per frame, so bindings: React writes progress fills and countdown strings without
 	-- re-rendering the screen (docs/ui-architecture.md). Every call is fixed and unconditional.
 	local dashCharge, setDashCharge = React.useBinding(1)
-	local dashSubLabel, setDashSubLabel = React.useBinding("RDY")
+	local dashSubLabel, setDashSubLabel = React.useBinding("")
 	local blockCharge, setBlockCharge = React.useBinding(1)
 	local slotTimers = {
 		Common.useTimerBinding(1),
@@ -199,6 +199,7 @@ local function CombatHud(props: any): any
 	local hpTone = Common.healthColor(hpRatio)
 	local sectorText, sectorAccent = SectorHeader.roomLabel(room, metrics.compact)
 
+	local isSmall = metrics.compact or metrics.touch
 	local vitalsWidth = ui.vitalsWidth(metrics.compact, metrics.room.X)
 	local urgentWidth = math.min(if metrics.touch then 250 else 340, metrics.room.X - 2 * ui.MARGIN)
 	local urgentBottom = if metrics.touch then -(ui.MARGIN + 12) else -(ui.MARGIN + 10)
@@ -252,6 +253,7 @@ local function CombatHud(props: any): any
 			hasDashBoost = hasDashBoost,
 			hasSwiftDash = hasSwiftDash,
 			buffTimers = buffTimers,
+			small = isSmall,
 		}),
 		Style = if inRun
 			then React.createElement(StyleBadge, {
@@ -265,6 +267,7 @@ local function CombatHud(props: any): any
 				topOffset = topOffset,
 				rightOffset = ui.MARGIN + settingsSize + SETTINGS_GAP,
 				compact = metrics.compact,
+				small = isSmall,
 			})
 			else nil,
 		Sector = React.createElement(SectorHeader.SectorHeader, {
@@ -308,7 +311,6 @@ local function CombatHud(props: any): any
 			chargingHeavy = chargingHeavy,
 			blocking = blocking,
 			heavyCharge = heavyCharge,
-			heavyChargeSeconds = heavyChargeSeconds,
 			dashCharge = dashCharge,
 			dashSubLabel = dashSubLabel,
 			blockCharge = blockCharge,

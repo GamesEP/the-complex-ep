@@ -255,14 +255,27 @@ local function buildFillTransparency(fill: any, filledAlpha: number, emptyAlpha:
 	end)
 end
 
+-- Lifted while there is a line under it; a binding's line comes and goes.
+local function actuatorLabelPosition(subLabel: any): any
+	if subLabel == nil then
+		return UDim2.fromScale(0.5, 0.5)
+	end
+	if type(subLabel) == "string" then
+		return UDim2.fromScale(0.5, 0.42)
+	end
+	return subLabel:map(function(text: string)
+		return UDim2.fromScale(0.5, if text == "" then 0.5 else 0.42)
+	end)
+end
+
 local function buildActuatorLabel(props, diameter: number, baseZ: number)
 	return React.createElement("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = if props.subLabel ~= nil then UDim2.fromScale(0.5, 0.42) else UDim2.fromScale(0.5, 0.5),
+		Position = actuatorLabelPosition(props.subLabel),
 		Size = UDim2.new(0.86, 0, 0, math.round(diameter * 0.34)),
 		BackgroundTransparency = 1,
 		Font = props.font or Theme.DISPLAY_FONT,
-		TextSize = props.textSize or math.max(11, math.round(diameter * 0.24)),
+		TextSize = props.textSize or math.max(12, math.round(diameter * 0.24)),
 		TextColor3 = props.textColor or Theme.TEXT,
 		TextStrokeColor3 = Theme.INK,
 		TextStrokeTransparency = 0.4,
@@ -296,7 +309,7 @@ local function buildActuatorSubLabel(props, diameter: number, baseZ: number)
 		Size = UDim2.new(0.84, 0, 0, math.round(diameter * 0.28)),
 		BackgroundTransparency = 1,
 		Font = if props.emblem then Theme.DISPLAY_FONT else Theme.MONO_FONT,
-		TextSize = props.subTextSize or math.max(9, math.round(diameter * 0.17)),
+		TextSize = props.subTextSize or math.max(12, math.round(diameter * 0.23)),
 		TextColor3 = props.subColor or Theme.MUTED,
 		TextStrokeColor3 = Theme.INK,
 		TextStrokeTransparency = if props.emblem then 0.2 else 1,
@@ -328,7 +341,7 @@ local function buildActuatorCorner(props, ringColor: Color3, baseZ: number, sele
 				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
 				Font = Theme.MONO_FONT,
-				TextSize = 10,
+				TextSize = 12,
 				TextColor3 = Theme.TEXT,
 				TextStrokeColor3 = Theme.INK,
 				TextStrokeTransparency = 0.2,

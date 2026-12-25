@@ -155,7 +155,7 @@ local function BuffChip(props)
 			Size = UDim2.new(0.68, -(ui.ACCENT_WIDTH + TEXT_INSET), 1, -BAR_HEIGHT),
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 11,
+			TextSize = ui.labelSize(props.small),
 			TextColor3 = ui.TEXT,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = props.text,
@@ -167,7 +167,7 @@ local function BuffChip(props)
 			Size = UDim2.new(0.36, 0, 1, -BAR_HEIGHT),
 			BackgroundTransparency = 1,
 			Font = ui.MONO_FONT,
-			TextSize = 12,
+			TextSize = ui.labelSize(props.small),
 			TextColor3 = props.color,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Text = props.remaining,
@@ -202,6 +202,7 @@ local function BuffStrip(props)
 			remaining = buffTimer(timer.remain),
 			visible = Common.activeOf(timer.charge),
 			text = spec.text,
+			small = props.small,
 		})
 	end
 	-- Fragment keeps each BuffChip a direct child of VitalsColumn's UIListLayout.

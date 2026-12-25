@@ -24,6 +24,8 @@ export type Boss = {
 local PLATE_PADDING = 9
 local PLATE_ACCENT_WIDTH = 4
 local HEADER_HEIGHT = 16
+local HEALTH_WIDTH = 108
+local HEALTH_WIDTH_COMPACT = 56
 local TRACK_HEIGHT = 12
 local TRACK_TICKS = 3
 
@@ -48,7 +50,11 @@ end
 
 local function BossHealthBar(props: any)
 	local ratio = math.clamp(props.health / props.maxHealth, 0, 1)
-	local label = if props.phase >= 2 then `UNIT // {props.name}  ·  FASE {props.phase}` else `UNIT // {props.name}`
+	-- A compact plate has no room for the epithet or the maximum; the bar shows the share.
+	local name = if props.compact then string.split(props.name, " — ")[1] else props.name
+	local label = if props.phase >= 2 then `{name}  ·  FASE {props.phase}` else name
+	local health = math.ceil(props.health)
+	local healthWidth = if props.compact then HEALTH_WIDTH_COMPACT else HEALTH_WIDTH
 
 	return React.createElement(ui.Panel, {
 		name = "BossBar",
@@ -72,10 +78,10 @@ local function BossHealthBar(props: any)
 			LayoutOrder = 1,
 		}, {
 			Title = React.createElement("TextLabel", {
-				Size = UDim2.fromScale(0.7, 1),
+				Size = UDim2.new(1, -healthWidth, 1, 0),
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
-				TextSize = if props.compact then 12 else 14,
+				TextSize = 14,
 				TextColor3 = if props.phase >= 2 then ui.HAZARD else ui.STRIKE,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Text = label,
@@ -83,13 +89,13 @@ local function BossHealthBar(props: any)
 			Hp = React.createElement("TextLabel", {
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.fromScale(1, 0),
-				Size = UDim2.fromScale(0.35, 1),
+				Size = UDim2.new(0, healthWidth, 1, 0),
 				BackgroundTransparency = 1,
 				Font = ui.MONO_FONT,
-				TextSize = 12,
+				TextSize = 14,
 				TextColor3 = ui.TEXT,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = `{math.ceil(props.health)} / {math.ceil(props.maxHealth)}`,
+				Text = if props.compact then `{health}` else `{health} / {math.ceil(props.maxHealth)}`,
 			}),
 		}),
 		Track = React.createElement(ProgressTrack, {

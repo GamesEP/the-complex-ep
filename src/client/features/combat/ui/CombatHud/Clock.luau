@@ -74,7 +74,7 @@ function Clock.tick(player: Player, sinks: Sinks)
 		else 0
 	if availableDash > 0 then
 		sinks.setDashCharge(1)
-		sinks.setDashSubLabel(if maxDash >= 2 then `x{availableDash}` else "RDY")
+		sinks.setDashSubLabel(if maxDash >= 2 then `x{availableDash}` else "")
 	else
 		sinks.setDashCharge(charge(dashReadyAt, dashCooldown, now))
 		sinks.setDashSubLabel(string.format("%.1fs", dashSecs))

@@ -26,15 +26,14 @@ local LETTER_COLORS = {
 	Color3.fromRGB(255, 80, 70), -- SS
 	Color3.fromRGB(255, 60, 200), -- SSS
 }
-local WIDTH = 96
-local WIDTH_COMPACT = 76
+local WIDTH = 112
 local LETTER_HEIGHT = 46
 local LETTER_HEIGHT_COMPACT = 34
 local METER_HEIGHT = 5
-local SQUAD_HEIGHT = 14
+local SQUAD_HEIGHT = 16
 -- Sobrecarga (CD-08) meter under the style plate, only for a player who owns the passive.
 local OVERCHARGE_COLOR = Color3.fromRGB(90, 190, 255)
-local OVERCHARGE_HEIGHT = 14
+local OVERCHARGE_HEIGHT = 18
 -- The climb kick: the letter swells by this much and settles back.
 local KICK_SCALE = 0.45
 
@@ -50,12 +49,13 @@ export type Props = {
 	topOffset: number,
 	rightOffset: number,
 	compact: boolean,
+	-- Compact or touch: `ui.labelSize`.
+	small: boolean,
 }
 
 local function StyleBadge(props: Props)
 	local rank = math.clamp(math.round(props.rank), 1, #LETTER_COLORS)
 	local color = LETTER_COLORS[rank]
-	local width = if props.compact then WIDTH_COMPACT else WIDTH
 	local letterHeight = if props.compact then LETTER_HEIGHT_COMPACT else LETTER_HEIGHT
 	local squadRank = props.squadRank
 	local squadBlock = if squadRank then SQUAD_HEIGHT + 4 else 0
@@ -66,7 +66,7 @@ local function StyleBadge(props: Props)
 		Name = "StyleBadge",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -props.rightOffset, 0, props.topOffset),
-		Size = UDim2.fromOffset(width, overchargeTop + (if overcharge then OVERCHARGE_HEIGHT + 4 else 0)),
+		Size = UDim2.fromOffset(WIDTH, overchargeTop + (if overcharge then OVERCHARGE_HEIGHT + 4 else 0)),
 		BackgroundTransparency = 1,
 	}, {
 		Letter = React.createElement("TextLabel", {
@@ -106,7 +106,7 @@ local function StyleBadge(props: Props)
 				Size = UDim2.new(1, 0, 0, SQUAD_HEIGHT),
 				BackgroundTransparency = 1,
 				Font = ui.MONO_FONT,
-				TextSize = if props.compact then 10 else 11,
+				TextSize = ui.labelSize(props.small),
 				TextColor3 = ui.MUTED,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				Text = `ESCUADRÓN {StyleRank.letter(squadRank)}`,
@@ -143,16 +143,16 @@ local function StyleBadge(props: Props)
 						AutomaticSize = Enum.AutomaticSize.X,
 						BackgroundTransparency = 1,
 						Font = ui.MONO_FONT,
-						TextSize = if props.compact then 8 else 9,
+						TextSize = ui.labelSize(props.small),
 						TextColor3 = ui.TEXT,
 						ZIndex = 2,
-						Text = if props.overchargeActive then "SOBRECARGA ACTIVA" else "SOBRECARGA",
+						Text = "SOBRECARGA",
 					}),
 					Prompt = if overchargeReady
 						then React.createElement(ui.InputGlyph, {
 							layoutOrder = 2,
 							action = "overcharge",
-							size = OVERCHARGE_HEIGHT,
+							size = 16,
 							zIndex = 2,
 						})
 						else nil,

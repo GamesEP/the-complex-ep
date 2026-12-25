@@ -75,6 +75,12 @@ Theme.ACCENT_WIDTH = 3
 Theme.STROKE = 1.5
 Theme.ACTUATOR_STROKE = 2.5
 
+-- The smallest text a screen may draw (docs/ui-design-system.md, "Typography"). `small` is a compact
+-- or a touch screen, where a unit is fewer real pixels.
+function Theme.labelSize(small: boolean): number
+	return if small then 14 else 12
+end
+
 -- The upgrade banner's vertical stack in design units, shared with what must keep off its cards.
 -- `inset` is `Layout.inset()`.
 function Theme.upgradeBanner(compact: boolean, inset: number)
@@ -83,7 +89,7 @@ function Theme.upgradeBanner(compact: boolean, inset: number)
 		header = 28,
 		gap = 8,
 		-- Taller where the cards are narrower: the text wraps to more lines.
-		card = if compact then 100 else 92,
+		card = if compact then 120 else 94,
 	}
 end
 

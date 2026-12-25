@@ -1078,8 +1078,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     screen, HUD with three made-up companions, a boss, three protocols and every badge, the upgrade cards, the
     replace view, the wipe, the result, the settings window, the squad panel with its tabs, and the tree. Nothing is off screen or
     crossed. Fixed on the way: card texts cut on a phone, the launch button below the scroll, and targets too small for a finger.
-    With all nine effects on at once a phone loses the last three. **Remaining:** a real phone, and the 8 px labels. The place
-    is locked to landscape, so a portrait phone does not exist.
+    With all nine effects on at once a phone loses the last three. The fight HUD
+    and the upgrade cards now keep to 12 units, 14 on a phone, and every card text fits. **Remaining:** a real
+    phone, and the menus' small labels. The place is locked to landscape, so a portrait phone does not exist.
 
 ### 3D. Security, Stability & Performance Hardening
 

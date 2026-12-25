@@ -55,7 +55,7 @@ local function RerollButton(props: RerollButtonProps)
 				AutomaticSize = Enum.AutomaticSize.X,
 				BackgroundTransparency = 1,
 				Font = ui.DISPLAY_FONT,
-				TextSize = 11,
+				TextSize = ui.labelSize(props.touch),
 				TextColor3 = ui.TEXT,
 				Text = `VOLVER A TIRAR ({props.rerolls})`,
 			}),

@@ -35,7 +35,13 @@ type Offer = { label: string, reason: string?, failed: boolean?, enabled: boolea
 
 -- What the button says and does. Owned comes first: an answer that arrives after the purchase was
 -- given up still counts.
-local function offerOf(item: Items.Item, standing: ProgressionStore.Standing, balance: number, notLoaded: string): Offer
+local function offerOf(
+	item: Items.Item,
+	standing: ProgressionStore.Standing,
+	balance: number,
+	notLoaded: string,
+	paused: boolean
+): Offer
 	local buy = `COMPRAR · {Progression.formatAmount(item.cost)}`
 	if item.state == "owned" then
 		return { label = "ADQUIRIDO", enabled = false }
@@ -45,6 +51,8 @@ local function offerOf(item: Items.Item, standing: ProgressionStore.Standing, ba
 		return { label = buy, reason = notLoaded, enabled = false }
 	elseif standing == "busy" then
 		return { label = "COMPRANDO…", enabled = false }
+	elseif paused then
+		return { label = buy, reason = "Las compras están en pausa por mantenimiento.", enabled = false }
 	elseif item.state == "locked" then
 		return {
 			label = "BLOQUEADO",
@@ -160,6 +168,7 @@ function DetailPane.Detail(
 		balance: number,
 		-- What to say while there is no profile to buy with; nil once there is one.
 		notLoaded: string?,
+		paused: boolean,
 		onBuy: (Items.Item) -> (),
 	}
 )
@@ -170,7 +179,7 @@ function DetailPane.Detail(
 		Pad = React.createElement(ui.Pad, { amount = PAD }),
 	}
 	if item then
-		local offer = offerOf(item, props.standing, props.balance, props.notLoaded or "")
+		local offer = offerOf(item, props.standing, props.balance, props.notLoaded or "", props.paused)
 		local button = props.sizes.button
 		local footer = button + PAD + (if offer.reason then REASON_HEIGHT else 0)
 		children.Text = itemText(item, props.balance, props.rect.height >= EMBLEM_FROM_HEIGHT, footer)

@@ -34,6 +34,8 @@ local soloProtocols: { [Player]: { string } } = {}
 local world: Instance = nil :: any
 local onLaunchRequest: ((PartyRules.LaunchPayload) -> (boolean, string?))? = nil
 local record: Record? = nil
+-- False while starting runs is switched off (`PARTY_TELEPORT`).
+local canLaunch: (Player) -> boolean = nil :: any
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -337,6 +339,14 @@ end
 
 -- Remote "StartRun()" as the Lobby serves it: lock the party and send it to a Run.
 function PartyService.requestLaunch(player: Player)
+	-- Before anything is locked, so there is nothing to undo.
+	if not canLaunch(player) then
+		notify(player, "launchFailed", {
+			reason = "paused",
+			text = "Las runs están en pausa por mantenimiento. Prueba en unos minutos.",
+		})
+		return
+	end
 	local payload, err =
 		PartyRules.lockForRun(state, player.UserId, soloDifficulty[player] or Config.DEFAULT_DIFFICULTY)
 	if not payload then
@@ -411,9 +421,11 @@ function PartyService.start(deps: {
 	record: Record?,
 	world: Instance,
 	hasProtocols: (Player) -> boolean,
+	canLaunch: (Player) -> boolean,
 })
 	onLaunchRequest = deps.onLaunchRequest
 	record = deps.record
+	canLaunch = deps.canLaunch
 	world = deps.world
 	GroupProtocols.start({ hasProtocols = deps.hasProtocols })
 

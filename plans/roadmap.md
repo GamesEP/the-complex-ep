@@ -1116,7 +1116,7 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
   - **Verify:** `Environment.selfTest` passes; `BuildStamp` displays commit SHA + `development` in
     staging and is completely absent in production.
 
-- [ ] **RP-19 · Configure operational Feature Flags (`Config/Flags.luau`)**
+- [~] **RP-19 · Configure operational Feature Flags (`Config/Flags.luau`)**
   - **Area:** Ops / Flags · **Depends on:** `RP-05`, `RP-18`
   - **Work:** Define kill-switch flags in `Config/Flags.luau` for high-risk release subsystems (e.g.,
     `PERSISTENCE_WRITES`, `PARTY_TELEPORT`, `PROGRESSION_PURCHASES`) next to `LOBBY_SHOPS` (`RP-28`) and
@@ -1124,6 +1124,9 @@ If time runs short, cut from C in this order: weekly trial, protocols, feats. Ne
     overrides, verifying override beats staff (`Flags.selfTest`).
   - **Verify:** `Flags.selfTest` passes; toggling a flag override in Staging DataStore disables the
     gated behavior within `FLAG_REFRESH_SECONDS` (60 s) without republishing.
+  - **Checked offline 2026-12-24:** `PARTY_TELEPORT` and `PROGRESSION_PURCHASES`. No `PERSISTENCE_WRITES`: stopping
+    saves would lose progress and leave paid receipts unconfirmed. **Remaining:** Studio, and an override in the
+    develop experience.
 
 - [ ] **RP-20 · Live Staging publish & end-to-end multi-device smoke test**
   - **Area:** Ops / QA · **Depends on:** `RP-17`, `RP-18`, `RP-19`, `RP-38`, `RP-22` (the real

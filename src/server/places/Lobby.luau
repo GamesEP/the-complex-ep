@@ -65,6 +65,9 @@ function Lobby.start()
 		readProfile = ProfileService.read,
 		updateProfile = ProfileService.update,
 		record = LogSink.record,
+		canBuy = function(player: Player): boolean
+			return FlagService.enabled("PROGRESSION_PURCHASES", player)
+		end,
 	})
 	-- After the profiles too.
 	BlessingService.start({
@@ -91,6 +94,9 @@ function Lobby.start()
 		record = LogSink.record,
 		world = world,
 		hasProtocols = ProgressionService.hasProtocols,
+		canLaunch = function(player: Player): boolean
+			return FlagService.enabled("PARTY_TELEPORT", player)
+		end,
 	})
 	-- After the party service, which regroups the players who come back from the same run.
 	Travel.watchTickets(PartyService.reunite)

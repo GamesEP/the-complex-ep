@@ -272,8 +272,22 @@ local function testLobbyShops()
 	assert(open(Config.ENV_STUDIO, false) == true, "the Lobby shops open in Studio")
 end
 
+-- They work with nothing written anywhere, and one override stops them for staff too.
+local function testKillSwitches()
+	for _, name in ipairs({ "PARTY_TELEPORT", "PROGRESSION_PURCHASES" }) do
+		for _, environment in ipairs({ Config.ENV_PRODUCTION, Config.ENV_DEVELOPMENT, Config.ENV_STUDIO }) do
+			for _, isStaff in ipairs({ true, false }) do
+				local context = { environment = environment, userId = 1, isStaff = isStaff, override = nil }
+				assert(Flags.all(context)[name] == true, `{name} is on in {environment}`)
+				assert(Flags.all(context, { [name] = false })[name] == false, `{name} can be stopped in {environment}`)
+			end
+		end
+	end
+end
+
 function Flags.selfTest()
 	testLobbyShops()
+	testKillSwitches()
 	local ENV = "development"
 	local OTHER = "production"
 

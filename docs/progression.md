@@ -93,6 +93,7 @@ name:
 | `locked` | None of the nodes or perks that open it is owned |
 | `poor` | Not enough Cenizas |
 | `unsaved` | No ready profile, or its session is ending |
+| `paused` | Buying is switched off ([kill switches](environments.md#kill-switches)). The screen says so on the button |
 
 The refusal is checked before `update`, not inside it: an error in there is recorded as
 `persistence/update-failed`, which means a bug.

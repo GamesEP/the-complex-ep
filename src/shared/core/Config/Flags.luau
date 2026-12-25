@@ -62,6 +62,13 @@ Config.FLAGS = {
 		},
 		staff = true,
 	},
+	-- The kill switches: on for everyone, and here to be overridden with `false`. No `staff`: whoever
+	-- handles the incident should see what the players see (docs/environments.md#kill-switches).
+	--
+	-- Starting a run from the Lobby. Trips under way, going home and playing again go on.
+	PARTY_TELEPORT = { default = true },
+	-- Spending Cenizas on the tree, the abilities and the perks. What is owned keeps working.
+	PROGRESSION_PURCHASES = { default = true },
 } :: { [string]: { default: any, staff: boolean?, rollout: number? } }
 
 return Config

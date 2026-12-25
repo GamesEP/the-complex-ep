@@ -233,6 +233,30 @@ asserts it.
 A failed DataStore read keeps the last good table rather than falling back to the defaults: a
 blip must not quietly re-enable the thing somebody just turned off.
 
+### Kill switches
+
+What can be stopped in a live game, and what keeps going. To stop one, write `false` under its name;
+write `nil` to let it go again:
+
+```lua
+game:GetService("DataStoreService"):GetDataStore("Flags"):UpdateAsync("overrides", function(flags)
+	flags = flags or {}
+	flags.PARTY_TELEPORT = false
+	return flags
+end)
+```
+
+| Flag | Stops | Goes on | The player sees |
+|---|---|---|---|
+| `PARTY_TELEPORT` | Starting a run from the Lobby | Trips under way, going back to the Lobby, playing again in the same Run | A notice when they press |
+| `PROGRESSION_PURCHASES` | Buying in the tree, the abilities and the perks | What is owned, and earning Cenizas | The reason on the button |
+| `ROBUX_PRODUCTS` | Offering anything for Robux | Receipts already paid, charges and boost already owned | No offers ([monetization.md](monetization.md#switching-every-offer-off)) |
+| `LOBBY_SHOPS` | The two mock shops | — | The stands do not open |
+
+There is no switch for saving. Stopping it would lose what players earn and leave paid receipts
+unconfirmed. When storage fails, each profile already stops by itself and says so
+([persistence.md](persistence.md)).
+
 ### Rollout buckets
 
 `Flags.bucket(name, userId)` is a stable hash, 0..99. Stable matters: a random draw per server

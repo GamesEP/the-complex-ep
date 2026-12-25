@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
+local Flags = require(Shared.core.Flags)
 local Remotes = require(Shared.core.Net.Remotes)
 local Progression = require(Shared.features.progression.Progression)
 
@@ -52,7 +53,10 @@ local TAB_LABELS = {
 	perk = "VENTAJAS",
 } :: { [ProgressionStore.Tab]: string }
 
+local PURCHASES_FLAG = Flags.attribute("PROGRESSION_PURCHASES")
+
 local PLAYER_ATTRIBUTES = {
+	PURCHASES_FLAG,
 	Attr.Player.ProfileStatus,
 	Attr.Player.Currency,
 	Attr.Player.OwnedNodes,
@@ -411,6 +415,8 @@ local function SkillTree(props: { onDismiss: () -> () }): any
 			standing = if item then ProgressionStore.standing(pending, failed, item.kind, item.id) else "none",
 			balance = if profile then profile.currency else 0,
 			notLoaded = notLoaded,
+			-- Not known yet is not switched off: the server decides either way.
+			paused = values[PURCHASES_FLAG] == false,
 			onBuy = buy,
 		}),
 	}

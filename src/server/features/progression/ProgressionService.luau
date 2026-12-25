@@ -25,6 +25,8 @@ type Deps = {
 	updateProfile: (Player, (ProfileData) -> ()) -> boolean,
 	-- What this player's run pays on top: the group's blessing and their own boost.
 	extrasFor: ((Player) -> Progression.Extras)?,
+	-- Only the Lobby sells, so only it says whether buying is switched off (`PROGRESSION_PURCHASES`).
+	canBuy: ((Player) -> boolean)?,
 	record: Record,
 }
 
@@ -142,6 +144,10 @@ function ProgressionService.payLeaver(player: Player, totals: Progression.RunTot
 end
 
 local function purchase(player: Player, remote: string, kind: Progression.PurchaseKind, id: string)
+	if deps.canBuy and not deps.canBuy(player) then
+		Telemetry.reject(player, remote, "paused")
+		return
+	end
 	local profile = deps.readProfile(player)
 	if not profile then
 		Telemetry.reject(player, remote, "unsaved")

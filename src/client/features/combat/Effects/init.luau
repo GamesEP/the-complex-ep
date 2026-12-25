@@ -23,10 +23,13 @@ local BulwarkVfx = require(script.BulwarkVfx)
 local ComboVfx = require(script.ComboVfx)
 local Common = require(script.Common)
 local CursorAimIndicator = require(script.CursorAimIndicator)
+local FrostSealVfx = require(script.FrostSealVfx)
 local HeavyVfx = require(script.HeavyVfx)
+local LightLanceVfx = require(script.LightLanceVfx)
 local LockIndicator = require(script.LockIndicator)
 local MovementVfx = require(script.MovementVfx)
 local OriginalAbilityVfx = require(script.OriginalAbilityVfx)
+local PlagueScytheVfx = require(script.PlagueScytheVfx)
 
 local rootOfPlayer = Common.rootOfPlayer
 
@@ -124,12 +127,25 @@ Remotes.CombatVfx.OnClientEvent:Connect(function(kind: string, arg1: any, arg2: 
 		if typeof(arg1) == "Vector3" and type(arg2) == "number" then
 			AbilityVfx.shockwave(arg1, arg2, if type(arg3) == "table" then arg3 else nil)
 		end
+	elseif kind == "lightLance" then
+		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" and type(arg4) == "number" then
+			LightLanceVfx.play(arg1, arg2, arg3, arg4)
+		end
+	elseif kind == "frostSeal" then
+		if typeof(arg1) == "Vector3" and type(arg2) == "number" and type(arg3) == "number" then
+			FrostSealVfx.play(arg1, arg2, arg3)
+		end
+	elseif kind == "plagueScythe" then
+		if typeof(arg2) == "Vector3" and typeof(arg3) == "Vector3" and type(arg4) == "number" then
+			PlagueScytheVfx.play(arg1, arg2, arg3, arg4)
+		end
 	elseif kind == "coupDeGrace" then
 		if typeof(arg1) == "Vector3" then
 			ComboVfx.coupDeGraceFlash(arg1)
 		end
 	elseif kind == "clearZones" then
 		AbilityVfx.clearHealZones()
+		FrostSealVfx.clear()
 		GroundAoE.clearOneShots()
 	end
 end)

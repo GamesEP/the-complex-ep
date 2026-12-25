@@ -83,6 +83,19 @@ local function bar(opts: BarProps)
 	}, children)
 end
 
+-- A bar whose ink rim sits under every other inked bar, so pieces that overlap read as one shape
+-- instead of showing a rim across each joint.
+local function inkedBar(out: { [string]: any }, key: string, opts: BarProps)
+	local rim = table.clone(opts)
+	rim.color = ui.INK
+	rim.stroke = 1.4
+	rim.zIndex = 2
+	out[`{key}Rim`] = bar(rim)
+	local face = table.clone(opts)
+	face.zIndex = 3
+	out[key] = bar(face)
+end
+
 -- Default / Torbellino (`spin`): cyclone vortex + crossed spin blades + core.
 local function buildSpinEmblem(diameter: number, iconColor: any): { [string]: any }
 	local outerRing = math.round(diameter * 0.56)
@@ -370,6 +383,105 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 			SparkL = dot(0.26, 0.56, sparkSz, iconColor, 1.2),
 			SparkR = dot(0.74, 0.44, sparkSz, iconColor, 1.2),
 		}
+	end,
+
+	-- Lanza de Luz (piercing line): upright spear through a sun, so it is not Estocada's diagonal.
+	lightLance = function(diameter, iconColor)
+		local headSz = math.round(diameter * 0.2)
+		local rayLen = math.round(diameter * 0.14)
+		local function ray(x: number, y: number, rotation: number)
+			return bar({ x = x, y = y, w = rayLen, h = 4, rotation = rotation, color = iconColor, stroke = 1.2 })
+		end
+		return {
+			Sun = ring(0.5, 0.58, math.round(diameter * 0.32), iconColor, 2.8),
+			Shaft = bar({
+				x = 0.5,
+				y = 0.54,
+				w = 6,
+				h = math.round(diameter * 0.62),
+				color = iconColor,
+				zIndex = 2,
+				stroke = 1.4,
+			}),
+			SpearHead = bar({
+				x = 0.5,
+				y = 0.23,
+				w = headSz,
+				h = headSz,
+				rotation = 45,
+				color = iconColor,
+				zIndex = 3,
+				stroke = 1.6,
+			}),
+			RayLeft = ray(0.21, 0.58, 0),
+			RayRight = ray(0.79, 0.58, 0),
+			RayUpLeft = ray(0.28, 0.38, 42),
+			RayUpRight = ray(0.72, 0.38, -42),
+		}
+	end,
+
+	-- Sello de Escarcha (slowing zone): six-armed snowflake closed inside the zone's ring.
+	frostSeal = function(diameter, iconColor)
+		local emblem: { [string]: any } = {
+			ZoneRing = ring(0.5, 0.5, math.round(diameter * 0.68), iconColor, 2.4),
+		}
+		for i = 0, 2 do
+			inkedBar(emblem, `Arm{i}`, {
+				x = 0.5,
+				y = 0.5,
+				w = math.round(diameter * 0.52),
+				h = 4,
+				rotation = i * 60 + 30,
+				color = iconColor,
+			})
+		end
+		local barbLen = math.round(diameter * 0.15)
+		for i = 0, 5 do
+			local angle = math.rad(i * 60 + 30)
+			inkedBar(emblem, `Barb{i}`, {
+				x = 0.5 + math.cos(angle) * 0.17,
+				y = 0.5 + math.sin(angle) * 0.17,
+				w = 3,
+				h = barbLen,
+				rotation = i * 60 + 30,
+				color = iconColor,
+			})
+		end
+		return emblem
+	end,
+
+	-- Guadaña de Peste (wide poisoning cut): snath, one curved blade and the poison dripping off it.
+	plagueScythe = function(diameter, iconColor)
+		local emblem: { [string]: any } = {
+			Snath = bar({
+				x = 0.62,
+				y = 0.52,
+				w = math.round(diameter * 0.7),
+				h = 4,
+				rotation = -70,
+				color = iconColor,
+				stroke = 1.4,
+			}),
+			DropHigh = dot(0.36, 0.5, math.max(math.round(diameter * 0.1), 5), iconColor, 1.2),
+			DropLow = dot(0.27, 0.7, math.max(math.round(diameter * 0.12), 6), iconColor, 1.2),
+		}
+		local blade = {
+			{ x = 0.62, y = 0.2, length = 0.3, thickness = 0.13, rotation = 4 },
+			{ x = 0.42, y = 0.225, length = 0.24, thickness = 0.12, rotation = -20 },
+			{ x = 0.27, y = 0.32, length = 0.22, thickness = 0.09, rotation = -46 },
+			{ x = 0.18, y = 0.455, length = 0.18, thickness = 0.06, rotation = -68 },
+		}
+		for i, piece in ipairs(blade) do
+			inkedBar(emblem, `Blade{i}`, {
+				x = piece.x,
+				y = piece.y,
+				w = math.round(diameter * piece.length),
+				h = math.round(diameter * piece.thickness),
+				rotation = piece.rotation,
+				color = iconColor,
+			})
+		end
+		return emblem
 	end,
 }
 

@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Bespoke Dark Fantasy Gothic emblems for all 9 active abilities (`Config.ABILITIES`):
+	Bespoke Dark Fantasy Gothic emblems for all 12 active abilities (`Config.ABILITIES`):
 	  - `whirlwind`   (Torbellino / spin)
 	  - `roar`        (Rugido / taunt)
 	  - `cuirass`     (Coraza / bulwark & Coraza Templada / stat_hp)
@@ -10,6 +10,9 @@
 	  - `sanctuary`   (Santuario / healPulse)
 	  - `stainedDome` (Barrera / protectField)
 	  - `stormNova`   (Repulsión / shockwave)
+	  - `sunLance`    (Lanza de Luz / lightLance)
+	  - `frostSigil`  (Sello de Escarcha / frostSeal)
+	  - `plagueScythe` (Guadaña de Peste / plagueScythe)
 
 	All coordinates are authored on a crisp 56x56 medallion canvas centered at (28, 28).
 ]]
@@ -246,6 +249,82 @@ function AbilityEmblems.stormNova(col: Color3, z: number): ElementMap
 		P.segment(out, `BoltB_{i}`, p2x, p2y, p3x, p3y, 2.2, col, z + 2, 0.1)
 	end
 	P.diamond(out, "Core", C, C, 9, bright, z + 3, 0.04, col, 1.2)
+	return out
+end
+
+-- Lanza de Luz (`lightLance`): upright winged spear rising out of a half-risen sun. Upright, so it
+-- never reads as Estocada's diagonal lance.
+function AbilityEmblems.sunLance(col: Color3, z: number): ElementMap
+	local out: ElementMap = {}
+	local bright = P.mix(col, Theme.TEXT, 0.62)
+	local sunY = C + 7
+	P.texLayer(out, "Glow", "softGlow", C, sunY, 44, col, 0.45, z)
+	for i, deg in ipairs({ 0, 32, 148, 180 }) do
+		local ang = math.rad(-deg)
+		P.segment(
+			out,
+			`Ray_{i}`,
+			C + math.cos(ang) * 13,
+			sunY + math.sin(ang) * 13,
+			C + math.cos(ang) * 20,
+			sunY + math.sin(ang) * 20,
+			2.6,
+			col,
+			z + 1,
+			0.1
+		)
+	end
+	P.ring(out, "Sun", C, sunY, 20, 20, 0, col, 2.0, z + 2, 0.06, col, 0.45)
+	P.bar(out, "Shaft", C, C + 4, 4, 36, 0, bright, z + 3, 0.04, 2)
+	for _, s in ipairs({ -1, 1 }) do
+		local tag = if s < 0 then "L" else "R"
+		P.segment(out, `Wing_{tag}`, C + s * 2, C - 8, C + s * 8, C - 12, 2.8, col, z + 3, 0.05)
+	end
+	P.bar(out, "Head", C, C - 15, 6, 12, 0, bright, z + 4, 0.02, 2)
+	P.diamond(out, "Tip", C, C - 20, 6, bright, z + 4, 0.02)
+	return out
+end
+
+-- Sello de Escarcha (`frostSeal`): a floor seal, two rings with rune ticks between them, closed
+-- around a small bare snowflake. The rings are what tell it from the Escarcha infusion's crystal.
+function AbilityEmblems.frostSigil(col: Color3, z: number): ElementMap
+	local out: ElementMap = {}
+	local bright = P.mix(col, Theme.TEXT, 0.62)
+	local dark = P.mix(col, Theme.OBSIDIAN, 0.62)
+	P.ring(out, "Outer", C, C, 44, 44, 0, bright, 2.0, z + 1, 0.08)
+	P.ring(out, "Inner", C, C, 31, 31, 0, col, 1.6, z + 1, 0.12, dark, 0.3)
+	for i = 0, 5 do
+		local deg = i * 60
+		local ang = math.rad(deg)
+		P.bar(out, `Rune_{i}`, C + math.cos(ang) * 19, C + math.sin(ang) * 19, 5, 3, deg, bright, z + 2, 0.06, 1)
+	end
+	for i = 0, 2 do
+		P.bar(out, `Arm_{i}`, C, C, 23, 2.8, i * 60 + 30, bright, z + 3, 0.04, 1)
+	end
+	P.diamond(out, "Core", C, C, 7, bright, z + 4, 0.02, col, 1.2)
+	return out
+end
+
+-- Guadaña de Peste (`plagueScythe`): long snath, one curved blade and the poison dripping off it.
+function AbilityEmblems.plagueScythe(col: Color3, z: number): ElementMap
+	local out: ElementMap = {}
+	local bright = P.mix(col, Theme.TEXT, 0.55)
+	P.texLayer(out, "Glow", "softGlow", C - 4, C - 6, 40, col, 0.55, z)
+	P.segment(out, "Snath", C - 5, C + 21, C + 13, C - 17, 3.6, Theme.BRONZE, z + 2, 0.04)
+	P.segment(out, "Grip", C + 2, C + 5, C + 9, C + 8, 3.0, Theme.BRONZE, z + 2, 0.06)
+	local blade = {
+		{ 13, -16, 4, -19, 6.0 },
+		{ 5, -19, -5, -17, 5.6 },
+		{ -4, -17, -13, -11, 4.6 },
+		{ -12, -12, -18, -3, 3.2 },
+	}
+	for i, s in ipairs(blade) do
+		P.segment(out, `Blade_{i}`, C + s[1], C + s[2], C + s[3], C + s[4], s[5], bright, z + 3, 0.03)
+	end
+	P.diamond(out, "Collar", C + 12, C - 16, 7, col, z + 4, 0.04, bright, 1.2)
+	P.ring(out, "Drop1", C - 17, C + 6, 5, 7, 0, col, 1.0, z + 3, 0.1, col, 0.05)
+	P.ring(out, "Drop2", C - 9, C - 2, 4, 6, 0, col, 1.0, z + 3, 0.1, col, 0.05)
+	P.ring(out, "Drop3", C - 13, C + 15, 3, 4, 0, col, 1.0, z + 3, 0.1, col, 0.15)
 	return out
 end
 

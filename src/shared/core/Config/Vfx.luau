@@ -314,6 +314,54 @@ Config.VFX_GROUND_AOE = {
 		activeBrightness = 2.4,
 	},
 
+	-- Sello de Escarcha (`frostSeal`) the player's cold slowing seal (`vfx-rune-circle.png`): dimmer, slower
+	-- and calmer than any enemy floor. It is cast straight into its active beat, so nothing ever sees
+	-- the telegraph colours; they match in case something steps it as one.
+	frostSeal = {
+		poolTextureKey = "softGlow",
+		runeTextureKey = "runeCircle",
+		useCaustics = false,
+		useAmbientVapor = true,
+		useAmbientSparks = false,
+		useTelegraphRune = true,
+		useActiveRune = true,
+
+		telegraphRimColor = Color3.fromRGB(120, 205, 255),
+		telegraphFillColor = Color3.fromRGB(176, 226, 255),
+		telegraphRuneColor = Color3.fromRGB(120, 205, 255),
+		telegraphGlowColor = Color3.fromRGB(64, 138, 214),
+		telegraphRuneSpinDeg = 9,
+		telegraphBaseBrightness = 1.8,
+		telegraphUrgentBrightness = 1.8,
+
+		impactShockColor = Color3.fromRGB(196, 234, 255),
+		impactBurstColorStart = Color3.fromRGB(232, 248, 255),
+		impactBurstColorEnd = Color3.fromRGB(64, 138, 214),
+		impactShockDuration = 0.6,
+		impactShockEndScale = 1.05,
+		impactShockBrightness = 2.2,
+		impactBurstCount = 10,
+		impactGroundRingCount = 1,
+		impactLightPeak = 3.4,
+		impactLightSettle = 1.3,
+
+		poolBaseColor = Color3.fromRGB(58, 128, 206),
+		poolCausticAColor = Color3.fromRGB(150, 216, 255),
+		poolCausticBColor = Color3.fromRGB(226, 246, 255),
+		poolRuneColor = Color3.fromRGB(120, 205, 255),
+		poolGlowColor = Color3.fromRGB(70, 150, 226),
+		poolVaporColorStart = Color3.fromRGB(214, 240, 255),
+		poolVaporColorEnd = Color3.fromRGB(48, 92, 142),
+		poolSparkColorStart = Color3.fromRGB(232, 248, 255),
+		poolSparkColorEnd = Color3.fromRGB(96, 178, 240),
+		scrollSpeedA = Vector2.new(0, 0),
+		scrollSpeedB = Vector2.new(0, 0),
+		causticTileRatioA = 1.0,
+		causticTileRatioB = 1.0,
+		activeRuneSpinDeg = 9,
+		activeBrightness = 1.8,
+	},
+
 	-- Inquisidor Sombrío (`shadowVanish`) obsidian-violet spiraling shadow-blade vortex (`vfx-shadow-vortex.png`).
 	inquisitorShadow = {
 		poolTextureKey = "softGlow",
@@ -533,6 +581,27 @@ Config.VFX_SLASH = {
 		sparkCount = 20,
 		lightBrightness = 4.0,
 	},
+	-- Guadaña de Peste: the crescent itself spans about 100 degrees, so turning it 60 covers the 160 it
+	-- hits. It ends at scale 1 because its caller sizes it to the hit's range.
+	plagueScythe = {
+		textureKey = "slashArc",
+		coreTextureKey = "slashCore",
+		outerColor = Color3.fromRGB(150, 215, 70),
+		coreColor = Color3.fromRGB(234, 250, 186),
+		echoColor = Color3.fromRGB(84, 134, 40),
+		radius = 14.6,
+		forwardOffset = 0,
+		startScale = 0.9,
+		endScale = 1.0,
+		rollDeg = 0,
+		sweepStartDeg = 30,
+		sweepEndDeg = -30,
+		duration = 0.34,
+		outerBrightness = 3.2,
+		coreBrightness = 4.2,
+		sparkCount = 8,
+		lightBrightness = 2.6,
+	},
 	spinWhirlwind = {
 		textureKey = "whirlwindSwirl",
 		coreTextureKey = "whirlwindSwirl",
@@ -706,6 +775,23 @@ Config.VFX_BEAM = {
 		muzzleSparks = 20,
 		impactSparks = 16,
 		lightBrightness = 5.2,
+	},
+	-- Lanza de Luz: narrower and paler than the mage's ray. The flash at the hand is its light.
+	lightLance = {
+		textureKey = "beamEnergy",
+		coreColor = Color3.fromRGB(255, 252, 236),
+		energyColor = Color3.fromRGB(255, 236, 170),
+		auraColor = Color3.fromRGB(236, 190, 104),
+		coreWidth = 1.3,
+		energyWidth = 2.9,
+		auraWidth = 4.0,
+		coreSpeed = 9.5,
+		energySpeed = 6.5,
+		auraSpeed = 3.6,
+		duration = 0.32,
+		muzzleSparks = 8,
+		impactSparks = 6,
+		lightBrightness = 0,
 	},
 }
 

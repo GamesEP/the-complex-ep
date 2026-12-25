@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Unified Dark Fantasy Gothic emblem medallion for all 40 upgrade cards (`UpgradeCard.luau`):
-	9 active abilities, 8 repeatable stats, 5 unique passives, 12 infusions, and 6 Dúos.
+	Unified Dark Fantasy Gothic emblem medallion for all 43 upgrade cards (`UpgradeCard.luau`):
+	12 active abilities, 8 repeatable stats, 5 unique passives, 12 infusions, and 6 Dúos.
 
 	Each card renders its bespoke sculpted emblem inside a recessed dark-obsidian medallion with an
 	engraved metallic rim and subtle arcane glow, scaled cleanly via `UIScale` on compact viewports.
@@ -26,6 +26,9 @@ export type EmblemKind =
 	| "sanctuary"
 	| "stainedDome"
 	| "stormNova"
+	| "sunLance"
+	| "frostSigil"
+	| "plagueScythe"
 	| "runicBlade"
 	| "parryCrest"
 	| "wingedBoot"
@@ -53,6 +56,9 @@ local ABILITY_MAP: { [string]: EmblemKind } = {
 	healPulse = "sanctuary",
 	protectField = "stainedDome",
 	shockwave = "stormNova",
+	lightLance = "sunLance",
+	frostSeal = "frostSigil",
+	plagueScythe = "plagueScythe",
 }
 
 local CARD_ID_MAP: { [string]: EmblemKind } = {
@@ -84,6 +90,9 @@ local BUILDERS: { [EmblemKind]: (Color3, number) -> P.ElementMap } = {
 	sanctuary = AbilityEmblems.sanctuary,
 	stainedDome = AbilityEmblems.stainedDome,
 	stormNova = AbilityEmblems.stormNova,
+	sunLance = AbilityEmblems.sunLance,
+	frostSigil = AbilityEmblems.frostSigil,
+	plagueScythe = AbilityEmblems.plagueScythe,
 	runicBlade = UpgradeEmblems.runicBlade,
 	parryCrest = UpgradeEmblems.parryCrest,
 	wingedBoot = UpgradeEmblems.wingedBoot,

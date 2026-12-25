@@ -39,7 +39,8 @@ is added.
 
 **One DataStore key per server.** A live server owns its key outright, so a flush is a plain
 `SetAsync` with no contention and no read-modify-write to lose a race in — and listing the keys
-is listing the servers that faulted. Flushed on a timer, at `DIAG_FLUSH_AT` unflushed entries,
+is listing the servers that faulted. Flushed on a timer, at `DIAG_FLUSH_AT` unflushed entries (never
+sooner than `DIAG_FLUSH_MIN_SECONDS` after the last write: the write budget is shared with the profiles),
 and on `BindToClose`, because a shutting-down server's final minute is the one nobody else saw.
 
 **`GetDataStore` throws in an unpublished place**, so the sink is inert in a local Studio session
@@ -66,7 +67,9 @@ group was put back together in the Lobby. `make logs ARGS="--area travel --since
 read-back for a trip you just made.
 
 The buffer is bounded twice: distinct causes are counted rather than repeated, and the tail is
-capped. What survives a storm is the first of each kind and the most recent lines — which is what
+capped. The names of a client's causes are the client's, so all of them together stop at
+`DIAG_CLIENT_CAUSES`; past that a new one is only in the tail. Text that is not valid UTF-8 has its odd
+bytes replaced first, because one such string makes a DataStore refuse the whole table. What survives a storm is the first of each kind and the most recent lines — which is what
 a post-mortem actually reads.
 
 ## Client faults

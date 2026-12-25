@@ -54,15 +54,27 @@ local tail: { any } = {}
 local causes: { [string]: any } = {}
 local causeOrder: { string } = {}
 local dirty = false
+-- How many of `causes` came from clients, and how many entries nobody has written yet.
+local clientCauses = 0
+local unwritten = 0
+local lastFlushAt = -math.huge
 local writes, failures = 0, 0
 local started = os.time()
+-- What a client reports is filed under this, so it cannot pass for the server's own.
+local CLIENT_AREA = "client."
+
+-- A DataStore refuses the whole table for one string that is not valid UTF-8, and a client can send one.
+local function storable(text: string): string
+	return if utf8.len(text) then text else (text:gsub("[\128-\255]", "?"))
+end
 
 local function clip(text: string?): string
 	local s = tostring(text or "")
 	if #s <= Config.DIAG_MAX_DETAIL then
-		return s
+		return storable(s)
 	end
-	return s:sub(1, Config.DIAG_MAX_DETAIL - 1) .. "\u{2026}"
+	-- The cut can fall in the middle of a letter.
+	return storable(s:sub(1, Config.DIAG_MAX_DETAIL - 1)) .. "\u{2026}"
 end
 
 -- Fields ride as a flat `k=v` string rather than a nested table: a DataStore value has to be
@@ -81,7 +93,7 @@ local function fieldText(fields: { [string]: any }?): string
 	for _, key in ipairs(keys) do
 		table.insert(parts, `{key}={tostring(fields[key])}`)
 	end
-	return table.concat(parts, " ")
+	return storable(table.concat(parts, " "))
 end
 
 local function push(entry)
@@ -90,24 +102,29 @@ local function push(entry)
 		table.remove(tail, 1)
 	end
 	dirty = true
-	if #tail >= Config.DIAG_FLUSH_AT then
+	unwritten += 1
+	if unwritten >= Config.DIAG_FLUSH_AT and os.clock() - lastFlushAt >= Config.DIAG_FLUSH_MIN_SECONDS then
 		task.spawn(LogSink.flush)
 	end
 end
 
---[[
-	One structured fault. `area` says which pipeline, `code` says which way it went wrong, and
-	`fields` carries the identifying detail — the instance, the size, the player, the request id —
-	that turns "something was wrong" into something you can act on without a repro.
-
-	`count` is how many times this cause has fired since the last report; a client sends its
-	own running total rather than one message per occurrence.
-]]
-function LogSink.record(area: string, code: string, detail: string, fields: { [string]: any }?, count: number?)
-	local key = `{area}/{code}`
-	local n = math.max(1, math.floor(count or 1))
+-- Counts a fault under its cause. Past `DIAG_CLIENT_CAUSES` a new cause from a client is only in the tail.
+local function countCause(
+	key: string,
+	area: string,
+	code: string,
+	detail: string,
+	fields: { [string]: any }?,
+	n: number
+)
 	local cause = causes[key]
 	if not cause then
+		if area:sub(1, #CLIENT_AREA) == CLIENT_AREA then
+			if clientCauses >= Config.DIAG_CLIENT_CAUSES then
+				return
+			end
+			clientCauses += 1
+		end
 		cause = {
 			area = area,
 			code = code,
@@ -125,7 +142,20 @@ function LogSink.record(area: string, code: string, detail: string, fields: { [s
 	-- more useful of the two, and the first is kept in the tail below anyway.
 	cause.detail = clip(detail)
 	cause.fields = fieldText(fields)
+end
 
+--[[
+	One structured fault. `area` says which pipeline, `code` says which way it went wrong, and
+	`fields` carries the identifying detail — the instance, the size, the player, the request id —
+	that turns "something was wrong" into something you can act on without a repro.
+
+	`count` is how many times this cause has fired since the last report; a client sends its
+	own running total rather than one message per occurrence.
+]]
+function LogSink.record(area: string, code: string, detail: string, fields: { [string]: any }?, count: number?)
+	local key = `{area}/{code}`
+	local n = math.max(1, math.floor(count or 1))
+	countCause(key, area, code, detail, fields, n)
 	push({
 		t = os.time(),
 		kind = "fault",
@@ -161,6 +191,8 @@ function LogSink.flush()
 		return
 	end
 	dirty = false
+	unwritten = 0
+	lastFlushAt = os.clock()
 
 	local list = {}
 	for _, key in ipairs(causeOrder) do
@@ -233,7 +265,7 @@ function LogSink.onClientReport(player: Player, batch: any)
 	local entries, refusal = ClientReport.parse(batch)
 	for _, entry in ipairs(entries) do
 		LogSink.record(
-			`client.{entry.area}`,
+			CLIENT_AREA .. entry.area,
 			entry.code,
 			entry.detail,
 			{ player = player.Name, userId = player.UserId, from = entry.fields },

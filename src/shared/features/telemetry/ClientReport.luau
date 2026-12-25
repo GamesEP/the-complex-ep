@@ -16,6 +16,8 @@ local ClientReport = {}
 -- causes table cannot be used to store anything.
 local MAX_AREA = 24
 local MAX_CODE = 48
+-- They are a key in what gets stored, and every one the client writes is a plain name.
+local NAME = "^[%w%-_%.]+$"
 
 export type Entry = {
 	area: string,
@@ -44,6 +46,9 @@ function ClientReport.parse(batch: any): ({ Entry }, string?)
 		end
 		local area, code = item.area, item.code
 		if type(area) ~= "string" or type(code) ~= "string" or #area > MAX_AREA or #code > MAX_CODE then
+			return entries, "bad area/code"
+		end
+		if not area:match(NAME) or not code:match(NAME) then
 			return entries, "bad area/code"
 		end
 		local count = tonumber(item.count) or 1
@@ -95,6 +100,8 @@ function ClientReport.selfTest()
 		{ "bad area/code", entry({ code = false }) },
 		{ "bad area/code", entry({ area = string.rep("a", MAX_AREA + 1) }) },
 		{ "bad area/code", entry({ code = string.rep("c", MAX_CODE + 1) }) },
+		{ "bad area/code", entry({ code = "" }) },
+		{ "bad area/code", entry({ code = "a\255b" }) },
 		{ "bad count", entry({ count = 0 }) },
 		{ "bad count", entry({ count = 2e9 }) },
 		{ "bad count", entry({ count = 0 / 0 }) },

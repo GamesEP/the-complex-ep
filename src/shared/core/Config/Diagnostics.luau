@@ -19,6 +19,9 @@ Config.DIAG_FLUSH_SECONDS = 20
 -- Written straight away when a server has this many unflushed entries, so a crash loop that
 -- kills the server inside one flush window still leaves its evidence behind.
 Config.DIAG_FLUSH_AT = 40
+-- And never sooner than this after the last write, whatever is waiting: the write budget is the
+-- whole server's, and the profiles' saves come out of it too.
+Config.DIAG_FLUSH_MIN_SECONDS = 7
 
 -- A fault that repeats sixty times a second must not print sixty lines a second, and must not
 -- print once and then hide forever — the one-shot warning is exactly what let the editable-asset
@@ -34,5 +37,8 @@ Config.DIAG_CLIENT_FLUSH_SECONDS = 10
 -- time that the first eight say why.
 Config.DIAG_CLIENT_BATCH = 8
 Config.DIAG_CLIENT_RATE = 1
+-- Distinct causes kept from every client of one server together. The names are the client's, so
+-- without a limit one of them could grow the key past what a DataStore takes and lose the server's own.
+Config.DIAG_CLIENT_CAUSES = 60
 
 return Config

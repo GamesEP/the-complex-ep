@@ -242,6 +242,11 @@ A group goes back to the Lobby server it left, and is put back together there
 
 - **Home** is the server the leader left from (`TeleportOptions.ServerInstanceId`), or the first one
   known. The leader is whoever most arrivals name: each client could have written its own.
+- **Home is looked up before anybody is sent there** (`OpenLobbies`). A Lobby everybody has left closes,
+  which is every solo run and every group that emptied its server, and a teleport to it fails with
+  `GameEnded` after Roblox has shown the player an error. Each Lobby keeps its server id in a MemoryStore
+  while it is open and takes it out as it closes; a Run that does not find it goes straight to a public
+  Lobby and records `travel/home-closed`. If the list cannot be read, home is tried as before.
 - **The ticket** is the teleport data home: the Run's server id, the leader, the privacy, the
   difficulty, and everyone this Run saw. That includes players who left earlier, so that early and late
   returners list each other. The protocols are not in it.
@@ -405,7 +410,8 @@ still the button was not pressed.
 ## Not done
 
 - **The way back as a group has never run on a published server**: landing in the same Lobby, what a
-  full or closed one reports, and the regrouping. It needs two accounts. `make smoke-teleport` reads any
+  full one reports, and the regrouping. It needs two accounts. (A closed one reports `GameEnded`, seen in six
+  solo returns on 2026-12-25.) `make smoke-teleport` reads any
   `travel/*failed*` record as a failure, so a return that worked on its second attempt fails there.
 - **The group trip is confirmed by play, not measured.** The developer played a full game with 2 or
   more players on the published version (reported 2026-12-23), so a party does land in one Run. Only

@@ -20,6 +20,8 @@ local Environment = require(Shared.core.Environment)
 local ReturnTrips = require(Shared.features.travel.ReturnTrips)
 local TravelPlan = require(Shared.features.travel.TravelPlan)
 
+local OpenLobbies = require(script.Parent.OpenLobbies)
+
 local Travel = {}
 
 type Record = (string, string, string, { [string]: any }?) -> ()
@@ -125,10 +127,19 @@ end
 
 -- One teleport home for everyone in `send` who is still here.
 local function sendHome(send: ReturnTrips.Send)
+	-- Before the players are looked up, because it yields.
+	local home = if send.toHome then TravelPlan.homeServer(seen) else nil
+	if home and OpenLobbies.isClosed(home) then
+		ReturnTrips.homeClosed(send.trip)
+		report("home-closed", "everybody had left it, so a public one instead", { serverId = home })
+		home = nil
+	end
+
 	local players: { Player } = {}
 	for _, userId in ipairs(send.userIds) do
 		local player = Players:GetPlayerByUserId(userId)
-		if player then
+		-- They may have left, or been given up on, meanwhile.
+		if player and trips[userId] == send.trip then
 			-- Before every attempt: a retry can start well after the first, with the run still going
 			-- and more to pay. Once it starts, the next server may hold the profile.
 			if payLeaver then
@@ -141,7 +152,6 @@ local function sendHome(send: ReturnTrips.Send)
 		return
 	end
 
-	local home = if send.toHome then TravelPlan.homeServer(seen) else nil
 	local difficulty = if getDifficulty then getDifficulty() else Config.DEFAULT_DIFFICULTY
 	local ticket = TravelPlan.ticketFor(game.JobId, seen, difficulty)
 	local options = Instance.new("TeleportOptions")

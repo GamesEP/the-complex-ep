@@ -82,6 +82,12 @@ local function takeEverybody(trip: Trip)
 	end
 end
 
+-- Home is known to have closed before anybody was sent there, so the whole trip goes to a public one.
+-- It costs no attempt.
+function ReturnTrips.homeClosed(trip: Trip)
+	trip.toHome = false
+end
+
 --[[
 	A teleport failed for one player with `result`, the name of an `Enum.TeleportResult`. "over"
 	means they are no longer on a trip; "ignored" that there is nothing to do about it. `wasHome` is
@@ -296,11 +302,23 @@ local function testLeavers()
 	assert(ReturnTrips.fail(s, 1, "Failure", 63) == "retry", "which has its own failures")
 end
 
+-- The caller saw that home had closed, and sent the group to a public server instead.
+local function testClosedHome()
+	local s = ReturnTrips.new()
+	local send = ReturnTrips.begin(s, { 1, 2 }, true, 0)
+	assert(send, "a trip")
+	ReturnTrips.homeClosed(send.trip)
+	assert(ReturnTrips.fail(s, 1, "Failure", 1, false) == "retry", "a public server's failure is this trip's own")
+	assert(due(s, 1 + BATCH) == "public 1", "and nobody is sent to the closed one again")
+	assert(ReturnTrips.fail(s, 2, "GameFull", 3, false) == "retry", "the first public one is not the last")
+end
+
 function ReturnTrips.selfTest()
 	testBatches()
 	testEnds()
 	testOverlap()
 	testLeavers()
+	testClosedHome()
 end
 
 return ReturnTrips

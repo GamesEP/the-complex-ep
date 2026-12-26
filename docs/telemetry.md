@@ -63,7 +63,8 @@ Two things feed it:
 
 `travel/*` is the area the place split reports in: `arrived` (with `tripMs`), `launch-failed`,
 `returned` (a teleport home Roblox accepted: how many, and to `home` or `public`), `return-failed` (with
-`count`, a call that failed and may be retried; with `userId`, a trip that is over), `init-failed`, and
+`count`, a call that failed and may be retried; with `userId`, a trip that is over), `init-failed`, `home-closed`
+(their Lobby had closed, so a public one was used), `lobby-not-listed` (a Lobby could not say it is open), and
 the dev smoke test's `smoke-*` codes ([places.md](places.md#the-smoke-test)). `party/reunited` says a
 group was put back together in the Lobby. `make logs ARGS="--area travel --since 10"` is the
 read-back for a trip you just made.

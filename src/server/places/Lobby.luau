@@ -31,6 +31,7 @@ local HubService = require(Server.features.hub.HubService)
 local KitResolver = require(Server.features.kits.KitResolver)
 local LobbyCollisions = require(Server.features.hub.LobbyCollisions)
 local LogSink = require(Server.features.telemetry.LogSink)
+local OpenLobbies = require(Server.features.travel.OpenLobbies)
 local PartyService = require(Server.features.party.PartyService)
 local ProfileService = require(Server.features.persistence.ProfileService)
 local ProgressionService = require(Server.features.progression.ProgressionService)
@@ -112,6 +113,8 @@ function Lobby.start()
 		onLaunched = EventReporter.onLaunched,
 		isSmokeLaunch = SmokeService.isSmokeLaunch,
 	})
+	-- So a group in a run knows whether this server is still here to come back to.
+	OpenLobbies.announce(LogSink.record)
 	-- After the profiles, which say who has won a run.
 	PartyService.start({
 		onLaunchRequest = Travel.launchParty,

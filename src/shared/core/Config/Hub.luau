@@ -25,6 +25,11 @@ Config.RETURN_SILENT_SECONDS = 30
 -- How long the way to try again stays up when a trip fails with the next run already going.
 Config.RETURN_NOTICE_SECONDS = 15
 
+-- How often a Lobby server says it is still open, and how long that is believed. A Run asks before it
+-- sends a group back to it. Three times the interval, so one lost write does not close it.
+Config.OPEN_LOBBY_REFRESH_SECONDS = 60
+Config.OPEN_LOBBY_EXPIRES_SECONDS = 180
+
 -- How long a Run waits for the rest of an arriving party before starting without them, and the
 -- floor under that wait so the first frames of a run are never spent with the world half loaded.
 Config.RUN_ARRIVAL_MIN_SECONDS = 1.0

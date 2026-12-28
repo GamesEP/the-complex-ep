@@ -62,6 +62,24 @@ function ProfileSchema.copy(data: ProfileData): ProfileData
 	return deepCopy(data)
 end
 
+-- Whether two copies of a profile hold the same data.
+function ProfileSchema.isSame(a: any, b: any): boolean
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
+	end
+	for key, child in pairs(a) do
+		if not ProfileSchema.isSame(child, b[key]) then
+			return false
+		end
+	end
+	for key in pairs(b) do
+		if a[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
 -- A whole, finite number >= 0. NaN fails the floor comparison.
 local function isCount(value: any): boolean
 	return type(value) == "number" and value >= 0 and value < math.huge and value == math.floor(value)
@@ -255,6 +273,16 @@ local function testIsValid()
 	assert(not ProfileSchema.isValid(data), "a version the next load would refuse")
 end
 
+local function testIsSame()
+	local data = ProfileSchema.empty()
+	data.progression.nodes.vitality_1 = true
+	local other = ProfileSchema.copy(data)
+	assert(ProfileSchema.isSame(data, other), "a copy holds the same")
+	other.progression.nodes.vitality_2 = true
+	assert(not ProfileSchema.isSame(data, other), "something added is a difference")
+	assert(not ProfileSchema.isSame(other, data), "and so is something missing")
+end
+
 local function testMigration()
 	-- Add, then multiply: a step repeated or out of order gives another number.
 	local steps = {
@@ -279,6 +307,7 @@ function ProfileSchema.selfTest()
 	testLoading()
 	testRefusals()
 	testIsValid()
+	testIsSame()
 	testMigration()
 end
 

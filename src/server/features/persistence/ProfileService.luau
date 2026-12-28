@@ -46,6 +46,9 @@ type Entry = {
 	failedAt: number,
 }
 
+-- How often to ask who holds a profile whose last save has not landed.
+local RELEASE_CHECK_SECONDS = 2
+
 -- The template is what a new player gets: without it their profile is `{}`, which is refused.
 local store: any = (ProfileStore :: any).New(Config.PROFILE_STORE, ProfileSchema.empty())
 
@@ -53,6 +56,9 @@ local deps: { record: Record }
 local entries: { [Player]: Entry } = {}
 -- User ids with a library request still running, which outlives a player who left during it.
 local requesting: { [number]: boolean } = {}
+-- User ids with an ended session whose last save has not landed. The library repeats that save, but
+-- drops it once this server loads the profile again.
+local releasing: { [number]: Session } = {}
 
 local function setStatus(player: Player, entry: Entry, status: Status)
 	entry.status = status
@@ -66,6 +72,43 @@ end
 local function readySession(player: Player): Session?
 	local entry = entries[player]
 	return if entry and entry.status == "ready" then entry.session else nil
+end
+
+local function isSaved(session: Session): boolean
+	return ProfileSchema.isSame(session.LastSavedData, session.Data)
+end
+
+-- Yields.
+local function isHeldHere(userId: number): boolean
+	local current = store:GetAsync(profileKey(userId))
+	local holder = current and current.Session
+	return holder ~= nil and holder.PlaceId == game.PlaceId and holder.JobId == game.JobId
+end
+
+-- Makes the next load of this profile wait for the last save of `session`, which has just ended.
+local function holdUntilSaved(userId: number, session: Session)
+	if isSaved(session) then
+		return
+	end
+	releasing[userId] = session
+	local function release()
+		if releasing[userId] == session then
+			releasing[userId] = nil
+		end
+	end
+	-- Not always the last save: one that was already on its way answers first.
+	session.OnAfterSave:Connect(function()
+		if isSaved(session) then
+			release()
+		end
+	end)
+	-- When another server took the lock, or the profile was erased, that save never lands.
+	task.spawn(function()
+		repeat
+			task.wait(RELEASE_CHECK_SECONDS)
+		until releasing[userId] ~= session or not isHeldHere(userId)
+		release()
+	end)
 end
 
 local function load(player: Player, entry: Entry)
@@ -89,7 +132,7 @@ local function load(player: Player, entry: Entry)
 
 	-- A second request for the same key takes over the answer of the first. When the first belongs
 	-- to a player who left during it, that answer is a cancelled one and would refuse a rejoin.
-	while requesting[userId] and isLoading() do
+	while (requesting[userId] or releasing[userId]) and isLoading() do
 		task.wait()
 	end
 	if not isLoading() then
@@ -133,6 +176,7 @@ local function load(player: Player, entry: Entry)
 	session.Data = data
 	session:AddUserId(userId)
 	session.OnSessionEnd:Connect(function()
+		holdUntilSaved(userId, session)
 		-- `forget` and `supersede` change the entry first, so what is left is another server taking
 		-- the lock.
 		if entries[player] == entry and entry.status == "ready" and not ProfileStore.IsClosing then

@@ -92,8 +92,8 @@ what the Run just wrote.
 4. If the other server crashed and never answers, the Run takes the lock after about 45 s. That is
    why the load limit is 60 s: a shorter one would turn away a healthy profile.
 
-Rejoining the same server works the same way. The library runs the old session's last save before
-the new load, and a load still running for the player who left finishes before the new one starts.
+Rejoining the same server works the same way. The old session's last save comes before the new load
+(below), and a load still running for the player who left finishes before the new one starts.
 
 The server may not have noticed yet that the old connection died, for example when the game was
 killed. So the new connection takes over as soon as it joins: the old one becomes `unsaved`, its
@@ -103,9 +103,15 @@ session ends with a last save, and only then does the new load start. From then 
 A player whose game crashed can rejoin before the old server notices they left. The new server asks
 for the profile in the same way, so a `forget` that had something to write cannot.
 
-**The limit:** if that last save fails, the library lets the waiting load go first. The new session
-then owns the profile, so the retry of the old save is dropped, and whatever changed since the last
-good save is lost.
+**A load on the same server waits for the last save to land.** The library repeats a last save that
+fails, but gives it up once this server loads the profile again, and everything since the last good
+save would be lost. So `ProfileService` holds the new load until the saved copy equals what the old
+session ended with. It also asks every 2 s who holds the profile, because a save turned away by
+another server's lock, or whose profile was erased, never lands. During a data store outage the
+rejoining player ends up `unsaved` after `PROFILE_LOAD_SECONDS`, and the save goes on being repeated.
+
+**The limit:** the repeats stop when the server does. If the data stores are still down by then,
+whatever changed since the last good save is lost.
 
 ## A profile that cannot be used
 

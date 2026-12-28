@@ -130,16 +130,16 @@ local function sendHome(send: ReturnTrips.Send)
 	-- Before the players are looked up, because it yields.
 	local home = if send.toHome then TravelPlan.homeServer(seen) else nil
 	if home and OpenLobbies.isClosed(home) then
-		ReturnTrips.homeClosed(send.trip)
+		ReturnTrips.homeClosed(send, os.clock())
 		report("home-closed", "everybody had left it, so a public one instead", { serverId = home })
 		home = nil
 	end
 
 	local players: { Player } = {}
-	for _, userId in ipairs(send.userIds) do
+	-- Asked now: meanwhile they may have left, been given up on, or been taken along by the group.
+	for _, userId in ipairs(ReturnTrips.travelersOf(send)) do
 		local player = Players:GetPlayerByUserId(userId)
-		-- They may have left, or been given up on, meanwhile.
-		if player and trips[userId] == send.trip then
+		if player then
 			-- Before every attempt: a retry can start well after the first, with the run still going
 			-- and more to pay. Once it starts, the next server may hold the profile.
 			if payLeaver then
@@ -160,6 +160,7 @@ local function sendHome(send: ReturnTrips.Send)
 	end
 	options:SetTeleportData(TravelPlan.returnData(ticket, nowMs()))
 
+	ReturnTrips.depart(send)
 	local fields = { count = #players, to = if home then "home" else "public", serverId = home }
 	local ok, err = teleport(Environment.id("LOBBY_PLACE_ID"), players, options)
 	if ok then

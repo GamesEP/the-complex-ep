@@ -265,6 +265,10 @@ A group goes back to the Lobby server it left, and is put back together there
   | `IsTeleporting` | Nothing: another teleport is under way. If that was the one home and it fails too, a public Lobby |
   | Neither gone nor failed in `RETURN_SILENT_SECONDS` (30) | `"failed"` |
 
+- **The group stays together while home is looked up.** The lookup waits for an answer, and a player
+  being sent again can be overtaken by it: if another member's failure moves the group on meanwhile,
+  that player waits and goes with them. The same when a retry finds home closed while others are still
+  on their way there. A teleport that was never made costs no attempt.
 - **A player is paid before every attempt**, retries included ([progression.md](progression.md)).
 - **A new run does not stop a trip.** The others wait `REPLAY_DEPART_SECONDS` (20) and a trip can take
   longer, so somebody who chose the Lobby can be in the next run for a while: retries go on and take them

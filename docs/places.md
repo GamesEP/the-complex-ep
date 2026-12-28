@@ -77,19 +77,34 @@ service `$properties` removed. Serving the place project would make the *files* 
 the world — Rojo would put a wall somebody had just moved back where the repo has it the moment
 the plugin connected.
 
-**`make pull` is `rojo syncback` plus three corrections** (`scripts/pull.luau`):
+**`make pull` runs `rojo syncback` on a copy** under `temp/` (`scripts/pull.luau`), builds that copy,
+compares the build with the save, and only then copies the changed files into the repo:
 
-1. **Unchanged models are put back byte for byte.** Rojo stamps a fresh random `Rojo_Id` on every
-   Model with a `PrimaryPart` each time it runs, so a bare syncback rewrites every map on every
-   pull. The script compares old and new with those ids normalised and restores any file that is
-   otherwise identical — `git status` then lists what somebody actually changed.
-2. **`src/` is put back.** A place file carries a copy of every script as of when it was built;
-   syncback would write those over the repo and silently revert whatever was committed since.
-   Git owns code. The script says how many files differed, and `make pull CODE=1` pulls them for
-   the case where a script really was edited in Studio.
-3. **The Run content manifest is rebuilt** (below), since a map edit can add a mesh.
+1. **A pull that fails changes nothing.** Syncback writes files as it goes, so run on the repo itself
+   a failure halfway left `src/` holding Studio's old scripts.
+2. **Unchanged files are left byte for byte.** Rojo stamps a fresh random `Rojo_Id` on every Model
+   with a `PrimaryPart` each time, so files are compared with those ids normalised and
+   `git status` lists what somebody actually changed.
+3. **`src/` is never written.** A place file carries a copy of every script as of when it was built.
+   Git owns code; `make pull CODE=1` pulls it for the case where a script really was edited in
+   Studio.
+4. **What did not come along is listed**, and the pull exits with an error (code 2): an instance or a
+   property the repo does not hold afterwards, or a script whose text is in no commit. Until that is
+   sorted out the place file is the only copy, and `make place` and `make dev` replace it.
+5. **Terrain is saved as a model**, `places/<place>/Workspace/Terrain.rbxm`, once it is sculpted or
+   its water is edited. Rojo 7.7 has no syncback for it but does build one from a file.
+6. **The Run content manifest is rebuilt** (below), since a map edit can add a mesh.
 
-`make pull-dry` lists what a pull would write. `INPUT=<file>` reads a file other than the default.
+It cannot see a value Lune cannot read (`Instance.Capabilities`, terrain colours) or a property newer
+than Lune's list. A place file built before the project named a service can still be pulled: what the
+file does not have is left as it is in the repo.
+
+`make pull-dry` lists what a pull would write and leave behind. `INPUT=<file>` reads a file other
+than the default. `make test ONLY=pull` checks all of this with real Rojo.
+
+**A file older than the repo undoes what came after it.** The pull cannot tell a wall somebody removed
+in Studio from one a teammate added since the file was built. Pull before you merge, and look for
+deletions you did not make in the diff.
 
 ### What syncback is told to ignore
 
@@ -97,12 +112,14 @@ the plugin connected.
 
 - `ignoreTrees`: `ReplicatedStorage/Packages` and `ServerScriptService/ServerPackages` (build
   outputs), `ReplicatedStorage/Models` in the Run (generator- and Blender-owned),
-  `ReplicatedStorage/Kits` in both (Blender-owned, [kits.md](kits.md)), `Workspace/Terrain` (a
-  value type Rojo 7.7 cannot write). A kit asset *copied into a map* is the map's and is pulled
-  like any other part of it; the server swaps a stale copy for the current asset on boot.
+  `ReplicatedStorage/Kits` in both (Blender-owned, [kits.md](kits.md)), `Workspace/Terrain` (saved
+  separately, above). A kit asset *copied into a map* is the map's and is pulled like any other part
+  of it; the server swaps a stale copy for the current asset on boot.
 - `ignoreProperties`: the properties Studio adds on every save that mean nothing in a repo
-  (`UniqueId`, `HistoryId`, `SerializedOverrides`, `Capabilities`, …). Without these a pull of an
-  untouched place writes a `.meta.json` next to nearly every script.
+  (`UniqueId`, `HistoryId`, `SerializedOverrides`, `ScriptGuid`, …). Without these a pull of an
+  untouched place writes a `.meta.json` next to nearly every script. Anything listed here is lost
+  without a word, so a property a designer can set (`ModelStreamingMode`, `LevelOfDetail`,
+  `ScaleFactor`) does not belong in it.
 
 - `syncUnscriptable: true`. Without it syncback drops every property a script cannot write —
   `Lighting.Technology` among them — and the next build has no technology at all. Studio then
@@ -117,9 +134,12 @@ Things syncback decides that are worth knowing before reading a diff:
 
 - A Model with children becomes one `.rbxm`; a Folder becomes a directory; a service's own
   properties are written into the project file's `$properties`.
-- A service named in the project must exist in the place file, and a service not named is
-  ignored. That is why the lighting effects are files under `places/<place>/Lighting/` and not
-  nodes in the project.
+- A service the project does not name is ignored by syncback. Both projects name every service a
+  designer works in; work in another one that can be edited by hand (`TestService`, Avatar Settings)
+  is listed as left behind, and the rest is only mentioned. To pull one, add it to both project files
+  with a `places/<place>/<Service>` folder holding a `.gitkeep`.
+- What the project names inside a service must exist in the place file. That is why the lighting
+  effects are files under `places/<place>/Lighting/` and not nodes in the project.
 - Rojo keeps a `.gitkeep` in an empty mounted directory itself; do not remove them, a project
   with a missing `$path` does not build.
 - Scripts inside a Studio-authored GUI or model stay inside that `.rbxm`. Code that should be
@@ -373,7 +393,8 @@ real server now: both places' Studio-edit guard first, then `scripts/stamp-build
 upload` of the Run and then the Lobby (four attempts, 45 s apart, as in CI), the stamped
 `BuildInfo.json` written back byte for byte afterwards, and each place's new live version recorded.
 It refuses anything but the development row of `Config.ENV_IDS` (a production id left in the shell
-cannot reach it; `make upload` is the tool for other universes) and reads the ids from the
+cannot reach it; `make upload PLACE=lobby|run` is the tool for other universes, takes the same two
+variables, and refuses an id that belongs to the other place) and reads the ids from the
 environment (`ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` for the Lobby, `ROBLOX_RUN_PLACE_ID`) or, when
 absent, from that row. The key needs `universe-places:write` to publish and `asset:read` for the
 guard. `ENV_FILE=<path>` names a credentials file other than `.env` (a worktree has none).

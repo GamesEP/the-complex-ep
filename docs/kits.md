@@ -119,7 +119,9 @@ arch with a non-colliding rug and a `TorchSocket`.
    importer leaves its own pivot offset on the part, and a Model with a `PrimaryPart` takes its
    pivot from that part, not from `WorldPivot`. That is why the first assembled arch pivoted at
    (0, 0, 6) until both were stamped.
-6. **Record.** The asset id, version, both hashes and the `.rbxmx` file's own hash go in
+6. **Record.** The id is saved as soon as the upload is through: when the download or the assembly
+   fails, the next run goes on from there instead of making a second asset, and `make kits-check`
+   fails until it has. The asset id, version, both hashes and the `.rbxmx` file's own hash go in
    `assets/kits/<Kit>.lock.json`, saved after each asset. Then `make kits-check` and
    `make run-content` run, so the Lobby preloads the new meshes.
 
@@ -242,15 +244,23 @@ a snapshot. Two things handle that:
   `WorldBuilder` clones arenas from `Workspace.Maps`. Every copy whose `KitVersion` differs from
   its template's is replaced by a fresh clone. The clone keeps the old copy's pivot, scale, name
   and CollectionService tags, any attribute set in Studio that the template does not define, and
-  any non-part child added in Studio (a light, a prompt, a script). Players therefore always see
-  the current asset. A copy naming an asset that no longer exists is left alone and reported to
+  anything but a part that was added in Studio (a light, a prompt, a script), at any depth: an
+  addition inside a part or socket moves to the one with the same name. Players therefore always
+  see the current asset. A copy naming an asset that no longer exists is left alone and reported to
   `make logs` as `kits/missing-template`.
+- **A copy is left out of date when its asset lost a part that holds an addition**, rather than lose
+  the addition. It is reported as `kits/additions-homeless` with the part's name, and
+  `make kit-refresh` lists it. Move the addition in Studio and refresh again.
 - **`make kit-refresh`** does the same swap in the place open in Studio (Edit mode, `make serve`
   connected), so the people editing the map see the current asset too. Save and `make pull`
   afterwards.
 
+`make kits` stamps the sockets, lights and particles that come with an asset `KitOwned`, which is how
+they are told from additions. Copies placed before the asset was last built lack the stamp: if such
+an effect is renamed or dropped, the refreshed copy keeps the old one too, to be deleted by hand.
+
 The pure rules behind that (`parse`, `needsRefresh`, `mergeAttributes`) are in
-`shared/features/kits/KitRef` with a `selfTest`.
+`shared/features/kits/KitRef`, and what moves where is in `KitCarry`, each with a `selfTest`.
 
 ## Checks
 

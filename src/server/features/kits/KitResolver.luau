@@ -15,12 +15,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local KitCarry = require(Shared.features.kits.KitCarry)
 local KitRef = require(Shared.features.kits.KitRef)
 
 local KitResolver = {}
 
 type Record = (string, string, string, { [string]: any }?) -> ()
-export type Report = { refreshed: number, current: number, missing: number }
+export type Report = { refreshed: number, current: number, missing: number, kept: number }
 
 local function findTemplate(kits: Instance?, ref: unknown): Model?
 	local kit, asset = KitRef.parse(ref)
@@ -32,19 +33,15 @@ local function findTemplate(kits: Instance?, ref: unknown): Model?
 	return if template and template:IsA("Model") then template else nil
 end
 
--- What a Studio author added to the copy rather than to the asset — a light, a prompt, a script
--- — moves to the fresh copy. A part never does: parts are the asset's, and a part the template
--- no longer has must go with the old version.
-local function carryAdditions(placed: Model, fresh: Model)
-	for _, child in placed:GetChildren() do
-		if not child:IsA("BasePart") and not fresh:FindFirstChild(child.Name) then
-			child.Parent = fresh
-		end
-	end
-end
-
-local function replace(placed: Model, template: Model)
+-- Swaps the copy for a fresh one. When a part that is gone still holds something a Studio author
+-- added, the copy stays as it is and the names of those parts come back.
+local function replace(placed: Model, template: Model): { string }
 	local fresh = template:Clone()
+	local moves, homeless = KitCarry.plan(placed, fresh)
+	if #homeless > 0 then
+		fresh:Destroy()
+		return homeless
+	end
 	fresh.Name = placed.Name
 	for key, value in KitRef.mergeAttributes(placed:GetAttributes(), template:GetAttributes()) do
 		fresh:SetAttribute(key, value)
@@ -52,20 +49,24 @@ local function replace(placed: Model, template: Model)
 	for _, tag in CollectionService:GetTags(placed) do
 		CollectionService:AddTag(fresh, tag)
 	end
-	carryAdditions(placed, fresh)
 	local scale = placed:GetScale()
 	if scale ~= 1 then
 		fresh:ScaleTo(scale)
 	end
+	-- After the scale: they were added to a copy that already had it.
+	for _, move in moves do
+		move.instance.Parent = move.target
+	end
 	fresh:PivotTo(placed:GetPivot())
 	fresh.Parent = placed.Parent
 	placed:Destroy()
+	return homeless
 end
 
 -- Every copy under `root`, checked against `kits`. Plain so `make kit-refresh` can run the same
 -- swap in Studio's Edit datamodel.
 function KitResolver.resolve(root: Instance, kits: Instance?, record: Record?): Report
-	local report = { refreshed = 0, current = 0, missing = 0 }
+	local report = { refreshed = 0, current = 0, missing = 0, kept = 0 }
 	-- Collected first: replacing while walking would visit the fresh copies too.
 	local placed: { Model } = {}
 	for _, descendant in root:GetDescendants() do
@@ -85,8 +86,24 @@ function KitResolver.resolve(root: Instance, kits: Instance?, record: Record?): 
 				})
 			end
 		elseif KitRef.needsRefresh(copy:GetAttribute(Attr.Kit.Version), template:GetAttribute(Attr.Kit.Version)) then
-			replace(copy, template)
-			report.refreshed += 1
+			local homeless = replace(copy, template)
+			if #homeless == 0 then
+				report.refreshed += 1
+			else
+				report.kept += 1
+				if record then
+					record(
+						"kits",
+						"additions-homeless",
+						"a stale copy was kept: a part the asset lost holds additions",
+						{
+							ref = tostring(ref),
+							path = copy:GetFullName(),
+							parts = table.concat(homeless, ", "),
+						}
+					)
+				end
+			end
 		else
 			report.current += 1
 		end
@@ -98,7 +115,7 @@ end
 -- and a stale copy cloned there would be stale in every room.
 function KitResolver.start(deps: { record: Record? })
 	local report = KitResolver.resolve(workspace, ReplicatedStorage:FindFirstChild("Kits"), deps.record)
-	if deps.record and (report.refreshed > 0 or report.missing > 0) then
+	if deps.record and (report.refreshed > 0 or report.missing > 0 or report.kept > 0) then
 		deps.record("kits", "resolved", "placed kit assets checked", report)
 	end
 end

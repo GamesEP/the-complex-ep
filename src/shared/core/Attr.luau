@@ -373,10 +373,12 @@ Attr.Map = group("Map", {
 
 -- A Blender kit asset (`assets/kits/`, docs/kits.md): which one a Model is, and which export of
 -- it. Stamped by `scripts/build-kit.luau`, carried by every copy placed in Studio, and read by
--- `server/features/kits/KitResolver` to swap a stale copy for the current one.
+-- `server/features/kits/KitResolver` to swap a stale copy for the current one. `Owned` marks the
+-- sockets, lights and particles that came with the asset (`shared/features/kits/KitCarry`).
 Attr.Kit = group("Kit", {
 	Asset = "KitAsset",
 	Version = "KitVersion",
+	Owned = "KitOwned",
 })
 
 -- Per-slot names, indexed by slot. A slot outside the list is a bug, so it throws like a typo.

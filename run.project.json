@@ -2,6 +2,7 @@
   "name": "the-complex-run",
   "tree": {
     "$className": "DataModel",
+    "HttpService": {},
     "Lighting": {
       "$properties": {
         "Ambient": [
@@ -44,9 +45,14 @@
       },
       "$path": "places/run/Lighting"
     },
+    "LocalizationService": {
+      "$path": "places/run/LocalizationService"
+    },
     "MaterialService": {
       "$path": "places/run/MaterialService"
     },
+    "Players": {},
+    "ProximityPromptService": {},
     "ReplicatedFirst": {
       "First": {
         "$path": "src/first"
@@ -104,7 +110,8 @@
       "StarterPlayerScripts": {
         "Client": {
           "$path": "src/client"
-        }
+        },
+        "$path": "places/run/StarterPlayerScripts"
       },
       "$properties": {
         "UseImprovedCharacterEvents": {
@@ -113,6 +120,13 @@
       },
       "$path": "places/run/StarterPlayer"
     },
+    "Teams": {
+      "$path": "places/run/Teams"
+    },
+    "TextChatService": {
+      "$path": "places/run/TextChatService"
+    },
+    "VoiceChatService": {},
     "Workspace": {
       "$properties": {
         "AutoSimulate": {
@@ -185,22 +199,29 @@
     "ignoreProperties": {
       "Instance": [
         "SerializedOverrides",
-        "Capabilities",
-        "DefinesCapabilities",
         "HistoryId",
-        "SourceAssetId",
         "UniqueId",
         "IconTint",
         "ExplorerIconContent"
       ],
+      "Lighting": [
+        "Outlines"
+      ],
+      "LuaSourceContainer": [
+        "ScriptGuid"
+      ],
       "Model": [
-        "LevelOfDetail",
         "ModelMeshCFrame",
         "ModelMeshData",
         "ModelMeshSize",
-        "ModelStreamingMode",
-        "ScaleFactor",
         "SlimHash"
+      ],
+      "Players": [
+        "MaxPlayers",
+        "PreferredPlayers"
+      ],
+      "Workspace": [
+        "WorldPivotData"
       ]
     },
     "syncCurrentCamera": false,

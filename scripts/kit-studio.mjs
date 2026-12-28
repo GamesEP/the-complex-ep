@@ -28,8 +28,14 @@ local ok, resolver = pcall(require, game:GetService("ServerScriptService").Serve
 if not ok then
 	return "ERROR: KitResolver not found in ServerScriptService — is \`make serve\` connected? " .. tostring(resolver)
 end
-local report = resolver.resolve(workspace, game:GetService("ReplicatedStorage"):FindFirstChild("Kits"))
-return string.format("refreshed %d, current %d, missing %d", report.refreshed, report.current, report.missing)
+local kept = {}
+local report = resolver.resolve(workspace, game:GetService("ReplicatedStorage"):FindFirstChild("Kits"), function(_, code, _, fields)
+	if code == "additions-homeless" then
+		table.insert(kept, fields.path .. " (" .. fields.parts .. ")")
+	end
+end)
+local text = string.format("refreshed %d, current %d, missing %d, kept %d", report.refreshed, report.current, report.missing, report.kept)
+return if #kept > 0 then text .. "\\nkept as they were, because a part the asset lost holds something added in Studio:\\n  " .. table.concat(kept, "\\n  ") else text
 `;
 
 const [command, ...rest] = process.argv.slice(2);

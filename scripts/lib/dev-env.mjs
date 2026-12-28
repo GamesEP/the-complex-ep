@@ -30,12 +30,25 @@ export function loadEnv(file = process.env.ENV_FILE || join(ROOT, ".env")) {
   return true;
 }
 
-// `{ universeId, lobbyPlaceId, runPlaceId }` as numbers-in-strings, from Config/Environments.luau.
-export function developmentRow() {
-  const source = readFileSync(join(ROOT, "src/shared/core/Config/Environments.luau"), "utf8")
+function environmentsSource() {
+  return readFileSync(join(ROOT, "src/shared/core/Config/Environments.luau"), "utf8")
     .split("\n")
     .filter((line) => !line.trim().startsWith("--"))
     .join("\n");
+}
+
+// Which place each id in Config.ENV_IDS is, in every environment: `{ [placeId]: "lobby" | "run" }`.
+export function knownPlaces() {
+  const known = {};
+  for (const [, name, id] of environmentsSource().matchAll(/\b(LOBBY|RUN)_PLACE_ID\s*=\s*(\d+)/g)) {
+    if (id !== "0") known[id] = name.toLowerCase();
+  }
+  return known;
+}
+
+// `{ universeId, lobbyPlaceId, runPlaceId }` as numbers-in-strings, from Config/Environments.luau.
+export function developmentRow() {
+  const source = environmentsSource();
   const universe = /\[(\d+)\]\s*=\s*Config\.ENV_DEVELOPMENT/.exec(source);
   const row = /\[Config\.ENV_DEVELOPMENT\]\s*=\s*\{([^}]*)\}/.exec(source);
   const lobby = row && /LOBBY_PLACE_ID\s*=\s*(\d+)/.exec(row[1]);

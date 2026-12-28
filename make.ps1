@@ -199,9 +199,9 @@ $TargetHelp = [ordered]@{
     'publish-dev'     = 'Publish the Run, then the Lobby, to the develop universe like CI does; refuses to overwrite unpulled Studio edits (FORCE=1 overrides)'
     'smoke-teleport'  = 'Linux only: drive a real client Lobby -> Run -> Lobby on the develop universe and report (publish-dev first)'
     'place-version'   = 'The Studio-edit guard behind publish-dev, by hand: ARGS="show" or ARGS="record --place run"'
-    'pull-dry'        = "List what 'pull' would write, changing nothing"
+    'pull-dry'        = "List what 'pull' would write and leave behind, changing nothing"
     'pull'            = 'Bring a place saved from Studio back into places/<place>/, then review the diff (CODE=1 pulls scripts too)'
-    'upload'          = 'Publish one place by hand, refusing to overwrite unpulled Studio edits (FORCE=1). Prefer CI.'
+    'upload'          = 'Publish one place by hand (PLACE=), refusing to overwrite the other place or unpulled Studio edits (FORCE=1). Prefer CI.'
     'kits'            = 'Export Blender kits, upload what changed, write assets/kits/ (KIT=, FORCE=1, REASSEMBLE=1, FETCH=studio)'
     'kits-watch'      = 'Rebuild a kit every time its .blend is saved in Blender (Ctrl+C to stop)'
     'kits-check'      = 'Fail when assets/kits/ no longer matches its lock files (offline, no Blender)'
@@ -567,12 +567,18 @@ try {
         'stamp' { Invoke-BashScript 'scripts/stamp-build.sh' }
 
         'pull-dry' {
-            Invoke-Native lune @('run', 'scripts/pull.luau', $Place, $InputPlace, '--dry-run')
+            Invoke-PackagesTarget
+            $pullArgs = @('run', 'scripts/pull.luau', $Place, $InputPlace, '--dry-run')
+            $code = Get-MakeVar 'CODE' '0'
+            if (@('1', 'true', 'on') -contains $code.ToLowerInvariant()) { $pullArgs += '--code' }
+            Invoke-Native lune $pullArgs
         }
 
         # Stop Play and save in Studio first - an unsaved session is invisible to the CLI.
         # Scripts are left alone (git owns code); CODE=1 pulls a script edited in Studio too.
+        # A pull that fails changes nothing; one that left something behind lists it and fails.
         'pull' {
+            Invoke-PackagesTarget
             $pullArgs = @('run', 'scripts/pull.luau', $Place, $InputPlace)
             $code = Get-MakeVar 'CODE' '0'
             if (@('1', 'true', 'on') -contains $code.ToLowerInvariant()) { $pullArgs += '--code' }
@@ -613,22 +619,13 @@ try {
         # Replaces the published place with the repo's: if somebody edited that place in
         # Studio and nobody pulled it, their work is gone. Pull first.
         'upload' {
-            $apiKey     = Get-MakeVar 'ROBLOX_API_KEY' $null
-            $universeId = Get-MakeVar 'ROBLOX_UNIVERSE_ID' $null
-            $placeId    = Get-MakeVar 'ROBLOX_PLACE_ID' $null
-            if (-not $apiKey)     { Write-Host 'error: ROBLOX_API_KEY not set'; exit 1 }
-            if (-not $universeId) { Write-Host 'error: ROBLOX_UNIVERSE_ID not set'; exit 1 }
-            if (-not $placeId)    { Write-Host 'error: ROBLOX_PLACE_ID not set'; exit 1 }
+            # Variables passed to make.ps1 reach node through the environment, as with make.
+            foreach ($name in @('ROBLOX_API_KEY', 'ROBLOX_UNIVERSE_ID', 'ROBLOX_PLACE_ID', 'ROBLOX_RUN_PLACE_ID', 'FORCE')) {
+                $value = Get-MakeVar $name $null
+                if ($value) { Set-Item "env:$name" $value }
+            }
             Invoke-PackagesTarget
-            if (Get-MakeVar 'FORCE' $null) { $env:FORCE = Get-MakeVar 'FORCE' $null }
-            # Exit 3 is the guard refusing: the live place has Studio work this clone never pulled.
-            $guard = @('--place', $Place, '--place-id', $placeId, '--universe', $universeId)
-            Invoke-Native node (@('scripts/place-version.mjs', 'check') + $guard)
-            Write-Host "About to publish $Project LIVE to place $placeId. Ctrl-C within 5s to abort."
-            Start-Sleep -Seconds 5
-            Invoke-Native rojo @('upload', $Project,
-                '--api_key', $apiKey, '--universe_id', $universeId, '--asset_id', $placeId)
-            Invoke-Native node (@('scripts/place-version.mjs', 'record') + $guard + @('--via', 'publish'))
+            Invoke-Native node @('scripts/upload-place.mjs', $Place)
         }
 
         default {

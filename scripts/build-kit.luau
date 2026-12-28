@@ -35,6 +35,7 @@ local MATERIALS = "blender/kits/materials.json"
 -- as `Attr.Kit`. Spelled out here because Lune cannot require the game's modules.
 local ATTR_ASSET = "KitAsset"
 local ATTR_VERSION = "KitVersion"
+local ATTR_OWNED = "KitOwned"
 
 type PartMeta = {
 	name: string,
@@ -164,7 +165,9 @@ local function addEffects(model: any, primary: any, effectsPath: string?): strin
 			fail(`{model.Name}: {effectsPath} has effects for {socketFolder.Name}, which the asset does not have`)
 		end
 		for _, effect in socketFolder:GetChildren() do
-			effect:Clone().Parent = host
+			local clone = effect:Clone()
+			clone:SetAttribute(ATTR_OWNED, true)
+			clone.Parent = host
 		end
 	end
 	-- Referents are random per serialization; without them the text is stable.
@@ -180,6 +183,7 @@ local function addSocket(primary: any, socket: any)
 	local relative = frameOf(socket.position, socket.rotation)
 	local attachment = Instance.new("Attachment")
 	attachment.Name = socket.name
+	attachment:SetAttribute(ATTR_OWNED, true)
 	-- The asset's pivot is the origin, so the socket's pivot-relative frame is its world frame.
 	attachment.CFrame = primary.CFrame:Inverse() * relative
 	attachment.Parent = primary

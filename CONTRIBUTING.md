@@ -117,7 +117,8 @@ publishing an older commit, and Roblox's own version history names no source. As
 resulting ids are committed back, so adding a sound is: drop the file in `assets/`, commit,
 push. `main` only checks that no id is missing — merge up rather than publishing across.
 
-Publishing by hand (`make upload`) exists for emergencies and prompts before it fires.
+Publishing by hand (`make upload PLACE=…`) exists for emergencies and waits 5 seconds before it fires.
+It reads `ROBLOX_PLACE_ID` for the Lobby and `ROBLOX_RUN_PLACE_ID` for the Run, like the workflow.
 `make publish-dev` publishes the Run then the Lobby to the develop universe the way CI does, for
 when a change has to be on a real server now (the teleport smoke test needs one). Both refuse when
 the live place was saved or published since this clone last pulled or published it — Studio edits

@@ -357,35 +357,29 @@ place-version:
 logs:
 	./scripts/fetch-logs.sh $(ARGS)
 
-## pull-dry: List what `make pull` would write, changing nothing
-pull-dry:
-	lune run scripts/pull.luau $(PLACE) "$(INPUT)" --dry-run
+## pull-dry: List what `make pull` would write, and what it would leave behind, changing nothing
+pull-dry: Packages
+	lune run scripts/pull.luau $(PLACE) "$(INPUT)" --dry-run $(if $(filter 1 true on,$(CODE)),--code)
 
 ## pull: Bring a place saved from Studio back into places/<place>/, then review the diff
 ##       Stop Play and save in Studio first — an unsaved session is invisible to the CLI.
 ##       Scripts are left alone (git owns code); CODE=1 pulls a script edited in Studio too.
+##       A pull that fails changes nothing. One that could not bring everything lists what it left
+##       and exits with an error, because the place file is then the only copy.
 ##       Usage: make pull PLACE=lobby
 ##              make pull PLACE=run INPUT=~/Downloads/run.rbxl
 ##       Afterwards it records the place's live version as seen (the guard `make publish-dev`
 ##       and `make upload` read), when the credentials can read it; otherwise it says so.
-pull:
+pull: Packages
 	lune run scripts/pull.luau $(PLACE) "$(INPUT)" $(if $(filter 1 true on,$(CODE)),--code)
 	@node scripts/place-version.mjs record --place $(PLACE) --via pull || true
 
 ## upload: Publish one place by hand. Prefer pushing to staging/main and letting CI do it.
-##         Needs ROBLOX_API_KEY, ROBLOX_UNIVERSE_ID, ROBLOX_PLACE_ID — the id of *this* place.
+##         Needs ROBLOX_API_KEY and ROBLOX_UNIVERSE_ID in the environment, and the place's id:
+##         ROBLOX_PLACE_ID for the Lobby, ROBLOX_RUN_PLACE_ID for the Run. The develop universe's
+##         ids are read from Config.ENV_IDS. It refuses an id that belongs to the other place.
 ##         It replaces the published place with the repo's, so it refuses when the live place has
 ##         a newer version than this clone last pulled or published (Studio edits nobody pulled):
 ##         pull first, or FORCE=1.
 upload: Packages
-	@test -n "$(ROBLOX_API_KEY)"     || { echo "error: ROBLOX_API_KEY not set";     exit 1; }
-	@test -n "$(ROBLOX_UNIVERSE_ID)" || { echo "error: ROBLOX_UNIVERSE_ID not set"; exit 1; }
-	@test -n "$(ROBLOX_PLACE_ID)"    || { echo "error: ROBLOX_PLACE_ID not set";    exit 1; }
-	@node scripts/place-version.mjs check --place $(PLACE) --place-id "$(ROBLOX_PLACE_ID)" --universe "$(ROBLOX_UNIVERSE_ID)"
-	@echo "About to publish $(PROJECT) LIVE to place $(ROBLOX_PLACE_ID). Ctrl-C within 5s to abort."
-	@sleep 5
-	rojo upload $(PROJECT) \
-		--api_key "$(ROBLOX_API_KEY)" \
-		--universe_id "$(ROBLOX_UNIVERSE_ID)" \
-		--asset_id "$(ROBLOX_PLACE_ID)"
-	@node scripts/place-version.mjs record --place $(PLACE) --place-id "$(ROBLOX_PLACE_ID)" --universe "$(ROBLOX_UNIVERSE_ID)" --via publish
+	@node scripts/upload-place.mjs $(PLACE)

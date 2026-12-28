@@ -1047,6 +1047,13 @@ local function textSuite(): string
 	)
 end
 
+-- With real Rojo on a small copy, because what a pull must never do is lose work (docs/places.md).
+local function pullSuite(): string
+	local result = process.exec("lune", { "run", "scripts/pull.luau", "--self-test" })
+	assert(result.ok, result.stderr)
+	return "saves come back whole, and a failed pull changes nothing"
+end
+
 local SUITES: { Suite } = {
 	{ name = "syntax", detail = "every .luau file compiles", run = syntaxSuite },
 	{ name = "shared", detail = "selfTest on every pure module under shared/features", run = sharedSuite },
@@ -1074,6 +1081,7 @@ local SUITES: { Suite } = {
 		detail = "deterministic 60 Hz multi-frame CombatInput + PlayerAnimator simulation",
 		run = combatSimSuite,
 	},
+	{ name = "pull", detail = "scripts/pull.luau against real Rojo", run = pullSuite },
 }
 
 --=============================================================================

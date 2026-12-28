@@ -6,9 +6,6 @@
  *   node scripts/place-version.mjs show                     recorded vs live, both places
  *   node scripts/place-version.mjs check  --place lobby|run  exit 3 when a publish would overwrite
  *   node scripts/place-version.mjs record --place lobby|run [--via pull|publish|adopt]
- *
- * `--place-id <id>` and `--universe <id>` override the ids otherwise read from the environment and
- * Config.ENV_IDS: `make upload` publishes one place by an id it was handed, in any universe.
  *   node scripts/place-version.mjs --self-test
  *
  * `record` is what `make pull` runs after bringing a place in, and what you run by hand to say
@@ -33,7 +30,7 @@ if (command === "--self-test") {
 
 loadEnv();
 const apiKey = process.env.ROBLOX_API_KEY;
-const universeId = flag("universe") ?? targetIds().universeId;
+const { universeId } = targetIds();
 const force = ["1", "true", "on"].includes(String(process.env.FORCE ?? "").toLowerCase());
 
 function placesFor(selected) {
@@ -61,7 +58,7 @@ if (command === "show") {
     console.error(`usage: place-version.mjs ${command} --place lobby|run`);
     process.exit(2);
   }
-  const placeId = flag("place-id") || placeIdFor(label);
+  const placeId = placeIdFor(label);
   if (!placeId) {
     // Not an error: `make pull` runs this for a universe whose second place does not exist.
     console.warn(`place-version: no ${label} place id for universe ${universeId} - nothing to ${command}`);

@@ -36,6 +36,7 @@ added to `SUITES`.
 | `layout` | `ScreenMetrics.selfTest` — the scale thresholds |
 | `ui` | Runs `selfTest` on every store under `client/features/*/stores/` |
 | `text` | Both string tables have the same keys and arguments, every id in `Config` has its texts, every key is read, and nothing in `src/` writes a sentence outside them. See [localization.md](localization.md#what-the-suite-checks) |
+| `pull` | `scripts/pull.luau` with real Rojo on a small copy: every kind of Studio edit comes back or is listed, and a pull that fails changes nothing. See [places.md](places.md#the-loop) |
 | `attributes` | Every attribute name in `src/` comes from `shared/core/Attr`: no string literal in an attribute call or name list, no `Attr.<Group>.<Name>` the registry lacks, no unregistered name held in Config. See [net-contract.md](net-contract.md#attribute-names-come-from-the-registry) |
 | `symmetry` | Confirms client (`CombatInput/*`) and server (`CombatService/*`) combat gates call the shared `CombatState.canPerformAction` and `CombatState.blockCooldown` helpers instead of duplicating action guards |
 | `combat-sim` | Deterministic 60 Hz frame-by-frame harness (`scripts/lib/combat-sim-harness.luau`) driving the real `CombatInput/*` + `PlayerAnimator` across 6 scenarios (3-hit buffered combo, dodge offset, wall-guard rebound, hitstop clock sync, landing-vs-block Layer 1.5/2 arbitration, CC teardown) with `0` locomotion leaks, `velCount <= 1`, and `0` pose conflicts |
@@ -209,7 +210,8 @@ check that exercises the Lobby -> Run -> Lobby teleport, which Studio cannot. Se
 [places.md](places.md#the-smoke-test); the rule it triggers through,
 `shared/features/travel/SmokePlan`, *is* offline (`make test ONLY=shared`) and asserts that
 production refuses it. The Studio-edit guard's rule has its own check:
-`node scripts/place-version.mjs --self-test` (not in `make check`, which has no Node step).
+`node scripts/place-version.mjs --self-test`, and so has the choice of place id in `make upload`:
+`node scripts/upload-place.mjs --self-test` (not in `make check`, which has no Node step).
 
 ## `make studio-probe`
 

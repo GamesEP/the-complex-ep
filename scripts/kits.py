@@ -201,12 +201,18 @@ def fetch(asset_id, out_path, mode):
 # --- One kit -----------------------------------------------------------------------------------
 
 
+def blender_script(blend_path, script, *args):
+    """Without the exit code Blender answers 0 to a script that raised, and an export cut short looks
+    like a kit whose other assets were deleted."""
+    return [blender_command(), "-b", blend_path, "--python-exit-code", "1", "--python", script, "--", *args]
+
+
 def export(kit, blend_path):
     out = os.path.join(WORK_DIR, kit, "export")
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
     result = subprocess.run(
-        [blender_command(), "-b", blend_path, "--python", EXPORTER, "--", out],
+        blender_script(blend_path, EXPORTER, out),
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -245,6 +251,11 @@ def write_lock(kit, lock):
         handle.write("\n")
 
 
+def fetched_path(fetched_dir, asset, asset_id, revision):
+    """One file per upload, so a download kept from an older one is never built as the new."""
+    return os.path.join(fetched_dir, f"{asset}.{asset_id}.v{revision}.rbxm")
+
+
 def build_kit(kit, blend_path, force, fetch_mode, reassemble=False):
     log(f"kit {kit}: exporting from {os.path.relpath(blend_path, ROOT)}")
     export_dir = export(kit, blend_path)
@@ -262,7 +273,6 @@ def build_kit(kit, blend_path, force, fetch_mode, reassemble=False):
             meta = json.load(handle)
         entry = lock["assets"].get(asset, {})
         rbxmx = os.path.join(KITS_DIR, kit, f"{asset}.rbxmx")
-        fetched = os.path.join(fetched_dir, f"{asset}.rbxm")
         unchanged = (
             entry.get("hash") == meta["hash"] and entry.get("effects", "") == effects and os.path.isfile(rbxmx)
         )
@@ -275,12 +285,25 @@ def build_kit(kit, blend_path, force, fetch_mode, reassemble=False):
             # Roblox version, no network unless the download is not cached.
             asset_id, revision = entry["assetId"], entry["revision"]
             log(f"  {asset}: reassembling…")
+            fetched = fetched_path(fetched_dir, asset, asset_id, revision)
             if not os.path.isfile(fetched):
                 fetch(asset_id, fetched, fetch_mode)
         else:
             verb = "updating" if entry.get("assetId") else "uploading"
             log(f"  {asset}: {verb}…")
             asset_id, revision = upload(os.path.join(export_dir, f"{asset}.fbx"), f"{kit}_{asset}", entry.get("assetId"))
+            # Before the download, which can fail: the next run then goes on from this upload instead
+            # of making a second asset. The empty hashes keep `make kits-check` failing until it has.
+            lock["assets"][asset] = {
+                "assetId": asset_id,
+                "revision": revision,
+                "hash": "",
+                "geometry": meta["geometry"],
+                "effects": "",
+                "rbxmx": "",
+            }
+            write_lock(kit, lock)
+            fetched = fetched_path(fetched_dir, asset, asset_id, revision)
             fetch(asset_id, fetched, fetch_mode)
         command = ["lune", "run", "scripts/build-kit.luau", "assemble", kit, os.path.join(export_dir, f"{asset}.json"),
                    fetched, os.path.relpath(rbxmx, ROOT).replace(os.sep, "/")]
@@ -297,7 +320,6 @@ def build_kit(kit, blend_path, force, fetch_mode, reassemble=False):
             "effects": effects,
             "rbxmx": sha256_file(rbxmx),
         }
-        # Saved per asset: an upload that fails halfway keeps what already reached Roblox.
         write_lock(kit, lock)
         log(f"  {asset}: asset {asset_id} v{revision} -> {os.path.relpath(rbxmx, ROOT)}")
 
@@ -347,11 +369,11 @@ def lint(args):
     failed = []
     for kit, path in kits_on_disk(args.kit).items():
         log(f"kit {kit}: linting")
-        result = subprocess.run([blender_command(), "-b", path, "--python", LINTER, "--", "--strict"], cwd=ROOT)
+        result = subprocess.run(blender_script(path, LINTER, "--strict"), cwd=ROOT)
         if result.returncode != 0:
             failed.append(kit)
     if failed:
-        raise KitError(f"coplanar faces in {', '.join(failed)} (see above; docs/kits.md, \"Lint\")")
+        raise KitError(f"lint failed in {', '.join(failed)} (see above; docs/kits.md, \"Checks\")")
 
 
 def watch(args):

@@ -115,11 +115,12 @@ function DefensiveInput.setBlock(active: boolean)
 		syncMovementPolicy(humanoid, os.clock())
 		Remotes.Block:FireServer(true)
 	else
-		if not ctx.blocking and player:GetAttribute(Attr.Player.Blocking) ~= true then
-			return
+		if ctx.blocking or player:GetAttribute(Attr.Player.Blocking) == true then
+			ctx.blocking = false
+			ctx.blockReadyAt = now() + blockCooldown()
 		end
-		ctx.blocking = false
-		ctx.blockReadyAt = now() + blockCooldown()
+		-- Sent even when the guard looks down here: a hit can clear `blocking` before the server's
+		-- `Blocking` arrives, and a release kept back then leaves the guard up with no key held.
 		Remotes.Block:FireServer(false)
 	end
 end

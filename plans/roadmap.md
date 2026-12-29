@@ -1521,6 +1521,10 @@ Se hace bloque por bloque, leyendo el código y sin fan-out paralelo.
   - **P2:** un golpe que mata a un Flagelante junto a dos jugadores podía romper el paso de los golpes activos. Falta verlo con dos jugadores.
   - **P3:** un charco corrosivo que mata a un jefe rompía ese paso de las zonas; un Dash tras un Golpe de Gracia acortaba su invulnerabilidad; los golpes tardíos del Inquisidor y de los anillos de Gon llegaban a la analítica sin su enemigo. Solo comprobado con `make check`.
   - **Herramientas:** `make studio-probe` buscaba los remotos en una carpeta que ya no existe.
-- [ ] **Cliente:** `Client Core/Combat/Enemies` y `Client UI/Stores/Debug`.
+- [~] **Cliente** (`Client Core/Combat/Enemies`, `Client UI/Stores/Debug`), 2026-12-29. Leído entero. Corregido:
+  - **P1:** soltar el botón entre el final de la carga y el golpe cancelaba el Ataque Pesado en el servidor: se veía el tajo pero no hacía daño. En esa ventana también se podía caminar. Visto en Studio con el arreglo; un Dash sigue cancelándolo. Escenario nuevo en `combat-sim`.
+  - **P3:** soltar la guardia justo tras un golpe podía dejarla arriba sin tecla pulsada. Solo comprobado con `make check`: el caso depende de la latencia.
+  - **P3 (panel de desarrollo):** los botones de pasivas y estadísticas decían `nil`, visto en Studio ya con su nombre; y las tildes salían en minúscula en los títulos.
+  - Descartado: mantener Espacio no gasta el Doble Salto (tecla real, 2,5 s). Falta probarlo en móvil y mando.
 - [ ] **Compartido:** `Shared/Contracts/Assets/Tooling`.
 - **Avisos de Studio:** los 3 `DeprecatedApi: LoadCharacter` ya no salen en `make analyze`. `rbxassetid://203785492` no está en el repositorio ni en ninguna instancia de la partida del Run: no es un asset nuestro.

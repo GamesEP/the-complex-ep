@@ -64,6 +64,9 @@ export type Context = {
 	blocking: boolean,
 	attackHeld: boolean,
 	chargingHeavy: boolean,
+	-- The charge has fired and `HeavyAttack` is not sent yet (its lunge or windup is running). The
+	-- server still needs the charge then, so letting go of the button must not cancel it.
+	heavyInFlight: boolean,
 	chargeToken: number,
 
 	-- Active attack/skill lunge & forward cleave-step state; gated on generation tokens so a dash,
@@ -111,6 +114,7 @@ function Context.new(): Context
 		blocking = false,
 		attackHeld = false,
 		chargingHeavy = false,
+		heavyInFlight = false,
 		chargeToken = 0,
 
 		activeDash = nil,

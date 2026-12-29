@@ -341,6 +341,7 @@ local function runHeavySwing(
 				activeAction.aimDir = finalAim
 			end
 			Effects.heavyAttack(root, finalAim, true)
+			ctx.heavyInFlight = false
 			Remotes.HeavyAttack:FireServer(finalAim)
 		end,
 	})
@@ -371,6 +372,7 @@ local function releaseHeavyAttack()
 	local targetRadius = if pick then pick.radius else 0
 
 	cancelRecoveryForChain(false)
+	ctx.heavyInFlight = true
 	ctx.comboStep = 0
 	ctx.heavyReadyAt = now() + Config.HEAVY_ATTACK_COOLDOWN
 	ctx.lockedTarget = targetBody

@@ -10,6 +10,7 @@ local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.core.Net.Remotes)
+local Text = require(Shared.core.Text)
 
 local Client = script:FindFirstAncestor("Client")
 local ui = require(Client.ui.theme.Widgets)
@@ -22,7 +23,7 @@ end
 
 function DevPrimitives.SectionHeader(props: { text: string, order: number })
 	return React.createElement(ui.Title, {
-		text = props.text:upper(),
+		text = Text.upper(props.text),
 		font = ui.DISPLAY_FONT,
 		textSize = 11,
 		color = Color3.fromRGB(186, 198, 212),

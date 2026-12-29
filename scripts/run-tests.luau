@@ -1028,7 +1028,39 @@ local function combatSimSuite(): string
 		assert(wallFrames[#wallFrames].pos.Z >= -4.5, "wall guard stops player before penetrating wall")
 	end
 
-	return `6 multi-frame scenarios passed ({totalFrames} simulated 60 Hz frames; 0 leaks, 0 velocity/pose conflicts)`
+	-- 7. Letting go of Attack between the charge firing and the blow landing keeps the Heavy Attack; a
+	-- Dash in the same window still tells the server the charge is over.
+	for _, dashes in ipairs({ false, true }) do
+		local sim = CombatSim.new(shared)
+		local function fired(name: string, value: any?): boolean
+			for _, remote in ipairs(sim.remotesFired) do
+				if remote.name == name and (value == nil or remote.args[1] == value) then
+					return true
+				end
+			end
+			return false
+		end
+		sim.CombatInput.beginAttack()
+		local frames, charged, phase = 0, false, ""
+		repeat
+			phase = sim:stepFrames(1)[1].phase
+			frames += 1
+			charged = charged or phase == "charge"
+			-- The server's answer, which outlives the client's own flag.
+			sim.player:SetAttribute(Attr.Player.ChargingHeavy, fired("HeavyCharge", true))
+		until (charged and phase ~= "charge") or frames >= 120
+		assert(frames < 120 and not fired("HeavyAttack"), "the hold must reach the heavy windup")
+		if dashes then
+			sim.CombatInput.dash()
+			sim.player:SetAttribute(Attr.Player.ChargingHeavy, not fired("HeavyCharge", false))
+		end
+		sim.CombatInput.endAttack()
+		totalFrames += frames + #sim:stepFrames(20)
+		assert(fired("HeavyAttack") == not dashes, "only a Dash stops a heavy that is on its way")
+		assert(fired("HeavyCharge", false) == dashes, "only a Dash cancels the server's charge")
+	end
+
+	return `7 multi-frame scenarios passed ({totalFrames} simulated 60 Hz frames; 0 leaks, 0 velocity/pose conflicts)`
 end
 
 type Suite = {

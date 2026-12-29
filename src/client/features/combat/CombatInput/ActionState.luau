@@ -112,7 +112,7 @@ function ActionState.cancelHeavyCharge(notifyServer: boolean)
 		if notifyServer then
 			Remotes.HeavyCharge:FireServer(false)
 		end
-	elseif notifyServer and player:GetAttribute(Attr.Player.ChargingHeavy) == true then
+	elseif notifyServer and not ctx.heavyInFlight and player:GetAttribute(Attr.Player.ChargingHeavy) == true then
 		Effects.stopCharge()
 		Remotes.HeavyCharge:FireServer(false)
 	end
@@ -131,6 +131,7 @@ export type InterruptOpts = {
 -- recovery pose so a chain into a lunge, startup, ability, or Heavy Charge starts on a clean slate
 -- without the old recovery animation or velocity competing with the next move.
 function ActionState.cancelRecoveryForChain(hardStop: boolean?)
+	ctx.heavyInFlight = false
 	clearAllMotion(hardStop == true)
 	ctx.activeAction = nil
 	ctx.bufferedAction = nil
@@ -148,6 +149,8 @@ function ActionState.interruptCombatState(opts: InterruptOpts?)
 	local clearParry = opts == nil or opts.clearParry ~= false
 	local clearLock = opts == nil or opts.clearLock ~= false
 
+	-- An interrupted heavy is not coming, so the server has to hear about this one.
+	ctx.heavyInFlight = false
 	cancelHeavyCharge(notifyServerCharge)
 	clearAllMotion(hardStop)
 	if clearBlocking then

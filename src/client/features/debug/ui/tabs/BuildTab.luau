@@ -144,7 +144,7 @@ local function buildPassiveButtons(attrs: { [string]: any }): { [string]: any }
 	for i, def in ipairs(Config.PASSIVE_UPGRADES) do
 		local on = attrs[def.attribute] == true
 		buttons[`Pass_{def.id}`] = React.createElement(DevPrimitives.ChipButton, {
-			text = `{def.title}: {if on then "ON" else "OFF"}`,
+			text = `{Text.t(`upgrade.{def.id}.title`)}: {if on then "ON" else "OFF"}`,
 			active = on,
 			accent = ui.KINETIC,
 			order = i,
@@ -160,7 +160,7 @@ local function buildStatButtons(): { [string]: any }
 	local buttons: { [string]: any } = {}
 	for i, def in ipairs(Config.STAT_UPGRADES) do
 		buttons[`Stat_{def.id}`] = React.createElement(DevPrimitives.ChipButton, {
-			text = `+1 {def.title}`,
+			text = `+1 {Text.t(`upgrade.{def.id}.title`)}`,
 			order = i,
 			onActivated = function()
 				DevPrimitives.send("addStatUpgrade", { statId = def.id, count = 1 })

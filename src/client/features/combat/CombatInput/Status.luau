@@ -214,7 +214,7 @@ function Status.currentPhase(clock: number): CombatState.Phase
 	end
 	if
 		ctx.chargingHeavy
-		or player:GetAttribute(Attr.Player.ChargingHeavy) == true
+		or (player:GetAttribute(Attr.Player.ChargingHeavy) == true and not ctx.heavyInFlight)
 		or player:GetAttribute(Attr.Player.OverDriveCharging) == true
 	then
 		return "charge"

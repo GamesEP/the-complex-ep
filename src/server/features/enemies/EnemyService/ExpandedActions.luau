@@ -21,6 +21,7 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Brain = require(Shared.features.enemies.Brain)
+local DifficultyScaling = require(Shared.features.enemies.DifficultyScaling)
 local Hitbox = require(Shared.features.enemies.Hitbox)
 local Tactics = require(Shared.features.enemies.Tactics)
 
@@ -221,7 +222,7 @@ function ExpandedActions.stepEnemyPassives(
 			enemy.overheatNextTickAt = t + 0.45
 			local atk = Common.activePhaseSpec(enemy).attacksById.rangedFire
 			local rad = (atk and atk.params.overheatRadius) or 5.0
-			local dmg = (atk and atk.params.overheatDamage) or 4
+			local dmg = DifficultyScaling.extraDamage(enemy.spec, (atk and atk.params.overheatDamage) or 4)
 			local pos = enemy.body.Position
 			for _, candidate in ipairs(list) do
 				if Hitbox.inEllipsoid(pos, candidate.root.Position, rad + enemy.radius * 0.5, 4.5) then
@@ -259,7 +260,7 @@ function ExpandedActions.stepEnemyPassives(
 			end
 			local _, outcome = board.hurt(
 				target.player,
-				Config.AXE_UNARMED_PUNCH_DAMAGE,
+				DifficultyScaling.extraDamage(enemy.spec, Config.AXE_UNARMED_PUNCH_DAMAGE),
 				{ canBlock = true, canParry = true, origin = pos }
 			)
 			if outcome == "parry" then
@@ -371,7 +372,7 @@ function ExpandedActions.onDamagePre(enemy: Enemy, amount: number, hitInfo: HitI
 			origin,
 			Config.ALCHEMIST_CHAIN_BLAST_RADIUS,
 			Config.ALCHEMIST_CHAIN_POOL_DURATION,
-			7,
+			DifficultyScaling.extraDamage(enemy.spec, Config.ALCHEMIST_CHAIN_POOL_TICK_DAMAGE),
 			true,
 			t
 		)
@@ -469,7 +470,7 @@ function ExpandedActions.onKill(enemy: Enemy, position: Vector3, list: { TargetE
 			if Hitbox.inEllipsoid(position, target.root.Position, rad, 4.5) then
 				local landed = board.hurt(
 					target.player,
-					Config.CONTACT_DEATH_ARC_DAMAGE,
+					DifficultyScaling.extraDamage(enemy.spec, Config.CONTACT_DEATH_ARC_DAMAGE),
 					{ canBlock = true, canParry = false, origin = position }
 				)
 				if landed and board.stunPlayer then

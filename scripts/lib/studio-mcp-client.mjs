@@ -105,7 +105,7 @@ export class StudioMcpClient {
     const studios = parsed.studios ?? parsed;
     if (!Array.isArray(studios) || studios.length === 0) {
       throw new Error(
-        "No open Roblox Studio instance found — open local.rbxlx and connect Rojo (`make serve`) first.",
+        "No open Roblox Studio instance found — open the built place (run.rbxl) and connect Rojo (`make serve`) first.",
       );
     }
     this.studioId = studios[0].id;

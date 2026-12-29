@@ -54,7 +54,7 @@ def log(message):
 
 def load_dotenv():
     """`.env` fills in what the environment does not already say, the way `make logs` reads it."""
-    path = os.path.join(ROOT, ".env")
+    path = os.environ.get("ENV_FILE") or os.path.join(ROOT, ".env")
     if not os.path.isfile(path):
         return
     with open(path, encoding="utf-8") as handle:
@@ -99,6 +99,8 @@ def request(method, url, body=None, headers=None):
             return response.status, response.read()
     except urllib.error.HTTPError as error:
         return error.code, error.read()
+    except OSError as error:  # URLError and timeouts: no answer at all
+        raise KitError(f"{method} {url.split('?')[0]} failed: {error}") from error
 
 
 def creator():
@@ -151,8 +153,14 @@ def upload(fbx_path, display_name, asset_id):
     # Roblox imports and moderates before the asset version exists.
     for _ in range(90):
         time.sleep(2)
-        status, raw = request("GET", f"{API}/assets/v1/{operation}")
-        result = json.loads(raw) if raw else {}
+        # A failed poll is not a failed upload: giving up here loses the id of an asset that exists.
+        try:
+            status, raw = request("GET", f"{API}/assets/v1/{operation}")
+            result = json.loads(raw) if raw else {}
+        except (KitError, ValueError):
+            continue
+        if status == 429 or status >= 500:
+            continue
         if result.get("error"):
             raise KitError(f"upload of {display_name} failed: {result['error']}")
         if result.get("done"):
@@ -169,12 +177,16 @@ def fetch_cloud(asset_id, out_path):
         raise KitError(f"download of {asset_id} refused ({status}): {raw[:300].decode(errors='replace')}")
     location = json.loads(raw).get("location")
     req = urllib.request.Request(location, headers={"Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(req, timeout=120) as response:
-        data = response.read()
-        if response.headers.get("Content-Encoding") == "gzip" or data[:2] == b"\x1f\x8b":
-            import gzip
+    try:
+        with urllib.request.urlopen(req, timeout=120) as response:
+            data = response.read()
+            zipped = response.headers.get("Content-Encoding") == "gzip" or data[:2] == b"\x1f\x8b"
+    except OSError as error:
+        raise KitError(f"download of {asset_id} failed: {error}") from error
+    if zipped:
+        import gzip
 
-            data = gzip.decompress(data)
+        data = gzip.decompress(data)
     with open(out_path, "wb") as handle:
         handle.write(data)
 

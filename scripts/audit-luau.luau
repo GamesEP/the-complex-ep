@@ -28,6 +28,11 @@ local CONTEXT_ROOTS: { { name: string, dir: string, var: string, declFile: strin
 	},
 }
 
+-- Written for something outside `src/` to read.
+local WRITE_ONLY_ALLOWED: { [string]: string } = {
+	["Attr.Player.DebugFrameDump"] = "scripts/studio-probes.mjs",
+}
+
 local function runQuery(query: string)
 	local hits: { SymbolGraph.AccessHit } = {}
 	if string.sub(query, 1, 5) == "Attr." then
@@ -113,7 +118,7 @@ local function runCheck()
 		end
 	end
 
-	-- 3. Attr lifecycle summary (flag write-only runtime attributes unless read/listened/data).
+	-- 3. Attr lifecycle: an attribute that is only ever written replicates for nobody.
 	local attrHits = SymbolGraph.scanAttrDir("src")
 	local attrStats: { [string]: { w: number, r: number, l: number, d: number } } = {}
 	for _, h in ipairs(attrHits) do
@@ -133,8 +138,11 @@ local function runCheck()
 		end
 	end
 	local uniqueAttrs = 0
-	for _ in pairs(attrStats) do
+	for symbol, s in pairs(attrStats) do
 		uniqueAttrs += 1
+		if s.w > 0 and s.r + s.l + s.d == 0 and not WRITE_ONLY_ALLOWED[symbol] then
+			table.insert(failures, `{symbol}: written but never read (make audit QUERY={symbol})`)
+		end
 	end
 
 	if #failures > 0 then

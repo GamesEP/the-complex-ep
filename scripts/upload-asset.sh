@@ -68,7 +68,8 @@ fi
 # The upload returns an operation, not the asset: Roblox moderates media before it exists.
 for _ in $(seq 1 30); do
 	sleep 2
-	result=$(curl -sS "https://apis.roblox.com/assets/v1/$operation" -H "x-api-key: $ROBLOX_API_KEY")
+	# A failed poll is not a failed upload: giving up here loses the id of an asset that exists.
+	result=$(curl -sS --retry 3 "https://apis.roblox.com/assets/v1/$operation" -H "x-api-key: $ROBLOX_API_KEY" || true)
 	asset_id=$(printf '%s' "$result" | grep -o '"assetId"[[:space:]]*:[[:space:]]*"\?[0-9]*' | grep -o '[0-9]*$' | head -1 || true)
 	if [ -n "$asset_id" ]; then
 		echo "$asset_id"

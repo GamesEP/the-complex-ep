@@ -132,8 +132,10 @@ jobs:
             exit 1
           }
 
+      # Also after a failed sync: the files that did upload keep their ids, or the next run
+      # uploads them a second time.
       - name: Commit asset ids
-        if: github.ref_name == 'staging'
+        if: ${{ !cancelled() && github.ref_name == 'staging' }}
         run: |
           if git diff --quiet -- src/shared/core/Assets/AssetIds.json; then
             echo "no new asset ids"
@@ -200,7 +202,9 @@ jobs:
       - name: Tag the release
         if: github.ref_name == 'main'
         run: |
-          TAG="release/$(date -u +%Y-%m-%d)-$(echo "${{ github.sha }}" | cut -c1-7)"
+          # HEAD, not github.sha: the checkout is the branch tip, which a queued or re-run job
+          # finds further along than the push that started it.
+          TAG="release/$(date -u +%Y-%m-%d)-$(git rev-parse HEAD | cut -c1-7)"
           # The checkout is shallow and fetches no tags, so a local rev-parse would say "new"
           # for a tag that already exists on the remote. Ask the remote.
           if [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ]; then
@@ -215,10 +219,11 @@ jobs:
 
       - name: Summary
         run: |
+          COMMIT="$(git rev-parse HEAD)"
           {
-            echo "Published \`${{ github.sha }}\` to places ${{ vars.ROBLOX_PLACE_ID }} (lobby) and ${{ vars.ROBLOX_RUN_PLACE_ID }} (run) (universe ${{ vars.ROBLOX_UNIVERSE_ID }})"
+            echo "Published \`$COMMIT\` to places ${{ vars.ROBLOX_PLACE_ID }} (lobby) and ${{ vars.ROBLOX_RUN_PLACE_ID }} (run) (universe ${{ vars.ROBLOX_UNIVERSE_ID }})"
             echo ""
-            echo "Build stamp: \`${{ github.ref_name }} $(echo "${{ github.sha }}" | cut -c1-7)\` — this is what \`make logs\` and the in-game label will say."
+            echo "Build stamp: \`${{ github.ref_name }} ${COMMIT:0:7}\` — this is what \`make logs\` and the in-game label will say."
             if [ -n "${TAG:-}" ]; then
               echo ""
               echo "Tagged \`$TAG\`."

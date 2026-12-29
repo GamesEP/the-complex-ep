@@ -7,7 +7,7 @@
  *   node scripts/studio-probes.mjs --only combo
  *   node scripts/studio-probes.mjs --keep-playing
  *
- * Requires Roblox Studio open on `local.rbxlx` and synced via `make serve`.
+ * Requires Roblox Studio open on `run.rbxl` (`make place PLACE=run`) and synced via `make serve`.
  * Never invoked by offline `make check`; exposed as `make studio-probe` / `.\make.ps1 studio-probe`.
  */
 import { StudioMcpClient, extractText } from "./lib/studio-mcp-client.mjs";
@@ -467,6 +467,9 @@ const PROBES = [
 
 async function main() {
   const { only, keepPlaying } = parseArgs(process.argv.slice(2));
+  if (only && !PROBES.some((probe) => probe.id === only)) {
+    throw new Error(`no probe "${only}" (probes: ${PROBES.map((probe) => probe.id).join(", ")})`);
+  }
   const client = new StudioMcpClient();
   const results = [];
 

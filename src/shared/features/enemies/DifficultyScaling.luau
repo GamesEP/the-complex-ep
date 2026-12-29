@@ -28,6 +28,11 @@ local function scaleDamage(value: number, mult: number): number
 	return math.max(1, math.round(value * mult * 10) / 10)
 end
 
+-- `base` under the difficulty `resolved` was scaled for: for damage that is not one of its attack fields.
+function DifficultyScaling.extraDamage(resolved: { damageMultiplier: number? }, base: number): number
+	return scaleDamage(base, resolved.damageMultiplier or 1)
+end
+
 function DifficultyScaling.coopWaveMultiplier(playerCount: number?): number
 	local clamped = math.clamp(math.floor(playerCount or 1), 1, Config.PARTY_MAX_PLAYERS)
 	return Config.COOP_WAVE_COUNT_SCALE[clamped] or 1.0
@@ -77,6 +82,7 @@ function DifficultyScaling.scaleResolvedSpec(
 ): { [string]: any }
 	local diff = Difficulty.get(diffId)
 	local scaled = table.clone(resolved)
+	scaled.damageMultiplier = diff.damageMultiplier
 	if type(scaled.health) == "number" then
 		local coopHp = if scaled.isBoss == true then DifficultyScaling.coopBossHealthMultiplier(playerCount) else 1.0
 		scaled.health = math.max(1, math.round(scaled.health * diff.healthMultiplier * coopHp))
@@ -207,6 +213,11 @@ function DifficultyScaling.selfTest()
 			and deadSpec.phases[1].attacksById.slam.damage == scaleDamage(20, z.damageMultiplier)
 			and deadSpec.phases[2].attacksById.strike.damage == scaleDamage(12, z.damageMultiplier),
 		"Zona Muerta scales health and every phase's attack damage"
+	)
+	assert(
+		DifficultyScaling.extraDamage(deadSpec :: any, 5) == scaleDamage(5, z.damageMultiplier)
+			and DifficultyScaling.extraDamage(sample :: any, 5) == 5,
+		"damage outside the attack fields follows the tier too"
 	)
 	assert(math.abs(deadSpec.speed - 20 * z.speedMultiplier) < 1e-5, "Zona Muerta scales movement speed")
 	assert(

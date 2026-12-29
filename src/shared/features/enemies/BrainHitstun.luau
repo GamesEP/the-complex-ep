@@ -60,7 +60,11 @@ function BrainHitstun.applyHitstun(
 		end
 	end
 
-	local nextEndsAt = if state.stage == "hitstun" then math.max(state.endsAt, now + duration) else now + duration
+	-- The opening after a missed rush outlasts a light hit's stun: punishing it must not cut it short.
+	local nextEndsAt = now + duration
+	if state.stage == "hitstun" or state.stage == "recover" then
+		nextEndsAt = math.max(state.endsAt, nextEndsAt)
+	end
 	local readyAfter = nextEndsAt + math.max(actionDelay or 0, 0)
 	local cds = table.clone(state.cooldowns)
 	if phaseSpec then
@@ -103,6 +107,10 @@ function BrainHitstun.selfTest()
 		stunned and rhs.cooldowns.rangedFire >= 3.0 and rhs.cooldowns.evade >= 3.0,
 		"hitstun delays ranged fire & evade"
 	)
+
+	local recovering = BrainState.set(BrainState.initial(0, meleeSpec.phases[1]), "recover", "recover", 5.0)
+	local hitWhileDown = BrainHitstun.applyHitstun(meleeSpec, recovering, 0.65, 2.0, 0.35)
+	assert(is(hitWhileDown.phase, "hitstun") and hitWhileDown.endsAt == 5.0, "a hit never shortens a recovery")
 
 	local gHoldState = BrainHooks.enterHolding(BrainState.initial(0, rusherSpec.phases[1]))
 	local gAfter, gStunned = BrainHitstun.applyHitstun(rusherSpec, gHoldState, 0.8, 2.0, 0.3)

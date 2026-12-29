@@ -90,22 +90,17 @@ async function upload(place) {
 // from what was read, not `git checkout`, so a developer's own edit to it is not discarded.
 const original = readFileSync(BUILD_INFO);
 const restore = () => writeFileSync(BUILD_INFO, original);
-process.on("SIGINT", () => {
-  restore();
-  process.exit(130);
-});
+// On exit and not in a `finally`: `die` leaves through process.exit, which skips one.
+process.on("exit", restore);
+process.on("SIGINT", () => process.exit(130));
 
-try {
-  const stamp = spawnSync(process.env.BASH_EXE || "bash", ["scripts/stamp-build.sh"], { cwd: ROOT, stdio: "inherit" });
-  if (stamp.status !== 0) die("scripts/stamp-build.sh failed");
-  for (const place of places) {
-    console.log(`publish-dev: publishing ${place.project} to place ${place.placeId} (universe ${universeId})`);
-    await upload(place);
-    // 4. Straight after, so the record is this publish and not whatever came later. A save by
-    // somebody else inside this window would be absorbed - seconds wide, and noted in docs.
-    await recordPlace({ apiKey, universeId, placeId: place.placeId, label: place.label, via: "publish" });
-  }
-} finally {
-  restore();
+const stamp = spawnSync(process.env.BASH_EXE || "bash", ["scripts/stamp-build.sh"], { cwd: ROOT, stdio: "inherit" });
+if (stamp.status !== 0) die("scripts/stamp-build.sh failed");
+for (const place of places) {
+  console.log(`publish-dev: publishing ${place.project} to place ${place.placeId} (universe ${universeId})`);
+  await upload(place);
+  // 4. Straight after, so the record is this publish and not whatever came later. A save by
+  // somebody else inside this window would be absorbed - seconds wide, and noted in docs.
+  await recordPlace({ apiKey, universeId, placeId: place.placeId, label: place.label, via: "publish" });
 }
 console.log("publish-dev: done - Run then Lobby are live in the develop universe.");

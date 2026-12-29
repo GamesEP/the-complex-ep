@@ -585,7 +585,10 @@ try {
             Invoke-Native lune $pullArgs
             # Records the live version as seen (the guard publish-dev and upload read). The
             # Makefile's `|| true`: a key that cannot read it must not fail a pull that worked.
-            & node scripts/place-version.mjs record --place $Place --via pull
+            if (Get-Command node -ErrorAction SilentlyContinue) {
+                & node scripts/place-version.mjs record --place $Place --via pull
+                $global:LASTEXITCODE = 0
+            }
         }
 
         # What CI does on staging, by hand. The Run then the Lobby, the stamp put back after,

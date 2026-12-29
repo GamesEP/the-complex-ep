@@ -96,7 +96,8 @@ mace slam windups, and dual spins, putting the target into the `hitstun` phase (
 `ENEMY_HIT_ACTION_DELAY`, applying a short damped recoil away from the attacker (clamped inside
 room walls with dampened crowd separation so nearby enemies do not shove the target out of combo
 range), and stacking a lingering daze slowdown (`ENEMY_DAZE_SPEED_FACTORS` for
-`ENEMY_DAZE_SECONDS`) so each consecutive hit leaves the enemy less able to act or move. Grabbers
+`ENEMY_DAZE_SECONDS`) so each consecutive hit leaves the enemy less able to act or move. A hit never shortens the
+recovery an enemy was already in: the hitstun lasts at least as long. Grabbers
 currently `holding` a player, spent exploders, active Paso Fantasma dashes, and anything mid-flight
 (a grabber `rush`, a boss `bossLeap`, an axe enemy in `axeRetrieve`) are excluded. So is a windup
 whose attack has `hitstunPolicy = "hold"`: the Caballero de la Ventisca's `frostNova`, which answers a

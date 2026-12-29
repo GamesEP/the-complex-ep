@@ -138,6 +138,8 @@ export type ResolvedEnemySpec = {
 	passiveContactRadius: number?,
 	passiveContactDamage: number?,
 	passiveContactTickEvery: number?,
+	-- Set by `DifficultyScaling.scaleResolvedSpec`; read through `DifficultyScaling.extraDamage`.
+	damageMultiplier: number?,
 	locomotion: LocomotionSpec,
 	phases: { ResolvedPhaseSpec },
 }

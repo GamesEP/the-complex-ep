@@ -17,7 +17,6 @@ Config.RUN_NEWS_SECONDS = 8
 -- North Gothic Gate doorway trigger zone (arena-local coordinates in the 180x180 ComplexArena* maps).
 Config.BLAST_DOOR_TRIGGER_Z = -80
 Config.BLAST_DOOR_TRIGGER_HALF_X = 13
-Config.BLAST_DOOR_SLIDE_DISTANCE = 9.4
 Config.BLAST_DOOR_SWING_DEG = 98
 Config.BLAST_DOOR_PORTCULLIS_LIFT = 4.4
 Config.BLAST_DOOR_ANIM_SECONDS = 1.15

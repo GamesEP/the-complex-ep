@@ -199,7 +199,8 @@ local alias mutations):
   `src/client/features/*` and `src/server/features/*` (respecting the documented
   `HitboxVisualizer -> shared/features/enemies/EnemySpecs` exception), checks that every field in
   `CombatInput/Context.luau` is both read and written, and traces `Attr.<Group>.<Key>` lifecycle
-  (`WRITE`/`READ`/`LISTEN`/`DATA`).
+  (`WRITE`/`READ`/`LISTEN`/`DATA`), failing on an attribute that is written and never read. One
+  that only a script outside `src/` reads goes in `WRITE_ONLY_ALLOWED`, with that script's name.
 - `make audit QUERY=ctx.activeAction` or `make audit QUERY=Attr.Player.OverDriveCharging`: prints
   every writer, sub-field mutator, reader, and listener with file, line, and enclosing function.
 

@@ -18,9 +18,10 @@ cd "$(dirname "$0")/.."
 
 OUT="src/shared/core/Build/BuildInfo.json"
 
-# GITHUB_* when CI is calling, git when a developer is. In CI the checkout is detached, so
-# `rev-parse --abbrev-ref HEAD` would answer "HEAD" rather than the branch being published.
-COMMIT="${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+# The commit is what is checked out, not GITHUB_SHA: publish.yml checks out the branch tip, which
+# a queued or re-run job finds further along than the push that started it.
+COMMIT="$(git rev-parse HEAD 2>/dev/null || echo "${GITHUB_SHA:-unknown}")"
+# The branch is GITHUB_REF_NAME when CI is calling: a detached checkout would answer "HEAD".
 BRANCH="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)}"
 RUN="${GITHUB_RUN_ID:-}"
 

@@ -273,7 +273,6 @@ local ATTACKS = {
 			knockbackSpeed = 46,
 			knockbackSeconds = 0.28,
 			knockbackUp = 16,
-			requireBehind = true,
 		},
 	},
 	dualCrossSlash = {

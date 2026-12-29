@@ -737,7 +737,6 @@ Config.ENEMY_ATTACKS = {
 		height = 4.5,
 		params = {
 			behindDistance = 5.0,
-			flurryHits = 2,
 			flurryDelay = 0.16,
 		},
 		parryable = true,

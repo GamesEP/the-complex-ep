@@ -124,6 +124,29 @@ local function makeInfusionCard(def: Config.InfusionDef, build: PlayerBuild): Up
 	return Cards.makeInfusionCard(def, build.infusions)
 end
 
+-- A stat already at its cap: another card for it would change nothing.
+local function isStatCapped(build: PlayerBuild, def: Config.StatUpgradeDef): boolean
+	if def.stat == "crit" then
+		return build.critChance >= Config.MAX_CRIT_CHANCE - 1e-6
+	elseif def.stat == "cooldown" then
+		return build.cooldownMult <= Config.MIN_COOLDOWN_MULTIPLIER + 1e-6
+	elseif def.stat == "heavyHaste" then
+		return build.heavyChargeMult <= Config.MIN_HEAVY_CHARGE_MULT + 1e-6
+	end
+	return false
+end
+
+-- Never empty: health, damage and speed have no cap.
+local function openStats(build: PlayerBuild): { Config.StatUpgradeDef }
+	local out: { Config.StatUpgradeDef } = {}
+	for _, def in ipairs(Config.STAT_UPGRADES) do
+		if not isStatCapped(build, def) then
+			table.insert(out, def)
+		end
+	end
+	return out
+end
+
 local function shuffleCopy<T>(items: { T }, rng: () -> number): { T }
 	local out = table.clone(items)
 	for i = #out, 2, -1 do
@@ -186,7 +209,8 @@ local function rollAvoiding(
 
 	-- Build candidate card pool.
 	local candidates: { UpgradeCard } = {}
-	for _, statDef in ipairs(Config.STAT_UPGRADES) do
+	local stats = openStats(build)
+	for _, statDef in ipairs(stats) do
 		table.insert(candidates, makeStatCard(statDef))
 	end
 	for _, pDef in ipairs(unownedPassives) do
@@ -223,8 +247,8 @@ local function rollAvoiding(
 			elseif roll < 0.67 then
 				table.insert(candidates, makeAbilityCard(shuffledUnowned[i], "replaceAbility", 1))
 			else
-				local statIdx = math.clamp(math.floor(rand() * #Config.STAT_UPGRADES) + 1, 1, #Config.STAT_UPGRADES)
-				table.insert(candidates, makeStatCard(Config.STAT_UPGRADES[statIdx]))
+				local statIdx = math.clamp(math.floor(rand() * #stats) + 1, 1, #stats)
+				table.insert(candidates, makeStatCard(stats[statIdx]))
 			end
 		end
 	end
@@ -307,8 +331,8 @@ function UpgradePool.reroll(
 end
 
 -- Refreshes the new queue head after an earlier pick changed the player's build, so queued offers
--- can never waste a pick on an already-owned passive, an already-maxed ability, or an ability
--- that was replaced out of the player's slots.
+-- can never waste a pick on an already-owned passive, an already-maxed ability or stat, or an
+-- ability that was replaced out of the player's slots.
 local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 	local head = build.queue[1]
 	if not head or head.isStarter then
@@ -322,7 +346,7 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 
 	-- A replacement keeps the rarity of the card it replaces: the player saw that frame colour.
 	local function pickFreshStat(rarity: string): UpgradeCard
-		local stats = shuffleCopy(Config.STAT_UPGRADES, rand)
+		local stats = shuffleCopy(openStats(build), rand)
 		for _, statDef in ipairs(stats) do
 			if not usedIds[statDef.id] then
 				usedIds[statDef.id] = true
@@ -339,6 +363,9 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 			if def then
 				stale = UpgradePool.hasPassive(build, def.attribute)
 			end
+		elseif card.kind == "stat" then
+			local def = findStatDef(card.statId)
+			stale = def ~= nil and isStatCapped(build, def)
 		elseif card.kind == "newAbility" and card.abilityId then
 			local ownedSlot = UpgradePool.slotOf(build, card.abilityId)
 			if ownedSlot then
@@ -369,10 +396,8 @@ local function sanitizeHeadOffer(build: PlayerBuild, rng: (() -> number)?)
 			if not ownedSlot or curLevel >= Config.ABILITY_MAX_LEVEL then
 				stale = true
 			else
-				local fresh = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1, card.rarity)
-				if card.nextLevel ~= fresh.nextLevel then
-					head.cards[i] = fresh
-				end
+				-- Always remade: near the cap the level it reaches can stay the same while the gain shrinks.
+				head.cards[i] = makeAbilityCard(card.abilityId, "upgradeAbility", curLevel + 1, card.rarity)
 			end
 		elseif card.kind == "replaceAbility" and card.abilityId then
 			if UpgradePool.slotOf(build, card.abilityId) ~= nil then
@@ -473,11 +498,11 @@ local function applyStatAmount(build: PlayerBuild, def: Config.StatUpgradeDef, a
 	elseif def.stat == "cooldown" then
 		build.cooldownMult = math.max(build.cooldownMult * (1 - amount), Config.MIN_COOLDOWN_MULTIPLIER)
 	elseif def.stat == "crit" then
-		build.critChance = math.min(build.critChance + amount, Config.MAX_CRIT_CHANCE or 0.75)
+		build.critChance = math.min(build.critChance + amount, Config.MAX_CRIT_CHANCE)
 	elseif def.stat == "lifeOnKill" then
 		build.lifeOnKill += amount
 	elseif def.stat == "heavyHaste" then
-		build.heavyChargeMult = math.max(build.heavyChargeMult * (1 - amount), Config.MIN_HEAVY_CHARGE_MULT or 0.45)
+		build.heavyChargeMult = math.max(build.heavyChargeMult * (1 - amount), Config.MIN_HEAVY_CHARGE_MULT)
 	elseif def.stat == "parryBonus" then
 		build.parryBonus += amount
 	end
@@ -885,6 +910,20 @@ local function testRarity()
 	local head = UpgradePool.currentOffer(q) :: Offer
 	assert(head.cards[1].rarity == "epic" and head.cards[1].nextLevel == 4, "the remade Épica card goes 2 -> 4")
 
+	-- Near the cap the same target level is a smaller gain, and the card has to say so.
+	q.levels.spin = Config.ABILITY_MAX_LEVEL - 2
+	q.queue = {
+		{ offerId = 403, isStarter = false, cards = { makeAbilityCard("spin", "upgradeAbility", 3) } },
+		{ offerId = 404, isStarter = false, cards = { makeAbilityCard("spin", "upgradeAbility", 3, "epic") } },
+	}
+	assert(UpgradePool.applyPick(q, 403, 1), "the first level-up applies")
+	head = UpgradePool.currentOffer(q) :: Offer
+	assert(
+		head.cards[1].nextLevel == Config.ABILITY_MAX_LEVEL
+			and Text.render(head.cards[1].effect) == "+25% daño · -10% recarga",
+		`the queued Épica card shows the one level left (got "{Text.render(head.cards[1].effect)}")`
+	)
+
 	local rolled = UpgradePool.rollRoomOffer(UpgradePool.initial(), FREE_OPTIONS, function()
 		return 0.999
 	end, 5)
@@ -985,6 +1024,32 @@ local function testRollOptions()
 	assert(sawTaunt, "an equipped ability levels up even when it is not unlocked")
 end
 
+-- A stat at its cap is not offered, and a card for it already in the queue is replaced.
+local function testCappedStats()
+	local capped = { stat_crit = true, stat_cdr = true, stat_heavy_haste = true }
+	local build = UpgradePool.initial()
+	build.slots = { "spin", "stinger", "overdrive" }
+	build.levels = { spin = 1, stinger = 1, overdrive = 1 }
+	for id in pairs(capped) do
+		UpgradePool.applyStatDirect(build, id, 10)
+	end
+	local every: RollOptions = { abilities = Config.UPGRADE_ABILITY_ORDER, choices = 1000 }
+	for seed = 1, 50 do
+		for id in pairs(cardIds(UpgradePool.rollRoomOffer(build, every, seeded(seed)))) do
+			assert(not capped[id], `{id} is capped and still offered`)
+		end
+	end
+
+	local queued = UpgradePool.initial()
+	UpgradePool.applyStatDirect(queued, "stat_crit", 4)
+	local crit = findStatDef("stat_crit") :: Config.StatUpgradeDef
+	UpgradePool.enqueue(queued, { offerId = 601, isStarter = false, cards = { makeStatCard(crit) } })
+	UpgradePool.enqueue(queued, { offerId = 602, isStarter = false, cards = { makeStatCard(crit, "epic") } })
+	assert(UpgradePool.applyPick(queued, 601, 1), "the last crit card applies")
+	local card = (UpgradePool.currentOffer(queued) :: Offer).cards[1]
+	assert(card.kind == "stat" and card.statId ~= "stat_crit" and card.rarity == "epic", "the next one is replaced")
+end
+
 local function testReroll()
 	for seed = 1, 100 do
 		local rng = seeded(seed)
@@ -1039,6 +1104,7 @@ end
 
 function UpgradePool.selfTest()
 	testRollOptions()
+	testCappedStats()
 	testReroll()
 	testInfusions()
 	testOfferRollAndQueue()

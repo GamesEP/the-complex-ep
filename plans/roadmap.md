@@ -1526,5 +1526,10 @@ Se hace bloque por bloque, leyendo el código y sin fan-out paralelo.
   - **P3:** soltar la guardia justo tras un golpe podía dejarla arriba sin tecla pulsada. Solo comprobado con `make check`: el caso depende de la latencia.
   - **P3 (panel de desarrollo):** los botones de pasivas y estadísticas decían `nil`, visto en Studio ya con su nombre; y las tildes salían en minúscula en los títulos.
   - Descartado: mantener Espacio no gasta el Doble Salto (tecla real, 2,5 s). Falta probarlo en móvil y mando.
-- [ ] **Compartido:** `Shared/Contracts/Assets/Tooling`.
+- [~] **Compartido:** `Shared/Contracts/Assets/Tooling`, 2026-12-29. Leído entero, salvo los generadores de sonido y efectos y parte de las poses. Sin P0 ni P1. Corregido, solo comprobado con `make check` y pruebas de los scripts sin publicar nada:
+  - **P3 (mejoras):** se seguían ofreciendo tarjetas de crítico, recarga y carga pesada ya en su tope, que no hacían nada; y una subida de nivel en cola podía anunciar más de lo que daba.
+  - **P3 (enemigos):** cuatro daños no seguían la dificultad: el vapor de la Minigun, los puños del enemigo de Hacha, el charco de la Reacción en Cadena y la Descarga Final del Flagelante. Un golpe ligero acortaba la recuperación de un enemigo que acababa de fallar.
+  - **P2 (herramientas):** `make publish-dev` dejaba el sello de versión en el código si fallaba la subida.
+  - **P3 (herramientas):** CI perdía los ids ya subidos si fallaba otra subida y podía etiquetar una versión con el commit equivocado; un corte de red durante `make kits` o al subir un archivo podía duplicar el asset; `make kits` ignoraba `ENV_FILE`; `make.ps1 pull` podía dar error tras un pull correcto; `studio-probe --only` con un nombre inexistente pasaba; `make audit` no fallaba con atributos que nadie lee.
+  - Borradas 3 claves de `Config` y 2 parámetros de ataque sin uso.
 - **Avisos de Studio:** los 3 `DeprecatedApi: LoadCharacter` ya no salen en `make analyze`. `rbxassetid://203785492` no está en el repositorio ni en ninguna instancia de la partida del Run: no es un asset nuestro.

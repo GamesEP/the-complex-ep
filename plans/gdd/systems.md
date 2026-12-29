@@ -579,6 +579,8 @@ enemigo y se replican solas; los golpes sobre blindaje llegan al atacante como g
   - una mejora de una habilidad activa que ya tiene;
   - la habilidad nueva, reemplazando una que ya tiene (el jugador elige cuál);
   - una mejora de estadísticas (vida, daño, velocidad...).
+- Una estadística que ya está en su tope (crítico, recarga o carga pesada) no se ofrece, y si su
+  tarjeta estaba en la cola se cambia por otra: ninguna elección se gasta en nada.
 - El juego no se pausa mientras se elige. Los enemigos siguen activos; elegir rápido es parte del
   ritmo.
 - Las elecciones sin hacer se acumulan en una cola **sin tope dentro de la misma planta**: si el

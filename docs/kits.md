@@ -33,7 +33,7 @@ Once per machine:
 
 - **Blender** on `PATH`, or `BLENDER=/path/to/blender`. On Windows the default install folder
   is found automatically.
-- **`ROBLOX_API_KEY`** in the environment or `.env`, owned by or granted to the group that owns
+- **`ROBLOX_API_KEY`** in the environment or `.env` (or the file `ENV_FILE` names), owned by or granted to the group that owns
   the experiences. Scopes: `assets:read` and `assets:write` (upload), plus
   **`legacy-asset:manage`** (download what Roblox built). Without the last one, every download
   goes through Roblox Studio instead (see below), so Studio has to be running with a place open.

@@ -98,7 +98,9 @@ room walls with dampened crowd separation so nearby enemies do not shove the tar
 range), and stacking a lingering daze slowdown (`ENEMY_DAZE_SPEED_FACTORS` for
 `ENEMY_DAZE_SECONDS`) so each consecutive hit leaves the enemy less able to act or move. Grabbers
 currently `holding` a player, spent exploders, active Paso Fantasma dashes, and anything mid-flight
-(a grabber `rush`, a boss `bossLeap`, an axe enemy in `axeRetrieve`) are excluded. Hitstun is
+(a grabber `rush`, a boss `bossLeap`, an axe enemy in `axeRetrieve`) are excluded. So is a windup
+whose attack has `hitstunPolicy = "hold"`: the Caballero de la Ventisca's `frostNova`, which answers a
+combo and has to survive that combo's next hit. Hitstun is
 skipped entirely while a hard stun (`EnemyService.stun`, `stunUntil`) holds the enemy — writing
 `hitstun` over the `stunned` Phase would stop the stun's exit from clearing its telegraph and
 resuming an axe retrieve — and bosses (`spec.isBoss`) have super armour against it, or any
@@ -276,7 +278,8 @@ resistance. `Brain` cycles three telegraphed attacks:
   the `bossCone` entry in `Config.ENEMY_ATTACKS`.
 - **Seismic Meteor Leap (`bossLeapWindup` -> `bossLeap`):** triggered at `16–55` studs on cooldown;
   locks a red ground impact ring (`18` studs), arcs `16` studs high over `0.72 s`, and slams the
-  landing zone for `damage` (`32`) + `stunDuration` (`1.2 s`) — the `bossLeap` entry.
+  landing zone for `damage` (`32`) + `stunDuration` (`1.2 s`) — the `bossLeap` entry. A stun or a
+  phase shift that cuts it short puts the boss back on the floor (`Common.settleOnGround`).
 - **360° Plasma Nova (`bossNovaWindup` -> `bossNovaFire`):** 1.0 s reactor overcharge ring, then
   fires 2 staggered rings of 10 plasma orbs (blocked by the 4 reactor pillars or reflectable via
   Parry).
@@ -1124,7 +1127,8 @@ stretches. (`blender/animations/export_gothic_axe_split.py` can instead export t
   `IceSlipDebuff`, `SmokeBlindDebuff`).
 - **Expanded server mechanics (`EnemyService/ExpandedActions.luau`):** owns **Caballero de la
   Ventisca** (`frostBreath`, solid `IceWallSegment` walls that block movement & projectiles,
-  reactive `frostNova`, `-35%` front DR, and shatterable back reliquary weakpoint), **Nigromante del
+  reactive `frostNova` on its own clock, `frostNovaReadyAt`, because flinches push back the Brain's,
+  `-35%` front DR, and shatterable back reliquary weakpoint), **Nigromante del
   Osario** (`necroSummon` raising `skeleton`, homing `necroBolt`, `boneLink` floating bone shield,
   `spectralStep` smoke warp), **Alquimista de la Peste** (`miasmaSpray`, 3-vial corrosive
   `areaMortar`, `sporeCloud`, and back-flask instant chain-reaction explosion), and upgraded

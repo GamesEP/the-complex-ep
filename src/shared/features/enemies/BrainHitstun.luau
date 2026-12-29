@@ -50,6 +50,9 @@ function BrainHitstun.applyHitstun(
 		if state.stage == "finisherWindup" and activeAtk.immuneInFinisher then
 			return state, false
 		end
+		if state.stage == "windup" and activeAtk.hitstunPolicy == "hold" then
+			return state, false
+		end
 		-- A fusing exploder jolts slightly without resetting its detonation forever.
 		if state.stage == "windup" and activeAtk.hitstunPolicy == "delayFuse" then
 			local delay = math.min(duration * 0.25, 0.2)
@@ -124,6 +127,15 @@ function BrainHitstun.selfTest()
 	assert(
 		fuseJolted and is(afterFuseHit.phase, "fuse") and afterFuseHit.endsAt > fuseBefore,
 		"hitstun jolts exploder fuse slightly without canceling it"
+	)
+
+	-- The Frost Knight's nova answers a combo: the hits that provoke it must not cancel it.
+	local nova = fx.frostKnight.phases[1].attacksById.frostNova
+	local novaState = BrainHooks.forceAttackWindup(BrainState.initial(0, fx.frostKnight.phases[1]), nova, {}, 1.0)
+	local afterNovaHit, novaFlinched = BrainHitstun.applyHitstun(fx.frostKnight, novaState, 0.8, 1.2, 0.3)
+	assert(
+		not novaFlinched and is(afterNovaHit.phase, "frostNovaWindup") and afterNovaHit.endsAt == novaState.endsAt,
+		"hitstun does not stop the nova"
 	)
 end
 

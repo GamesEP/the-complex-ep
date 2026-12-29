@@ -72,7 +72,8 @@ function Boss.tryTriggerPhaseShift(enemy: Enemy, t: number): boolean
 	if not shifted then
 		return false
 	end
-	Common.clearBossEffects(enemy)
+	Common.clearActionState(enemy, { clearRush = true, clearPhantom = true, clearBoss = true })
+	Common.settleOnGround(enemy)
 	enemy.state = nextState
 	Common.setTelegraph(enemy, true, nextPhase.telegraphColor)
 	Common.syncPhase(enemy, t)

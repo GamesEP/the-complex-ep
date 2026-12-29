@@ -304,6 +304,7 @@ local function newEnemy(
 		chainDetonated = false,
 		frostDamageRecent = 0,
 		frostDamageWindowEndsAt = 0,
+		frostNovaReadyAt = 0,
 		boneShieldHp = 0,
 		petrifiedUntil = 0,
 		petrifyUsed = false,

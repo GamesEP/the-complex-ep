@@ -820,7 +820,12 @@ function CombatService.dash(player: Player)
 	cancelCharge(player)
 	player:SetAttribute(Attr.Player.DashCharges, nextCharges)
 	player:SetAttribute(Attr.Player.DashReadyAt, nextRechargeAt)
-	character:SetAttribute(Attr.Character.InvulnerableUntil, t + Config.DASH_IFRAMES)
+	-- Never earlier than what a Golpe de Gracia just gave.
+	local invulnerableUntil = character:GetAttribute(Attr.Character.InvulnerableUntil)
+	character:SetAttribute(
+		Attr.Character.InvulnerableUntil,
+		math.max(if type(invulnerableUntil) == "number" then invulnerableUntil else 0, t + Config.DASH_IFRAMES)
+	)
 	CombatDodge.onDash(player, t)
 	CombatInfusions.onDash(player, root.Position)
 	broadcastOthers(player, "playerDash", root.Position)

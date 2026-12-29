@@ -734,7 +734,10 @@ local ACTION_HANDLERS: { [string]: (StepContext) -> boolean? } = {
 			if tNow < enemy.stunUntil or enemy.state.phase == "hitstun" then
 				return
 			end
+			-- Outside the step, nobody else says whose hit this is.
+			board.attackerKind = enemy.kind
 			landSlash()
+			board.attackerKind = nil
 		end)
 		return nil
 	end,

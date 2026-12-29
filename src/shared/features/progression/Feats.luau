@@ -252,7 +252,8 @@ local function testStreak()
 	assert(finish({ 1, 2 }) == 1 and finish({ 2, 1 }) == 2 and finish({ 1, 2 }) == 3, "the same group, in any order")
 	assert(finish({ 1, 2, 3 }) == 1, "one more player is another group")
 	assert(finish({ 1, 2 }) == 1, "and going back to the first starts again")
-	assert(finish({ 1 }) == 0 and finish({ 1 }) == 0, "alone there is no group")
+	assert(finish({ 1 }) == 0, "alone there is no group")
+	assert(finish({ 1 }) == 0, "nor playing again")
 end
 
 local function testProgress()

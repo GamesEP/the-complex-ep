@@ -78,6 +78,8 @@ local ATTACKS = {
 		cooldownOn = "fire",
 		windupPhase = "frostNovaWindup",
 		onFire = "frostNovaBurst",
+		-- It answers a combo, so the combo's next hit must not stop it.
+		hitstunPolicy = "hold",
 		windupColor = Color3.fromRGB(96, 224, 255),
 		windupSfx = "enemyFrostNova",
 		alertInWindup = true,

@@ -734,13 +734,7 @@ local function hardStun(enemy: Enemy, duration: number)
 		enemy.model:SetAttribute(Attr.Enemy.Petrified, false)
 	end
 	Common.resetBrainPreservingPhase(enemy, t)
-	local baseY = Common.enemyBaseY(enemy)
-	local pos = enemy.body.Position
-	if math.abs(pos.Y - baseY) > 0.05 then
-		local snapped = Vector3.new(pos.X, baseY, pos.Z)
-		moveEnemy(enemy, CFrame.new(snapped) * enemy.body.CFrame.Rotation)
-		grid:move(enemy, snapped.X, snapped.Z)
-	end
+	Common.settleOnGround(enemy)
 	local untilAt = math.max(enemy.stunUntil, t + duration)
 	enemy.stunUntil = untilAt
 	enemy.model:SetAttribute(Attr.Enemy.StunnedUntil, untilAt)

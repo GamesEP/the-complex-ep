@@ -118,6 +118,8 @@ export type Enemy = {
 	chainDetonated: boolean,
 	frostDamageRecent: number,
 	frostDamageWindowEndsAt: number,
+	-- Apart from the Brain's cooldown, which every flinch pushes back.
+	frostNovaReadyAt: number,
 	boneShieldHp: number,
 	petrifiedUntil: number,
 	petrifyUsed: boolean,
@@ -236,6 +238,8 @@ export type ShockRingSpec = {
 	damage: number,
 	color: Color3,
 	t: number,
+	-- The kind it is put down to (`Context.attackerKind`).
+	attackerKind: string,
 }
 
 export type ClearActionOpts = {

@@ -17,6 +17,7 @@ export type Specs = {
 	evade: EnemySpecs.ResolvedEnemySpec,
 	exploder: EnemySpecs.ResolvedEnemySpec,
 	rusher: EnemySpecs.ResolvedEnemySpec,
+	frostKnight: EnemySpecs.ResolvedEnemySpec,
 }
 
 function BrainFixtures.make(
@@ -53,6 +54,10 @@ function BrainFixtures.specs(): Specs
 			recover = 1.6,
 			locomotion = { mode = "chase" },
 			attacks = { { ref = "grab" }, { ref = "rush" } },
+		}),
+		frostKnight = make("frostKnight", {
+			locomotion = { mode = "keepAway", keepAway = 18, tooClose = 0.52, chaseBeyond = 1.08 },
+			attacks = { { ref = "frostNova" } },
 		}),
 	}
 end

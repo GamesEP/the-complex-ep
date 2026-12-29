@@ -76,7 +76,7 @@ export type ResolvedAttack = {
 	onStep: string?,
 	onEnd: string?,
 	fallbackInstantAction: string?,
-	hitstunPolicy: "interrupt" | "delayFuse",
+	hitstunPolicy: "interrupt" | "delayFuse" | "hold",
 	immuneInActive: boolean,
 	immuneInFinisher: boolean,
 	windupColor: Color3?,

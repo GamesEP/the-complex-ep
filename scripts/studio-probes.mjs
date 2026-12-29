@@ -70,8 +70,7 @@ async function probeBootAndSandbox(client) {
     local world = workspace:WaitForChild("World", 8)
     assert(world, "workspace.World missing")
 
-    local remotes = ReplicatedStorage:WaitForChild("Remotes", 8)
-    local adminCmd = remotes:WaitForChild("AdminCommand", 8)
+    local adminCmd = ReplicatedStorage:WaitForChild("AdminCommand", 8)
     adminCmd:FireServer("setSandbox", { enabled = true })
     adminCmd:FireServer("setGodMode", { enabled = true })
     adminCmd:FireServer("setNoCooldowns", { enabled = true })
@@ -181,8 +180,13 @@ async function probeGuiActuatorLatency(client) {
   `);
   const btn = parseJsonFromLuauOutput(prepRaw);
 
-  await client.call("user_mouse_input", { action: "move", x: btn.x, y: btn.y });
-  await client.call("user_mouse_input", { action: "click", button: "left", x: btn.x, y: btn.y });
+  await client.call("user_mouse_input", {
+    datamodel_type: "Client",
+    actions: [
+      { action: "moveTo", x: btn.x, y: btn.y },
+      { action: "mouseButtonClick", mouse_button: "left" },
+    ],
+  });
 
   const resultRaw = await client.execClient(`
     local Players = game:GetService("Players")
@@ -409,7 +413,7 @@ async function probePerf25Enemies(client) {
 
     local player = Players.LocalPlayer
     local driver = player:WaitForChild("StudioProbeDriver", 5)
-    local adminCmd = ReplicatedStorage.Remotes.AdminCommand
+    local adminCmd = ReplicatedStorage.AdminCommand
 
     adminCmd:FireServer("runPreset", { presetId = "perf_25_enemies" })
     adminCmd:FireServer("setGodMode", { enabled = true })

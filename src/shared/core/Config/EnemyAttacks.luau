@@ -16,7 +16,8 @@ local TELEGRAPH_PARRY = Telegraphs.TELEGRAPH_PARRY_COLOR
 local TELEGRAPH_DODGE = Telegraphs.TELEGRAPH_DODGE_COLOR
 
 export type CooldownTrigger = "start" | "fire" | "end"
-export type HitstunPolicy = "interrupt" | "delayFuse"
+-- What a flinch does to the windup: end it, delay it a little, or nothing.
+export type HitstunPolicy = "interrupt" | "delayFuse" | "hold"
 export type HudWarning = "grab" | "parry"
 
 export type AttackDef = {

@@ -441,6 +441,7 @@ BossActions.HANDLERS = {
 			damage = dmg,
 			color = color,
 			t = ctx.t,
+			attackerKind = enemy.kind,
 		})
 		for k = 2, count do
 			task.delay(RINGS_WAVE_DELAY * (k - 1), function()
@@ -460,6 +461,7 @@ BossActions.HANDLERS = {
 						damage = dmg,
 						color = color,
 						t = tNow,
+						attackerKind = enemy.kind,
 					})
 				end
 			end)

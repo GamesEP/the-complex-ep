@@ -277,6 +277,17 @@ function Common.clearActionState(enemy: Enemy, opts: Types.ClearActionOpts?)
 	end
 end
 
+-- Back to its standing height: whatever cut a leap or a dive short left it in the air, and nothing
+-- else brings it down.
+function Common.settleOnGround(enemy: Enemy)
+	local baseY = Common.enemyBaseY(enemy)
+	local pos = enemy.body.Position
+	if math.abs(pos.Y - baseY) > 0.05 then
+		moveEnemy(enemy, CFrame.new(pos.X, baseY, pos.Z) * enemy.body.CFrame.Rotation)
+		grid:move(enemy, pos.X, pos.Z)
+	end
+end
+
 -- Reports the health a hit took; `before` is what it found. Never the overkill, nor what a boss's
 -- phase shift gave back.
 function Common.reportDamage(enemy: Enemy, before: number, by: Player?)

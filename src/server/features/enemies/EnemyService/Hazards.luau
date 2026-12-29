@@ -159,7 +159,7 @@ function Hazards.spawnShockRing(spec: Types.ShockRingSpec)
 		damage = spec.damage,
 		hit = {},
 		part = part,
-		attackerKind = ctx.attackerKind,
+		attackerKind = spec.attackerKind,
 	})
 	Remotes.EnemyAnim:FireAllClients("bossShockRing", spec.origin, spec.maxRadius, dur, spec.color)
 	Remotes.CombatSfx:FireAllClients("bossGonShockRing", spec.origin)
@@ -423,6 +423,10 @@ end
 function Hazards.stepHazardZones(list: { TargetEntry }, t: number)
 	for i = #hazardZones, 1, -1 do
 		local zone = hazardZones[i]
+		if not zone then
+			-- A pool that kills a boss clears them all.
+			break
+		end
 		ctx.attackerKind = zone.attackerKind
 		if t >= zone.expiresAt then
 			destroyHazardZone(zone)

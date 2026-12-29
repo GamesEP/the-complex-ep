@@ -414,10 +414,9 @@ function ExpandedActions.onDamagePost(enemy: Enemy, amount: number, hitInfo: Hit
 		end
 		enemy.frostDamageRecent += amount
 		enemy.frostDamageWindowEndsAt = t + Config.FROST_NOVA_WINDOW
-		local novaCd = enemy.state.cooldowns.frostNova or 0
 		if
 			enemy.frostDamageRecent >= Config.FROST_NOVA_DAMAGE_THRESHOLD
-			and t >= novaCd
+			and t >= enemy.frostNovaReadyAt
 			and t >= enemy.stunUntil
 			and enemy.state.phase ~= "frostNovaWindup"
 		then
@@ -426,9 +425,11 @@ function ExpandedActions.onDamagePost(enemy: Enemy, amount: number, hitInfo: Hit
 			if novaAtk then
 				local cds = table.clone(enemy.state.cooldowns)
 				cds.frostNova = t + novaAtk.cooldown
+				Common.clearActionState(enemy)
 				enemy.state = Brain.forceAttackWindup(enemy.state, novaAtk, cds, t)
 				Common.syncPhase(enemy, t)
 				Common.setTelegraph(enemy, true, novaAtk.windupColor)
+				enemy.model:SetAttribute(Attr.Enemy.AlertIcon, novaAtk.alertInWindup == true)
 				Remotes.CombatSfx:FireAllClients("enemyFrostNova", enemy.body.Position)
 			end
 		end
@@ -604,6 +605,7 @@ ExpandedActions.HANDLERS = {
 		local kbSec = (atk and atk.params.knockbackSeconds) or 0.28
 		local kbUp = (atk and atk.params.knockbackUp) or 14
 		local iceDur = (atk and atk.params.iceDuration) or Config.FROST_ICE_SLIP_DURATION
+		enemy.frostNovaReadyAt = ctx.t + ((atk and atk.cooldown) or 8)
 		if enemy.hasJoints then
 			Remotes.EnemyAnim:FireAllClients("strike", enemy.model)
 		end

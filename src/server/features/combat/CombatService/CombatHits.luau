@@ -222,8 +222,14 @@ end
 -- `activeHitboxes` local, never the context, because this runs every frame.
 function CombatHits.stepActiveHitboxes(t: number, enemyList: { Enemy })
 	for i = #activeHitboxes, 1, -1 do
-		if not evaluateActiveHitbox(activeHitboxes[i], t, enemyList) then
-			table.remove(activeHitboxes, i)
+		local hb = activeHitboxes[i]
+		-- A hit can stun players (the Flagelante's last discharge), which cancels their hitboxes and
+		-- moves the rest of the list while we walk it.
+		if hb and not evaluateActiveHitbox(hb, t, enemyList) then
+			local index = table.find(activeHitboxes, hb)
+			if index then
+				table.remove(activeHitboxes, index)
+			end
 		end
 	end
 end

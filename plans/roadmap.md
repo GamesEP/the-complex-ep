@@ -1512,6 +1512,15 @@ Each one needs its design in `plans/gdd/` before work starts.
   - Generar texturas dedicadas en `assets/` (cruz/halo catedralicio para Santuario y Predicador, sello eléctrico radial para Flagelante, sigilo sombrío para Inquisidor, glifo de osario para Nigromante, y telegrafías diferenciadas para impactos sísmicos).
   - Separar el preset de `necroSummon` en un preset propio (`necroSummon`).
 
-### 2. Auditoría completa de bugs y errores (pendiente de retomar)
-- **Estado:** Los 6 subagentes paralelos lanzados para auditar todo el proyecto fallaron por límite de cuota / reinicio del servidor antes de entregar resultados (`Server Combat/Net`, `Server Enemies/AI`, `Server Run/Party/World`, `Client Core/Combat/Enemies`, `Client UI/Stores/Debug`, `Shared/Contracts/Assets/Tooling`).
-- **Pendiente:** Retomar la auditoría bloque por bloque directamente (sin fan-out paralelo masivo) y aplicar las correcciones priorizadas de P0 a P3; revisar también el aviso de Studio `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type` y el estado de `.\make.ps1 analyze` (3 avisos `DeprecatedApi: LoadCharacter`).
+### 2. Auditoría completa de bugs y errores (en curso)
+Se hace bloque por bloque, leyendo el código y sin fan-out paralelo.
+
+- [~] **Servidor** (`Server Combat/Net`, `Server Enemies/AI`, `Server Run/Party/World`), 2026-12-29. Corregido:
+  - **P1:** `OhMyGon` se quedaba flotando si su cambio de fase le llegaba en pleno salto. Visto en Studio antes y después.
+  - **P1:** la Nova del Caballero de la Ventisca nunca respondía a un combo: el mismo golpe que la provocaba la cancelaba. Visto en Studio antes y después.
+  - **P2:** un golpe que mata a un Flagelante junto a dos jugadores podía romper el paso de los golpes activos. Falta verlo con dos jugadores.
+  - **P3:** un charco corrosivo que mata a un jefe rompía ese paso de las zonas; un Dash tras un Golpe de Gracia acortaba su invulnerabilidad; los golpes tardíos del Inquisidor y de los anillos de Gon llegaban a la analítica sin su enemigo. Solo comprobado con `make check`.
+  - **Herramientas:** `make studio-probe` buscaba los remotos en una carpeta que ya no existe.
+- [ ] **Cliente:** `Client Core/Combat/Enemies` y `Client UI/Stores/Debug`.
+- [ ] **Compartido:** `Shared/Contracts/Assets/Tooling`.
+- **Avisos de Studio:** los 3 `DeprecatedApi: LoadCharacter` ya no salen en `make analyze`. `rbxassetid://203785492` no está en el repositorio ni en ninguna instancia de la partida del Run: no es un asset nuestro.

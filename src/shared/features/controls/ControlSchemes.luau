@@ -130,7 +130,7 @@ end
 
 local function testSanitize()
 	local def = ControlSchemes.defaults()
-	assert(def.scheme == "movement", "default scheme is movement")
+	assert(def.scheme == "mouseAim", "default scheme is mouse aim")
 	assert(def.mouseAimAssist == true, "mouse aim assist defaults on")
 	assert(def.mouseDashToCursor == false, "mouse dash to cursor defaults off")
 	assert(def.cursorReticle == true, "cursor reticle defaults on")
@@ -149,9 +149,10 @@ local function testSanitize()
 		mouseAimAssist = "yes",
 		mouseDashToCursor = 123,
 	})
-	assert(dirty.scheme == "movement", "rejects unknown scheme")
+	assert(dirty.scheme == "mouseAim", "an unknown scheme is the default one")
+	assert(ControlSchemes.sanitize({ scheme = "movement" }).scheme == "movement", "a saved scheme is kept")
 	assert(dirty.mouseAimAssist == true and dirty.mouseDashToCursor == false, "ignores non-boolean garbage")
-	assert(ControlSchemes.sanitize(nil).scheme == "movement", "handles nil safely")
+	assert(ControlSchemes.sanitize(nil).scheme == "mouseAim", "handles nil safely")
 
 	local current = ControlSchemes.sanitize({ scheme = "mouseAim", mouseAimAssist = false })
 	local afterJunk = ControlSchemes.merge(current, { scheme = "bogus", mouseAimAssist = "yes" })

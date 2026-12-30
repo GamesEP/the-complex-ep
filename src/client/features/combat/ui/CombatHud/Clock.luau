@@ -35,16 +35,31 @@ export type Sinks = {
 
 local Clock = {}
 
-local function slotTimes(player: Player, slot: number, cdMult: number, treeReduction: number): (any, number)
+-- A slot's fill (0..1, 1 = ready) and the seconds to show on it. For an ability charged by a meter
+-- the fill is the meter, and while its burst runs the tile stays lit and counts the burst down.
+local function slotTimer(
+	player: Player,
+	slot: number,
+	cdMult: number,
+	treeReduction: number,
+	now: number
+): (number, number)
 	local abilityId = player:GetAttribute(Attr.abilitySlot(slot))
 	local ability = if type(abilityId) == "string" and abilityId ~= "" then Config.ABILITIES[abilityId] else nil
 	if not ability then
-		return nil, 1
+		return 1, 0
+	end
+	if ability.meterAttribute then
+		local burst = Common.remainingSeconds(player:GetAttribute(Attr.Player.OverchargeUntil), now)
+		local meter = player:GetAttribute(ability.meterAttribute)
+		return if burst > 0 then 1 elseif type(meter) == "number" then math.clamp(meter, 0, 1) else 0, burst
 	end
 	local lv = CombatModifiers.abilityLevel(player:GetAttribute(Attr.abilityLevel(slot)))
 	local _, lvCdMult = Abilities.levelMultipliers(lv)
-	return player:GetAttribute(ability.readyAttribute),
+	local readyAt = if ability.readyAttribute then player:GetAttribute(ability.readyAttribute) else nil
+	local cooldown =
 		CombatModifiers.abilityCooldown(ability.cooldown, lvCdMult, cdMult, treeReduction, Config.ABILITY_MIN_COOLDOWN)
+	return Common.charge(readyAt, cooldown, now), Common.remainingSeconds(readyAt, now)
 end
 
 function Clock.tick(player: Player, sinks: Sinks)
@@ -85,9 +100,9 @@ function Clock.tick(player: Player, sinks: Sinks)
 	)
 
 	for slot = 1, 3 do
-		local readyAt, cooldown = slotTimes(player, slot, cdMult, stats.abilityCooldown)
-		sinks.slotTimers[slot].setCharge(charge(readyAt, cooldown, now))
-		sinks.slotTimers[slot].setRemain(remainingSeconds(readyAt, now))
+		local fill, seconds = slotTimer(player, slot, cdMult, stats.abilityCooldown, now)
+		sinks.slotTimers[slot].setCharge(fill)
+		sinks.slotTimers[slot].setRemain(seconds)
 	end
 
 	for index, spec in ipairs(Buffs.SPECS) do

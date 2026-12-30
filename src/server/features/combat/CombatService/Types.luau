@@ -142,7 +142,7 @@ export type Context = {
 	-- Counts a parry toward the run's titles (`RunTally.add`).
 	tally: ((Player, "parries", number) -> ())?,
 	-- Sobrecarga (CD-08): spends a full meter, owned by the style feature.
-	consumeOvercharge: ((Player) -> boolean)?,
+	consumeOvercharge: ((Player) -> number?)?,
 	-- Destructible Gothic props (`ArenaDressing.tryBreakInVolume`), injected by Bootstrap.
 	onBreakProps: ((Player, Vector3, Melee.HitboxVolume) -> number)?,
 	-- What the run's protocols change in a healing drop.

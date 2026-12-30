@@ -57,7 +57,6 @@ Contract.remotes = {
 	Spin = { place = RUN, rate = Config.ACTION_RATE, phase = { "fighting", "standing" } },
 	-- Sobrecarga (CD-08): spend a full meter. Whether the player owns it and the meter is full is the
 	-- handler's to decide.
-	Overcharge = { place = RUN, rate = 2, phase = { "fighting", "standing" } },
 	Stinger = {
 		place = RUN,
 		rate = Config.ACTION_RATE,

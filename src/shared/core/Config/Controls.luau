@@ -11,7 +11,7 @@ Config.SETTINGS_LOAD_ATTEMPTS = 3
 Config.SETTINGS_LOAD_RETRY_DELAY = 2
 
 -- Desktop defaults. Mobile and gamepad always use movement-directed aiming regardless of these.
-Config.DEFAULT_CONTROL_SCHEME = "movement"
+Config.DEFAULT_CONTROL_SCHEME = "mouseAim"
 Config.DEFAULT_MOUSE_AIM_ASSIST = true
 Config.DEFAULT_MOUSE_DASH_TO_CURSOR = false
 Config.DEFAULT_CURSOR_RETICLE = true

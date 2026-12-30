@@ -145,7 +145,6 @@ Attr.Player = group("Player", {
 	HasDashBoost = "HasDashBoost",
 	HasDoubleDash = "HasDoubleDash",
 	HasDoubleJump = "HasDoubleJump",
-	HasOvercharge = "HasOvercharge",
 	-- Has won a run, which unlocks the Containment Protocols; false without a ready profile.
 	HasProtocols = "HasProtocols",
 	HasSwiftDash = "HasSwiftDash",

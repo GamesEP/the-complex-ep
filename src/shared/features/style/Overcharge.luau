@@ -10,13 +10,23 @@ local Config = require(script.Parent.Parent.Parent.core.Config)
 
 local Overcharge = {}
 
--- Meter (0..1) gained from `points` of style earned at letter `rank`.
-function Overcharge.gain(points: number, rank: number): number
+local function levelsAbove(level: number): number
+	return math.max(level, 1) - 1
+end
+
+-- Meter (0..1) gained from `points` of style earned at letter `rank`, by the ability at `level`.
+function Overcharge.gain(points: number, rank: number, level: number): number
 	if points <= 0 then
 		return 0
 	end
 	local scale = 1 + Config.OVERCHARGE_RANK_STEP * (math.max(rank, 1) - 1)
-	return points * scale / Config.OVERCHARGE_METER_POINTS
+	local levelScale = 1 + Config.OVERCHARGE_LEVEL_METER_STEP * levelsAbove(level)
+	return points * scale * levelScale / Config.OVERCHARGE_METER_POINTS
+end
+
+-- How long a burst lasts at `level`.
+function Overcharge.seconds(level: number): number
+	return Config.OVERCHARGE_SECONDS + Config.OVERCHARGE_LEVEL_SECONDS_STEP * levelsAbove(level)
 end
 
 function Overcharge.isActive(untilAt: any, now: number): boolean
@@ -45,12 +55,23 @@ function Overcharge.isSynced(at: number, others: { number }): boolean
 end
 
 function Overcharge.selfTest()
-	assert(Overcharge.gain(0, 7) == 0, "no points, no meter")
+	assert(Overcharge.gain(0, 7, 1) == 0, "no points, no meter")
 	assert(
-		math.abs(Overcharge.gain(Config.OVERCHARGE_METER_POINTS, 1) - 1) < 1e-9,
+		math.abs(Overcharge.gain(Config.OVERCHARGE_METER_POINTS, 1, 1) - 1) < 1e-9,
 		"a full meter of points at D fills it"
 	)
-	assert(Overcharge.gain(100, 5) > Overcharge.gain(100, 1), "higher letters fill faster")
+	assert(Overcharge.gain(100, 5, 1) > Overcharge.gain(100, 1, 1), "higher letters fill faster")
+	local perLevel = 1 + Config.OVERCHARGE_LEVEL_METER_STEP
+	assert(
+		math.abs(Overcharge.gain(100, 1, 2) - Overcharge.gain(100, 1, 1) * perLevel) < 1e-9,
+		"each level fills faster"
+	)
+	assert(Overcharge.gain(100, 1, 0) == Overcharge.gain(100, 1, 1), "a level below 1 counts as 1")
+	assert(Overcharge.seconds(1) == Config.OVERCHARGE_SECONDS, "level 1 is the base burst")
+	assert(
+		Overcharge.seconds(4) == Config.OVERCHARGE_SECONDS + 3 * Config.OVERCHARGE_LEVEL_SECONDS_STEP,
+		"each level lengthens the burst"
+	)
 	assert(Overcharge.isActive(10, 9.9) and not Overcharge.isActive(10, 10), "live until the end time")
 	assert(not Overcharge.isActive(nil, 0), "never activated is not live")
 	assert(Overcharge.damageMult(10, 0, 5) == Config.OVERCHARGE_DAMAGE_MULT, "live burst multiplies damage")

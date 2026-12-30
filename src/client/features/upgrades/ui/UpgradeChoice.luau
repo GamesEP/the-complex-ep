@@ -42,8 +42,8 @@ local MIN_CARD_WIDTH = 104
 local COMPACT_ROW = NumberRange.new(430, 530)
 -- What three cards get on a phone: a fourth never makes them narrower than that.
 local MIN_FOUR_CARD_WIDTH = 136
--- Brief grace delay when a brand-new offer opens so a mid-combat reflex press of E (Ability) or
--- F (Block) never picks card 2 or 3 accidentally. Clicking or tapping a card works immediately.
+-- Brief grace delay when a brand-new offer opens so a mid-combat reflex press of the D-pad (which
+-- also steps the ability slots) never picks a card accidentally. Keys, clicks and taps work at once.
 local OFFER_INPUT_GRACE_SECONDS = 0.35
 
 -- Its prompt goes to the left of the word, so that the word does not move with the device.
@@ -517,9 +517,9 @@ local function UpgradeChoice(props: { world: Instance }): any
 	})
 end
 
--- Bound above CombatInput for the whole run. Each key passes through unless it has something to do
--- right now, and during the initial 0.35 s grace window so a mid-combat reflex press of E or F never
--- picks a card accidentally.
+-- Bound above CombatInput for the whole run. Each input passes through unless it has something to
+-- do right now. The D-pad also steps the ability slots, so a gamepad waits out the initial 0.35 s
+-- grace window and a mid-combat reflex press never picks a card; the number row is nothing else's.
 local function bindHotkeys(world: Instance)
 	local function bind(actionName: string, isAvailable: () -> boolean, act: () -> (), ...: Enum.KeyCode)
 		ContextActionService:BindActionAtPriority(
@@ -528,7 +528,8 @@ local function bindHotkeys(world: Instance)
 				if not isRunActive(world) or not isAvailable() or MenuFocus.takes(input) then
 					return Enum.ContextActionResult.Pass
 				end
-				if os.clock() - offerOpenedAt < OFFER_INPUT_GRACE_SECONDS then
+				local isKey = input.UserInputType == Enum.UserInputType.Keyboard
+				if not isKey and os.clock() - offerOpenedAt < OFFER_INPUT_GRACE_SECONDS then
 					return Enum.ContextActionResult.Pass
 				end
 				if state ~= Enum.UserInputState.Begin then
@@ -550,11 +551,11 @@ local function bindHotkeys(world: Instance)
 		end, ...)
 	end
 
-	bindPick(1, Enum.KeyCode.Q, Enum.KeyCode.DPadLeft)
-	bindPick(2, Enum.KeyCode.E, Enum.KeyCode.DPadUp)
-	bindPick(3, Enum.KeyCode.F, Enum.KeyCode.DPadRight)
+	bindPick(1, Enum.KeyCode.One, Enum.KeyCode.DPadLeft)
+	bindPick(2, Enum.KeyCode.Two, Enum.KeyCode.DPadUp)
+	bindPick(3, Enum.KeyCode.Three, Enum.KeyCode.DPadRight)
 	-- D-pad down is also "leave the replace view" below; `isCardShown(4)` is false in that view.
-	bindPick(4, Enum.KeyCode.G, Enum.KeyCode.DPadDown)
+	bindPick(4, Enum.KeyCode.Four, Enum.KeyCode.DPadDown)
 	bind("UpgradeReroll", UpgradeStore.canReroll, triggerReroll, Enum.KeyCode.C, Enum.KeyCode.ButtonR3)
 
 	ContextActionService:BindActionAtPriority(

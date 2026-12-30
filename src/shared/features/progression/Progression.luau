@@ -479,18 +479,21 @@ end
 local function testAbilityPool()
 	local profile = Progression.emptyProfile()
 	assert(
-		table.concat(Progression.abilityPool(profile), ",") == "spin,stinger,healPulse",
-		"a new player has the free 3"
+		table.concat(Progression.abilityPool(profile), ",") == "spin,stinger,healPulse,overcharge",
+		"a new player has the free ones"
 	)
 	profile.abilities.taunt = true
 	profile.abilities.retired = true
 	assert(
-		table.concat(Progression.abilityPool(profile), ",") == "spin,taunt,stinger,healPulse",
+		table.concat(Progression.abilityPool(profile), ",") == "spin,taunt,stinger,healPulse,overcharge",
 		"a bought ability joins in pool order, and one that no longer exists is left out"
 	)
-	assert(#Progression.abilityPoolFrom(nil) == 3, "without a ready profile the pool is the free 3")
 	assert(
-		table.concat(Progression.abilityPoolFrom("retired,taunt"), ",") == "spin,taunt,stinger,healPulse",
+		#Progression.abilityPoolFrom(nil) == #Config.FREE_ABILITIES,
+		"without a ready profile the pool is the free ones"
+	)
+	assert(
+		table.concat(Progression.abilityPoolFrom("retired,taunt"), ",") == "spin,taunt,stinger,healPulse,overcharge",
 		"the attribute gives the same pool as the profile"
 	)
 end

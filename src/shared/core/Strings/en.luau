@@ -34,6 +34,8 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["ability.frostSeal.effect"] = "Seal that slows whoever steps on it",
 	["ability.plagueScythe.name"] = "Plague Scythe",
 	["ability.plagueScythe.effect"] = "Wide cut that poisons",
+	["ability.overcharge.name"] = "Overcharge",
+	["ability.overcharge.effect"] = "Activates when its gauge is full",
 
 	-- Difficulty tiers (Config/Difficulty)
 	["difficulty.easy.short"] = "EASY",
@@ -156,8 +158,6 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["upgrade.passive_dash_boost.effect"] = "+25% Dash distance",
 	["upgrade.passive_swift_dash.title"] = "Quick Reflexes",
 	["upgrade.passive_swift_dash.effect"] = "-25% Dash cooldown",
-	["upgrade.passive_overcharge.title"] = "Overcharge",
-	["upgrade.passive_overcharge.effect"] = "Activates when its gauge is full",
 
 	-- Infusions and duos (Config/Infusions)
 	["infusion.family.frost"] = "FROST",
@@ -382,6 +382,7 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["card.levelDuration"] = "+{v}% duration · -{cooldown}% cooldown",
 	["card.levelHealing"] = "+{v}% healing · -{cooldown}% cooldown",
 	["card.levelDamage"] = "+{v}% damage · -{cooldown}% cooldown",
+	["card.levelOvercharge"] = "+{v}% charge · +{seconds} s",
 	["card.replacesInfusion"] = "Replaces {title} · {effect}",
 	["card.infusion"] = "{slot}: {effect}",
 	["infusion.slot.attack"] = "Attack",
@@ -430,7 +431,6 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["hud.attack.charging"] = "CHARGE",
 	["hud.dash"] = "DSH",
 	["hud.block"] = "BLK",
-	["hud.overcharge"] = "OVR",
 	["hud.abilityLevel"] = "L{level}",
 
 	-- Combat HUD: the player and the squad
@@ -443,7 +443,6 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["hud.squad.downed"] = "DOWN",
 	["hud.squad.grabbed"] = "GRABBED",
 	["hud.style.squad"] = "SQUAD {letter}",
-	["hud.style.overcharge"] = "OVERCHARGE",
 	["hud.buff.damage"] = "DAMAGE +{v}%",
 	["hud.buff.speed"] = "SPD +{v}% · 2x",
 	["hud.buff.defense"] = "DEF +{v}%",
@@ -508,7 +507,6 @@ local Strings: { [string]: string | { one: string, other: string } } = {
 	["settings.keys.switchAbility"] = "Switch ability",
 	["settings.keys.castAbility"] = "Cast ability",
 	["settings.keys.castSlots"] = "Cast ability (Slot 1 / 2 / 3)",
-	["settings.keys.overcharge"] = "Overcharge",
 	["settings.keys.cards"] = "1-of-3 upgrades",
 	["settings.keys.settings"] = "Open / close Settings",
 

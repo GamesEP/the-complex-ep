@@ -11,12 +11,17 @@ hitboxes, cooldowns or any server rule. Touch and gamepad are unaffected by it.
 
 | Scheme | Aim comes from | Combat keys |
 |---|---|---|
-| `movement` (default) | `Humanoid.MoveDirection`, else facing, + 120° soft lock | LMB attack/heavy, RMB/F block, Shift/Q dash, 1/2/3 + E ability, R Overcharge |
-| `mouseAim` | The cursor projected onto the character's floor plane, + cursor soft lock | Same keys as `movement` |
-| `keyboardOnly` | Same as `movement` | J attack/heavy, K block, L/Shift dash, U/I/O cast slot 1/2/3, H/R Overcharge |
+| `movement` | `Humanoid.MoveDirection`, else facing, + 120° soft lock | LMB attack/heavy, RMB/F block, Shift dash, Q/E/R cast slot 1/2/3 |
+| `mouseAim` (default) | The cursor projected onto the character's floor plane, + cursor soft lock | Same keys as `movement` |
+| `keyboardOnly` | Same as `movement` | J attack/heavy, K block, L/Shift dash, U/I/O cast slot 1/2/3 |
+
+Every slot has a key that casts it outright; only a gamepad selects a slot (D-pad) and then casts
+it (`Y` / `R1`). `1`/`2`/`3`/`4` pick the upgrade cards in every scheme and are nothing else's.
+`Config.DEFAULT_CONTROL_SCHEME` only reaches a player with no saved settings: one who saved
+`movement` keeps it.
 
 `T` toggles the settings window in every scheme. **`Tab` is never bound** — it is Roblox's
-player list, although both places hide it: it sits over the `≡` button and takes its clicks. Q/E/F stay free in `keyboardOnly` for the 1-of-3 upgrade cards.
+player list, although both places hide it: it sits over the `≡` button and takes its clicks.
 
 ## Where things live
 
@@ -167,10 +172,10 @@ touch. A screen names the action and never the key.
   `Scaled.useInput()` gives them to whatever is inside.
 - **The mode is not the layout.** `InputMode` is `PreferredInput` alone, and `ScreenMetrics` has a rule of
   its own for touch. Only the test override (`LayoutTouch`) moves both.
-- **An ability slot shows what to press now** (`Prompts.slot`): what casts it if it is the selected one,
-  and if not what selects it. On a gamepad that is the direction of the D-pad that steps to it.
-- **The upgrade cards take inputs from the fight while they are up** (`E`, the D-pad, and `B` in the view that
-  replaces an ability). `UpgradeStore.takenActions` says which, the wiring gives it to `CombatHud`, and
+- **An ability slot shows what to press now** (`Prompts.slot`): on a keyboard its own key; on a gamepad
+  what casts it if it is the selected one, and if not the direction of the D-pad that steps to it.
+- **The upgrade cards take inputs from the fight while they are up** (the D-pad, and `B` in the view that
+  replaces an ability; no key). `UpgradeStore.takenActions` says which, the wiring gives it to `CombatHud`, and
   `Prompts.unless` leaves the actuator without a prompt rather than with one that would pick a card.
 - **`isGamepadOnly` is for what a keyboard has no key for**: the tabs of a window and its way back.
 - `GetImageForKeyCode` answers `""` where the platform has no image. The glyph is then a keycap with the
@@ -178,7 +183,7 @@ touch. A screen names the action and never the key.
 
 ## Rebinding
 
-`InputBindings` unbinds and rebinds the scheme-dependent actions (`Dash`, `Ability`, `Overcharge`,
+`InputBindings` unbinds and rebinds the scheme-dependent actions (`Dash`, `Ability`,
 `Attack`, `Block`, `AbilityDirectSlot1..3`) on every `ControlScheme` change. It reads the attribute
 directly rather than through `AimResolver`'s cache: both listen to the same signal, Roblox does not
 order handlers, and the cache may not have refreshed yet. `AimResolver` caches the settings because

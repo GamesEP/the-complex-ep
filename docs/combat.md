@@ -63,9 +63,9 @@ Each action is predicted on the client and confirmed by the server:
 | Attack | Resolves lock/forward target (`AIM_ASSIST_RANGE`), tracks a zero-overshoot lunge stopping at sweet-spot range (`radius + ATTACK_LUNGE_STOP_DISTANCE`), plays 3-phase swing+recovery anim/SFX (cancelable from `cancelAt`), fires `Attack(aim)` | Checks light/finisher swing interval (`Melee.attackInterval`), advances the combo; damages & applies hitstun/daze (`light` / `medium`) to every enemy in the melee arc |
 | Heavy Attack (hold Attack 0.8 s) | Tap still attacks immediately; holding past `HEAVY_CHARGE_DELAY` starts the charge ring/SFX and fires `HeavyCharge(true)`. At `HEAVY_CHARGE_SECONDS` (0.8 s) triggers the heavy cleave VFX/SFX and fires `HeavyAttack(aim)`. Letting go before 0.8 s cancels the charge; letting go after it, during the lunge or windup, does not (`ctx.heavyInFlight`), while a dash or guard still does | Tracks server-side charge clock (`ChargingHeavy`, `HeavyChargeStart`), slows `WalkSpeed`, verifies full charge (`Melee.isChargeReady`), then sweeps a wide crescent cleave (`HEAVY_ATTACK_RANGE` × `HEAVY_ATTACK_ARC`); enemies hit take heavy hitstun |
 | Dash | Immediately cancels active/recovery combat animations & lunges, applies dash velocity, fires `Dash()`; keeps `comboStep` | Checks the cooldown, sets `DashReadyAt`, grants `InvulnerableUntil`; leaves `swings[player]` alone, so the next press inside `COMBO_WINDOW` continues the chain (dodge offset, `CD-01`; `CombatState.selfTest` asserts the window outlasts a Dash plus a hit gap) |
-| Spin (`1` + `E`) | Lunges up to `SPIN_LUNGE_MAX_DISTANCE` stopping at sweet-spot range, draws the ring, plays 3-phase spin+recovery anim (cancelable at `cancelAt`), fires `Spin()` | Checks `SpinReadyAt`, damages & medium-hitstuns everything in `SPIN_RADIUS` |
-| Stinger (`2` + `E`) | Applies high-speed forward thrust `LinearVelocity` stopping right at sweet-spot range (`radius + STINGER_STOP_DISTANCE`) before a locked target (or full `STINGER_DISTANCE` with no target), draws lance streak & recovery anim, fires `Stinger(aim)` | Checks `StingerReadyAt`, pierces & heavy-hitstuns every enemy along `Melee.inCorridor` (`STINGER_DISTANCE` × `STINGER_WIDTH`) |
-| Over Drive (`3` + `E`, Ult) | Faces target, fires `OverDrive(aim)` | Checks `OverDriveReadyAt` (`10.5 s`), locks onto the 3 nearest living enemies in `OVERDRIVE_WAVE_RANGE` (`Abilities.pickNearestTargets`, cycling if fewer than 3), enters `OverDriveCharging` (`0.55 s`) marking them on clients, then unleashes 3 sequential precision dimensional slashes (`OVERDRIVE_WAVE_INTERVAL = 0.24 s`, heavy hitstun + `OVERDRIVE_SLASH_SPLASH_RADIUS` cleave), synced via `CombatVfx`/`CombatAnim`/`CombatSfx` |
+| Spin (its slot's key) | Lunges up to `SPIN_LUNGE_MAX_DISTANCE` stopping at sweet-spot range, draws the ring, plays 3-phase spin+recovery anim (cancelable at `cancelAt`), fires `Spin()` | Checks `SpinReadyAt`, damages & medium-hitstuns everything in `SPIN_RADIUS` |
+| Stinger (its slot's key) | Applies high-speed forward thrust `LinearVelocity` stopping right at sweet-spot range (`radius + STINGER_STOP_DISTANCE`) before a locked target (or full `STINGER_DISTANCE` with no target), draws lance streak & recovery anim, fires `Stinger(aim)` | Checks `StingerReadyAt`, pierces & heavy-hitstuns every enemy along `Melee.inCorridor` (`STINGER_DISTANCE` × `STINGER_WIDTH`) |
+| Over Drive (its slot's key, Ult) | Faces target, fires `OverDrive(aim)` | Checks `OverDriveReadyAt` (`10.5 s`), locks onto the 3 nearest living enemies in `OVERDRIVE_WAVE_RANGE` (`Abilities.pickNearestTargets`, cycling if fewer than 3), enters `OverDriveCharging` (`0.55 s`) marking them on clients, then unleashes 3 sequential precision dimensional slashes (`OVERDRIVE_WAVE_INTERVAL = 0.24 s`, heavy hitstun + `OVERDRIVE_SLASH_SPLASH_RADIUS` cleave), synced via `CombatVfx`/`CombatAnim`/`CombatSfx` |
 
 **The attack sends its aim.** The server could read the character's facing instead, but that
 facing arrives by physics replication, which is not ordered with remotes — the remote announcing
@@ -350,15 +350,17 @@ movement only: Brain timers run on real time.
 
 ### Sobrecarga (`CD-08`)
 
-The meter is style's: `StyleService.award` adds `Overcharge.gain(points, letter)` to
-`OverchargeMeter` while the player has `HasOvercharge` and no burst is live. The `Overcharge`
-remote (`CombatService.overcharge` → `CombatOvercharge.activate`) spends a full meter through the
-injected `consumeOvercharge` and sets `OverchargeUntil`. The burst is read where each effect already
+A slot ability (`overcharge`, [abilities.md](abilities.md#sobrecarga)). The meter is style's:
+`StyleService.award` adds `Overcharge.gain(points, letter, level)` to `OverchargeMeter` while a slot
+holds the ability and no burst is live. `UseAbility("overcharge")` (`CombatService.useAbility` →
+`CombatOvercharge.activate`) passes the same `canPerform` gate as any ability, spends a full meter
+through the injected `consumeOvercharge`, which answers the owned level, and sets `OverchargeUntil`
+`Overcharge.seconds(level)` ahead. The burst is read where each effect already
 lives: `CombatHits.hitEnemy` (damage, plus `OverchargeBonus` for the Sincronizada), 
 `CombatCommon.refreshWalkSpeed` (speed), `CombatDefense.stun` (immune) and `CombatOvercharge.step`
 (regen, per combat tick). The end clears `OverchargeUntil` to 0 rather than leaving it in the
-past, so the HUD re-renders when the burst ends. Client: `R` / `ButtonL3` in `InputBindings`, and a
-`SOB` touch actuator in `HazardArc` only while the meter is full.
+past. Client: the slot's own key, button or touch actuator (`AbilityInput.useActiveAbility`), and
+`CombatHud/Clock` fills the slot's tile with the meter.
 
 ### Infusions (`CD-09`)
 
@@ -439,12 +441,12 @@ button.
 | Action | Keyboard / mouse | Gamepad | Touch |
 |---|---|---|---|
 | Attack (tap) / Heavy Attack (hold 0.8 s) | Left click | X, R2 | Radial `ATK` actuator |
-| Dash | Left Shift, Q | B, L2 | Radial `DSH` actuator |
-| Active Ability (the drafted slots `1` / `2` / `3`, see [abilities.md](abilities.md)) | `1`/`2`/`3` select, `E` cast | D-Pad select, Y / R1 cast | Direct radial ability actuators |
+| Dash | Left Shift | B, L2 | Radial `DSH` actuator |
+| Active Ability (the drafted slots `1` / `2` / `3`, see [abilities.md](abilities.md)) | `Q` / `E` / `R` cast slot 1 / 2 / 3 | D-Pad select, Y / R1 cast | Direct radial ability actuators |
 | Block / Parry (hold) | Right click, F | L1 | Radial `BLK` actuator |
 
-The table is the default `movement` scheme. Desktop players can switch to Mouse Aim or Keyboard
-Only (J/K/L, U/I/O); key maps and aim sources per scheme are in [controls.md](controls.md).
+The table is the two mouse schemes (`mouseAim`, the default, and `movement`). Desktop players can
+also switch to Keyboard Only (J/K/L, U/I/O); key maps and aim sources per scheme are in [controls.md](controls.md).
 
 Every input device — mouse, gamepad and touch — uses the same DMC-style soft target lock,
 tracked sweet-spot lunge, and recovery-cancel system (`Melee.pickTarget`, `Melee.shouldKeepLock`,
@@ -685,8 +687,8 @@ FPS without Humanoids.
 - **Visuals and HUD:** `DropVisuals` bobs/spins pickups on `RenderStepped`, `PlayerAnimator`
   renders the continuous `blockPose` whenever `Blocking == true` (plus the one-shot `parry` sweep),
   and `CombatHud` renders a top-left red health bar (+ active buff countdown bars only when active),
-  top-center wave/telegraph banners, and a bottom-left 3-slot switchable ability bar (`1` Giro,
-  `2` Stinger, `3` Over Drive, backed by `AbilityStore` and omitting Dash and Block/Parry bars) via
+  top-center wave/telegraph banners, and a bottom-left 3-slot ability bar (whatever the player
+  drafted; `AbilityStore` holds the slot a gamepad has selected; omitting Dash and Block/Parry bars) via
   `React.useBinding`.
 
 ## Effect primitives

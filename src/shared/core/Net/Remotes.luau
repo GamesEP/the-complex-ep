@@ -49,7 +49,6 @@ return {
 	-- client only (docs/net-contract.md).
 	RunNotice = remote("RunNotice"),
 	UseAbility = remote("UseAbility"),
-	Overcharge = remote("Overcharge"),
 
 	-- Hub & Co-op Party lifecycle (docs/hub-and-party.md, plans/roadmap.md HS-25).
 	CreateParty = remote("CreateParty"),

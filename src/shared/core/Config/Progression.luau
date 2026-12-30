@@ -275,7 +275,7 @@ for _, branch in ipairs(BRANCHES) do
 end
 
 -- Everyone drafts from these; the rest join a player's 1-of-3 pool once bought.
-Config.FREE_ABILITIES = { "spin", "stinger", "healPulse" }
+Config.FREE_ABILITIES = { "spin", "stinger", "healPulse", "overcharge" }
 -- Only abilities that exist: the other 6 in plans/gdd/unlocks.md join as they are built.
 Config.ABILITY_UNLOCKS = {
 	{ id = "taunt", cost = 100 },

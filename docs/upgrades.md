@@ -6,7 +6,7 @@ How Pillar 1 builds work during a run: everyone starts with `TestSword`, `100` H
 
 | Module | Realm | Responsibility |
 |---|---|---|
-| [`Config/Upgrades.luau`](../src/shared/core/Config/Upgrades.luau) | Shared | Catalog of all 12 active abilities (`UPGRADE_ABILITY_ORDER`), evolution ranks up to **Lv. 4** (`+25%` dmg / `-10%` cd per rank), 8 repeatable `STAT_UPGRADES` (Max HP, Damage, Speed, Cooldown Haste, Crit, Life-on-Kill, Heavy Charge Haste, Parry Counter), and 4 unique `PASSIVE_UPGRADES` (**Doble Salto**, **Doble Dash**, **Impulso Turbo**, **Reflejos Ágiles**). |
+| [`Config/Upgrades.luau`](../src/shared/core/Config/Upgrades.luau) | Shared | Catalog of all 13 active abilities (`UPGRADE_ABILITY_ORDER`), evolution ranks up to **Lv. 4** (`+25%` dmg / `-10%` cd per rank), 8 repeatable `STAT_UPGRADES` (Max HP, Damage, Speed, Cooldown Haste, Crit, Life-on-Kill, Heavy Charge Haste, Parry Counter), and 4 unique `PASSIVE_UPGRADES` (**Doble Salto**, **Doble Dash**, **Impulso Turbo**, **Reflejos Ágiles**). |
 | [`UpgradePool.luau`](../src/shared/features/upgrades/UpgradePool.luau) | Shared (pure) | 1-of-3 starter & room-clear rolling, 3/3 slot-full conversion (level-up, replacement offer, or stat card), unbounded per-player offer queue, pick/replace validation, and floor-exit random auto-resolve. Tested offline by `make test`. What a level or the crit stat does in a fight is combat's (`Abilities.levelMultipliers`, `Abilities.critMultiplier`). |
 | [`Cards.luau`](../src/shared/features/upgrades/Cards.luau) | Shared (pure) | The card makers, split out of `UpgradePool`: abilities, stats at a rarity, passives, infusions and Dúos, and `withRarity`. |
 | [`Infusions.luau`](../src/shared/features/upgrades/Infusions.luau) | Shared (pure) | Infusiones y Dúos (`CD-09`): lookups, families in a loadout, which infusions and Dúos can be offered, whether an owned Dúo is live. |
@@ -51,14 +51,14 @@ Written by `UpgradeService` and read directly by `CombatService`, `CombatInput`,
 - `HasDashBoost` (`boolean`): boosts Dash distance by `+25%` (`Config.DASH_BOOST_DISTANCE_MULT`)
 - `HasSwiftDash` (`boolean`): reduces Dash cooldown by `-25%` (`Config.SWIFT_DASH_COOLDOWN_MULT`)
 
-## Input ergonomics (`Q` / `E` / `F` / `G` & Gamepad D-Pad)
+## Input ergonomics (`1` / `2` / `3` / `4` & Gamepad D-Pad)
 
 While `UpgradeChoice` has an active offer during `"fighting"` or `"transition"`:
 
-- `Q`, `E`, `F` (PC) and `DPadLeft`, `DPadUp`, `DPadRight` (Gamepad) are bound via `ContextActionService:BindActionAtPriority` at `High.Value + 50` (higher than `CombatInput`'s `High.Value`), picking cards 1 / 2 / 3 (or slots 1 / 2 / 3 in replace mode) and sinking those keys so they do not trigger Dash/Ability/Block.
-- `G` and `DPadDown` pick the fourth card, only while one is shown; `C` and `ButtonR3` reroll, only when a reroll is left. Otherwise they pass through.
-- For the first `0.35 s` after a new offer opens, keyboard/gamepad shortcuts pass through so a mid-combat reflex press of `E` or `F` never picks a card accidentally (clicking or tapping a ticket works immediately).
-- `LeftShift` (Dash), `LMB` (Attack), `RMB` (Block), `WASD`, `Space`, and `1`/`2`/`3` remain completely unobstructed mid-fight.
+- `1`, `2`, `3` (PC) and `DPadLeft`, `DPadUp`, `DPadRight` (Gamepad) are bound via `ContextActionService:BindActionAtPriority` at `High.Value + 50` (higher than `CombatInput`'s `High.Value`), picking cards 1 / 2 / 3 (or slots 1 / 2 / 3 in replace mode) and sinking those inputs so the D-pad does not also step the ability slots.
+- `4` and `DPadDown` pick the fourth card, only while one is shown; `C` and `ButtonR3` reroll, only when a reroll is left. Otherwise they pass through.
+- For the first `0.35 s` after a new offer opens, gamepad shortcuts pass through so a mid-combat reflex press of the D-pad never picks a card accidentally. The number row is no combat key, so keys work at once, as clicking or tapping a ticket does.
+- Every combat key (`LeftShift`, `LMB`, `RMB`, `WASD`, `Space`, and the slot keys `Q`/`E`/`R` or `U`/`I`/`O`) remains completely unobstructed mid-fight.
 - `Escape` / `ButtonB` / `DPadDown` cancels 3-slot replacement mode back to the 3 cards.
 - Clicking or tapping any ticket works on desktop and touch; when no offer is open or the run is not active (`preparing` / `victory` / `defeat`), `UpgradeChoice` hides and returns `Pass` so combat controls work normally.
 - When advancing through a multi-offer queue, `UpgradePool` refreshes any newly redundant card in the next offer (e.g. an already-acquired passive or maxed/replaced ability) into a fresh stat card so no queued pick is wasted.
@@ -96,7 +96,8 @@ replaces, because the player has already seen that frame colour. The offer repli
 candidate pool; picking an infusion fills or replaces its slot (the card says what it replaces), a
 Dúo is owned once picked. Queue sanitisation turns a queued infusion that is now equipped, or a Dúo
 that is owned or no longer backed by both families, into a fresh stat card. Neither has a rarity yet.
-The Sobrecarga (`CD-08`) is the fifth movement-style passive, `HasOvercharge`.
+The Sobrecarga (`CD-08`) is an active ability (`overcharge`), not a passive: see
+[abilities.md](abilities.md#sobrecarga). `rollStarter` never offers it.
 
 ## Remotes
 

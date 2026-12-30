@@ -483,6 +483,29 @@ local EMBLEMS: { [string]: EmblemBuilder } = {
 		end
 		return emblem
 	end,
+
+	-- Sobrecarga (the transformation charged by a meter): a lightning bolt inside its charged ring.
+	overcharge = function(diameter, iconColor)
+		local emblem: { [string]: any } = {
+			ChargeRing = ring(0.5, 0.5, math.round(diameter * 0.72), iconColor, 2.2, 0.2),
+		}
+		local bolt = {
+			{ x = 0.49, y = 0.32, length = 0.36, rotation = -61 },
+			{ x = 0.51, y = 0.5, length = 0.24, rotation = 10 },
+			{ x = 0.52, y = 0.68, length = 0.38, rotation = -58 },
+		}
+		for i, piece in ipairs(bolt) do
+			inkedBar(emblem, `Bolt{i}`, {
+				x = piece.x,
+				y = piece.y,
+				w = math.round(diameter * piece.length),
+				h = 5,
+				rotation = piece.rotation,
+				color = iconColor,
+			})
+		end
+		return emblem
+	end,
 }
 
 local AbilityEmblems = {

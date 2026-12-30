@@ -86,7 +86,7 @@ are about *what this player may do there*.
 
 | Remotes | Place | Phase | Why |
 |---|---|---|---|
-| `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility`, `Overcharge` | Run | `fighting`, `standing` | `Overcharge` (rate 2): whether the player owns the passive and the meter is full is the handler's |
+| `Attack`, `Dash`, `Spin`, `Stinger`, `OverDrive`, `UseAbility` | Run | `fighting`, `standing` | `UseAbility("overcharge")`: whether a slot holds it and the meter is full is the handler's |
 | `Block`, `HeavyCharge`, `HeavyAttack` | Run | `standing` | Each carries a release; see below |
 | `RetryRun`, `ReturnToHub` | Run | — | What they mean depends on the run state, and that is `RunDirector`'s: once the run is over they are the two answers to a vote ([run.md](run.md#playing-again)) |
 | `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember` | Lobby | — | |

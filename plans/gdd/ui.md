@@ -58,10 +58,10 @@ textos de este documento son los del español, que es el idioma de origen.
 - Arco radial de actuadores circulares en la esquina inferior derecha con recarga visible: ataque
   (con anillo de carga del ataque pesado y pulso de escape al estar atrapado), dash, bloqueo/parry
   y las 3 habilidades activas que el jugador ha ganado en la run (`Config.ABILITY_SLOTS`; ver Mejoras
-  de run en [systems.md](systems.md)) con emblema, barrido de recarga y cuenta atrás, intercambiables con
-  `1`/`2`/`3` (o clic / cruceta en mando) y lanzables con `E` / `Y` / `R1` (o lanzamiento directo
-  `U`/`I`/`O` en el esquema *Solo teclado*, o toque directo en móvil), mostrando dinámicamente las
-  teclas del esquema activo, además de indicadores discretos para pasivas de movimiento activas
+  de run en [systems.md](systems.md)) con emblema, barrido de recarga y cuenta atrás, cada una con su tecla de
+  lanzamiento directo (`Q`/`E`/`R` con ratón, `U`/`I`/`O` en *Solo teclado*, toque directo en
+  móvil; en mando se elige con la cruceta y se lanza con `Y` / `R1`, y solo ahí se resalta la
+  elegida), mostrando dinámicamente las teclas del esquema activo, además de indicadores discretos para pasivas de movimiento activas
   (doble salto, doble dash).
 - En todas las pantallas, cada acción con atajo muestra la tecla, el botón del ratón o el botón del
   mando que se tiene en la mano, y cambia al coger otro. En táctil no se muestra ninguno.
@@ -86,9 +86,9 @@ textos de este documento son los del español, que es el idioma de origen.
   - Sobre cada élite, una **barra de blindaje** encima de la de vida y un aura del color de su
     afijo (`CD-02`). Los enemigos que se pueden rematar con Golpe de Gracia **brillan** con un
     contorno blanco dorado que late (`CD-07`).
-  - Si el jugador tiene la pasiva de Sobrecarga, su **medidor azul** bajo la letra de estilo
-    (`SOBRECARGA` y su tecla o botón cuando está lleno, `SOBRECARGA ACTIVA` mientras dura), y en
-    táctil un botón `SOB` sobre el arco de acciones que solo aparece con el medidor lleno (`CD-08`).
+  - El hueco de la Sobrecarga muestra su **medidor** donde los demás muestran la recarga: se llena
+    con el medidor, se enciende cuando está lleno y cuenta atrás la transformación mientras dura
+    (`CD-08`).
   - La letra de estilo **se hincha y vuelve** cuando sube (`CD-04`).
   - Sobre cada enemigo que te tiene como objetivo, una **marca roja ▼** que solo ves tú (`CD-03`).
   - El Golpe de Gracia tiene su propio estallido blanco dorado y una sacudida de cámara más fuerte
@@ -137,10 +137,10 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
 **Muestra:**
 - Un **banner compacto en la parte superior** con 3 tarjetas cortas en horizontal: cada tarjeta
   muestra icono, nombre corto, efecto en pocas palabras (ej. `+20% daño`, `Doble dash`, `Torbellino
-  Nv.2`) y el atajo de selección (**`Q` / `E` / `F`** en PC, clic/toque directo o cruceta/botón en
-  mando). Mientras el banner está visible, `Q` / `E` / `F` eligen tarjeta sin activar Dash,
-  Habilidad ni Bloqueo (`Shift` y ratón siguen activos para pelear sin cortes).
-- Con la ventaja *Visión Amplia* hay una cuarta tarjeta (`G`, o cruceta abajo), y con *Mano del
+  Nv.2`) y el atajo de selección (**`1` / `2` / `3`** en PC, clic/toque directo o cruceta/botón en
+  mando). La fila de números no es de nada más, así que con el banner visible se sigue peleando
+  con todas las teclas, habilidades incluidas.
+- Con la ventaja *Visión Amplia* hay una cuarta tarjeta (`4`, o cruceta abajo), y con *Mano del
   Destino* un botón para volver a tirar la oferta (`C`, o pulsar el stick derecho).
 - Un indicador de cola (`+N`) junto al banner cuando hay más elecciones pendientes detrás de la
   actual.
@@ -150,10 +150,10 @@ run o al limpiar una sala). Nunca pausa el juego ni bloquea el movimiento ni los
   `INFUSIÓN` o `DÚO`; si la ranura ya tiene una, el texto dice qué reemplaza (`CD-09`).
 - Si el jugador elige reemplazar una habilidad activa con los 3 huecos llenos, el banner pasa
   momentáneamente a mostrar los 3 huecos actuales para elegir cuál sustituir (con los mismos
-  atajos `Q` / `E` / `F`, clic o toque).
+  atajos `1` / `2` / `3`, clic o toque).
 
 **El jugador puede:**
-- Elegir una de las 3 opciones al instante con **`Q` / `E` / `F`** (PC), clic, cruceta/botón
+- Elegir una de las 3 opciones al instante con **`1` / `2` / `3`** (PC), clic, cruceta/botón
   (mando) o tocando directamente la tarjeta (móvil), mientras sigue corriendo, esquivando y atacando.
 - Ignorar el banner temporalmente y seguir peleando: la elección permanece en cola hasta que el
   jugador la resuelva o pase de planta (donde las pendientes se resuelven al azar).

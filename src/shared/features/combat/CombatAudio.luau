@@ -40,6 +40,7 @@ local ABILITY_CAST_CUES: { [string]: string } = {
 	lightLance = "abilityLightLance",
 	frostSeal = "abilityFrostSeal",
 	plagueScythe = "abilityPlagueScythe",
+	overcharge = "abilityOverdriveCharge",
 }
 
 local BOSS_ENTRY_CUES: { [string]: string } = {

@@ -9,7 +9,11 @@ export type AbilityDef = {
 	cooldown: number,
 	-- The player attribute holding the server-time this ability is ready again. The three original
 	-- abilities keep the names they already had, so nothing that reads them had to change.
-	readyAttribute: string,
+	-- An ability has this or `meterAttribute`, never both.
+	readyAttribute: string?,
+	-- The player attribute holding a 0..1 meter: the ability is cast when it is full, and has no
+	-- cooldown. Only the Sobrecarga (docs/abilities.md).
+	meterAttribute: string?,
 	color: Color3,
 	-- Letter drawn on the HUD tile for abilities that have no bespoke emblem yet.
 	glyph: string?,
@@ -84,6 +88,11 @@ Config.ABILITIES = {
 		readyAttribute = "PlagueScytheReadyAt",
 		color = Color3.fromRGB(150, 215, 70),
 		glyph = "P",
+	},
+	overcharge = {
+		cooldown = 0,
+		meterAttribute = "OverchargeMeter",
+		color = Color3.fromRGB(90, 190, 255),
 	},
 } :: { [string]: AbilityDef }
 

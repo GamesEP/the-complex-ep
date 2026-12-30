@@ -206,11 +206,12 @@ con 3 (`Torbellino`, `Estocada`, `Santuario`) y desbloquea las demás ([unlocks.
 - **Esquemas de control opcionales en escritorio:** el jugador puede elegir en cualquier momento
   (Hub, pantalla inicial o durante la run, ventana **AJUSTES**: botón `≡`, tecla `T` o Select en el mando) entre tres esquemas
   guardados por jugador, sin cambiar nunca alcances, hitboxes ni reglas de servidor:
-  - **Movimiento (Clásico, por defecto):** igual que en mando y táctil — los ataques básicos y
+  - **Movimiento (Clásico):** igual que en mando y táctil — los ataques básicos y
     habilidades toman la dirección en la que se mueve o mira el personaje, enganchan al enemigo más
     alineado dentro del cono frontal de 120° (±60°) e impulsan al jugador hacia él frenando justo
     en el punto dulce medio del alcance de ataque para conectar en el centro sin pasarse de largo.
-  - **Apuntado con ratón:** mantiene exactamente el mismo ritmo, impulso de aproximación, punto
+  - **Apuntado con ratón (por defecto desde 2026-12-30; quien ya guardó otro esquema lo
+    conserva):** mantiene exactamente el mismo ritmo, impulso de aproximación, punto
     dulce y bloqueo de objetivo que el modo clásico, pero toma la dirección proyectada desde el
     cursor del ratón sobre el plano horizontal del personaje en lugar de la dirección de
     movimiento. Incluye opciones para activar/desactivar la asistencia sobre el cursor, elegir si
@@ -219,9 +220,14 @@ con 3 (`Torbellino`, `Estocada`, `Santuario`) y desbloquea las demás ([unlocks.
     lanzándose siempre a los pies del jugador para mantener paridad total entre plataformas.
   - **Solo teclado:** pensado para jugar con ambas manos sin ratón (`WASD` movimiento, `Espacio`
     salto, `J` ataque / ataque pesado, `K` bloqueo / parry, `L` o `Shift` dash, `U` / `I` / `O`
-    lanzamiento directo de las ranuras 1 / 2 / 3, `H` o `R` Sobrecarga, y `Q` / `E` / `F` libres
-    para las tarjetas 1-de-3), ocultando el puntero durante el combate activo hasta que se mueva el
-    ratón o se abra un menú.
+    lanzamiento directo de las ranuras 1 / 2 / 3), ocultando el puntero durante el combate activo
+    hasta que se mueva el ratón o se abra un menú.
+  - **Teclas de los dos esquemas con ratón** *(decidido 2026-12-30)*: clic izquierdo ataque /
+    ataque pesado, clic derecho o `F` bloqueo / parry, `Shift` dash (la única tecla de dash por
+    ahora) y **`Q` / `E` / `R` lanzan directamente las ranuras 1 / 2 / 3**: ya no hay que elegir
+    ranura y luego lanzarla. En mando se sigue eligiendo con la cruceta y lanzando con `Y` / `R1`.
+  - En todos los esquemas de teclado, **`1` / `2` / `3` / `4` eligen las tarjetas del 1-de-3** (y
+    el hueco a sustituir al reemplazar una habilidad).
   - En táctil o mando, el apuntado usa siempre dirección de movimiento + asistencia de 120° incluso
     si el jugador dejó activo *Apuntado con ratón* en PC.
 - **Bloqueo de objetivo y aturdimiento estilo Devil May Cry:** cada golpe aplicado a un enemigo lo
@@ -417,32 +423,41 @@ animación. No bloquea nada.
 
 Status: agreed (reglas) · números por ajustar jugando
 
-**Qué hace:** un medidor que se llena peleando, más rápido cuanto más alta la letra de estilo.
-Lleno, se activa y transforma al jugador durante unos segundos. *(Tomado del Devil Trigger de
+**Qué hace:** una habilidad activa con un medidor en lugar de recarga. El medidor se llena
+peleando, más rápido cuanto más alta la letra de estilo. Lleno, se lanza y transforma al jugador
+durante unos segundos. *(Tomado del Devil Trigger de
 DMC.)*
 
 **Reglas:**
 
-- **Se consigue como tarjeta pasiva del 1-de-3** (como el Doble Dash): no ocupa hueco de habilidad
-  ni forma parte del kit básico. Quien no la elige no tiene medidor. *(Decidido 2026-12-03.)*
+- **Es una habilidad activa y ocupa uno de los 3 huecos**: si hay que activarla, es una activa.
+  Se consigue, sube de nivel y se reemplaza en el 1-de-3 como cualquier otra, y es de las
+  gratuitas. Quien no la tiene en un hueco no tiene medidor. *(Decidido 2026-12-30; revierte la
+  tarjeta pasiva con tecla propia del 2026-12-03.)*
+- **No sale en la elección inicial**: sería la única habilidad en la primera sala, y vacía.
 - El medidor se llena con los mismos puntos que da el Rango de Estilo, más rápido cuanto más alta
   la letra; no se llena mientras la Sobrecarga está activa.
-- Se activa con **R** en PC, **L3** en mando y un botón táctil que **solo aparece cuando el medidor
-  está lleno**, para no ocupar pantalla en móvil el resto del tiempo. *(Decidido 2026-12-03.)*
+- **Se lanza desde su hueco** cuando el medidor está lleno, con la tecla, el botón o el actuador
+  táctil de ese hueco. Es instantánea: no apunta ni corta el golpe en curso.
+- **Cada nivel llena el medidor más rápido y alarga la transformación**; no tiene daño ni recarga
+  que escalar.
+- **Reemplazarla vacía el medidor.** Una transformación en curso termina con normalidad.
 - Activa: más daño, más velocidad, regeneración de vida y **no se le puede aturdir** durante
-  `Config.OVERCHARGE_SECONDS`.
+  `Config.OVERCHARGE_SECONDS` (más lo que añade el nivel).
 - Si dos o más jugadores la activan con menos de `Config.OVERCHARGE_SYNC_WINDOW` de diferencia,
   es **Sobrecarga Sincronizada**: un bonus extra para todos los que la activaron.
 - Corte Final (`overdrive`) sigue en el pool como habilidad activa: son cosas distintas.
 
 **Números** (propuestos): medidor lleno con 400 puntos de estilo en D, +15% por letra; +30% daño,
-+20% velocidad, 3 HP/s durante 8 s; sincronizada +15% daño dentro de 2 s
-(`Config.OVERCHARGE_METER_POINTS`, `Config.OVERCHARGE_RANK_STEP`, `Config.OVERCHARGE_DAMAGE_MULT`,
++20% velocidad, 3 HP/s durante 8 s; cada nivel por encima del 1, +15% de llenado y +1 s (a nivel 4,
+×1,45 y 11 s); sincronizada +15% daño dentro de 2 s
+(`Config.OVERCHARGE_LEVEL_METER_STEP`, `Config.OVERCHARGE_LEVEL_SECONDS_STEP`,
+`Config.OVERCHARGE_METER_POINTS`, `Config.OVERCHARGE_RANK_STEP`, `Config.OVERCHARGE_DAMAGE_MULT`,
 `Config.OVERCHARGE_SPEED_MULT`, `Config.OVERCHARGE_REGEN`, `Config.OVERCHARGE_SECONDS`,
 `Config.OVERCHARGE_SYNC_WINDOW`, `Config.OVERCHARGE_SYNC_BONUS`).
 
-**Habla con el cliente mediante:** atributos en el jugador (medidor y estado activo) y un remoto
-`Overcharge` declarado en el contrato (fase `fighting`).
+**Habla con el cliente mediante:** atributos en el jugador (medidor y estado activo) y el remoto
+`UseAbility` de las demás habilidades.
 
 ---
 

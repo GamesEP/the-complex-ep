@@ -1,6 +1,6 @@
 # Abilities
 
-Twelve active abilities, drafted and levelled through the run's 1-of-3 upgrade choices
+Thirteen active abilities, drafted and levelled through the run's 1-of-3 upgrade choices
 (`docs/upgrades.md`). Every player starts the run with the test sword, the same stats and no
 abilities (Pillar 1, `plans/gdd/pillars.md`); what they can cast is whatever they have drafted into
 their three slots.
@@ -57,7 +57,34 @@ included, so nobody draws them twice; the caster's own pose and cast audio
 (`Effects.sharedAbilityLocal`, resolved from `CombatAudio.abilityCastCue`) play locally while the
 server broadcasts the same semantic cue to observers via `broadcastOthers`.
 
+## Sobrecarga
+
+`overcharge` is the one ability charged by a meter. Its catalogue entry has `meterAttribute`
+(`OverchargeMeter`, 0..1) where the others have `readyAttribute`, and no cooldown; `Abilities.selfTest`
+holds every ability to exactly one of the two. What follows from that:
+
+- **Drafting.** It is one of `Config.FREE_ABILITIES`, so every player's room offers can draw it, but
+  `UpgradePool.rollStarter` leaves meter abilities out: it would be the only ability, and empty.
+- **Meter.** `StyleService` fills it from style points only while a slot holds the ability
+  (`Overcharge.gain`, faster per letter and per level). `UpgradeService` empties it when the build no
+  longer holds the ability; a burst already running finishes.
+- **Cast.** `UseAbility("overcharge")` goes to `CombatOvercharge.activate`, not `ABILITY_HANDLERS`: it
+  is instant, with no aim, no cooldown and nothing to cancel. The burst is in
+  [combat.md](combat.md#sobrecarga-cd-08).
+- **Level.** No damage or cooldown to scale: each level above 1 fills the meter
+  `OVERCHARGE_LEVEL_METER_STEP` faster and lasts `OVERCHARGE_LEVEL_SECONDS_STEP` longer, and its
+  level-up card says so (`card.levelOvercharge`).
+- **HUD.** `CombatHud/Clock.slotTimer` fills the tile with the meter, and while the burst runs keeps
+  it lit and counts the burst down.
+
 ## Not verified
 
 Multi-player co-op testing of squad-wide `Barrera` and `Santuario` healing ticks across 2–4 live
 clients; solo Studio tests verify exact HP deltas with Roblox's default `Health` script disabled.
+
+`[~]` Sobrecarga as a slot ability and the direct-cast keys (2026-12-30). Checked in Studio with real
+key presses on a keyboard and mouse: `Q`/`E`/`R` cast their slots, `1`/`2`/`3` pick cards and the
+slot to replace while abilities still cast, the Sobrecarga tile fills with the meter, lights and counts
+the burst down (8 s at level 1, 11 s at level 4), the meter fills only while a slot holds it, and
+replacing it empties the meter while a running burst finishes. Not checked: a gamepad and a touch
+screen, a fourth card on `4`, and the faster fill per level other than by `Overcharge.selfTest`.

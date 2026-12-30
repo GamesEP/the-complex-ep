@@ -110,6 +110,8 @@ entra en su pool del 1-de-3; no se equipa antes de la run.
 
 **Libres** (`Config.FREE_ABILITIES`): Torbellino (`spin`), Estocada (`stinger`) y Santuario (`healPulse`). Una de área, una
 de un objetivo y movilidad, y una de apoyo, para que con las tres ya se pueda jugar a algo distinto.
+También es libre la Sobrecarga (`overcharge`), que antes era una tarjeta pasiva al alcance de todos;
+no sale en la elección inicial (ver Sobrecarga en [systems.md](systems.md)). *(2026-12-30.)*
 
 **Desbloqueables que ya existen (9):**
 

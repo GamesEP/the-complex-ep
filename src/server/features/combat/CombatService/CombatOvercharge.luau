@@ -1,7 +1,8 @@
 --!strict
 --[[
-	The Sobrecarga burst (plans/gdd/systems.md "Sobrecarga", roadmap CD-08). The meter is the style
-	feature's (`StyleService`, injected as `consumeOvercharge`); spending it here starts the burst:
+	The Sobrecarga burst (plans/gdd/systems.md "Sobrecarga", roadmap CD-08), a slot ability cast
+	through `UseAbility`. The meter is the style feature's (`StyleService`, injected as
+	`consumeOvercharge`, which also says the level it is owned at); spending it here starts the burst:
 	`OverchargeUntil` on the player, which `CombatHits` (damage), `CombatCommon.refreshWalkSpeed`
 	(speed) and `CombatDefense.stun` (no stuns) read through `shared/features/style/Overcharge`,
 	and the regen this module ticks. Two or more players bursting within the sync window all get
@@ -50,18 +51,20 @@ local function isLive(player: Player, t: number): boolean
 	return Overcharge.isActive(player:GetAttribute(Attr.Player.OverchargeUntil), t)
 end
 
--- Remote "Overcharge": spend a full meter and start the burst.
+-- Spend a full meter and start the burst. Instant: it cancels nothing the player is doing.
 function CombatOvercharge.activate(player: Player)
 	local t = now()
 	local root = rootOf(player)
-	if not root or player:GetAttribute(Attr.Player.Grabbed) == true or CombatCommon.isStunned(player, t) then
+	if not root or not CombatCommon.canPerform(player, "ability", false, t) then
 		return
 	end
 	local consume = ctx.consumeOvercharge
-	if isLive(player, t) or not consume or not consume(player) then
+	local level = if isLive(player, t) or not consume then nil else consume(player)
+	if not level then
 		return
 	end
-	local untilAt = t + Config.OVERCHARGE_SECONDS
+	local seconds = Overcharge.seconds(level)
+	local untilAt = t + seconds
 	player:SetAttribute(Attr.Player.OverchargeUntil, untilAt)
 	player:SetAttribute(Attr.Player.OverchargeBonus, 0)
 
@@ -86,7 +89,7 @@ function CombatOvercharge.activate(player: Player)
 	Remotes.CombatSfx:FireAllClients("abilityOverdriveCharge", root.Position)
 	Remotes.CombatVfx:FireAllClients("shockwave", root.Position, BURST_FLASH_RADIUS)
 	CombatCommon.refreshWalkSpeed(player)
-	task.delay(Config.OVERCHARGE_SECONDS + 0.05, function()
+	task.delay(seconds + 0.05, function()
 		if player.Parent and not isLive(player, now()) then
 			-- Cleared rather than left in the past, so the HUD re-renders when the burst ends.
 			player:SetAttribute(Attr.Player.OverchargeUntil, 0)

@@ -218,15 +218,18 @@ function Abilities.selfTest()
 
 	-- Every ability has a cooldown and its own ready attribute: the HUD and the server both find
 	-- an ability's cooldown through that attribute, so two sharing one would tick down together.
+	-- One charged by a meter has the meter's attribute instead, and no cooldown.
 	local seen: { [string]: string } = {}
 	for abilityId, ability in pairs(Config.ABILITIES) do
+		local readyAttribute = ability.readyAttribute
+		if ability.meterAttribute then
+			assert(readyAttribute == nil and ability.cooldown == 0, `{abilityId} has a meter and a cooldown`)
+			continue
+		end
 		assert(ability.cooldown > 0, `{abilityId} has no cooldown`)
-		assert(ability.readyAttribute ~= "", `{abilityId} has no ready attribute`)
-		assert(
-			seen[ability.readyAttribute] == nil,
-			`{abilityId} and {seen[ability.readyAttribute]} share {ability.readyAttribute}`
-		)
-		seen[ability.readyAttribute] = abilityId
+		assert(readyAttribute ~= nil and readyAttribute ~= "", `{abilityId} has no ready attribute`)
+		assert(seen[readyAttribute] == nil, `{abilityId} and {seen[readyAttribute]} share {readyAttribute}`)
+		seen[readyAttribute] = abilityId
 	end
 
 	-- Defense buffs.

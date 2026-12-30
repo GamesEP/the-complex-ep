@@ -13,7 +13,7 @@ export type StatUpgradeDef = {
 
 export type PassiveUpgradeDef = {
 	id: string,
-	attribute: "HasDoubleJump" | "HasDoubleDash" | "HasDashBoost" | "HasSwiftDash" | "HasOvercharge",
+	attribute: "HasDoubleJump" | "HasDoubleDash" | "HasDashBoost" | "HasSwiftDash",
 }
 
 Config.UPGRADE_CHOICES = 3
@@ -59,7 +59,7 @@ Config.SWIFT_DASH_COOLDOWN_MULT = 0.75
 -- Mid-air jump velocity for the Double Jump movement passive (matches Roblox JumpPower scale).
 Config.DOUBLE_JUMP_POWER = 54
 
--- All 12 active abilities available in the roguelite 1-of-3 pool.
+-- All 13 active abilities available in the roguelite 1-of-3 pool.
 Config.UPGRADE_ABILITY_ORDER = {
 	"spin",
 	"taunt",
@@ -73,6 +73,7 @@ Config.UPGRADE_ABILITY_ORDER = {
 	"lightLance",
 	"frostSeal",
 	"plagueScythe",
+	"overcharge",
 }
 
 -- Repeatable stat upgrades in the 1-of-3 pool.
@@ -144,11 +145,6 @@ Config.PASSIVE_UPGRADES = {
 	{
 		id = "passive_swift_dash",
 		attribute = "HasSwiftDash",
-	},
-	-- CD-08: a passive, so it never competes with the 3 ability slots (plans/gdd/systems.md).
-	{
-		id = "passive_overcharge",
-		attribute = "HasOvercharge",
 	},
 } :: { PassiveUpgradeDef }
 

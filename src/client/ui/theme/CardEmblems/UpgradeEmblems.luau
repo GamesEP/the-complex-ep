@@ -3,7 +3,7 @@
 	Bespoke Dark Fantasy Gothic emblems for Stats, Passives, Infusions, and Dúos:
 	  Stats:     `runicBlade`, `wingedBoot`, `hourglass`, `critCrosshair`,
 	             `bloodChalice`, `warhammer`, `parryCrest`
-	  Passives:  `doubleWings`, `twinChevrons`, `shadowStride`, `swiftFlux`, `overchargeBolt`
+	  Passives:  `doubleWings`, `twinChevrons`, `shadowStride`, `swiftFlux`; `overchargeBolt` (Sobrecarga, storm)
 	  Infusions: `frostCrystal`, `plagueFlask`, `relicSun`, `duoConvergence`
 
 	Authored on the same 56x56 sculpted medallion canvas centered at (28, 28) as `AbilityEmblems`.
@@ -237,7 +237,7 @@ function UpgradeEmblems.swiftFlux(col: Color3, z: number): ElementMap
 	return out
 end
 
--- Sobrecarga (`passive_overcharge`) & Storm infusions: jagged vertical lightning bolt inside a
+-- Sobrecarga (the `overcharge` ability) & Storm infusions: jagged vertical lightning bolt inside a
 -- charged arcane ring with 4 cardinal rune nodes.
 function UpgradeEmblems.overchargeBolt(col: Color3, z: number): ElementMap
 	local out: ElementMap = {}

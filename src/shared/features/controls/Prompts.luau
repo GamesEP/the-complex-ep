@@ -20,7 +20,6 @@ export type Action =
 	| "block"
 	| "dash"
 	| "ability"
-	| "overcharge"
 	| "card1"
 	| "card2"
 	| "card3"
@@ -52,31 +51,29 @@ Prompts.RIGHT_MOUSE = "MouseButton2"
 local MOUSE_KEYS: Inputs = {
 	attack = { Prompts.LEFT_MOUSE },
 	block = { Prompts.RIGHT_MOUSE, "F" },
-	dash = { "SH", "Q" },
-	ability = { "E" },
-	overcharge = { "R" },
-	slot1 = { "1" },
-	slot2 = { "2" },
-	slot3 = { "3" },
+	dash = { "SH" },
+	-- No key casts "the selected one": each slot has its own, and this is the first.
+	ability = { "Q" },
+	slot1 = { "Q" },
+	slot2 = { "E" },
+	slot3 = { "R" },
 }
 
 local KEYBOARD_ONLY_KEYS: Inputs = {
 	attack = { "J" },
 	block = { "K" },
 	dash = { "L", "SH" },
-	-- No key casts "the selected one" here: each slot has its own, and this is the first.
 	ability = { "U" },
-	overcharge = { "H", "R" },
 	slot1 = { "U" },
 	slot2 = { "I" },
 	slot3 = { "O" },
 }
 
 local MENU_KEYS: Inputs = {
-	card1 = { "Q" },
-	card2 = { "E" },
-	card3 = { "F" },
-	card4 = { "G" },
+	card1 = { "1" },
+	card2 = { "2" },
+	card3 = { "3" },
+	card4 = { "4" },
 	reroll = { "C" },
 	confirm = { "ENTER" },
 	-- Only leaves the view that replaces an ability; no window has a key for going back.
@@ -92,7 +89,6 @@ local BUTTONS: Inputs = {
 	block = { "ButtonL1" },
 	dash = { "ButtonB", "ButtonL2" },
 	ability = { "ButtonY", "ButtonR1" },
-	overcharge = { "ButtonL3" },
 	card1 = { "DPadLeft" },
 	card2 = { "DPadUp" },
 	card3 = { "DPadRight" },
@@ -168,10 +164,10 @@ end
 
 local SLOT_ACTIONS: { Action } = { "slot1", "slot2", "slot3" }
 
--- What to press for an ability slot now: what casts it if it is the selected one, and if not what
--- selects it, or casts it outright where each slot has a key.
+-- What to press for an ability slot now. A keyboard has a key for each slot, which casts it. A
+-- gamepad casts the selected one, and steps to the others.
 function Prompts.slot(slot: number, activeSlot: number, mode: Mode, scheme: ControlSchemes.SchemeId): Prompt
-	local hasOwnKey = mode == "keyboard" and scheme == "keyboardOnly"
+	local hasOwnKey = mode == "keyboard"
 	if slot == activeSlot and not hasOwnKey then
 		return Prompts.prompt("ability", mode, scheme)
 	elseif mode == "gamepad" then
@@ -231,13 +227,9 @@ function Prompts.rows(mode: Mode, scheme: ControlSchemes.SchemeId): { Row }
 			{ label = Text.t("settings.keys.switchAbility"), ways = { each({ "DPadLeft", "DPadRight" }) } }
 		)
 		table.insert(rows, { label = Text.t("settings.keys.castAbility"), ways = either("ability") })
-	elseif scheme == "keyboardOnly" then
-		table.insert(rows, { label = Text.t("settings.keys.castSlots"), ways = { first(SLOT_ACTIONS) } })
 	else
-		table.insert(rows, { label = Text.t("settings.keys.switchAbility"), ways = { first(SLOT_ACTIONS) } })
-		table.insert(rows, { label = Text.t("settings.keys.castAbility"), ways = either("ability") })
+		table.insert(rows, { label = Text.t("settings.keys.castSlots"), ways = { first(SLOT_ACTIONS) } })
 	end
-	table.insert(rows, { label = Text.t("settings.keys.overcharge"), ways = either("overcharge") })
 	table.insert(rows, { label = Text.t("settings.keys.cards"), ways = { first({ "card1", "card2", "card3" }) } })
 	table.insert(rows, { label = Text.t("settings.keys.settings"), ways = either("settings") })
 	return rows
@@ -256,7 +248,6 @@ local ACTIONS: { Action } = {
 	"block",
 	"dash",
 	"ability",
-	"overcharge",
 	"card1",
 	"card2",
 	"card3",
@@ -277,7 +268,9 @@ local function testActions()
 	assert(prompt("attack", "keyboard", "movement").text == Prompts.LEFT_MOUSE, "attack is the left mouse button")
 	assert(prompt("attack", "keyboard", "keyboardOnly").text == "J", "and J without a mouse")
 	assert(prompt("attack", "gamepad", "movement").button == "ButtonX", "and X on a gamepad")
-	assert(prompt("card1", "keyboard", "movement").text == "Q", "the first card is Q")
+	assert(prompt("card1", "keyboard", "movement").text == "1", "the first card is 1")
+	assert(prompt("card4", "keyboard", "keyboardOnly").text == "4", "and the fourth is 4, in every scheme")
+	assert(prompt("dash", "keyboard", "mouseAim").text == "SH", "Shift dashes")
 	assert(prompt("card1", "gamepad", "movement").button == "DPadLeft", "and D-pad left")
 	assert(prompt("reroll", "keyboard", "movement").text == "C", "a reroll is C")
 	assert(prompt("reroll", "gamepad", "movement").button == "ButtonR3", "and the right stick")
@@ -309,9 +302,8 @@ local function testTaken()
 	local function selected(mode: Mode, scheme: ControlSchemes.SchemeId, taken: { Action }): Prompt
 		return Prompts.unless(Prompts.slot(1, 1, mode, scheme), taken, mode, scheme)
 	end
-	assert(next(selected("keyboard", "movement", cards)) == nil, "E picks a card while there are two")
-	assert(selected("keyboard", "movement", { "card1" }).text == "E", "and casts while there is one")
-	assert(selected("keyboard", "keyboardOnly", cards).text == "U", "a slot's own key is never a card's")
+	assert(selected("keyboard", "movement", cards).text == "Q", "a slot's own key is never a card's")
+	assert(selected("keyboard", "keyboardOnly", cards).text == "U", "in any scheme")
 	assert(selected("gamepad", "movement", cards).button == "ButtonY", "nor is the button that casts")
 	local other = Prompts.unless(Prompts.slot(2, 1, "gamepad", "movement"), cards, "gamepad", "movement")
 	assert(next(other) == nil, "but the D-pad is")
@@ -322,10 +314,13 @@ end
 -- The D-pad steps from the selected slot and wraps, as `AbilityStore.cycle` does.
 local function testSlots()
 	local slot = Prompts.slot
-	assert(slot(2, 2, "keyboard", "movement").text == "E", "the selected slot shows what casts it")
-	assert(slot(3, 2, "keyboard", "movement").text == "3", "the others, what selects them")
-	assert(slot(2, 2, "keyboard", "keyboardOnly").text == "I", "which without a mouse is the same key")
-	assert(slot(3, 2, "keyboard", "keyboardOnly").text == "O", "for every slot")
+	for _, scheme: ControlSchemes.SchemeId in { "movement", "mouseAim" } :: { ControlSchemes.SchemeId } do
+		assert(slot(1, 2, "keyboard", scheme).text == "Q", "with a mouse the slots are cast with Q,")
+		assert(slot(2, 2, "keyboard", scheme).text == "E", "E, selected or not,")
+		assert(slot(3, 2, "keyboard", scheme).text == "R", "and R")
+	end
+	assert(slot(2, 2, "keyboard", "keyboardOnly").text == "I", "and without one with I")
+	assert(slot(3, 2, "keyboard", "keyboardOnly").text == "O", "and O")
 	assert(slot(1, 1, "gamepad", "movement").button == "ButtonY", "a gamepad casts the selected one")
 	assert(slot(2, 1, "gamepad", "movement").button == "DPadRight", "steps forward to the next")
 	assert(slot(3, 1, "gamepad", "movement").button == "DPadLeft", "and back to the last")

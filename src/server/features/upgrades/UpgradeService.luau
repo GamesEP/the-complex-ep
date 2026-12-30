@@ -82,7 +82,10 @@ local function syncAttributes(player: Player, build: UpgradePool.PlayerBuild)
 	player:SetAttribute(Attr.Player.HasDoubleDash, build.hasDoubleDash)
 	player:SetAttribute(Attr.Player.HasDashBoost, build.hasDashBoost)
 	player:SetAttribute(Attr.Player.HasSwiftDash, build.hasSwiftDash)
-	player:SetAttribute(Attr.Player.HasOvercharge, build.hasOvercharge)
+	-- A Sobrecarga that was replaced takes its meter with it (docs/abilities.md).
+	if not UpgradePool.slotOf(build, "overcharge") then
+		player:SetAttribute(Attr.Player.OverchargeMeter, 0)
+	end
 	player:SetAttribute(Attr.Player.InfusionAttack, build.infusions.attack or "")
 	player:SetAttribute(Attr.Player.InfusionDash, build.infusions.dash or "")
 	player:SetAttribute(Attr.Player.InfusionParry, build.infusions.parry or "")

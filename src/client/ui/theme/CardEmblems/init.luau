@@ -59,6 +59,7 @@ local ABILITY_MAP: { [string]: EmblemKind } = {
 	lightLance = "sunLance",
 	frostSeal = "frostSigil",
 	plagueScythe = "plagueScythe",
+	overcharge = "overchargeBolt",
 }
 
 local CARD_ID_MAP: { [string]: EmblemKind } = {
@@ -74,7 +75,6 @@ local CARD_ID_MAP: { [string]: EmblemKind } = {
 	passive_double_dash = "twinChevrons",
 	passive_dash_boost = "shadowStride",
 	passive_swift_dash = "swiftFlux",
-	passive_overcharge = "overchargeBolt",
 	-- Legacy / preview aliases
 	double_jump = "doubleWings",
 	parry_retaliation = "parryCrest",

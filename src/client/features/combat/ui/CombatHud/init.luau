@@ -119,9 +119,6 @@ local function CombatHud(props: any): any
 	local reviveProgress = hooks.useAttribute(player, Attr.Player.ReviveProgress) or 0
 	local styleRank = hooks.useAttribute(player, Attr.Player.StyleRank) or 1
 	local styleMeter = hooks.useAttribute(player, Attr.Player.StyleMeter) or 0
-	local hasOvercharge = hooks.useAttribute(player, Attr.Player.HasOvercharge) == true
-	local overchargeMeter = hooks.useAttribute(player, Attr.Player.OverchargeMeter) or 0
-	local overchargeUntil = hooks.useAttribute(player, Attr.Player.OverchargeUntil) or 0
 	local room = hooks.useAttributes(props.world, ROOM_ATTRIBUTES)
 	local squadMates = SquadVitals.useSquadVitals(player)
 	local activeSlot = hooks.useAtom(AbilityStore.slot)
@@ -260,9 +257,6 @@ local function CombatHud(props: any): any
 				rank = styleRank,
 				meter = styleMeter,
 				squadRank = squadRank,
-				overcharge = if hasOvercharge then overchargeMeter else nil,
-				-- The server clears `OverchargeUntil` when the burst ends, so this re-renders then.
-				overchargeActive = hasOvercharge and overchargeUntil > 0,
 				kick = styleKick,
 				topOffset = topOffset,
 				rightOffset = ui.MARGIN + settingsSize + SETTINGS_GAP,
@@ -320,7 +314,6 @@ local function CombatHud(props: any): any
 			slotTimers = slotTimers,
 			input = input,
 			taken = takenActions,
-			overchargeReady = hasOvercharge and overchargeMeter >= 1 and overchargeUntil <= 0,
 		}),
 		-- In the corner, with the style plate moved in: any lower on the right is the upgrade cards'.
 		Settings = if props.onOpenControls

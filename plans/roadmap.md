@@ -779,8 +779,9 @@ land before or with the `HS-33` pace pass. Staged SFX for each are already in `a
   2026-12-03: four hits on a Coloso (90 → 19 HP) took daze to 4 and set `Finishable`; the charged
   heavy finished it and awarded the coup's style. Pending: the glow by eye, the heal (the player
   was at full health) and the ally heal with two clients, the 0.6 s invulnerability.)*
-- [~] **CD-08 · Overcharge** — Devil-Trigger meter filled by style, passive card, R / L3 / touch.
-  *(Decided: a passive card, R / L3, touch button only when full. Meter fills from style points
+- [~] **CD-08 · Overcharge** — Devil-Trigger meter filled by style, a slot ability cast from its slot.
+  *(Decided 2026-12-30: an active slot ability, replacing the passive card with its own key; each
+  level fills the meter faster and lengthens the burst. Meter fills from style points
   (`StyleService`), burst in `CombatOvercharge` (damage, speed, regen, stun immunity, sync bonus),
   `Overcharge` remote contracted. `make check` green. Studio Play 2026-12-03: a full meter spent by
   the remote set an 8 s burst, a light hit went 10 → 13, WalkSpeed 28 → 33.6 (after moving the speed

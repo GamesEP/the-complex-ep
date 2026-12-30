@@ -349,7 +349,9 @@ local function onCharacter(player: Player, character: Model)
 	CombatOvercharge.clear(player)
 	clearPlayerDebuffs(player)
 	for _, ability in pairs(Config.ABILITIES) do
-		player:SetAttribute(ability.readyAttribute, 0)
+		if ability.readyAttribute then
+			player:SetAttribute(ability.readyAttribute, 0)
+		end
 	end
 	task.spawn(equipWeapons, player, character)
 end
@@ -387,7 +389,7 @@ function CombatService.start(dependencies: {
 	onStyle: ((Player, string, string?) -> ())?,
 	onStyleHurt: ((Player) -> ())?,
 	tally: ((Player, "parries", number) -> ())?,
-	consumeOvercharge: ((Player) -> boolean)?,
+	consumeOvercharge: ((Player) -> number?)?,
 	onBreakProps: ((Player, Vector3, Melee.HitboxVolume) -> number)?,
 	getModifiers: (() -> { healDropMult: number })?,
 })
@@ -527,7 +529,9 @@ function CombatService.resetPlayerForRun(player: Player)
 	CombatOvercharge.clear(player)
 	clearPlayerDebuffs(player)
 	for _, ability in pairs(Config.ABILITIES) do
-		player:SetAttribute(ability.readyAttribute, 0)
+		if ability.readyAttribute then
+			player:SetAttribute(ability.readyAttribute, 0)
+		end
 	end
 
 	local character = player.Character
@@ -852,9 +856,6 @@ local function stepCombat(dt: number)
 	CombatOvercharge.step(t, dt)
 end
 
--- Remote "Overcharge" (CD-08).
-CombatService.overcharge = CombatOvercharge.activate
-
 -- The whole server-side player combat tick: lingering hitboxes, boomerangs, healing zones and frost
 -- seals all advance here. Started from the server bootstrap after `start`; without it no swing lands.
 function CombatService.startCombatTick()
@@ -883,7 +884,14 @@ CombatService.applySmokeBlind = CombatDefense.applySmokeBlind
 CombatService.spin = CombatAbilities.spin
 CombatService.stinger = CombatAbilities.stinger
 CombatService.overDrive = CombatAbilities.overDrive
-CombatService.useAbility = CombatAbilities.useAbility
+-- Remote "UseAbility". The Sobrecarga has no hit and no cooldown, so it is not one of the handlers.
+function CombatService.useAbility(player: Player, abilityId: string, aim: Vector3)
+	if abilityId == "overcharge" then
+		CombatOvercharge.activate(player)
+	else
+		CombatAbilities.useAbility(player, abilityId, aim)
+	end
+end
 
 -- Admin debug hooks (CombatDebug), called only through DebugService.
 CombatService.setDebugLogHook = CombatDebug.setDebugLogHook

@@ -42,7 +42,12 @@ local PASSIVE_COLOR = Color3.fromRGB(56, 212, 255) -- ui.KINETIC
 local function upgradeEffectCopy(abilityId: string, levelsGained: number): Text.Message
 	local steps = math.max(levelsGained, 1)
 	local cdPct = math.round(Config.ABILITY_LEVEL_COOLDOWN_STEP * 100 * steps)
-	if abilityId == "bulwark" or abilityId == "protectField" or abilityId == "frostSeal" then
+	if abilityId == "overcharge" then
+		return Text.msg("card.levelOvercharge", {
+			v = math.round(Config.OVERCHARGE_LEVEL_METER_STEP * 100 * steps),
+			seconds = Config.OVERCHARGE_LEVEL_SECONDS_STEP * steps,
+		})
+	elseif abilityId == "bulwark" or abilityId == "protectField" or abilityId == "frostSeal" then
 		local durPct = 20 * steps
 		return Text.msg("card.levelDuration", { v = durPct, cooldown = cdPct })
 	elseif abilityId == "healPulse" then

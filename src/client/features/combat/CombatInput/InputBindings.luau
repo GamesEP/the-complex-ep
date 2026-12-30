@@ -51,53 +51,34 @@ end
 type SchemeActionMap = {
 	Dash: { Enum.UserInputType | Enum.KeyCode },
 	Ability: { Enum.UserInputType | Enum.KeyCode },
-	Overcharge: { Enum.UserInputType | Enum.KeyCode },
 	Attack: { Enum.UserInputType | Enum.KeyCode },
 	Block: { Enum.UserInputType | Enum.KeyCode },
+	-- The key that casts each slot outright, in slot order.
+	Slots: { Enum.KeyCode },
 }
 
+-- `Ability` casts the selected slot, which only a gamepad needs: a keyboard has a key per slot.
+-- Gamepad inputs stay bound across every scheme so controller play always works seamlessly.
 local MOUSE_SCHEME_INPUTS: SchemeActionMap = {
-	Dash = { Enum.KeyCode.LeftShift, Enum.KeyCode.Q, Enum.KeyCode.ButtonB, Enum.KeyCode.ButtonL2 },
-	Ability = { Enum.KeyCode.E, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 },
-	-- CD-08: R on keyboard, L3 on a gamepad; touch gets a button that appears when the meter is full.
-	Overcharge = { Enum.KeyCode.R, Enum.KeyCode.ButtonL3 },
+	Dash = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB, Enum.KeyCode.ButtonL2 },
+	Ability = { Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 },
 	Attack = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 },
 	Block = { Enum.UserInputType.MouseButton2, Enum.KeyCode.F, Enum.KeyCode.ButtonL1 },
+	Slots = { Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.R },
 }
 
--- Keyboard-only layout (plans/gdd/systems.md): WASD move, Space jump, J/K/L combat, U/I/O direct
--- cast slots 1/2/3, H/R Overcharge. Leaves Q/E/F completely free for zero-pause 1-of-3 upgrades.
--- Gamepad inputs stay bound across every scheme so controller play always works seamlessly.
+-- Keyboard-only layout (plans/gdd/systems.md): WASD move, Space jump, J/K/L combat, U/I/O cast
+-- slots 1/2/3. The number row is the upgrade cards' in every scheme (docs/controls.md).
 local KEYBOARD_ONLY_INPUTS: SchemeActionMap = {
 	Dash = { Enum.KeyCode.L, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB, Enum.KeyCode.ButtonL2 },
 	Ability = { Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonR1 },
-	Overcharge = { Enum.KeyCode.H, Enum.KeyCode.R, Enum.KeyCode.ButtonL3 },
 	Attack = { Enum.KeyCode.J, Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonR2 },
 	Block = { Enum.KeyCode.K, Enum.KeyCode.ButtonL1 },
+	Slots = { Enum.KeyCode.U, Enum.KeyCode.I, Enum.KeyCode.O },
 }
 
+-- A gamepad has no button per slot: the D-pad steps the selected one.
 local ABILITY_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, run: () -> () } } = {
-	{
-		name = "AbilitySlot1",
-		key = Enum.KeyCode.One,
-		run = function()
-			AbilityInput.selectAbilitySlot(1)
-		end,
-	},
-	{
-		name = "AbilitySlot2",
-		key = Enum.KeyCode.Two,
-		run = function()
-			AbilityInput.selectAbilitySlot(2)
-		end,
-	},
-	{
-		name = "AbilitySlot3",
-		key = Enum.KeyCode.Three,
-		run = function()
-			AbilityInput.selectAbilitySlot(3)
-		end,
-	},
 	{
 		name = "AbilityCyclePrev",
 		key = Enum.KeyCode.DPadLeft,
@@ -114,16 +95,11 @@ local ABILITY_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, run: () -> () 
 	},
 }
 
-local DIRECT_SLOT_BINDINGS: { { name: string, key: Enum.KeyCode, slot: number } } = {
-	{ name = "AbilityDirectSlot1", key = Enum.KeyCode.U, slot = 1 },
-	{ name = "AbilityDirectSlot2", key = Enum.KeyCode.I, slot = 2 },
-	{ name = "AbilityDirectSlot3", key = Enum.KeyCode.O, slot = 3 },
-}
+local DIRECT_SLOT_ACTIONS = { "AbilityDirectSlot1", "AbilityDirectSlot2", "AbilityDirectSlot3" }
 
 local SCHEME_ACTION_NAMES = {
 	"Dash",
 	"Ability",
-	"Overcharge",
 	"Attack",
 	"Block",
 	"AbilityDirectSlot1",
@@ -158,14 +134,10 @@ local function bindSchemeActions(scheme: ControlSchemes.SchemeId)
 
 	bindSimpleAction("Dash", DefensiveInput.dash, map.Dash)
 	bindSimpleAction("Ability", AbilityInput.useActiveAbility, map.Ability)
-	bindSimpleAction("Overcharge", AbilityInput.overcharge, map.Overcharge)
-
-	if scheme == "keyboardOnly" then
-		for _, entry in ipairs(DIRECT_SLOT_BINDINGS) do
-			bindSimpleAction(entry.name, function()
-				AbilityInput.castAbilitySlot(entry.slot)
-			end, { entry.key })
-		end
+	for slot, key in ipairs(map.Slots) do
+		bindSimpleAction(DIRECT_SLOT_ACTIONS[slot], function()
+			AbilityInput.castAbilitySlot(slot)
+		end, { key })
 	end
 
 	-- Attack: tap fires the basic combo immediately; holding continuously for HEAVY_CHARGE_SECONDS
@@ -198,7 +170,7 @@ local function bindSchemeActions(scheme: ControlSchemes.SchemeId)
 end
 
 function InputBindings.bindInputs()
-	-- Switch active swordsman ability with keys 1, 2, 3 (and gamepad D-pad left/right).
+	-- Step the selected ability with the gamepad's D-pad left/right.
 	for _, binding in ipairs(ABILITY_SLOT_BINDINGS) do
 		ContextActionService:BindActionAtPriority(
 			binding.name,

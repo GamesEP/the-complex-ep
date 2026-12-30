@@ -610,10 +610,11 @@ local ABILITY_HANDLERS: { [string]: (Player, BasePart, Vector3, number, number) 
 function CombatAbilities.useAbility(player: Player, abilityId: string, aim: Vector3)
 	local handler = ABILITY_HANDLERS[abilityId]
 	local ability = Config.ABILITIES[abilityId]
-	if not handler or not ability then
+	local readyAttribute = if ability then ability.readyAttribute else nil
+	if not handler or not ability or not readyAttribute then
 		return
 	end
-	local cast = tryBeginAbilityCast(player, abilityId, ability.readyAttribute, ability.cooldown, aim)
+	local cast = tryBeginAbilityCast(player, abilityId, readyAttribute, ability.cooldown, aim)
 	if not cast then
 		return
 	end

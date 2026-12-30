@@ -35,6 +35,18 @@ local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
+-- The level of the Sobrecarga in the player's slots, nil when no slot holds it. The slots are the
+-- whole record of who owns an ability (docs/abilities.md).
+local function overchargeLevel(player: Player): number?
+	for slot = 1, Config.ABILITY_SLOTS do
+		if player:GetAttribute(Attr.abilitySlot(slot)) == "overcharge" then
+			local level = player:GetAttribute(Attr.abilityLevel(slot))
+			return if type(level) == "number" then math.clamp(math.floor(level), 1, Config.ABILITY_MAX_LEVEL) else 1
+		end
+	end
+	return nil
+end
+
 local function stateOf(player: Player): StyleRank.State
 	local state = states[player]
 	if not state then
@@ -85,33 +97,28 @@ function StyleService.award(player: Player, event: string, key: string?)
 	if tally and state.best > previousBest then
 		tally(player, "style", state.best - previousBest)
 	end
-	-- Sobrecarga (CD-08): the passive's meter fills from the same points, faster at higher letters,
-	-- and not while a burst is already running.
-	if
-		gained > 0
-		and player:GetAttribute(Attr.Player.HasOvercharge) == true
-		and not Overcharge.isActive(player:GetAttribute(Attr.Player.OverchargeUntil), t)
-	then
+	-- Sobrecarga (CD-08): the ability's meter fills from the same points, faster at higher letters
+	-- and levels, and not while a burst is already running.
+	local level = if gained > 0 then overchargeLevel(player) else nil
+	if level and not Overcharge.isActive(player:GetAttribute(Attr.Player.OverchargeUntil), t) then
 		local meter = player:GetAttribute(Attr.Player.OverchargeMeter)
 		local current = if type(meter) == "number" then meter else 0
-		local nextMeter = math.min(current + Overcharge.gain(gained, StyleRank.rankOf(state.points)), 1)
+		local nextMeter = math.min(current + Overcharge.gain(gained, StyleRank.rankOf(state.points), level), 1)
 		player:SetAttribute(Attr.Player.OverchargeMeter, math.round(nextMeter * 100) / 100)
 	end
 	publish(player, state)
 end
 
--- Spends a full Sobrecarga meter. True when the player owns the passive and the meter was full;
--- CombatService starts the burst only then.
-function StyleService.consumeOvercharge(player: Player): boolean
-	if player:GetAttribute(Attr.Player.HasOvercharge) ~= true then
-		return false
-	end
+-- Spends a full Sobrecarga meter. The level the player owns the ability at when they do and the
+-- meter was full, nil otherwise; CombatService starts the burst only then.
+function StyleService.consumeOvercharge(player: Player): number?
+	local level = overchargeLevel(player)
 	local meter = player:GetAttribute(Attr.Player.OverchargeMeter)
-	if type(meter) ~= "number" or meter < 1 then
-		return false
+	if not level or type(meter) ~= "number" or meter < 1 then
+		return nil
 	end
 	player:SetAttribute(Attr.Player.OverchargeMeter, 0)
-	return true
+	return level
 end
 
 -- The player took damage that landed (not blocked, parried or dodged).

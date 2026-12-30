@@ -127,10 +127,6 @@ function CombatInput.useAbility()
 	AbilityInput.useActiveAbility()
 end
 
-function CombatInput.overcharge()
-	AbilityInput.overcharge()
-end
-
 function CombatInput.beginBlock()
 	DefensiveInput.setBlock(true)
 end

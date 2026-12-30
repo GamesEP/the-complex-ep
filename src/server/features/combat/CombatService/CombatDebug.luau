@@ -58,7 +58,9 @@ function CombatDebug.debugSetNoCooldowns(player: Player, enabled: boolean): (boo
 		player:SetAttribute(Attr.Player.StingerReadyAt, 0)
 		player:SetAttribute(Attr.Player.OverDriveReadyAt, 0)
 		for _, ability in pairs(Config.ABILITIES) do
-			player:SetAttribute(ability.readyAttribute, 0)
+			if ability.readyAttribute then
+				player:SetAttribute(ability.readyAttribute, 0)
+			end
 		end
 		local maxCharges = DropBuffs.maxDashCharges(
 			player:GetAttribute(Attr.Player.SpeedBuffUntil),

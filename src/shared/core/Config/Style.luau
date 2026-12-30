@@ -48,6 +48,9 @@ Config.STYLE_TEAM_COMBO_WINDOW = 1.5
 Config.OVERCHARGE_METER_POINTS = 400
 Config.OVERCHARGE_RANK_STEP = 0.15
 Config.OVERCHARGE_SECONDS = 8
+-- Each ability level above 1 fills the meter this much faster and adds this many seconds of burst.
+Config.OVERCHARGE_LEVEL_METER_STEP = 0.15
+Config.OVERCHARGE_LEVEL_SECONDS_STEP = 1
 Config.OVERCHARGE_DAMAGE_MULT = 1.3
 Config.OVERCHARGE_SPEED_MULT = 1.2
 Config.OVERCHARGE_REGEN = 3

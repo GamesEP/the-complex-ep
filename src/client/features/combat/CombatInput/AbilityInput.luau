@@ -1,11 +1,12 @@
 --!strict
 --[[
-	The ability button and the slot keys: which drafted ability the selected slot holds, and the
+	The slot keys and the gamepad's ability button: which drafted ability a slot holds, and the
 	predicted cast of each (Giro, Stinger, Over Drive, and every ability on the shared `UseAbility`
 	remote). Each cast goes through the same prelude as an attack, so it buffers, cancels and
 	locks on the way an attack does. See docs/combat.md.
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -273,13 +274,14 @@ local SHARED_ABILITY_ANIM: { [string]: { action: string, step: number? } } = {
 -- cancelable recovery cleanly.
 function AbilityInput.castSharedAbility(abilityId: string)
 	local ability = Config.ABILITIES[abilityId]
-	if not ability then
+	local readyAttribute = if ability then ability.readyAttribute else nil
+	if not ability or not readyAttribute then
 		return
 	end
 	local cast = prepareAbilityCast({
 		kind = abilityId,
 		predictedReadyAt = ctx.sharedAbilityReadyAt[abilityId] or 0,
-		readyAttribute = ability.readyAttribute,
+		readyAttribute = readyAttribute,
 		requireFacing = true,
 		clearMotion = "hard",
 	})
@@ -304,8 +306,15 @@ function AbilityInput.castSharedAbility(abilityId: string)
 	Remotes.UseAbility:FireServer(abilityId, aim)
 end
 
-function AbilityInput.selectAbilitySlot(slot: number)
-	AbilityStore.select(slot)
+-- Sobrecarga (CD-08): asks the server to spend a full meter. It is instant, so it goes through none
+-- of the prelude of a cast. The meter is the server's; this only skips a request that would
+-- certainly be refused.
+local function overcharge()
+	local root = body()
+	local meter = Players.LocalPlayer:GetAttribute(Attr.Player.OverchargeMeter)
+	if root and type(meter) == "number" and meter >= 1 then
+		Remotes.UseAbility:FireServer("overcharge", root.CFrame.LookVector)
+	end
 end
 
 -- The selected slot's ability from the player's drafted run slots (`AbilitySlot1..3`).
@@ -320,28 +329,18 @@ function AbilityInput.useActiveAbility()
 		AbilityInput.stinger()
 	elseif abilityId == "overdrive" then
 		AbilityInput.overDrive()
+	elseif abilityId == "overcharge" then
+		overcharge()
 	elseif abilityId then
 		AbilityInput.castSharedAbility(abilityId)
 	end
 end
 
--- Selects `slot` and fires whatever the player drafted into it (the HUD's touch actuators).
+-- Selects `slot` and fires whatever the player drafted into it (the slot keys and the HUD's touch
+-- actuators).
 function AbilityInput.castAbilitySlot(slot: number)
 	AbilityStore.select(slot)
 	AbilityInput.useActiveAbility()
-end
-
--- Sobrecarga (CD-08): asks the server to spend a full meter. The meter and the passive are the
--- server's; this only skips a request that would certainly be refused.
-function AbilityInput.overcharge()
-	local player = game:GetService("Players").LocalPlayer
-	if isInputGated() or player:GetAttribute(Attr.Player.HasOvercharge) ~= true then
-		return
-	end
-	local meter = player:GetAttribute(Attr.Player.OverchargeMeter)
-	if type(meter) == "number" and meter >= 1 then
-		Remotes.Overcharge:FireServer()
-	end
 end
 
 return AbilityInput

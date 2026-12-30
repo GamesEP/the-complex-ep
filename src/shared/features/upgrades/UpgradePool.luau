@@ -50,7 +50,6 @@ export type PlayerBuild = {
 	hasDoubleDash: boolean,
 	hasDashBoost: boolean,
 	hasSwiftDash: boolean,
-	hasOvercharge: boolean,
 	-- CD-09: one infusion id per action slot (`attack` / `dash` / `parry`), and the Dúos owned.
 	infusions: { [string]: string },
 	duos: { [string]: boolean },
@@ -75,7 +74,6 @@ function UpgradePool.initial(): PlayerBuild
 		hasDoubleDash = false,
 		hasDashBoost = false,
 		hasSwiftDash = false,
-		hasOvercharge = false,
 		infusions = {},
 		duos = {},
 		queue = {},
@@ -93,8 +91,6 @@ function UpgradePool.hasPassive(build: PlayerBuild, attribute: string): boolean
 		return build.hasDashBoost
 	elseif attribute == Attr.Player.HasSwiftDash then
 		return build.hasSwiftDash
-	elseif attribute == Attr.Player.HasOvercharge then
-		return build.hasOvercharge
 	end
 	return false
 end
@@ -157,9 +153,17 @@ local function shuffleCopy<T>(items: { T }, rng: () -> number): { T }
 end
 
 -- Rolls 3 distinct starter active abilities for the beginning of a run (`START_ABILITY_CHOICES`).
+-- Never one charged by a meter: it would be the only ability, and empty, in the first room.
 function UpgradePool.rollStarter(build: PlayerBuild, options: RollOptions, rng: (() -> number)?): Offer
 	local rand: () -> number = rng or math.random
-	local pool = shuffleCopy(options.abilities, rand)
+	local castable: { string } = {}
+	for _, id in ipairs(options.abilities) do
+		local def = Config.ABILITIES[id]
+		if not (def and def.meterAttribute) then
+			table.insert(castable, id)
+		end
+	end
+	local pool = shuffleCopy(castable, rand)
 	local cards: { UpgradeCard } = {}
 	local count = math.min(Config.START_ABILITY_CHOICES, #pool)
 	for i = 1, count do
@@ -530,8 +534,6 @@ local function applyPassiveCard(build: PlayerBuild, passiveId: string?): boolean
 		build.hasDashBoost = true
 	elseif def.attribute == Attr.Player.HasSwiftDash then
 		build.hasSwiftDash = true
-	elseif def.attribute == Attr.Player.HasOvercharge then
-		build.hasOvercharge = true
 	end
 	return true
 end
@@ -685,9 +687,6 @@ function UpgradePool.setPassiveDirect(build: PlayerBuild, passiveId: string, ena
 	elseif def.attribute == Attr.Player.HasSwiftDash then
 		build.hasSwiftDash = enabled == true
 		return true
-	elseif def.attribute == Attr.Player.HasOvercharge then
-		build.hasOvercharge = enabled == true
-		return true
 	end
 	return false
 end
@@ -771,6 +770,10 @@ local function testCopySanitizationAndSynergies()
 	assert(
 		string.find(Text.render(makeAbilityCard("frostSeal", "upgradeAbility", 2).effect), "duración") ~= nil,
 		"frostSeal level copy mentions duration"
+	)
+	assert(
+		Text.render(makeAbilityCard("overcharge", "upgradeAbility", 2).effect) == "+15% carga · +1 s",
+		"the Sobrecarga's level fills it faster and lengthens it"
 	)
 	assert(
 		string.find(Text.render(makeAbilityCard("healPulse", "upgradeAbility", 2).effect), "curación") ~= nil,
@@ -996,6 +999,13 @@ local function testRollOptions()
 	end
 	table.sort(offered)
 	assert(table.concat(offered, ",") == "healPulse,spin,stinger", "a new player's starter is the free three")
+
+	local everyAbility: RollOptions = { abilities = Config.UPGRADE_ABILITY_ORDER, choices = 3 }
+	for seed = 1, 200 do
+		for _, card in ipairs(UpgradePool.rollStarter(UpgradePool.initial(), everyAbility, seeded(seed)).cards) do
+			assert(card.abilityId ~= "overcharge", "a starter never offers an ability with an empty meter")
+		end
+	end
 
 	local wide: RollOptions = { abilities = Config.FREE_ABILITIES, choices = 4 }
 	assert(#UpgradePool.rollStarter(UpgradePool.initial(), wide, seeded(7)).cards == 3, "a starter keeps 3 cards")

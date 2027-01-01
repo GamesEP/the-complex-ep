@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Elección de mejora · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: where the banner's lines stand and how large its cards are, as
+     src/client/features/upgrades/ui/UpgradeLayout.luau works them out. The script below sets the numbers
+     with the same arithmetic. */
+  .head { position: absolute; left: var(--centre); top: var(--top); height: var(--header); transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-s); }
+  .head > .k-btn { flex: none; }
+  /* The button to deal again or go back as an icon, its count on the corner of its face. */
+  .icon-place { position: relative; flex: none; width: var(--control-hit); height: var(--control-hit); }
+  .icon-place > .k-badge { position: absolute; left: calc(50% - var(--icon-face) / 2); top: calc(50% + var(--icon-face) / 2); transform: translate(-50%, -50%); }
+  .icon-place.apart { position: absolute; left: var(--action-x); top: var(--action-y); transform: translate(-50%, -50%); }
+  body:not(.is-compact) .apart, .is-compact .head > :is(.k-btn, .icon-place), body:not(.is-touch) .head > .icon-place, .is-touch .head > .k-btn { display: none; }
+  .cards { position: absolute; left: var(--x); top: var(--y); display: grid; grid-template-columns: repeat(var(--columns), var(--cw)); gap: var(--space-m); }
+  .cards .k-card { width: var(--cw); height: var(--ch) !important; }
+  .cards .k-card .k-card-body { -webkit-line-clamp: var(--lines); }
+  .no-emblem .k-card { padding-left: var(--space-m); }
+  .no-emblem .k-card > .k-medallion { display: none; }
+  :is(.is-brief .whole-words, .is-effect-brief .whole-effect, .is-upright .whole-title, :not(.is-brief) > .k-card .brief-words, :not(.is-effect-brief) > .k-card .brief-effect, :not(.is-upright) > .k-pill .brief-title) { display: none; }
+  /* An infusion's: the line inside its frame that no rarity has. */
+  .trim { position: absolute; inset: var(--space-xs); border-radius: var(--corner-tight); box-shadow: 0 0 0 var(--stroke) var(--trim); pointer-events: none; }
+  /* What the banner keeps clear of, where CombatHud puts it: nothing of it may cross. */
+  .ghost { position: absolute; display: grid; place-items: center; border-radius: var(--corner); box-shadow: 0 0 0 var(--hairline) var(--iron-light); color: var(--muted); }
+  .ghost { --head: calc(var(--inset) + var(--margin)); --clear: max(var(--jump), 146px); --badge-width: 112px; }
+  .is-portrait .ghost { --badge-width: 72px; }
+  .ghost.vitals { left: var(--margin); top: var(--head); width: var(--vitals); height: 112px; }
+  .ghost.sector { left: 50%; top: var(--head); width: 320px; height: calc(var(--space-s) + var(--leading-data) + var(--leading-label)); transform: translateX(-50%); }
+  .is-portrait .ghost.sector { left: calc(var(--margin) + var(--vitals) + var(--space-s)); width: calc(var(--room-w) - var(--vitals) - var(--badge-width) - 2 * var(--margin) - var(--control-hit) - 3 * var(--space-s)); transform: none; }
+  .ghost.settings { right: var(--margin); top: var(--head); width: var(--control-hit); height: var(--control-hit); }
+  .ghost.style { right: calc(var(--margin) + var(--control-hit) + var(--space-s)); top: var(--head); width: var(--badge-width); height: calc(var(--leading-hero) + var(--bar-meter) + var(--space-xxs) + var(--leading-label)); }
+  /* client/ui/TouchArc.luau */
+  .ghost.arc { right: var(--r); bottom: var(--b); width: var(--control-actuator); height: var(--control-actuator); border-radius: var(--corner-round); }
+  .ghost.attack { --r: 12px; --b: calc(var(--clear) + 4px); width: var(--control-actuator-main); height: var(--control-actuator-main); }
+  .ghost.dash { --r: calc(var(--clear) + 4px); --b: 12px; }
+  .ghost.block { --r: calc(var(--clear) + 76px); --b: 12px; }
+  .ghost.slot1 { --r: calc(var(--clear) + 4px); --b: 84px; }
+  .ghost.slot2 { --r: max(100px, var(--clear) - 46px); --b: max(156px, var(--clear) + 10px); }
+  .ghost.slot3 { --r: 20px; --b: calc(var(--clear) + 92px); }
+  body:not(.is-touch) .ghost.arc { display: none; }
+</style>
+</head>
+<!-- Built as: src/client/features/upgrades/ui/{UpgradeChoice,UpgradeHeader,UpgradeLayout}.luau -->
+<body data-screen="Elección de mejora · diseño" data-source="src/client/features/upgrades/ui/UpgradeChoice.luau"
+      data-backdrop="run" data-home="../index.html">
+
+<script>
+(function () {
+  "use strict";
+  // ---- Config and Strings: [name, colour, effect, effect of a narrow card]
+  var ABILITY = {
+    spin: ["Torbellino", "", "Giro 360° cortante en área"],
+    stinger: ["Estocada", "--ember", "Embestida perforante veloz"],
+    taunt: ["Rugido", "--ember", "Rugido aturdidor y +50% daño"],
+    bulwark: ["Coraza", "--overcharge", "Coraza de bronce (-50% daño)"],
+    healPulse: ["Santuario", "--vital", "Santuario curativo de 10 s"],
+    protectField: ["Barrera", "", "Barrera de vitral (100% escudo absorbente)", "Barrera que absorbe el 100%"],
+  };
+  // Config.UPGRADE_RARITIES and Config.INFUSION_FAMILIES: the game reads their own colours, and
+  // a page writes none, so these are the nearest tokens.
+  var RARITY = { rare: ["Rara", "--ally"], epic: ["Épica", "--arcane-purple"], legendary: ["Legendaria", "--ember-core"] };
+  var FAMILY = { frost: "--kinetic", plague: "--vital", storm: "--arcane-purple", relic: "--gold-old" };
+  function tone(token) { return "var(" + token + ")"; }
+
+  // A card as the store gives it: UpgradeStore.{read, categoryLabel, tone, trim}. `more` is what it says when it
+  // is narrow, where that differs, and its families.
+  function offer(icon, kind, title, effect, rarity, more) {
+    more = more || {};
+    var r = RARITY[rarity], replaces = kind === "Reemplazar" || kind === "Replace", rare = r && (more.rarity || r[0]);
+    var label = replaces ? kind : rare || more.label || kind, family = more.families;
+    return { icon: icon, eyebrow: rare && rarity !== "legendary" ? rare + " · " + kind : rare ? label : kind, briefEyebrow: label,
+      title: title, briefTitle: more.title || title, body: effect, briefBody: more.effect || effect,
+      tone: r ? tone(r[1]) : family ? tone(FAMILY[family[0]]) : null, trim: family && tone(FAMILY[family[family.length - 1]]),
+      glows: rarity === "epic" || rarity === "legendary" };
+  }
+  var C = {
+    spin: offer("spin", "Habilidad", "Torbellino", ABILITY.spin[2]),
+    stinger: offer("stinger", "Habilidad", "Estocada", ABILITY.stinger[2]),
+    bulwark: offer("bulwark", "Habilidad", "Coraza", ABILITY.bulwark[2]),
+    hp: offer("stat_hp", "Estadística", "Coraza Templada", "+25 Vida Máx. y cura"),
+    dmg: offer("stat_dmg", "Estadística", "Filo Rúnico", "+26% Daño total", "rare"),
+    crit: offer("stat_crit", "Estadística", "Estocada Letal", "+30% Crítico (×1.6)", "legendary"),
+    parry: offer("stat_parry", "Estadística", "Represalia Sagrada", "Parry desata onda +80%", "epic", { title: "Represalia" }),
+    jump: offer("passive_double_jump", "Pasiva", "Doble Salto", "Salto giratorio en el aire"),
+    roar: offer("taunt", "Subir nivel", "Rugido Nv.3", "+50% daño · -20% recarga", "epic", { title: "Rugido" }),
+    scythe: offer("plagueScythe", "Subir nivel", "Guadaña de Peste Nv.4", "+25% daño · -10% recarga", null, { title: "Guadaña", label: "Subir a Nv.4" }),
+    frost: offer("inf_frost_attack", "Infusión", "Filo Helado", "Ataque: Tus golpes ralentizan", null, { families: ["frost"] }),
+    storm: offer("inf_storm_dash", "Infusión", "Paso Relámpago", "Dash: El Dash electrocuta cerca", null, { families: ["storm"] }),
+    plague: offer("inf_plague_dash", "Infusión", "Rastro Corrosivo", "Reemplaza Paso Relámpago · El Dash envenena alrededor", null, { families: ["plague"], title: "Rastro", label: "Reemplazar", effect: "El Dash envenena alrededor" }),
+    duo: offer("duo_frost_storm", "Dúo", "Ventisca Eléctrica", "Rayos ×2 a ralentizados", null, { families: ["frost", "storm"], title: "Ventisca" }),
+    swap: offer("healPulse", "Reemplazar", "Santuario", ABILITY.healPulse[2]),
+    barrier: offer("protectField", "Reemplazar", "Barrera Nv.2", ABILITY.protectField[2], "epic", { title: "Barrera", effect: ABILITY.protectField[3] }),
+    lance: offer("lightLance", "Reemplazar", "Lanza de Luz Nv.2", "Lanza que atraviesa a todos en línea", "legendary", { title: "Lanza de Luz" }),
+  };
+  function slot(index, id, level) {
+    return { icon: id, eyebrow: "Ranura " + index + " · Nv." + level, title: ABILITY[id][0], body: "Reemplazar esta habilidad", tone: tone(ABILITY[id][1]) };
+  }
+  // The longest English ones.
+  var EN = [
+    offer("protectField", "Replace", "Barrier Lv.2", "Stained-glass shield (absorbs 100%)", "legendary", { rarity: "Legendary", title: "Barrier", effect: "Shield that absorbs 100%" }),
+    offer("inf_storm_parry", "Infusion", "Voltaic Parry", "Replaces Sacred Parry · Parry fires 3 bolts", null, { families: ["storm"], label: "Replace", effect: "Parry fires 3 bolts" }),
+    offer("stat_parry", "Stat", "Sacred Reprisal", "Parry unleashes +80% wave", "epic", { rarity: "Epic" }),
+    offer("plagueScythe", "Level up", "Plague Scythe Lv.4", "+25% damage · -10% cooldown", null, { title: "Plague Scythe", label: "Up to Lv.4" }),
+  ];
+
+  // The whole title, and the one of a phone held upright.
+  var ROOM = ["MEJORA DE SALA — ELIGE 1", "MEJORA DE SALA"], SWAP = ["3/3 · REEMPLAZAR POR SELLO DE ESCARCHA", "ELIGE QUÉ CAMBIAR"];
+  var ROOM_EN = ["ROOM UPGRADE — CHOOSE 1", "ROOM UPGRADE"];
+  var STATES = [
+    { id: "room", label: "Sala · 3 cartas", title: ROOM, cards: [C.hp, C.spin, C.jump] },
+    { id: "rarities", label: "Rarezas y cola", title: ROOM, cards: [C.dmg, C.roar, C.crit], pending: 2 },
+    { id: "starter", label: "Habilidad inicial", title: ["ELIGE TU HABILIDAD INICIAL", "HABILIDAD INICIAL"], cards: [C.spin, C.stinger, C.bulwark] },
+    { id: "reroll", label: "3 cartas + volver a tirar", title: ROOM, cards: [C.hp, C.roar, C.frost], rerolls: 1 },
+    { id: "four", label: "4 cartas + volver a tirar", title: ROOM, cards: [C.dmg, C.roar, C.plague, C.jump], rerolls: 2, pending: 1 },
+    { id: "four-long", label: "4 cartas · los textos más largos", title: ROOM, cards: [C.barrier, C.plague, C.parry, C.scythe], rerolls: 1, pending: 2 },
+    { id: "infusions", label: "Infusiones y Dúo", title: ROOM, cards: [C.frost, C.plague, C.duo] },
+    { id: "infusions-four", label: "Infusiones junto a una épica", title: ROOM, cards: [C.storm, C.roar, C.duo, C.frost] },
+    { id: "full", label: "3/3 llenas · oferta", title: ROOM, cards: [C.barrier, C.swap, C.lance] },
+    { id: "replace", label: "Reemplazar · 3 huecos", title: SWAP, replacing: true, cards: [slot(1, "taunt", 2), slot(2, "stinger", 1), slot(3, "bulwark", 4)] },
+    { id: "replace-queue", label: "Reemplazar con cola", title: SWAP, replacing: true, pending: 2, cards: [slot(1, "taunt", 2), slot(2, "stinger", 1), slot(3, "bulwark", 4)] },
+    { id: "hover", label: "Carta bajo el cursor", title: ROOM, cards: [C.hp, C.dmg, C.jump], hover: 2 },
+    { id: "pressed", label: "Carta pulsada", title: ROOM, cards: [C.hp, C.dmg, C.jump], pressed: 2 },
+    { id: "offer-en", label: "Inglés · oferta", title: ROOM_EN, cards: EN.slice(0, 3), rerolls: 2, pending: 1, reroll: "Reroll" },
+    { id: "four-en", label: "Inglés · 4 cartas", title: ROOM_EN, cards: EN, rerolls: 2, pending: 1, reroll: "Reroll" },
+    { id: "replace-en", label: "Inglés · reemplazar", title: ["3/3 · REPLACE WITH PLAGUE SCYTHE", "REPLACE WHICH ONE?"], replacing: true, back: "Back", cards: [["taunt", "Roar", 2], ["stinger", "Lunge", 1], ["bulwark", "Cuirass", 4]].map(function (s, i) {
+      return { icon: s[0], eyebrow: "Slot " + (i + 1) + " · Lv." + s[2], title: s[1], body: "Replace this ability", tone: tone(ABILITY[s[0]][1]) };
+    }) },
+    { id: "none", label: "Sin oferta", cards: [] },
+  ];
+
+  // Both wordings, and the layout shows one.
+  function either(what, whole, brief) {
+    return brief == null || brief === whole ? whole : '<span class="whole-' + what + '">' + whole + '</span><span class="brief-' + what + '">' + brief + "</span>";
+  }
+  function card(c, index, state) {
+    var name = (state.replacing ? "ReplaceSlot" : "UpgradeCard") + index;
+    var cls = (state.hover === index ? " is-hover" : "") + (state.pressed === index ? " is-pressed" : "") + (c.glows ? " is-glowing" : "");
+    return '<button class="k-card' + cls + '" data-m="' + name + '"' + (c.tone ? ' style="--tone: ' + c.tone + '"' : "") + ">" +
+      '<span class="k-medallion"><span class="k-emblem" data-emblem="' + c.icon + '"></span></span>' +
+      '<span class="k-card-text"><span class="k-card-eyebrow">' + either("words", c.eyebrow, c.briefEyebrow) + '</span><span class="k-card-title">' + either("words", c.title, c.briefTitle) +
+      '</span><span class="k-card-body">' + either("effect", c.body, c.briefBody) + "</span></span>" +
+      '<span class="k-card-corner"><span class="k-glyph" data-action="card' + index + '"></span></span>' +
+      (c.trim ? '<i class="trim" style="--trim: ' + c.trim + '"></i>' : "") + "</button>";
+  }
+  // As an icon, or in words when `words` is given.
+  function action(name, icon, prompt, count, words, apart) {
+    if (words) return '<button class="k-btn inline" data-m="' + name + '">' + words + '<span class="k-glyph" data-action="' + prompt + '"></span></button>';
+    return '<div class="icon-place' + (apart ? " apart" : "") + '"><button class="k-btn icon" data-m="' + name + 'Icon"><span class="face"><span class="k-emblem" data-emblem="' + icon + '" data-size="glyph-s"></span><span class="k-glyph" data-action="' + prompt + '"></span></span></button>' +
+      (count ? '<span class="k-badge" data-m="RerollsLeft" style="--tone: var(--gold-old)">' + count + "</span>" : "") + "</div>";
+  }
+  function head(s) {
+    var make = s.replacing ? function (words, apart) { return action("Back", "back", "back", 0, words && (s.back || "Volver"), apart); }
+      : s.rerolls ? function (words, apart) { return action("Reroll", "reroll", "reroll", s.rerolls, words && (s.reroll || "Volver a tirar") + " (" + s.rerolls + ")", apart); }
+      : function () { return ""; };
+    return '<div class="head" data-m="HeaderRow"><span class="k-pill" data-m="BannerTitle" style="--tone: var(' + (s.replacing ? "--danger" : "--gold-old") + ')">' + either("title", s.title[0], s.title[1]) + "</span>" +
+      (s.pending ? '<span class="k-badge wide" data-m="Queue">+' + s.pending + "</span>" : "") + make(true) + make(false) + "</div>" + make(false, true);
+  }
+  // Named as the HUD's own instances are.
+  var GHOSTS = [["vitals", "VitalsColumn", "VIDA"], ["sector", "Sector", "SECTOR"], ["style", "StyleBadge", "S"], ["settings", "SettingsButton", "≡"], ["arc attack", "Attack", "ATQ"],
+    ["arc dash", "Dash", "DASH"], ["arc block", "Block", "BLQ"], ["arc slot1", "SpinAbility", "1"], ["arc slot2", "StingerAbility", "2"], ["arc slot3", "OverDriveAbility", "3"]];
+  var hud = GHOSTS.map(function (g) { return '<div class="ghost t-label ' + g[0] + '" data-m="' + g[1] + '">' + g[2] + "</div>"; }).join("");
+  document.body.insertAdjacentHTML("beforeend", STATES.map(function (s) {
+    return '<section data-state="' + s.id + '" data-label="' + s.label + '">' + hud +
+      (s.cards.length ? '<div class="banner" data-count="' + s.cards.length + '">' + head(s) +
+        '<div class="cards" data-m="CardsRow">' + s.cards.map(function (c, i) { return card(c, i + 1, s); }).join("") + "</div></div>" : "") + "</section>";
+  }).join(""));
+
+  // UpgradeLayout.luau, BannerPlan.luau and Theme.upgradeBanner
+  var XS = 4, S = 8, BETWEEN = 12, MIN_CARD = 240, MAX_CARD = 288, COLUMN_ROOM = 800, RANK_WIDTH = 112, HIT_TOUCH = 60, ACTUATOR = 64, MAIN = 80;
+  var MIN_WITH_EMBLEM = 200, WHOLE_WORDS = 170, WHOLE_EFFECT = 400;
+  document.addEventListener("mk:render", function (event) {
+    var m = event.detail.metrics, touch = event.detail.touch, compact = m.compact, room = m.roomW, small = compact || touch;
+    var style = getComputedStyle(document.querySelector("section"));
+    function read(name) { return parseFloat(style.getPropertyValue(name)); }
+    var inset = read("--inset"), clear = Math.max(read("--jump"), 146), margin = compact ? 12 : 20, hit = touch ? HIT_TOUCH : 36;
+    var vitals = Math.min(compact ? 176 : 214, Math.floor(room * 0.34));
+    var column = compact && room < COLUMN_ROOM;
+    var top = inset + (column ? 12 + HIT_TOUCH + S : 20 + (compact ? 42 : 62));
+    var header = column ? HIT_TOUCH : compact ? 28 : 36, gap = compact && !column ? XS : S, hang = touch && !compact ? BETWEEN : 0;
+    // TouchArc.rects: [right, bottom, size]
+    var arc = !touch ? [] : [[12, clear + 4, MAIN], [clear + 4, 12, ACTUATOR], [clear + 76, 12, ACTUATOR], [clear + 4, 84, ACTUATOR],
+      [Math.max(100, clear - 46), Math.max(156, clear + 10), ACTUATOR], [20, clear + 92, ACTUATOR]];
+    document.querySelectorAll(".ghost.vitals, .ghost.sector").forEach(function (node) { node.style.setProperty("--vitals", vitals + "px"); });
+    document.querySelectorAll(".banner").forEach(function (node) {
+      var count = +node.dataset.count, columns = !column ? count : count > 3 ? 2 : 1, lines = !compact ? 3 : columns === 1 ? 1 : 2;
+      var height = S + (small ? 17 : 14) + 2 + 19 + 2 + lines * 17 + XS + 2, rows = Math.ceil(count / columns);
+      var y = top + header + gap + hang, bottom = y + rows * height + (rows - 1) * BETWEEN;
+      var left = margin + vitals + S, right = room - margin;
+      arc.forEach(function (a) {
+        var b = m.roomH - a[1], t = b - a[2];
+        if (t < bottom + S && b > y - S) right = Math.min(right, room - a[0] - a[2] - S);
+      });
+      var gaps = BETWEEN * (columns - 1), x = left, cw, width;
+      if (column) { cw = Math.floor((right - left - gaps) / columns); width = Math.floor(right - left); }
+      else {
+        cw = Math.floor(Math.min(Math.min(Math.max((room - 2 * left - gaps) / count, MIN_CARD), MAX_CARD), (right - left - gaps) / count));
+        width = cw * count + gaps; x = Math.max(left, (room - width) / 2);
+      }
+      var emblem = cw >= MIN_WITH_EMBLEM, words = cw - (emblem ? S + (compact ? 32 : 56) + BETWEEN : BETWEEN) - S;
+      var end = column ? right : Math.min(x + width, room - margin - hit - S - RANK_WIDTH - S);
+      var set = { "--top": top, "--header": header, "--centre": column ? (left + end - hit - S) / 2 : room / 2, "--action-x": end - hit / 2, "--action-y": y - S - HIT_TOUCH / 2,
+        "--x": x, "--y": y, "--cw": cw, "--ch": height };
+      Object.keys(set).forEach(function (key) { node.style.setProperty(key, set[key] + "px"); });
+      node.style.setProperty("--columns", columns);
+      node.style.setProperty("--lines", lines);
+      var cards = node.querySelector(".cards");
+      cards.classList.toggle("no-emblem", !emblem);
+      cards.classList.toggle("is-brief", words - (compact && !touch ? 28 : 0) < WHOLE_WORDS);
+      cards.classList.toggle("is-effect-brief", words * lines < WHOLE_EFFECT);
+      node.querySelector(".head").classList.toggle("is-upright", column);
+    });
+  });
+})();
+</script>
+</body>
+</html>

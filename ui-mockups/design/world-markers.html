@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Marcadores del mundo · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* A world marker is outside the UIScale: one unit of it is one real pixel on any screen. This layer undoes
+     the stage's scale, so a 28 here is the 28 of the game.
+     Studs to pixels: the camera is 70 studs away with a vertical field of view of 30 degrees and a pitch of
+     50 (Config.CAMERA_*), so the screen is 2 * 70 * tan(15) = 37.5 studs tall at the player: 19.2 px a stud
+     at 720, 10 at 375. Heights are seen at cos(50) and depths at sin(50). Nearer the camera it is a little
+     more, further away a little less; what is measured in pixels does not change. */
+  .pixels { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(calc(1 / var(--scale)));
+    width: calc(var(--room-w) * var(--scale)); height: calc(var(--room-h) * var(--scale)); display: grid; grid-template-columns: 1fr 1fr; }
+  .is-portrait .pixels { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  .arena { position: relative; display: flex; align-items: center; justify-content: space-evenly; min-width: 0; overflow: hidden; padding-top: var(--space-xxl); }
+  .arena.dark { background: linear-gradient(180deg, var(--steel), var(--ink)); }
+  .arena.bright { background: linear-gradient(180deg, var(--parchment), var(--guard)); }
+  .spec { display: flex; flex-direction: column; align-items: center; gap: var(--space-s); }
+  .spec > .t-label { padding: var(--space-xxs) var(--space-xs); background: var(--ink); color: var(--parchment); white-space: nowrap; }
+
+  /* Stand-ins of what is in the world, never part of the design. */
+  .body { position: relative; width: calc(4 * var(--stud)); height: calc((5 * var(--tall) + 2) * var(--stud)); border-radius: var(--corner-round);
+    background: linear-gradient(180deg, var(--iron-light), var(--iron-dark)); }
+  /* Something at --up studs over the body: what is inside hangs from that point. */
+  .over { position: absolute; left: 50%; top: calc(var(--up) * var(--tall) * var(--stud) * -1); width: 0; height: 0; }
+  .over > * { position: absolute; }
+
+  /* EnemyService/Spawn and Elite: 4 x 0.45 studs, and the armour over it. Coloured by EnemyMarkers. */
+  .life { left: calc(-2 * var(--stud)); top: calc(var(--stud) * -.225); width: calc(4 * var(--stud)); height: calc(.45 * var(--stud)); }
+  .armour { left: calc(-2 * var(--stud)); top: calc(var(--stud) * -.5265); width: calc(4 * var(--stud)); height: calc(.2475 * var(--stud)); }
+  /* EnemyMarkers */
+  .target { left: calc(var(--marker) / -2); top: calc(var(--marker) * -.26); }
+  .alert { left: calc(var(--marker-alert) / -2); bottom: 0; width: var(--marker-alert); height: var(--marker-alert); }
+
+  /* WorldMarker.emblem with a rim: every outline before any fill, so neither arm's cuts the other. */
+  .rimmed { display: grid; } .rimmed > .k-emblem { grid-area: 1 / 1; --e: var(--marker); } .rimmed > .fill { --rim: 0px; }
+
+  /* DoorGuide: the plate is centred on its point and the chevron hangs from it. */
+  .gate { position: relative; width: calc(9 * var(--stud)); height: calc(9 * var(--tall) * var(--stud)); margin-top: calc(var(--space-xxl) * 2); background: var(--ink); box-shadow: 0 0 0 var(--space-s) var(--iron-light); }
+  .sign { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); width: 220px; height: calc(var(--leading-title) + var(--leading-body) + var(--space-xs) + 2 * var(--space-s)); align-items: stretch; gap: var(--space-xs); text-align: center; }
+  .pointer { position: absolute; left: calc(50% - var(--marker) / 2); top: 100%; }
+
+  /* ReviveVisuals */
+  .fallen { position: relative; display: grid; place-items: center; width: calc(15 * var(--stud)); height: calc(12.3 * var(--stud)); }
+  .ring { position: absolute; left: calc(50% - 7 * var(--stud)); top: calc(50% - 7 * var(--stud)); width: calc(14 * var(--stud)); height: calc(14 * var(--stud)); transform: scaleY(.766);
+    border-radius: var(--corner-round); background: color-mix(in srgb, var(--tone) var(--opacity-charge), transparent); box-shadow: 0 0 0 var(--accent-width) var(--tone); }
+  .lying { width: calc(5 * var(--stud)); height: calc(1.5 * var(--stud)); border-radius: var(--corner-round); background: var(--iron-light); transform: rotate(-12deg); }
+  .beacon { position: absolute; left: 50%; top: calc(50% - 4.4 * var(--tall) * var(--stud)); transform: translate(-50%, -50%); width: 192px; gap: var(--space-xs); }
+  .beacon > .words { display: flex; justify-content: space-between; align-items: center; }
+  .beacon .who { flex: none; width: 66%; }
+</style>
+</head>
+<!-- Built as: src/client/ui/WorldMarker.luau, EnemyAnimator/EnemyMarkers.luau, run/DoorGuide.luau, revive/ReviveVisuals.luau.
+     Not here: the Lobby's prompts are ProximityPrompt in Roblox's own style, which the engine draws; stars, glows,
+     sigils, the door's arrow and floor chevrons are 3D parts. -->
+<body data-screen="Marcadores del mundo" data-home="../index.html" data-source="src/client/ui/WorldMarker.luau" data-backdrop="dark">
+<script>
+(function () {
+  var WORDS = {
+    es: { full: "Normal", target: "Objetivo", alert: "Aviso", all: "Élite", swift: "Veloz", broken: "Rota", armoured: "Blindada", hit: "Herida",
+      room: "Siguiente sala", floor: "Siguiente planta", hint: "Cruza el portón abierto", roomTag: "Entre salas", floorTag: "Última sala",
+      down: "CAÍDO", reviving: "REANIMANDO", seconds: "3,2 s", downTag: "Caído", revivingTag: "Reanimando", name: "Gabo" },
+    en: { full: "Normal", target: "Target", alert: "Alert", all: "Elite", swift: "Swift", broken: "Broken", armoured: "Armoured", hit: "Hurt",
+      room: "Next room", floor: "Next floor", hint: "Go through the open gate", roomTag: "Between rooms", floorTag: "Last room",
+      down: "DOWN", reviving: "REVIVING", seconds: "3.2 s", downTag: "Down", revivingTag: "Reviving", name: "SortexGuy_Nocturno20" },
+  };
+  // One specimen of each thing carries the names, on the dark side.
+  function m(isNamed, name) { return isNamed ? ' data-m="' + name + '"' : ""; }
+  function chevron(cls, name, tone) {
+    return '<span class="rimmed ' + cls + '"' + name + '><span class="k-emblem" data-emblem="down" style="--tone: var(--ink)"></span><span class="k-emblem fill" data-emblem="down" style="--tone: var(' + tone + ')"></span></span>';
+  }
+  function over(up, html) { return '<div class="over" style="--up: ' + up + '">' + html + "</div>"; }
+
+  function enemy(tag, it, isNamed) {
+    var html = over(1.5, '<div class="k-bar life"' + m(isNamed, "HealthBack") + ' style="--tone: var(--danger); --v: ' + it.hp + '"></div>');
+    // The colour of an affix is its own (Config.ELITE_AFFIXES): these two are the nearest tokens.
+    if (it.armour != null) html += over(1.5, '<div class="k-bar armour"' + m(isNamed, "ArmorBack") + ' style="--tone: var(' + (it.affix || "--ember-core") + "); --v: " + it.armour + '"></div>');
+    if (it.isTarget) html += over(.9, chevron("target", m(isNamed, "TargetMark"), "--danger"));
+    if (it.isAlert) html += over(3.4, '<span class="k-marker alert"' + m(isNamed, "AlertDisc") + ' style="--tone: var(--ember)"><span class="k-emblem" data-emblem="alert" data-size="chip"></span></span>');
+    return '<div class="spec"><div class="body">' + html + '</div><span class="t-label">' + tag + "</span></div>";
+  }
+  function door(t, tag, title, isNamed) {
+    return '<div class="spec"><div class="gate"><div class="k-panel toned sign"' + m(isNamed, "DoorSign") + ' style="--tone: var(--vital)">' +
+      '<span class="t-title upper"' + m(isNamed, "Title") + ">" + title + '</span><span class="t-body c-parchment"' + m(isNamed, "Hint") + ">" + t.hint + "</span>" +
+      chevron("pointer", m(isNamed, "Pointer"), "--vital") + '</div></div><span class="t-label">' + tag + "</span></div>";
+  }
+  function fallen(t, share, isNamed) {
+    var isReviving = share > 0, tone = isReviving ? "var(--vital)" : "var(--ally)";
+    return '<div class="spec"><div class="fallen"><i class="ring" style="--tone: ' + tone + '"></i><i class="lying"></i>' +
+      '<div class="k-panel toned beacon"' + m(isNamed, "BeaconPlate") + ' style="--tone: ' + tone + '"><div class="words"><span class="t-data truncate who"' + m(isNamed, "Who") + ">" +
+      (isReviving ? t.reviving : t.name) + '</span><span class="t-data ' + (isReviving ? "c-vital" : "c-danger") + '"' + m(isNamed, "Status") + ">" + (isReviving ? t.seconds : t.down) + "</span></div>" +
+      '<div class="k-bar meter"' + m(isNamed, "ReviveBar") + ' style="--v: ' + share + '"></div></div></div><span class="t-label">' + (isReviving ? t.revivingTag : t.downTag) + "</span></div>";
+  }
+
+  var STATES = [
+    ["enemies", "Enemigos", "es", function (t, on) {
+      return enemy(t.full, { hp: 1 }) + enemy(t.hit, { hp: .35 }) + enemy(t.target, { hp: .7, isTarget: true }) + enemy(t.alert, { hp: .8, isTarget: true, isAlert: true }, on);
+    }],
+    ["elites", "Élites", "es", function (t, on) {
+      return enemy(t.armoured, { hp: 1, armour: 1 }) + enemy(t.swift, { hp: .8, armour: .4, affix: "--kinetic" }) + enemy(t.broken, { hp: .5, armour: 0 }) +
+        enemy(t.all, { hp: .6, armour: .75, isTarget: true, isAlert: true }, on);
+    }],
+    ["door-room", "Puerta", "es", function (t, on) { return door(t, t.roomTag, t.room, on); }],
+    ["door-floor", "Puerta · planta", "es", function (t, on) { return door(t, t.floorTag, t.floor, on); }],
+    ["downed", "Caído", "es", function (t, on) { return fallen(t, 0, on); }],
+    ["reviving", "Reanimando", "es", function (t, on) { return fallen(t, .36, on); }],
+    ["enemies-en", "Enemigos · inglés", "en", function (t, on) {
+      return enemy(t.full, { hp: 1 }) + enemy(t.hit, { hp: .35 }) + enemy(t.target, { hp: .7, isTarget: true }) + enemy(t.alert, { hp: .8, isTarget: true, isAlert: true }, on);
+    }],
+    ["door-en", "Puerta · inglés", "en", function (t, on) { return door(t, t.floorTag, t.floor, on); }],
+    ["downed-en", "Caído · inglés, nombre largo", "en", function (t, on) { return fallen(t, 0, on); }],
+    ["reviving-en", "Reanimando · inglés", "en", function (t, on) { return fallen(t, .36, on); }],
+  ];
+  STATES.forEach(function (state) {
+    var t = WORDS[state[2]];
+    document.write('<section data-state="' + state[0] + '" data-label="' + state[1] + '"><div class="pixels"><div class="arena dark">' + state[3](t, true) +
+      '</div><div class="arena bright">' + state[3](t, false) + "</div></div></section>");
+  });
+  document.addEventListener("mk:render", function (event) {
+    var metrics = event.detail.metrics;
+    var stud = (metrics.roomH * metrics.scale) / (2 * 70 * Math.tan(Math.PI / 12));
+    document.querySelectorAll(".pixels").forEach(function (layer) {
+      layer.style.setProperty("--stud", stud + "px");
+      layer.style.setProperty("--tall", Math.cos((50 * Math.PI) / 180));
+    });
+  });
+})();
+</script>
+</body>
+</html>

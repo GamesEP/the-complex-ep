@@ -15,39 +15,30 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
-local Slider = require(Client.ui.theme.Slider)
+local Kit = require(Client.ui.kit)
 
 local PreferencesApplier = require(script.Parent.Parent.PreferencesApplier)
-local ToggleRow = require(script.Parent.ToggleRow)
-
--- Over the window's stone (see ControlsModal).
-local CONTENT_Z = 5
-local TRACK_HEIGHT = 32
-local TRACK_HEIGHT_TOUCH = 44
 
 type Tab = "audio" | "graphics"
 -- A field's text is `settings.pref.<field>`, with a `.detail` for a switch.
-type Spec = { field: string }
+type Group = { section: string, name: string, sliders: { string }, switches: { string } }
 -- Only the on/off fields of `Preferences.Values`, which are what a render needs.
 export type Switches = { [string]: boolean }
 
-local SLIDERS: { [Tab]: { Spec } } = {
-	audio = {
-		{ field = "musicVolume" },
-		{ field = "sfxVolume" },
-	},
-	graphics = {
-		{ field = "screenShake" },
-	},
-}
+local PANES: { [Tab]: string } = { audio = "AudioPane", graphics = "GraphicsPane" }
 
-local SWITCHES: { [Tab]: { Spec } } = {
-	audio = {},
+local GROUPS: { [Tab]: { Group } } = {
+	audio = {
+		{ section = "volume", name = "VolumeSection", sliders = { "musicVolume", "sfxVolume" }, switches = {} },
+	},
 	graphics = {
-		{ field = "sceneShadows" },
-		{ field = "enemyShadows" },
-		{ field = "reducedGround" },
-		{ field = "reducedVfx" },
+		{ section = "camera", name = "CameraSection", sliders = { "screenShake" }, switches = {} },
+		{
+			section = "performance",
+			name = "PerformanceSection",
+			sliders = {},
+			switches = { "sceneShadows", "enemyShadows", "reducedGround", "reducedVfx" },
+		},
 	},
 }
 
@@ -70,27 +61,31 @@ end
 function PreferencesPanel.switches(values: Preferences.Values, previous: Switches?): Switches
 	local switches: Switches = {}
 	local same = previous ~= nil
-	for _, specs in pairs(SWITCHES) do
-		for _, spec in ipairs(specs) do
-			local value = (values :: any)[spec.field] == true
-			switches[spec.field] = value
-			same = same and previous ~= nil and previous[spec.field] == value
+	for _, groups in GROUPS do
+		for _, group in groups do
+			for _, field in group.switches do
+				local value = (values :: any)[field] == true
+				switches[field] = value
+				same = same and previous ~= nil and previous[field] == value
+			end
 		end
 	end
 	return if same and previous then previous else switches
 end
 
-local function slider(spec: Spec, order: number, values: any, touch: boolean): any
-	local field = spec.field
-	return React.createElement(Slider, {
+local function toggle(field: string)
+	PreferencesApplier.preview({ [field] = not shown(field) })
+	PreferencesApplier.commit()
+end
+
+local function slider(field: string, order: number, values: any): any
+	return React.createElement(Kit.Slider, {
 		name = field,
-		order = order,
-		zIndex = CONTENT_Z,
+		layoutOrder = order,
 		label = Text.t(`settings.pref.{field}`),
 		value = values:map(function(current: any): number
 			return current[field]
 		end),
-		trackHeight = if touch then TRACK_HEIGHT_TOUCH else TRACK_HEIGHT,
 		onChange = function(fraction: number)
 			preview(field, fraction)
 		end,
@@ -107,28 +102,42 @@ local function slider(spec: Spec, order: number, values: any, touch: boolean): a
 end
 
 -- What goes in the window's body. `values` is a binding of `Preferences.Values`.
-function PreferencesPanel.children(tab: Tab, values: any, switches: Switches, touch: boolean): { [string]: any }
+function PreferencesPanel.children(tab: Tab, values: any, switches: Switches, scrollRef: any): { [string]: any }
 	local children: { [string]: any } = {}
-	local sliders = SLIDERS[tab]
-	for order, spec in ipairs(sliders) do
-		children[spec.field] = slider(spec, order, values, touch)
+	local order = 0
+	local function add(name: string, make: (order: number) -> any)
+		order += 1
+		children[name] = make(order)
 	end
-	for index, spec in ipairs(SWITCHES[tab]) do
-		local field = spec.field
-		local value = switches[field]
-		children[field] = React.createElement(ToggleRow, {
-			order = #sliders + index,
-			label = Text.t(`settings.pref.{field}`),
-			detail = Text.t(`settings.pref.{field}.detail`),
-			value = value,
-			onToggle = function()
-				SoundPlayer.play("uiClick")
-				PreferencesApplier.preview({ [field] = not value })
-				PreferencesApplier.commit()
-			end,
-		})
+	for _, group in GROUPS[tab] do
+		add(group.name, function(at: number)
+			return React.createElement(Kit.Section, {
+				name = group.name,
+				title = Text.t(`settings.section.{group.section}`),
+				layoutOrder = at,
+			})
+		end)
+		for _, field in group.sliders do
+			add(field, function(at: number)
+				return slider(field, at, values)
+			end)
+		end
+		for _, field in group.switches do
+			add(field, function(at: number)
+				return React.createElement(Kit.ToggleRow, {
+					name = field,
+					id = field,
+					title = Text.t(`settings.pref.{field}`),
+					label = Text.t(`settings.pref.{field}.detail`),
+					isOn = switches[field],
+					onActivated = toggle,
+					layoutOrder = at,
+				})
+			end)
+		end
 	end
-	return children
+	-- Keyed by its tab, so each one has a scroll of its own that starts at the top.
+	return { [PANES[tab]] = React.createElement(Kit.List, { name = PANES[tab], scrollRef = scrollRef }, children) }
 end
 
 return PreferencesPanel

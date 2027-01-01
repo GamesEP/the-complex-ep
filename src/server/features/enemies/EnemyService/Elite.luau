@@ -12,6 +12,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BarColors = require(Shared.core.BarColors)
 local Config = require(Shared.core.Config)
 local Remotes = require(Shared.core.Net.Remotes)
 local Elites = require(Shared.features.enemies.Elites)
@@ -24,7 +25,6 @@ type Enemy = Types.Enemy
 -- Cosmetic: the armour bar sits just above the health bar, in the same BillboardGui.
 local ARMOR_BAR_HEIGHT = 0.55
 local ARMOR_BAR_GAP = 0.12
-local ARMOR_BAR_BACK = Color3.fromRGB(26, 24, 20)
 local AURA_FILL_TRANSPARENCY = 0.82
 local AURA_OUTLINE_TRANSPARENCY = 0.15
 local BREAK_BURST_COLOR = Color3.fromRGB(255, 236, 190)
@@ -59,7 +59,7 @@ local function buildArmorBar(enemy: Enemy, color: Color3): Frame?
 	local back = Instance.new("Frame")
 	back.Name = "ArmorBack"
 	back.Size = UDim2.fromScale(1, ARMOR_BAR_HEIGHT / total)
-	back.BackgroundColor3 = ARMOR_BAR_BACK
+	back.BackgroundColor3 = BarColors.TRACK
 	back.BorderSizePixel = 0
 	back.Parent = gui
 

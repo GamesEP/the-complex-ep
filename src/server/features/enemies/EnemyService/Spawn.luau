@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local BarColors = require(Shared.core.BarColors)
 local Config = require(Shared.core.Config)
 local Brain = require(Shared.features.enemies.Brain)
 local DifficultyScaling = require(Shared.features.enemies.DifficultyScaling)
@@ -98,6 +99,7 @@ local function pickVariant(kind: string, spec: any, requestedWeapon: string?): (
 	return spec.model, nil, nil
 end
 
+-- The client's `EnemyMarkers` outlines it.
 local function healthBar(body: BasePart, height: number): Frame
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Health"
@@ -107,15 +109,16 @@ local function healthBar(body: BasePart, height: number): Frame
 	gui.Adornee = body
 
 	local back = Instance.new("Frame")
+	back.Name = "HealthBack"
 	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+	back.BackgroundColor3 = BarColors.TRACK
 	back.BorderSizePixel = 0
 	back.Parent = gui
 
 	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
+	fill.Name = "HealthFill"
 	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(230, 70, 70)
+	fill.BackgroundColor3 = BarColors.ENEMY
 	fill.BorderSizePixel = 0
 	fill.Parent = back
 

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	How a screen gets on screen: one React root per ScreenGui, wrapped in the layout provider.
 
@@ -13,13 +14,27 @@ local React = require(Packages.react)
 local ReactRoblox = require(Packages["react-roblox"])
 
 local Scaled = require(script.Parent.DesignScale)
+local Theme = require(script.Parent.theme.Palette)
 
 local UI = {}
 
+export type Layer =
+	"HURT"
+	| "HUD"
+	| "BANNER"
+	| "STATION"
+	| "NEWS"
+	| "MOMENT"
+	| "MODAL"
+	| "NOTICE"
+	| "SETTINGS"
+	| "DEV"
+	| "CURSOR"
+	| "CURTAIN"
+
 export type Options = {
-	-- Above or below the other screens. A full-screen modal wants to be over the panels, on-screen
-	-- controls want to be under them, and most screens do not care. Default is 0.
-	displayOrder: number?,
+	-- Above or below the other screens, by its name in `Theme.LAYER`: `{ layer = "STATION" }`.
+	layer: Layer?,
 }
 
 export type Screen = {
@@ -41,8 +56,8 @@ function UI.mount(name: string, component: any, options: Options?): Screen
 	gui.IgnoreGuiInset = true
 	-- The text is already in the player's language: Roblox must not match it against a table of its own.
 	gui.AutoLocalize = false
-	if settings.displayOrder then
-		gui.DisplayOrder = settings.displayOrder
+	if settings.layer then
+		gui.DisplayOrder = (Theme.LAYER :: any)[settings.layer]
 	end
 	gui.Parent = playerGui
 
@@ -62,33 +77,6 @@ function UI.mount(name: string, component: any, options: Options?): Screen
 			gui:Destroy()
 		end,
 	}
-end
-
--- The layer for things that *are* the pointer, rather than things that are part of a panel: a
--- crosshair, a custom cursor, a drag ghost.
---
--- It exists because `DisplayOrder` is the only thing that decides between two ScreenGuis, so
--- something that must never be covered needs a ScreenGui of its own above all of them. Panels
--- sit at 0 and full-screen modals higher; this sits at 100. **Nothing clickable goes in here** —
--- it is above every button in the game and would swallow the press.
---
--- Built once and never destroyed: it is a layer, not a screen, and what is portalled into it
--- comes and goes with whatever owns it.
-local cursorLayer: ScreenGui? = nil
-
-function UI.cursorLayer(): ScreenGui
-	if cursorLayer then
-		return cursorLayer
-	end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Cursor"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.AutoLocalize = false
-	gui.DisplayOrder = 100
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	cursorLayer = gui
-	return gui
 end
 
 return UI

@@ -36,11 +36,6 @@ rendering nothing.
 position without a per-screen correction. The price: anything pinned to the top of the screen
 adds `Layout.inset()` back by hand, or it sits under Roblox's own bar on a phone.
 
-**`UI.cursorLayer()`** is a ScreenGui at DisplayOrder 100 for things that *are* the pointer — a
-crosshair, a drag ghost. `DisplayOrder` is the only thing that decides between two ScreenGuis, so
-something that must never be covered needs its own. Nothing clickable goes in it: it is above
-every button in the game and would swallow the press.
-
 ---
 
 ## Words
@@ -134,14 +129,15 @@ bindings.
 
 | Module | What it draws |
 |---|---|
-| `VitalsPanel` | Top-left column: the vitals plate, squadmates' rows (`SquadVitals`), passive badges, who brought the run's blessings and the timed buff chips (`Buffs`). |
+| `VitalsPanel` | Top-left column: the player's health, the squad's (`SquadVitals`), the passives, who brought the run's blessings and the timed buffs (`Buffs`). |
 | `SectorHeader` | Top-center: floor, room, difficulty, wave and hostiles, and the run's protocols. |
-| `BossHealthBar` | Bottom-center boss plate, when `read` finds a boss worth a bar. |
-| `UrgentOverlays` | Bottom-center: downed/revive, heavy charge, stun and grab escape, lifted above the boss bar when one is showing. |
+| `StyleBadge` | Top-right: the style letter, its meter and the squad's letter. |
+| `UrgentOverlays` | Bottom-center: heavy charge, stun, grab escape and downed/revive, in one stack over the boss's plate. |
+| `BossHealthBar` | That plate, when `read` finds a boss worth a bar. |
 | `HazardArc` | Bottom-right actuators for Attack, Dash, Block and the three ability slots. |
 
-Beside them, `Clock` is the per-frame sample, `Common` the cooldown maths and binding maps more
-than one zone uses, and `ProgressTrack` the bar every plate draws progress with.
+Beside them, `Clock` is the per-frame sample and `Common` the cooldown maths and binding maps more
+than one zone uses. Everything is drawn with `ui/kit`, from `ui-mockups/design/combat-hud.html`.
 
 **Hooks are called only in the root.** Every attribute, atom, binding and the Heartbeat
 subscription is called from the `CombatHud` component in `init`, in one fixed order; the zone
@@ -150,20 +146,30 @@ HUD holds in one place, in an order that cannot drift between files, and lets a 
 moved or deleted without touching one. The two custom hooks defined beside the zones —
 `Common.useTimerBinding` and `SquadVitals.useSquadVitals` — are called from the root too.
 
+**What comes and goes by the clock is mounted only while it is there.** A buff or a stun has no attribute
+that changes when it ends, so `Clock` keeps which ones are running in `stores/BuffStore`, whose atoms
+change only at those two edges. `Buffs.BuffStrip`, `VitalsPanel.Spare` (the passives and the credits, which
+give way when a buff would push them over the thumbstick) and the stun's plate read them with a `useAtom` of their
+own, the one exception to the rule above: a buff that starts renders its strip, and never the HUD. Ten
+buffs always mounted and hidden were 80 instances.
+
 **The per-frame work is `Clock.tick`**, run by the root's `useSignal(RunService.Heartbeat, …)`
 handler. It writes cooldown fills, countdowns, heavy charge and stun into the root's bindings and
 never sets state, so the screen does not re-render per frame.
+
+**A binding read from another is made once**, in `Common.useTimerBinding` or `Common.useCooling`: one made by
+a render is a new prop, and the kit's memo would render again everything that takes it.
 
 **To add a zone**, add a module under `CombatHud/` that takes props — bindings for anything that
 moves every frame — read whatever it needs in the root, and mount it among the root's
 `Scaled.Frame` children. Any hook it would need goes in the root and is passed down.
 
-**To add a timed buff**, add one entry to `Buffs.SPECS` (attribute, duration, colour, text id) and one
-more `Common.useTimerBinding(0)` to the root's `buffTimers`. `SPECS` drives both the chips and the
-timers `Clock` feeds, so chip *i* and timer *i* are the same buff by construction. The timers are
-written out rather than built in a loop because each is two hooks, and a hook count must never
-change between renders. Miss the second step and both the buff strip and `Clock` index a timer that
-does not exist, and the HUD errors.
+**To add a timed buff**, add one entry to `Buffs.SPECS`, above the buffs and with `isHarmful` if it is against
+the player: attribute, duration, colour and emblem (an id of
+the kit's, or boxes of its own in `combat/ui/BuffEmblems`, which `make ui-tokens` copies to the designs).
+`SPECS` drives the chips, the root's timers and what `Clock` feeds, so chip *i*, timer *i* and bit *i* of
+`BuffStore.running` are the same buff by construction. The timers are made in a loop over `SPECS`, whose
+length never changes.
 
 ---
 
@@ -201,11 +207,10 @@ only slow it down. Those are plain modules that write into a store; the store is
 reads.
 
 `ui/theme/Palette.luau` keeps the values and two imperative helpers for exactly those draw loops.
-`ui/theme/Widgets.luau` is the component half, re-exporting the palette so a colour is defined
-once however a thing is built. The visual tokens, shape grammar and HUD layout rules live in
+The components are `ui/kit/`. The visual tokens, shape grammar and HUD layout rules live in
 [ui-design-system.md](ui-design-system.md).
 
-Keep `Widgets.luau` small. It is for the three or four shapes every screen repeats. A widget only
+Keep the kit to the shapes several screens repeat. A widget only
 one screen uses belongs in that screen's folder, where it can change without anybody auditing the
 rest of the game.
 
@@ -233,6 +238,6 @@ comparing `AbsolutePosition`/`AbsoluteSize` — `AbsolutePosition` is inset-rela
 with a probe frame rather than reasoning about the inset.
 
 **What to look for at each size**: text whose `TextFits` is false, anything outside the viewport, texts of two
-panels that cross, and on touch a button with a side under 28 real pixels. A header too short for a finger
-keeps its look with a clear button around the chip (`RerollButton`). Whatever starts or closes something stays
+panels that cross, and on touch a button with a side under 28 real pixels. A line too short for a finger
+has an icon whose hit area hangs over it (`Kit.IconButton`), 8 units clear of what else is pressed. Whatever starts or closes something stays
 out of the scroll.

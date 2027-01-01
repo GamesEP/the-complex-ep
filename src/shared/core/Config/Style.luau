@@ -4,6 +4,16 @@
 local Config = {}
 
 Config.STYLE_LETTERS = { "D", "C", "B", "A", "S", "SS", "SSS" }
+-- In the same order: cold at D and hot at SSS.
+Config.STYLE_LETTER_COLORS = {
+	Color3.fromRGB(150, 156, 170),
+	Color3.fromRGB(110, 190, 255),
+	Color3.fromRGB(90, 225, 170),
+	Color3.fromRGB(255, 214, 80),
+	Color3.fromRGB(255, 150, 50),
+	Color3.fromRGB(255, 80, 70),
+	Color3.fromRGB(255, 60, 200),
+}
 -- Points needed to reach each letter, in `STYLE_LETTERS` order. Tuned after playtest feedback
 -- (letters climbed too slowly and fell too fast): one clean 3-hit combo plus a heavy reaches C,
 -- and S asks for a varied fight rather than a long one.

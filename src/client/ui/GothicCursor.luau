@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Procedural Dark Fantasy medieval iron dagger pointer (`docs/ui-design-system.md`).
+	Procedural Dark Fantasy medieval iron dagger pointer (ui-mockups/design/notices.html).
 
 	Deliberately a plain RenderStepped module (not React — CLAUDE.md: per-frame cursor motion never
 	wakes up the reconciler). Mounts directly into a `ScreenGui` with `ResetOnSpawn = false` and
@@ -69,24 +69,23 @@ local function buildDaggerRig(parent: ScreenGui): (Frame, Frame)
 	tipShadow.Rotation = 45
 	local tip = makePiece(rig, "BladeTip", UDim2.fromOffset(7, 7), UDim2.fromOffset(11, 5), Theme.TEXT, 12)
 	tip.Rotation = 45
-	local bladeShadow = makePiece(rig, "BladeShadow", UDim2.fromOffset(8, 17), UDim2.fromOffset(12, 14), Theme.INK, 10)
-	bladeShadow.BackgroundTransparency = 0.25
+	makePiece(rig, "BladeShadow", UDim2.fromOffset(8, 17), UDim2.fromOffset(12, 14), Theme.INK, 10)
 	local blade = makePiece(rig, "Blade", UDim2.fromOffset(6, 15), UDim2.fromOffset(11, 13), Theme.IRON_LIGHT, 12)
-	Theme.outline(blade, 1, Theme.INK)
+	Theme.outline(blade, Theme.HAIRLINE, Theme.INK)
 	makePiece(rig, "BladeRidge", UDim2.fromOffset(2, 14), UDim2.fromOffset(10, 12), Theme.TEXT, 13)
 
 	-- Antique bronze crossguard + dark grip + brass pommel jewel.
 	local guard = makePiece(rig, "Guard", UDim2.fromOffset(16, 4), UDim2.fromOffset(11, 21), Theme.GOLD_OLD, 14)
-	Theme.outline(guard, 1, Theme.INK)
+	Theme.outline(guard, Theme.HAIRLINE, Theme.INK)
 	local grip = makePiece(rig, "Grip", UDim2.fromOffset(4, 7), UDim2.fromOffset(11, 26), Theme.BRONZE_DARK, 13)
-	Theme.outline(grip, 1, Theme.INK)
+	Theme.outline(grip, Theme.HAIRLINE, Theme.INK)
 	local pommel = makePiece(rig, "Pommel", UDim2.fromOffset(6, 6), UDim2.fromOffset(11, 31), Theme.GOLD_OLD, 14)
-	Theme.round(pommel, 99)
-	Theme.outline(pommel, 1, Theme.INK)
+	Theme.round(pommel, Theme.CORNER_ROUND)
+	Theme.outline(pommel, Theme.HAIRLINE, Theme.INK)
 
 	-- Ember flare on click.
 	local ember = makePiece(rig, "ClickEmber", UDim2.fromOffset(10, 10), UDim2.fromOffset(11, 4), Theme.EMBER_CORE, 11)
-	Theme.round(ember, 99)
+	Theme.round(ember, Theme.CORNER_ROUND)
 	ember.BackgroundTransparency = 1
 
 	return anchor, ember
@@ -110,7 +109,7 @@ function GothicCursor.start()
 	gui.Name = "GothicCursor"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 250
+	gui.DisplayOrder = Theme.LAYER.CURSOR
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
@@ -203,7 +202,7 @@ function GothicCursor.start()
 			end
 		elseif customShown and input.UserInputType == Enum.UserInputType.MouseButton1 then
 			pressed = true
-			ember.BackgroundTransparency = 0.25
+			ember.BackgroundTransparency = 0
 		end
 	end)
 

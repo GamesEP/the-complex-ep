@@ -26,19 +26,30 @@ function Difficulty.get(id: any): Config.DifficultyDef
 	return Config.DIFFICULTIES[Config.DEFAULT_DIFFICULTY]
 end
 
--- The line under a difficulty selector: what the tier is like and what it multiplies, for a client.
-function Difficulty.summary(id: any): string
+-- What a tier multiplies, as a client shows it: to two significant figures, so 1.35 is 1.4.
+function Difficulty.figures(id: any): { count: number, damage: number, speed: number, health: number }
 	local def = Difficulty.get(id)
-	-- Two significant figures, so 1.35 is shown as 1.4.
 	local function short(multiplier: number): number
 		return tonumber(string.format("%.2g", multiplier)) or multiplier
 	end
-	return Text.t("difficulty.summary", {
-		description = Text.msg(`difficulty.{def.id}.description`),
+	return {
 		count = short(def.countMultiplier),
 		damage = short(def.damageMultiplier),
 		speed = short(def.speedMultiplier),
 		health = short(def.healthMultiplier),
+	}
+end
+
+-- The line under a difficulty selector: what the tier is like and what it multiplies, for a client.
+function Difficulty.summary(id: any): string
+	local def = Difficulty.get(id)
+	local figures = Difficulty.figures(id)
+	return Text.t("difficulty.summary", {
+		description = Text.msg(`difficulty.{def.id}.description`),
+		count = figures.count,
+		damage = figures.damage,
+		speed = figures.speed,
+		health = figures.health,
 	})
 end
 

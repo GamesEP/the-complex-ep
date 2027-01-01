@@ -1,8 +1,9 @@
 --!strict
 --[[
-	Per-frame overlays on an enemy that are not an attack's hit area: the overhead alert icon,
-	the stun halo, the axe enemy's in-hand axe hiding while its axe is thrown, the Paso Fantasma
-	parry glint, and its speed ribbons and afterimages.
+	Per-frame overlays on an enemy that are not an attack's hit area: the stun halo, the Golpe de
+	Gracia glow, the axe enemy's in-hand axe hiding while its axe is thrown, the Paso Fantasma parry
+	glint, and its speed ribbons and afterimages. All of it is in the world: what is interface, over
+	the enemy's head, is `EnemyMarkers`.
 
 	Like the telegraphs, each runs every frame for every rig from `stepRig`, builds its parts the
 	first frame they are needed and clears them the first frame they are not. The ribbons are the
@@ -81,32 +82,11 @@ local PHANTOM_BLADE_LIFETIME = 0.3
 local PHANTOM_BLADE_MIN_LENGTH = 0.05
 local PHANTOM_BLADE_LIGHT_EMISSION = 1
 
--- Overhead alert icon.
-local ALERT_SIZE = 56
-local ALERT_HEIGHT = 3.4 -- above the top of the body
-local ALERT_BOB = 0.32
-local ALERT_BOB_FREQ = 14
-local ALERT_TRIANGLE = "▲"
-local ALERT_OUTLINE_SIZE = 54
-local ALERT_OUTLINE_COLOR = Color3.fromRGB(22, 24, 30)
-local ALERT_FILL_SIZE = 44
-local ALERT_FILL_COLOR = Color3.fromRGB(255, 212, 38)
-local ALERT_MARK_SIZE = 24
-local ALERT_MARK_COLOR = Color3.fromRGB(20, 22, 28)
-
 -- Golpe de Gracia glow: a pulsing white-gold outline on an enemy the server marks `Finishable`.
 local FINISH_GLOW_COLOR = Color3.fromRGB(255, 240, 200)
 local FINISH_GLOW_FILL_TRANSPARENCY = 0.7
 local FINISH_GLOW_PULSE_FREQ = 6
 local FINISH_GLOW_PULSE = 0.25
-
--- "This one is after you" mark (CD-03): a small red chevron under the health bar, only on the
--- enemies the server says are targeting the local player. A billboard, not a Highlight: up to 25
--- enemies can target one player and Roblox draws only 31 Highlights in total.
-local TARGET_MARK_COLOR = Color3.fromRGB(255, 64, 52)
-local TARGET_MARK_SIZE = 22
-local TARGET_MARK_HEIGHT = 0.9 -- above the top of the body
-local localUserId = game:GetService("Players").LocalPlayer.UserId
 
 -- Stun halo.
 local STUN_STAR_COUNT = 3
@@ -197,18 +177,6 @@ local SMOKE_CLOAK_SPEC: Types.RigPartSpec = {
 	material = Enum.Material.ForceField,
 	shape = Enum.PartType.Ball,
 	transparency = 0.42,
-}
-
-type AlertLabelSpec = {
-	gui: BillboardGui,
-	name: string,
-	y: number,
-	scale: number,
-	font: Enum.Font,
-	text: string,
-	textSize: number,
-	color: Color3,
-	zIndex: number,
 }
 
 local makeVfxPart: Types.MakeVfxPart = nil :: any
@@ -352,90 +320,6 @@ function EnemyOverlays.updatePhantomTrails(
 	end
 end
 
-local function makeAlertLabel(spec: AlertLabelSpec)
-	local label = Instance.new("TextLabel")
-	label.Name = spec.name
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, spec.y)
-	label.Size = UDim2.fromScale(spec.scale, spec.scale)
-	label.BackgroundTransparency = 1
-	label.Font = spec.font
-	label.Text = spec.text
-	label.TextSize = spec.textSize
-	label.TextColor3 = spec.color
-	label.ZIndex = spec.zIndex
-	label.Parent = spec.gui
-end
-
--- Overhead yellow warning triangle with exclamation mark (`!`) shown above the head of grabbers
--- and single-sword Paso Fantasma units when activating their abilities.
-local function createAlertGui(body: BasePart): BillboardGui
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "EnemyAlertIcon"
-	gui.Size = UDim2.fromOffset(ALERT_SIZE, ALERT_SIZE)
-	gui.StudsOffset = Vector3.new(0, body.Size.Y / 2 + ALERT_HEIGHT, 0)
-	gui.AlwaysOnTop = true
-	gui.Adornee = body
-	gui.LightInfluence = 0
-
-	-- A dark triangle under a slightly smaller yellow one gives the fill an outline.
-	local bold, black = Enum.Font.GothamBold, Enum.Font.GothamBlack
-	makeAlertLabel({
-		gui = gui,
-		name = "TriangleOutline",
-		y = 0.5,
-		scale = 1,
-		font = bold,
-		text = ALERT_TRIANGLE,
-		textSize = ALERT_OUTLINE_SIZE,
-		color = ALERT_OUTLINE_COLOR,
-		zIndex = 1,
-	})
-	makeAlertLabel({
-		gui = gui,
-		name = "TriangleFill",
-		y = 0.51,
-		scale = 1,
-		font = bold,
-		text = ALERT_TRIANGLE,
-		textSize = ALERT_FILL_SIZE,
-		color = ALERT_FILL_COLOR,
-		zIndex = 2,
-	})
-	makeAlertLabel({
-		gui = gui,
-		name = "Exclamation",
-		y = 0.57,
-		scale = 0.6,
-		font = black,
-		text = "!",
-		textSize = ALERT_MARK_SIZE,
-		color = ALERT_MARK_COLOR,
-		zIndex = 3,
-	})
-
-	gui.Parent = body
-	return gui
-end
-
--- Overhead yellow warning triangle (`!`) for Grabber and single-sword Paso Fantasma abilities.
-local function updateAlertIcon(rig: Rig, clock: number)
-	if rig.attrs[Attr.Enemy.AlertIcon] == true then
-		local alert = rig.alertGui
-		if not alert or not alert.Parent then
-			alert = createAlertGui(rig.body)
-			rig.alertGui = alert
-		end
-		if alert then
-			local baseY = rig.body.Size.Y / 2 + ALERT_HEIGHT
-			alert.StudsOffset = Vector3.new(0, baseY + ALERT_BOB * math.abs(math.sin(clock * ALERT_BOB_FREQ)), 0)
-		end
-	else
-		clearRigPart(rig, "alertGui")
-	end
-end
-
--- Spinning golden stun halo (3 orbiting stars above head) while stunned.
 local function updateFinishGlow(rig: Rig, model: Model, clock: number)
 	local finishable = rig.attrs[Attr.Enemy.Finishable] == true
 	local glow = rig.finishGlow
@@ -464,41 +348,7 @@ local function updateFinishGlow(rig: Rig, model: Model, clock: number)
 	active.OutlineTransparency = FINISH_GLOW_PULSE * pulse
 end
 
-local function updateTargetMark(rig: Rig)
-	local targeted = rig.attrs[Attr.Enemy.TargetUserId] == localUserId
-	local mark = rig.targetMark
-	if not targeted then
-		if mark and mark.Enabled then
-			mark.Enabled = false
-		end
-		return
-	end
-	if mark then
-		if not mark.Enabled then
-			mark.Enabled = true
-		end
-		return
-	end
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "TargetMark"
-	gui.Size = UDim2.fromOffset(TARGET_MARK_SIZE, TARGET_MARK_SIZE)
-	gui.StudsOffset = Vector3.new(0, rig.body.Size.Y / 2 + TARGET_MARK_HEIGHT, 0)
-	gui.AlwaysOnTop = true
-	gui.LightInfluence = 0
-	gui.Adornee = rig.body
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
-	label.TextScaled = true
-	label.TextColor3 = TARGET_MARK_COLOR
-	label.TextStrokeTransparency = 0.4
-	label.Text = "▼"
-	label.Parent = gui
-	gui.Parent = rig.body
-	rig.targetMark = gui
-end
-
+-- Spinning golden stun halo (3 orbiting stars above head) while stunned.
 local function updateStunHalo(rig: Rig, pos: Vector3, isStunned: boolean, clock: number)
 	if not isStunned then
 		clearRigPartList(rig, "stunOrbs")
@@ -684,12 +534,10 @@ function EnemyOverlays.updateStatusOverlays(
 	serverNow: number,
 	clock: number
 )
-	updateAlertIcon(rig, clock)
 	updateRelicShield(rig, pos, serverNow, clock)
 	updateExpandedStatusOverlays(rig, pos, clock)
 	updateStunHalo(rig, pos, isStunned, clock)
 	updateFinishGlow(rig, model, clock)
-	updateTargetMark(rig)
 	updateAxeVisibility(rig, model)
 	updateParryGlint(rig, pos, parryTelegraph, clock)
 end

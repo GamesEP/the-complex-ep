@@ -31,6 +31,8 @@ export type SigilCache = {
 local CANVAS = 512
 local HALF = CANVAS * 0.5
 
+-- Nothing here has a colour of its own: `apply` tints every piece with the ability's before it shows.
+
 local function makeBar(
 	parent: Instance,
 	targets: { SigilTintTarget },
@@ -47,7 +49,6 @@ local function makeBar(
 	f.Position = UDim2.fromOffset(cx, cy)
 	f.Size = UDim2.fromOffset(w, h)
 	f.Rotation = rotDeg
-	f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	f.BackgroundTransparency = 1
 	f.BorderSizePixel = 0
 	f.Parent = parent
@@ -77,17 +78,15 @@ local function makeRing(
 	f.Position = UDim2.fromOffset(cx, cy)
 	f.Size = UDim2.fromOffset(w, h)
 	f.Rotation = rotDeg
-	f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	f.BackgroundTransparency = 1
 	f.BorderSizePixel = 0
 	f.Parent = parent
 
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.CornerRadius = UDim.new(0, HALF)
 	corner.Parent = f
 
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(255, 255, 255)
 	stroke.Thickness = thickness
 	stroke.Transparency = 1
 	stroke.Parent = f

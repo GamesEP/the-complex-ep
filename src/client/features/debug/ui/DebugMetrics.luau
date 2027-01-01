@@ -17,13 +17,13 @@ local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
-local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local DebugStore = require(script.Parent.Parent.stores.DebugStore)
 local CombatRecorder = require(script.Parent.Parent.CombatRecorder)
+local DevLayout = require(script.Parent.DevLayout)
 local DevPrimitives = require(script.Parent.DevPrimitives)
 
 local function formatPerfLine(world: Instance, emaDt: number): string
@@ -66,23 +66,19 @@ local function formatWorldLine(world: Instance): string
 	return string.format("F%d R%d/%d W%d · %s · %s", floor, room, roomCount, wave, runState:upper(), diff:upper())
 end
 
-local function formatPlayerLine(player: Player): string
+local function formatHealthLine(player: Player): string
 	local hp = math.floor(tonumber(player:GetAttribute(Attr.Player.Health)) or 0)
 	local maxHp = math.floor(tonumber(player:GetAttribute(Attr.Player.MaxHealth)) or Config.PLAYER_MAX_HEALTH)
+	local dashCharges = tonumber(player:GetAttribute(Attr.Player.DashCharges)) or 1
+	return string.format("HP %d/%d · Dash %d", hp, maxHp, dashCharges)
+end
+
+local function formatStatsLine(player: Player): string
 	local upgDmg = (tonumber(player:GetAttribute(Attr.Player.UpgradeDamageMult)) or 1)
 		* (tonumber(player:GetAttribute(Attr.Player.DebugDamageMult)) or 1)
 	local upgSpd = tonumber(player:GetAttribute(Attr.Player.UpgradeSpeedMult)) or 1
 	local upgCdr = tonumber(player:GetAttribute(Attr.Player.UpgradeCooldownMult)) or 1
-	local dashCharges = tonumber(player:GetAttribute(Attr.Player.DashCharges)) or 1
-	return string.format(
-		"HP %d/%d · Dmg %.2fx · Spd %.2fx · CDR %.2fx · Dash %d",
-		hp,
-		maxHp,
-		upgDmg,
-		upgSpd,
-		upgCdr,
-		dashCharges
-	)
+	return string.format("Dmg %.2fx · Spd %.2fx · CDR %.2fx", upgDmg, upgSpd, upgCdr)
 end
 
 local function formatFlagsLine(world: Instance, player: Player): string
@@ -120,24 +116,14 @@ local function formatFlagsLine(world: Instance, player: Player): string
 	return if #tags > 0 then table.concat(tags, " · ") else "ESTÁNDAR"
 end
 
-local function metricRow(text: any, font: Enum.Font, textSize: number, color: Color3, order: number)
-	return React.createElement("TextLabel", {
-		Size = UDim2.new(1, 0, 0, 14),
-		BackgroundTransparency = 1,
-		Font = font,
-		TextSize = textSize,
-		TextColor3 = color,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = text,
-		LayoutOrder = order,
-	})
-end
+local GAP = Kit.Theme.SPACE.XXS
 
 local function DebugMetrics(props: { world: Instance, player: Player })
 	local metrics = Scaled.useLayout()
 	local perfText, setPerfText = React.useBinding("FPS -- · -- ms")
 	local worldText, setWorldText = React.useBinding("F1 R1/5 W1")
-	local playerText, setPlayerText = React.useBinding("HP --/--")
+	local healthText, setHealthText = React.useBinding("HP --/--")
+	local statsText, setStatsText = React.useBinding("")
 	local combatText, setCombatText = React.useBinding("LOCOMOTION")
 	local flagsText, setFlagsText = React.useBinding("")
 
@@ -154,64 +140,47 @@ local function DebugMetrics(props: { world: Instance, player: Player })
 
 		setPerfText(formatPerfLine(props.world, emaDtRef.current))
 		setWorldText(formatWorldLine(props.world))
-		setPlayerText(formatPlayerLine(props.player))
+		setHealthText(formatHealthLine(props.player))
+		setStatsText(formatStatsLine(props.player))
 		setCombatText(CombatRecorder.formatLiveLine())
 		setFlagsText(formatFlagsLine(props.world, props.player))
 	end)
 
-	return React.createElement(ui.Panel, {
+	local function line(name: string, text: any, order: number, isLit: boolean?): any
+		return React.createElement(DevPrimitives.Line, {
+			name = name,
+			text = text,
+			color = if isLit then Kit.Theme.DEV_ACCENT else nil,
+			layoutOrder = order,
+		})
+	end
+	return React.createElement(DevPrimitives.Panel, {
 		name = "DebugMetricsBar",
-		width = math.min(340, metrics.room.X - 2 * ui.MARGIN),
-		padding = 8,
-		transparency = 0.12,
-		accentColor = ui.VITAL,
-		accent = "left",
-		anchorPoint = Vector2.new(1, 0),
-		position = UDim2.fromOffset(metrics.room.X - ui.MARGIN, Layout.inset() + 12),
+		size = UDim2.new(1, 0, 0, DevLayout.metricsHeight(metrics)),
+		isOverlay = true,
+		layoutOrder = 1,
 	}, {
-		Layout = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 2),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Perf = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 20),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			LayoutOrder = 1,
-		}, {
-			Label = React.createElement("TextLabel", {
-				Size = UDim2.new(1, -26, 1, 0),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = 11,
-				TextColor3 = ui.VITAL,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = perfText,
-			}),
-			CloseWrap = React.createElement("Frame", {
-				Size = UDim2.fromOffset(22, 20),
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-			}, {
-				CloseBtn = React.createElement(DevPrimitives.ChipButton, {
-					text = "×",
-					width = 22,
-					height = 20,
-					padX = 0,
-					accent = ui.STRIKE,
+		Top = React.createElement(DevPrimitives.OverlayTop, {
+			height = DevLayout.topHeight(metrics, 6, GAP),
+			actionsWidth = DevLayout.hit(metrics),
+			gap = GAP,
+			actions = {
+				MetricsClose = React.createElement(DevPrimitives.CloseButton, {
+					name = "MetricsClose",
+					order = 2,
 					onActivated = function()
 						DebugStore.setOverlay("metrics", false)
 					end,
 				}),
-			}),
+			},
+		}, {
+			Perf = line("Perf", perfText, 1, true),
+			World = line("World", worldText, 2),
+			Health = line("Health", healthText, 3),
+			Stats = line("Stats", statsText, 4),
+			Combat = line("Combat", combatText, 5),
+			Flags = line("Flags", flagsText, 6, true),
 		}),
-		World = metricRow(worldText, ui.MONO_FONT, 11, ui.TEXT, 2),
-		Player = metricRow(playerText, ui.MONO_FONT, 11, ui.KINETIC, 3),
-		Combat = metricRow(combatText, ui.MONO_FONT, 10, ui.KINETIC, 4),
-		Flags = metricRow(flagsText, ui.DISPLAY_FONT, 10, ui.HAZARD, 5),
 	})
 end
 

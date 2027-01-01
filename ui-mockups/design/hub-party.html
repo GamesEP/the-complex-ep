@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Portal del Santuario · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: how each tab divides the body, and what a compact screen shows of it.
+     Everything else is a kit class. Built as src/client/features/party/ui/HubPartyUi/. */
+  .party { --w: 1040px; --h: 560px; }
+  .is-touch .party { --h: 600px; }
+  .party > .k-window-body { flex-direction: column; gap: var(--space-s); }
+  .tab { flex: 1 1 0; min-height: 0; display: flex; gap: var(--space-l); }
+  /* Two panes of a wide body; a compact one shows one of them. */
+  .k-pane.side { flex: none; width: calc((100% - var(--space-l)) * var(--share, .45)); }
+  .k-pane.main { flex: 1 1 0; }
+  .k-pane.scroll { overflow-y: auto; scrollbar-width: none; }
+  .is-compact .wide, .is-wide .small { display: none; }
+
+  /* A pane of rows two by two, where there is room for it. */
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); flex: none; }
+  .is-portrait .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid > .k-btn { width: 100%; height: var(--control-row); }
+  .k-choices { --columns: 2; }
+  .is-compact:not(.is-portrait) .k-choices { --columns: 4; }
+
+  /* An invitation: over the tab, and on a compact screen inside its pane. Held upright it is a panel,
+     with the answers on a line of their own. Two touch buttons need more than a row's height. */
+  .invite { --trail: 264px; }
+  .is-touch .k-row.invite { height: calc(var(--control-hit) + 2 * var(--space-s)); }
+  .k-panel.invite, .k-panel.notice { display: flex; flex: none; }
+  .k-panel.invite { padding: var(--space-m) var(--space-m) var(--space-m) calc(var(--space-m) + var(--accent-width)); --tone: var(--ember); }
+  .k-panel.invite > .answers { display: flex; gap: var(--space-s); }
+  .k-panel.invite > .answers > .k-btn { flex: 1 1 0; }
+  .is-portrait .flat, body:not(.is-portrait) .upright { display: none; }
+  /* On a compact screen the second button is beside what is selected, and the footer has one line. */
+  .cell { display: flex; gap: var(--space-s); min-width: 0; }
+  .cell > .k-row { flex: 1 1 0; width: auto; min-width: 0; }
+  .cell > .k-btn { flex: none; width: 136px; height: var(--control-row); }
+  .is-compact .party > .k-window-footer > .second { display: none; }
+  .agents .k-row { --trail: 120px; }
+  .products .k-row { --trail: 64px; }
+  .toggles .k-row { --trail: 48px; }
+  .party p:not(.k-empty) { margin: 0; }
+
+  /* The detail of a product: its head, its words, and at the bottom who fills each slot. */
+  .detail-head { display: flex; gap: var(--space-m); flex: none; height: var(--icon-card); }
+  .detail-head > .words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-s); padding-top: var(--space-xs); }
+  .detail-head .tags { display: flex; gap: var(--space-s); }
+  .rest { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  .k-pane.main.detail { gap: var(--space-m); }
+  /* One column that scrolls, as it shares the sheet with an invitation and the second button. */
+  .is-compact .k-pane.main.detail { overflow-y: auto; scrollbar-width: none; }
+  .is-compact .k-pane.main.detail > .rest { flex: none; }
+
+  /* A compact screen goes from the list to the detail of what was pressed. */
+  .party .back { display: none; }
+  .is-compact .party.is-step .back { display: inline-flex; }
+  .is-compact .party.is-step > .k-tabs, .is-compact .party.is-step .products.side,
+  .is-compact .party:not(.is-step) .k-pane.detail, .is-compact .party.no-footer > .k-window-footer { display: none; }
+  .is-compact .k-pane.side { width: 100%; }
+</style>
+</head>
+<!-- Built as: src/client/features/party/ui/HubPartyUi/ -->
+<body data-screen="Portal del Santuario · diseño" data-source="src/client/features/party/ui/HubPartyUi/init.luau"
+      data-backdrop="lobby" data-home="../index.html">
+
+<script>
+(function () {
+  // Config.DIFFICULTY_ORDER, PROTOCOL_ORDER, PRODUCT_ORDER and src/shared/core/Strings/es.luau.
+  var DIFFICULTIES = [["easy", "FÁCIL"], ["normal", "NORMAL"], ["hard", "DIFÍCIL"], ["deadzone", "ZONA MUERTA"]];
+  var SUMMARY = "Equilibrio estándar de la fortaleza.  ·  Enemigos ×1  ·  Daño ×1  ·  Vel. ×1  ·  Vida ×1";
+  var PROTOCOLS = [
+    ["horde", "Horda", "25% más enemigos por oleada", "+10%"],
+    ["steel", "Acero", "+1 élite por oleada, desde la planta 1", "+10%"],
+    ["haste", "Prisa", "Los enemigos se mueven un 15% más rápido", "+10%"],
+    ["blood", "Sangre Cara", "Los enemigos hacen un 25% más de daño", "+10%"],
+    ["drought", "Sequía", "Los drops de curación curan un 50% menos", "+5%"],
+    ["frailBond", "Lazo Frágil", "Revivir a un compañero cuesta 2 segundos más", "+5%"],
+  ];
+  var PRODUCTS = [
+    { id: "groupRevive", icon: "heart", title: "Revivir al grupo", effect: "Levanta a todo el grupo", price: 25 },
+    { id: "edge", icon: "attack", title: "Bendición del Filo", effect: "+8% de daño a todo el grupo, una run", price: 15, slot: 1 },
+    { id: "bulwark", icon: "block", title: "Bendición del Baluarte", effect: "+20 de vida máxima a todo el grupo, una run", price: 15, slot: 1 },
+    { id: "wind", icon: "dash", title: "Bendición del Viento", effect: "+6% de velocidad a todo el grupo, una run", price: 15, slot: 1 },
+    { id: "fortune", icon: "ash", title: "Bendición de la Fortuna", effect: "+25% de Cenizas a todo el grupo, una run", price: 10, slot: 2 },
+    { id: "ashBoost", icon: "plus", title: "Impulso de Cenizas", effect: "+50% de Cenizas para ti, 60 minutos", price: 49,
+      more: "El tiempo corre aunque no estés conectado." },
+  ];
+  var AGENTS = [
+    { id: 2, name: "Bruno", label: "2/4 · DIFÍCIL", tag: "Abierto", tone: "--vital" },
+    { id: 3, name: "Caro", label: "2/4 · DIFÍCIL", tag: "Abierto", tone: "--vital" },
+    { id: 4, name: "Dani", label: "3/4 · NORMAL", tag: "Privado" },
+    { id: 5, name: "Elena", label: "Solo en el vestíbulo" },
+    { id: 6, name: "Fabio", label: "Solo en el vestíbulo" },
+    { id: 7, name: "Gema", label: "4/4 · ZONA MUERTA", tag: "Abierto" },
+    { id: 8, name: "Hugo", label: "2/4 · NORMAL", tag: "Abierto", tone: "--vital" },
+  ];
+  var SQUADS = {
+    solo: [{ id: 1, name: "Ana (tú)", label: "Sin grupo", icon: "person" }],
+    leader: [{ id: 1, name: "Ana (tú)", label: "Líder", icon: "crown" }, { id: 2, name: "Bruno", label: "Miembro", icon: "person" }, { id: 3, name: "Caro", label: "Miembro", icon: "person" }],
+    member: [{ id: 2, name: "Bruno", label: "Líder", icon: "crown" }, { id: 1, name: "Ana (tú)", label: "Miembro", icon: "person" }],
+  };
+  SQUADS.full = SQUADS.leader.concat([{ id: 4, name: "Dani", label: "Miembro", icon: "person" }]);
+
+  var STATES = [
+    { id: "solo", label: "Escuadrón · sin grupo" },
+    { id: "leader", label: "Escuadrón · líder", squad: "leader" },
+    { id: "full", label: "Escuadrón · completo", squad: "full", bonus: "+15%", blessing: true },
+    { id: "member", label: "Escuadrón · miembro", squad: "member" },
+    { id: "kick", label: "Escuadrón · compañero elegido", squad: "leader", picked: 3 },
+    { id: "confirm-kick", label: "Confirmar expulsión", squad: "leader", picked: 3, modal: "kick" },
+    { id: "confirm-leave", label: "Confirmar salida", squad: "leader", modal: "leave" },
+    { id: "launching", label: "Desplegando", squad: "leader", launching: true },
+    { id: "launch-failed", label: "El inicio falló", squad: "leader", notice: ["El viaje falló. El grupo puede reintentar.", "--danger"] },
+    { id: "notice-long", label: "Aviso que no cabe abajo", squad: "leader", picked: 3, notice: ["Protocolos desactivados: falta la primera victoria de Bruno y Caro.", "--ember"], isLong: true },
+    { id: "invited", label: "Invitación con el portal abierto", invite: true },
+    { id: "invited-roster", label: "Invitación en Agentes", tab: "roster", agent: 2, invite: true },
+    { id: "invited-blessing", label: "Invitación en una bendición", tab: "blessings", product: "edge", invite: true },
+    { id: "focus", label: "Foco de mando", squad: "leader", focus: "Member_2" },
+    { id: "roster", label: "Agentes · nadie elegido", tab: "roster" },
+    { id: "roster-join", label: "Agentes · unirse", tab: "roster", agent: 2 },
+    { id: "roster-invite", label: "Agentes · invitar", tab: "roster", squad: "leader", agent: 5 },
+    { id: "roster-move", label: "Agentes · de otro grupo abierto", tab: "roster", squad: "leader", agent: 8 },
+    { id: "confirm-move", label: "Confirmar el cambio de grupo", tab: "roster", squad: "leader", agent: 8, modal: "move" },
+    { id: "roster-blocked", label: "Agentes · no se puede", tab: "roster", squad: "member", agent: 4, blocked: "Su grupo es privado" },
+    { id: "invite-sent", label: "Agentes · invitación enviada", tab: "roster", squad: "leader", agent: 5, notice: ["Invitación enviada a Elena.", "--kinetic"] },
+    { id: "roster-empty", label: "Agentes · vacío", tab: "roster", empty: true },
+    { id: "protocols", label: "Protocolos · líder", tab: "protocols", squad: "leader", on: ["horde", "drought"], bonus: "+15%" },
+    { id: "protocols-trial", label: "Protocolos · reto semanal", tab: "protocols", squad: "leader", on: ["horde", "steel"], trial: true, bonus: "+20%" },
+    { id: "protocols-member", label: "Protocolos · miembro", tab: "protocols", squad: "member", on: ["horde"], bonus: "+10%", off: true, trialOff: true, status: "Los elige el líder" },
+    { id: "protocols-locked", label: "Protocolos · bloqueados", tab: "protocols", off: true, isLocked: true, status: "Completa una run para desbloquear" },
+    { id: "blessings", label: "Bendiciones · nada elegido", tab: "blessings", blessing: true },
+    { id: "blessing-buy", label: "Bendiciones · comprar", tab: "blessings", blessing: true, product: "wind" },
+    { id: "blessing-owned", label: "Bendiciones · con cargas", tab: "blessings", product: "edge" },
+    { id: "blessing-armed", label: "Bendiciones · preparada", tab: "blessings", blessing: true, product: "edge" },
+    { id: "blessing-busy", label: "Bendiciones · confirmando", tab: "blessings", product: "wind", phase: "Confirmando…", why: "Esperando la confirmación de Roblox." },
+    { id: "blessing-failed", label: "Bendiciones · sin precio", tab: "blessings", product: "wind", phase: "Sin precio", why: "Roblox no da el precio. Se lo pedimos otra vez." },
+  ];
+
+  function m(name) { return name ? ' data-m="' + name + '"' : ""; }
+  function emblem(id, size, off) { return '<span class="k-emblem' + (off ? " is-off" : "") + '" data-emblem="' + id + '" data-size="' + size + '"></span>'; }
+  function tag(text, tone, name) { return '<span class="k-tag"' + (tone ? ' style="--tone: var(' + tone + ')"' : "") + m(name) + ">" + text + "</span>"; }
+  function section(title, detail, name) { return '<div class="k-section"' + m(name) + ">" + title + (detail ? "<span>" + detail + "</span>" : "") + "</div>"; }
+  function fact(label, value, name, tone) {
+    return '<div class="k-fact"' + m(name) + (tone ? ' style="--tone: var(' + tone + ')"' : "") + '><span class="k-fact-label">' + label + "</span>" + value + "</div>";
+  }
+  function button(text, kind, name, off, noEnter) {
+    return '<button class="k-btn ' + kind + (off ? " is-disabled" : "") + '"' + m(name) + (noEnter ? ' data-enter="off"' : "") + ">" + text + "</button>";
+  }
+  function row(s, o) {
+    var cls = "k-row" + (o.isSelected ? " is-selected" : "") + (o.isOff ? " is-disabled" : "") + (o.isStatic ? " is-static" : "") + (s.focus === o.name ? " is-focus" : "") + (o.cls ? " " + o.cls : "");
+    return '<div role="button" class="' + cls + '"' + m(o.name) + ">" + (o.icon || "") + '<span class="k-row-text"><span class="k-row-title">' + o.title + "</span>" +
+      (o.label ? '<span class="k-row-label">' + o.label + "</span>" : "") + "</span>" + (o.trailing ? '<span class="k-row-trailing">' + o.trailing + "</span>" : "") + "</div>";
+  }
+
+  // News.luau
+  var ASKS = "Bruno te convoca a su escuadrón", LEFT = "Quedan 19 s";
+  function answers() { return button("Rechazar", "quiet inline", "Decline") + button("Aceptar", "inline", "Accept"); }
+  function inviteRow(s, cls) {
+    return row(s, { name: "Invite", cls: "invite " + cls, isStatic: true, icon: emblem("person", "chip"), title: ASKS, label: LEFT, trailing: answers() });
+  }
+  // What a compact pane starts with.
+  function top(s) {
+    return !s.invite ? "" : inviteRow(s, "small flat") +
+      '<div class="k-panel toned invite small upright" data-m="Invite"><span class="t-title">' + ASKS + '</span><span class="t-label c-muted upper">' + LEFT + '</span><div class="answers">' + answers() + "</div></div>";
+  }
+  function cell(row, button) { return '<div class="cell">' + row + (button || "") + "</div>"; }
+
+  // SquadPanel.luau
+  function member(s, who, canKick, index) {
+    return row(s, { name: "Member_" + (index + 1), icon: emblem(who.icon, "chip"), title: who.name, label: who.label, isSelected: s.picked === who.id, isStatic: !canKick || who.id === 1 });
+  }
+  function free(s, slot) { return row(s, { name: "Free_" + slot, icon: emblem("plus", "chip", true), title: "Hueco libre", isOff: true, isStatic: true }); }
+  function squadTab(s) {
+    var squad = SQUADS[s.squad || "solo"], isLeader = s.squad !== "member", canChoose = isLeader && !s.launching, canKick = canChoose && !!s.squad;
+    var members = squad.map(function (who, index) { return member(s, who, canKick, index); });
+    var frees = [];
+    for (var slot = squad.length + 1; slot <= 4; slot++) frees.push(free(s, slot));
+    var difficulty = canChoose
+      ? section("Dificultad", "5 plantas · 25 salas", "DifficultyTitle") + '<div class="k-choices" data-m="Difficulty">' + DIFFICULTIES.map(function (d) {
+          return '<button class="k-tab' + (d[0] === "normal" ? " is-selected" : "") + '" data-m="Tab_' + d[0] + '">' + d[1] + "</button>"; }).join("") + "</div>"
+      : section("La run", "5 plantas · 25 salas", "DifficultyTitle") + '<div class="k-facts">' + fact("Dificultad", "NORMAL", "DifficultyFact") + "</div>";
+    var summary = '<p class="t-body c-parchment" data-m="Summary">' + SUMMARY + "</p>";
+    var facts = '<div class="k-facts">' + (s.squad && !canChoose ? fact("Grupo", "Abierto", "AccessFact") : "") +
+      fact("Protocolos", s.bonus || "Ninguno", "ProtocolsFact", s.bonus && "--focus") + fact("Bendiciones", s.blessing ? "Filo" : "Ninguna", "BlessingsFact", s.blessing && "--focus") + "</div>";
+    var access = s.squad && canChoose ? row(s, { name: "Access", title: "Grupo abierto", label: "Cualquiera puede unirse", trailing: '<i class="k-switch is-on"></i>' }) : "";
+    var wide = '<div class="k-pane side scroll wide" data-m="SquadPane">' + section("Escuadrón", squad.length + "/4", "SquadTitle") + members.join("") + frees.join("") + "</div>" +
+      '<div class="k-pane main scroll wide" data-m="RunPane">' + difficulty + summary + access + '<div class="k-divider"></div>' + facts + "</div>";
+    var cells = members.map(function (html, index) { return cell(html, s.picked === squad[index].id && button("Expulsar", "danger small", "Secondary")); });
+    var last = !s.squad ? button("Crear grupo", "", "Create") : squad.length % 2 ? frees[0] : "";
+    var small = '<div class="k-pane main scroll small" data-m="SquadPane">' + top(s) + '<div class="grid" data-m="Members">' + cells.join("") + last + "</div>" + difficulty + summary + access + '<div class="k-divider"></div>' + facts +
+      (s.squad ? button("Salir del grupo", "danger block", "Leave", s.launching) : "") + "</div>";
+    return wide + small;
+  }
+
+  // HubRosterPanel.luau. Alone, a group is joined; in one already, others are brought to it.
+  function offerOf(s) {
+    var canJoin = s.agent === 2 || s.agent === 8;
+    return { first: s.blocked || (canJoin && !s.squad) ? "Unirse" : "Invitar", second: !canJoin ? "" : s.squad ? "Unirse" : "Invitar" };
+  }
+  function rosterTab(s) {
+    if (s.empty) return '<div class="k-pane main agents" data-m="RosterPane"><p class="k-empty">No hay otros agentes en este Hub todavía. Puedes iniciar en solitario o crear un grupo abierto.</p></div>';
+    var mine = (SQUADS[s.squad] || []).map(function (who) { return who.id; });
+    return '<div class="k-pane main scroll agents" data-m="RosterPane">' + top(s) + '<div class="grid" data-m="Agents">' + AGENTS.map(function (a, index) {
+      var isMine = mine.indexOf(a.id) >= 0;
+      var offer = offerOf(s);
+      return cell(row(s, { name: "Agent_" + (index + 1), icon: emblem("person", "chip"), title: a.name, label: a.label, isSelected: s.agent === a.id,
+        trailing: isMine ? tag("Tu grupo", "--gold-old") : a.tag ? tag(a.tag, a.tone) : "" }), s.agent === a.id && offer.second && button(offer.second, "small", "Secondary"));
+    }).join("") + "</div></div>";
+  }
+
+  // ProtocolsPanel.luau
+  function protocolsTab(s) {
+    var on = s.on || [];
+    var trial = row(s, { name: "Protocol_trial", icon: '<i class="k-check' + (s.trial ? " is-on" : "") + '"></i>', title: "Reto semanal · Horda + Acero", isOff: s.trialOff });
+    var prize = '<p class="t-body c-parchment" data-m="TrialPrize">+300 Cenizas al superar la planta 3</p>';
+    var total = fact("Cenizas extra", s.bonus || "+0%", "Total", s.bonus && "--focus");
+    var status = '<p class="t-body ' + (s.isLocked ? "c-focus" : "c-muted") + '" data-m="Status">' + (s.status || "Se suman a la dificultad") + "</p>";
+    var toggles = PROTOCOLS.map(function (p) {
+      var isOn = on.indexOf(p[0]) >= 0;
+      return row(s, { name: "Protocol_" + p[0], icon: '<i class="k-check' + (isOn ? " is-on" : "") + '"></i>', title: p[1], label: p[2], isOff: s.off, trailing: '<span class="t-data ' + (isOn ? "c-focus" : "c-text") + '">' + p[3] + "</span>" });
+    }).join("");
+    return '<div class="k-pane side scroll wide" style="--share: .4" data-m="TrialPane">' + trial + prize + '<div class="k-divider"></div>' + total + status + "</div>" +
+      '<div class="k-pane main scroll toggles wide" data-m="TogglesPane">' + toggles + "</div>" +
+      '<div class="k-pane main scroll toggles small" data-m="TogglesPane">' + top(s) + total + status + trial + prize + toggles + "</div>";
+  }
+
+  // BlessingsPanel.luau
+  function slots(s) {
+    return '<div class="k-facts">' + fact("Combate", s.blessing ? "Filo · Ana" : "Vacío", "Slot_1", s.blessing ? "--focus" : "--muted") + fact("Cenizas", "Vacío", "Slot_2", "--muted") + "</div>";
+  }
+  function blessingsTab(s) {
+    var list = PRODUCTS.map(function (p) {
+      var isBusy = s.phase && s.product === p.id;
+      var label = isBusy ? s.phase : p.id === "edge" ? "×2" + (s.blessing ? " · Preparada" : "") : "";
+      return row(s, { name: "Product_" + p.id, icon: emblem(p.icon, "chip"), title: p.title, label: label, isSelected: s.product === p.id, trailing: isBusy ? "" : '<span class="t-data">' + p.price + " R$</span>" });
+    }).join("");
+    var p = PRODUCTS.filter(function (x) { return x.id === s.product; })[0];
+    var side = '<div class="k-pane side scroll products" data-m="ListPane">' + top(s) + '<div class="small">' + slots(s) + "</div>" + list + "</div>";
+    var status = '<p class="t-body c-muted" data-m="Status">Cada carga dura una run y no caduca</p>';
+    if (!p) return side + '<div class="k-pane main detail" data-m="DetailPane"><p class="k-empty">Elige una bendición para ver qué hace.</p><div class="k-divider"></div>' + slots(s) + "</div>";
+    var isOwned = p.id === "edge";
+    return side + '<div class="k-pane main detail" data-m="DetailPane">' + top(s) + '<div class="detail-head">' + emblem(p.icon, "card") + '<div class="words"><span class="t-panel-title c-gold upper truncate" data-m="Name">' + p.title + "</span>" +
+      '<span class="tags">' + (isOwned ? tag("×2", "--text", "OwnedTag") + (s.blessing ? tag("Preparada", "--focus", "ArmedTag") : "") : "") + "</span></div></div>" +
+      '<div class="rest k-stack"><p class="t-body c-parchment" data-m="Effect">' + (s.why || p.effect) + "</p>" + status + "</div>" + (isOwned ? button(s.blessing ? "Quitar" : "Preparar", "block small", "Secondary") : "") + '<div class="k-divider"></div>' + slots(s) + "</div>";
+  }
+
+  // HubPartyUi/Footer.luau
+  function footer(s) {
+    var reason = "", tone = "", primary, before = "";
+    var tab = s.tab || "squad";
+    if (tab === "squad" || tab === "protocols") {
+      var isMember = s.squad === "member";
+      primary = button(s.launching ? "Desplegando…" : "Iniciar run", "primary", "Primary", isMember || s.launching);
+      if (isMember) reason = "Solo el líder puede iniciar";
+      if (tab === "squad") {
+        if (s.squad) before = button("Salir", "danger tertiary wide", "Tertiary", s.launching);
+        if (s.picked) before += "@" + button("Expulsar", "danger second", "Secondary");
+        else if (!s.squad) before += "@" + button("Crear grupo", "wide", "Secondary");
+      }
+    } else if (tab === "roster") {
+      var a = s.agent, offer = offerOf(s);
+      primary = button(offer.first, "primary", "Primary", !a || s.blocked);
+      if (offer.second) before = "@" + button(offer.second, "second", "Secondary");
+      reason = s.blocked || (!a ? (s.empty ? "" : "Elige a un agente") : "");
+    } else {
+      var p = PRODUCTS.filter(function (x) { return x.id === s.product; })[0];
+      primary = button(s.phase || (p ? "Comprar · " + p.price + " R$" : "Comprar"), "primary", "Primary", !p || s.phase, true);
+      if (p && p.id === "edge") before = "@" + button(s.blessing ? "Quitar" : "Preparar", "second", "Secondary");
+      if (!p) reason = "Elige una bendición";
+    }
+    if (s.notice && !s.isLong) { reason = s.notice[0]; tone = ' style="--tone: var(' + s.notice[1] + ')"'; }
+    var parts = before.split("@");
+    return '<div class="k-window-footer" data-m="Footer">' + parts[0] + (reason ? '<span class="k-reason" data-m="Reason"' + tone + ">" + reason + "</span>" : "") + (parts[1] || "") + primary + "</div>";
+  }
+
+  function modal(s) {
+    if (!s.modal) return "";
+    var isKick = s.modal === "kick";
+    return '<div class="k-scrim modal"></div><div class="k-modal stone" data-m="HubPartyConfirm"><i class="spikes"></i><h2 class="k-modal-title">' + (isKick ? "¿Expulsar a Caro?" : "¿Salir del grupo?") + "</h2>" +
+      '<button class="k-btn icon"><span class="face">' + emblem("close", "glyph-s") + '</span></button><p class="k-modal-body">' +
+      (isKick ? "Solo podrá volver con una invitación." : "El grupo sigue sin ti. Otro miembro pasa a ser el líder.") + "</p>" +
+      '<div class="k-actions">' + button("Cancelar", "block", "ModalCancel") + button(isKick ? "Expulsar" : s.modal === "move" ? "Unirse" : "Salir", "danger block", "ModalConfirm") + "</div></div>";
+  }
+
+  var DRAW = { squad: squadTab, roster: rosterTab, protocols: protocolsTab, blessings: blessingsTab };
+  function screen(s) {
+    var tab = s.tab || "squad", count = SQUADS[s.squad || "solo"].length;
+    // The second name is a phone's held upright: no count, and short.
+    var tabs = [["squad", "Escuadrón " + count + "/4", "Escuadrón"], ["roster", "Agentes " + (s.empty ? 1 : 8), "Agentes"], ["protocols", "Protocolos" + (s.bonus ? " " + s.bonus : ""), "Protocolo"], ["blessings", "Bendiciones", "Bendición"]].map(function (t) {
+      return '<button class="k-tab' + (t[0] === tab ? " is-selected" : "") + '" data-m="Tab_' + t[0] + '"><span class="flat">' + t[1] + '</span><span class="upright">' + t[2] + "</span></button>"; }).join("");
+    var invite = s.invite ? inviteRow(s, "wide") : "";
+    if (s.isLong) invite += '<div class="k-panel toned notice" data-m="Notice" style="--tone: var(' + s.notice[1] + ')"><span class="t-body" data-m="NoticeWords">' + s.notice[0] + "</span></div>";
+    var isIdle = !s.notice && ((tab === "roster" && !s.agent) || (tab === "blessings" && !s.product));
+    return '<section data-state="' + s.id + '" data-label="' + s.label + '" data-touch-controls="off"><div class="k-scrim"></div>' +
+      '<div class="k-window stone party' + (s.product ? " is-step" : "") + (isIdle ? " no-footer" : "") + '" data-m="HubPartyPanel"><i class="spikes"></i><div class="k-window-header" data-m="Header">' +
+      '<button class="k-btn icon back" data-m="Back"><span class="face">' + emblem("back", "glyph-s") + "</span></button>" +
+      '<div class="k-window-words"><h1 class="k-window-title" data-m="Title">Portal del Santuario</h1></div>' +
+      '<button class="k-btn icon" data-m="Close"><span class="face">' + emblem("close", "glyph-s") + "</span></button></div>" + '<div class="k-divider"></div>' +
+      '<div class="k-tabs" data-m="TabsSlot"><span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>' + tabs + '<span class="k-glyph" data-action="tabNext" data-gamepad-only></span></div>' +
+      '<div class="k-window-body" data-m="Body">' + invite + '<div class="tab">' + DRAW[tab](s) + "</div></div>" + footer(s) + "</div>" + modal(s) + "</section>";
+  }
+
+  document.body.insertAdjacentHTML("beforeend", STATES.map(screen).join(""));
+})();
+</script>
+</body>
+</html>

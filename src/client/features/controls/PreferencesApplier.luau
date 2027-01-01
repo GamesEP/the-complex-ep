@@ -35,28 +35,60 @@ local listeners: { [Listener]: boolean } = {}
 local sendToken = 0
 local lastSentAt = -math.huge
 
--- What the player sees and hears: the saved values, with what is not confirmed yet on top.
-function PreferencesApplier.shown(): Preferences.Values
-	local saved = Preferences.fromAttributes(Players.LocalPlayer:GetAttributes())
-	return Preferences.merge(saved, PreferenceDraft.values())
+-- The replicated values, read once and then only when one of them changes: a drag asks on every step.
+local saved: Preferences.Values? = nil
+-- What is shown now, and what each setter was last given.
+local current: Preferences.Values? = nil
+local applied: { [string]: any } = {}
+
+local function readSaved(): Preferences.Values
+	local values = saved or Preferences.fromAttributes(Players.LocalPlayer:GetAttributes())
+	saved = values
+	return values
 end
 
+-- What the player sees and hears: the saved values, with what is not confirmed yet on top.
+function PreferencesApplier.shown(): Preferences.Values
+	local values = current or Preferences.merge(readSaved(), PreferenceDraft.values())
+	current = values
+	return values
+end
+
+local function setShadows(isOn: boolean)
+	-- Both places are lit with shadows, so on is what they had.
+	Lighting.GlobalShadows = isOn
+end
+
+-- Only the fields that moved reach their setter: some walk every enemy or every emitter.
 local function apply()
+	current = nil
 	local values = PreferencesApplier.shown()
-	if setters then
-		setters.setMusic(values.musicVolume)
-		setters.setSfx(values.sfxVolume)
-		setters.setShake(values.screenShake)
-		setters.setReducedVfx(values.reducedVfx)
-		setters.setReducedGround(values.reducedGround)
-		if setters.setEnemyShadows then
-			setters.setEnemyShadows(values.enemyShadows)
-		end
-		-- Both places are lit with shadows, so on is what they had.
-		Lighting.GlobalShadows = values.sceneShadows
+	local given = setters
+	if not given then
+		return
 	end
-	for listener in pairs(listeners) do
-		listener(values)
+	local moved = false
+	local function put<T>(field: string, value: T, set: ((T) -> ())?)
+		if applied[field] == value then
+			return
+		end
+		applied[field] = value
+		moved = true
+		if set then
+			set(value)
+		end
+	end
+	put("musicVolume", values.musicVolume, given.setMusic)
+	put("sfxVolume", values.sfxVolume, given.setSfx)
+	put("screenShake", values.screenShake, given.setShake)
+	put("reducedVfx", values.reducedVfx, given.setReducedVfx)
+	put("reducedGround", values.reducedGround, given.setReducedGround)
+	put("enemyShadows", values.enemyShadows, given.setEnemyShadows)
+	put("sceneShadows", values.sceneShadows, setShadows)
+	if moved then
+		for listener in pairs(listeners) do
+			listener(values)
+		end
 	end
 end
 
@@ -103,6 +135,7 @@ function PreferencesApplier.start(deps: Setters)
 	local player = Players.LocalPlayer
 	for field, name in pairs(Preferences.ATTRIBUTES) do
 		player:GetAttributeChangedSignal(name):Connect(function()
+			saved = nil
 			PreferenceDraft.settle(field, player:GetAttribute(name))
 			apply()
 		end)

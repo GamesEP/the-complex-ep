@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Armería del Santuario · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: which pane a compact screen shows, and the detail pane's own layout.
+     Everything else is a kit class. Built as src/client/features/weapons/ui/{HubWeaponShopUi,WeaponDetail}.luau. */
+  .forge { --w: 960px; --h: 540px; }
+  /* The list takes 45% of a two-pane body: room for the longest name beside its tag. */
+  .forge .k-pane.list { flex: none; width: calc((100% - var(--space-l)) * .45); }
+  .forge .k-pane.detail { flex: 1 1 0; }
+  .is-compact .forge .k-pane.list { width: 100%; }
+  /* Room for EN ARMERÍA at the label size of the screen. */
+  .forge .k-row { --trail: 96px; }
+  .is-compact .forge .k-row, .is-touch .forge .k-row { --trail: 112px; }
+
+  /* A compact screen shows one pane: the list, then the detail of what was pressed. */
+  .forge .back { display: none; }
+  .is-compact .forge.has-selection .back { display: inline-flex; }
+  .is-compact .forge.has-selection .k-tabs,
+  .is-compact .forge.has-selection .k-pane.list,
+  .is-compact .forge:not(.has-selection) .k-pane.detail,
+  .is-compact .forge:not(.has-selection) .k-window-footer { display: none; }
+
+  .forge .k-pane.detail { gap: var(--space-m); }
+  .detail-head { display: flex; gap: var(--space-m); flex: none; height: var(--icon-card); }
+  .detail-head > .words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-s); padding-top: var(--space-xs); }
+  .detail-head .tags { display: flex; gap: var(--space-s); }
+  .detail-body { flex: 1 1 0; min-height: 0; margin: 0; overflow: hidden; }
+</style>
+</head>
+<!-- Built as: src/client/features/weapons/ui/HubWeaponShopUi.luau, WeaponDetail.luau, WeaponEmblems.luau -->
+<body data-screen="Armería del Santuario · diseño" data-source="src/client/features/weapons/ui/HubWeaponShopUi.luau"
+      data-backdrop="lobby" data-home="../index.html">
+
+<script>
+(function () {
+  // Config.WEAPON_SHOP_ITEMS and the `weapon.*` strings (src/shared/core/Strings/es.luau).
+  var ITEMS = [
+    { id: "espada_hierro", category: "espadas", price: 80, name: "Espada Larga de Hierro", badge: "ESPADA", damage: "24 DAÑO · EQUILIBRADA",
+      text: "Hoja templada de la Primera Guardia; firme y precisa en cada estocada." },
+    { id: "estoque_bronce", category: "espadas", price: 120, name: "Estoque de Bronce Antiguo", badge: "ESPADA", damage: "20 DAÑO · VELOZ",
+      text: "Hoja esbelta de filo ágil para encadenar golpes entre las columnas." },
+    { id: "mandoble_sepulcro", category: "espadas", price: 165, name: "Mandoble del Sepulcro", badge: "ESPADA", damage: "34 DAÑO · PESADA",
+      text: "Acero ancho forjado en ceniza; rompe la guardia enemiga con peso brutal." },
+    { id: "hoja_albor", category: "espadas", price: 220, name: "Hoja Jurada del Albor", badge: "ESPADA", damage: "30 DAÑO · RÚNICA",
+      text: "Filo grabado con runas doradas que canaliza el temple del santuario." },
+  ];
+  var TABS = [["todas", "TODAS"], ["espadas", "ESPADAS"]];
+
+  // Snapshots WeaponShopStore reaches from its 300 coins. `focus` is the data-m name that has the gamepad.
+  var TWO = ["espada_hierro", "mandoble_sepulcro"];
+  var STATES = [
+    { id: "browse", label: "Nada elegido", coins: 300 },
+    { id: "selected", label: "Elegida, alcanza", coins: 300, selected: "hoja_albor" },
+    { id: "poor", label: "Elegida, no alcanza", coins: 55, selected: "hoja_albor", owned: TWO, equipped: "mandoble_sepulcro" },
+    { id: "owned", label: "En la armería, sin equipar", coins: 55, selected: "espada_hierro", owned: TWO, equipped: "mandoble_sepulcro" },
+    { id: "equipped", label: "Equipada", coins: 55, selected: "mandoble_sepulcro", owned: TWO, equipped: "mandoble_sepulcro" },
+    { id: "forged", label: "Recién forjada", coins: 220, selected: "espada_hierro", owned: ["espada_hierro"], equipped: "espada_hierro",
+      notice: "Arma forjada y equipada." },
+    { id: "switched", label: "Recién equipada", coins: 55, selected: "espada_hierro", owned: TWO, equipped: "espada_hierro",
+      notice: "Arma equipada." },
+    { id: "category", label: "Pestaña Espadas, con armas propias", coins: 55, category: "espadas", owned: TWO, equipped: "mandoble_sepulcro" },
+    { id: "empty", label: "Pestaña vacía", coins: 300, category: "vacia" },
+    { id: "focus", label: "Mando: al abrir", coins: 300, focus: "WeaponItem_espada_hierro" },
+    // Wide only: a compact screen has left the list by the time something is selected.
+    { id: "focus-row", label: "Mando: foco y selección (solo pantalla ancha)", coins: 300, selected: "estoque_bronce", focus: "WeaponItem_mandoble_sepulcro" },
+    { id: "focus-primary", label: "Mando: foco en la acción", coins: 300, selected: "estoque_bronce", focus: "Primary" },
+  ];
+
+  // WeaponEmblems.luau: one emblem for each weapon, drawn by shared/kit.js.
+  function emblem(id, size) {
+    return '<span class="k-emblem" data-emblem="' + id + '" data-size="' + size + '"></span>';
+  }
+  function currency(n, isShort, name) {
+    return '<span class="k-currency' + (isShort ? " short" : "") + '"' + (name ? ' data-m="' + name + '"' : "") + ">" + n + "</span>";
+  }
+  function tag(text, isLit, name) {
+    return '<span class="k-tag"' + (isLit ? ' style="--tone: var(--text)"' : "") + (name ? ' data-m="' + name + '"' : "") + ">" + text + "</span>";
+  }
+  function focused(state, name) { return state.focus === name ? " is-focus" : ""; }
+
+  // WeaponShopStore.offer
+  function offer(item, state) {
+    if (state.equipped === item.id) return "equipped";
+    if ((state.owned || []).indexOf(item.id) >= 0) return "equip";
+    return state.coins < item.price ? "poor" : "forge";
+  }
+  // Empty for a weapon still to be forged.
+  function ownedTag(is, name) {
+    return is === "equipped" ? tag("EQUIPADA", true, name) : is === "equip" ? tag("EN ARMERÍA", false, name) : "";
+  }
+
+  function row(item, state) {
+    var is = offer(item, state), name = "WeaponItem_" + item.id;
+    return '<button class="k-row' + (state.selected === item.id ? " is-selected" : "") + focused(state, name) + '" data-m="' + name + '">' + emblem(item.id, "chip") +
+      '<span class="k-row-text"><span class="k-row-title">' + item.name + '</span><span class="k-row-label">' + item.damage + "</span></span>" +
+      '<span class="k-row-trailing">' + (ownedTag(is) || currency(item.price, is === "poor")) + "</span></button>";
+  }
+
+  function detail(item, state) {
+    if (!item) return '<div class="k-pane detail" data-m="DetailPane"><p class="k-empty">Elige un arma de la lista para ver cómo golpea.</p></div>';
+    var is = offer(item, state);
+    return '<div class="k-pane detail" data-m="DetailPane"><div class="detail-head">' + emblem(item.id, "card") +
+      '<div class="words"><span class="t-panel-title c-gold upper truncate" data-m="Name">' + item.name + "</span>" +
+      '<span class="tags">' + tag(item.badge, false, "KindTag") + ownedTag(is, "OwnedTag") + "</span></div></div>" +
+      '<p class="detail-body t-body c-parchment" data-m="Description">' + item.text + "</p>" +
+      '<div class="k-divider"></div><div class="k-facts">' +
+      '<div class="k-fact" data-m="AttackFact"><span class="k-fact-label">ATAQUE</span>' + item.damage + "</div>" +
+      // Of one that is already theirs, only how it strikes.
+      (is === "equip" || is === "equipped" ? "" :
+      '<div class="k-fact" data-m="PriceFact"><span class="k-fact-label">PRECIO</span>' + currency(item.price, is === "poor") + "</div>" +
+      '<div class="k-fact" data-m="BalanceFact"><span class="k-fact-label">TIENES</span>' + currency(state.coins) + "</div>") + "</div></div>";
+  }
+
+  // HubWeaponShopUi.footerOf
+  function footer(item, state) {
+    var is = item ? offer(item, state) : "none";
+    var label = { none: "FORJAR", equipped: "EQUIPADA", equip: "EQUIPAR" }[is] || "FORJAR · " + item.price;
+    var reason = { none: "Elige un arma", equipped: state.notice || "Ya la llevas equipada",
+      poor: item && "Faltan " + (item.price - state.coins) + " monedas" }[is];
+    var tone = state.notice ? ' style="--tone: var(--vital)"' : "";
+    return '<div class="k-window-footer" data-m="Footer">' + (reason ? '<span class="k-reason" data-m="Reason"' + tone + ">" + reason + "</span>" : "") +
+      '<button class="k-btn primary' + (reason ? " is-disabled" : "") + focused(state, "Primary") + '" data-m="Primary">' + label + "</button></div>";
+  }
+
+  function section(state) {
+    var category = state.category || "todas";
+    var item = ITEMS.filter(function (i) { return i.id === state.selected; })[0];
+    var tabs = TABS.map(function (t) {
+      return '<button class="k-tab' + (t[0] === category ? " is-selected" : "") + '" data-m="Tab_' + t[0] + '">' + t[1] + "</button>";
+    }).join("");
+    var rows = ITEMS.filter(function (i) { return category === "todas" || i.category === category; })
+      .map(function (i) { return row(i, state); }).join("");
+    return '<section data-state="' + state.id + '" data-label="' + state.label + '" data-touch-controls="off">' +
+      '<div class="k-scrim"></div>' +
+      '<div class="k-window stone forge' + (item ? " has-selection" : "") + '" data-m="HubWeaponShopPanel"><i class="spikes"></i>' +
+      '<div class="k-window-header" data-m="Header">' +
+      '<button class="k-btn icon back" data-m="Back"><span class="face">' + emblem("back", "glyph-s") + '</span></button>' +
+      '<div class="k-window-words"><h1 class="k-window-title" data-m="Title">ARMERÍA DEL SANTUARIO</h1></div>' + currency(state.coins, false, "Balance") +
+      '<button class="k-btn icon" data-m="Close"><span class="face">' + emblem("close", "glyph-s") + '</span></button></div>' +
+      '<div class="k-divider"></div>' +
+      '<div class="k-tabs" data-m="TabsSlot"><span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>' + tabs + '<span class="k-glyph" data-action="tabNext" data-gamepad-only></span></div>' +
+      '<div class="k-window-body" data-m="Body"><div class="k-pane list" data-m="ListPane">' + (rows || '<p class="k-empty">La forja no tiene nada de esto hoy.</p>') + "</div>" + detail(item, state) + "</div>" +
+      footer(item, state) + "</div></section>";
+  }
+
+  document.body.insertAdjacentHTML("beforeend", STATES.map(section).join(""));
+})();
+</script>
+</body>
+</html>

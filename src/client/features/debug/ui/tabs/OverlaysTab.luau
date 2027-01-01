@@ -1,3 +1,4 @@
+--!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
@@ -8,10 +9,12 @@ local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local DebugStore = require(script.Parent.Parent.Parent.stores.DebugStore)
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
+
+local Theme = Kit.Theme
 
 local THEME_CHOICES = {
 	{ key = "auto", label = "Auto" },
@@ -35,7 +38,6 @@ local function buildOverlayButtons(overlays: DebugStore.OverlayFlags): { [string
 		Metrics = React.createElement(DevPrimitives.ChipButton, {
 			text = `Métricas FPS: {if overlays.metrics then "ON" else "OFF"}`,
 			active = overlays.metrics,
-			accent = ui.VITAL,
 			order = 1,
 			onActivated = function()
 				DebugStore.toggleOverlay("metrics")
@@ -44,7 +46,6 @@ local function buildOverlayButtons(overlays: DebugStore.OverlayFlags): { [string
 		Log = React.createElement(DevPrimitives.ChipButton, {
 			text = `Log Combate: {if overlays.combatLog then "ON" else "OFF"}`,
 			active = overlays.combatLog,
-			accent = ui.KINETIC,
 			order = 2,
 			onActivated = function()
 				DebugStore.toggleOverlay("combatLog")
@@ -53,7 +54,6 @@ local function buildOverlayButtons(overlays: DebugStore.OverlayFlags): { [string
 		Inspector = React.createElement(DevPrimitives.ChipButton, {
 			text = `Inspector Enemigos: {if overlays.enemyInspector then "ON" else "OFF"}`,
 			active = overlays.enemyInspector,
-			accent = ui.HAZARD,
 			order = 3,
 			onActivated = function()
 				DebugStore.toggleOverlay("enemyInspector")
@@ -62,7 +62,6 @@ local function buildOverlayButtons(overlays: DebugStore.OverlayFlags): { [string
 		Hitboxes = React.createElement(DevPrimitives.ChipButton, {
 			text = `Hitboxes / Zonas: {if overlays.hitboxes then "ON" else "OFF"}`,
 			active = overlays.hitboxes,
-			accent = ui.HEAVY,
 			order = 4,
 			onActivated = function()
 				DebugStore.toggleOverlay("hitboxes")
@@ -71,7 +70,6 @@ local function buildOverlayButtons(overlays: DebugStore.OverlayFlags): { [string
 		Recorder = React.createElement(DevPrimitives.ChipButton, {
 			text = `Recorder 60fps: {if overlays.recorder then "ON" else "OFF"}`,
 			active = overlays.recorder,
-			accent = ui.VITAL,
 			order = 5,
 			onActivated = function()
 				DebugStore.toggleOverlay("recorder")
@@ -96,7 +94,6 @@ local function buildHitboxLayerButtons(
 		PlayerAim = React.createElement(DevPrimitives.ChipButton, {
 			text = "Cono Aim",
 			active = overlays.hitboxes and hitboxLayers.playerAim,
-			accent = ui.KINETIC,
 			order = 1,
 			onActivated = function()
 				toggleLayer("playerAim")
@@ -105,7 +102,6 @@ local function buildHitboxLayerButtons(
 		AttackHitbox = React.createElement(DevPrimitives.ChipButton, {
 			text = "Ataque Activo",
 			active = overlays.hitboxes and hitboxLayers.attackHitbox,
-			accent = ui.HAZARD,
 			order = 2,
 			onActivated = function()
 				toggleLayer("attackHitbox")
@@ -114,7 +110,6 @@ local function buildHitboxLayerButtons(
 		EnemyReach = React.createElement(DevPrimitives.ChipButton, {
 			text = "Enemigos",
 			active = overlays.hitboxes and hitboxLayers.enemyReach,
-			accent = ui.HEAVY,
 			order = 3,
 			onActivated = function()
 				toggleLayer("enemyReach")
@@ -123,7 +118,6 @@ local function buildHitboxLayerButtons(
 		Pillars = React.createElement(DevPrimitives.ChipButton, {
 			text = "Pilares",
 			active = overlays.hitboxes and hitboxLayers.pillars,
-			accent = ui.GUARD,
 			order = 4,
 			onActivated = function()
 				toggleLayer("pillars")
@@ -132,7 +126,6 @@ local function buildHitboxLayerButtons(
 		DoorZone = React.createElement(DevPrimitives.ChipButton, {
 			text = "Puerta Norte",
 			active = overlays.hitboxes and hitboxLayers.doorZone,
-			accent = ui.VITAL,
 			order = 5,
 			onActivated = function()
 				toggleLayer("doorZone")
@@ -163,7 +156,6 @@ local function buildThemeButtons(themeOverride: string?, setArenaTheme: ((string
 		themeButtons[`Theme_{item.key}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = item.label,
 			active = isActive,
-			accent = ui.KINETIC,
 			order = i,
 			onActivated = function()
 				local nextKey = if item.key == "auto" then nil else item.key
@@ -184,7 +176,6 @@ local function buildToneButtons(toneOverride: string?, setTonemapper: ((string?)
 		toneButtons[`Tone_{preset.id}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = preset.label,
 			active = isActive,
-			accent = ui.HAZARD,
 			order = i,
 			onActivated = function()
 				DebugStore.setTonemapperOverride(preset.id)
@@ -225,51 +216,58 @@ local function OverlaysTab(props: OverlaysTabProps)
 	end, {})
 	local flagValues = hooks.useAttributes(props.player, flagNames)
 
-	return React.createElement("Frame", {
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, {
-		Layout = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
+	return React.createElement(Kit.Stack, { name = "OverlaysTab" }, {
 
-		VisHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Overlays y Visualizadores", order = 1 }),
-		VisRow = React.createElement(DevPrimitives.WrapRow, { order = 2 }, buildOverlayButtons(overlays)),
+		VisHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "VisHeader", text = "Overlays y Visualizadores", order = 1 }
+		),
+		VisRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "VisRow", order = 2 },
+			buildOverlayButtons(overlays)
+		),
 
-		HitboxLayerHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Capas de Hitbox", order = 3 }),
+		HitboxLayerHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "HitboxLayerHeader", text = "Capas de Hitbox", order = 3 }
+		),
 		HitboxLayerRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 4 },
+			{ name = "HitboxLayerRow", order = 4 },
 			buildHitboxLayerButtons(overlays, hitboxLayers)
 		),
 
-		ThemeHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Vista Previa ArenaTheme", order = 5 }),
+		ThemeHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "ThemeHeader", text = "Vista Previa ArenaTheme", order = 5 }
+		),
 		ThemeRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 6 },
+			{ name = "ThemeRow", order = 6 },
 			buildThemeButtons(themeOverride, props.setArenaTheme)
 		),
 
-		ToneHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Tonemapping Preset", order = 7 }),
+		ToneHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "ToneHeader", text = "Tonemapping Preset", order = 7 }
+		),
 		ToneRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 8 },
+			{ name = "ToneRow", order = 8 },
 			buildToneButtons(toneOverride, props.setTonemapper)
 		),
 
 		FlagsHeader = React.createElement(
 			DevPrimitives.SectionHeader,
-			{ text = "Feature Flags (LocalPlayer)", order = 9 }
+			{ name = "FlagsHeader", text = "Feature Flags (LocalPlayer)", order = 9 }
 		),
-		FlagsText = React.createElement(ui.Title, {
+		FlagsText = React.createElement(DevPrimitives.Line, {
+			name = "FlagsText",
 			text = formatFlagSummary(flagNames, flagValues),
-			font = ui.MONO_FONT,
-			textSize = 11,
-			color = ui.MUTED,
-			order = 10,
+			color = Theme.DEV_MUTED,
+			isWrapped = true,
+			layoutOrder = 10,
 		}),
 	})
 end

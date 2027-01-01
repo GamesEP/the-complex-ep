@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>HUD de combate · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: where each zone goes (docs/ui-design-system.md, "HUD zones"), with the sums of
+     CombatHud/{init,VitalsPanel,SquadVitals,SectorHeader,StyleBadge,HazardArc}.luau. Everything drawn is a kit class. */
+  section[data-state] {
+    --head: calc(var(--inset) + var(--margin));
+    /* Theme.vitalsWidth */
+    --vitals: min(214px, calc(var(--room-w) * .34));
+    --badge-width: 112px;
+    --settings-gap: var(--space-s);
+    /* HazardArc: the touch arc's distance from the screen's corner, round the jump button. */
+    --clear: max(var(--jump), 146px);
+  }
+  .is-compact section[data-state] { --vitals: min(176px, calc(var(--room-w) * .34)); }
+  .is-portrait section[data-state] { --badge-width: 72px; }
+  /* A gamepad's button without an image is its name, longer than the settings button. */
+  .in-gamepad section[data-state] { --settings-gap: calc(var(--space-xxl) + var(--space-s)); }
+  body:not(.is-compact) .say-compact, .is-compact .say-wide, body:not(.is-portrait) .say-narrow, .is-portrait .say-row, .is-portrait .say-compact.has-narrow, body:not(.is-portrait) .say-portrait { display: none; }
+  .over-world { -webkit-text-stroke: var(--space-xxs) var(--ink); paint-order: stroke fill; }
+
+  /* VitalsPanel */
+  .column { position: absolute; left: var(--margin); top: var(--head); width: var(--vitals); gap: var(--space-s); }
+  .column > .k-panel { display: flex; }
+  .mate { position: relative; height: calc(var(--leading-label) + var(--space-xxs) + var(--bar-ally)); }
+  .mate > span { position: absolute; top: 0; }
+  .mate > .who { left: 0; width: 50%; }
+  .mate > .how { right: 0; color: var(--text-tone); }
+  .mate > .k-bar { position: absolute; bottom: 0; }
+  .passives { flex-wrap: wrap; gap: var(--space-xs); }
+  .buffs { flex-wrap: wrap; gap: var(--space-s); }
+  /* Small screens: under the buffs, so a full column loses this and not a chip. */
+  .is-compact .blessings, .is-touch .blessings { order: 1; }
+  /* What does not fit over the thumbstick of a phone held sideways (`VitalsPanel.Spare`). */
+  .is-compact.is-touch:not(.is-portrait) :is(.no-credits > .blessings, .no-passives > .passives) { display: none; }
+
+  /* SectorHeader: centred in the room, or in what is left between its neighbours on a phone held upright. */
+  .sector { position: absolute; left: 50%; top: var(--head); transform: translateX(-50%); }
+  .sector.k-panel { align-items: center; gap: 0; padding-block: var(--space-xs); text-align: center; white-space: nowrap; }
+  .is-portrait .sector {
+    --left: calc(var(--margin) + var(--vitals) + var(--space-s));
+    --right: calc(var(--margin) + var(--control-hit) + var(--settings-gap) + var(--badge-width) + var(--space-s));
+    left: var(--left); width: calc(var(--room-w) - var(--left) - var(--right)); transform: none;
+    display: flex; align-items: center; gap: 0; height: auto; padding: var(--space-xs) var(--space-s); text-align: center; line-height: var(--leading-data); white-space: normal;
+  }
+  .is-portrait .sector.k-pill { justify-content: center; }
+
+  /* StyleBadge */
+  .rank { position: absolute; top: var(--head); right: calc(var(--margin) + var(--control-hit) + var(--settings-gap)); width: var(--badge-width); text-align: right; }
+  .rank > span { display: block; }
+  .rank > .squad { padding-top: var(--space-xxs); white-space: nowrap; }
+  .settings-button { position: absolute; right: var(--margin); top: var(--head); }
+
+  /* BottomCenter: what must be answered now, over the boss. */
+  .bottom-center { position: absolute; left: 50%; bottom: var(--margin); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--space-s); }
+  .bottom-center > .k-panel { display: flex; gap: var(--space-xs); width: 360px; }
+  .bottom-center > .boss { width: 520px; }
+  .is-compact .bottom-center > .k-panel { width: 320px; }
+  .bottom-center > .k-panel.fits { width: auto; }
+  .bottom-center .line { display: flex; align-items: center; gap: var(--space-s); white-space: nowrap; }
+  .bottom-center .line > .amount { margin-left: auto; }
+  .is-portrait.is-touch .bottom-center { bottom: calc(max(156px, var(--clear) + 10px) + var(--control-actuator) + var(--space-l)); }
+
+  /* HazardArc: right and bottom of each actuator, from the screen's corner. */
+  .arc > * { position: absolute; right: calc(var(--margin) + var(--r)); bottom: calc(var(--margin) + var(--b)); }
+  .arc > .attack { --r: 0px; --b: 0px; } .arc > .dash { --r: 72px; --b: 0px; } .arc > .block { --r: 128px; --b: 4px; }
+  .arc > .slot1 { --r: 122px; --b: 62px; } .arc > .slot2 { --r: 64px; --b: 64px; } .arc > .slot3 { --r: 4px; --b: 76px; }
+  .is-touch .arc > * { right: var(--r); bottom: var(--b); }
+  .is-touch .arc > .attack { --r: 12px; --b: calc(var(--clear) + 4px); }
+  .is-touch .arc > .dash { --r: calc(var(--clear) + 4px); --b: 12px; }
+  .is-touch .arc > .block { --r: calc(var(--clear) + 76px); --b: 12px; }
+  .is-touch .arc > .slot1 { --r: calc(var(--clear) + 4px); --b: 84px; }
+  .is-touch .arc > .slot2 { --r: max(100px, var(--clear) - 46px); --b: max(156px, var(--clear) + 10px); }
+  .is-touch .arc > .slot3 { --r: 20px; --b: calc(var(--clear) + 92px); }
+  .k-actuator > .charges { position: absolute; z-index: 1; left: 50%; top: 0; transform: translate(-50%, -50%); }
+  /* Just inside the ring, with the first slot right over it. */
+  .is-touch .k-actuator > .charges { top: var(--space-xxs); transform: translate(-50%, 0); }
+  .is-touch .arc .k-pips { display: none; }
+  /* The selected slot is only marked for a gamepad. */
+  body:not(.in-gamepad) .k-actuator.is-selected { --ring: var(--tone); --ring-width: var(--actuator-stroke); }
+  body:not(.in-gamepad) .k-selected { display: none; }
+  /* A dialog over the fight puts the arc away with Roblox's touch controls. */
+  .is-touch [data-touch-controls="off"] .arc { display: none; }
+  /* A ScreenGui of its own, over every layer of this one. */
+  .k-scrim { z-index: 3; }
+
+  /* HurtOverlay and the smoke: under the HUD. */
+  .veil, .edge { position: absolute; }
+  .veil { inset: 0; background: color-mix(in srgb, var(--smoke) calc(var(--v) * var(--opacity-smoke)), transparent); }
+  .edge { --c: color-mix(in srgb, var(--danger) calc(var(--v) * var(--opacity-hurt)), transparent); background: linear-gradient(var(--turn), var(--c), color-mix(in srgb, var(--c) 30%, transparent) 45%, transparent); }
+  .edge.top { --turn: 180deg; inset: 0 0 auto 0; height: 24%; } .edge.bottom { --turn: 0deg; inset: auto 0 0 0; height: 24%; }
+  .edge.left { --turn: 90deg; inset: 0 auto 0 0; width: 14%; } .edge.right { --turn: 270deg; inset: 0 0 0 auto; width: 14%; }
+  .hit { position: absolute; left: 50%; top: 50%; width: calc(var(--hurt-arc) - var(--hurt-stroke)); height: calc(var(--hurt-arc) - var(--hurt-stroke)); transform: translate(-50%, -50%); }
+  .hit > i { --w: var(--hurt-stroke); position: absolute; inset: calc((var(--hurt-arc) - var(--hurt-stroke) - var(--hurt-arc) - var(--w)) / 2); box-sizing: border-box; border: var(--w) solid transparent; border-top-color: color-mix(in srgb, var(--danger) calc(var(--v) * 100%), transparent); border-radius: var(--corner-round); transform: rotate(var(--angle)); }
+  .hit > i.core { --w: var(--hurt-core); border-top-color: color-mix(in srgb, var(--text) calc(var(--v) * 100%), transparent); }
+</style>
+</head>
+<!-- Built as: src/client/features/combat/ui/{CombatHud/,HurtOverlay.luau} -->
+<body data-screen="HUD de combate · diseño" data-source="src/client/features/combat/ui/CombatHud/"
+      data-backdrop="run" data-home="../index.html">
+
+<script>
+(function () {
+  // `hud.*`, `protocol.*`, `enemy.*` and `blessings.*` of src/shared/core/Strings/{es,en}.luau.
+  var ES = {
+    fighting: ["P{floor} · SALA {room}/5  ·  {difficulty}  ·  OLEADA {wave}/{waves}  ·  {n} {enemies}", "S{room}/5 · O{wave}/{waves} · {n}"],
+    door: ["SALA {room}/5 PURGADA  ·  CRUZA EL PORTAL NORTE → SALA {next}/5", "PORTAL NORTE  ·  SALA {next}/5", "PORTAL → S{next}/5"],
+    nextFloor: ["PLANTA {floor} PURGADA  ·  CRUZA EL PORTAL NORTE → PLANTA 2 · SALA 1/5", "PORTAL NORTE  ·  P2 S1/5", "PORTAL → P2 S1/5"],
+    preparing: ["P{floor} · SALA {room}/5  ·  {difficulty}  ·  PREPARANDO", "PREPARANDO..."],
+    victory: ["P{floor}  ·  {difficulty}  ·  FORTALEZA PURGADA", "FORTALEZA PURGADA"],
+    defeat: ["P{floor}  ·  {difficulty}  ·  CAÍDA EN COMBATE", "DERROTA"],
+    enemies: ["ENEMIGO", "ENEMIGOS"], trial: "RETO SEMANAL", protocols: "{n} PROTOCOLOS", fewProtocols: "{n} PROT.",
+    difficulty: { normal: "NORMAL", hard: "DIFÍCIL", deadzone: "ZONA MUERTA" },
+    protocol: { horde: "Horda", steel: "Acero", haste: "Prisa", blood: "Sangre Cara" },
+    doubleJump: "2× SALTO", doubleDash: "2× DASH", dashBoost: "IMPULSO", swiftDash: "VELOZ",
+    reviving: "REAN. {v}%", downed: "CAÍDO", grabbed: "ATRAPADO", squad: "ESCUADRÓN {letter}", squadShort: "ESC. {letter}",
+    urgentReviving: "REANIMACIÓN EN CURSO", urgentDowned: "CAÍDO — ESPERANDO ALIADO", heavy: "ATAQUE PESADO",
+    stunned: "¡ATURDIDO!  //  {s}s", urgentGrabbed: "¡ATRAPADO! PULSA ATACAR",
+    phase: "{name}  ·  FASE {phase}", boss: { bossOh: "OH — TITÁN DE LA FORJA", bossOhMyGon: "OHMYGON — SOBERANO PROFANO" },
+    blessings: ["Bendición del Filo, de Ana", "Bendición de la Fortuna, de Caro"], comma: ",",
+  };
+  var EN = {
+    fighting: ["F{floor} · ROOM {room}/5  ·  {difficulty}  ·  WAVE {wave}/{waves}  ·  {n} {enemies}", "R{room}/5 · W{wave}/{waves} · {n}"],
+    door: ["ROOM {room}/5 PURGED  ·  TAKE THE NORTH GATE → ROOM {next}/5", "NORTH GATE  ·  ROOM {next}/5", "GATE → ROOM {next}/5"],
+    nextFloor: ["FLOOR {floor} PURGED  ·  TAKE THE NORTH GATE → FLOOR 2 · ROOM 1/5", "NORTH GATE  ·  F2 R1/5", "GATE → F2 R1/5"],
+    enemies: ["ENEMY", "ENEMIES"], trial: "WEEKLY TRIAL", protocols: "{n} PROTOCOLS", fewProtocols: "{n} PROT.",
+    difficulty: { normal: "NORMAL", hard: "HARD", deadzone: "DEAD ZONE" },
+    protocol: { horde: "Horde", steel: "Steel", haste: "Haste", blood: "Costly Blood" },
+    doubleJump: "2× JUMP", doubleDash: "2× DASH", dashBoost: "BOOST", swiftDash: "SWIFT",
+    reviving: "REV. {v}%", downed: "DOWN", grabbed: "GRABBED", squad: "SQUAD {letter}", squadShort: "SQ. {letter}",
+    urgentReviving: "REVIVE IN PROGRESS", urgentDowned: "DOWN — WAITING FOR AN ALLY", heavy: "HEAVY ATTACK",
+    stunned: "STUNNED!  //  {s}s", urgentGrabbed: "GRABBED! PRESS ATTACK",
+    phase: "{name}  ·  PHASE {phase}", boss: { bossOh: "OH — TITAN OF THE FORGE", bossOhMyGon: "OHMYGON — PROFANE SOVEREIGN" },
+    blessings: ["Blessing of the Edge, by Ana", "Blessing of Fortune, by Caro"], comma: ".",
+  };
+  // An ability's, a rank's and a buff's colour live beside their rules (Config): here, the tokens nearest to them.
+  var ABILITY = {
+    spin: "--ember-core", stinger: "--buff-damage", overdrive: "--arcane-purple", bulwark: "--overcharge",
+    healPulse: "--vital", protectField: "--arcane-cyan", overcharge: "--overcharge",
+  };
+  var LETTERS = [["D", "--muted"], ["C", "--overcharge"], ["B", "--vital"], ["A", "--ember-core"], ["S", "--ember"], ["SS", "--danger"], ["SSS", "--grab"]];
+  // Buffs.SPECS, what is against the player first: emblem, colour and how long it lasts.
+  var BUFFS = {
+    DamageBuff: ["attack", "--buff-damage", 10], SpeedBuff: ["dash", "--buff-speed", 10], DefenseBuff: ["block", "--buff-defense", 12],
+    BulwarkBuff: ["bulwark", "--overcharge", 5.5], ProtectBuff: ["protectField", "--arcane-cyan", 8], FrostDebuff: ["frost", "--arcane-cyan", 4],
+    SlowDebuff: ["shackle", "--ember", 2.5], ArmorShredDebuff: ["armorShred", "--vital", 4], IceSlipDebuff: ["iceSlip", "--arcane-cyan", 2.2],
+    SmokeBlindDebuff: ["smokeBlind", "--arcane-purple", 2],
+  };
+  var PASSIVE = { doubleJump: "--kinetic", doubleDash: "--buff-speed", dashBoost: "--focus", swiftDash: "--vital" };
+
+  function room(over) { return Object.assign({ state: "fighting", floor: 1, room: 2, wave: 1, waves: 3, n: 6, difficulty: "normal" }, over); }
+  function slot(id, v, seconds, level) { return { id: id, v: v == null ? 1 : v, seconds: seconds, level: level || 1 }; }
+  var READY = [slot("spin"), slot("stinger", 1, 0, 2), slot("overdrive")];
+  var SQUAD = [{ name: "Ana", hp: 86 }, { name: "Bruno_ElDelHacha", hp: 0, downed: true, revive: 0 }, { name: "Caro", hp: 38 }];
+  var PROTOCOLS = { protocols: ["horde", "haste"], trial: true, bonus: 20 };
+
+  var STATES = [
+    { id: "solo", label: "Sala · solo", hp: 72, passives: ["doubleJump", "doubleDash"], room: room(), rank: [2, .4], slots: READY.slice(0, 2), charges: "x2" },
+    { id: "squad", label: "Escuadrón · buffs · Protocolos", hp: 88, mates: SQUAD, rank: [4, .7, 3],
+      room: room(Object.assign({ floor: 2, room: 3, wave: 2, n: 9, difficulty: "hard" }, PROTOCOLS)),
+      buffs: [["DamageBuff", 7.4], ["SpeedBuff", 4.1], ["DefenseBuff", 10.8]], blessings: true, slots: [slot("spin"), slot("healPulse"), slot("protectField", 1, 0, 4)], charges: "x2" },
+    { id: "squad-en", label: "Escuadrón · inglés", lang: "en", hp: 88, mates: SQUAD, rank: [4, .7, 3],
+      room: room(Object.assign({ floor: 2, room: 3, wave: 2, n: 9, difficulty: "deadzone" }, PROTOCOLS)),
+      buffs: [["DamageBuff", 7.4], ["SpeedBuff", 4.1], ["DefenseBuff", 10.8]], blessings: true, slots: READY, charges: "x2" },
+    { id: "many-protocols", label: "Cuatro Protocolos", hp: 100, rank: [1, .1], slots: READY,
+      room: room({ protocols: ["horde", "steel", "haste", "blood"], bonus: 55 }) },
+    { id: "boss-heavy", label: "Jefe · carga pesada", backdrop: "boss", hp: 64, room: room({ room: 5, waves: 1, n: 1 }), rank: [3, .55],
+      boss: { kind: "bossOh", hp: 412, max: 650, phase: 1 }, heavy: .62, slots: [slot("spin"), slot("stinger"), slot("overcharge", .6)] },
+    { id: "boss-stun", label: "Jefe fase 2 · aturdido", backdrop: "boss", hp: 41, room: room({ floor: 3, room: 5, waves: 1, n: 1, difficulty: "deadzone" }),
+      rank: [1, .2], boss: { kind: "bossOhMyGon", hp: 498, max: 1100, phase: 2 }, stun: 1.2, slots: READY },
+    { id: "boss-grab", label: "Jefe · atrapado", backdrop: "boss", hp: 57, room: room({ room: 5, waves: 1, n: 3 }), rank: [2, .1],
+      boss: { kind: "bossOh", hp: 233, max: 650, phase: 1 }, grab: [4, 10], slots: READY },
+    { id: "cooldowns", label: "Recargas · bloqueando", hp: 93, room: room({ wave: 2, n: 4 }), rank: [5, .3], isBlocking: true, chosen: 1,
+      slots: [slot("spin", .35, 1.9), slot("stinger", 1, 0, 2), slot("overcharge", .45)], dash: [.4, .3] },
+    { id: "overcharge", label: "Sobrecarga en curso", hp: 100, room: room({ wave: 3, n: 11 }), rank: [7, 1], chosen: 2, blockCharge: .5,
+      slots: [slot("overdrive", .03, 10.2), slot("bulwark", .6, 3.6, 3), slot("overcharge", 1, 6.4)], buffs: [["BulwarkBuff", 2.1]] },
+    { id: "downed", label: "Caído · reanimando", hp: 0, revive: .4, room: room({ wave: 2, n: 5 }), rank: [1, 0, 2], slots: READY,
+      mates: [{ name: "Ana", hp: 71 }, { name: "Dani", hp: 100, grabbed: true }, { name: "Caro", downed: true, revive: .35 }] },
+    { id: "downed-en", label: "Caído · inglés", lang: "en", hp: 0, revive: 0, room: room({ wave: 2, n: 5 }), rank: [1, 0, 2], slots: READY,
+      mates: [{ name: "Ana", hp: 71 }, { name: "Dani", hp: 100, grabbed: true }] },
+    { id: "debuffs", label: "Debuffs · humo", hp: 49, room: room({ floor: 2, room: 4, n: 7 }), rank: [2, .6], slots: READY, smoke: .7,
+      buffs: [["FrostDebuff", 2.6], ["SlowDebuff", 1.4], ["ArmorShredDebuff", 3.3], ["IceSlipDebuff", 1.9], ["SmokeBlindDebuff", 1.4], ["DefenseBuff", 6.2]] },
+    { id: "door", label: "Sala purgada", hp: 100, room: room({ state: "door", n: 0 }), rank: [3, .15], slots: READY, charges: "x2",
+      passives: ["doubleJump", "doubleDash", "dashBoost", "swiftDash"] },
+    { id: "door-en", label: "Sala purgada · inglés", lang: "en", hp: 100, room: room({ state: "door", n: 0 }), rank: [3, .15], slots: READY,
+      passives: ["doubleJump", "doubleDash", "dashBoost", "swiftDash"] },
+    { id: "door-protocols", label: "Sala purgada · Protocolos · escuadrón", hp: 100, mates: SQUAD, room: room(Object.assign({ state: "door", n: 0 }, PROTOCOLS, { protocols: ["horde", "steel", "haste", "blood"], bonus: 55 })),
+      rank: [3, .15, 3], slots: READY, charges: "x2" },
+    { id: "door-protocols-en", label: "Sala purgada · Protocolos · inglés", lang: "en", hp: 100, mates: SQUAD, room: room(Object.assign({ state: "nextFloor", room: 5, n: 0 }, PROTOCOLS)),
+      rank: [3, .15, 7], slots: READY, charges: "x2" },
+    { id: "full-column", label: "Columna llena", hp: 62, mates: SQUAD, room: room({ wave: 2, n: 9 }), rank: [3, .15, 3], slots: READY, blessings: true,
+      passives: ["doubleJump", "doubleDash", "dashBoost", "swiftDash"],
+      buffs: [["FrostDebuff", 2.6], ["SlowDebuff", 1.4], ["DamageBuff", 7.4], ["SpeedBuff", 4.1], ["DefenseBuff", 10.8]] },
+    { id: "covered", label: "Un diálogo encima", hp: 0, room: room({ wave: 2, n: 5 }), rank: [1, 0], slots: READY, isCovered: true },
+    { id: "next-floor", label: "Planta purgada", hp: 100, room: room({ state: "nextFloor", room: 5, n: 0 }), rank: [6, .5], slots: READY },
+    { id: "preparing", label: "Preparando", hp: 100, room: room({ state: "preparing", room: 1 }), slots: [] },
+    { id: "victory", label: "Victoria", hp: 64, room: room({ state: "victory", floor: 3 }), slots: READY },
+    { id: "defeat", label: "Derrota", hp: 0, room: room({ state: "defeat" }), slots: READY },
+    { id: "hurt", label: "Daño · de un lado", hp: 22, lost: .4, room: room({ wave: 2, n: 8 }), rank: [1, 0], slots: READY,
+      edges: { top: .5, right: .87, bottom: .25, left: .17 }, hits: [["60deg", .85], ["215deg", .5]] },
+    { id: "hurt-all", label: "Daño · sin origen", hp: 45, lost: .6, room: room({ wave: 2, n: 8 }), rank: [1, 0], slots: READY,
+      edges: { top: .7, right: .7, bottom: .7, left: .7 } },
+  ];
+
+  function fill(text, values) { return text.replace(/\{(\w+)\}/g, function (_, key) { return values[key]; }); }
+  function pct(share) { return Math.round(share * 1000) / 1000; }
+  // Common.healthColor
+  function healthTone(share, rest) { return share <= .25 ? "var(--danger)" : share <= .5 ? "var(--focus)" : rest; }
+  function emblem(id, size, tone) {
+    return '<span class="k-emblem" data-emblem="' + id + '"' + (size ? ' data-size="' + size + '"' : "") + (tone ? ' style="--tone: ' + tone + '"' : "") + "></span>";
+  }
+  function bar(name, kind, share, tone, extra) {
+    extra = extra || {};
+    return '<div class="k-bar ' + kind + '" data-m="' + name + '" style="--v: ' + pct(share) + "; --tone: " + tone + (extra.lost ? "; --lost: " + extra.lost : "") + '">' +
+      (extra.notches ? [.25, .75].map(function (at) { return '<i class="notch" style="--at: ' + at + '"></i>'; }).join("") : "") +
+      (extra.label ? '<span class="k-bar-label">' + extra.label + "</span>" : "") + "</div>";
+  }
+
+  // VitalsPanel, SquadVitals, Buffs
+  function mate(t, one, index) {
+    var share = one.downed ? one.revive : one.hp / 100;
+    var tone = one.downed ? (one.revive > .01 ? "var(--vital)" : "var(--danger)") : one.grabbed ? "var(--grab)" : healthTone(share, "var(--ally)");
+    var how = one.downed ? (one.revive > .01 ? fill(t.reviving, { v: Math.floor(one.revive * 100) }) : t.downed) : one.grabbed ? t.grabbed : one.hp + "/100";
+    return '<div class="mate" data-m="Mate_' + (index + 1) + '" style="--tone: ' + tone + '"><span class="who t-label truncate">' + one.name + '</span><span class="how t-label">' + how +
+      "</span>" + bar("MateBar_" + (index + 1), "ally", share, tone) + "</div>";
+  }
+  // `VitalsPanel.Spare` on a phone held sideways, 667x375: what of the column has to give way.
+  function spare(state) {
+    var mates = (state.mates || []).length, buffs = (state.buffs || []).length, passives = (state.passives || []).length;
+    var left = 375 / .7 - 200 - (58 / .7 + 12) - 30 - (mates ? mates * 33 + 16 : 0) - Math.ceil(buffs / 4) * 44;
+    var takes = Math.ceil(passives / 2) * 24 + 4, hides = "";
+    if (passives && takes > left) hides = " no-passives no-credits"; else if (passives) left -= takes;
+    return hides || (76 > left ? " no-credits" : "");
+  }
+  function column(t, state) {
+    var share = state.hp / 100, tone = healthTone(share, "var(--vital)");
+    var html = '<div class="k-panel toned" data-m="Vitals" style="--tone: ' + tone + '">' + bar("HealthBar", "own", share, tone, { notches: true, lost: state.lost, label: state.hp + " / 100" }) + "</div>";
+    if (state.mates) html += '<div class="k-panel" data-m="SquadVitals">' + state.mates.map(mate.bind(null, t)).join("") + "</div>";
+    if (state.passives) html += '<div class="k-stack line passives" data-m="PassivesRow">' + state.passives.map(function (id) {
+      return '<span class="k-tag" data-m="' + id + '" style="--tone: var(' + PASSIVE[id] + ')">' + t[id] + "</span>"; }).join("") + "</div>";
+    if (state.blessings) html += '<div class="blessings t-body c-parchment over-world" data-m="BlessingCredits">' + t.blessings.join("<br>") + "</div>";
+    if (state.buffs) html += '<div class="k-stack line buffs" data-m="Buffs">' + state.buffs.map(function (one) {
+      var spec = BUFFS[one[0]];
+      return '<span class="k-buff' + (/Debuff$/.test(one[0]) ? " is-harmful" : "") + '" data-m="' + one[0] + '" style="--tone: var(' + spec[1] + "); --v: " + pct(Math.min(one[1] / spec[2], 1)) + '">' +
+        emblem(spec[0], "glyph") + one[1].toFixed(1).replace(".", t.comma) + "</span>"; }).join("") + "</div>";
+    return '<div class="k-stack column' + spare(state) + '" data-m="VitalsColumn">' + html + "</div>";
+  }
+
+  // SectorHeader
+  function sector(t, state) {
+    var r = state.room, values = Object.assign({}, r, { next: r.room + 1, enemies: t.enemies[r.n === 1 ? 0 : 1], difficulty: t.difficulty[r.difficulty] });
+    var tone = { door: "--focus", nextFloor: "--focus", victory: "--vital", defeat: "--danger", preparing: "--muted" }[r.state] || "--text";
+    var say = '<span class="say-wide">' + fill(t[r.state][0], values) + '</span><span class="say-compact' + (t[r.state][2] ? ' has-narrow">' : '">') + fill(t[r.state][1], values) + "</span>" +
+      (t[r.state][2] ? '<span class="say-portrait">' + fill(t[r.state][2], values) + "</span>" : "");
+    if (!r.protocols) return '<div class="k-pill sector" data-m="Sector" style="--tone: var(' + tone + ')">' + say + "</div>";
+    var names = r.protocols.map(function (id) { return t.protocol[id]; }).join(" · ");
+    var count = fill(t.protocols, { n: r.protocols.length });
+    function list(what) { return (r.trial ? t.trial + " · " : "") + what + " · +" + r.bonus + "%"; }
+    return '<div class="k-panel sector" data-m="Sector"><span class="t-data" style="--tone: var(' + tone + '); color: var(--text-tone)">' + say + '</span><span class="t-label" data-m="Protocols" style="color: var(--ember-core)">' +
+      '<span class="say-wide">' + list(names) + '</span><span class="say-compact"><span class="say-row">' + list(r.protocols.length > (r.trial ? 2 : 3) ? count : names) +
+      '</span><span class="say-narrow">' + (r.protocols.length > 1 ? fill(t.fewProtocols, { n: r.protocols.length }) : names) + " · +" + r.bonus + "%</span></span></span></div>";
+  }
+
+  // StyleBadge
+  function badge(t, state) {
+    if (!state.rank) return "";
+    var letter = LETTERS[state.rank[0] - 1], squad = state.rank[2];
+    return '<div class="rank" data-m="StyleBadge"><span class="t-hero over-world" data-m="StyleLetter" style="color: var(' + letter[1] + ')">' + letter[0] + "</span>" +
+      bar("StyleMeter", "meter", state.rank[1], "var(" + letter[1] + ")") +
+      (squad ? '<span class="squad t-label over-world" data-m="StyleSquad">' + ['<span class="say-row">' + fill(t.squad, { letter: LETTERS[squad - 1][0] }), '<span class="say-narrow">' + fill(t.squadShort, { letter: LETTERS[squad - 1][0] })].join("</span>") + "</span></span>" : "") + "</div>";
+  }
+
+  // BossHealthBar, UrgentOverlays
+  function urgent(name, tone, words, amount, share, glyph) {
+    return '<div class="k-panel toned' + (share == null ? " fits" : "") + '" data-m="' + name + '" style="--tone: ' + tone + '"><div class="line"><span class="t-title">' + words + "</span>" +
+      (glyph ? '<span class="k-glyph" data-action="attack"></span>' : "") + (amount ? '<span class="t-data amount">' + amount + "</span>" : "") + "</div>" +
+      (share == null ? "" : bar(name + "Bar", "meter", share, tone)) + "</div>";
+  }
+  function bottom(t, state) {
+    var html = "", boss = state.boss;
+    function seconds(value) { return value.toFixed(1).replace(".", t.comma); }
+    if (state.revive != null) html += urgent("DownedBanner", state.revive > .01 ? "var(--vital)" : "var(--danger)", state.revive > .01 ? t.urgentReviving : t.urgentDowned,
+      Math.floor(state.revive * 100) + "%", state.revive);
+    if (state.grab) html += urgent("GrabEscape", "var(--grab)", t.urgentGrabbed, state.grab.join("/"), state.grab[0] / state.grab[1], true);
+    if (state.stun) html += urgent("StunBanner", "var(--ember)", fill(t.stunned, { s: seconds(state.stun) }));
+    if (state.heavy != null) html += urgent("HeavyCharge", "var(--ember)", t.heavy, seconds(state.heavy * .8) + "s / " + seconds(.8) + "s", state.heavy);
+    if (boss) {
+      var full = t.boss[boss.kind], hot = boss.phase >= 2;
+      var name = function (words) { return hot ? fill(t.phase, { name: words, phase: boss.phase }) : words; };
+      var number = function (value) { return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, t.comma === "," ? "." : ","); };
+      html += '<div class="k-panel toned boss" data-m="BossBar" style="--tone: var(--danger)"><span class="t-panel-title truncate' + (hot ? " c-focus" : "") + '" data-m="BossName"><span class="say-wide">' +
+        name(full) + '</span><span class="say-compact">' + name(full.split(" — ")[0]) + "</span></span>" +
+        bar("BossHealthBar", "boss", boss.hp / boss.max, "var(--danger)", { notches: true, label: number(boss.hp) + " / " + number(boss.max) }) + "</div>";
+    }
+    return html && '<div class="bottom-center" data-m="BottomCenter">' + html + "</div>";
+  }
+
+  // HazardArc
+  function actuator(name, where, icon, tone, v, extra) {
+    extra = extra || {};
+    return '<button class="k-actuator ' + where + (extra.isMain ? " main" : "") + (extra.isCooling ? " is-cooling" : "") + (extra.isHeld ? " is-held" : "") + (extra.isChosen ? " is-selected" : "") +
+      '" data-m="' + name + '" style="--tone: ' + tone + "; --v: " + pct(v) + '">' + emblem(icon) + (extra.seconds ? '<span class="k-seconds">' + extra.seconds + "</span>" : "") +
+      (extra.charges ? '<span class="charges t-data c-text over-world" data-m="DashCharges">' + extra.charges + "</span>" : "") +
+      (extra.level >= 2 ? '<span class="k-pips" style="--tone: ' + tone + '">' + [1, 2, 3, 4].map(function (n) { return "<i" + (n <= extra.level ? ' class="is-on"' : "") + "></i>"; }).join("") + "</span>" : "") +
+      (extra.isChosen ? '<i class="k-selected"></i>' : "") +
+      // A gamepad casts the selected slot and steps to the others (`Prompts.slot`).
+      (extra.pad ? '<span class="k-glyph" data-action="' + extra.action + '" data-keyboard-only></span><span class="k-glyph" data-action="' + extra.pad + '" data-gamepad-only></span>' :
+        '<span class="k-glyph" data-action="' + extra.action + '"></span>') + "</button>";
+  }
+  function arc(t, state) {
+    function seconds(value) { return !value ? "" : value >= 10 ? Math.ceil(value) : value.toFixed(1).replace(".", t.comma); }
+    var grab = state.grab, heavy = state.heavy, dash = state.dash || [1, 0], block = state.blockCharge == null ? 1 : state.blockCharge, chosen = state.chosen || 0;
+    var html = actuator("Attack", "attack", "attack", grab ? "var(--grab)" : heavy != null ? "var(--ember)" : "var(--danger)", grab ? grab[0] / grab[1] : heavy != null ? heavy : 1, { isMain: true, action: "attack" }) +
+      actuator("Dash", "dash", "dash", "var(--kinetic)", dash[0], { isCooling: dash[0] < 1, seconds: seconds(dash[1]), charges: state.charges, action: "dash" }) +
+      actuator("Block", "block", "block", "var(--guard)", block, { isHeld: state.isBlocking, action: "block" });
+    return '<div class="arc">' + html + state.slots.map(function (one, index) {
+      var name = ["SpinAbility", "StingerAbility", "OverDriveAbility"][index];
+      return actuator(name, "slot" + (index + 1), one.id, "var(" + ABILITY[one.id] + ")", one.v, { isCooling: one.id === "overcharge" ? one.seconds > .05 : one.v < 1, isChosen: index === chosen, seconds: seconds(one.seconds), level: one.level, action: "slot" + (index + 1), pad: index === chosen ? "ability" : (index - chosen + 3) % 3 === 1 ? "slot2" : "slot1" });
+    }).join("") + "</div>";
+  }
+
+  // HurtOverlay and the smoke of `SmokeBlindUntil`
+  function under(state) {
+    var html = Object.keys(state.edges || {}).map(function (side) { return '<div class="edge ' + side + '" data-m="Edge_' + side + '" style="--v: ' + state.edges[side] + '"></div>'; }).join("");
+    html += (state.hits || []).map(function (hit, index) {
+      return '<div class="hit" data-m="Arc_' + (index + 1) + '" style="--angle: ' + hit[0] + "; --v: " + hit[1] + '"><i></i><i class="core"></i></div>'; }).join("");
+    return html + (state.smoke ? '<div class="veil" data-m="SmokeBlindVeil" style="--v: ' + state.smoke + '"></div>' : "");
+  }
+
+  document.body.insertAdjacentHTML("beforeend", STATES.map(function (state) {
+    var t = Object.assign({}, ES, state.lang === "en" ? EN : null);
+    return '<section data-state="' + state.id + '" data-label="' + state.label + '" data-backdrop="' + (state.backdrop || "run") + '"' + (state.isCovered ? ' data-touch-controls="off"' : "") + ">" + under(state) + column(t, state) + sector(t, state) + badge(t, state) +
+      '<button class="k-btn icon settings-button" data-m="SettingsButton"><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span><span class="k-glyph" data-action="settings"></span></span></button>' +
+      bottom(t, state) + arc(t, state) + (state.isCovered ? '<div class="k-scrim modal"></div>' : "") + "</section>";
+  }).join(""));
+})();
+</script>
+</body>
+</html>

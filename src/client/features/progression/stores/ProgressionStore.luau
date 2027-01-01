@@ -5,6 +5,9 @@
 
 	The server never answers a refused purchase, so a purchase that is not owned in time is given up
 	and said to have failed.
+
+	On a compact screen a selection is a second step, and `deselect` goes back from it. `last` outlives
+	that, and `lastScroll` with it, so the list comes back where the player left it.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +22,7 @@ local ProgressionStore = {}
 export type Tab = "tree" | "ability" | "perk" | "feat"
 export type Pending = { kind: Progression.PurchaseKind, id: string, at: number }
 -- How the purchase in flight, or the last one given up, looks from one item.
-export type Standing = "none" | "busy" | "waiting" | "failed"
+export type Standing = "none" | "busy" | "waiting" | "failed" | "bought"
 
 ProgressionStore.TABS = { "tree", "ability", "perk", "feat" } :: { Tab }
 ProgressionStore.PURCHASE_TIMEOUT_SECONDS = 4
@@ -32,10 +35,27 @@ ProgressionStore.branch = Charm.atom(FIRST_BRANCH)
 ProgressionStore.selected = Charm.atom(nil :: string?)
 ProgressionStore.pending = Charm.atom(nil :: Pending?)
 ProgressionStore.failed = Charm.atom(nil :: string?)
+-- What was just bought, until something else is selected.
+ProgressionStore.bought = Charm.atom(nil :: string?)
+ProgressionStore.last = Charm.atom(nil :: string?)
+-- How far down the list was when `last` was pressed, in design units.
+ProgressionStore.lastScroll = Charm.atom(0)
 
 local function clearSelection()
 	ProgressionStore.selected(nil)
 	ProgressionStore.failed(nil)
+	ProgressionStore.bought(nil)
+	ProgressionStore.last(nil)
+	ProgressionStore.lastScroll(0)
+end
+
+-- What `selectBranch` takes, in the order the screen offers them.
+function ProgressionStore.branchIds(): { string }
+	local ids: { string } = {}
+	for _, branch in ipairs(Config.TREE_BRANCHES) do
+		table.insert(ids, branch.id)
+	end
+	return ids
 end
 
 function ProgressionStore.setOpen(isOpen: boolean)
@@ -62,12 +82,21 @@ function ProgressionStore.selectBranch(branchId: string)
 	clearSelection()
 end
 
-function ProgressionStore.select(id: string)
+function ProgressionStore.select(id: string, scroll: number?)
 	ProgressionStore.selected(id)
+	ProgressionStore.last(id)
+	ProgressionStore.lastScroll(scroll or 0)
 	-- Kept for the item it is about: the player may have been looking at another one when it failed.
 	if ProgressionStore.failed() ~= id then
 		ProgressionStore.failed(nil)
 	end
+	if ProgressionStore.bought() ~= id then
+		ProgressionStore.bought(nil)
+	end
+end
+
+function ProgressionStore.deselect()
+	ProgressionStore.selected(nil)
 end
 
 -- False while another purchase is in flight, and then nothing may be sent.
@@ -76,6 +105,7 @@ function ProgressionStore.beginPurchase(kind: Progression.PurchaseKind, id: stri
 		return false
 	end
 	ProgressionStore.failed(nil)
+	ProgressionStore.bought(nil)
 	ProgressionStore.pending({ kind = kind, id = id, at = now })
 	return true
 end
@@ -87,6 +117,7 @@ function ProgressionStore.settle(owned: (kind: Progression.PurchaseKind, id: str
 	end
 	if owned(pending.kind, pending.id) then
 		ProgressionStore.pending(nil)
+		ProgressionStore.bought(pending.id)
 	elseif now - pending.at >= ProgressionStore.PURCHASE_TIMEOUT_SECONDS then
 		ProgressionStore.pending(nil)
 		ProgressionStore.failed(pending.id)
@@ -96,13 +127,14 @@ end
 function ProgressionStore.standing(
 	pending: Pending?,
 	failed: string?,
+	bought: string?,
 	kind: Progression.PurchaseKind,
 	id: string
 ): Standing
 	if pending then
 		return if pending.kind == kind and pending.id == id then "busy" else "waiting"
 	end
-	return if failed == id then "failed" else "none"
+	return if failed == id then "failed" elseif bought == id then "bought" else "none"
 end
 
 function ProgressionStore.reset()
@@ -120,6 +152,12 @@ local function testNavigation()
 	assert(ProgressionStore.open() == false, "starts closed")
 	assert(ProgressionStore.branch() == Config.TREE_BRANCHES[1].id, "starts on the first branch")
 
+	local ids = ProgressionStore.branchIds()
+	assert(#ids == #Config.TREE_BRANCHES, "every branch is offered")
+	for index, id in ids do
+		assert(id == Config.TREE_BRANCHES[index].id, "and by its id")
+	end
+
 	ProgressionStore.setOpen(true)
 	assert(ProgressionStore.open() == true, "opens")
 	ProgressionStore.stepTab(-1)
@@ -131,8 +169,13 @@ local function testNavigation()
 	assert(ProgressionStore.selected() == "vitality_1", "selects")
 	ProgressionStore.selectBranch("guard")
 	assert(ProgressionStore.branch() == "guard" and ProgressionStore.selected() == nil, "a branch clears the selection")
+	ProgressionStore.select("guard_1", 120)
+	ProgressionStore.deselect()
+	assert(ProgressionStore.selected() == nil and ProgressionStore.last() == "guard_1", "back remembers where it was")
+	assert(ProgressionStore.lastScroll() == 120, "and how far down the list was")
 	ProgressionStore.select("guard_1")
 	ProgressionStore.selectTab("ability")
+	assert(ProgressionStore.last() == nil and ProgressionStore.lastScroll() == 0, "a tab starts from its top")
 	assert(ProgressionStore.tab() == "ability" and ProgressionStore.selected() == nil, "so does a tab")
 	ProgressionStore.select("taunt")
 	ProgressionStore.stepTab(1)
@@ -154,8 +197,10 @@ local function testPurchase()
 		return kind == "node" and id == "vitality_1"
 	end, 101)
 	assert(ProgressionStore.pending() == nil and ProgressionStore.failed() == nil, "owned: done, and nothing failed")
+	assert(ProgressionStore.bought() == "vitality_1", "and it says what was bought")
 
 	assert(ProgressionStore.beginPurchase("ability", "taunt", 200), "and the next one can start")
+	assert(ProgressionStore.bought() == nil, "the last one is old news then")
 	ProgressionStore.settle(nothing, 203.9)
 	assert(ProgressionStore.pending() ~= nil and ProgressionStore.failed() == nil, "3.9 s is still in time")
 	ProgressionStore.settle(nothing, 204)
@@ -184,11 +229,12 @@ end
 local function testStanding()
 	local standing = ProgressionStore.standing
 	local pending: Pending = { kind = "node", id = "vitality_1", at = 0 }
-	assert(standing(nil, nil, "node", "vitality_1") == "none", "nothing in flight")
-	assert(standing(pending, nil, "node", "vitality_1") == "busy", "the item being bought is busy")
-	assert(standing(pending, nil, "node", "guard_1") == "waiting", "another item waits, and is not busy")
-	assert(standing(nil, "vitality_1", "node", "vitality_1") == "failed", "the item that failed says so")
-	assert(standing(nil, "vitality_1", "node", "guard_1") == "none", "and only that one")
+	assert(standing(nil, nil, nil, "node", "vitality_1") == "none", "nothing in flight")
+	assert(standing(pending, nil, nil, "node", "vitality_1") == "busy", "the item being bought is busy")
+	assert(standing(pending, nil, nil, "node", "guard_1") == "waiting", "another item waits, and is not busy")
+	assert(standing(nil, "vitality_1", nil, "node", "vitality_1") == "failed", "the item that failed says so")
+	assert(standing(nil, "vitality_1", nil, "node", "guard_1") == "none", "and only that one")
+	assert(standing(nil, nil, "vitality_1", "node", "vitality_1") == "bought", "the one just bought says so")
 end
 
 function ProgressionStore.selfTest()

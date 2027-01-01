@@ -119,6 +119,16 @@ local MEDALLION_GRADIENT = ColorSequence.new({
 
 local CardEmblems = {}
 
+-- Ability and card ids, by the emblem each shows.
+CardEmblems.ABILITY_KINDS = ABILITY_MAP
+CardEmblems.CARD_KINDS = CARD_ID_MAP
+
+-- The glyph alone, on its 56 by 56 canvas, without the medallion. Nil for an unknown kind.
+function CardEmblems.glyph(kind: string, color: Color3, zIndex: number): P.ElementMap?
+	local builder = (BUILDERS :: any)[kind]
+	return if builder then builder(color, zIndex) else nil
+end
+
 -- Maps any card (`kind`, `abilityId`, `cardId`) to its exact sculpted Gothic emblem.
 function CardEmblems.resolveKind(kind: string?, abilityId: string?, cardId: string?): EmblemKind
 	if type(abilityId) == "string" and ABILITY_MAP[abilityId] then
@@ -156,6 +166,16 @@ function CardEmblems.resolveKind(kind: string?, abilityId: string?, cardId: stri
 		return "runicBlade"
 	end
 	return "parryCrest"
+end
+
+-- The same by an ability's or a card's id alone, for a screen that has nothing else. Nil for an id that
+-- is neither.
+function CardEmblems.kindOf(id: string): EmblemKind?
+	local family = string.sub(id, 1, 4)
+	if family == "duo_" or family == "inf_" then
+		return CardEmblems.resolveKind(if family == "duo_" then "duo" else "infusion", nil, id)
+	end
+	return ABILITY_MAP[id] or CARD_ID_MAP[id]
 end
 
 function CardEmblems.Emblem(

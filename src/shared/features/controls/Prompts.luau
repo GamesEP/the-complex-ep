@@ -25,6 +25,7 @@ export type Action =
 	| "card3"
 	| "card4"
 	| "reroll"
+	| "revive"
 	| "confirm"
 	| "back"
 	| "tabPrevious"
@@ -75,9 +76,12 @@ local MENU_KEYS: Inputs = {
 	card3 = { "3" },
 	card4 = { "4" },
 	reroll = { "C" },
+	-- The wipe offer's, in every scheme. Not Enter, which may not pay.
+	revive = { "V" },
 	confirm = { "ENTER" },
-	-- Only leaves the view that replaces an ability; no window has a key for going back.
-	back = { "ESC" },
+	-- Only leaves the view that replaces an ability; no window has a key for going back. Backspace, and not
+	-- Esc, which is Roblox's.
+	back = { "BKSP" },
 	-- No key changes tab: they are clicked.
 	tabPrevious = { Prompts.LEFT_MOUSE },
 	tabNext = { Prompts.LEFT_MOUSE },
@@ -94,6 +98,8 @@ local BUTTONS: Inputs = {
 	card3 = { "DPadRight" },
 	card4 = { "DPadDown" },
 	reroll = { "ButtonR3" },
+	-- No button of its own: it is pressed like any other that has the focus.
+	revive = { "ButtonA" },
 	confirm = { "ButtonA" },
 	back = { "ButtonB" },
 	tabPrevious = { "ButtonL1" },
@@ -106,7 +112,7 @@ local BUTTONS: Inputs = {
 }
 
 -- Where there is room for it.
-local FULL_NAMES: { [string]: string } = { SH = "SHIFT" }
+local FULL_NAMES: { [string]: string } = { SH = "SHIFT", BKSP = "BACKSPACE" }
 
 -- What a button is called when the platform has no image for it, by the names of
 -- `GetStringForKeyCode`; the rest lose their "Button".
@@ -253,6 +259,7 @@ local ACTIONS: { Action } = {
 	"card3",
 	"card4",
 	"reroll",
+	"revive",
 	"confirm",
 	"back",
 	"tabPrevious",
@@ -274,6 +281,7 @@ local function testActions()
 	assert(prompt("card1", "gamepad", "movement").button == "DPadLeft", "and D-pad left")
 	assert(prompt("reroll", "keyboard", "movement").text == "C", "a reroll is C")
 	assert(prompt("reroll", "gamepad", "movement").button == "ButtonR3", "and the right stick")
+	assert(prompt("back", "keyboard", "movement").text == "BKSP", "the way back is Backspace: Esc is Roblox's")
 
 	for _, scheme: ControlSchemes.SchemeId in ControlSchemes.ORDER do
 		for _, action: Action in ACTIONS do

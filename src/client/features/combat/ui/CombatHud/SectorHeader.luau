@@ -1,9 +1,8 @@
 --!strict
 --[[
-	Top-center Gothic stone & wrought-iron Sector Banner: floor, room, difficulty, wave and
-	hostiles, read from the attributes the server keeps on the World folder. Framed with a top
-	skull crest and spiked circular side medallions (`docs/ui-design-system.md`). A run with
-	Containment Protocols names them on a second line, and the bar grows down to the upgrade cards.
+	Top-center: floor, room, difficulty, wave and hostiles, read from the attributes the server keeps on
+	the World folder, in one line. A run with Containment Protocols names them on a second one. The plate
+	ends above the upgrade cards (`Theme.upgradeBanner`).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,17 +17,19 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
-local Gothic = ui.Gothic
+local Theme = Kit.Theme
 
--- More than this many are counted instead of named where there is little room.
+-- More than this many are counted instead of named where there is little room, and on a phone held upright. Where
+-- it is said, the weekly trial takes the room of one: the reroll of the upgrade cards is beside the plate.
 local COMPACT_NAMES = 3
--- What the second line adds to the bar, by whether the screen is compact.
-local PROTOCOLS_HEIGHT = { [true] = 12, [false] = 10 }
-local PROTOCOLS_CHAR_WIDTH = 6.2
+local PORTRAIT_NAMES = 1
 
-local function roomLabel(room: { [string]: any }, compact: boolean): (string, Color3)
+-- Upright each line has to be one: a second would reach the upgrade cards and the squad's letter.
+export type Form = "wide" | "compact" | "portrait"
+
+local function roomLabel(room: { [string]: any }, form: Form): (string, Color3)
 	local diff = Difficulty.get(room.Difficulty)
 	local floorIdx = if type(room.Floor) == "number" then math.floor(room.Floor) else 1
 	local roomIdx = if type(room.Room) == "number" then math.floor(room.Room) else 1
@@ -47,36 +48,43 @@ local function roomLabel(room: { [string]: any }, compact: boolean): (string, Co
 		difficulty = Text.msg(`difficulty.{diff.id}.short`),
 	}
 	local function say(state: string): string
-		return Text.t(if compact then `hud.sector.{state}.compact` else `hud.sector.{state}`, args)
+		return Text.t(if form == "wide" then `hud.sector.{state}` else `hud.sector.{state}.compact`, args)
 	end
 
 	if runState == "victory" then
-		return say("victory"), ui.GOLD_OLD
+		return say("victory"), Theme.VITAL
 	end
 	if runState == "defeat" then
-		return say("defeat"), ui.BLOOD_BRIGHT
+		return say("defeat"), Theme.DANGER
 	end
 	if runState == "transition" or room.DoorOpen == true then
-		return say(if roomIdx >= roomCount then "nextFloor" else "nextRoom"), ui.GOLD_OLD
+		local state = if roomIdx >= roomCount then "nextFloor" else "nextRoom"
+		return if form == "portrait" then Text.t(`hud.sector.{state}.portrait`, args) else say(state), Theme.FOCUS
 	end
 	if runState ~= "fighting" and room.RoomState ~= "fighting" then
-		return say("preparing"), ui.MUTED
+		return say("preparing"), Theme.MUTED
 	end
-	return say("fighting"), diff.color
+	return say("fighting"), Theme.TEXT
 end
 
--- The protocols this run is played with, or nil without any.
-local function protocolsLabel(room: { [string]: any }, compact: boolean): string?
+-- The protocols this run is played with, or nil without any. A phone held upright has one short line for
+-- them, which leaves out whose list it is.
+local function protocolsLabel(room: { [string]: any }, form: Form): string?
 	local ids = Protocols.parse(room.Protocols)
 	if #ids == 0 then
 		return nil
 	end
+	local isPortrait = form == "portrait"
 	local parts: { string } = {}
-	if room.WeeklyTrial == true then
+	if room.WeeklyTrial == true and not isPortrait then
 		table.insert(parts, Text.t("hud.sector.trial"))
 	end
-	if compact and #ids > COMPACT_NAMES then
-		table.insert(parts, Text.t("hud.sector.protocols", { n = #ids }))
+	local most = if isPortrait then PORTRAIT_NAMES else COMPACT_NAMES - #parts
+	if form ~= "wide" and #ids > most then
+		table.insert(
+			parts,
+			Text.t(if isPortrait then "hud.sector.protocols.portrait" else "hud.sector.protocols", { n = #ids })
+		)
 	else
 		for _, id in ipairs(ids) do
 			table.insert(parts, Text.t(`protocol.{id}.title`))
@@ -87,102 +95,56 @@ local function protocolsLabel(room: { [string]: any }, compact: boolean): string
 	return table.concat(parts, " · ")
 end
 
-type SectorHeaderProps = {
-	topOffset: number,
+export type Props = {
 	text: string,
+	tone: Color3,
 	protocols: string?,
-	accent: Color3?,
-	compact: boolean?,
+	top: number,
+	-- On a phone held upright, what is left between its neighbours. Otherwise it is in the middle of the
+	-- room and as wide as what it says.
+	slot: { left: number, width: number }?,
 }
 
-local function SectorHeader(props: SectorHeaderProps)
-	local accent = props.accent or ui.GOLD_OLD
-	local compact = props.compact == true
-	local protocols = props.protocols
-	local textH = if compact then 28 else 36
-	-- Down to where the upgrade cards begin (`ui.upgradeBanner`), and no further.
-	local barH = textH + (if protocols then PROTOCOLS_HEIGHT[compact] else 0)
-	local charW = if compact then 8 else 8.8
-	local longest = math.max(#props.text * charW, if protocols then #protocols * PROTOCOLS_CHAR_WIDTH else 0)
-	local barW = math.clamp(
-		math.floor(longest) + (if compact then 34 else 68),
-		if compact then 164 else 380,
-		if compact then 420 else 720
-	)
+local function line(props: Props, name: string, role: string, text: string, color: Color3, layoutOrder: number): any
+	local isInSlot = props.slot ~= nil
+	return React.createElement(Kit.Text, {
+		name = name,
+		layoutOrder = layoutOrder,
+		role = role,
+		text = text,
+		color = color,
+		alignment = Enum.TextXAlignment.Center,
+		isFitted = not isInSlot,
+		size = if isInSlot then UDim2.fromScale(1, 0) else nil,
+		automaticSize = if isInSlot then Enum.AutomaticSize.Y else nil,
+	})
+end
 
-	return React.createElement("Frame", {
-		Name = "TopCenter",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, props.topOffset + (if compact then 2 else 6)),
-		Size = UDim2.fromOffset(barW, barH),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
+local function SectorHeader(props: Props)
+	local slot, protocols = props.slot, props.protocols
+	local anchorPoint = if slot then Vector2.zero else Vector2.new(0.5, 0)
+	local position = if slot then UDim2.fromOffset(slot.left, props.top) else UDim2.new(0.5, 0, 0, props.top)
+	if not slot and not protocols then
+		return React.createElement(Kit.Pill, {
+			name = "Sector",
+			anchorPoint = anchorPoint,
+			position = position,
+			text = props.text,
+			tone = props.tone,
+		})
+	end
+	return React.createElement(Kit.Panel, {
+		name = "Sector",
+		anchorPoint = anchorPoint,
+		position = position,
+		width = if slot then UDim.new(0, slot.width) else nil,
+		gap = 0,
+		-- Two lines end where one and its padding would: the upgrade cards start right under them.
+		padY = Theme.SPACE.XS,
+		horizontal = Enum.HorizontalAlignment.Center,
 	}, {
-		SectorBar = React.createElement("Frame", {
-			Name = "SectorBar",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-		}, {
-			Surface = React.createElement(Gothic.StoneSurface, {
-				innerRimColor = ui.BRONZE,
-				zIndex = 1,
-			}),
-			OuterIron = React.createElement(ui.Outline, {
-				color = ui.IRON_LIGHT,
-				thickness = 2.2,
-				transparency = 0.18,
-			}),
-			Crest = if not compact
-				then React.createElement(Gothic.SkullCrest, {
-					scale = 0.72,
-					accentColor = ui.IRON_LIGHT,
-					eyeColor = accent,
-					zIndex = 8,
-				})
-				else nil,
-			MedallionL = if not compact
-				then React.createElement(Gothic.SideMedallion, {
-					side = "left",
-					accentColor = accent,
-					zIndex = 7,
-				})
-				else nil,
-			MedallionR = if not compact
-				then React.createElement(Gothic.SideMedallion, {
-					side = "right",
-					accentColor = accent,
-					zIndex = 7,
-				})
-				else nil,
-			Label = React.createElement("TextLabel", {
-				Size = UDim2.new(1, 0, 0, if protocols then textH - 4 else textH),
-				BackgroundTransparency = 1,
-				-- Compact, it is all counters.
-				Font = if compact then ui.MONO_FONT else ui.DISPLAY_FONT,
-				TextSize = if compact then 14 else 16,
-				TextColor3 = ui.TEXT,
-				TextStrokeColor3 = ui.INK,
-				TextStrokeTransparency = 0.25,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = props.text,
-				ZIndex = 5,
-			}),
-			Protocols = if protocols
-				then React.createElement("TextLabel", {
-					AnchorPoint = Vector2.new(0, 1),
-					Position = UDim2.new(0, 0, 1, -4),
-					Size = UDim2.new(1, 0, 0, 14),
-					BackgroundTransparency = 1,
-					Font = ui.TITLE_FONT,
-					TextSize = ui.labelSize(compact),
-					TextColor3 = ui.EMBER_CORE,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					Text = protocols,
-					ZIndex = 5,
-				})
-				else nil,
-		}),
+		State = line(props, "State", "DATA", props.text, Theme.textTone(props.tone), 1),
+		Protocols = if protocols then line(props, "Protocols", "LABEL", protocols, Theme.EMBER_CORE, 2) else nil,
 	})
 end
 

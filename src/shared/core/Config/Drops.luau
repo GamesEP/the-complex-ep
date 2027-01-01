@@ -42,6 +42,15 @@ Config.BUFF_DEFENSE_DURATION = 12
 Config.DEFENSE_SPAWN_INTERVAL = 22
 Config.DEFENSE_SPAWN_INSET = 12
 
+-- The colour of each thing enemies leave on a player, on its chip in the HUD.
+Config.DEBUFF_COLORS = {
+	frost = Color3.fromRGB(115, 222, 255),
+	shackle = Color3.fromRGB(235, 132, 62),
+	armorShred = Color3.fromRGB(110, 232, 92),
+	iceSlip = Color3.fromRGB(172, 240, 255),
+	smokeBlind = Color3.fromRGB(178, 96, 240),
+}
+
 -- Test sword model name under ReplicatedStorage.Models, equipped on spawn during the combat slice.
 Config.TEST_SWORD_MODEL = "TestSword"
 -- Degrees the blade is pitched forward from RightGripAttachment. That attachment's -Z points

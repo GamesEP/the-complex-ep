@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Bottom-center boss plate. `read` decides from the World attributes whether there is a boss
-	worth a bar at all; the urgent overlays stack above it when there is.
+	The boss's plate, at the bottom of the bottom-center stack. `read` decides from the World attributes
+	whether there is a boss worth a bar at all.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,9 +13,12 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
-local ProgressTrack = require(script.Parent.ProgressTrack)
+local Theme = Kit.Theme
+
+-- Not the middle one, which would run through the number.
+local QUARTERS = { 0.25, 0.75 }
 
 export type Boss = {
 	-- Its kind, as in `Config.ENEMIES`.
@@ -24,14 +27,6 @@ export type Boss = {
 	maxHealth: number,
 	phase: number,
 }
-
-local PLATE_PADDING = 9
-local PLATE_ACCENT_WIDTH = 4
-local HEADER_HEIGHT = 16
-local HEALTH_WIDTH = 108
-local HEALTH_WIDTH_COMPACT = 56
-local TRACK_HEIGHT = 12
-local TRACK_TICKS = 3
 
 -- The boss to draw, or nil when there is none — no name, no max, or already at zero.
 local function read(room: { [string]: any }): Boss?
@@ -52,66 +47,38 @@ local function read(room: { [string]: any }): Boss?
 	return nil
 end
 
-local function BossHealthBar(props: any)
-	local ratio = math.clamp(props.health / props.maxHealth, 0, 1)
-	local name = Text.t(`enemy.{props.kind}.title`)
-	if props.compact then
-		-- No room for the epithet or the maximum; the bar shows the share.
+local function BossHealthBar(props: { boss: Boss, width: number, isCompact: boolean, layoutOrder: number })
+	local boss = props.boss
+	local name = Text.t(`enemy.{boss.kind}.title`)
+	if props.isCompact then
+		-- No room for the epithet.
 		name = string.split(name, " — ")[1]
 	end
-	local label = if props.phase >= 2 then Text.t("hud.boss.phase", { name = name, phase = props.phase }) else name
-	local health = Text.number(math.ceil(props.health))
-	local healthWidth = if props.compact then HEALTH_WIDTH_COMPACT else HEALTH_WIDTH
+	local isEnraged = boss.phase >= 2
 
-	return React.createElement(ui.Panel, {
+	return React.createElement(Kit.Panel, {
 		name = "BossBar",
-		width = props.width,
-		padding = PLATE_PADDING,
-		accentColor = ui.STRIKE,
-		accent = "left",
-		accentWidth = PLATE_ACCENT_WIDTH,
-		strokeColor = ui.STRIKE,
-		strokeThickness = 2,
-		anchorPoint = Vector2.new(0.5, 1),
-		position = UDim2.new(0.5, 0, 1, props.bottomOffset),
+		layoutOrder = props.layoutOrder,
+		width = UDim.new(0, props.width),
+		tone = Theme.DANGER,
+		gap = Theme.SPACE.XS,
 	}, {
-		List = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 5),
-			SortOrder = Enum.SortOrder.LayoutOrder,
+		Title = React.createElement(Kit.Text, {
+			name = "BossName",
+			layoutOrder = 1,
+			role = "PANEL_TITLE",
+			text = if isEnraged then Text.t("hud.boss.phase", { name = name, phase = boss.phase }) else name,
+			color = if isEnraged then Theme.FOCUS else nil,
+			isTruncated = true,
 		}),
-		Header = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, HEADER_HEIGHT),
-			BackgroundTransparency = 1,
-			LayoutOrder = 1,
-		}, {
-			Title = React.createElement("TextLabel", {
-				Size = UDim2.new(1, -healthWidth, 1, 0),
-				BackgroundTransparency = 1,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 14,
-				TextColor3 = if props.phase >= 2 then ui.HAZARD else ui.STRIKE,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Text = label,
-			}),
-			Hp = React.createElement("TextLabel", {
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
-				Size = UDim2.new(0, healthWidth, 1, 0),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = 14,
-				TextColor3 = ui.TEXT,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = if props.compact then health else `{health} / {Text.number(math.ceil(props.maxHealth))}`,
-			}),
-		}),
-		Track = React.createElement(ProgressTrack, {
+		Health = React.createElement(Kit.Bar, {
 			name = "BossHealthBar",
-			order = 2,
-			height = TRACK_HEIGHT,
-			color = ui.STRIKE,
-			fill = UDim2.fromScale(ratio, 1),
-			ticks = TRACK_TICKS,
+			layoutOrder = 2,
+			kind = "boss",
+			value = boss.health / boss.maxHealth,
+			tone = Theme.DANGER,
+			label = `{Text.number(math.ceil(boss.health))} / {Text.number(math.ceil(boss.maxHealth))}`,
+			notches = QUARTERS,
 		}),
 	})
 end

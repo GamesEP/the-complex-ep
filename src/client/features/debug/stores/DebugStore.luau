@@ -89,10 +89,6 @@ function DebugStore.setTab(tab: string): boolean
 	return true
 end
 
-function DebugStore.setQuickBarVisible(visible: boolean)
-	DebugStore.quickBarVisible(visible == true)
-end
-
 function DebugStore.toggleQuickBar()
 	DebugStore.quickBarVisible(not DebugStore.quickBarVisible())
 end

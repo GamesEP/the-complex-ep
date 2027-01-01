@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.core.Config)
 local Text = require(Shared.core.Text)
 local Prompts = require(Shared.features.controls.Prompts)
+local Infusions = require(Shared.features.upgrades.Infusions)
 
 local UpgradeStore = {}
 
@@ -24,6 +25,11 @@ export type CardData = {
 	kind: CardKind,
 	title: string,
 	effect: string,
+	-- What a narrow card says instead, when its words do not fit one (`UpgradeStore.read`).
+	briefTitle: string?,
+	briefEffect: string?,
+	-- An infusion whose slot already holds another.
+	replacesInfusion: boolean?,
 	category: string,
 	abilityId: string?,
 	nextLevel: number?,
@@ -131,28 +137,71 @@ function UpgradeStore.needsSlotReplacement(card: CardData, ownedSlots: { string 
 	return true
 end
 
--- The frame colour for a card above Común, or nil to keep the card's own accent. Común stays plain
--- so the colour means something when it does appear.
-function UpgradeStore.rarityColor(card: CardData): Color3?
+-- The colour a card is framed in: its rarity's above Común, or its family's for an infusion and a Dúo. Nil
+-- for the rest, which stay plain so the colour means something when it does appear.
+function UpgradeStore.tone(card: CardData): Color3?
 	local def = card.rarity and Config.UPGRADE_RARITIES[card.rarity]
-	if not def or card.rarity == "common" then
+	if def and card.rarity ~= "common" then
+		return def.color
+	end
+	local hasFamily = card.kind == "infusion" or card.kind == "duo"
+	return if hasFamily and typeof(card.color) == "Color3" then card.color else nil
+end
+
+-- The line inside an infusion's frame, which no rarity has: one of the families has a rarity's colour. A Dúo's
+-- is its second family's. Nil for every other card.
+function UpgradeStore.trim(card: CardData): Color3?
+	if card.kind == "infusion" then
+		return UpgradeStore.tone(card)
+	elseif card.kind ~= "duo" then
 		return nil
 	end
-	return def.color
+	local duo = Infusions.duoById(card.id)
+	return if duo then Config.INFUSION_FAMILIES[duo.families[2]].color else UpgradeStore.tone(card)
 end
 
-local function kindLabel(card: CardData, willReplace: boolean?): string
-	local kind = if willReplace == true then "replaceAbility" else card.kind
-	return Text.t(`upgrades.kind.{kind}`)
+function UpgradeStore.isGlowing(card: CardData): boolean
+	return card.rarity == "epic" or card.rarity == "legendary"
 end
 
--- The small label on a card: its kind, prefixed by its rarity above Común ("ÉPICA · HABILIDAD").
-function UpgradeStore.categoryLabel(card: CardData, willReplace: boolean?): string
-	local label = kindLabel(card, willReplace)
-	if card.rarity and Config.UPGRADE_RARITIES[card.rarity] and card.rarity ~= "common" then
-		return `{Text.t(`rarity.{card.rarity}`)} · {label}`
+-- The small label on a card: its kind, prefixed by its rarity above Común ("Épica · Habilidad"). The card puts
+-- it in capitals. A narrow one (`isBrief`) has room for one of them, and so has any card beside "Legendaria":
+-- that it replaces something, or else its rarity, or else its kind.
+function UpgradeStore.categoryLabel(card: CardData, willReplace: boolean?, isBrief: boolean?): string
+	local replaces = willReplace == true or card.kind == "replaceAbility"
+	local kind = Text.t(`upgrades.kind.{if replaces then "replaceAbility" else card.kind}`)
+	local isRare = card.rarity and Config.UPGRADE_RARITIES[card.rarity] and card.rarity ~= "common"
+	local rarity = if isRare then Text.t(`rarity.{card.rarity}`) else nil
+	if rarity and not isBrief and card.rarity ~= "legendary" then
+		return `{rarity} · {kind}`
+	elseif replaces or not (rarity or isBrief) then
+		return kind
+	elseif rarity then
+		return rarity
+	elseif card.replacesInfusion then
+		return Text.t("upgrades.kind.replaceAbility")
+	elseif card.kind == "upgradeAbility" and card.nextLevel then
+		return Text.t("upgrades.levelUp", { level = card.nextLevel })
 	end
-	return label
+	return kind
+end
+
+local function briefOf(message: any): string?
+	local key = `{message.key}.brief`
+	return if Text.has(key) then Text.t(key, message.args) else nil
+end
+
+-- The server says what a card does as messages: puts them in this player's words, whole and for a narrow card.
+function UpgradeStore.read(card: any)
+	local title, effect = card.title, card.effect
+	card.replacesInfusion = effect.key == "card.replacesInfusion"
+	-- A narrow card says the level, and that it replaces something, in its label.
+	card.briefTitle = if title.key == "card.abilityLevel"
+		then briefOf(title.args.name) or Text.render(title.args.name)
+		else briefOf(title)
+	card.briefEffect = if card.replacesInfusion then Text.render(effect.args.effect) else briefOf(effect)
+	card.title = Text.render(title)
+	card.effect = Text.render(effect)
 end
 
 local function makeSampleCards(): (CardData, CardData, CardData, CardData, CardData)
@@ -179,8 +228,8 @@ local function makeSampleCards(): (CardData, CardData, CardData, CardData, CardD
 	local cardReplace: CardData = {
 		id = "replaceAbility_healPulse",
 		kind = "replaceAbility",
-		title = "Cambiar: Santuario",
-		effect = "Reemplaza hueco · Zona curativa",
+		title = "Santuario",
+		effect = "Zona curativa",
 		category = "ability",
 		abilityId = "healPulse",
 		nextLevel = 1,
@@ -236,27 +285,39 @@ local function testSlotRulesAndLabels(
 	assert(not UpgradeStore.needsSlotReplacement(cardStat, fullSlots), "stat card never opens replace picker")
 	assert(not UpgradeStore.needsSlotReplacement(cardPassive, fullSlots), "passive card never opens replace picker")
 
-	assert(UpgradeStore.categoryLabel(cardNew, false) == "HABILIDAD", "newAbility label")
+	assert(UpgradeStore.categoryLabel(cardNew, false) == "Habilidad", "newAbility label")
 	assert(
-		UpgradeStore.categoryLabel(cardNew, true) == "REEMPLAZAR",
-		"queued newAbility into full slots shows REEMPLAZAR"
+		UpgradeStore.categoryLabel(cardNew, true) == "Reemplazar",
+		"queued newAbility into full slots says that it replaces"
 	)
-	assert(UpgradeStore.categoryLabel(cardReplace) == "REEMPLAZAR", "replaceAbility label")
-	assert(UpgradeStore.categoryLabel(cardUpgrade) == "SUBIR NIVEL", "upgradeAbility label")
-	assert(UpgradeStore.categoryLabel(cardStat) == "ESTADÍSTICA", "stat label")
-	assert(UpgradeStore.categoryLabel(cardPassive) == "PASIVA", "passive label")
+	assert(UpgradeStore.categoryLabel(cardReplace) == "Reemplazar", "replaceAbility label")
+	assert(UpgradeStore.categoryLabel(cardUpgrade) == "Subir nivel", "upgradeAbility label")
+	assert(UpgradeStore.categoryLabel(cardStat) == "Estadística", "stat label")
+	assert(UpgradeStore.categoryLabel(cardPassive) == "Pasiva", "passive label")
 
 	local epicStat = table.clone(cardStat)
 	epicStat.rarity = "epic"
-	assert(UpgradeStore.categoryLabel(epicStat) == "ÉPICA · ESTADÍSTICA", "rarity prefixes the label")
-	assert(UpgradeStore.rarityColor(epicStat) == Config.UPGRADE_RARITIES.epic.color, "Épica frames in violet")
+	assert(UpgradeStore.categoryLabel(epicStat) == "Épica · Estadística", "rarity prefixes the label")
+	assert(UpgradeStore.tone(epicStat) == Config.UPGRADE_RARITIES.epic.color, "Épica frames in violet")
+	assert(UpgradeStore.isGlowing(epicStat) and not UpgradeStore.isGlowing(cardStat), "and glows")
 	local commonStat = table.clone(cardStat)
 	commonStat.rarity = "common"
-	assert(UpgradeStore.categoryLabel(commonStat) == "ESTADÍSTICA", "Común adds no prefix")
+	assert(UpgradeStore.categoryLabel(commonStat) == "Estadística", "Común adds no prefix")
+	assert(UpgradeStore.tone(commonStat) == nil and UpgradeStore.tone(cardStat) == nil, "Común stays plain")
+	local infusion = table.clone(commonStat)
+	infusion.kind = "infusion"
+	infusion.color = Config.INFUSION_FAMILIES.frost.color
+	assert(UpgradeStore.tone(infusion) == infusion.color, "an infusion has its family's colour")
 	assert(
-		UpgradeStore.rarityColor(commonStat) == nil and UpgradeStore.rarityColor(cardStat) == nil,
-		"Común keeps the accent"
+		UpgradeStore.trim(infusion) == infusion.color and UpgradeStore.trim(epicStat) == nil,
+		"and a line no rarity has"
 	)
+
+	assert(UpgradeStore.categoryLabel(epicStat, false, true) == "Épica", "a narrow card keeps the rarity")
+	assert(UpgradeStore.categoryLabel(cardUpgrade, false, true) == "Subir a Nv.2", "or the level")
+	local epicReplace = table.clone(cardReplace)
+	epicReplace.rarity = "epic"
+	assert(UpgradeStore.categoryLabel(epicReplace, true, true) == "Reemplazar", "but first that it replaces")
 end
 
 local function testOfferStateTransitions(cardNew: CardData, cardUpgrade: CardData, cardReplace: CardData)
@@ -333,7 +394,28 @@ local function testRerollAndFourthCard(
 	assert(UpgradeStore.rerolls() == 0, "reset clears the rerolls")
 end
 
+local function testReading()
+	local swap: any = {
+		title = Text.msg("infusion.inf_plague_dash.title"),
+		effect = Text.msg("card.replacesInfusion", {
+			title = Text.msg("infusion.inf_storm_dash.title"),
+			effect = Text.msg("infusion.inf_plague_dash.effect"),
+		}),
+	}
+	UpgradeStore.read(swap)
+	assert(string.find(swap.effect, "Paso Relámpago", 1, true) ~= nil, "a wide card names what is lost")
+	assert(swap.replacesInfusion and swap.briefEffect == "El Dash envenena alrededor", "a narrow one, what it does")
+	local level: any = {
+		title = Text.msg("card.abilityLevel", { name = Text.msg("ability.taunt.name"), level = 3 }),
+		effect = Text.msg("ability.taunt.effect"),
+	}
+	UpgradeStore.read(level)
+	assert(level.title == "Rugido Nv.3" and level.briefTitle == "Rugido", "the level leaves a narrow title")
+	assert(level.briefEffect == nil, "an effect that fits has no other")
+end
+
 function UpgradeStore.selfTest()
+	testReading()
 	local cardNew, cardUpgrade, cardReplace, cardStat, cardPassive = makeSampleCards()
 	testSlotRulesAndLabels(cardNew, cardUpgrade, cardReplace, cardStat, cardPassive)
 	testOfferStateTransitions(cardNew, cardUpgrade, cardReplace)

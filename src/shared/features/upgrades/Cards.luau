@@ -73,15 +73,9 @@ local function makeAbilityCard(
 	local name = Text.msg(`ability.{abilityId}.name`)
 	local color = if def and def.color then def.color else STAT_COLOR
 	local copy = Text.msg(`ability.{abilityId}.effect`)
-	local title = if kind == "upgradeAbility"
-		then Text.msg("card.abilityLevel", { name = name, level = level })
-		elseif kind == "replaceAbility" then Text.msg("card.swap", { name = name })
-		elseif level > 1 then Text.msg("card.abilityLevel", { name = name, level = level })
-		else name
-	local effect = if kind == "upgradeAbility"
-		then upgradeEffectCopy(abilityId, actualGain)
-		elseif kind == "replaceAbility" then Text.msg("card.replacesSlot", { effect = copy })
-		else copy
+	local hasLevel = kind == "upgradeAbility" or level > 1
+	local title = if hasLevel then Text.msg("card.abilityLevel", { name = name, level = level }) else name
+	local effect = if kind == "upgradeAbility" then upgradeEffectCopy(abilityId, actualGain) else copy
 	return {
 		id = `{kind}_{abilityId}`,
 		kind = kind,

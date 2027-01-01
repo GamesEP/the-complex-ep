@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cortinas de carga y de viaje · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<style>
+  /* Page-only rules. The curtain has no UIScale (src/first/Curtain.luau says why), so this layer undoes the
+     room's: its lengths are real pixels. */
+  .curtain { position: absolute; left: 0; top: 0; width: calc(var(--room-w) * var(--scale)); height: calc(var(--room-h) * var(--scale)); transform: scale(calc(1 / var(--scale))); transform-origin: 0 0; }
+  .curtain > * { position: absolute; }
+  .curtain > .backdrop { left: 0; top: 0; width: 100%; height: 100%; background: color-mix(in srgb, var(--ink) var(--left, 100%), transparent); }
+  .curtain > .accent { left: 50%; top: 50%; width: 220px; height: var(--space-xxs); transform: translate(-50%, -50%); background: color-mix(in srgb, var(--blood-bright) var(--left, 100%), transparent); }
+  .curtain > .words { left: 0; width: 100%; text-align: center; white-space: nowrap; color: color-mix(in srgb, var(--tone) var(--left, 100%), transparent); }
+  .curtain > .title { bottom: calc(50% + var(--space-s)); --tone: var(--gold-old); }
+  .curtain > .subtitle { top: calc(50% + var(--space-m)); --tone: var(--parchment); }
+</style>
+</head>
+<!-- Built as: src/first/Curtain.luau. First.Loader and TravelCurtain put it up, LoadingCurtain fades it. -->
+<body data-screen="Cortinas de carga y de viaje · diseño" data-source="src/first/Curtain.luau · Loader · LoadingCurtain · TravelCurtain"
+      data-backdrop="lobby" data-home="../index.html">
+
+<script>
+(function () {
+  // Curtain.WORDS: it goes up before the game's own strings have arrived.
+  var ES = { title: "EL COMPLEJO", joining: "DESPERTANDO EL SANTUARIO...", toRun: "DESCENDIENDO AL COMPLEJO...", toLobby: "VOLVIENDO AL SANTUARIO..." };
+  var EN = { title: "THE COMPLEX", joining: "WAKING THE SANCTUARY...", toRun: "DESCENDING INTO THE COMPLEX...", toLobby: "RETURNING TO THE SANCTUARY..." };
+  function curtain(words, key, left) {
+    return '<div class="curtain"' + (left ? ' style="--left: ' + left + '"' : "") + '><div class="backdrop" data-m="Backdrop"></div><div class="accent" data-m="AccentLine"></div>' +
+      '<div class="words title t-curtain" data-m="Title">' + words.title + '</div><div class="words subtitle t-data" data-m="Subtitle">' + words[key] + "</div></div>";
+  }
+  var STATES = [
+    ["joining", "Entrando", curtain(ES, "joining")],
+    ["to-run", "Del Lobby a la Run", curtain(ES, "toRun")],
+    ["to-lobby", "De la Run al Lobby", curtain(ES, "toLobby")],
+    // Halfway through its 0.45 s. The room is ready behind it, or three seconds have passed.
+    ["fading", "Se retira", curtain(ES, "joining", "50%")],
+    ["joining-en", "Inglés: entrando", curtain(EN, "joining")],
+    ["to-run-en", "Inglés: a la Run", curtain(EN, "toRun")],
+    ["to-lobby-en", "Inglés: al Lobby", curtain(EN, "toLobby")],
+  ];
+  document.body.insertAdjacentHTML("beforeend", STATES.map(function (s) {
+    return '<section data-state="' + s[0] + '" data-label="' + s[1] + '" data-touch-controls="off">' + s[2] + "</section>";
+  }).join(""));
+})();
+</script>
+</body>
+</html>

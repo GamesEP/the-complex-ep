@@ -51,7 +51,6 @@ export type View = {
 	-- The status is a lock, not a remark.
 	locked: boolean,
 	bonus: string,
-	total: string,
 	count: number,
 }
 
@@ -182,7 +181,6 @@ function ProtocolChoice.view(situation: Situation): View
 		status = status,
 		locked = not situation.unlocked,
 		bonus = bonus,
-		total = Text.t("protocols.total", { bonus = bonus }),
 		count = #situation.ids,
 	}
 end
@@ -306,11 +304,11 @@ local function testToggles()
 	assert(#view.toggles == 6 and view.toggles[1].on and not view.toggles[2].on, "one per protocol")
 	assert(view.toggles[1].enabled and not view.locked, "the leader can press them")
 	assert(view.toggles[1].bonus == "+10%" and view.toggles[5].bonus == "+5%", "with what each one adds")
-	assert(view.total == "+15% CENIZAS" and view.count == 2, "and the total")
+	assert(view.bonus == "+15%" and view.count == 2, "and the total")
 
 	local member = ProtocolChoice.view(testSituation({ canChoose = false, isLeader = false }))
 	assert(not member.toggles[1].enabled and member.trial and not member.trial.enabled, "a member only looks")
-	assert(member.status == "LOS ELIGE EL LÍDER", "and is told why")
+	assert(member.status == "Los elige el líder", "and is told why")
 end
 
 local function testLocks()
@@ -325,15 +323,15 @@ local function testLocks()
 		assert(view.trial and view.trial.enabled, "the trial can")
 		return view.status
 	end
-	assert(status("locked") == "COMPLETA UNA RUN PARA DESBLOQUEAR", "alone")
-	assert(status("locked", "unlocked") == "COMPLETA UNA RUN PARA DESBLOQUEAR", "the only one in the group")
-	assert(status("unlocked", "locked") == "FALTA LA PRIMERA VICTORIA DE Beto", "somebody else")
-	assert(status("locked", "locked") == "FALTA LA PRIMERA VICTORIA DE Ana y Beto", "both")
-	assert(status("loading") == "CARGANDO TU PROGRESO…", "not known yet")
-	assert(status("unlocked", "loading") == "CARGANDO EL PROGRESO DE Beto…", "nor somebody else's")
-	assert(status("unsaved") == "NO PUDIMOS CARGAR TU PROGRESO", "nor today")
-	assert(status("unlocked", "unsaved") == "NO PUDIMOS CARGAR EL PROGRESO DE Beto", "nor theirs")
-	assert(status("unlocked", "unlocked") == "COMPROBANDO EL PROGRESO…", "never a line that ends without a name")
+	assert(status("locked") == "Completa una run para desbloquear", "alone")
+	assert(status("locked", "unlocked") == "Completa una run para desbloquear", "the only one in the group")
+	assert(status("unlocked", "locked") == "Falta la primera victoria de Beto", "somebody else")
+	assert(status("locked", "locked") == "Falta la primera victoria de Ana y Beto", "both")
+	assert(status("loading") == "Cargando tu progreso…", "not known yet")
+	assert(status("unlocked", "loading") == "Cargando el progreso de Beto…", "nor somebody else's")
+	assert(status("unsaved") == "No pudimos cargar tu progreso", "nor today")
+	assert(status("unlocked", "unsaved") == "No pudimos cargar el progreso de Beto", "nor theirs")
+	assert(status("unlocked", "unlocked") == "Comprobando el progreso…", "never a line that ends without a name")
 end
 
 local function testTrial()
@@ -345,7 +343,7 @@ local function testTrial()
 	local pair = Protocols.weeklyPair(WEEK)
 	local first, second = Text.t(`protocol.{pair[1]}.title`), Text.t(`protocol.{pair[2]}.title`)
 	local idle = trial({})
-	assert(idle.title == `RETO SEMANAL · {first} + {second}` and not idle.on, "it names its two protocols")
+	assert(idle.title == `Reto semanal · {first} + {second}` and not idle.on, "it names its two protocols")
 	assert(idle.detail == "+300 Cenizas al superar la planta 3", "and the prize still to be won")
 	assert(trial({ paidWeek = WEEK - 1 }).detail == idle.detail, "last week's payment is not this one's")
 	assert(trial({ paidWeek = WEEK }).detail == "Premio de esta semana ya cobrado", "already won")

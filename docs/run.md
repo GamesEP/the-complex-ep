@@ -19,7 +19,7 @@ A run happens in the **Run place**, on a reserved server a party travels to from
 | [`RunTitles.luau`](../src/shared/features/run/RunTitles.luau) / [`RunTally.luau`](../src/server/features/run/RunTally.luau) | Shared (pure) / Server | One title per player at the end, and the counters behind it ([below](#titles)). |
 | [`WaveDirector.luau`](../src/server/features/enemies/WaveDirector.luau) | Server | Executes the waves for the current room (`runRoom(waves, onRoomCleared)`), enforces `MAX_ACTIVE_ENEMIES` (`Waves.capWave`), lets in what Horda adds beyond it as others die (`Waves.splitReserve`), uses active arena obstacles, and aborts cleanly via generation tokens (`stop()`). |
 | [`StartScreen.luau`](../src/client/features/run/ui/StartScreen.luau) | Client UI | Pre-run Difficulty + Start Run screen (visible only when `World.RunState == "preparing"`). |
-| [`RunResult.luau`](../src/client/features/run/ui/RunResult.luau) | Client UI | End-of-run Victory / Defeat summary plate displaying floor progress (`PLANTA 01..05`), total rooms (`0..25`), time, kills, the Cenizas earned ([progression.md](progression.md#the-result-screen)), the titles, and the vote. [`ReplayStore`](../src/client/features/run/stores/ReplayStore.luau) decides what each state says, and [`ReplayPanel`](../src/client/features/run/ui/ReplayPanel.luau) draws the group's rows. |
+| [`RunResult.luau`](../src/client/features/run/ui/RunResult.luau) | Client UI | End-of-run Victory / Defeat moment: floor progress (`PLANTA 01..05`), total rooms (`0..25`), time, kills, the Cenizas earned ([progression.md](progression.md#the-result-screen)), the titles, and the vote. [`ReplayStore`](../src/client/features/run/stores/ReplayStore.luau) decides what each state says, and [`ReplayPanel`](../src/client/features/run/ui/ReplayPanel.luau) draws the group's rows; [`ResultPlan`](../src/shared/features/run/ResultPlan.luau) says how tall each part is ([below](#what-fits-on-the-result)). |
 | [`ArenaTheme.luau`](../src/client/features/world/ArenaTheme.luau) | Client | Rebinds automatically on arena swaps and tweens lighting/neons across `Config.FLOOR_THEMES[1..5]` (with boss-room intensification and emerald cleared state). |
 
 ## Replicated `workspace.World` attributes
@@ -67,14 +67,25 @@ After `victory` or `defeat` each player chooses between another run and the Lobb
 
 The screen shows only what the attributes say, never what a press hoped for:
 
-- **The leave button ignores presses for `ReplayStore.LEAVE_HOLD_SECONDS` (1)** after the server has the first one, and then reads `SALIR YA`. Otherwise a double click would send the player home alone.
-- **Return and the gamepad's A press the focused button**, on this screen or another. With none focused they play again, only alone and never after `leave`.
-- **Presses do nothing for the first 0.6 s** (`Config.UI_ARM_SECONDS`, the wipe screen's too): whoever was jumping as the boss died would press the focused `REINTENTAR` and never see the Cenizas.
-- **When the plate does not fit**, the subtitle goes first, then the stats scroll, and last the badge goes. The group's rows and the buttons are always in view.
-- **Four blessings to prepare go in two rows** if the stats keep at least three rows of height, so their names are read whole. On a 667x375 phone that is so alone, and not in a group of four.
-- **Under them, whoever prepared a slot that somebody else fills reads that their charge is not spent** ([monetization.md](monetization.md#attributes)). A phone has no room for that line and the vote's note, so the note goes first.
+- **The leave button ignores presses for `ReplayStore.LEAVE_HOLD_SECONDS` (1)** after the server has the first one, and then reads `Salir ya`. Otherwise a double click would send the player home alone.
+- **Enter plays again only alone**, and never after `leave` (`isEnterBound`); in a group it does nothing. The gamepad's A presses what has the focus, which starts on that same button.
+- **Nothing on it can be pressed for the first 0.6 s** (`armSeconds = Config.UI_ARM_SECONDS`, the wipe screen's too): whoever was jumping as the boss died would press the focused `Reintentar run` and never see the Cenizas.
+- **A second of the countdown renders the moment and its button only** (`TimedMoment`), not the facts nor the squad.
 
-[`RunNotice`](../src/client/features/run/ui/RunNotice.luau) draws the toasts of a run, over the fight and over the result, one at a time: the trip home, and then the news `RunNews` holds (a revive that was only saved, protocols that are off, a Hazaña earned), `RUN_NEWS_SECONDS` (8) each. It waits while the notice about saved progress has the same place.
+### What fits on the result
+
+[`ResultPlan`](../src/shared/features/run/ResultPlan.luau) is pure and has a `selfTest`: `RunResult` gives it the height of each line and what `Kit.momentRoom` leaves. The squad and the buttons are always whole.
+
+- **The facts scroll when they do not fit**, with their bar, and are cut through the middle of a line. `Cenizas ganadas` then stands under them, outside what scrolls.
+- **When the squad, or a fact and a half, does not fit**, these go in order: the subtitle; the line under the blessings; and then the blessings themselves move to the end of what scrolls, with that line.
+- **The blessings to prepare go in one row**, with their heading at its left on a phone held sideways, and two to a row on one held upright.
+- **Under them, whoever prepared a slot that somebody else fills reads that their charge is not spent** ([monetization.md](monetization.md#attributes)). It is not there together with the vote's note, which goes first.
+
+[`RunNotice`](../src/client/features/run/ui/RunNotice.luau) draws the toasts of a run, over the fight and over the result, one at a time: the trip home, and then the news `RunNews` holds (a revive that was only saved, protocols that are off, a Hazaña earned), `RUN_NEWS_SECONDS` (8) each. It waits while the notice about saved progress has the same place, and while the wipe offer is open. Its layer is `NOTICE`, over the result and under the settings window.
+
+- **Over the fight it goes right under the sector's plate**, and under the upgrade cards only while there are any (`isOfferOpen`, from `places/Run.luau`). On a phone held sideways those leave it no room, and it goes in the strip of Roblox's bar; held upright it stays right of the vitals. `client/ui/Toasts.luau` has every place, for this and the saved progress's notice ([ui-design-system.md](ui-design-system.md#toast)).
+- **The one that asks again has a button**, which takes no press until it has been up for `UI_ARM_SECONDS`. So on a phone or with a gamepad it waits until no card is left to pick, and then has its whole `RETURN_NOTICE_SECONDS`. A gamepad presses it with the D-pad's down.
+- **Over a result it keeps clear of the headline**: at the top; in the band of Roblox's buttons on a phone held sideways; under the headline on one held upright, where it covers the first lines meanwhile.
 
 ## Containment Protocols
 
@@ -111,8 +122,9 @@ reads the result.
 
 **On screen**, `SectorHeader` names them on a second line of the top bar (`RETO SEMANAL · Horda · Prisa ·
 +20%`), read from `World.Protocols`, `ProtocolBonus` and `WeeklyTrial`. On a compact screen more than three
-are counted instead (`4 PROTOCOLOS`). That line takes the bar down to exactly where the upgrade cards
-begin (`Theme.upgradeBanner`), so there is no room for a third. Without protocols the bar does not change.
+are counted instead (`4 PROTOCOLOS`), or more than two in the weekly trial, whose name takes the room of one; on a
+phone held upright, more than one, and the line leaves out `RETO SEMANAL`. That line takes the plate down to where the upgrade cards begin (`Theme.upgradeBanner`), so
+there is no room for a third. Without protocols the bar does not change.
 
 What they pay is in [progression.md](progression.md#protocols-and-the-weekly-trial).
 

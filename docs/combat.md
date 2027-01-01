@@ -41,8 +41,9 @@ and [plans/gdd/scope.md](../plans/gdd/scope.md); this is how it is built.
 | `client/features/combat/CombatInput/` | Attack, dash, block and the ability slots on every input device, predicted before the server confirms. `init` is the public API, telemetry snapshot (`writeTelemetry`), and shared `Context`; `Status`, `TargetLock`, `CombatMotion`, `ActionState`, `MeleeInput`, `DefensiveInput`, `AbilityInput`, `CombatFrame`, `InputBindings`, and Studio-only `StudioDriver` are the parts ([layout](#combatinput)). |
 | `client/features/combat/Effects/` | The local player's predicted combat visuals (combo, dash and double jump, heavy charge and cleave, lock ring, the three original abilities), the drafted abilities' broadcast visuals, local SFX and local animation triggers. `init` is the public surface and the `CombatVfx` listener; `ComboVfx`, `MovementVfx`, `HeavyVfx`, `LockIndicator`, `OriginalAbilityVfx`, `AbilityVfx`, `BulwarkVfx`, `BarrierVfx` and `Common` are the parts ([layout](#effects)). |
 | `client/features/combat/PlayerAnimator` | Procedural `Stepped` joint animator for every player's character (`AnimationConstraint` and `Motor6D`). |
-| `client/features/combat/ui/AbilityEmblems` | Geometric vector icon builders for each ability emblem rendered inside `CombatHud`'s actuators. |
-| `client/features/combat/ui/CombatHud/` | Health, squad vitals, cooldowns, active buff timers, wave, boss bar, urgent plates. `init` is the root component and the only caller of hooks; `VitalsPanel`, `SectorHeader`, `BossHealthBar`, `UrgentOverlays` and `HazardArc` are the zones. How it is put together and how to add a zone or a buff: [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud). |
+| `client/features/combat/ui/BuffEmblems` | The emblems of what enemies leave on the player, as data for `Kit.Emblem`. An ability's is the one on its card (`ui/theme/CardEmblems`). |
+| `client/features/combat/stores/BuffStore` | Which timed buffs and debuffs are running, and the stun: what the HUD mounts. |
+| `client/features/combat/ui/CombatHud/` | Health, squad vitals, cooldowns, active buff timers, wave, boss bar, urgent plates. `init` is the root component and calls the hooks; `VitalsPanel`, `SectorHeader`, `StyleBadge`, `BossHealthBar`, `UrgentOverlays` and `HazardArc` are the zones. How it is put together and how to add a zone or a buff: [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud). |
 | `client/features/drops/DropVisuals` | Client-only bobbing and rotation for drops in `workspace.World.Drops`. |
 | `client/features/enemies/EnemyAnimator/` | Client-side 60 FPS `Motor6D.C0` & skinned `Bone.Transform` animator for rigged `.rbxmx` enemies (walking, weapon attacks, Gothic skinned-rig clips via `GothicRig`, axe throw/retrieve, ranged recoil, and client-side death collapses), plus every enemy telegraph and one-shot effect. `init` owns the rig state and the frame; `RigPose`, `EnemyTelegraphs`, `VoltaicCage`, `EnemyOverlays`, `EnemyVfx`, `EnemyBossVfx`, `EnemyExpandedVfx`, `EnemyDeaths`, `EnemyShadows` and `ToxicPools` are the parts ([layout](#enemyanimator)). |
 | `client/features/world/ArenaTheme` | Smoothly tweens the active arena's neon accents, PointLights, and `Lighting` ambient to the floor's palette (`Config.FLOOR_THEMES`, normal or boss room), and `Config.CLEARED_THEME` on a clear (Run place only; the Lobby's lighting is the place's own). `Config.WAVE_THEMES` is the fallback and the debug override. |
@@ -214,7 +215,7 @@ in `EnemyExpandedVfx`) and `enemySynergyLink` audio so players can read and coun
 **Grabbers telegraph, immobilise, and drain 6 HP/s.** Modeled as `assets/models/EnemyGrabber.rbxmx`
 (the Gothic Coloso skinned rig, mounted at `ReplicatedStorage.Models.EnemyGrabber`), a grabber enters
 `windup` (`0.55 s`) showing its `TelegraphHighlight`, playing `enemyGrabberWindup`, and displaying
-the overhead yellow `!` triangle (`AlertIcon`). If the player does not
+the overhead `!` (`AlertIcon`). If the player does not
 escape reach, Dash i-frames or the immunity after a revive (`CombatService.canGrab`), the grabber enters `holding`, locks
 movement (`Grabbed = true`), and ticks 6 HP/s (`Config.GRAB_DAMAGE_TICK_SECONDS`). While trapped,
 pressing Attack (mouse/gamepad/touch) fires the contracted `GrabEscape` remote (10 presses,
@@ -333,7 +334,7 @@ telegraph on an attack that is not `parryable`, so the colour cannot drift back 
 coming". A new parryable attack needs the flag *and* the gold, or the test says which is missing.
 
 Each enemy publishes `TargetUserId` (only when its assigned target changes); the targeted player's
-`EnemyOverlays.updateTargetMark` draws a red ▼ billboard. A billboard rather than a `Highlight`:
+`EnemyMarkers` draws a red ▼ billboard. A billboard rather than a `Highlight`:
 up to 25 enemies can target one player and Roblox draws 31 Highlights in total.
 
 ### Perfect dodge (`CD-05`)
@@ -431,19 +432,20 @@ breaks the armour still gets the armoured spark and hitstop.
 
 `ContextActionService` binds each action once for keyboard/mouse and gamepad (`createTouchButton =
 false`), while touch devices drive the exact same `CombatInput` entry points (`beginAttack`,
-`endAttack`, `dash`, `spin`, `stinger`, `overDrive`, `beginBlock`, `endBlock`) from the machined
+`endAttack`, `dash`, `spin`, `stinger`, `overDrive`, `beginBlock`, `endBlock`) from the
 circular actuators in `CombatHud`'s lower-right radial arc (see
-[ui-design-system.md](ui-design-system.md)). Moving and jumping stay Roblox's own controls, which
+[ui-design-system.md](ui-design-system.md)). `client/ui/TouchArc` says where each one is, for whatever opens
+over the fight to keep off them, and a dialog that puts Roblox's touch controls away takes the arc with them. Moving and jumping stay Roblox's own controls, which
 move relative to the camera — so WASD, the thumbstick and the gamepad stick all mean "up the
 screen" with no code, and the touch arc wraps cleanly around Roblox's built-in bottom-right jump
 button.
 
 | Action | Keyboard / mouse | Gamepad | Touch |
 |---|---|---|---|
-| Attack (tap) / Heavy Attack (hold 0.8 s) | Left click | X, R2 | Radial `ATK` actuator |
-| Dash | Left Shift | B, L2 | Radial `DSH` actuator |
+| Attack (tap) / Heavy Attack (hold 0.8 s) | Left click | X, R2 | Attack actuator |
+| Dash | Left Shift | B, L2 | Dash actuator |
 | Active Ability (the drafted slots `1` / `2` / `3`, see [abilities.md](abilities.md)) | `Q` / `E` / `R` cast slot 1 / 2 / 3 | D-Pad select, Y / R1 cast | Direct radial ability actuators |
-| Block / Parry (hold) | Right click, F | L1 | Radial `BLK` actuator |
+| Block / Parry (hold) | Right click, F | L1 | Block actuator |
 
 The table is the two mouse schemes (`mouseAim`, the default, and `movement`). Desktop players can
 also switch to Keyboard Only (J/K/L, U/I/O); key maps and aim sources per scheme are in [controls.md](controls.md).
@@ -612,7 +614,7 @@ dashes
 `Tactics.phantomStepWaypoint` into an unavoidable parry-only finisher slash that shadows the player
 and passes `canDodge = false, canBlock = false, canParry = true` to `CombatService.hurt`
 (only the immunity after a revive stops it as well: [revive.md](revive.md)),
-telegraphed by an overhead yellow warning triangle `!` + pulsing `PhantomStepParryGlint`),
+telegraphed by an overhead orange `!` on a disc + pulsing `PhantomStepParryGlint`),
 dual-blade DPS tornado spin (`spinPose` + danger disc), heavy axe throw (`axeThrowWindupPose` ->
 spinning `ThrownAxe` projectile; on miss embeds `DroppedEnemyAxe` on the floor and transitions
 into `axeRetrieve` / `axeRetrievePose` until picked back up, hiding in-hand axe parts via
@@ -623,7 +625,7 @@ gun recoil (`firePose` across rifle, plasma, 4-way diverging shotgun tracer fan,
 minigun tracer bursts), rifle/plasma charged cylindrical rail-beam (`beamChargePose` +
 cylindrical laser guide that locks `0.4 s` before `beamFire`, checked via `Hitbox.inBeam`),
 ranged parabolic backstep evade leaps (`evadeJumpPose`, 8 s cooldown), exploder fuse shake,
-muscular grabber windup/lunge/hold (overhead yellow `!` triangle), and client death collapses at 60
+muscular grabber windup/lunge/hold (overhead orange `!` on a disc), and client death collapses at 60
 FPS without Humanoids.
 
 - **Arena (`ComplexArena*`, Studio-owned models in `Workspace.Maps`):** Gothic cathedral fortress
@@ -686,10 +688,8 @@ FPS without Humanoids.
     buff, and plays `playerBlock`.
 - **Visuals and HUD:** `DropVisuals` bobs/spins pickups on `RenderStepped`, `PlayerAnimator`
   renders the continuous `blockPose` whenever `Blocking == true` (plus the one-shot `parry` sweep),
-  and `CombatHud` renders a top-left red health bar (+ active buff countdown bars only when active),
-  top-center wave/telegraph banners, and a bottom-left 3-slot ability bar (whatever the player
-  drafted; `AbilityStore` holds the slot a gamepad has selected; omitting Dash and Block/Parry bars) via
-  `React.useBinding`.
+  and `CombatHud` draws each running buff as a chip under the health: its emblem, its seconds and a border
+  that empties.
 
 ## Effect primitives
 
@@ -915,7 +915,8 @@ uses into module locals in its `init`, so per-frame code never looks a table up 
 | `RigPose` | Finding `Group`-tagged joints and skinned `Bone`s, resolving and applying Motor6D and Gothic skinned-rig poses (`GothicRig`). Stateless. |
 | `EnemyTelegraphs` | The per-frame attack telegraphs: beam aim and orb (anchored to Gothic barrel muzzles), slam zone, spin trails, the bosses' guides. |
 | `VoltaicCage` | The lightning cage around a surging Voltaico, redrawn every frame through `Vfx/PartBatch`. |
-| `EnemyOverlays` | The per-frame alert icon, stun halo, in-hand axe hiding, parry glint, and the Paso Fantasma ribbons and afterimages. |
+| `EnemyMarkers` | The interface over the head: the alert, the target mark, and the colours of the health and armour bars, which the server builds and moves. [Design](../ui-mockups/design/world-markers.html). |
+| `EnemyOverlays` | The per-frame stun halo, Golpe de Gracia glow, in-hand axe hiding, parry glint, and the Paso Fantasma ribbons and afterimages. |
 | `EnemyVfx` | One-shot enemy effects spawned by server `EnemyAnim` events, plus `stepBallistics` for in-flight debris. |
 | `EnemyBossVfx` | One-shot boss effects for Oh, My, Gon, and OhMyGon (cone smash, nova, phase shift, blade flare, gravity burst, shock rings). |
 | `EnemyExpandedVfx` | Dispatch table of one-shot effects for Frost Knight, Necromancer, Plague Alchemist, upgraded mechanics, and enemy combo synergies. |
@@ -970,7 +971,7 @@ own and are exercised through those.
 
 ### CombatHud
 
-The HUD's root component is the only caller of hooks, and the zones take props. The rule and how
+The HUD's root component calls the hooks, and the zones take props. The rule, its one exception and how
 to add a zone or a buff are in [ui-architecture.md](ui-architecture.md#a-screen-with-zones-combathud).
 
 ## What is not verified offline

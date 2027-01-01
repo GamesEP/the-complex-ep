@@ -12,44 +12,105 @@ local Packages = ReplicatedStorage:WaitForChild("Packages")
 local React = require(Packages.react)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.core.Config)
 local FrameRingBuffer = require(Shared.features.debug.FrameRingBuffer)
 
 local Client = script:FindFirstAncestor("Client")
-local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local DebugStore = require(script.Parent.Parent.stores.DebugStore)
 local CombatRecorder = require(script.Parent.Parent.CombatRecorder)
+local DevLayout = require(script.Parent.DevLayout)
 local DevPrimitives = require(script.Parent.DevPrimitives)
 
+local Theme = Kit.Theme
+
 local VISIBLE_BARS = 60
+local REST_HEIGHT = 0.22
 
 local PHASE_COLORS: { [string]: Color3 } = {
-	locomotion = Color3.fromRGB(70, 185, 125),
-	lunge = Color3.fromRGB(245, 158, 11),
-	startup = Color3.fromRGB(250, 204, 21),
-	active = Color3.fromRGB(249, 115, 22),
-	ability = Color3.fromRGB(234, 88, 12),
-	hitstop = Color3.fromRGB(168, 85, 247),
-	recovery = Color3.fromRGB(45, 212, 191),
-	charge = Color3.fromRGB(132, 204, 22),
-	dash = Color3.fromRGB(56, 189, 248),
-	guard = Color3.fromRGB(96, 165, 250),
-	parryCounter = Color3.fromRGB(125, 211, 252),
-	stunned = Color3.fromRGB(239, 68, 68),
-	knockback = Color3.fromRGB(220, 38, 38),
-	grabbed = Color3.fromRGB(185, 28, 28),
-	downed = Color3.fromRGB(127, 29, 29),
+	locomotion = Theme.VITAL,
+	lunge = Theme.EMBER_CORE,
+	startup = Theme.FOCUS,
+	active = Theme.EMBER,
+	ability = Theme.BUFF_DAMAGE,
+	hitstop = Theme.ARCANE_PURPLE,
+	recovery = Theme.ABILITY_2,
+	charge = Theme.DEV_ACCENT,
+	dash = Theme.OVERCHARGE,
+	guard = Theme.ALLY,
+	parryCounter = Theme.KINETIC,
+	stunned = Theme.DANGER,
+	knockback = Theme.BLOOD_BRIGHT,
+	grabbed = Theme.GRAB,
+	downed = Theme.BLOOD,
 }
-local IDLE_BAR_COLOR = Color3.fromRGB(36, 40, 48)
-local ANOMALY_COLOR = Color3.fromRGB(255, 46, 76)
+local IDLE_BAR_COLOR = Theme.DEV_CHIP
+local ANOMALY_COLOR = Theme.DEV_TEXT
 
-local function RecorderStrip(props: { topY: number })
+local function Graph(props: { stripRef: any })
+	local zIndex = Kit.useLayer()
+	local bars: { [string]: any } = {}
+	for col = 1, VISIBLE_BARS do
+		bars[`B{col}`] = React.createElement("Frame", {
+			Size = UDim2.new(1 / VISIBLE_BARS, -Theme.HAIRLINE, REST_HEIGHT, 0),
+			Position = UDim2.fromScale((col - 1) / VISIBLE_BARS, 1),
+			AnchorPoint = Vector2.new(0, 1),
+			BackgroundColor3 = IDLE_BAR_COLOR,
+			BorderSizePixel = 0,
+			ZIndex = zIndex + 1,
+		})
+	end
+	return React.createElement("Frame", {
+		Name = "Strip",
+		ref = props.stripRef,
+		Size = UDim2.new(1, 0, 0, Theme.ICON.CHIP),
+		BackgroundColor3 = Theme.INK,
+		BorderSizePixel = 0,
+		LayoutOrder = 2,
+		ZIndex = zIndex,
+	}, bars)
+end
+
+-- The key is named only to who has a keyboard in hand.
+local function keyed(words: string, key: Enum.KeyCode, isKeyboard: boolean): string
+	return if isKeyboard then `{words} [{key.Name}]` else words
+end
+
+local function Actions()
+	local isKeyboard = Scaled.useInput().mode == "keyboard"
+	return React.createElement(DevPrimitives.WrapRow, { name = "Actions", order = 3 }, {
+		Freeze = React.createElement(DevPrimitives.ChipButton, {
+			text = keyed("Freeze", Config.DEBUG_RECORDER_FREEZE_KEY, isKeyboard),
+			order = 1,
+			onActivated = function()
+				CombatRecorder.toggleFreeze()
+			end,
+		}),
+		Dump = React.createElement(DevPrimitives.ChipButton, {
+			text = keyed("Dump", Config.DEBUG_RECORDER_DUMP_KEY, isKeyboard),
+			order = 2,
+			onActivated = function()
+				CombatRecorder.dump(true)
+			end,
+		}),
+		Reset = React.createElement(DevPrimitives.ChipButton, {
+			text = "Clear",
+			order = 3,
+			onActivated = function()
+				CombatRecorder.reset()
+			end,
+		}),
+	})
+end
+
+local function RecorderStrip()
 	local metrics = Scaled.useLayout()
-	local headerText, setHeaderText = React.useBinding("RECORDER · 0f")
-	local statsText, setStatsText = React.useBinding("p50 -- · p95 -- · p99 -- ms · Leaks 0 · Vel 0 · Pose 0")
+	local liveText, setLiveText = React.useBinding("RECORDER · 0f")
+	local timesText, setTimesText = React.useBinding("p50 -- · p95 -- · p99 -- ms")
+	local faultsText, setFaultsText = React.useBinding("Leak:0 Vel:0 Pose:0 Reb:0")
 	local stripRef = React.useRef(nil :: Frame?)
 	local accumRef = React.useRef(0)
 
@@ -62,14 +123,13 @@ local function RecorderStrip(props: { topY: number })
 
 		local buf = CombatRecorder.buffer()
 		local sum = CombatRecorder.summarize()
-		setHeaderText(CombatRecorder.formatLiveLine())
-		setStatsText(
+		setLiveText(CombatRecorder.formatLiveLine())
+		setTimesText(
+			string.format("n=%d · p50 %.1f · p95 %.1f · p99 %.1f ms", sum.count, sum.p50Ms, sum.p95Ms, sum.p99Ms)
+		)
+		setFaultsText(
 			string.format(
-				"n=%d · p50 %.1f · p95 %.1f · p99 %.1f ms · Leak:%d Vel:%d Pose:%d Reb:%d",
-				sum.count,
-				sum.p50Ms,
-				sum.p95Ms,
-				sum.p99Ms,
+				"Leak:%d Vel:%d Pose:%d Reb:%d",
 				sum.locomotionLeakFrames,
 				sum.velConflictFrames,
 				sum.poseConflictFrames,
@@ -93,136 +153,47 @@ local function RecorderStrip(props: { topY: number })
 					bar.BackgroundColor3 = if anomaly
 						then ANOMALY_COLOR
 						else (PHASE_COLORS[buf.phase[idx]] or IDLE_BAR_COLOR)
-					local heightFrac = math.clamp(buf.dtMs[idx] / 25, 0.22, 1)
-					bar.Size = UDim2.new(1 / VISIBLE_BARS, -1, heightFrac, 0)
+					local heightFrac = math.clamp(buf.dtMs[idx] / 25, REST_HEIGHT, 1)
+					bar.Size = UDim2.new(1 / VISIBLE_BARS, -Theme.HAIRLINE, heightFrac, 0)
 				else
 					bar.BackgroundColor3 = IDLE_BAR_COLOR
-					bar.Size = UDim2.new(1 / VISIBLE_BARS, -1, 0.22, 0)
+					bar.Size = UDim2.new(1 / VISIBLE_BARS, -Theme.HAIRLINE, REST_HEIGHT, 0)
 				end
 			end
 		end
 	end)
 
-	local bars: { [string]: any } = {}
-	for col = 1, VISIBLE_BARS do
-		bars[`B{col}`] = React.createElement("Frame", {
-			Size = UDim2.new(1 / VISIBLE_BARS, -1, 0.22, 0),
-			Position = UDim2.new((col - 1) / VISIBLE_BARS, 0, 1, 0),
-			AnchorPoint = Vector2.new(0, 1),
-			BackgroundColor3 = IDLE_BAR_COLOR,
-			BorderSizePixel = 0,
-		})
-	end
-
-	local panelWidth = math.min(340, metrics.room.X - 2 * ui.MARGIN)
-	return React.createElement(ui.Panel, {
+	return React.createElement(DevPrimitives.Panel, {
 		name = "CombatRecorderStrip",
-		width = panelWidth,
-		padding = 8,
-		transparency = 0.12,
-		accentColor = ui.KINETIC,
-		accent = "left",
-		anchorPoint = Vector2.new(1, 0),
-		position = UDim2.fromOffset(metrics.room.X - ui.MARGIN, props.topY or (Layout.inset() + 108)),
+		size = UDim2.new(1, 0, 0, DevLayout.recorderHeight(metrics)),
+		isOverlay = true,
+		layoutOrder = 2,
 	}, {
-		Layout = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 4),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Header = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 20),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			LayoutOrder = 1,
-		}, {
-			Title = React.createElement("TextLabel", {
-				Size = UDim2.new(1, -26, 1, 0),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = 11,
-				TextColor3 = ui.KINETIC,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = headerText,
-			}),
-			CloseWrap = React.createElement("Frame", {
-				Size = UDim2.fromOffset(22, 20),
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-			}, {
-				CloseBtn = React.createElement(DevPrimitives.ChipButton, {
-					text = "×",
-					width = 22,
-					height = 20,
-					padX = 0,
-					accent = ui.STRIKE,
+		Top = React.createElement(DevPrimitives.OverlayTop, {
+			height = DevLayout.topHeight(metrics, 3, 0),
+			actionsWidth = DevLayout.hit(metrics),
+			gap = 0,
+			actions = {
+				RecorderClose = React.createElement(DevPrimitives.CloseButton, {
+					name = "RecorderClose",
+					order = 2,
 					onActivated = function()
 						DebugStore.setOverlay("recorder", false)
 					end,
 				}),
-			}),
-		}),
-		Strip = React.createElement("Frame", {
-			ref = stripRef,
-			Size = UDim2.new(1, 0, 0, 28),
-			BackgroundColor3 = Color3.fromRGB(16, 18, 24),
-			BorderSizePixel = 0,
-			LayoutOrder = 2,
-		}, bars),
-		Stats = React.createElement("TextLabel", {
-			Size = UDim2.new(1, 0, 0, 13),
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = 10,
-			TextColor3 = ui.TEXT,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = statsText,
-			LayoutOrder = 3,
-		}),
-		Actions = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 22),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			LayoutOrder = 4,
+			},
 		}, {
-			Layout = React.createElement("UIListLayout", {
-				FillDirection = Enum.FillDirection.Horizontal,
-				Padding = UDim.new(0, 4),
-				SortOrder = Enum.SortOrder.LayoutOrder,
+			Live = React.createElement(DevPrimitives.Line, {
+				name = "Live",
+				text = liveText,
+				color = Theme.DEV_ACCENT,
+				layoutOrder = 1,
 			}),
-			Freeze = React.createElement(DevPrimitives.ChipButton, {
-				text = "Freeze [F7]",
-				accent = ui.KINETIC,
-				height = 20,
-				textSize = 10,
-				order = 1,
-				onActivated = function()
-					CombatRecorder.toggleFreeze()
-				end,
-			}),
-			Dump = React.createElement(DevPrimitives.ChipButton, {
-				text = "Dump [F8]",
-				accent = ui.VITAL,
-				height = 20,
-				textSize = 10,
-				order = 2,
-				onActivated = function()
-					CombatRecorder.dump(true)
-				end,
-			}),
-			Reset = React.createElement(DevPrimitives.ChipButton, {
-				text = "Clear",
-				accent = ui.HAZARD,
-				height = 20,
-				textSize = 10,
-				order = 3,
-				onActivated = function()
-					CombatRecorder.reset()
-				end,
-			}),
+			Times = React.createElement(DevPrimitives.Line, { name = "Times", text = timesText, layoutOrder = 2 }),
+			Faults = React.createElement(DevPrimitives.Line, { name = "Faults", text = faultsText, layoutOrder = 3 }),
 		}),
+		Strip = React.createElement(Graph, { stripRef = stripRef }),
+		Actions = React.createElement(Actions),
 	})
 end
 

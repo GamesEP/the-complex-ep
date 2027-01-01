@@ -1,8 +1,8 @@
 --!strict
 --[[
 	Squadmates' health under the local vitals plate: `useSquadVitals` keeps a sorted snapshot of
-	every other player's replicated health/downed/revive/grab attributes, and `strip` turns it into
-	one compact row per mate for `VitalsPanel` to mount.
+	every other player's replicated health/downed/revive/grab attributes, and `panel` draws a row of
+	each in one plate for `VitalsPanel` to mount.
 ]]
 
 local Players = game:GetService("Players")
@@ -17,23 +17,32 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local Common = require(script.Parent.Common)
-local ProgressTrack = require(script.Parent.ProgressTrack)
 
-local ROW_GAP = 4
-local MATE_PADDING = 6
-local MATE_ACCENT_WIDTH = 3
-local NAME_ROW_HEIGHT = 15
-local MATE_BAR_HEIGHT = 6
+local Theme = Kit.Theme
+
+-- A revive this far along is somebody's hand on them.
+local REVIVING = 0.01
+
+export type Mate = {
+	userId: number,
+	name: string,
+	health: number,
+	maxHealth: number,
+	downed: boolean,
+	reviveProgress: number,
+	grabbed: boolean,
+	styleRank: number,
+}
 
 local SquadVitals = {}
 
 -- One state, one effect: the hook count is fixed however many players join or leave.
-function SquadVitals.useSquadVitals(localPlayer: Player)
-	local function snapshot()
-		local mates = {}
+function SquadVitals.useSquadVitals(localPlayer: Player): { Mate }
+	local function snapshot(): { Mate }
+		local mates: { Mate } = {}
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p ~= localPlayer then
 				local hp = p:GetAttribute(Attr.Player.Health)
@@ -128,88 +137,81 @@ function SquadVitals.useSquadVitals(localPlayer: Player)
 	return mates
 end
 
--- A plain element builder, not a component: it adds no layer to the tree and calls no hook.
-local function mateRow(mate: any, idx: number, small: boolean)
-	local ratio = if mate.downed
+local function rowHeight(line: number): number
+	return line + Theme.SPACE.XXS + Theme.BAR.ALLY
+end
+
+-- What the plate and the gap over it take of the column.
+function SquadVitals.height(count: number, line: number): number
+	if count == 0 then
+		return 0
+	end
+	return count * (rowHeight(line) + Theme.SPACE.S) + 2 * Theme.SPACE.S
+end
+
+-- Plain element builders, not components: they add no layer to the tree and call no hook.
+local function mateRow(mate: Mate, index: number, line: number): any
+	local isReviving = mate.downed and mate.reviveProgress > REVIVING
+	local share = if mate.downed
 		then mate.reviveProgress
 		else math.clamp(mate.health / math.max(mate.maxHealth, 1), 0, 1)
 	local tone = if mate.downed
-		then (if mate.reviveProgress > 0.01 then ui.VITAL else ui.STRIKE)
-		elseif mate.grabbed then ui.GRAB
-		else Common.healthColor(ratio)
-	local statusTag = if mate.downed
-		then (if mate.reviveProgress > 0.01
-			then Text.t("hud.squad.reviving", { v = math.floor(mate.reviveProgress * 100) })
-			else Text.t("hud.squad.downed"))
+		then (if isReviving then Theme.VITAL else Theme.DANGER)
+		elseif mate.grabbed then Theme.GRAB
+		else Common.healthColor(share, Theme.ALLY)
+	local status = if isReviving
+		then Text.t("hud.squad.reviving", { v = math.floor(mate.reviveProgress * 100) })
+		elseif mate.downed then Text.t("hud.squad.downed")
 		elseif mate.grabbed then Text.t("hud.squad.grabbed")
 		else `{math.ceil(mate.health)}/{math.ceil(mate.maxHealth)}`
-	return React.createElement(ui.Panel, {
-		name = `SquadMate_{mate.userId}`,
-		order = idx,
-		size = UDim2.new(1, 0, 0, 0),
-		padding = MATE_PADDING,
-		accentColor = tone,
-		accent = "left",
-		accentWidth = MATE_ACCENT_WIDTH,
-		strokeColor = if mate.downed then ui.STRIKE else ui.BORDER,
+	return React.createElement("Frame", {
+		Name = `Mate_{index}`,
+		LayoutOrder = index,
+		Size = UDim2.new(1, 0, 0, rowHeight(line)),
+		BackgroundTransparency = 1,
 	}, {
-		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 3),
-			SortOrder = Enum.SortOrder.LayoutOrder,
+		Who = React.createElement(Kit.Text, {
+			name = "Who",
+			role = "LABEL",
+			text = mate.name,
+			isTruncated = true,
+			size = UDim2.new(0.5, 0, 0, line),
 		}),
-		Row = React.createElement("Frame", {
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, NAME_ROW_HEIGHT),
-			BackgroundTransparency = 1,
-		}, {
-			Name = React.createElement("TextLabel", {
-				Size = UDim2.fromScale(0.5, 1),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = ui.labelSize(small),
-				TextColor3 = ui.TEXT,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = mate.name,
-			}),
-			Status = React.createElement("TextLabel", {
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(1, 0),
-				Size = UDim2.fromScale(0.5, 1),
-				BackgroundTransparency = 1,
-				Font = ui.MONO_FONT,
-				TextSize = ui.labelSize(small),
-				TextColor3 = tone,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				Text = statusTag,
-			}),
+		Status = React.createElement(Kit.Text, {
+			name = "Status",
+			role = "LABEL",
+			text = status,
+			color = Theme.textTone(tone),
+			isFitted = true,
+			alignment = Enum.TextXAlignment.Right,
+			anchorPoint = Vector2.xAxis,
+			position = UDim2.fromScale(1, 0),
 		}),
-		Bar = React.createElement(ProgressTrack, {
-			name = "MateHealthBar",
-			order = 2,
-			height = MATE_BAR_HEIGHT,
-			color = tone,
-			fill = UDim2.fromScale(ratio, 1),
-			ticks = 0,
+		Bar = React.createElement(Kit.Bar, {
+			name = `MateBar_{index}`,
+			kind = "ally",
+			value = share,
+			tone = tone,
+			anchorPoint = Vector2.yAxis,
+			position = UDim2.fromScale(0, 1),
 		}),
 	})
 end
 
--- The children of the SquadVitals frame, or nil when playing alone so the frame is not mounted.
-function SquadVitals.strip(squadMates, small: boolean): { [string]: any }?
-	if #squadMates == 0 then
+-- The squad's plate, or nil when playing alone. `line` is the height of a line of LABEL.
+function SquadVitals.panel(mates: { Mate }, line: number, layoutOrder: number): any
+	if #mates == 0 then
 		return nil
 	end
-	local strip: { [string]: any } = {
-		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, ROW_GAP),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	}
-	for idx, mate in ipairs(squadMates) do
-		strip[`Mate_{mate.userId}`] = mateRow(mate, idx, small)
+	local rows: { [string]: any } = {}
+	for index, mate in mates do
+		rows[`Mate_{mate.userId}`] = mateRow(mate, index, line)
 	end
-	return strip
+	return React.createElement(Kit.Panel, {
+		name = "SquadVitals",
+		layoutOrder = layoutOrder,
+		width = UDim.new(1, 0),
+	}, rows)
 end
 
 return SquadVitals

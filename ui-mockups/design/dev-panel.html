@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>DevPanel · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* A tool for the team, and not a screen of the game: flat, cold and lime (the DEV_* tokens), with none of
+     the kit's stone. These classes are src/client/features/debug/ui/DevPrimitives.luau, and the places are
+     DevLayout.luau. What is pressed still has the kit's states, hit areas and type roles. */
+  section[data-state] {
+    --gap: var(--space-xs);
+    /* DevLayout.arcTop: over the readout's arc, and over the third slot of the touch one (TouchArc). */
+    --arc-top: calc(var(--room-h) - 152px);
+    --clear: max(var(--jump), 146px);
+  }
+  .is-touch section[data-state] { --gap: var(--space-s); --arc-top: calc(var(--room-h) - var(--clear) - 164px); }
+
+  /* DevPrimitives.Panel */
+  .dev-panel { position: absolute; padding: var(--space-s); padding-left: calc(var(--space-s) + var(--accent-width)); color: var(--dev-text);
+    background: var(--dev-panel); border-radius: var(--corner); box-shadow: 0 0 0 var(--hairline) var(--dev-line); }
+  .dev-panel::before { content: ""; position: absolute; left: 0; top: var(--corner); bottom: var(--corner); width: var(--accent-width); background: var(--dev-accent); }
+  .dev-panel.over { position: relative; background: color-mix(in srgb, var(--dev-panel) var(--opacity-plate), transparent); }
+  .dev-line:not([class*="c-"]) { color: var(--dev-text); }
+  .dev-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dev-line.soft { color: var(--dev-muted); } .dev-line.lit { color: var(--dev-accent); } .dev-line.bad { color: var(--danger-text); }
+
+  /* DevPrimitives.ChipButton. On is filled; what it does, when that matters, is a stripe. */
+  .dev-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; border: 0; cursor: pointer;
+    height: var(--control-hit); min-width: var(--control-hit); padding: 0 var(--space-s); white-space: nowrap;
+    font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--dev-text); background: var(--dev-chip);
+    border-radius: var(--corner); box-shadow: 0 0 0 var(--hairline) var(--dev-line); }
+  .in-kbm .dev-chip:hover, .dev-chip.is-hover { background: color-mix(in srgb, var(--dev-chip), var(--text) var(--opacity-hover)); }
+  .dev-chip:active, .dev-chip.is-pressed { background: color-mix(in srgb, var(--dev-chip), var(--ink) var(--opacity-pressed)); }
+  .dev-chip.on { color: var(--ink); background: var(--dev-accent); }
+  .dev-chip.toned::before { content: ""; position: absolute; left: 0; top: var(--corner); bottom: var(--corner); width: var(--accent-width); background: var(--tone); }
+  .dev-chip.toned { padding-left: calc(var(--space-s) + var(--accent-width)); }
+  .dev-chip > .k-emblem { --tone: currentColor; color: inherit; }
+  .in-gamepad .dev-chip.is-focus { box-shadow: 0 0 0 var(--hairline) var(--dev-line), 0 0 0 calc(var(--stroke) + var(--focus-gap)) var(--ink); outline: var(--focus-stroke) solid var(--focus-ring); outline-offset: calc(var(--stroke) + var(--focus-gap)); }
+  .dev-row { display: flex; flex-wrap: wrap; gap: var(--gap); }
+
+  /* DevPanel.DevLauncher, DevLayout.launcher: in the band of Roblox's own buttons, at its right end. The build
+     stamp has the left, and ends at --stamp-end at the latest (TopStrip.stamp, design/notices.html). */
+  section[data-state] { --share: .32; --start: calc(106px / var(--scale) + var(--space-s)); --stamp-end: max(calc(var(--room-w) * var(--share)), calc(var(--start) + 84px)); }
+  .is-portrait section[data-state] { --share: .7; }
+  .strip { position: absolute; right: var(--margin); left: calc(var(--stamp-end) + var(--space-s)); justify-content: flex-end;
+    height: calc(var(--control-hit) + 2 * var(--hairline)); top: max(0px, calc((var(--inset) - var(--control-hit)) / 2 - var(--hairline))); display: flex; align-items: center; gap: var(--gap); }
+  .strip > .dev-chip { width: 68px; padding: 0; }
+  .stamp { position: absolute; left: var(--start); top: calc(var(--inset) / 2); transform: translateY(-50%); padding: var(--space-xs); color: var(--muted); box-shadow: 0 0 0 var(--hairline) var(--iron-dark); }
+  /* One line, as wide as its chips, which scrolls when there is less room, and then shows its bar. */
+  .quick { position: relative; flex: 0 1 auto; flex-wrap: nowrap; overflow: hidden; min-width: 0; padding: var(--hairline); }
+  /* Upright that band has no room for it: over the boss's plate. */
+  .quick.alone { position: absolute; left: var(--margin); right: var(--margin); bottom: calc(var(--room-h) - var(--arc-top) + 48px + var(--space-s)); }
+  .quick > .across { position: absolute; left: 0; bottom: 0; height: var(--space-xs); background: var(--dev-accent); display: none; }
+  body:not(.is-portrait) .quick.alone, .is-portrait .strip .quick { display: none; }
+
+  /* DevLayout.drawer. Wide: under the line of the upgrade cards, left of the boss's bar. */
+  .drawer { left: var(--margin); width: 352px; top: calc(var(--inset) + 251px); bottom: calc(var(--margin) + var(--band)); }
+  /* Compact: between the HUD's column and the touch arc, as the settings are. */
+  .is-compact .drawer { left: var(--aside-side); width: min(var(--aside-width), calc(var(--room-w) - var(--aside-side) - var(--clear) - 148px)); top: calc(var(--inset) + var(--margin)); bottom: var(--margin); }
+  .is-portrait .drawer { left: var(--margin); width: calc(var(--room-w) - 2 * var(--margin)); top: calc(var(--inset) + var(--margin) + var(--aside-top)); bottom: calc(var(--room-h) - var(--arc-top)); }
+  .drawer { display: flex; flex-direction: column; gap: var(--space-s); }
+  .drawer .head { display: flex; gap: var(--space-s); flex: none; }
+  .drawer .tabs { flex: 1 1 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+  .drawer .tabs .dev-chip { min-width: 0; padding: 0; }
+  .drawer .rule { flex: none; height: var(--hairline); background: var(--dev-line); }
+  .drawer .body { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+  .drawer .content { padding: var(--hairline) calc(var(--space-xs) + var(--space-s)) var(--space-s) var(--hairline); }
+  .drawer .thumb { position: absolute; right: 0; top: 0; width: var(--space-xs); background: var(--dev-accent); display: none; }
+  .drawer .status { flex: none; }
+  .preset { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: var(--space-xxs); width: 100%; white-space: normal; text-align: left;
+    height: calc(2 * var(--space-s) + var(--leading-label) + var(--space-xxs) + 2 * var(--leading-body)); }
+  .preset .words { color: var(--dev-muted); --lines: 2; height: calc(2 * var(--leading-body)); }
+
+  /* DevLayout.overlays: one column of them. */
+  .overlays { position: absolute; display: flex; flex-direction: column; gap: var(--space-s); right: var(--margin); width: 360px; top: calc(var(--inset) + 104px); }
+  .is-touch .overlays { width: 464px; }
+  .is-compact .overlays { right: auto; left: var(--aside-side); width: min(var(--aside-width), calc(var(--room-w) - var(--aside-side) - var(--clear) - 148px)); top: calc(var(--inset) + var(--margin)); }
+  .is-portrait .overlays { left: var(--margin); width: calc(var(--room-w) - 2 * var(--margin)); top: calc(var(--inset) + var(--margin) + var(--aside-top)); }
+  /* A phone has no room for both, so the drawer is alone. */
+  .is-compact section.has-drawer .overlays { display: none; }
+  .overlays .dev-panel { display: flex; flex-direction: column; gap: var(--space-s); }
+  .overlays .top { display: flex; gap: var(--space-s); min-height: var(--control-hit); }
+  .overlays .top > .lines { flex: 1 1 0; }
+  .lines { min-width: 0; display: flex; flex-direction: column; gap: var(--space-xxs); }
+  .recorder .lines { gap: 0; }
+  .recorder .graph { position: relative; height: var(--icon-chip); background: var(--ink); }
+  .recorder .graph > i { position: absolute; bottom: 0; width: calc(100% / 60 - var(--hairline)); background: var(--tone, var(--dev-chip)); }
+  .log .top { align-items: center; }
+  .log .top > .clear { width: calc(2 * var(--control-hit)); padding: 0; }
+
+  /* EnemyInspector: a BillboardGui, in real pixels, so it is out of the room's scale. */
+  .pixels { position: absolute; left: 50%; top: 45%; transform: scale(calc(1 / var(--scale))); transform-origin: 0 0; }
+  .inspector { position: absolute; width: 200px; translate: -50% 0; background: color-mix(in srgb, var(--dev-panel) var(--opacity-plate), transparent); box-shadow: 0 0 0 var(--hairline) var(--dev-line); border-radius: var(--corner); padding: var(--space-xs); }
+</style>
+</head>
+<!-- Built as: src/client/features/debug/ui/, src/client/features/debug/EnemyInspector.luau -->
+<body data-screen="DevPanel · diseño" data-source="src/client/features/debug/ui/DevPanel.luau" data-backdrop="run" data-home="../index.html">
+
+<script>
+(function () {
+  // Labels from the tabs; names from Strings/es.luau and Config.
+  var TABS = [["run", "Run"], ["enemies", "Enem"], ["build", "Build"], ["cheats", "Cheats"], ["presets", "Preset"], ["overlays", "Capas"]];
+  var BAD = "--danger", GOOD = "--vital", WARN = "--ember";
+
+  // A chip: [name, words, tone, isOn]
+  function chip(c, extra) {
+    return '<button class="dev-chip' + (c[2] ? " toned" : "") + (c[3] ? " on" : "") + (extra || "") + '" data-m="' + c[0] + '"' +
+      (c[2] ? ' style="--tone: var(' + c[2] + ')"' : "") + ">" + c[1] + "</button>";
+  }
+  function row(name, chips) { return '<div class="dev-row" data-m="' + name + '">' + chips.map(function (c) { return chip(c); }).join("") + "</div>"; }
+  function head(name, words) { return '<div class="dev-line soft t-label upper" data-m="' + name + '">' + words + "</div>"; }
+  function line(name, words, cls) { return '<div class="dev-line t-label ' + (cls || "") + '" data-m="' + name + '">' + words + "</div>"; }
+  function close(name) { return '<button class="dev-chip" data-m="' + name + '"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></button>'; }
+  // `ids`: what the instances are named by, without which it is their place.
+  function named(prefix, list, on, tones, ids) {
+    return list.map(function (item, i) { return [prefix + (ids ? ids[i] : i + 1), item, tones && tones[i], on === i]; });
+  }
+
+  var ENEMIES = ["Centinela (Espada)", "Centinela (Doble Hoja)", "Centinela (Hacha)", "Centinela (Maza)", "Cazador (Rifle)", "Cazador (Escopeta)",
+    "Cazador (Cañón Plasma)", "Cazador (Minigun)", "Portador de Pólvora", "Coloso", "Oh", "Alquimista de la Peste", "Gon", "My", "OhMyGon",
+    "Flagelante de Tormenta", "Caballero de la Ventisca", "Centinela Gárgola", "Sabueso Autómata", "Inquisidor Sombrío", "Carcelero de Cadenas",
+    "Nigromante del Osario", "Predicador de Reliquias", "Esqueleto Despojo"];
+  var DROPS = [["heal", "Curación", GOOD], ["damage", "Daño", "--buff-damage"], ["speed", "Velocidad", "--kinetic"], ["defense", "Defensa", "--gold-old"]];
+  function drops(prefix) { return DROPS.map(function (d) { return [prefix + "_" + d[0], prefix + " " + d[1], d[2]]; }); }
+
+  var BODIES = {
+    run: [
+      line("Summary", "FIGHTING · P2/5 · S3/5 · Crisol Profano", "lit"),
+      head("FloorsHeader", "Saltar a Piso"), row("FloorsRow", named("Floor", ["P1", "P2 Oh", "P3 My", "P4 Gon", "P5 Final"], 1)),
+      head("RoomsHeader", "Saltar a Sala"), row("RoomsRow", named("Room", ["R1", "R2", "R3", "R4", "R5 BOSS"], 2, { 4: BAD })),
+      head("FlowHeader", "Control de Sala y Oleadas"), row("FlowRow", [["ClearRoom", "Limpiar Sala", GOOD], ["OpenDoor", "Abrir Puerta", GOOD], ["Sandbox", "Sandbox: OFF"]]),
+      head("DiffHeader", "Dificultad en Vivo"), row("DiffRow", [["Diff_easy", "FÁCIL", GOOD], ["Diff_normal", "NORMAL", "--focus", true], ["Diff_hard", "DIFÍCIL", WARN], ["Diff_deadzone", "ZONA MUERTA", BAD]]),
+      head("StateHeader", "Forzar Estado de Run"), row("StateRow", [["Preparing", "Preparing"], ["Victory", "Victory", GOOD], ["Defeat", "Defeat", BAD]]),
+      head("PlayerHeader", "Posición y Respawn"), row("PlayerRow", [["Teleport", "TP a Spawn"], ["Respawn", "Respawn (Test UI)", WARN]]),
+    ],
+    enemies: [
+      line("Status", "Activos: 7/25 · IA: NORMAL", "lit"),
+      head("CatalogHeader", "Tipo y Variante de Arma"), row("CatalogRow", named("Enemy_", ENEMIES, 0, { 10: BAD, 12: BAD, 13: BAD, 14: BAD })),
+      head("CountHeader", "Cantidad y Spawn"), row("CountRow", [["Count_1", "x1", "", true], ["Count_5", "x5"], ["Count_10", "x10"], ["Count_25", "x25"]]),
+      row("SpawnRow", [["Spawn", "Spawn 1x Centinela (Espada)", GOOD], ["Dummy", "Spawn Dummy (9999 HP)"], ["KillAll", "Kill All", BAD]]),
+      head("AiHeader", "Modo de IA"), row("AiRow", [["Normal", "Normal", "", true], ["NoAttack", "Sin Ataques"], ["Frozen", "Congelada"]]),
+      head("SpecialHeader", "Forzar Especial / Boss Oh"), row("SpecialRow", [["Nearest", "Reset CD Cercano"], ["Cone", "Oh: Cono", BAD], ["Leap", "Oh: Salto", BAD], ["Nova", "Oh: Pulso", BAD]]),
+      head("BossHpHeader", "Vida del Jefe (0/0)"), row("BossHpRow", named("BossHp_", ["75%", "50%", "25%", "10%"], -1, [BAD, BAD, BAD, BAD])),
+    ],
+    build: [
+      head("SlotHeader", "Hueco y Nivel Objetivo"), row("SlotRow", [["Slot_1", "S1: Torbellino Lv.2", "", true], ["Slot_2", "S2: Estocada Lv.1"], ["Slot_3", "S3: Vacío"], ["ClearSlot", "Limpiar S1", BAD]]),
+      row("LevelRow", named("Lv_", ["Lv.1", "Lv.2", "Lv.3", "Lv.4"], 0)),
+      head("AbHeader", "Equipar Habilidad en Hueco"), row("AbRow", named("Ab_", ["Torbellino", "Rugido", "Coraza", "Estocada", "Vórtice", "Corte Final", "Santuario",
+        "Barrera", "Repulsión", "Lanza de Luz", "Sello de Escarcha", "Guadaña de Peste", "Sobrecarga"], 0, { 0: "--ember-core", 1: BAD, 2: "--gold-old", 3: "--ability-2", 4: "--arcane-purple", 5: "--blood-bright", 6: GOOD, 7: "--ally", 8: "--kinetic", 9: "--focus", 10: "--arcane-cyan", 11: GOOD, 12: "--overcharge" }, ["spin", "taunt", "bulwark", "stinger", "execute", "overdrive", "healPulse", "protectField", "shockwave", "lightLance", "frostSeal", "plagueScythe", "overcharge"])),
+      head("OfferHeader", "Ofertas 1-de-3 y Cola"), row("OfferRow", [["Offer1", "+1 Oferta Sala"], ["Offer3", "+3 Cola"], ["Starter", "Oferta Inicial"], ["Reset", "Reset Build", BAD]]),
+      head("PassHeader", "Pasivas de Movimiento"), row("PassRow", named("Pass_", ["Doble Salto: OFF", "Doble Dash: ON", "Zancada Sombría: OFF", "Reflejos Ágiles: OFF"], 1, null, ["passive_double_jump", "passive_double_dash", "passive_dash_boost", "passive_swift_dash"])),
+      head("StatHeader", "Mejoras de Estadísticas"), row("StatRow", named("Stat_", ["+1 Coraza Templada", "+1 Filo Rúnico", "+1 Paso Alado", "+1 Ritmo Arcano", "+1 Estocada Letal", "+1 Cáliz de Sangre", "+1 Temple del Acero", "+1 Represalia Sagrada"], -1, null, ["stat_hp", "stat_dmg", "stat_spd", "stat_cdr", "stat_crit", "stat_lifesteal", "stat_heavy_haste", "stat_parry"])),
+      head("DropHeader", "Spawnear Drops en el Suelo"), row("DropRow", drops("Drop")),
+      head("BuffHeader", "Aplicar Buff Directo"), row("BuffRow", drops("Buff")),
+    ],
+    cheats: [
+      line("Readout", "HP 82/100 · Dmg 1.15x · Spd 1.00x · CDR 0.92x", "lit"),
+      head("TogglesHeader", "Toggles de Combate"), row("TogglesRow", [["God", "God Mode: ON", "", true], ["NoCd", "No Cooldowns: OFF"]]),
+      head("DmgHeader", "Multiplicador de Daño"), row("DmgRow", [["Mult_1", "1x", "", true], ["Mult_5", "5x"], ["Mult_100", "100x"]]),
+      head("HpHeader", "Vida (ignora God Mode al autodañarse)"), row("HpRow", [["FullHeal", "Curar 100%", GOOD], ["SelfDmg", "-25 HP", WARN], ["Set1", "Fijar 1 HP", BAD]]),
+    ],
+    presets: [head("Header", "Escenarios de Playtest en 1 Clic")].concat([
+      // DebugCommands.PRESETS
+      ["boss_oh_practice", "Boss Oh Practice", "Floor 2 Room 5 (Boss Oh) + 3x Lv.2 abilities + Double Dash + Full HP"],
+      ["parry_gym", "Parry Gym", "Sandbox + God Mode + Sword Centinela &amp; Rifle Cazador"],
+      ["perf_25_enemies", "25-Enemy Perf Test", "Sandbox + 25 mixed enemies + live Metrics Bar (VS-23)"],
+      ["upgrade_queue_test", "Upgrade Queue &amp; Replace", "Fill all 3 ability slots + push 3 queued 1-of-3 offers"],
+      ["clean_reset", "Clean Reset", "Disable all cheats &amp; sandbox, reset build, restart Room 1", BAD],
+    ].map(function (p) {
+      return chip(["Preset_" + p[0], '<span class="t-label truncate">' + p[1] + '</span><span class="words t-body clipped">' + p[2] + "</span>", p[3]], " preset");
+    })),
+    overlays: [
+      head("VisHeader", "Overlays y Visualizadores"), row("VisRow", [["Metrics", "Métricas FPS: ON", "", true], ["Log", "Log Combate: OFF"], ["Inspector", "Inspector Enemigos: OFF"], ["Hitboxes", "Hitboxes / Zonas: OFF"], ["Recorder", "Recorder 60fps: OFF"]]),
+      head("HitboxLayerHeader", "Capas de Hitbox"), row("HitboxLayerRow", [["PlayerAim", "Cono Aim"], ["AttackHitbox", "Ataque Activo"], ["EnemyReach", "Enemigos"], ["Pillars", "Pilares"], ["DoorZone", "Puerta Norte"], ["AllLayers", "Todas"], ["NoLayers", "Ninguna"]]),
+      head("ThemeHeader", "Vista Previa ArenaTheme"), row("ThemeRow", named("Theme_", ["Auto", "W1 Cyan", "W2 Bio", "W3 Amber", "W4 Violet", "W5 Red", "Boss Oh", "Cleared"], 0, null, ["auto", "1", "2", "3", "4", "5", "6", "cleared"])),
+      head("ToneHeader", "Tonemapping Preset"), row("ToneRow", named("Tone_", ["AgX (Punchy)", "Roblox Default", "Roblox Retro", "Khronos PBR Neutral", "AgX (Default)", "ACES Filmic", "Uncharted 2 (Hable)", "Extended Reinhard", "Invert (LUT Test)", "Identity (LUT Check)"], 0, null, ["agx-punchy", "roblox-default", "roblox-retro", "pbr-neutral", "agx", "aces", "uncharted2", "reinhard", "invert", "identity"])),
+      head("FlagsHeader", "Feature Flags (LocalPlayer)"),
+      '<div class="t-label" data-m="FlagsText">ANALYTICS=true · LOBBY_SHOPS=true · PARTY_TELEPORT=true · PROGRESSION_PURCHASES=true · ROBUX_PRODUCTS=true</div>',
+    ],
+  };
+
+  var QUICK = [["God", "God", "", true], ["NoCd", "NoCD"], ["KillAll", "Kill All", BAD], ["ClearRoom", "Clear", GOOD], ["BossOh", "Boss Oh", BAD], ["Offer", "+Offer"], ["Sandbox", "Sandbox"]];
+  function quick(isAlone) {
+    return '<div class="dev-row quick' + (isAlone ? " alone" : "") + '" data-m="DevQuickBar">' + QUICK.map(function (c) { return chip(c); }).join("") + '<i class="across"></i></div>';
+  }
+  // BuildStamp's place (design/notices.html), to see that the launcher keeps off it.
+  var STAMP = '<div class="stamp t-label"><div>DEVELOPMENT</div><div>059dbe1 develop</div></div>';
+  function launcher(state) {
+    return '<div class="strip" data-m="DevLauncher">' + (state.quick ? quick(false) : "") +
+      chip(["DevPill", 'DEV<span class="only-kbm">&nbsp;[F4]</span>', "", !!state.tab], state.focus === "DevPill" ? " is-focus" : "") + chip(["QuickPill", "QUICK", "", state.quick]) +
+      "</div>" + (state.quick ? quick(true) : "") + STAMP;
+  }
+  function drawer(state) {
+    var status = state.status || 'Listo<span class="only-kbm"> · F4 abre/cierra</span>';
+    return '<div class="dev-panel drawer" data-m="DevDrawer"><div class="head"><div class="tabs" data-m="Tabs">' +
+      TABS.map(function (t) { return chip(["Tab_" + t[0], t[1], "", t[0] === state.tab]); }).join("") + "</div>" + close("DrawerClose") + "</div>" +
+      '<div class="rule"></div><div class="body" data-m="Body"><div class="k-stack content">' + BODIES[state.tab].join("") + '</div><i class="thumb"></i></div>' +
+      '<div class="rule"></div><div class="dev-line t-label status ' + (/^ERR/.test(status) ? "bad" : "soft") + '" data-m="Status_Line">' + status + "</div></div>";
+  }
+
+  function metrics() {
+    return '<div class="dev-panel over" data-m="DebugMetricsBar"><div class="top"><div class="lines">' +
+      line("Perf", "FPS  60 · p95 17.2 · p99 19.4 ms · Enem 7/25", "lit") + line("World", "F2 R3/5 W2 · FIGHTING · NORMAL") +
+      line("Health", "HP 82/100 · Dash 2") + line("Stats", "Dmg 1.15x · Spd 1.00x · CDR 0.92x") +
+      line("Combat", "ACTIVE · attack2 · Spd 0 · V1 · Leak:0") + line("Flags", "GOD · SANDBOX", "lit") + "</div>" + close("MetricsClose") + "</div></div>";
+  }
+
+  // RecorderStrip.PHASE_COLORS, and a made-up second of a fight.
+  var PHASE = { locomotion: GOOD, lunge: "--ember-core", startup: "--focus", active: WARN, hitstop: "--arcane-purple", recovery: "--ability-2", dash: "--overcharge", guard: "--ally" };
+  var SAMPLE = [["locomotion", 12], ["guard", 6], ["locomotion", 5], ["dash", 8], ["locomotion", 7], ["lunge", 3], ["startup", 4], ["active", 3], ["hitstop", 3], ["recovery", 6], ["startup", 1], ["active", 2]];
+  function bars(isIdle) {
+    var html = "", at = 0;
+    SAMPLE.forEach(function (run) {
+      for (var n = 0; n < run[1]; n++, at++) {
+        var high = isIdle ? 22 : at === 33 ? 96 : 67 + (at * 7) % 5;
+        html += '<i style="left: ' + at / 60 * 100 + "%; height: " + high + "%" + (isIdle ? "" : "; --tone: var(" + (at === 47 ? "--dev-text" : PHASE[run[0]]) + ")") + '"></i>';
+      }
+    });
+    return html;
+  }
+  function recorder(mode) {
+    var isIdle = mode === "idle";
+    return '<div class="dev-panel over recorder" data-m="CombatRecorderStrip"><div class="top"><div class="lines">' +
+      line("Live", isIdle ? "REC · waiting for frames..." : "ACTIVE · attack2 · Spd 0 · V1 · Leak:0" + (mode === "frozen" ? " [FROZEN]" : ""), "lit") +
+      line("Times", isIdle ? "n=0 · p50 0.0 · p95 0.0 · p99 0.0 ms" : "n=180 · p50 16.6 · p95 17.2 · p99 19.4 ms") +
+      line("Faults", "Leak:0 Vel:" + (isIdle ? 0 : 1) + " Pose:0 Reb:0") + "</div>" + close("RecorderClose") + "</div>" +
+      '<div class="graph" data-m="Strip">' + bars(isIdle) + "</div>" +
+      '<div class="dev-row" data-m="Actions">' + [["Freeze", "Freeze", "F7"], ["Dump", "Dump", "F8"], ["Reset", "Clear"]].map(function (a) {
+        return chip([a[0], a[1] + (a[2] ? '<span class="only-kbm">&nbsp;[' + a[2] + "]</span>" : "")]);
+      }).join("") + "</div></div>";
+  }
+  var LOG = [["good", "[HIT] melee: 12 dmg (light)"], ["good", "[HIT] melee: 12 dmg (light)"], ["good", "[HIT] melee: 19 dmg (medium) [KILL]"], ["hurt", "[HURT] Took 8 dmg (hit)"],
+    ["parry", "[PARRY] Parried 14 incoming dmg"], ["good", "[HIT] ranged: 31 dmg (heavy) [KILL]"], ["", "[SHIELD] Barrier absorbed 9 dmg (31/40)"], ["", "[SHIELD] Barrier shattered absorbing 31 dmg"],
+    ["hurt", "[HURT] Took 6 dmg (block)"], ["", "[GOD] Negated 22 dmg (hit)"], ["good", "[HIT] grabber: 12 dmg (light)"], ["good", "[HIT] grabber: 24 dmg (medium)"]];
+  var KIND = { good: "c-vital", hurt: "c-danger", parry: "c-focus", "": "" };
+  function log(isEmpty) {
+    return '<div class="dev-panel over log" data-m="CombatLogPanel"><div class="top"><div class="dev-line t-label lit" style="flex: 1 1 0" data-m="LogTitle">COMBAT MATH LOG</div>' +
+      chip(["ClearBtn", "Limpiar"], " clear") + close("LogClose") + '</div><div class="lines" data-m="Lines">' +
+      (isEmpty ? '<div class="dev-line t-label soft">(Sin eventos de combate aún)</div>'
+        : LOG.map(function (e) { return '<div class="dev-line t-label ' + KIND[e[0]] + '">' + e[1] + "</div>"; }).join("")) + "</div></div>";
+  }
+  function inspector() {
+    return '<div class="pixels t-pixels">' + [[-240, "melee:sword", "HP 19/30 · windup · D1"], [0, "DUMMY (PASSIVE)", "HP 9712/9999 · chase · D0"], [240, "grabber", "HP 36/90 · recover · D2"]].map(function (e) {
+      function m(name) { return e[0] === 0 ? ' data-m="' + name + '"' : ""; }
+      return '<div class="inspector"' + m("InspectorPlate") + ' style="left: ' + e[0] + 'px"><div class="dev-line t-label lit"' + m("InspectorHead") + ">" + e[1] + '</div><div class="dev-line t-label"' + m("InspectorStats") + ">" + e[2] + "</div></div>";
+    }).join("") + "</div>";
+  }
+
+  var STATES = [
+    { id: "collapsed", label: "Plegado · lanzador" },
+    { id: "launcher-focus", label: "Lanzador · foco", focus: "DevPill" },
+    { id: "quick", label: "Barra rápida", quick: true },
+    { id: "run", label: "Run", tab: "run", status: "OK · jumpRoom" },
+    { id: "enemies", label: "Enemigos", tab: "enemies" },
+    { id: "build", label: "Build", tab: "build", status: "ERR · spawnDrop: unknown drop kind" },
+    { id: "cheats", label: "Cheats", tab: "cheats", status: "OK · setGodMode" },
+    { id: "presets", label: "Presets", tab: "presets" },
+    { id: "overlays", label: "Capas · con métricas", tab: "overlays", over: [metrics()] },
+    { id: "metrics", label: "Métricas", over: [metrics()] },
+    { id: "recorder", label: "Recorder · grabando", over: [recorder()] },
+    { id: "recorder-frozen", label: "Recorder · congelado", over: [recorder("frozen")] },
+    { id: "recorder-idle", label: "Recorder · en espera", over: [recorder("idle")] },
+    { id: "log", label: "Log de combate", over: [log()] },
+    { id: "log-empty", label: "Log vacío", over: [log(true)] },
+    { id: "stack", label: "Las tres a la vez", over: [metrics(), recorder(), log()] },
+    { id: "inspector", label: "Inspector de enemigos", inspector: true },
+  ];
+  document.write(STATES.map(function (state) {
+    return '<section data-state="' + state.id + '" data-label="' + state.label + '"' + (state.tab ? ' class="has-drawer"' : "") + ">" + launcher(state) +
+      (state.over ? '<div class="overlays" data-m="DevOverlays">' + state.over.join("") + "</div>" : "") +
+      (state.tab ? drawer(state) : "") + (state.inspector ? inspector() : "") + "</section>";
+  }).join(""));
+
+  document.addEventListener("mk:render", function () {
+    var section = document.querySelector("section.is-active");
+    if (!section) return;
+    // The log shows the newest lines that end above the arc (DevLayout.logLines); on a compact screen, at its margin, or upright above the arc too.
+    var lines = section.querySelector(".log .lines");
+    if (lines) {
+      var entries = [].slice.call(lines.children);
+      entries.forEach(function (entry) { entry.style.display = ""; });
+      var room = section.closest(".room"), list = document.body.classList;
+      var compact = list.contains("is-compact") && !list.contains("is-portrait");
+      var scale = room.getBoundingClientRect().width / room.offsetWidth;
+      var top = (lines.getBoundingClientRect().top - room.getBoundingClientRect().top) / scale;
+      var touch = document.body.classList.contains("is-touch"), css = getComputedStyle(room);
+      var clear = Math.max(parseFloat(css.getPropertyValue("--jump")), 146);
+      var limit = compact ? room.offsetHeight - 12 : touch ? room.offsetHeight - clear - 164 : room.offsetHeight - 152;
+      var each = entries[0].offsetHeight + 2;
+      var fits = Math.min(12, Math.max(1, Math.floor((limit - top - 8 + 2) / each)));
+      entries.forEach(function (entry, index) { if (index < entries.length - fits) entry.style.display = "none"; });
+    }
+    section.querySelectorAll(".quick").forEach(function (quick) {
+      var across = quick.querySelector(".across"), view = quick.clientWidth, canvas = quick.scrollWidth;
+      across.style.display = canvas > view ? "block" : "none";
+      across.style.width = view * view / canvas + "px";
+    });
+    var body = section.querySelector(".drawer .body");
+    if (body) {
+      var thumb = body.querySelector(".thumb"), view = body.clientHeight, canvas = body.querySelector(".content").offsetHeight;
+      thumb.style.display = canvas > view ? "block" : "none";
+      thumb.style.height = view * view / canvas + "px";
+    }
+  });
+})();
+</script>
+</body>
+</html>

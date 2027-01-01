@@ -101,8 +101,8 @@ function ReplayStore.leave(s: Situation): Button
 	}
 end
 
--- Whether Return or the gamepad's A means "again" with no button focused. Only alone: in a group it
--- would take back a "leave" the player had already given.
+-- Whether Enter means "again". Only alone: in a group it would take back a "leave" the player
+-- had already given.
 function ReplayStore.confirmsAgain(s: Situation): boolean
 	return not s.isGroup and s.choice ~= "leave" and not s.leaveHeld and ReplayStore.again(s).enabled
 end
@@ -139,25 +139,25 @@ local function testScreen()
 		end
 	end
 
-	local RETRY, TOGETHER, LOBBY = "REINTENTAR RUN", "OTRA VEZ JUNTOS", "VOLVER AL LOBBY"
+	local RETRY, TOGETHER, LOBBY = "Reintentar run", "Otra vez", "Ir al Lobby"
 	local FAILED = "No se pudo volver al Lobby. Inténtalo de nuevo."
 	local WAITING = "Esperando a que los demás vuelvan al Lobby…"
 
 	check("solo", { isGroup = false, endsAt = 0 }, RETRY, LOBBY)
-	check("solo, starting", { isGroup = false, endsAt = 0, choice = "again" }, "-CARGANDO…", LOBBY)
+	check("solo, starting", { isGroup = false, endsAt = 0, choice = "again" }, "-Cargando…", LOBBY)
 	check("solo, trip failed", { isGroup = false, endsAt = 0, trip = "failed" }, RETRY, LOBBY, FAILED)
 
 	check("choosing", {}, `{TOGETHER}#`, LOBBY)
 	check("chose again", { choice = "again" }, `-{TOGETHER}#`, LOBBY)
 	check("chose leave, just now", { choice = "leave", leaveHeld = true }, `{TOGETHER}#`, `-{LOBBY}`)
-	check("chose leave", { choice = "leave" }, `{TOGETHER}#`, "SALIR YA")
+	check("chose leave", { choice = "leave" }, `{TOGETHER}#`, "Salir ya")
 	check("pressed leave, no answer yet", { leaveHeld = true }, `{TOGETHER}#`, `-{LOBBY}`)
 	check("everyone else is leaving", { endsAt = 0, othersGoing = true }, TOGETHER, LOBBY)
-	check("going", { choice = "leave", trip = "going" }, "-VIAJANDO…", "-VIAJANDO…")
+	check("going", { choice = "leave", trip = "going" }, "-Viajando…", "-Viajando…")
 	check("trip failed", { trip = "failed" }, `{TOGETHER}#`, LOBBY, FAILED)
-	check("trip failed, answered since", { trip = "failed", choice = "leave" }, `{TOGETHER}#`, "SALIR YA")
-	check("waiting", { choice = "again", endsAt = 0, othersGoing = true }, "-CARGANDO…", LOBBY, WAITING)
-	check("starting", { choice = "again", endsAt = 0 }, "-CARGANDO…", LOBBY)
+	check("trip failed, answered since", { trip = "failed", choice = "leave" }, `{TOGETHER}#`, "Salir ya")
+	check("waiting", { choice = "again", endsAt = 0, othersGoing = true }, "-Cargando…", LOBBY, WAITING)
+	check("starting", { choice = "again", endsAt = 0 }, "-Cargando…", LOBBY)
 	check("leavers go before the result", { choice = "again", othersGoing = true }, `-{TOGETHER}#`, LOBBY)
 end
 
@@ -195,11 +195,11 @@ local function testShortcut()
 end
 
 function ReplayStore.selfTest()
-	assert(ReplayStore.status("", "") == "ELIGIENDO…", "no answer yet")
-	assert(ReplayStore.status("again", "") == "LISTO", "stays")
-	assert(ReplayStore.status("leave", "") == "VUELVE AL LOBBY", "will leave")
-	assert(ReplayStore.status("", "going") == "VUELVE AL LOBBY", "is leaving")
-	assert(ReplayStore.status("", "failed") == "ELIGIENDO…", "could not leave, and is asked again")
+	assert(ReplayStore.status("", "") == "Eligiendo…", "no answer yet")
+	assert(ReplayStore.status("again", "") == "Listo", "stays")
+	assert(ReplayStore.status("leave", "") == "Al Lobby", "will leave")
+	assert(ReplayStore.status("", "going") == "Al Lobby", "is leaving")
+	assert(ReplayStore.status("", "failed") == "Eligiendo…", "could not leave, and is asked again")
 
 	assert(ReplayStore.secondsLeft(100, 70.4) == 30, "a started second counts whole")
 	assert(ReplayStore.secondsLeft(100, 101) == 0, "never below 0")

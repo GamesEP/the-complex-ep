@@ -25,7 +25,7 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 
   A stand has to read from the Lobby camera, which looks at the south and east walls from behind: anything tall at the wall hides what is in front of it.
 - **The two shops are behind a flag ([`HubZones`](../src/client/features/hub/HubZones.luau)):** the merchant and the weapon rack are mock shops, open only where `LOBBY_SHOPS` is on (Studio, the develop universe, staff). While it is off their prompts are disabled, walking up to the merchant opens nothing, and a shop that was open closes. The props stay as decoration. See [environments.md](environments.md#feature-flags).
-- **Roblox's player list is hidden here** (`HubPartyUi.start`). It sits in the top right corner, over the `≡` button and over the close button of every window, and takes their clicks. The `AGENTES` tab replaces it. Studio's screen captures do not show it, so a button that ignores the mouse in that corner is worth checking against `CoreGui`.
+- **Roblox's player list is hidden here** (`HubPartyUi.start`). It sits in the top right corner, over the `≡` button and over the close button of every window, and takes their clicks. The `Agentes` tab replaces it. Studio's screen captures do not show it, so a button that ignores the mouse in that corner is worth checking against `CoreGui`.
 - **Ambience:** [`HubAmbience`](../src/client/features/hub/HubAmbience.luau) flickers the room's warm point lights, and hands its flames to [`VfxBudget`](controls.md#sound-and-picture), which puts them out with lighter effects.
 - **Settings:** the `≡` in the top right corner opens the [settings window](controls.md#the-settings-window) on every input mode. It replaced the music button.
 - **Controls:** the Lobby uses Roblox's default character controls plus the party screen. That is a placeholder; Lobby controls are not designed yet ([places.md](places.md#not-done)).
@@ -35,11 +35,50 @@ The Hub is the **Lobby place**: players arrive there, form a party and pick a di
 - **Pure rules:** [`src/shared/features/party/PartyRules.luau`](../src/shared/features/party/PartyRules.luau) (`selfTest` verified by `make test`). Handles open/private creation, open join (capped at 4), private invitations with `20 s` TTL, accept/decline (the same player cannot invite the same one again in that time, whatever party they are in), leader-only kick & difficulty/privacy changes, automatic leader transfer to the longest-standing remaining member on leave/disconnect, and run-launch locking. `setProtocols` keeps the [protocols](run.md#containment-protocols) the leader asks for, whether or not the group may use them ([below](#protocols-in-the-lobby)). Regrouping after a run is [`Reunion.luau`](../src/shared/features/party/Reunion.luau), on top of these rules and with its own `selfTest` ([below](#back-from-a-run)). Inviting without a party opens a private one (`inviteWithParty`) and undoes it if the invitation cannot be sent. A new party starts with the difficulty and the protocols its leader had chosen alone.
 - **Server (`PartyService.luau`):** Replicates `PartyId`, `PartyRole`, `PartyPrivacy`, `PartyDifficulty`, `PartyLocked`, and `PartyOrder` onto each `Player`, sweeps expired invites, pushes private invite toasts and error notices over `Remotes.PartyEvent`, and cleans up in `onPlayerRemoving`.
 - **Contracted remotes (`Contract.luau`):** `CreateParty`, `SetPartyPrivacy`, `JoinParty`, `InvitePlayer`, `RespondInvite`, `LeaveParty`, `KickMember`, `SetProtocols` (all declared `place = Place.LOBBY`, so the Dispatcher refuses to connect them in the Run), `ChooseDifficulty` and `StartRun` (no `place`: the Lobby wires them to the party, a Run wires them to its start screen), and `ReturnToHub` (`place = Place.RUN`). See [net-contract.md](net-contract.md#places-and-phases).
-- **Client UI:** [`PartyStore.luau`](../src/client/features/party/stores/PartyStore.luau) (tested offline under `make test ONLY=ui`) and [`HubPartyUi/`](../src/client/features/party/ui/HubPartyUi/init.luau) (`init.luau`, `HubState`, `HubHeader`, `SquadPanel`, `ProtocolsPanel`, `BlessingsPanel`, `HubRosterPanel`, `GamepadFocus`, and `Iron` for the small buttons — unified Reliquia Gótica window containing its close button, compact `ESCUADRÓN` / `PROTOCOLOS` / `BENDICIONES` / `AGENTES` tabs, squad roster, difficulty selector, scrollable `Active = true` Hub player list, and countdown invite toast).
+- **Client UI:** see [below](#the-party-window).
 
-- **With a gamepad** ([`GamepadFocus`](../src/client/features/party/ui/HubPartyUi/GamepadFocus.luau)) something in the open menu always has the focus, and B closes it. With no focus A starts the run (`HubStartRunConfirm`), so the focus goes back to the launch button, or to the open tab, when the button that had it goes away. While the settings window is open over the menu, the focus and B are that
-  window's ([controls.md](controls.md#the-settings-window)): the wiring passes `isCovered`, and neither A nor
-  Enter starts the run behind it.
+## The party window
+
+Designed in `ui-mockups/design/hub-party.html` and `hub-header.html`, built with the kit in
+[`HubPartyUi/`](../src/client/features/party/ui/HubPartyUi/init.luau). Three ScreenGuis: `HubHeaderUi` on the
+`BANNER` layer (the place's name, hidden while any station is open, and the `≡`), `HubPartyUi` on `STATION`, and
+`HubNewsUi` on `NEWS`, over every station: the invitation and the notice as toasts. The wiring says whether a
+station is open (`isStationOpen`).
+
+| File | Holds |
+|---|---|
+| `init.luau` | The window's hooks, its tabs, what arrives over `PartyEvent`, and the 8 s after which an unanswered launch is let go |
+| `HubState` | The roster and the view each panel reads |
+| `HubHeader`, `News` | The title, the `≡` and the toasts; and the same news inside the window |
+| [`PartyClock`](../src/client/features/party/PartyClock.luau) | The one clock that ends invitations and notices. It runs only while there is one |
+| `SquadPanel`, `HubRosterPanel`, `ProtocolsPanel`, `BlessingsPanel` | One tab each |
+| `Footer` | What the buttons under each tab do, and why one is disabled |
+| `Confirm` | The question before kicking or leaving |
+| `Layout` | How a tab divides its body |
+| [`PartyStore`](../src/client/features/party/stores/PartyStore.luau), [`PartyMenu`](../src/client/features/party/stores/PartyMenu.luau) | What the server said; the open tab and what is selected in it. Tested with `make test ONLY=ui` |
+
+- **A press on a row selects it, and a button acts.** `PartyMenu.offer` decides whether an agent can be
+  joined or invited, and if neither, why. It only decides what the buttons offer: `PartyRules` has the say.
+- **Kicking and leaving ask first, and so does joining another group while in one,** because the server takes
+  the player out of theirs. In a group, `Invitar` is the primary whenever it is possible. The question goes away
+  by itself if the member or the party it is about does, or if the launch starts, and it is forgotten
+  (`PartyMenu.forget`), as is the selection: whoever comes back does not bring it with them.
+- **While the window is open it says the news itself:** an invitation is a row over every tab, and the
+  notice takes the footer's reason line, or a banner over the tab when it is longer than the 42 letters that
+  fit there (`News.fitsFooter`). Keep the `party.*` texts within that. The toasts are not drawn meanwhile.
+- **On a compact screen** the invitation scrolls with the tab, and the footer's second button (`Expulsar`,
+  `Invitar`, `Preparar`) goes beside what is selected, so the footer is one button tall.
+- **A countdown renders nothing by itself:** the toast's bar is a binding, and only the invitation's row reads
+  the seconds.
+- **Closing it forgets the tab and the selection**, and gives up on a protocol choice still unanswered.
+- **With a gamepad** something in the open window always has the focus (`MenuFocus`), which starts on the
+  launch button. When what had it goes away it moves to the open tab, or to the list's row, and never to the
+  launch, so a second press does not start a run. B closes the window, or goes back from a detail. Enter presses
+  the enabled primary of the open tab, except the one that buys with Robux.
+  While the settings window is open over it, the focus, B and Enter are that window's
+  ([controls.md](controls.md#the-settings-window)): the wiring passes `isCovered`. An invitation with the
+  window closed is answered with a gamepad by opening the window, also while another station is open: the
+  D-pad stays inside a station.
 
 ## Protocols in the Lobby
 
@@ -63,7 +102,7 @@ player without a party, sends the whole choice with `SetProtocols`.
 - **A party just formed is compared with what its leader had alone**: a party has a new key, so without
   that the change would have nothing to be measured against and nobody would be told.
 - **The greeting goes before the notice** (`Te uniste al grupo.`, `Tu grupo sigue junto.`): a client shows
-  one notice at a time, the last one. It is at least 12 real pixels and wraps inside the screen.
+  one notice at a time, the last one.
 - **In a group without the unlock, pressing the trial replaces the choice that was kept.** A press starts
   from what the panel shows, which is what the group uses, so from then on the choice is the week's pair
   alone (or none, if it was turned off). The protocols from before do not come back when the member
@@ -86,17 +125,14 @@ for 2 s at most: each press sends the whole choice, so a quick second one has to
 answer is a **change** of `PartyProtocols` to one of them. A choice that equals the attribute as it already
 was (on and off again) has not been answered yet: taking it as answered made the panel flicker and left on
 what the player had turned off.
-[`ProtocolsPanel`](../src/client/features/party/ui/HubPartyUi/ProtocolsPanel.luau) draws it: over the player
-list when the window has two columns, opened with **PROTOCOLOS** beside the difficulty, and on its own tab
-when it has one. A toggle that cannot be pressed still takes the gamepad's focus, so a member can read them
-all.
+[`ProtocolsPanel`](../src/client/features/party/ui/HubPartyUi/ProtocolsPanel.luau) draws it on its own tab,
+whose label carries the total while any is on. Each box acts on the press, as it is a setting.
 
 ## Blessings in the Lobby
 
 What the blessings and the products do is in [monetization.md](monetization.md); here they are prepared and
-bought. [`BlessingsPanel`](../src/client/features/party/ui/HubPartyUi/BlessingsPanel.luau) goes where the
-protocols go: over the player list with two columns, opened with **BENDICIONES** above the launch button, and
-on its own tab with one.
+bought. [`BlessingsPanel`](../src/client/features/party/ui/HubPartyUi/BlessingsPanel.luau) draws the list and
+the detail of the selected one, one after the other on a compact screen; `Footer` buys and prepares.
 
 - **It is there only if there is something in it:** a product for sale, or something already bought. If that
   ends while it is open, the squad takes its place.
@@ -104,15 +140,14 @@ on its own tab with one.
   the Run applies, so the panel says who would fill each if the run started now.
 - **A player whose slot somebody else fills is told that their charge is not spent** (`Blessings.coveredText`,
   which the result screen uses too).
-- **Pressing a blessing sends `ArmBlessing`** and changes nothing on screen until the attribute does.
-- **A buy button that opens nothing says why** (`CARGANDO…`, `SIN PRECIO`, `CONFIRMANDO…`) and keeps the
-  gamepad's focus.
+- **Preparar sends `ArmBlessing`** and changes nothing on screen until the attribute does.
+- **A buy button that opens nothing says why** (`Cargando…`, `Sin precio`, `Confirmando…`), and so
+  does the product's row.
 - **Nothing here hurries a purchase:** no offer window, no countdown to buy. The only time shown is what is
   left of a boost the player has, in minutes.
 
 [`BlessingChoice`](../src/client/features/party/stores/BlessingChoice.luau) decides every text and is tested
-offline. With four tabs, one narrower than 130 units drops its count (`ESCUADRÓN (2/4)` → `ESCUADRÓN`)
-rather than shrinking its text.
+offline.
 
 ## Travel
 
@@ -138,8 +173,9 @@ A group that comes back from a run is still a party (`plans/gdd/systems.md`, Seg
 
 ## Not Yet Verified
 
-- The protocols panel in Studio: at 844x390 with touch, at 1920x1080 and with a gamepad, alone, as a leader and as a member. Its sizes come from measuring the texts offline.
-- The blessings panel in Studio, at the same sizes and with a gamepad. No product has an id yet, so its prices,
+- The rebuilt party window and header in Studio: every tab, with a mouse, on touch at `667×375` and `1024×768`, and
+  with a gamepad, alone, as a leader and as a member; the focus going into the confirm and back.
+- Buying a blessing. No product has an id yet, so its prices,
   Roblox's window and the wait for a receipt need one in `Config.ENV_IDS`.
 - Regrouping after a run, with two real accounts on a published server: the rules are only covered by `Reunion.selfTest`.
 

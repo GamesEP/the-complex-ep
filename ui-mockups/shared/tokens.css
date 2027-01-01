@@ -1,0 +1,220 @@
+/* Generated from ui-mockups/tokens.json by `make ui-tokens`. Do not edit. */
+:root {
+  --ink: #0d0d0f;
+  --obsidian: #111014;
+  --panel: #161419;
+  --stone-slot: #1e1b20;
+  --stone-slot-top: #2e2a30;
+  --steel: #221f26;
+  --steel-top: #36313a;
+  --iron-dark: #2e2b2f;
+  --iron-light: #746e72;
+  --bronze: #8c6239;
+  --bronze-dark: #4e341e;
+  --text: #eee5d2;
+  --parchment: #d4c8b2;
+  --muted: #9a9086;
+  --gold-old: #c5a059;
+  --focus: #e0ae4c;
+  --danger: #da2c34;
+  --vital: #52c67e;
+  --kinetic: #74c6e8;
+  --ember: #f28426;
+  --ember-core: #ffce5e;
+  --ally: #4c98f5;
+  --guard: #d6ccbc;
+  --grab: #cc3068;
+  --overcharge: #5abeff;
+  --blood: #800c0c;
+  --blood-bright: #c42426;
+  --blood-steel: #43181d;
+  --arcane-purple: #b060f4;
+  --arcane-cyan: #6ccce4;
+  --danger-text: #f4686e;
+  --grab-text: #ec6698;
+  --arcane-purple-text: #c080f8;
+  --ability-2: #4ed0a2;
+  --buff-damage: #e8522c;
+  --smoke: #1c0c2a;
+  --dev-panel: #0c141d;
+  --dev-chip: #1c2a3a;
+  --dev-line: #42586f;
+  --dev-text: #dde7f0;
+  --dev-muted: #93a6ba;
+  --dev-accent: #b9f227;
+  --focus-ring: var(--text);
+  --hazard: var(--focus);
+  --border: var(--bronze);
+  --ability-1: var(--focus);
+  --ability-3: var(--arcane-purple);
+  --heavy: var(--ember);
+  --buff-speed: var(--kinetic);
+  --buff-defense: var(--gold-old);
+  --font-display: "Balthazar", "Cinzel", "Times New Roman", serif;
+  --font-title: "Merriweather", Georgia, serif;
+  --font-body: "Merriweather", Georgia, serif;
+  --font-data: "Montserrat", "Gotham", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-data);
+  --button-height: 44px;
+  --margin: 20px;
+  --margin-compact: 12px;
+  --corner: 3px;
+  --corner-tight: 1px;
+  --corner-round: 999px;
+  --accent-width: 3px;
+  --stroke: 1.5px;
+  --actuator-stroke: 2.5px;
+  --focus-stroke: 2px;
+  --focus-gap: 1.5px;
+  --hairline: 1px;
+  --coin: 10px;
+  --tag: 20px;
+  --check: 14px;
+  --switch-width: 40px;
+  --switch-height: 20px;
+  --knob: 18px;
+  --rail: 6px;
+  --pip: 6px;
+  --badge: 20px;
+  --chip: 36px;
+  --marker: 28px;
+  --marker-alert: 48px;
+  --pill: 32px;
+  --pill-compact: 28px;
+  --card-width: 208px;
+  --card-height: 88px;
+  --card-height-compact: 72px;
+  --icon-face: 36px;
+  --row-read: 32px;
+  --window-width: 1040px;
+  --window-height: 600px;
+  --aside-width: 520px;
+  --aside-side: 208px;
+  --aside-top: 64px;
+  --footer-primary: 240px;
+  --footer-secondary: 160px;
+  --empty-width: 320px;
+  --modal-width: 480px;
+  --modal-max: 560px;
+  --moment-width: 640px;
+  --toast-width: 560px;
+  --hurt-arc: 250px;
+  --hurt-stroke: 13px;
+  --hurt-core: 4px;
+  --space-xxs: 2px;
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-m: 12px;
+  --space-l: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+  --type-hero: 44px;
+  --leading-hero: 51px;
+  --type-screen-title: 28px;
+  --leading-screen-title: 33px;
+  --type-panel-title: 20px;
+  --leading-panel-title: 23px;
+  --type-title: 16px;
+  --leading-title: 19px;
+  --type-body: 14px;
+  --leading-body: 17px;
+  --type-label: 12px;
+  --leading-label: 14px;
+  --type-data-l: 22px;
+  --leading-data-l: 26px;
+  --type-data: 14px;
+  --leading-data: 17px;
+  --type-key: 12px;
+  --leading-key: 14px;
+  --type-curtain: 36px;
+  --leading-curtain: 42px;
+  --control-button: 40px;
+  --control-row: 44px;
+  --control-hit: 36px;
+  --control-window-header: 56px;
+  --control-sheet-header: 48px;
+  --control-actuator-main: 64px;
+  --control-actuator: 48px;
+  --icon-glyph-s: 16px;
+  --icon-glyph: 20px;
+  --icon-chip: 24px;
+  --icon-button: 32px;
+  --icon-actuator: 48px;
+  --icon-card: 56px;
+  --bar-own: 14px;
+  --bar-ally: 6px;
+  --bar-boss: 16px;
+  --bar-meter: 8px;
+  --opacity-scrim: 45%;
+  --opacity-scrim-modal: 60%;
+  --opacity-plate: 80%;
+  --opacity-hover: 8%;
+  --opacity-pressed: 12%;
+  --opacity-cooling: 55%;
+  --opacity-charge: 28%;
+  --opacity-rim: 60%;
+  --opacity-lost: 60%;
+  --opacity-hurt: 80%;
+  --opacity-smoke: 62%;
+  --motion-press: 0.06s;
+  --motion-fast: 0.12s;
+  --motion-base: 0.2s;
+  --motion-slow: 0.35s;
+  --motion-drain: 0.4s;
+  --motion-pulse: 1.6s;
+  --layer-hurt: -1;
+  --layer-hud: 10;
+  --layer-banner: 20;
+  --layer-station: 40;
+  --layer-news: 45;
+  --layer-moment: 50;
+  --layer-modal: 60;
+  --layer-notice: 65;
+  --layer-settings: 70;
+  --layer-dev: 90;
+  --layer-cursor: 250;
+  --layer-curtain: 950;
+}
+
+/* A compact or a touch screen: a unit is fewer real pixels, so the small roles grow. */
+body.is-compact, body.is-touch {
+  --type-hero: 36px;
+  --leading-hero: 42px;
+  --type-screen-title: 24px;
+  --leading-screen-title: 28px;
+  --type-label: 14px;
+  --leading-label: 17px;
+  --type-key: 14px;
+  --leading-key: 17px;
+}
+/* What is in the world is in real pixels on every screen, and has the wide sizes there too. */
+body .t-pixels {
+  --type-hero: 44px;
+  --leading-hero: 51px;
+  --type-screen-title: 28px;
+  --leading-screen-title: 33px;
+  --type-label: 12px;
+  --leading-label: 14px;
+  --type-key: 12px;
+  --leading-key: 14px;
+}
+body.is-compact { --margin: var(--margin-compact); }
+body.is-touch {
+  --control-button: 60px;
+  --control-row: 60px;
+  --control-hit: 60px;
+  --control-actuator-main: 80px;
+  --control-actuator: 64px;
+}
+
+/* Text roles: a screen picks one of these, never a font or a size. */
+.t-hero { font: 400 var(--type-hero) / var(--leading-hero) var(--font-display); }
+.t-screen-title { font: 400 var(--type-screen-title) / var(--leading-screen-title) var(--font-display); }
+.t-panel-title { font: 400 var(--type-panel-title) / var(--leading-panel-title) var(--font-display); }
+.t-title { font: 400 var(--type-title) / var(--leading-title) var(--font-title); }
+.t-body { font: 400 var(--type-body) / var(--leading-body) var(--font-body); }
+.t-label { font: 700 var(--type-label) / var(--leading-label) var(--font-data); }
+.t-data-l { font: 700 var(--type-data-l) / var(--leading-data-l) var(--font-data); }
+.t-data { font: 700 var(--type-data) / var(--leading-data) var(--font-data); }
+.t-key { font: 700 var(--type-key) / var(--leading-key) var(--font-data); }
+.t-curtain { font: 400 var(--type-curtain) / var(--leading-curtain) var(--font-display); }

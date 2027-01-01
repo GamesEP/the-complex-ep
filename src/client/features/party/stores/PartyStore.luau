@@ -28,6 +28,9 @@ export type NoticeItem = {
 
 PartyStore.invites = Charm.atom({} :: { InviteItem })
 PartyStore.notice = Charm.atom(nil :: NoticeItem?)
+-- Of the first invitation: the share of its time, for a bar, and the whole seconds, for words.
+PartyStore.inviteLeft = Charm.atom(0)
+PartyStore.inviteSeconds = Charm.atom(0)
 PartyStore.launching = Charm.atom(false)
 PartyStore.menuOpen = Charm.atom(false)
 
@@ -84,6 +87,19 @@ function PartyStore.pruneExpired(now: number)
 	local notice = PartyStore.notice()
 	if notice and now >= notice.expiresAt then
 		PartyStore.notice(nil)
+	end
+end
+
+-- What the time changes, on every frame `PartyClock` runs: who is out of it, and what the first
+-- invitation has left. Never more than an invitation lasts, as the two clocks are not the same.
+function PartyStore.tick(now: number)
+	PartyStore.pruneExpired(now)
+	local invite = PartyStore.invites()[1]
+	if invite then
+		local whole = Config.PARTY_INVITE_SECONDS
+		local left = math.clamp(invite.expiresAt - now, 0, whole)
+		PartyStore.inviteLeft(left / math.max(whole, 1))
+		PartyStore.inviteSeconds(math.ceil(left))
 	end
 end
 
@@ -155,6 +171,14 @@ function PartyStore.selfTest()
 
 	PartyStore.pruneExpired(106)
 	assert(#PartyStore.invites() == 1 and PartyStore.invites()[1].partyId == "party_1", "prunes only expired invites")
+
+	PartyStore.tick(100 + Config.PARTY_INVITE_SECONDS / 2)
+	assert(PartyStore.inviteSeconds() == Config.PARTY_INVITE_SECONDS, "a clock behind never shows more than there is")
+	PartyStore.tick(110 + Config.PARTY_INVITE_SECONDS / 2)
+	assert(
+		PartyStore.inviteLeft() == 0.5 and PartyStore.inviteSeconds() == math.ceil(Config.PARTY_INVITE_SECONDS / 2),
+		"half of its time is left"
+	)
 
 	PartyStore.removeInvite("party_1")
 	assert(#PartyStore.invites() == 0, "removes invite on accept/decline")

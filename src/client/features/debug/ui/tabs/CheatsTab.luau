@@ -1,3 +1,4 @@
+--!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
@@ -9,9 +10,11 @@ local Config = require(Shared.core.Config)
 
 local Client = script:FindFirstAncestor("Client")
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
+
+local Theme = Kit.Theme
 
 local PLAYER_ATTRS = {
 	Attr.Player.Health,
@@ -29,7 +32,6 @@ local function buildToggleButtons(god: boolean, noCd: boolean): { [string]: any 
 		God = React.createElement(DevPrimitives.ChipButton, {
 			text = if god then "God Mode: ON" else "God Mode: OFF",
 			active = god,
-			accent = ui.VITAL,
 			order = 1,
 			onActivated = function()
 				DevPrimitives.send("setGodMode", { enabled = not god })
@@ -38,7 +40,6 @@ local function buildToggleButtons(god: boolean, noCd: boolean): { [string]: any 
 		NoCd = React.createElement(DevPrimitives.ChipButton, {
 			text = if noCd then "No Cooldowns: ON" else "No Cooldowns: OFF",
 			active = noCd,
-			accent = ui.KINETIC,
 			order = 2,
 			onActivated = function()
 				DevPrimitives.send("setNoCooldowns", { enabled = not noCd })
@@ -53,7 +54,6 @@ local function buildDamageMultButtons(dmgMult: number): { [string]: any }
 		buttons[`Mult_{mult}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = `{mult}x`,
 			active = dmgMult == mult,
-			accent = if mult > 1 then ui.STRIKE else ui.HAZARD,
 			order = i,
 			onActivated = function()
 				DevPrimitives.send("setDamageMult", { mult = mult })
@@ -67,7 +67,7 @@ local function buildHealthButtons(): { [string]: any }
 	return {
 		FullHeal = React.createElement(DevPrimitives.ChipButton, {
 			text = "Curar 100%",
-			accent = ui.VITAL,
+			tone = Theme.VITAL,
 			order = 1,
 			onActivated = function()
 				DevPrimitives.send("adjustHealth", { mode = "full" })
@@ -75,7 +75,7 @@ local function buildHealthButtons(): { [string]: any }
 		}),
 		SelfDmg = React.createElement(DevPrimitives.ChipButton, {
 			text = "-25 HP",
-			accent = ui.HEAVY,
+			tone = Theme.EMBER,
 			order = 2,
 			onActivated = function()
 				DevPrimitives.send("adjustHealth", { mode = "damage", amount = 25 })
@@ -83,7 +83,7 @@ local function buildHealthButtons(): { [string]: any }
 		}),
 		Set1 = React.createElement(DevPrimitives.ChipButton, {
 			text = "Fijar 1 HP",
-			accent = ui.STRIKE,
+			tone = Theme.DANGER,
 			order = 3,
 			onActivated = function()
 				DevPrimitives.send("adjustHealth", { mode = "set1" })
@@ -104,17 +104,9 @@ local function CheatsTab(props: { player: Player })
 	local upgSpd = attrs.UpgradeSpeedMult or 1
 	local upgCdr = attrs.UpgradeCooldownMult or 1
 
-	return React.createElement("Frame", {
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, {
-		Layout = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Readout = React.createElement(ui.Title, {
+	return React.createElement(Kit.Stack, { name = "CheatsTab" }, {
+		Readout = React.createElement(DevPrimitives.Line, {
+			name = "Readout",
 			text = string.format(
 				"HP %d/%d · Dmg %.2fx · Spd %.2fx · CDR %.2fx",
 				hp,
@@ -123,23 +115,35 @@ local function CheatsTab(props: { player: Player })
 				upgSpd,
 				upgCdr
 			),
-			font = ui.MONO_FONT,
-			textSize = 11,
-			color = ui.KINETIC,
-			order = 1,
+			color = Theme.DEV_ACCENT,
+			layoutOrder = 1,
 		}),
 
-		TogglesHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Toggles de Combate", order = 2 }),
-		TogglesRow = React.createElement(DevPrimitives.WrapRow, { order = 3 }, buildToggleButtons(god, noCd)),
+		TogglesHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "TogglesHeader", text = "Toggles de Combate", order = 2 }
+		),
+		TogglesRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "TogglesRow", order = 3 },
+			buildToggleButtons(god, noCd)
+		),
 
-		DmgHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Multiplicador de Daño", order = 4 }),
-		DmgRow = React.createElement(DevPrimitives.WrapRow, { order = 5 }, buildDamageMultButtons(dmgMult)),
+		DmgHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "DmgHeader", text = "Multiplicador de Daño", order = 4 }
+		),
+		DmgRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "DmgRow", order = 5 },
+			buildDamageMultButtons(dmgMult)
+		),
 
 		HpHeader = React.createElement(
 			DevPrimitives.SectionHeader,
-			{ text = "Vida (ignora God Mode al autodañarse)", order = 6 }
+			{ name = "HpHeader", text = "Vida (ignora God Mode al autodañarse)", order = 6 }
 		),
-		HpRow = React.createElement(DevPrimitives.WrapRow, { order = 7 }, buildHealthButtons()),
+		HpRow = React.createElement(DevPrimitives.WrapRow, { name = "HpRow", order = 7 }, buildHealthButtons()),
 	})
 end
 

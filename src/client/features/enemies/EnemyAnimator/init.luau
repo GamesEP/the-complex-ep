@@ -16,7 +16,8 @@
 	  RigPose          Motor6D joints and skinned Gothic bones, target pose, applying a pose
 	  EnemyTelegraphs  per-frame attack telegraphs (including the pooled GroundAoE slam)
 	  VoltaicCage      per-frame lightning cage around a surging Voltaico
-	  EnemyOverlays    per-frame alert, relic shield, stun, axe, parry and Paso Fantasma overlays
+	  EnemyMarkers     health bar colours, alert and target mark over the head
+	  EnemyOverlays    per-frame relic shield, stun, axe, parry and Paso Fantasma overlays
 	  EnemyVfx         one-shot enemy effects (GroundAoE, BeamVfx, ImpactVfx, Vfx) and ballistics
 	  EnemyBossVfx     one-shot boss effects (Oh, My, Gon, OhMyGon)
 	  EnemyExpandedVfx one-shot effects for expanded specialist enemies and synergies
@@ -47,6 +48,7 @@ local EnemyVfx = require(script.EnemyVfx)
 local EnemyBossVfx = require(script.EnemyBossVfx)
 local EnemyExpandedVfx = require(script.EnemyExpandedVfx)
 local EnemyDeaths = require(script.EnemyDeaths)
+local EnemyMarkers = require(script.EnemyMarkers)
 local EnemyShadows = require(script.EnemyShadows)
 local EnemyTelegraphs = require(script.EnemyTelegraphs)
 local VoltaicCage = require(script.VoltaicCage)
@@ -213,6 +215,7 @@ EnemyBossVfx.init(context)
 EnemyDeaths.init(context)
 EnemyTelegraphs.init(context)
 VoltaicCage.init(context)
+EnemyMarkers.init(context)
 EnemyOverlays.init(context)
 
 local WINDUP_PHASES = GothicRig.WINDUP_PHASES
@@ -224,6 +227,7 @@ local updateSlamTelegraph = EnemyTelegraphs.updateSlamTelegraph
 local updateSpinTrails = EnemyTelegraphs.updateSpinTrails
 local updateBossTelegraphs = EnemyTelegraphs.updateBossTelegraphs
 local updateVoltaicArcs = VoltaicCage.update
+local updateMarkers = EnemyMarkers.update
 local updateStatusOverlays = EnemyOverlays.updateStatusOverlays
 local phantomTrailsActive = EnemyOverlays.phantomTrailsActive
 local updatePhantomTrails = EnemyOverlays.updatePhantomTrails
@@ -376,6 +380,7 @@ local function attachEnemy(inst: Instance)
 			if desc:IsA("Bone") then
 				RigPose.registerBone(rig, desc)
 			end
+			EnemyMarkers.dress(desc)
 		end
 		table.insert(
 			rig.connections,
@@ -389,6 +394,7 @@ local function attachEnemy(inst: Instance)
 				if desc:IsA("Bone") then
 					RigPose.registerBone(rig, desc)
 				end
+				EnemyMarkers.dress(desc)
 				EnemyShadows.addPart(inst, desc)
 			end)
 		)
@@ -663,6 +669,7 @@ local function stepRig(
 	updateSpinTrails(rig, pos, phase, clock)
 	updateBossTelegraphs(rig, pos, phase, phaseProgress, clock)
 	updateVoltaicArcs(rig, pos, phase, phaseProgress, dt, clock)
+	updateMarkers(rig, clock)
 	updateStatusOverlays(rig, model, pos, isStunned, parryTelegraph, serverNow, clock)
 	updatePhaseAccents(
 		rig,

@@ -26,6 +26,7 @@ thirty-line comment block at the top of a module.
 | [net-contract.md](net-contract.md) | How a client talks to the server, and why every remote is declared |
 | [ui-architecture.md](ui-architecture.md) | Screens, scaling, stores, hooks — and the rules that are not style choices |
 | [ui-design-system.md](ui-design-system.md) | The Reliquia Gótica design system: tokens, components, screen templates, HUD zones, per-input interaction rules, and what the code does not follow yet |
+| [../ui-mockups/](../ui-mockups/README.md) | The screens in HTML inside a viewport that reproduces the game's scaling; open `index.html`. `design/` holds the page each screen is built from ([ui-design-system.md](ui-design-system.md#designing-a-screen)) |
 | [telemetry.md](telemetry.md) | Reading a published server, and why silent failures must report |
 | [analytics.md](analytics.md) | What players do: which event answers each question, where to look in Creator Hub, why there are two funnels, and Roblox's limits |
 | [environments.md](environments.md) | Two experiences, what is live in each, and feature flags |

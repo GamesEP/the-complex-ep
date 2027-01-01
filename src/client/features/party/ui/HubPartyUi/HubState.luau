@@ -1,13 +1,12 @@
 --!strict
 --[[
 	Replicated Hub roster snapshot, custom hooks, and derived squad view state for `HubPartyUi`.
-	The hooks (`useHubRoster`, `useHubClock`, `useProtocols`, `useBlessings`) are called unconditionally from the root component
-	in `HubPartyUi/init.luau` (`docs/ui-architecture.md`).
+	The hooks (`useHubRoster`, `useProtocols`, `useBlessings`) are called unconditionally from the root
+	component in `HubPartyUi/init.luau` (`docs/ui-architecture.md`).
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
@@ -23,7 +22,6 @@ local Products = require(Client.core.Products)
 local hooks = require(Client.ui.hooks)
 
 local BlessingChoice = require(script.Parent.Parent.Parent.stores.BlessingChoice)
-local PartyStore = require(script.Parent.Parent.Parent.stores.PartyStore)
 local ProductPurchase = require(script.Parent.Parent.Parent.stores.ProductPurchase)
 local ProtocolChoice = require(script.Parent.Parent.Parent.stores.ProtocolChoice)
 
@@ -196,32 +194,6 @@ function HubState.useHubRoster(): { PlayerSnapshot }
 	end, {})
 
 	return roster
-end
-
-function HubState.useHubClock(): number
-	local clockNow, setClockNow = React.useState(function()
-		return workspace:GetServerTimeNow()
-	end)
-
-	React.useEffect(function()
-		local acc = 0
-		local conn = RunService.Heartbeat:Connect(function(dt: number)
-			acc += dt
-			if acc >= 0.2 then
-				acc = 0
-				if #PartyStore.invites() > 0 or PartyStore.notice() ~= nil then
-					local t = workspace:GetServerTimeNow()
-					PartyStore.pruneExpired(t)
-					setClockNow(t)
-				end
-			end
-		end)
-		return function()
-			conn:Disconnect()
-		end
-	end, {})
-
-	return clockNow
 end
 
 -- What the group will play with, the week's trial and whether it has already paid this player.

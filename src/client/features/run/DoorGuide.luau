@@ -7,7 +7,7 @@
 	  1. A glowing 3D directional arrow orbiting the local player's feet and pulsing toward the
 	     open doorway (fading smoothly once the player arrives within `DOOR_GUIDE_HIDE_DISTANCE`).
 	  2. Sequential animated floor chevrons along the North nave leading into the open archway.
-	  3. An overhead Gothic waypoint sign (`▼ SIGUIENTE SALA ▼` / `▼ SIGUIENTE PLANTA ▼`) and
+	  3. An overhead Gothic waypoint sign (`SIGUIENTE SALA` / `SIGUIENTE PLANTA`, over a chevron) and
 	     rising sanctum sparks at the open threshold.
 
 	Tears down all visual instances immediately when the door closes or the next room begins.
@@ -24,13 +24,16 @@ local Text = require(Shared.core.Text)
 
 local Client = script:FindFirstAncestor("Client")
 local Vfx = require(Client.core.Vfx)
+local WorldMarker = require(Client.ui.WorldMarker)
+local Theme = require(Client.ui.theme.Palette)
 
 local DoorGuide = {}
 
-local COLOR_PRIMARY = Color3.fromRGB(96, 242, 160)
-local COLOR_GOLD = Color3.fromRGB(244, 214, 124)
-local COLOR_DARK = Color3.fromRGB(16, 22, 20)
-local COLOR_SPARK_TIP = Color3.fromRGB(180, 255, 220)
+-- One colour for all of it: the room is cleared. Gold in the world is an attack to parry (CD-03).
+local COLOR_GUIDE = Theme.VITAL
+local COLOR_SPARK_TIP = Theme.TEXT
+-- The sign, in real pixels (ui-mockups/design/world-markers.html).
+local SIGN_WIDTH = 220
 
 local RUNWAY_Z = { -42, -54, -66, -78 }
 local SHAFT_SIZE = Vector3.new(0.46, 0.22, 2.3)
@@ -104,16 +107,16 @@ end
 
 local function nextDestinationTitle(): string
 	if not activeWorld then
-		return Text.t("door.nextRoom")
+		return Text.upper(Text.t("door.nextRoom"))
 	end
 	local room = tonumber(activeWorld:GetAttribute(Attr.World.Room)) or 1
 	local roomCount = tonumber(activeWorld:GetAttribute(Attr.World.RoomCount)) or Config.ROOMS_PER_FLOOR
 	local floor = tonumber(activeWorld:GetAttribute(Attr.World.Floor)) or 1
 	local floorCount = tonumber(activeWorld:GetAttribute(Attr.World.FloorCount)) or Config.FLOORS_PER_RUN
 	if room >= roomCount and floor < floorCount then
-		return Text.t("door.nextFloor")
+		return Text.upper(Text.t("door.nextFloor"))
 	end
-	return Text.t("door.nextRoom")
+	return Text.upper(Text.t("door.nextRoom"))
 end
 
 local function destroyRig()
@@ -133,58 +136,37 @@ local function createBeaconBillboard(container: Folder): (Part, TextLabel)
 	local beaconAnchor = Vfx.part({
 		parent = container,
 		name = "DoorBeaconAnchor",
-		color = COLOR_DARK,
+		color = COLOR_GUIDE,
 		shape = Enum.PartType.Block,
 		transparency = 1,
 		size = BEACON_ANCHOR_SIZE,
 	})
 
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "NextRoomBeacon"
-	billboard.Size = UDim2.fromOffset(220, 56)
-	billboard.AlwaysOnTop = true
-	billboard.AutoLocalize = false
+	local pad, gap = Theme.SPACE.S, Theme.SPACE.XS
+	local hintY = pad + WorldMarker.line("TITLE") + gap
+	local size = UDim2.fromOffset(SIGN_WIDTH, hintY + WorldMarker.line("BODY") + pad)
+	local billboard = WorldMarker.billboard("NextRoomBeacon", size)
 	billboard.MaxDistance = 260
 	billboard.Adornee = beaconAnchor
-	billboard.Parent = beaconAnchor
 
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = COLOR_DARK
-	frame.BackgroundTransparency = 0.16
-	frame.BorderSizePixel = 0
-	frame.Parent = billboard
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
-	corner.Parent = frame
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLOR_PRIMARY
-	stroke.Thickness = 2
-	stroke.Parent = frame
-
-	local titleLabel = Instance.new("TextLabel")
-	titleLabel.Size = UDim2.new(1, -12, 0, 28)
-	titleLabel.Position = UDim2.fromOffset(6, 4)
-	titleLabel.BackgroundTransparency = 1
-	titleLabel.Font = Enum.Font.GothamBlack
-	titleLabel.TextSize = 15
-	titleLabel.TextColor3 = COLOR_PRIMARY
-	titleLabel.TextStrokeTransparency = 0.45
+	local plate = WorldMarker.plate(billboard, "DoorSign", size, COLOR_GUIDE)
+	local titleLabel = WorldMarker.text(plate, "Title", "TITLE", pad)
 	titleLabel.Text = nextDestinationTitle()
-	titleLabel.Parent = frame
+	local hintLabel = WorldMarker.text(plate, "Hint", "BODY", hintY)
+	hintLabel.TextColor3 = Theme.PARCHMENT
+	hintLabel.Text = Text.t("door.hint")
 
-	local subLabel = Instance.new("TextLabel")
-	subLabel.Size = UDim2.new(1, -12, 0, 18)
-	subLabel.Position = UDim2.fromOffset(6, 32)
-	subLabel.BackgroundTransparency = 1
-	subLabel.Font = Enum.Font.GothamMedium
-	subLabel.TextSize = 12
-	subLabel.TextColor3 = COLOR_GOLD
-	subLabel.Text = Text.t("door.hint")
-	subLabel.Parent = frame
+	-- It hangs from the sign, over the way through.
+	local pointer = Instance.new("Frame")
+	pointer.Name = "Pointer"
+	pointer.AnchorPoint = Vector2.new(0.5, 0)
+	pointer.Position = UDim2.fromScale(0.5, 1)
+	pointer.Size = UDim2.fromOffset(Theme.MARKER, Theme.MARKER)
+	pointer.BackgroundTransparency = 1
+	pointer.Parent = plate
+	WorldMarker.emblem(pointer, "down", COLOR_GUIDE, 1, true)
 
+	billboard.Parent = beaconAnchor
 	return beaconAnchor, titleLabel
 end
 
@@ -192,7 +174,7 @@ local function createThresholdSparks(container: Folder): Part
 	local sparksAnchor = Vfx.part({
 		parent = container,
 		name = "DoorThresholdSparks",
-		color = COLOR_PRIMARY,
+		color = COLOR_GUIDE,
 		shape = Enum.PartType.Block,
 		transparency = 1,
 		size = SPARKS_ANCHOR_SIZE,
@@ -200,8 +182,7 @@ local function createThresholdSparks(container: Folder): Part
 
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, COLOR_GOLD),
-		ColorSequenceKeypoint.new(0.5, COLOR_PRIMARY),
+		ColorSequenceKeypoint.new(0, COLOR_GUIDE),
 		ColorSequenceKeypoint.new(1, COLOR_SPARK_TIP),
 	})
 	emitter.Size = NumberSequence.new({
@@ -229,14 +210,14 @@ local function createRig(): GuideRig
 	container.Parent = workspace
 
 	-- Player-orbiting 3D glowing arrow parts.
-	local shaft = makeNeonBar(container, "ArrowShaft", SHAFT_SIZE, COLOR_GOLD, 0.14)
-	local wingL = makeNeonBar(container, "ArrowWingL", WING_SIZE, COLOR_PRIMARY, 0.08)
-	local wingR = makeNeonBar(container, "ArrowWingR", WING_SIZE, COLOR_PRIMARY, 0.08)
-	local tailL = makeNeonBar(container, "ArrowTailL", TAIL_SIZE, COLOR_GOLD, 0.35)
-	local tailR = makeNeonBar(container, "ArrowTailR", TAIL_SIZE, COLOR_GOLD, 0.35)
+	local shaft = makeNeonBar(container, "ArrowShaft", SHAFT_SIZE, COLOR_GUIDE, 0.14)
+	local wingL = makeNeonBar(container, "ArrowWingL", WING_SIZE, COLOR_GUIDE, 0.08)
+	local wingR = makeNeonBar(container, "ArrowWingR", WING_SIZE, COLOR_GUIDE, 0.08)
+	local tailL = makeNeonBar(container, "ArrowTailL", TAIL_SIZE, COLOR_GUIDE, 0.35)
+	local tailR = makeNeonBar(container, "ArrowTailR", TAIL_SIZE, COLOR_GUIDE, 0.35)
 
 	local arrowLight = Instance.new("PointLight")
-	arrowLight.Color = COLOR_PRIMARY
+	arrowLight.Color = COLOR_GUIDE
 	arrowLight.Range = 14
 	arrowLight.Brightness = 1.6
 	arrowLight.Parent = shaft
@@ -244,8 +225,8 @@ local function createRig(): GuideRig
 	-- Sequential floor chevrons leading straight into the open North Cathedral Gate.
 	local runway: { { left: Part, right: Part, z: number } } = {}
 	for idx, zPos in ipairs(RUNWAY_Z) do
-		local cLeft = makeNeonBar(container, `RunwayChevronL_{idx}`, CHEVRON_SIZE, COLOR_PRIMARY, 0.4)
-		local cRight = makeNeonBar(container, `RunwayChevronR_{idx}`, CHEVRON_SIZE, COLOR_PRIMARY, 0.4)
+		local cLeft = makeNeonBar(container, `RunwayChevronL_{idx}`, CHEVRON_SIZE, COLOR_GUIDE, 0.4)
+		local cRight = makeNeonBar(container, `RunwayChevronR_{idx}`, CHEVRON_SIZE, COLOR_GUIDE, 0.4)
 		table.insert(runway, { left = cLeft, right = cRight, z = zPos })
 	end
 
@@ -298,11 +279,8 @@ local function stepRig(dt: number)
 		chev.left.CFrame = baseCF * CFrame.new(-1.22, 0, 1.32) * CFrame.Angles(0, -WING_ANGLE_RAD, 0)
 		chev.right.CFrame = baseCF * CFrame.new(1.22, 0, 1.32) * CFrame.Angles(0, WING_ANGLE_RAD, 0)
 		local tr = 0.72 - 0.62 * glow
-		local color = COLOR_GOLD:Lerp(COLOR_PRIMARY, glow)
 		chev.left.Transparency = tr
 		chev.right.Transparency = tr
-		chev.left.Color = color
-		chev.right.Color = color
 	end
 
 	-- Player-orbiting 3D directional arrow pointing straight toward the open gate.

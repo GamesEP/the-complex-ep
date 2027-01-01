@@ -3,7 +3,8 @@
 	The CombatHud's per-frame sample: reads the player's replicated ready-at / until times and
 	writes cooldown fills, countdowns, heavy charge and stun into the root's bindings. It is the
 	body of the root's Heartbeat handler, not a hook — it sets bindings and never state, so the
-	screen does not re-render per frame (docs/ui-architecture.md).
+	screen does not re-render per frame (docs/ui-architecture.md). `BuffStore` is what it
+	writes besides, and that changes only as a buff or a stun starts or ends.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,13 +20,16 @@ local Melee = require(Shared.features.combat.Melee)
 local Abilities = require(Shared.features.combat.Abilities)
 local PermanentStats = require(Shared.features.progression.PermanentStats)
 
+local BuffStore = require(script.Parent.Parent.Parent.stores.BuffStore)
+
 local Buffs = require(script.Parent.Buffs)
 local Common = require(script.Parent.Common)
 
 -- The binding setters the root owns; built once per render and read on every Heartbeat.
 export type Sinks = {
 	setDashCharge: (number) -> (),
-	setDashSubLabel: (string) -> (),
+	setDashSeconds: (string) -> (),
+	setDashCharges: (string) -> (),
 	setBlockCharge: (number) -> (),
 	slotTimers: { Common.TimerBinding },
 	buffTimers: { Common.TimerBinding },
@@ -90,10 +94,12 @@ function Clock.tick(player: Player, sinks: Sinks)
 		else 0
 	if availableDash > 0 then
 		sinks.setDashCharge(1)
-		sinks.setDashSubLabel(if maxDash >= 2 then `x{availableDash}` else "")
+		sinks.setDashCharges(if maxDash >= 2 then `x{availableDash}` else "")
+		sinks.setDashSeconds("")
 	else
 		sinks.setDashCharge(charge(dashReadyAt, dashCooldown, now))
-		sinks.setDashSubLabel(`{Text.number(dashSecs, 1)}s`)
+		sinks.setDashCharges("")
+		sinks.setDashSeconds(Text.number(dashSecs, 1))
 	end
 	sinks.setBlockCharge(
 		charge(blockReadyAt, CombatState.blockCooldown(Config.BLOCK_COOLDOWN, stats.blockCooldown), now)
@@ -105,12 +111,18 @@ function Clock.tick(player: Player, sinks: Sinks)
 		sinks.slotTimers[slot].setRemain(seconds)
 	end
 
+	local running = 0
 	for index, spec in ipairs(Buffs.SPECS) do
 		local untilTime = player:GetAttribute(spec.attribute)
 		local duration = if spec.fromDrop then spec.duration * (1 + stats.buffDuration) else spec.duration
-		sinks.buffTimers[index].setCharge(DropBuffs.buffRemaining(untilTime, duration, now))
+		local left = DropBuffs.buffRemaining(untilTime, duration, now)
+		if left > 0 then
+			running = BuffStore.with(running, index)
+		end
+		sinks.buffTimers[index].setCharge(left)
 		sinks.buffTimers[index].setRemain(remainingSeconds(untilTime, now))
 	end
+	BuffStore.set(running)
 
 	if player:GetAttribute(Attr.Player.ChargingHeavy) == true then
 		local heavyMult = CombatModifiers.flooredMultiplier(
@@ -126,16 +138,12 @@ function Clock.tick(player: Player, sinks: Sinks)
 	end
 
 	local stunnedUntil = player:GetAttribute(Attr.Player.StunnedUntil)
-	if
-		player:GetAttribute(Attr.Player.Downed) ~= true
-		and player:GetAttribute(Attr.Player.Grabbed) ~= true
-		and type(stunnedUntil) == "number"
-		and now < stunnedUntil
-	then
-		sinks.setStunRemaining(stunnedUntil - now)
-	else
-		sinks.setStunRemaining(0)
-	end
+	local stun = if player:GetAttribute(Attr.Player.Downed) ~= true
+			and player:GetAttribute(Attr.Player.Grabbed) ~= true
+		then Common.remainingSeconds(stunnedUntil, now)
+		else 0
+	BuffStore.setStunned(stun > 0)
+	sinks.setStunRemaining(stun)
 end
 
 return Clock

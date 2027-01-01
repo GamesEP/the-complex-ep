@@ -13,7 +13,7 @@ local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
 local TeleportService = game:GetService("TeleportService")
 
-local Curtain = require(script.Parent.Curtain)
+local Curtain = require(script.Parent:WaitForChild("Curtain"))
 
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 

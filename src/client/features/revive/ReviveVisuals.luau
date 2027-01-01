@@ -21,6 +21,8 @@ local Text = require(Shared.core.Text)
 local Client = script:FindFirstAncestor("Client")
 local SoundPlayer = require(Client.core.SoundPlayer)
 local Vfx = require(Client.core.Vfx)
+local WorldMarker = require(Client.ui.WorldMarker)
+local Theme = require(Client.ui.theme.Palette)
 
 local ReviveVisuals = {}
 
@@ -28,18 +30,26 @@ type DownedRig = {
 	veil: Part,
 	arcs: { Part },
 	billboard: BillboardGui,
+	stripe: Frame,
+	whoLabel: TextLabel,
 	statusLabel: TextLabel,
 	barFill: Frame,
 	wasChanneling: boolean,
+	-- What the words say: tenths of a second left, `WAITING`, or nil before the first time.
+	shown: number?,
 }
 
 local rigs: { [Player]: DownedRig } = {}
 local folder: Folder = nil :: any
 
-local COLOR_DOWNED = Color3.fromRGB(255, 76, 86)
-local COLOR_CHANNELING = Color3.fromRGB(68, 240, 152)
-local COLOR_BEACON_BG = Color3.fromRGB(14, 17, 23)
-local COLOR_TRACK_BG = Color3.fromRGB(28, 34, 44)
+-- The ring is a teammate's, and not red: red on the floor is an attack to dodge (CD-03). The word on the
+-- beacon is, as in the squad's plate on the HUD.
+local COLOR_DOWNED = Theme.ALLY
+local COLOR_CHANNELING = Theme.VITAL
+-- The beacon, in real pixels, and what its name may take of a line (ui-mockups/design/world-markers.html).
+local BEACON_WIDTH = 192
+local WHO_SHARE = 0.66
+local WAITING = -1
 local ARC_COUNT = 12
 local VEIL_HEIGHT = 0.16
 local VEIL_Y = 0.14
@@ -87,68 +97,54 @@ local function createRig(player: Player): DownedRig
 		table.insert(arcs, seg)
 	end
 
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = `DownedBeacon_{player.UserId}`
-	billboard.Size = UDim2.fromOffset(170, 46)
+	local pad = Theme.SPACE.S
+	local barY = pad + WorldMarker.line("DATA") + Theme.SPACE.XS
+	local size = UDim2.fromOffset(BEACON_WIDTH, barY + Theme.BAR.METER + pad)
+	local billboard = WorldMarker.billboard(`DownedBeacon_{player.UserId}`, size)
 	billboard.StudsOffset = Vector3.new(0, 4.4, 0)
-	billboard.AlwaysOnTop = true
-	billboard.AutoLocalize = false
+
+	local plate, stripe = WorldMarker.plate(billboard, "BeaconPlate", size, COLOR_DOWNED)
+	local whoLabel = WorldMarker.text(plate, "Who", "DATA", pad, WHO_SHARE)
+	whoLabel.TextXAlignment = Enum.TextXAlignment.Left
+	local statusLabel = WorldMarker.text(plate, "Status", "DATA", pad)
+	statusLabel.TextXAlignment = Enum.TextXAlignment.Right
+	local barFill = WorldMarker.meter(plate, "ReviveBar", barY, COLOR_CHANNELING)
 	billboard.Parent = folder
-
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = COLOR_BEACON_BG
-	frame.BackgroundTransparency = 0.14
-	frame.BorderSizePixel = 0
-	frame.Parent = billboard
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 4)
-	corner.Parent = frame
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLOR_DOWNED
-	stroke.Thickness = 1.6
-	stroke.Parent = frame
-
-	local label = Instance.new("TextLabel")
-	label.Position = UDim2.fromOffset(6, 4)
-	label.Size = UDim2.new(1, -12, 0, 20)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Code
-	label.TextSize = 12
-	label.TextColor3 = COLOR_DOWNED
-	label.Text = Text.t("revive.downed", { name = player.DisplayName })
-	label.TextTruncate = Enum.TextTruncate.AtEnd
-	label.Parent = frame
-
-	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(8, 28)
-	track.Size = UDim2.new(1, -16, 0, 10)
-	track.BackgroundColor3 = COLOR_TRACK_BG
-	track.BorderSizePixel = 0
-	track.Parent = frame
-
-	local barFill = Instance.new("Frame")
-	barFill.Size = UDim2.fromScale(0, 1)
-	barFill.BackgroundColor3 = COLOR_CHANNELING
-	barFill.BorderSizePixel = 0
-	barFill.Parent = track
 
 	local rig: DownedRig = {
 		veil = veil,
 		arcs = arcs,
 		billboard = billboard,
-		statusLabel = label,
+		stripe = stripe,
+		whoLabel = whoLabel,
+		statusLabel = statusLabel,
 		barFill = barFill,
 		wasChanneling = false,
+		shown = nil,
 	}
 	rigs[player] = rig
 	return rig
 end
 
+-- Only when they change: this is asked every frame.
+local function writeWords(rig: DownedRig, player: Player, shown: number)
+	if rig.shown == shown then
+		return
+	end
+	rig.shown = shown
+	local isWaiting = shown == WAITING
+	rig.stripe.BackgroundColor3 = if isWaiting then COLOR_DOWNED else COLOR_CHANNELING
+	rig.whoLabel.Text = if isWaiting then player.DisplayName else Text.t("revive.reviving")
+	rig.statusLabel.TextColor3 = if isWaiting then Theme.DANGER_TEXT else COLOR_CHANNELING
+	rig.statusLabel.Text = if isWaiting
+		then Text.t("revive.downed")
+		else Text.t("revive.seconds", { s = Text.number(shown / 10, 1) })
+end
+
+local seen: { [Player]: boolean } = {}
+
 local function step()
-	local seen: { [Player]: boolean } = {}
+	table.clear(seen)
 	local radius = Config.ALLY_REVIVE_RADIUS
 	local arcLen = (2 * math.pi * radius) / ARC_COUNT * ARC_LEN_OVERLAP
 	local clock = os.clock()
@@ -197,11 +193,9 @@ local function step()
 						then secondsAttr
 						else Config.ALLY_REVIVE_SECONDS
 					local rem = math.max((1 - progress) * seconds, 0)
-					rig.statusLabel.TextColor3 = COLOR_CHANNELING
-					rig.statusLabel.Text = Text.t("revive.reviving", { s = Text.number(rem, 1) })
+					writeWords(rig, player, math.round(rem * 10))
 				else
-					rig.statusLabel.TextColor3 = COLOR_DOWNED
-					rig.statusLabel.Text = Text.t("revive.downed", { name = player.DisplayName })
+					writeWords(rig, player, WAITING)
 				end
 			end
 		end

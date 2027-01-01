@@ -1,6 +1,8 @@
 --!strict
--- Tells a player their saved progress is still loading, or could not be loaded (RP-04).
--- See docs/ui-design-system.md#toast.
+--[[
+	Tells a player their saved progress is still loading, or could not be loaded (RP-04), in the Lobby and in the Run.
+	See docs/ui-design-system.md#toast and ui-mockups/design/notices.html.
+]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,68 +18,81 @@ local Client = script:FindFirstAncestor("Client")
 
 local UI = require(Client.ui.Mount)
 local Scaled = require(Client.ui.DesignScale)
-local Toast = require(Client.ui.Toast)
+local Layout = require(Client.ui.ScreenMetrics)
+local Toasts = require(Client.ui.Toasts)
+local TopStrip = require(Client.ui.TopStrip)
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
-local DISPLAY_ORDER = 56
+local Theme = Kit.Theme
 
-local NOTICES = {
-	loading = {
-		text = Text.t("profile.loading"),
-		accent = ui.KINETIC,
-		delay = Config.PROFILE_NOTICE_DELAY,
-		duration = nil :: number?,
-	},
-	unsaved = {
-		text = Text.t("profile.unsaved"),
-		accent = ui.EMBER,
-		delay = 0,
-		duration = Config.PROFILE_NOTICE_SECONDS :: number?,
-	},
-}
-
-local function ProfileNotice()
-	local status = hooks.useAttribute(Players.LocalPlayer, Attr.Player.ProfileStatus)
-	local shown, setShown = React.useState(nil :: string?)
-
+-- Whether `isOn` has been on for `seconds`.
+local function useLate(isOn: boolean, seconds: number): boolean
+	local isLate, setLate = React.useState(false)
 	React.useEffect(function(): (() -> ())?
-		setShown(nil)
-		local notice = NOTICES[status]
-		if not notice then
+		setLate(false)
+		if not isOn then
 			return nil
 		end
-		local thread = task.spawn(function()
-			if notice.delay > 0 then
-				task.wait(notice.delay)
-			end
-			setShown(status)
-			if notice.duration then
-				task.wait(notice.duration)
-				setShown(nil)
-			end
-		end)
+		local thread = task.delay(seconds, setLate, true)
 		return function()
-			task.cancel(thread)
+			if coroutine.status(thread) == "suspended" then
+				task.cancel(thread)
+			end
 		end
-	end, { status })
+	end, { isOn })
+	return isOn and isLate
+end
 
-	-- Compared with the live status so a settled load never flashes its old notice for a frame.
-	local notice = if shown == status then NOTICES[status] else nil
+local function noOffer(): boolean
+	return false
+end
+
+type Props = { world: Instance, isOfferOpen: (() -> boolean)? }
+
+local function ProfileNotice(props: Props)
+	local metrics = Scaled.useLayout()
+	local status = hooks.useAttribute(Players.LocalPlayer, Attr.Player.ProfileStatus)
+	local isWiped = hooks.useAttribute(props.world, Attr.World.WipeReviveActive) == true
+	local hasOffer: boolean = hooks.useAtom(props.isOfferOpen or noOffer)
+	local isDialogOpen: boolean = hooks.useAtom(Kit.isDialogOpen)
+	local barEnd = TopStrip.useBarEnd(metrics)
+
+	-- Nothing is said over the wipe offer, whose seconds are counted. The warning then has its whole time after it.
+	local isUnsaved = Toasts.useOnce(status == "unsaved", isWiped, Config.PROFILE_NOTICE_SECONDS)
+	local isLoading = useLate(status == "loading", Config.PROFILE_NOTICE_DELAY) and not isWiped
+
+	local inset = Layout.inset()
+	local place = if isDialogOpen
+		then Toasts.overDialog(metrics, inset, barEnd)
+		elseif props.isOfferOpen then Toasts.overFight(metrics, inset, barEnd, hasOffer)
+		else Toasts.overLobby(metrics, inset, barEnd)
+	TopStrip.useToast(place.isInStrip and (isUnsaved or isLoading))
 
 	return React.createElement(Scaled.Frame, nil, {
-		Card = notice and React.createElement(Toast, {
-			name = "ProfileNotice",
-			text = notice.text,
-			accent = notice.accent,
-		}),
+		Toast = if isUnsaved or isLoading
+			then React.createElement(Kit.Toast, {
+				name = "ProfileNotice",
+				text = Text.t(if isUnsaved then "profile.unsaved" else "profile.loading"),
+				tone = if isUnsaved then Theme.EMBER else Theme.KINETIC,
+				position = place.position,
+				maxWidth = place.maxWidth,
+			})
+			else nil,
 	})
 end
 
 local screen = {}
 
-function screen.start()
-	return UI.mount("ProfileNotice", ProfileNotice, { displayOrder = DISPLAY_ORDER })
+-- `isOfferOpen`: there are upgrade cards to pick. Without one this is the Lobby, which has no fight to keep off.
+function screen.start(deps: { isOfferOpen: (() -> boolean)? })
+	-- It is started before anything else, which must not wait for the world.
+	task.spawn(function()
+		local world = workspace:WaitForChild("World")
+		UI.mount("ProfileNotice", function()
+			return React.createElement(ProfileNotice, { world = world, isOfferOpen = deps.isOfferOpen })
+		end, { layer = "NOTICE" })
+	end)
 end
 
 return screen

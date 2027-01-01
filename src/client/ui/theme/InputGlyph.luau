@@ -17,6 +17,7 @@ local Scaled = require(script.Parent.Parent.DesignScale)
 local Theme = require(script.Parent.Palette)
 
 export type Props = {
+	name: string?,
 	size: number,
 	-- What it is the prompt for. Or the prompt itself, for what is not an action with one input.
 	action: Prompts.Action?,
@@ -42,7 +43,7 @@ local function keycap(props: Props, text: string): any
 	-- UTF-8: an arrow is one letter and three bytes.
 	local isLong = (utf8.len(text) or #text) > 1
 	return React.createElement("TextLabel", {
-		Name = "InputGlyph",
+		Name = props.name or "InputGlyph",
 		AnchorPoint = props.anchorPoint,
 		Position = props.position,
 		LayoutOrder = props.layoutOrder,
@@ -80,7 +81,7 @@ local function mouse(props: Props, isLeft: boolean): any
 	local width = math.floor(props.size * 0.72)
 	local zIndex = props.zIndex or 1
 	return React.createElement("Frame", {
-		Name = "InputGlyph",
+		Name = props.name or "InputGlyph",
 		AnchorPoint = props.anchorPoint,
 		Position = props.position,
 		LayoutOrder = props.layoutOrder,
@@ -130,7 +131,7 @@ local function gamepadButton(props: Props, button: string): any
 	end
 	local share = if props.isPlain then PLAIN_IMAGE_SHARE else 1
 	return React.createElement("Frame", {
-		Name = "InputGlyph",
+		Name = props.name or "InputGlyph",
 		AnchorPoint = props.anchorPoint,
 		Position = props.position,
 		LayoutOrder = props.layoutOrder,

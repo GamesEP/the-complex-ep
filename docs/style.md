@@ -7,8 +7,8 @@ Design and numbers: `plans/gdd/systems.md` "Rango de Estilo" (roadmap `CD-04`). 
 |---|---|---|
 | `shared/features/style/StyleRank` | Shared, pure | Points per event, the repeat penalty, decay, the two-letter drop on a hit, the time-weighted average, the squad letter, the drop bonus. `selfTest` covers all of it. |
 | `server/features/style/StyleService` | Server | One `StyleRank.State` per player, the 0.25 s tick, and the player attributes. |
-| `client/features/combat/ui/CombatHud/StyleBadge` | Client | The top-right letter, meter and squad letter (hook-free; `CombatHud` reads the attributes). |
-| `client/features/run/ui/RunResult` | Client | The "ESTILO (MEDIA · MEJOR)" row. |
+| `client/features/combat/ui/CombatHud/StyleBadge` | Client | The top-right letter, meter and squad letter (hook-free; `CombatHud` reads the attributes). The colours are `Config.STYLE_LETTER_COLORS`. |
+| `client/features/run/ui/RunResult` | Client | The "Estilo (media · mejor)" line (`RunSummary`). |
 
 ## Where the points come from
 
@@ -67,7 +67,7 @@ numbers: a clean combo plus a heavy reaches C.
 
 ## Sobrecarga meter
 
-The same award that moves the letter fills `OverchargeMeter` for a player with the passive
+The same award that moves the letter fills `OverchargeMeter` while one of their slots holds Sobrecarga
 (`Overcharge.gain`, faster at higher letters, not during a burst). `consumeOvercharge` is what
 `CombatService` calls to spend it; the burst itself is combat's (see `docs/combat.md`).
 

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	Overhead Enemy Inspector billboards (plain Luau — zero React per-frame overhead).
 
@@ -15,11 +16,15 @@ local Charm = require(Packages.charm)
 local Attr = require(ReplicatedStorage:WaitForChild("Shared").core.Attr)
 
 local Client = script:FindFirstAncestor("Client")
-local Palette = require(Client.ui.theme.Palette)
+local Theme = require(Client.ui.theme.Palette)
 
 local DebugStore = require(script.Parent.stores.DebugStore)
 
 local EnemyInspector = {}
+
+-- Real pixels: a billboard is out of the screens' scale.
+local ROLE = Theme.TYPE.LABEL
+local SIZE = UDim2.fromOffset(200, 2 * ROLE.wideLine + 2 * Theme.SPACE.XS)
 
 type Tracked = {
 	gui: BillboardGui,
@@ -30,6 +35,23 @@ local enabled = false
 local started = false
 local enemiesFolderConn: RBXScriptConnection? = nil
 local tracked: { [Instance]: Tracked } = {}
+
+-- One line of its text, `index` lines down.
+local function line(plate: Frame, name: string, index: number, color: Color3): TextLabel
+	local pad = Theme.SPACE.XS
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = UDim2.new(1, -2 * pad, 0, ROLE.wideLine)
+	label.Position = UDim2.fromOffset(pad, pad + index * ROLE.wideLine)
+	label.BackgroundTransparency = 1
+	label.Font = ROLE.font
+	label.TextSize = ROLE.wide
+	label.TextColor3 = color
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.Parent = plate
+	return label
+end
 
 local function detach(model: Instance)
 	local entry = tracked[model]
@@ -75,37 +97,21 @@ local function attach(model: Instance)
 	gui.Adornee = adornee
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
-	gui.Size = UDim2.fromOffset(170, 34)
+	gui.Size = SIZE
 	gui.StudsOffset = Vector3.new(0, adornee.Size.Y * 0.5 + 3.2, 0)
 
-	local bg = Instance.new("Frame")
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Palette.INK
-	bg.BackgroundTransparency = 0.22
-	bg.BorderSizePixel = 0
-	bg.Parent = gui
-	Palette.round(bg, 2)
-	Palette.outline(bg, 1, Palette.HAZARD)
+	local plate = Instance.new("Frame")
+	plate.Name = "InspectorPlate"
+	plate.Size = UDim2.fromScale(1, 1)
+	plate.BackgroundColor3 = Theme.DEV_PANEL
+	plate.BackgroundTransparency = 1 - Theme.OPACITY.PLATE
+	plate.BorderSizePixel = 0
+	plate.Parent = gui
+	Theme.round(plate, Theme.CORNER)
+	Theme.outline(plate, Theme.HAIRLINE, Theme.DEV_LINE)
 
-	local topLabel = Instance.new("TextLabel")
-	topLabel.Size = UDim2.new(1, -6, 0, 15)
-	topLabel.Position = UDim2.fromOffset(3, 2)
-	topLabel.BackgroundTransparency = 1
-	topLabel.Font = Palette.DISPLAY_FONT
-	topLabel.TextSize = 11
-	topLabel.TextColor3 = Palette.HAZARD
-	topLabel.TextXAlignment = Enum.TextXAlignment.Left
-	topLabel.Parent = bg
-
-	local botLabel = Instance.new("TextLabel")
-	botLabel.Size = UDim2.new(1, -6, 0, 15)
-	botLabel.Position = UDim2.fromOffset(3, 17)
-	botLabel.BackgroundTransparency = 1
-	botLabel.Font = Palette.MONO_FONT
-	botLabel.TextSize = 10
-	botLabel.TextColor3 = Palette.TEXT
-	botLabel.TextXAlignment = Enum.TextXAlignment.Left
-	botLabel.Parent = bg
+	local topLabel = line(plate, "InspectorHead", 0, Theme.DEV_ACCENT)
+	local botLabel = line(plate, "InspectorStats", 1, Theme.DEV_TEXT)
 
 	local function refresh()
 		local kind = tostring(model:GetAttribute(Attr.Enemy.Kind) or model.Name)

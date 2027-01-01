@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Avisos, sello y cursor · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: where the small things that go over every screen are, and ghosts of those screens. */
+  section[data-state] { --head: calc(var(--inset) + var(--margin)); }
+
+  /* BuildStamp: in the strip of Roblox's own bar, after Roblox's buttons (GuiService.TopbarInset; they end at 106
+     pixels on this stage, and with the chat and the voice at 200). Never narrower than a commit. The DevPanel's are
+     at the other end. Away while a toast is in the strip (TopStrip.luau). */
+  section[data-state] { --bar-end: calc(106px / var(--scale)); --start: max(calc(var(--bar-end) + var(--space-s)), var(--margin)); --share: .32; }
+  section[data-state="stamp-narrow"] { --bar-end: calc(200px / var(--scale)); }
+  .is-portrait section[data-state] { --share: .7; }
+  .stamp { position: absolute; z-index: 9; left: var(--start); top: calc(var(--inset) / 2); transform: translateY(-50%); gap: 0; padding: var(--space-xs); --tone: var(--focus); }
+  .stamp.k-panel { padding-left: calc(var(--space-xs) + var(--accent-width)); max-width: max(84px, calc(var(--room-w) * var(--share) - var(--start))); }
+  .is-compact:not(.is-portrait) :is(.at-cards, .at-dialog) ~ .stamp { display: none; }
+
+  /* GothicCursor: real pixels, no UIScale. The blade's point is where the pointer is. */
+  .cursor { position: absolute; z-index: 10; left: 50%; top: 60%; width: 0; height: 0; transform: scale(calc(var(--zoom, 1) / var(--scale))); }
+  .cursor.large { --zoom: 6; left: 32%; top: 50%; }
+  .cursor.is-pressed { margin: var(--space-xxs) 0 0 var(--space-xxs); }
+  .rig { position: absolute; left: 11px; top: 12px; width: 22px; height: 34px; transform: translate(-50%, -50%) rotate(-42deg); }
+  .rig > b { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); transform: translate(-50%, -50%) rotate(var(--turn, 0deg)); background: var(--tone); }
+  .rig > .rim { box-shadow: 0 0 0 var(--hairline) var(--ink); }
+  .rig > .round { border-radius: var(--corner-round); }
+  .rig > .ember { display: none; }
+  .is-pressed .ember { display: block; }
+
+  /* Every tone and length, one under another. */
+  .kinds { position: absolute; left: 50%; top: var(--head); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--space-s); width: calc(var(--room-w) - 2 * var(--margin)); }
+
+  /* Ghosts: the boxes of CombatHud, UpgradeChoice and a result. */
+  .ghost { position: absolute; display: grid; place-items: center; color: var(--muted); background: color-mix(in srgb, var(--panel) var(--opacity-plate), transparent); border-radius: var(--corner); box-shadow: 0 0 0 var(--hairline) var(--iron-light); }
+  .ghost.round { border-radius: var(--corner-round); }
+  .vitals { left: var(--margin); top: var(--head); width: 214px; height: 145px; }
+  .is-compact .vitals { width: min(176px, calc(var(--room-w) * .34)); }
+  .sector { left: 50%; top: var(--head); width: 260px; height: calc(var(--space-s) + var(--leading-data) + var(--leading-label)); transform: translateX(-50%); }
+  .is-compact .sector { width: 200px; }
+  .is-portrait .sector { left: 196px; width: 180px; transform: none; }
+  .rank { right: calc(var(--margin) + var(--control-hit) + var(--space-s)); top: var(--head); width: 112px; height: 50px; }
+  .is-portrait .rank { width: 72px; height: 69px; }
+  .menu { right: var(--margin); top: var(--head); width: var(--control-hit); height: var(--control-hit); }
+  .launcher { right: var(--margin); top: calc((var(--inset) - var(--control-hit)) / 2); width: 132px; height: var(--control-hit); }
+  .header-row { left: 50%; top: calc(var(--inset) + 82px); width: 240px; height: 36px; transform: translateX(-50%); }
+  .cards { position: absolute; top: calc(var(--inset) + 126px); left: 50%; width: 784px; height: 117px; transform: translateX(-50%); display: flex; gap: var(--space-m); }
+  .cards > .ghost { position: relative; flex: 1 1 0; }
+  .is-compact .header-row { top: calc(var(--inset) + 62px); height: 28px; }
+  .is-compact .cards { left: 196px; top: calc(var(--inset) + 94px); width: 664px; height: 88px; transform: none; }
+  .is-portrait .header-row { left: 196px; top: calc(var(--inset) + 80px); width: 180px; height: 60px; transform: none; }
+  .is-portrait .cards { top: calc(var(--inset) + 148px); width: 327px; height: 237px; flex-direction: column; }
+  .boss { left: 50%; bottom: var(--margin); width: 520px; height: 52px; transform: translateX(-50%); }
+  .is-compact .boss { width: 320px; }
+  .is-portrait .boss { bottom: 300px; }
+  .arc { right: var(--margin); bottom: var(--margin); width: 200px; height: 140px; }
+  .is-touch .arc { bottom: calc(var(--jump) + var(--space-m)); width: 80px; height: 80px; }
+</style>
+</head>
+<!-- Built as: src/client/ui/kit/Hud.luau (Kit.Toast), src/client/features/persistence/ui/ProfileNotice.luau,
+     src/client/features/environment/ui/BuildStamp.luau and src/client/ui/GothicCursor.luau. The toasts of a run
+     (RunNotice) and what each one says are in run-result.html, and the Lobby's in hub-header.html. -->
+<body data-screen="Avisos, sello y cursor · diseño" data-source="ProfileNotice · BuildStamp · GothicCursor · Kit.Toast"
+      data-backdrop="run" data-home="../index.html">
+
+<script>
+(function () {
+  var LOADING = "Cargando tu progreso…", UNSAVED = "No pudimos cargar tu progreso. Lo que ganes en esta sesión no se guardará.";
+  var UNSAVED_EN = "We could not load your progress. What you earn this session will not be saved.";
+  var SAVED = "Tu revivir queda guardado: úsalo gratis en otra caída.";
+
+  function toast(name, text, tone, place, inside) {
+    return '<div class="k-panel k-toast ' + place + '" data-m="' + name + '" style="--tone: var(' + tone + ')">' + text + (inside || "") + "</div>";
+  }
+  function profile(text, tone, place) { return toast("ProfileNotice", text, tone, place); }
+  function buttons(list) { return '<div class="line">' + list + "</div>"; }
+
+  // Environment.name(), the commit and its branch, and a third line in a universe nobody registered.
+  function stamp(label, isUnregistered) {
+    return '<div class="k-panel toned stamp" data-m="BuildStamp"><span class="t-label c-focus upper truncate" data-m="StampEnvironment">development</span>' +
+      '<span class="t-label c-muted truncate" data-m="StampCommit">' + label + "</span>" +
+      (isUnregistered ? '<span class="t-label c-muted truncate" data-m="StampUnregistered">unregistered universe</span>' : "") + "</div>";
+  }
+  var STAMP = stamp("059dbe1 develop");
+
+  function ghost(cls, words) { return '<div class="ghost t-label ' + cls + '">' + words + "</div>"; }
+  var HUD = ghost("vitals", "VIDA") + ghost("sector", "SECTOR") + ghost("rank", "RANGO") + ghost("menu", "≡") + ghost("boss", "JEFE") + ghost("arc", "ACCIONES");
+  var CARDS = ghost("header-row", "ELIGE UNA MEJORA") + '<div class="cards">' + ghost("", "CARTA 1") + ghost("", "CARTA 2") + ghost("", "CARTA 3") + "</div>";
+  var CLOSE = '<button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button>';
+  var STATION = ghost("menu", "≡") + '<div class="k-scrim"></div><div class="k-window stone"><i class="spikes"></i><div class="k-window-header"><div class="k-window-words"><h1 class="k-window-title">Mercader</h1></div>' + CLOSE +
+    '</div><div class="k-divider"></div><div class="k-window-body"><div class="k-pane detail"></div></div></div>';
+  var DIALOG = HUD + '<div class="k-scrim modal"></div><div class="k-modal stone"><h2 class="k-modal-title">Salir del grupo</h2>' + CLOSE +
+    '<p class="k-modal-body">Dejarás a tu escuadrón.</p><div class="k-actions"><button class="k-btn">Cancelar</button><button class="k-btn danger">Salir</button></div></div>';
+  var RESULT = '<div class="k-scrim modal"></div><div class="k-moment stone"><div class="k-moment-words"><h1 class="k-moment-title">Fortaleza purgada</h1></div><div class="k-actions"><button class="k-btn">Al Lobby</button><button class="k-btn primary">Otra vez</button></div></div>';
+
+  // The same boxes as GothicCursor.buildDaggerRig: name, x, y, width, height, colour, what else.
+  var DAGGER = [
+    ["TipShadow", 12, 6, 7, 7, "ink", "", 45], ["BladeShadow", 12, 14, 8, 17, "ink", ""], ["ClickEmber", 11, 4, 10, 10, "ember-core", "round ember"],
+    ["BladeTip", 11, 5, 7, 7, "text", "", 45], ["Blade", 11, 13, 6, 15, "iron-light", "rim"], ["BladeRidge", 10, 12, 2, 14, "text", ""],
+    ["Grip", 11, 26, 4, 7, "bronze-dark", "rim"], ["Guard", 11, 21, 16, 4, "gold-old", "rim"], ["Pommel", 11, 31, 6, 6, "gold-old", "rim round"],
+  ];
+  function cursor(cls) {
+    return '<div class="cursor ' + cls + '"><div class="rig">' + DAGGER.map(function (p) {
+      return '<b class="' + p[6] + '" style="--x: ' + p[1] + "px; --y: " + p[2] + "px; --w: " + p[3] + "px; --h: " + p[4] + "px; --tone: var(--" + p[5] + ")" + (p[7] ? "; --turn: " + p[7] + "deg" : "") + '"></b>';
+    }).join("") + "</div></div>";
+  }
+
+  var KINDS = '<div class="kinds">' +
+    toast("ToastInfo", LOADING, "--kinetic", "") + toast("ToastWarning", UNSAVED_EN, "--ember", "") + toast("ToastError", "Runs en pausa. Prueba en unos minutos.", "--danger", "") +
+    toast("ToastAction", "No pudimos llevarte al Lobby. Sigues en la run.", "--ember", "", buttons('<button class="k-btn inline">Reintentar</button>')) +
+    toast("ToastChoice", "Bruno te convoca a su escuadrón", "--ember", "", buttons('<button class="k-btn quiet inline">Rechazar</button><button class="k-btn inline">Aceptar</button>') + '<div class="k-bar" style="--v: .7; --tone: var(--ember)"></div>') + "</div>";
+
+  var STATES = [
+    ["kinds", "Clases de aviso", KINDS],
+    ["loading", "Progreso: cargando", HUD + profile(LOADING, "--kinetic", "at-fight")],
+    ["unsaved", "Progreso: no cargó, con cartas", HUD + CARDS + profile(UNSAVED, "--ember", "at-cards")],
+    ["unsaved-en", "Inglés, con cartas", HUD + CARDS + profile(UNSAVED_EN, "--ember", "at-cards")],
+    ["unsaved-station", "Sobre una estación", STATION + profile(UNSAVED, "--ember", "at-cards lobby"), "lobby", true],
+    ["unsaved-dialog", "Sobre un diálogo", DIALOG + profile(UNSAVED, "--ember", "at-dialog"), "lobby"],
+    ["news", "Noticia de la run", HUD + toast("RunNews", SAVED, "--kinetic", "at-fight")],
+    ["news-cards", "Noticia, con cartas", HUD + CARDS + toast("RunNews", SAVED, "--kinetic", "at-cards")],
+    ["news-result", "Noticia, sobre el resultado", RESULT + toast("RunNews", "Hazaña: Juramento Inquebrantable · +50 Cenizas", "--kinetic", "at-dialog")],
+    ["stamp-long", "Sello: rama larga, sin registrar", HUD, "run", false, stamp("059dbe1+dirty feat/rp-31-weekly-trial-board", true)],
+    ["stamp-narrow", "Sello: barra de Roblox ancha", HUD, "run", false, stamp("059dbe1+dirty feat/rp-31-weekly-trial-board")],
+    ["cursor", "Cursor", HUD + cursor("") + cursor("large")],
+    ["cursor-pressed", "Cursor al hacer clic", HUD + cursor("is-pressed") + cursor("large is-pressed")],
+  ];
+  document.body.insertAdjacentHTML("beforeend", STATES.map(function (s) {
+    return '<section data-state="' + s[0] + '" data-label="' + s[1] + '" data-backdrop="' + (s[3] || "run") + '"' + (s[4] ? ' data-touch-controls="off"' : "") + ">" + s[2] + '<div class="ghost t-label launcher">DEV · QUICK</div>' + (s[5] || STAMP) + "</section>";
+  }).join(""));
+})();
+</script>
+</body>
+</html>

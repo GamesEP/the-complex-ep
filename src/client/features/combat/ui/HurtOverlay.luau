@@ -23,18 +23,13 @@ local HurtStore = require(Client.features.combat.stores.HurtStore)
 local UI = require(Client.ui.Mount)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
-local Theme = require(Client.ui.theme.Palette)
+local Kit = require(Client.ui.kit)
 
--- Under the HUD, whose numbers have to be readable at that very moment.
-local DISPLAY_ORDER = -1
+local Theme = Kit.Theme
+
 -- Shares of the height and of the width: about the same on a 16:9 screen.
 local EDGE_DEPTH = 0.24
 local SIDE_DEPTH = 0.14
-local EDGE_OPACITY = 0.8
-local ARC_DIAMETER = 250
-local ARC_THICKNESS = 13
--- A pale line inside the red one, which alone is lost on a floor lit by fire.
-local ARC_CORE_THICKNESS = 4
 
 local FADE_IN = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 0),
@@ -65,10 +60,10 @@ local function edge(view: any, spec: Edge): any
 		AnchorPoint = spec.anchor,
 		Position = UDim2.fromScale(spec.anchor.X, spec.anchor.Y),
 		Size = spec.size,
-		BackgroundColor3 = Theme.STRIKE,
+		BackgroundColor3 = Theme.DANGER,
 		BorderSizePixel = 0,
 		BackgroundTransparency = view:map(function(value: HurtStore.View)
-			return 1 - EDGE_OPACITY * (value.edges :: any)[spec.key]
+			return 1 - Theme.OPACITY.HURT * (value.edges :: any)[spec.key]
 		end),
 	}, {
 		Fade = React.createElement("UIGradient", { Rotation = spec.rotation, Transparency = FADE_IN }),
@@ -77,13 +72,14 @@ end
 
 local function ring(view: any, index: number, color: Color3, thickness: number, inner: any?): any
 	return React.createElement("Frame", {
+		Name = if inner then `Arc_{index}` else "Core",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		-- A stroke grows outwards from its frame: this keeps both rings centred on the same line.
-		Size = UDim2.fromOffset(ARC_DIAMETER - thickness, ARC_DIAMETER - thickness),
+		Size = UDim2.fromOffset(Theme.HURT_ARC - thickness, Theme.HURT_ARC - thickness),
 		BackgroundTransparency = 1,
 	}, {
-		Round = React.createElement("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+		Round = React.createElement("UICorner", { CornerRadius = UDim.new(0, Theme.CORNER_ROUND) }),
 		Ring = React.createElement("UIStroke", {
 			Color = color,
 			Thickness = thickness,
@@ -105,8 +101,9 @@ local function ring(view: any, index: number, color: Color3, thickness: number, 
 	})
 end
 
+-- A pale line inside the red one, which alone is lost on a floor lit by fire.
 local function arc(view: any, index: number): any
-	return ring(view, index, Theme.STRIKE, ARC_THICKNESS, ring(view, index, Theme.TEXT, ARC_CORE_THICKNESS))
+	return ring(view, index, Theme.DANGER, Theme.HURT_STROKE, ring(view, index, Theme.TEXT, Theme.HURT_CORE))
 end
 
 local function HurtOverlay()
@@ -157,7 +154,8 @@ function screen.start()
 		end
 	end)
 
-	return UI.mount("HurtOverlay", HurtOverlay, { displayOrder = DISPLAY_ORDER })
+	-- Under the HUD, whose numbers have to be readable at that very moment.
+	return UI.mount("HurtOverlay", HurtOverlay, { layer = "HURT" })
 end
 
 return screen

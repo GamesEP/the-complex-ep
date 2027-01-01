@@ -187,9 +187,17 @@ $TargetHelp = [ordered]@{
     'types'           = 'Fail when any file has more type errors than scripts/type-baseline.json allows'
     'models'          = 'Regenerate every generator-owned .rbxmx in assets/models/ from the Lune generators'
     'models-check'    = 'Fail when assets/models/ no longer matches what its generators produce'
+    'ui-tokens'       = 'Rewrite the UI tokens of the game and the designs from tokens.json, and the emblems the designs draw'
+    'ui-tokens-check' = 'Fail when the tokens no longer match tokens.json, or the designs'' emblems the game''s'
+    'ui-lint'         = 'Fail when an HTML design uses what Roblox cannot draw or the tokens do not name'
+    'ui-lint-update'  = 'Lower scripts/ui-lint-baseline.json to what the designs still have from before a rule'
+    'ui-audit'        = 'List what each screen writes by hand where a token belongs, and every waiver'
+    'ui-audit-check'  = 'Fail when a screen has more of them than scripts/ui-literal-baseline.json allows'
+    'ui-audit-update' = 'Lower that baseline to what the screens carry now'
+    'ui-selftest'     = 'Run the rules of ui-lint and ui-audit against code they must and must not flag'
     'run-content'     = 'Rewrite the list of content the Lobby preloads for the Run'
     'run-content-check' = "Fail when that list no longer matches the Run's models and maps"
-    'check'           = 'What CI runs - suites pass, formatted, models match, kits match their locks, Run content list current, no undefined globals, no new type errors, audit passes, and both places build'
+    'check'           = 'What CI runs - suites pass, formatted, models match, UI tokens match, HTML designs buildable, kits match their locks, Run content list current, no undefined globals, no new type errors, audit passes, and both places build'
     'clean'           = 'Remove build outputs'
     'sync-assets'     = 'Upload anything in assets/ that Roblox does not have, and record its id'
     'check-assets'    = 'Report assets missing from src/shared/core/Assets/AssetIds.json (no upload)'
@@ -487,6 +495,25 @@ try {
         'models' { Invoke-Native lune @('run', 'scripts/build-models.luau') }
         'models-check' { Invoke-Native lune @('run', 'scripts/build-models.luau', '--check') }
 
+        # One source for the game's tokens and the HTML designs'. See docs/ui-design-system.md.
+        'ui-tokens' {
+            Invoke-Native lune @('run', 'scripts/build-ui-tokens.luau')
+            Invoke-Native lune @('run', 'scripts/build-ui-kit-data.luau')
+        }
+        'ui-tokens-check' {
+            Invoke-Native lune @('run', 'scripts/build-ui-tokens.luau', '--check')
+            Invoke-Native lune @('run', 'scripts/build-ui-kit-data.luau', '--check')
+        }
+        'ui-lint' { Invoke-Native lune @('run', 'scripts/lint-ui-designs.luau') }
+        'ui-lint-update' { Invoke-Native lune @('run', 'scripts/lint-ui-designs.luau', '--update') }
+        'ui-audit' { Invoke-Native lune @('run', 'scripts/audit-ui-literals.luau') }
+        'ui-audit-check' { Invoke-Native lune @('run', 'scripts/audit-ui-literals.luau', '--check') }
+        'ui-audit-update' { Invoke-Native lune @('run', 'scripts/audit-ui-literals.luau', '--update') }
+        'ui-selftest' {
+            Invoke-Native lune @('run', 'scripts/lint-ui-designs.luau', '--selftest')
+            Invoke-Native lune @('run', 'scripts/audit-ui-literals.luau', '--selftest')
+        }
+
         # From assets/models/, assets/kits/ and places/run/. 'pull' and 'kits' run it for you.
         'run-content' { Invoke-Native lune @('run', 'scripts/build-run-content.luau') }
         'run-content-check' { Invoke-Native lune @('run', 'scripts/build-run-content.luau', '--check') }
@@ -517,6 +544,14 @@ try {
             & $PSCommandPath 'style-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'models-check'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'ui-tokens-check'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'ui-selftest'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'ui-lint'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $PSCommandPath 'ui-audit-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $PSCommandPath 'kits-check'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

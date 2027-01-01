@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>The Complex · Pantallas</title>
+<link rel="stylesheet" href="shared/reliquia.css">
+<style>
+  body { overflow: auto; background: #0b0a0d; }
+  header { padding: 28px 32px 8px; max-width: 1500px; margin: 0 auto; }
+  h1 { margin: 0; font: 400 40px var(--font-display); color: var(--gold-old); letter-spacing: .04em; text-transform: uppercase; }
+  header p { margin: 8px 0 0; font: 400 14px/1.6 var(--font-body); color: var(--parchment); max-width: 860px; }
+  header code { font: 700 12px var(--font-data); color: var(--text); background: var(--steel); padding: 1px 5px; border-radius: 3px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-top: 16px; height: auto; background: none; box-shadow: none; overflow: visible; }
+  .bar span { font: 700 11px var(--font-data); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .bar button { font: 700 11px var(--font-data); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: transparent; border: 1px solid var(--iron-dark); border-radius: 3px; height: 26px; padding: 0 10px; cursor: pointer; }
+  .bar button[aria-pressed="true"] { color: var(--ink); background: var(--hazard); border-color: var(--hazard); }
+  main { padding: 8px 32px 48px; max-width: 1500px; margin: 0 auto; }
+  h2 { margin: 28px 0 12px; font: 400 22px var(--font-display); color: var(--text); letter-spacing: .05em; text-transform: uppercase; border-bottom: 1px solid var(--iron-dark); padding-bottom: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+  a.card { display: block; text-decoration: none; color: inherit; background: linear-gradient(180deg, #1e1b22, #121116 50%, #0c0b0e); border-radius: 3px; box-shadow: 0 0 0 1.5px rgba(140, 98, 57, .85); overflow: hidden; }
+  a.card:hover { box-shadow: 0 0 0 1.5px var(--gold-old); }
+  .thumb { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-bottom: 1px solid var(--iron-dark); }
+  .thumb iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .meta { padding: 12px 14px 14px; }
+  .meta h3 { margin: 0; font: 400 20px var(--font-display); color: var(--gold-old); letter-spacing: .03em; text-transform: uppercase; }
+  .meta p { margin: 6px 0 8px; font: 400 13px/1.5 var(--font-body); color: var(--parchment); }
+  .meta small { display: block; font: 600 11px var(--font-data); color: var(--muted); word-break: break-all; }
+  .meta .n { float: right; font: 700 11px var(--font-data); color: var(--muted); margin-top: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The Complex · Pantallas</h1>
+  <p>Cada menú y cada pieza de interfaz del juego, copiada a HTML desde el código Luau y dibujada dentro de un
+  visor que reproduce el escalado real (<code>ScreenMetrics.luau</code>: referencia 1280×720, <code>UIScale</code>
+  entre 0,70 y 1, disposición compacta bajo 900×500). Dentro de cada página se cambia de pantalla, de entrada
+  (teclado y ratón, mando, táctil) y de estado; las flechas ← → pasan de un estado a otro.</p>
+  <div class="bar"><span>Miniaturas</span>
+    <button data-device="pc" aria-pressed="true">PC 1280×720</button>
+    <button data-device="tablet">Tablet 1024×768</button>
+    <button data-device="phone">Móvil 667×375</button>
+  </div>
+</header>
+<main id="main"></main>
+<script>
+var GROUPS = [
+  { title: "Diseño (v2) · lo que se construye", pages: [
+    { file: "design/hub-shop.html", state: "selected", name: "Mercader del Santuario", text: "Diseño del que se construye HubShopUi: lista y detalle, elegir y luego adquirir.", src: "src/client/features/shop/ui/HubShopUi.luau", n: 8 },
+    { file: "design/weapon-shop.html", state: "owned", name: "Armería del Santuario", text: "Diseño del que se construye HubWeaponShopUi: elegir un arma y luego forjarla o equiparla.", src: "src/client/features/weapons/ui/HubWeaponShopUi.luau", n: 12 },
+    { file: "design/skill-tree.html", state: "tree", name: "Árbol de Cenizas", text: "Diseño del que se construye SkillTree: Árbol, Habilidades, Ventajas y Hazañas; elegir y luego comprar.", src: "src/client/features/progression/ui/", n: 27 },
+    { file: "design/hub-party.html", state: "leader", name: "Portal del Santuario", text: "Diseño del que se construye la ventana de grupo: escuadrón, agentes, Protocolos y Bendiciones.", src: "src/client/features/party/ui/HubPartyUi/", n: 27 },
+    { file: "design/hub-header.html", state: "both", name: "Cabecera del Lobby", text: "Diseño de lo que hay arriba en el Lobby: invitación, avisos y botón ≡.", src: "src/client/features/party/ui/HubPartyUi/HubHeader.luau", n: 6 },
+    { file: "design/settings.html", state: "controls-mouseaim", name: "Ajustes", text: "Diseño de la ventana AJUSTES y del botón ≡: esquemas y atajos, audio y gráficos.", src: "src/client/features/controls/ui/", n: 17 },
+    { file: "design/upgrade-choice.html", state: "four", name: "Elección de mejora", text: "Diseño del que se construye UpgradeChoice: el banner 1 de 3, rarezas, infusiones, cuarta carta, volver a tirar y reemplazo.", src: "src/client/features/upgrades/ui/", n: 15 },
+    { file: "design/wipe-revive.html", state: "paid", name: "Cartel de revivir", text: "Diseño del que se construye WipeReviveModal: cuenta atrás, revivir al grupo y rendirse, que pregunta antes.", src: "src/client/features/revive/ui/", n: 16 },
+    { file: "design/start-screen.html", state: "normal", name: "Inicio de run", text: "Diseño del que se construye StartScreen: dificultad, qué multiplica, equipo inicial e iniciar.", src: "src/client/features/run/ui/StartScreen.luau", n: 6 },
+    { file: "design/run-result.html", state: "group", name: "Resultado de la run", text: "Diseño del que se construyen RunResult y RunNotice: resumen, Cenizas, escuadrón, votos, bendiciones y los avisos de la run.", src: "src/client/features/run/ui/", n: 19 },
+    { file: "design/combat-hud.html", state: "squad", name: "HUD de combate", text: "Diseño del que se construyen CombatHud y HurtOverlay: vida, escuadrón, buffs, sector, estilo, jefe, avisos urgentes, actuadores y daño.", src: "src/client/features/combat/ui/", n: 20 },
+    { file: "design/notices.html", state: "unsaved", name: "Avisos, sello y cursor", text: "Diseño de los avisos sobre el HUD, una estación y un diálogo, el sello de build y el cursor de daga.", src: "ProfileNotice · BuildStamp · GothicCursor · Kit.Toast", n: 13 },
+    { file: "design/curtains.html", state: "joining", name: "Cortinas", text: "Diseño de la cortina de carga y de viaje entre Lobby y Run, en español e inglés.", src: "src/first/Curtain.luau", n: 7 },
+    { file: "design/world-markers.html", state: "enemies", name: "Marcadores del mundo", text: "Diseño de lo que flota sobre la escena 3D: barras de enemigos y élites, aviso, objetivo, letrero de la puerta y aliado caído.", src: "src/client/ui/WorldMarker.luau · EnemyMarkers · DoorGuide · ReviveVisuals", n: 10 },
+    { file: "design/dev-panel.html", state: "run", name: "DevPanel", text: "Diseño de las herramientas de desarrollo (nunca en producción): lanzador, barra rápida, pestañas, métricas, grabadora, registro de combate e inspector.", src: "src/client/features/debug/", n: 17 },
+    { file: "design/kit.html", state: "rows", name: "Kit v2", text: "Los componentes de shared/kit.css, uno por módulo de src/client/ui/kit/.", src: "src/client/ui/kit/", n: 20 },
+  ] },
+];
+var SIZES = { pc: [1280, 720], tablet: [1024, 768], phone: [667, 375] };
+var device = "pc";
+var main = document.getElementById("main");
+
+function build() {
+  main.innerHTML = "";
+  GROUPS.forEach(function (group) {
+    var h2 = document.createElement("h2"); h2.textContent = group.title; main.appendChild(h2);
+    var cards = document.createElement("div"); cards.className = "cards"; main.appendChild(cards);
+    group.pages.forEach(function (page) {
+      var a = document.createElement("a"); a.className = "card"; a.href = page.file + "#device=" + device;
+      a.innerHTML = '<div class="thumb"><iframe loading="lazy" tabindex="-1" src="' + page.file + "#device=" + device + "&state=" + page.state + '&bare=1"></iframe></div>' +
+        '<div class="meta"><span class="n">' + page.n + (page.n === 1 ? " estado" : " estados") + "</span><h3>" + page.name + "</h3><p>" + page.text + "</p><small>" + page.src + "</small></div>";
+      cards.appendChild(a);
+    });
+  });
+  size();
+}
+function size() {
+  var wh = SIZES[device];
+  document.querySelectorAll(".thumb").forEach(function (thumb) {
+    var frame = thumb.firstChild, box = thumb.getBoundingClientRect();
+    var zoom = Math.min(box.width / wh[0], box.height / wh[1]);
+    frame.style.width = wh[0] + "px"; frame.style.height = wh[1] + "px";
+    frame.style.transform = "scale(" + zoom + ")";
+    frame.style.left = (box.width - wh[0] * zoom) / 2 + "px"; frame.style.top = (box.height - wh[1] * zoom) / 2 + "px";
+  });
+}
+document.querySelectorAll(".bar button").forEach(function (button) {
+  button.addEventListener("click", function () {
+    device = button.dataset.device;
+    document.querySelectorAll(".bar button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === button)); });
+    build();
+  });
+});
+window.addEventListener("resize", size);
+build();
+</script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The Lobby place's client, as wiring: the Hub room, the party screen, and getting ready to
 	leave for a Run.
@@ -50,7 +51,7 @@ function Lobby.start()
 	-- Before anything builds a ScreenGui: every panel asks Layout how much room it has and mounts
 	-- inside the UIScale it hands out, so it has to know the screen first.
 	Layout.start()
-	ProfileNotice.start()
+	ProfileNotice.start({})
 	GothicCursor.start()
 	LoadingCurtain.start()
 
@@ -131,6 +132,10 @@ function Lobby.start()
 		onOpenControls = ControlsModal.toggle,
 		onDismissMenu = HubZones.dismissElevator,
 		isCovered = ControlStore.isOpen,
+		-- Every station of this place, for what the header hides and what goes over them.
+		isStationOpen = function(): boolean
+			return PartyStore.menuOpen() or ShopStore.open() or WeaponShopStore.open() or ProgressionStore.open()
+		end,
 	})
 end
 

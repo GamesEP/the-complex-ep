@@ -202,47 +202,61 @@ plus `OwnedAbilities`.
 ## The unlocks screen
 
 `SkillTree` opens at the tree stand of the Lobby ([hub-and-party.md](hub-and-party.md#the-shared-lobby)).
-It has a tab for each kind of unlock, and the tree tab shows one branch at a time. The fourth, **HAZAÑAS**, sells
+It has a tab for each kind of unlock, and the tree tab shows one branch at a time. The fourth, **Hazañas**, sells
 nothing.
 
 - **`ProgressionStore` holds only what the player is doing:** the tab, the branch, the selection, and
   the purchase in flight. The balance and what is owned are read from the attributes and never copied.
 - **The screen asks the same rule as the server.** `Progression.refusal` gives the state of each item,
   and `Progression.missing` names what would open a locked one.
-- **Select, then buy.** A press selects. The button of the detail pane buys, or is disabled with the
-  reason next to it.
+- **Select, then buy.** A press selects. The window's primary button buys, or is disabled with the
+  reason next to it; `Offer` decides which. On a compact screen the selection is a second step:
+  `deselect` goes back, `last` is where the gamepad's focus returns to, and `lastScroll` how far down
+  the list was (`useKeptScroll`).
 - **The server never answers a purchase.** The item turning up in its attribute is the answer. If it
   does not in `PURCHASE_TIMEOUT_SECONDS` (4), the button comes back and says the purchase did not go
-  through. That notice belongs to its item, so it is not seen while another one is selected.
+  through. That notice belongs to its item, so it is not seen while another one is selected, and the
+  same goes for the one that says it did (`ProgressionStore.bought`).
 - **Without a ready profile** it shows prices and dashes, and sells nothing.
 - **It has no list of its own.** A new entry in `TREE_NODES`, `ABILITY_UNLOCKS` or `RUN_PERKS` appears
   by itself. It needs its texts ([localization.md](localization.md)), and an ability also needs
   its emblem in `ABILITY_MAP` (`client/ui/theme/CardEmblems`), or it gets the generic one.
-- **The Hazañas have no detail pane.** `FeatPane` takes the whole width and each row says everything. A row is a
-  `Frame` with nothing to press, `Selectable` so that a gamepad can scroll the list.
-- `SkillTree` has every hook; `TreePane`, `ListPane`, `FeatPane` and `DetailPane` have none. `Items` turns the
-  config and the profile into what they draw, and `Parts` has the sizes.
+- **The Hazañas have no detail pane.** `CardPane.Feats` takes the whole width and each card says
+  everything. A card is in a `Frame` with nothing to press, `Selectable` so that a gamepad can scroll
+  the list.
+- **The focus is told how to walk the fork.** In `TreePane`, right from the second node takes the A path
+  and down the B path (`LINKS`); from there up and down cross over.
+- **The branches move on a phone.** They are a line over the tree on a wide screen, two lines of three on
+  a phone held upright, and a scrolling rail at the left (`BranchRail`) on one held sideways, where a line
+  would leave no room for two lanes of nodes. `TreePane` keeps the lanes a tile and `SPACE.M` apart: a name
+  drops to one line where they do not fit, and then the pane scrolls.
+- **The whole tile presses,** name and price included, not only the disc.
+- It is built from [the kit](ui-design-system.md#designing-a-screen), from
+  `ui-mockups/design/skill-tree.html`. `SkillTree` reads the store and the attributes and lays out the
+  window; `BranchRail`, `TreePane`, `CardPane` and `DetailPane` draw what it gives them. `Items` turns the config and
+  the profile into what they draw.
 
 ## The result screen
 
-`RunResult` reads the attributes and draws them with `RunEarnings` (both in `client/features/run/ui/`).
+`RunResult` reads the attributes and `RunEarnings` draws them (both in `client/features/run/ui/`).
 The breakdown shows only when `ProfileStatus` is `ready` and `RunEarnedTotal` is set, zeros included.
 Otherwise one line says the run was not saved, and it gives way to the breakdown if the profile turns
 `ready` while the screen is open. Amounts are written by `Text.number`.
 
 `PROTOCOLOS` and `RETO SEMANAL` have a line only when they paid something.
 
-Every height on the plate is fixed, so `plateLayout` knows what fits before drawing. It has
-the whole screen under the top bar: the backdrop covers the touch controls, so their band is not kept
-free.
+Every line on the screen has a known height, so `ResultPlan` knows what fits before drawing. The facts
+take what the squad, the blessings and the buttons leave, and scroll when that is not enough, with the total
+fixed under them ([run.md](run.md#what-fits-on-the-result)).
 
 | Layout | When | Shape |
 |---|---|---|
-| Side by side | The plate can be 560 or more units wide | Stats left, Cenizas right, buttons in one row |
-| Stacked | Narrower than that | Stats, Cenizas, then the buttons one above the other |
+| Wide | The layout is not compact | Summary and Cenizas side by side, and the squad beside them in a group |
+| Phone held sideways | Compact | Alone, side by side. In a group, one under the other beside the squad |
+| Phone held upright | Compact, taller than wide | Summary, Cenizas, then the squad |
 
-If the plate is taller than that space, its middle scrolls and the buttons stay put. A new row changes
-`RunEarnings.height` or `RunResult`'s `STAT_ROWS`.
+A new line of Cenizas is a row of `RunEarnings`'s `SOURCES`; a new one of the summary also changes
+`ResultPlan.STAT_LINES`.
 
 ## Reading what happened
 

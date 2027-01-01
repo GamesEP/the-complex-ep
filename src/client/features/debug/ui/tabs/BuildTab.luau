@@ -1,3 +1,4 @@
+--!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
@@ -10,9 +11,11 @@ local Text = require(Shared.core.Text)
 
 local Client = script:FindFirstAncestor("Client")
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
+
+local Theme = Kit.Theme
 
 local PLAYER_ATTRS = {
 	Attr.Player.AbilitySlot1,
@@ -27,10 +30,10 @@ for _, passiveDef in ipairs(Config.PASSIVE_UPGRADES) do
 end
 
 local DROP_KINDS = {
-	{ id = "heal", label = "Curación", color = ui.VITAL },
-	{ id = "damage", label = "Daño", color = ui.BUFF_DAMAGE },
-	{ id = "speed", label = "Velocidad", color = ui.BUFF_SPEED },
-	{ id = "defense", label = "Defensa", color = ui.BUFF_DEFENSE },
+	{ id = "heal", label = "Curación", color = Theme.VITAL },
+	{ id = "damage", label = "Daño", color = Theme.BUFF_DAMAGE },
+	{ id = "speed", label = "Velocidad", color = Theme.KINETIC },
+	{ id = "defense", label = "Defensa", color = Theme.GOLD_OLD },
 }
 
 local function buildSlotButtons(
@@ -47,7 +50,6 @@ local function buildSlotButtons(
 		buttons[`Slot_{slot}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = label,
 			active = targetSlot == slot,
-			accent = ui.HAZARD,
 			order = slot,
 			onActivated = function()
 				onSelect(slot)
@@ -56,7 +58,7 @@ local function buildSlotButtons(
 	end
 	buttons.ClearSlot = React.createElement(DevPrimitives.ChipButton, {
 		text = `Limpiar S{targetSlot}`,
-		accent = ui.STRIKE,
+		tone = Theme.DANGER,
 		order = Config.ABILITY_SLOTS + 1,
 		onActivated = function()
 			DevPrimitives.send("clearAbilitySlot", { slot = targetSlot })
@@ -71,7 +73,6 @@ local function buildLevelButtons(targetLevel: number, onSelect: (number) -> ()):
 		buttons[`Lv_{lv}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = `Lv.{lv}`,
 			active = targetLevel == lv,
-			accent = ui.KINETIC,
 			order = lv,
 			onActivated = function()
 				onSelect(lv)
@@ -89,7 +90,7 @@ local function buildAbilityButtons(attrs: { [string]: any }, targetSlot: number,
 		buttons[`Ab_{abilityId}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = Text.t(`ability.{abilityId}.name`),
 			active = owned,
-			accent = if def and def.color then def.color else ui.HAZARD,
+			tone = if def then def.color else nil,
 			order = i,
 			onActivated = function()
 				DevPrimitives.send("setAbilitySlot", {
@@ -107,7 +108,6 @@ local function buildOfferButtons(): { [string]: any }
 	return {
 		Offer1 = React.createElement(DevPrimitives.ChipButton, {
 			text = "+1 Oferta Sala",
-			accent = ui.HAZARD,
 			order = 1,
 			onActivated = function()
 				DevPrimitives.send("pushUpgradeOffer", { count = 1, isStarter = false })
@@ -115,7 +115,6 @@ local function buildOfferButtons(): { [string]: any }
 		}),
 		Offer3 = React.createElement(DevPrimitives.ChipButton, {
 			text = "+3 Cola",
-			accent = ui.HAZARD,
 			order = 2,
 			onActivated = function()
 				DevPrimitives.send("pushUpgradeOffer", { count = 3, isStarter = false })
@@ -130,7 +129,7 @@ local function buildOfferButtons(): { [string]: any }
 		}),
 		Reset = React.createElement(DevPrimitives.ChipButton, {
 			text = "Reset Build",
-			accent = ui.STRIKE,
+			tone = Theme.DANGER,
 			order = 4,
 			onActivated = function()
 				DevPrimitives.send("resetBuild", {})
@@ -146,7 +145,6 @@ local function buildPassiveButtons(attrs: { [string]: any }): { [string]: any }
 		buttons[`Pass_{def.id}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = `{Text.t(`upgrade.{def.id}.title`)}: {if on then "ON" else "OFF"}`,
 			active = on,
-			accent = ui.KINETIC,
 			order = i,
 			onActivated = function()
 				DevPrimitives.send("setPassive", { passiveId = def.id, enabled = not on })
@@ -175,7 +173,7 @@ local function buildDropButtons(action: string, prefix: string): { [string]: any
 	for i, item in ipairs(DROP_KINDS) do
 		buttons[`{prefix}_{item.id}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = `{prefix} {item.label}`,
-			accent = item.color,
+			tone = item.color,
 			order = i,
 			onActivated = function()
 				DevPrimitives.send(action, { kind = item.id })
@@ -190,55 +188,73 @@ local function BuildTab(props: { player: Player })
 	local targetSlot, setTargetSlot = React.useState(1)
 	local targetLevel, setTargetLevel = React.useState(1)
 
-	return React.createElement("Frame", {
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, {
-		Layout = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		SlotHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Hueco y Nivel Objetivo", order = 1 }),
+	return React.createElement(Kit.Stack, { name = "BuildTab" }, {
+		SlotHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "SlotHeader", text = "Hueco y Nivel Objetivo", order = 1 }
+		),
 		SlotRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 2 },
+			{ name = "SlotRow", order = 2 },
 			buildSlotButtons(attrs, targetSlot, setTargetSlot)
 		),
 		LevelRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 3 },
+			{ name = "LevelRow", order = 3 },
 			buildLevelButtons(targetLevel, setTargetLevel)
 		),
 
-		AbHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Equipar Habilidad en Hueco", order = 4 }),
+		AbHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "AbHeader", text = "Equipar Habilidad en Hueco", order = 4 }
+		),
 		AbRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 5 },
+			{ name = "AbRow", order = 5 },
 			buildAbilityButtons(attrs, targetSlot, targetLevel)
 		),
 
-		OfferHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Ofertas 1-de-3 y Cola", order = 6 }),
-		OfferRow = React.createElement(DevPrimitives.WrapRow, { order = 7 }, buildOfferButtons()),
+		OfferHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "OfferHeader", text = "Ofertas 1-de-3 y Cola", order = 6 }
+		),
+		OfferRow = React.createElement(DevPrimitives.WrapRow, { name = "OfferRow", order = 7 }, buildOfferButtons()),
 
-		PassHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Pasivas de Movimiento", order = 8 }),
-		PassRow = React.createElement(DevPrimitives.WrapRow, { order = 9 }, buildPassiveButtons(attrs)),
+		PassHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "PassHeader", text = "Pasivas de Movimiento", order = 8 }
+		),
+		PassRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "PassRow", order = 9 },
+			buildPassiveButtons(attrs)
+		),
 
 		StatHeader = React.createElement(
 			DevPrimitives.SectionHeader,
-			{ text = "Mejoras de Estadísticas", order = 10 }
+			{ name = "StatHeader", text = "Mejoras de Estadísticas", order = 10 }
 		),
-		StatRow = React.createElement(DevPrimitives.WrapRow, { order = 11 }, buildStatButtons()),
+		StatRow = React.createElement(DevPrimitives.WrapRow, { name = "StatRow", order = 11 }, buildStatButtons()),
 
 		DropHeader = React.createElement(
 			DevPrimitives.SectionHeader,
-			{ text = "Spawnear Drops en el Suelo", order = 12 }
+			{ name = "DropHeader", text = "Spawnear Drops en el Suelo", order = 12 }
 		),
-		DropRow = React.createElement(DevPrimitives.WrapRow, { order = 13 }, buildDropButtons("spawnDrop", "Drop")),
+		DropRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "DropRow", order = 13 },
+			buildDropButtons("spawnDrop", "Drop")
+		),
 
-		BuffHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Aplicar Buff Directo", order = 14 }),
-		BuffRow = React.createElement(DevPrimitives.WrapRow, { order = 15 }, buildDropButtons("applyBuff", "Buff")),
+		BuffHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "BuffHeader", text = "Aplicar Buff Directo", order = 14 }
+		),
+		BuffRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "BuffRow", order = 15 },
+			buildDropButtons("applyBuff", "Buff")
+		),
 	})
 end
 

@@ -44,6 +44,7 @@ places/{lobby,run}/       Studio-owned place assets (maps, lobby room, lighting)
 - **Mount via `UI.mount` directly into `ScreenGui`, never a `Folder`** (Folders lack `ResetOnSpawn` and wipe HUDs on respawn). `Scaled.Provider` wraps above `ScreenGui`; `Scaled.Frame` consumes it.
 - Per-frame values use `useBinding` (`hooks.useAtomBinding`), never `setState`. External hooks (`useAttribute`, `useAttributes`, `useAtom`) re-read in effects (React 17). Never call hooks in loops (`useAttributes`). Keep all hooks in fixed top-level order in the root component.
 - **`ScreenMetrics.luau`:** `UIScale` scales its parent (`DesignScale.Frame` sizes in design units `room`/`safe`). Offsets are already design units (don't multiply by `scale()`). All ScreenGuis use `IgnoreGuiInset = true` (add `Layout.inset()` at top). Use `GuiButton` (not `Frame`) for sliders and `Active = true` on scroll panels. See [docs/ui-architecture.md](docs/ui-architecture.md).
+- **Design in HTML first:** a new or redesigned screen starts as `ui-mockups/design/<screen>.html` built from `shared/kit.css`, then is built in Luau from the matching `src/client/ui/kit/` modules. Tokens come from `ui-mockups/tokens.json` (`make ui-tokens`; never hand-edit the `<ui-tokens>` block of `Palette.luau` or `tokens.css`); `make ui-lint` keeps designs to what Roblox can draw. See [docs/ui-design-system.md](docs/ui-design-system.md#designing-a-screen).
 
 ## Verification, Types & Studio MCP
 

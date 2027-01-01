@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Árbol de Cenizas · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: which step a compact screen shows, where the nodes stand, and the inside of the
+     detail pane. Everything else is a kit class. The same arithmetic is in
+     src/client/features/progression/ui/{SkillTree,BranchRail,TreePane,CardPane,DetailPane}.luau. */
+  .unlocks .k-window-body { flex-direction: column; gap: var(--space-s); }
+  .unlocks .panes { flex: 1 1 0; min-height: 0; display: flex; gap: var(--space-l); }
+  /* What is for sale takes 60% of a two-pane body, on the three tabs that sell. */
+  .unlocks .k-pane.goods { flex: none; width: calc((100% - var(--space-l)) * .6); }
+  .unlocks .k-pane.whole, .is-compact .unlocks .k-pane.goods { flex: none; width: 100%; }
+  .unlocks .k-pane.detail { flex: 1 1 0; gap: var(--space-m); }
+  .unlocks .k-choices { --columns: 6; }
+  .is-portrait .unlocks .k-choices { --columns: 3; }
+  /* A phone held sideways has them down its left, so the tree has the whole height. On touch the gap
+     is wider than a list's, so a row is cut at the fold: there are more. */
+  .unlocks .k-pane.rail { display: none; }
+  .is-compact:not(.is-portrait) .unlocks .k-choices { display: none; }
+  .is-compact:not(.is-portrait) .unlocks .k-window-body { flex-direction: row; }
+  .is-compact:not(.is-portrait) .unlocks:not(.has-selection) .k-pane.rail { display: flex; flex: none; width: 200px; --trail: var(--icon-button); }
+  .is-touch .unlocks .k-pane.rail { gap: var(--space-m); }
+
+  /* A phone held upright has no room for the longest name beside the shoulders' glyphs. */
+  .unlocks .k-tab > .short, .is-portrait.in-gamepad .unlocks .k-tab > .long { display: none; }
+  .is-portrait.in-gamepad .unlocks .k-tab > .short { display: inline; }
+
+  /* A compact screen is two steps: what there is, then the detail of what was pressed. */
+  .unlocks .back { display: none; }
+  .is-compact .unlocks.has-selection .back { display: inline-flex; }
+  .is-compact .unlocks.has-selection .k-tabs,
+  .is-compact .unlocks.has-selection .k-choices,
+  .is-compact .unlocks.has-selection .k-pane.goods,
+  .is-compact .unlocks:not(.has-selection) .k-pane.detail,
+  .is-compact .unlocks:not(.has-selection) .k-window-footer { display: none; }
+
+  /* Five columns and two lanes: the trunk and the top run between them. --x and --y are shares. The game
+     drops to one line of name, and then scrolls, where two lanes of tiles and their air do not fit: no
+     device of the stage is that short. */
+  .canvas { position: relative; flex: 1 0 auto; min-height: calc(2 * (var(--tile) + var(--space-m)));
+    --tile: calc(var(--icon-actuator) + var(--space-s) + 3 * var(--name-line)); --name-line: var(--leading-body); }
+  .canvas > .tile { position: absolute; left: var(--x); top: calc(var(--y) - var(--tile) / 2); width: calc(20% - var(--space-s)); height: var(--tile); cursor: pointer; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; }
+  .tile > .seat { flex: none; width: var(--icon-actuator); height: var(--icon-actuator); display: grid; grid-template: 100% / 100%; place-items: center; margin-bottom: var(--space-s); }
+  .tile > .name { text-align: center; max-width: 100%; }
+  .tile > .k-currency, .tile > .k-emblem { flex: none; }
+
+  .grid { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-s); }
+  .is-portrait .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid > .k-card { width: 100%; }
+  /* A Hazaña keeps its height on a phone: a counted one has its bar under the words. */
+  .grid.feats > .k-card { height: var(--card-height); }
+  .k-card > .k-bar { position: absolute; width: auto; left: calc(var(--space-s) + var(--icon-card) + var(--space-m)); right: var(--space-s); bottom: var(--space-s); }
+  .is-compact .k-card > .k-bar { left: calc(var(--space-s) + var(--icon-button) + var(--space-m)); }
+
+  .detail-head { display: flex; gap: var(--space-m); flex: none; height: var(--icon-card); }
+  .detail-head > .words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-s); padding-top: var(--space-xs); }
+  .detail-head .tags { display: flex; gap: var(--space-s); }
+  .detail-body { flex: 1 1 0; min-height: 0; margin: 0; overflow: hidden; }
+</style>
+</head>
+<!-- Built as: src/client/features/progression/ui/{SkillTree,BranchRail,TreePane,CardPane,DetailPane}.luau -->
+<body data-screen="Árbol de Cenizas · diseño" data-source="src/client/features/progression/ui/"
+      data-backdrop="lobby" data-home="../index.html">
+
+<script>
+(function () {
+  // Config.TREE_*, ABILITY_UNLOCKS, RUN_PERKS, FEATS and their strings (src/shared/core/Strings/es.luau).
+  // An ability's own colour is in Config.ABILITIES; here it is the nearest token.
+  var TABS = [["tree", "Árbol"], ["ability", "Habilidades", "Habilid."], ["perk", "Ventajas"], ["feat", "Hazañas"]];
+  var BRANCHES = [["vitality", "Vitalidad"], ["offense", "Ofensiva"], ["mobility", "Movilidad"], ["mastery", "Maestría"], ["guard", "Guardia"], ["fellowship", "Hermandad"]];
+  var SLOTS = {
+    "1": { x: 1, lane: 0, cost: 60, needs: [] }, "2": { x: 2, lane: 0, cost: 120, needs: ["1"] },
+    a1: { x: 3, lane: -1, cost: 220, needs: ["2"] }, a2: { x: 4, lane: -1, cost: 380, needs: ["a1"] },
+    b1: { x: 3, lane: 1, cost: 220, needs: ["2"] }, b2: { x: 4, lane: 1, cost: 380, needs: ["b1"] },
+    top: { x: 5, lane: 0, cost: 750, needs: ["a2", "b2"] },
+  };
+  var NODES = {
+    vitality: {
+      "1": ["Sangre Firme", "+5 vida", "cuirass"], "2": ["Cáliz Recio", "+10% curación recibida", "bloodChalice"],
+      a1: ["Piel de Hierro", "+5 vida", "cuirass"], a2: ["Corazón de Piedra", "+5 vida", "cuirass"],
+      b1: ["Sed Contenida", "+1 vida al eliminar", "bloodChalice"], b2: ["Cáliz Rebosante", "+10% curación recibida", "bloodChalice"],
+      top: ["Voluntad de Piedra", "+10 vida", "cuirass"],
+    },
+    offense: {
+      "1": ["Filo Templado", "+3% daño", "runicBlade"], "2": ["Golpe Certero", "+3% crítico", "critCrosshair"],
+      a1: ["Acero Pesado", "+3% daño", "runicBlade"], a2: ["Mano Firme", "+4% daño", "runicBlade"],
+      b1: ["Ojo del Verdugo", "+3% crítico", "critCrosshair"], b2: ["Quiebre", "+15% daño al blindaje", "warhammer"],
+      top: ["Sentencia", "+8% remate y pesado", "warhammer"],
+    },
+  };
+  var ABILITIES = [
+    ["spin", "Torbellino", "Giro 360° cortante en área", 0, "ember-core"],
+    ["stinger", "Estocada", "Embestida perforante veloz", 0, "buff-damage"],
+    ["healPulse", "Santuario", "Santuario curativo de 10 s", 0, "vital"],
+    ["overcharge", "Sobrecarga", "Se activa al llenar su medidor", 0, "overcharge"],
+    ["taunt", "Rugido", "Rugido aturdidor y +50% daño", 100, "ember"],
+    ["shockwave", "Repulsión", "Empuje y rayos de tormenta (×6)", 200, "arcane-purple"],
+    ["bulwark", "Coraza", "Coraza de bronce (-50% daño)", 300, "kinetic"],
+    ["execute", "Vórtice", "Dagas giratorias ida y vuelta", 400, "grab"],
+    ["lightLance", "Lanza de Luz", "Lanza que atraviesa a todos en línea", 500, "ember-core"],
+    ["frostSeal", "Sello de Escarcha", "Sello que ralentiza a quien lo pisa", 500, "kinetic"],
+    ["protectField", "Barrera", "Barrera de vitral (100% escudo absorbente)", 600, "arcane-cyan"],
+    ["plagueScythe", "Guadaña de Peste", "Corte ancho que envenena", 600, "ability-2"],
+    ["overdrive", "Corte Final", "Corta a los 3 enemigos más cercanos", 800, "arcane-purple"],
+  ];
+  var PERKS = [
+    ["reroll_1", "Mano del Destino I", "Vuelve a tirar 1 oferta por run", 400, "duoConvergence"],
+    ["reroll_2", "Mano del Destino II", "Vuelve a tirar 2 ofertas por run", 900, "duoConvergence", "reroll_1"],
+    ["fast_revive", "Aliento del Santuario", "Revives a un aliado en 3,5 s", 500, "relicSun"],
+    ["fourth_card", "Visión Amplia", "Las ofertas de sala muestran 4 tarjetas", 1200, "critCrosshair"],
+  ];
+  // id, name, what it asks, Cenizas, emblem, badge, [count, target]
+  var FEATS = [
+    ["first_descent", "Primer Descenso", "Superar la planta 1", 50, "wingedBoot"],
+    ["fall_oh", "Caída de Oh", "Derrotar a Oh", 75, "warhammer"],
+    ["fall_my", "Caída de My", "Derrotar a My", 100, "twinDaggers"],
+    ["fall_gon", "Caída de Gon", "Derrotar a Gon", 125, "plagueFlask"],
+    ["fortress_purged", "Fortaleza Purgada", "Derrotar a OhMyGon", 200, "tripleSlash", true],
+    ["dead_zone", "Zona Muerta", "Completar una run en Zona Muerta", 300, "roar", true],
+    ["helping_hand", "Mano Amiga", "Revivir a un compañero", 50, "sanctuary"],
+    ["nobody_left_behind", "Nadie se Queda Atrás", "Revivir a 25 compañeros en total", 100, "relicSun", false, [14, 25]],
+    ["together_again", "Otra Vez Juntos", "Jugar 3 runs seguidas con el mismo grupo", 100, "duoConvergence", false, [0, 3]],
+    ["united_edge", "Filo Unido", "Vencer a un jefe en grupo sin que nadie caiga", 100, "runicBlade"],
+    ["full_company", "Compañía Completa", "Completar una run en grupo de 4", 150, "stainedDome", true],
+    ["unbroken_oath", "Juramento Inquebrantable", "Completar una run en grupo sin que nadie caiga", 150, "parryCrest", true],
+  ];
+  var DONE = ["first_descent", "fall_oh", "fall_my", "helping_hand"];
+  var OWNED = ["vitality_1", "vitality_2", "vitality_a1", "vitality_a2", "offense_1", "offense_2", "offense_b1", "guard_1", "guard_2", "taunt", "fast_revive"];
+  var BALANCE = 460;
+
+  // Items.WORDS and Items.TONES
+  var WORDS = { free: "Libre", owned: "Adquirido", affordable: "Disponible", poor: "Sin saldo", locked: "Bloqueado", unknown: "—" };
+  var TONES = { free: "text", owned: "text", affordable: "focus", poor: "danger", locked: "muted" };
+  var NODE_CLASS = { free: "is-owned", owned: "is-owned", affordable: "is-affordable", poor: "is-short", locked: "is-locked", unknown: "is-locked" };
+
+  var STATES = [
+    { id: "tree", label: "Árbol · alcanza", selected: "vitality_b1" },
+    { id: "tree-none", label: "Árbol · nada elegido" },
+    { id: "tree-poor", label: "Árbol · no alcanza", selected: "vitality_top" },
+    { id: "tree-locked", label: "Árbol · bloqueado", branch: "offense", selected: "offense_top" },
+    { id: "tree-owned", label: "Árbol · adquirido", selected: "vitality_a2" },
+    { id: "tree-buying", label: "Comprando", selected: "vitality_b1", standing: "busy" },
+    { id: "tree-bought", label: "Recién comprado", selected: "vitality_b1", standing: "bought", balance: 240, also: ["vitality_b1"] },
+    { id: "tree-failed", label: "Compra fallida", selected: "vitality_b1", standing: "failed" },
+    { id: "tree-waiting", label: "Espera otra compra", selected: "vitality_b1", standing: "waiting" },
+    { id: "tree-paused", label: "Compras en pausa", selected: "vitality_b1", paused: true },
+    { id: "tree-focus", label: "Foco en un nodo", selected: "vitality_b1", focus: "vitality_top" },
+    { id: "tree-focus-list", label: "Foco al abrir", focus: "vitality_1" },
+    { id: "tree-focus-buy", label: "Foco en comprar", selected: "vitality_b1", focus: "primary" },
+    { id: "abilities", label: "Habilidades · alcanza", tab: "ability", selected: "shockwave" },
+    { id: "abilities-none", label: "Habilidades · nada elegido", tab: "ability" },
+    { id: "abilities-free", label: "Habilidades · libre", tab: "ability", selected: "spin" },
+    { id: "perks", label: "Ventajas · alcanza", tab: "perk", selected: "reroll_1" },
+    { id: "perks-none", label: "Ventajas · nada elegido", tab: "perk" },
+    { id: "perks-locked", label: "Ventajas · bloqueada", tab: "perk", selected: "reroll_2" },
+    { id: "perks-focus", label: "Ventajas · foco", tab: "perk", selected: "reroll_1", focus: "fourth_card" },
+    { id: "feats", label: "Hazañas", tab: "feat" },
+    { id: "feats-focus", label: "Hazañas · foco", tab: "feat", focus: "fall_my" },
+    { id: "loading", label: "Progreso cargando", status: "Tu progreso aún no ha cargado." },
+    { id: "loading-selected", label: "Cargando, elegido", selected: "vitality_1", status: "Tu progreso aún no ha cargado." },
+    { id: "unsaved", label: "Progreso sin cargar", tab: "ability", selected: "taunt", status: "No pudimos cargar tu progreso en esta sesión.", reason: "No puedes comprar en esta sesión." },
+    { id: "feats-loading", label: "Hazañas · cargando", tab: "feat", status: "Tu progreso aún no ha cargado." },
+    { id: "empty", label: "Lista vacía", tab: "perk", isEmpty: true },
+  ];
+
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, "."); }
+  function balanceOf(s) { return s.status ? null : s.balance == null ? BALANCE : s.balance; }
+  function m(name) { return name ? ' data-m="' + name + '"' : ""; }
+  function emblem(id, size, tone) { return '<span class="k-emblem" data-emblem="' + id + '"' + (size ? ' data-size="' + size + '"' : "") + (tone ? ' style="--tone: var(--' + tone + ')"' : "") + "></span>"; }
+  function medallion(item) { return '<span class="k-medallion" style="--tone: var(--' + (item.tone || "gold-old") + ')">' + emblem(item.emblem) + "</span>"; }
+  function currency(text, cls, name) { return '<span class="k-currency' + (cls ? " " + cls : "") + '"' + m(name) + ">" + text + "</span>"; }
+  function marks(s, id) { return (s.selected === id ? " is-selected" : "") + (s.focus === id ? " is-focus" : ""); }
+
+  function stateOf(s, id, cost, isOpen) {
+    if (s.status) return "unknown";
+    if (OWNED.concat(s.also || []).indexOf(id) >= 0) return "owned";
+    return !isOpen ? "locked" : balanceOf(s) >= cost ? "affordable" : "poor";
+  }
+  function owns(s, id) { return stateOf(s, id, 0, true) === "owned"; }
+
+  function items(s) {
+    var tab = s.tab || "tree", branch = s.branch || "vitality";
+    if (s.isEmpty) return [];
+    if (tab === "tree") return Object.keys(SLOTS).map(function (slot) {
+      var place = SLOTS[slot], node = NODES[branch][slot];
+      var open = !place.needs.length || place.needs.some(function (n) { return owns(s, branch + "_" + n); });
+      return { id: branch + "_" + slot, slot: slot, title: node[0], effect: node[1], emblem: node[2], tone: "text", cost: place.cost,
+        kind: BRANCHES.filter(function (b) { return b[0] === branch; })[0][1],
+        needs: place.needs.map(function (n) { return NODES[branch][n][0]; }), state: stateOf(s, branch + "_" + slot, place.cost, open) };
+    });
+    if (tab === "ability") return ABILITIES.map(function (a) {
+      return { id: a[0], title: a[1], effect: a[2], cost: a[3], tone: a[4], emblem: a[0], kind: "Habilidad", needs: [], state: a[3] ? stateOf(s, a[0], a[3], true) : "free" };
+    });
+    return PERKS.map(function (p) {
+      var state = stateOf(s, p[0], p[3], !p[5] || owns(s, p[5]));
+      return { id: p[0], title: p[1], effect: p[2], cost: p[3], emblem: p[4], tone: state === "locked" ? "muted" : "", kind: "Ventaja",
+        needs: p[5] ? [PERKS[0][1]] : [], state: state };
+    });
+  }
+
+  // The price where it says something: not on what is owned, nor on what cannot be bought next.
+  function price(item, name) {
+    if (item.state === "affordable") return currency(num(item.cost), "", name);
+    if (item.state === "poor") return currency(num(item.cost), "short", name);
+    if (item.state === "unknown") return currency(num(item.cost), "is-off", name);
+    return "";
+  }
+
+  // ---- TreePane.luau
+  function laneY(lane) { return lane === 0 ? "50%" : lane < 0 ? "25%" : "75%"; }
+  function discY(lane) { return "calc(" + laneY(lane) + " - var(--tile) / 2 + var(--icon-actuator) / 2)"; }
+  function columnX(x) { return (x - 0.5) * 20 + "%"; }
+  function connector(x1, y1, x2, y2, lit) {
+    return '<i class="k-connector' + (lit ? " is-owned" : "") + '" style="--x1: ' + x1 + "; --y1: " + y1 + "; --x2: " + x2 + "; --y2: " + y2 + '"></i>';
+  }
+  function link(a, b, lit) {
+    var x1 = columnX(a.x), x2 = columnX(b.x), y1 = discY(a.lane), y2 = discY(b.lane);
+    if (a.lane === b.lane) return connector(x1, y1, x2, y1, lit);
+    var middle = columnX((a.x + b.x) / 2), isDown = a.lane < b.lane;
+    return connector(x1, y1, middle, y1, lit) + connector(middle, isDown ? y1 : y2, middle, isDown ? y2 : y1, lit) + connector(middle, y2, x2, y2, lit);
+  }
+  function tree(list, s) {
+    var byslot = {}, lines = { off: "", on: "" };
+    list.forEach(function (i) { byslot[i.slot] = i; });
+    Object.keys(SLOTS).forEach(function (slot) {
+      SLOTS[slot].needs.forEach(function (from) {
+        var lit = byslot[slot].state === "owned" && byslot[from].state === "owned";
+        lines[lit ? "on" : "off"] += link(SLOTS[from], SLOTS[slot], lit);
+      });
+    });
+    var tiles = list.map(function (i) {
+      var mark = i.state === "owned" ? emblem("check", "glyph-s") : i.state === "locked" ? '<span class="k-emblem is-off" data-emblem="lock" data-size="glyph-s"></span>' : price(i);
+      return '<div class="tile"' + m("Tile_" + i.id) + ' style="--x: ' + columnX(SLOTS[i.slot].x) + "; --y: " + laneY(SLOTS[i.slot].lane) + '"><span class="seat">' +
+        '<button class="k-node ' + NODE_CLASS[i.state] + marks(s, i.id) + '"' + m("Node_" + i.id) + '><span class="disc">' + emblem(i.emblem, "button", NODE_CLASS[i.state] === "is-locked" ? "" : "text") + "</span></button></span>" +
+        '<span class="name t-body ' + (i.state === "locked" || i.state === "unknown" ? "c-muted" : "c-text") + '">' + i.title + "</span>" + mark + "</div>";
+    }).join("");
+    return '<div class="k-pane goods"' + m("TreePane") + '><div class="canvas"' + m("Canvas") + ">" + lines.off + lines.on + tiles + "</div></div>";
+  }
+  function countOf(s, branch) {
+    return (s.status ? "—" : OWNED.concat(s.also || []).filter(function (id) { return id.indexOf(branch + "_") === 0; }).length) + "/7";
+  }
+  function branches(s) {
+    var branch = s.branch || "vitality";
+    return '<div class="k-choices"' + m("Branches") + ">" + BRANCHES.map(function (b) {
+      return '<button class="k-tab' + (b[0] === branch ? " is-selected" : "") + '"' + m("Tab_" + b[0]) + ">" + b[1] +
+        '<span class="k-tab-detail">' + countOf(s, b[0]) + "</span></button>";
+    }).join("") + "</div>";
+  }
+
+  // ---- BranchRail.luau: the same branches as `branches`, and a page shows one of the two.
+  function rail(s) {
+    var branch = s.branch || "vitality";
+    return '<div class="k-pane list rail"' + m("Branches") + ">" + BRANCHES.map(function (b) {
+      return '<button class="k-row' + (b[0] === branch ? " is-selected" : "") + '"' + m("Tab_" + b[0]) + '><span class="k-row-text"><span class="k-row-title">' + b[1] +
+        '</span></span><span class="k-row-trailing"><span class="t-label c-muted">' + countOf(s, b[0]) + "</span></span></button>";
+    }).join("") + "</div>";
+  }
+
+  // ---- CardPane.luau
+  function card(item, s) {
+    var corner = price(item);
+    return '<button class="k-card' + marks(s, item.id) + '"' + (item.tone ? ' style="--tone: var(--' + item.tone + ')"' : "") + m("Item_" + item.id) + ">" + medallion(item) +
+      '<span class="k-card-text"><span class="k-card-eyebrow">' + WORDS[item.state] + '</span><span class="k-card-title">' + item.title + '</span><span class="k-card-body">' + item.effect + "</span></span>" +
+      (corner ? '<span class="k-card-corner">' + corner + "</span>" : "") + "</button>";
+  }
+  function goods(list, s) {
+    return '<div class="k-pane list goods"' + m("ListPane") + ">" + (list.length
+      ? '<div class="grid">' + list.map(function (i) { return card(i, s); }).join("") + "</div>"
+      : '<p class="k-empty">Aquí no hay nada todavía.</p>') + "</div>";
+  }
+  function feats(s) {
+    return '<div class="k-pane list whole"' + m("FeatPane") + '><div class="grid feats">' + FEATS.map(function (f) {
+      var done = !s.status && DONE.indexOf(f[0]) >= 0, count = !s.status && f[6];
+      var words = [s.status ? "" : done ? "Cumplida" : "Pendiente", count ? count[0] + "/" + count[1] : "", f[5] ? "Insignia" : ""].filter(Boolean).join(" · ") || "—";
+      return '<div class="k-card is-static' + (s.focus === f[0] ? " is-focus" : "") + '"' + (done ? ' style="--tone: var(--vital)"' : "") + m("Feat_" + f[0]) + ">" +
+        medallion({ emblem: f[4], tone: done ? "vital" : "" }) +
+        '<span class="k-card-text"><span class="k-card-eyebrow">' + words + '</span><span class="k-card-title">' + f[1] + '</span><span class="k-card-body">' + f[2] + "</span></span>" +
+        '<span class="k-card-corner">' + currency("+" + f[3], done ? "is-off" : "") + "</span>" +
+        (count ? '<div class="k-bar"' + m("Progress_" + f[0]) + ' style="--tone: var(--ember); --v: ' + count[0] / count[1] + '"></div>' : "") + "</div>";
+    }).join("") + "</div></div>";
+  }
+
+  // ---- DetailPane.luau
+  var INVITES = { tree: "Elige un nodo para ver qué hace y cuánto cuesta.", ability: "Elige una habilidad para ver qué hace y cuánto cuesta.", perk: "Elige una ventaja para ver qué hace y cuánto cuesta." };
+  function detail(item, s) {
+    if (!item) return '<div class="k-pane detail"' + m("DetailPane") + '><p class="k-empty">' + INVITES[s.tab || "tree"] + "</p></div>";
+    var balance = balanceOf(s);
+    return '<div class="k-pane detail"' + m("DetailPane") + '><div class="detail-head">' + medallion(item) +
+      '<div class="words"><span class="t-panel-title c-gold upper truncate"' + m("Name") + ">" + item.title + '</span><span class="tags"><span class="k-tag"' + m("KindTag") + ">" + item.kind + "</span>" +
+      (item.state === "unknown" ? "" : '<span class="k-tag" style="--tone: var(--' + TONES[item.state] + ')"' + m("StateTag") + ">" + WORDS[item.state] + "</span>") + "</span></div></div>" +
+      '<p class="detail-body t-body c-parchment"' + m("Description") + ">" + item.effect + "</p>" +
+      '<div class="k-divider"></div><div class="k-facts"><div class="k-fact"' + m("PriceFact") + '><span class="k-fact-label">Precio</span>' + (item.state === "free" ? WORDS.free : currency(num(item.cost), item.state === "poor" ? "short" : "")) + "</div>" +
+      '<div class="k-fact"' + m("BalanceFact") + '><span class="k-fact-label">Tienes</span>' + currency(balance == null ? "—" : num(balance), balance == null ? "is-off" : "") + "</div></div></div>";
+  }
+
+  // Offer.luau
+  function offer(item, s) {
+    if (!item) return { label: "Comprar", reason: "Elige qué comprar" };
+    var buy = "Comprar · " + num(item.cost);
+    if (item.state === "owned") return s.standing === "bought" ? { label: WORDS.owned, reason: item.title + " ya es tuyo.", tone: "vital" } : { label: WORDS.owned, reason: "Ya es tuyo para siempre." };
+    if (item.state === "free") return { label: WORDS.free, reason: "Todos empiezan con esta habilidad." };
+    if (item.state === "unknown") return { label: buy, reason: s.reason || s.status };
+    if (s.standing === "busy") return { label: "Comprando…", isBusy: true };
+    if (s.paused) return { label: buy, reason: "Las compras están en pausa por mantenimiento." };
+    if (item.state === "locked") return { label: WORDS.locked, reason: "Requiere " + item.needs.join(" o ") };
+    if (item.state === "poor") return { label: buy, reason: "Te faltan " + (item.cost - balanceOf(s)) + " Cenizas" };
+    if (s.standing === "waiting") return { label: buy, reason: "Espera a que termine la otra compra." };
+    if (s.standing === "failed") return { label: buy, reason: "La compra no se completó. Inténtalo de nuevo.", tone: "danger", isOn: true };
+    return { label: buy, isOn: true };
+  }
+  function footer(item, s) {
+    var o = offer(item, s);
+    return '<div class="k-window-footer"' + m("Footer") + ">" + (o.reason ? '<span class="k-reason"' + m("Reason") + (o.tone ? ' style="--tone: var(--' + o.tone + ')"' : "") + ">" + o.reason + "</span>" : "") +
+      '<button class="k-btn primary' + (o.isOn ? "" : o.isBusy ? " is-busy" : " is-disabled") + (s.focus === "primary" ? " is-focus" : "") + '"' + m("Primary") + ">" + o.label + "</button></div>";
+  }
+
+  function section(s) {
+    var tab = s.tab || "tree", sells = tab !== "feat", list = sells ? items(s) : [], balance = balanceOf(s);
+    var item = list.filter(function (i) { return i.id === s.selected; })[0];
+    // Said once: beside the button when that is why it is disabled.
+    var status = sells && offer(item, s).reason === s.status ? "" : s.status;
+    var tabs = TABS.map(function (t) { return '<button class="k-tab' + (t[0] === tab ? " is-selected" : "") + '"' + m("Tab_" + t[0]) + ">" + (t[2] ? '<span class="long">' + t[1] + '</span><span class="short">' + t[2] + "</span>" : t[1]) + "</button>"; }).join("");
+    return '<section data-state="' + s.id + '" data-label="' + s.label + '" data-touch-controls="off"><div class="k-scrim"></div>' +
+      '<div class="k-window stone unlocks' + (item ? " has-selection" : "") + '"' + m("SkillTreePanel") + '><i class="spikes"></i>' +
+      '<div class="k-window-header"' + m("Header") + '><button class="k-btn icon back"' + m("Back") + '><span class="face">' + emblem("back", "glyph-s") + "</span></button>" +
+      '<div class="k-window-words"><h1 class="k-window-title"' + m("Title") + ">Árbol de Cenizas</h1>" + (status ? '<span class="k-window-subtitle"' + m("Subtitle") + ">" + status + "</span>" : "") + "</div>" +
+      currency(balance == null ? "—" : num(balance), balance == null ? "is-off" : "", "Balance") +
+      '<button class="k-btn icon"' + m("Close") + '><span class="face">' + emblem("close", "glyph-s") + "</span></button></div>" +
+      '<div class="k-divider"></div>' +
+      '<div class="k-tabs"' + m("TabsSlot") + '><span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>' + tabs + '<span class="k-glyph" data-action="tabNext" data-gamepad-only></span></div>' +
+      '<div class="k-window-body"' + m("Body") + ">" + (tab === "tree" ? branches(s) + rail(s) : "") +
+      '<div class="panes">' + (!sells ? feats(s) : (tab === "tree" ? tree(list, s) : goods(list, s)) + detail(item, s)) + "</div></div>" +
+      (sells ? footer(item, s) : "") + "</div></section>";
+  }
+
+  document.body.insertAdjacentHTML("beforeend", STATES.map(section).join(""));
+})();
+</script>
+</body>
+</html>

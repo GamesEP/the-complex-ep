@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Everything the skill tree screen can show, read from `Config` for one player's profile. The three
-	panes draw the same `Item`, and there is no list of ids here: an ability added to
+	Everything the skill tree screen can show, read from `Config` for one player's profile. The panes
+	draw the same `Item`, and there is no list of ids here: an ability added to
 	`Config.ABILITY_UNLOCKS` appears by itself.
 ]]
 
@@ -13,9 +13,13 @@ local Text = require(Shared.core.Text)
 local Feats = require(Shared.features.progression.Feats)
 local Progression = require(Shared.features.progression.Progression)
 
+local React = require(ReplicatedStorage:WaitForChild("Packages").react)
+
 local Client = script:FindFirstAncestor("Client")
 local CardEmblems = require(Client.ui.theme.CardEmblems)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
+
+local Theme = Kit.Theme
 
 local Items = {}
 
@@ -27,11 +31,13 @@ export type Item = {
 	kind: Progression.PurchaseKind,
 	title: string,
 	effect: string,
+	-- What it is, in a word: its branch, or that it is an ability or a perk.
+	category: string,
 	cost: number,
 	state: State,
 	emblem: CardEmblems.EmblemKind,
-	-- An ability keeps its own colour; the rest are drawn in bone.
-	color: Color3,
+	-- Of its card and its emblem: an ability keeps its own, and a perk has the card's.
+	tone: Color3?,
 	-- Titles that would open it; only when locked.
 	requires: { string },
 }
@@ -41,21 +47,27 @@ export type FeatItem = {
 	def: Config.FeatDef,
 	state: State,
 	emblem: CardEmblems.EmblemKind,
-	color: Color3,
 	-- How far a counted one is; nil for the others.
 	count: number?,
 }
 
-export type Look = { word: string, wordColor: Color3, ring: Color3 }
+Items.WORDS = {
+	free = Text.t("tree.state.free"),
+	owned = Text.t("tree.state.owned"),
+	affordable = Text.t("tree.state.affordable"),
+	poor = Text.t("tree.state.poor"),
+	locked = Text.t("tree.state.locked"),
+	unknown = "—",
+} :: { [string]: string }
 
-Items.LOOKS = {
-	free = { word = Text.t("tree.state.free"), wordColor = ui.PARCHMENT, ring = ui.VITAL },
-	owned = { word = Text.t("tree.state.owned"), wordColor = ui.PARCHMENT, ring = ui.VITAL },
-	affordable = { word = Text.t("tree.state.affordable"), wordColor = ui.TEXT, ring = ui.HAZARD },
-	poor = { word = Text.t("tree.state.poor"), wordColor = ui.PARCHMENT, ring = ui.BRONZE },
-	locked = { word = Text.t("tree.state.locked"), wordColor = ui.MUTED, ring = ui.IRON_DARK },
-	unknown = { word = "", wordColor = ui.MUTED, ring = ui.IRON_DARK },
-} :: { [State]: Look }
+Items.TONES = {
+	free = Theme.TEXT,
+	owned = Theme.TEXT,
+	affordable = Theme.FOCUS,
+	poor = Theme.DANGER,
+	locked = Theme.MUTED,
+	unknown = Theme.MUTED,
+} :: { [string]: Color3 }
 
 -- The stats a run card also raises keep that card's emblem; the others borrow the closest one.
 local STAT_EMBLEMS = {
@@ -122,6 +134,7 @@ local function bonusItem(
 	profile: Progression.Profile?
 ): Item
 	local requires: { string } = {}
+	local state: State = stateOf(profile, kind, def.id)
 	for _, needed in ipairs(if profile then Progression.missing(kind, def.id, profile) else {}) do
 		table.insert(requires, Text.t(`{kind}.{needed}.title`))
 	end
@@ -130,10 +143,11 @@ local function bonusItem(
 		kind = kind,
 		title = Text.t(`{kind}.{def.id}.title`),
 		effect = Text.t(`{kind}.{def.id}.effect`, { v = (def :: any).shown }),
+		category = if kind == "node" then Text.t(`branch.{(def :: any).branch}.name`) else Text.t("tree.kind.perk"),
 		cost = def.cost,
-		state = stateOf(profile, kind, def.id),
+		state = state,
 		emblem = STAT_EMBLEMS[def.stat],
-		color = ui.TEXT,
+		tone = if kind == "node" then Theme.TEXT elseif state == "locked" then Theme.MUTED else nil,
 		requires = requires,
 	}
 end
@@ -145,10 +159,11 @@ local function abilityItem(id: string, cost: number, state: State): Item
 		kind = "ability",
 		title = Text.t(`ability.{id}.name`),
 		effect = Text.t(`ability.{id}.effect`),
+		category = Text.t("tree.kind.ability"),
 		cost = cost,
 		state = state,
 		emblem = CardEmblems.resolveKind("newAbility", id, nil),
-		color = if def then def.color else ui.TEXT,
+		tone = if def then def.color else nil,
 		requires = {},
 	}
 end
@@ -195,7 +210,6 @@ function Items.ofFeats(saved: Feats.Saved?): { FeatItem }
 			def = def,
 			state = state,
 			emblem = FEAT_EMBLEMS[def.id] or "relicSun",
-			color = ui.TEXT,
 			count = if saved then Feats.progress(def, saved) else nil,
 		})
 	end
@@ -206,19 +220,31 @@ function Items.isOwned(item: Item): boolean
 	return item.state == "owned" or item.state == "free"
 end
 
--- The price, where it says something: not on what is owned, and not on what cannot be bought next.
-function Items.priceText(item: Item): string?
-	if item.state == "affordable" or item.state == "poor" or item.state == "unknown" then
-		return Text.number(item.cost)
+-- How many nodes of a branch are owned, out of how many: `4/7`.
+function Items.branchCount(branchId: string, profile: Progression.Profile?): string
+	local total, owned = 0, 0
+	for _, def in ipairs(Config.TREE_NODES) do
+		if def.branch == branchId then
+			total += 1
+			if profile and profile.nodes[def.id] then
+				owned += 1
+			end
+		end
 	end
-	return nil
+	return `{if profile then tostring(owned) else Items.WORDS.unknown}/{total}`
 end
 
-function Items.priceColor(item: Item): Color3
-	if item.state == "poor" then
-		return ui.STRIKE
+-- The price, where it says something: not on what is owned, and not on what cannot be bought next.
+function Items.price(item: Item, name: string?): any
+	if item.state ~= "affordable" and item.state ~= "poor" and item.state ~= "unknown" then
+		return nil
 	end
-	return if item.state == "unknown" then ui.MUTED else ui.TEXT
+	return React.createElement(Kit.Currency, {
+		name = name,
+		amount = Text.number(item.cost),
+		isShort = item.state == "poor",
+		isOff = item.state == "unknown",
+	})
 end
 
 return Items

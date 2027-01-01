@@ -1,62 +1,61 @@
 --!strict
 --[[
 	Where Cenizas are spent: the skill tree, the abilities for the run's pool and the run perks
-	(plans/gdd/unlocks.md, roadmap RP-08), and the Hazañas, which are only read (RP-32). A press on an item selects it; only the button of the
-	detail pane buys. Every hook of the screen is in `SkillTree`; the panes are plain functions.
+	(plans/gdd/unlocks.md, roadmap RP-08), and the Hazañas, which are only read (RP-32). Built from
+	ui-mockups/design/skill-tree.html with the `ui/kit` components (docs/ui-design-system.md,
+	"Designing a screen"): what there is and its detail on a wide screen, one at a time on a compact one.
+
+	Pressing an item only selects it; the window's primary button buys it, or is disabled beside the
+	reason.
 ]]
 
-local ContextActionService = game:GetService("ContextActionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
+local Config = require(Shared.core.Config)
 local Flags = require(Shared.core.Flags)
 local Remotes = require(Shared.core.Net.Remotes)
 local Text = require(Shared.core.Text)
 local Feats = require(Shared.features.progression.Feats)
 local Progression = require(Shared.features.progression.Progression)
 
-local Packages = ReplicatedStorage:WaitForChild("Packages")
-local Charm = require(Packages.charm)
-local React = require(Packages.react)
+local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
-local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local ProgressionStore = require(script.Parent.Parent.stores.ProgressionStore)
+local BranchRail = require(script.Parent.BranchRail)
+local CardPane = require(script.Parent.CardPane)
 local DetailPane = require(script.Parent.DetailPane)
-local FeatPane = require(script.Parent.FeatPane)
 local Items = require(script.Parent.Items)
-local ListPane = require(script.Parent.ListPane)
-local Parts = require(script.Parent.Parts)
+local Offer = require(script.Parent.Offer)
 local TreePane = require(script.Parent.TreePane)
 
-local Gothic = ui.Gothic
+local Theme = Kit.Theme
 
-local DISPLAY_ORDER = 49
-local ACTION_PRIORITY = Enum.ContextActionPriority.High.Value + 55
-local PULSE_SECONDS = 2.4
 local SETTLE_SECONDS = 0.2
-local CLOSE_VISUAL = 36
--- "HABILIDADES" at 14 units, with room around it.
-local EQUAL_TABS_FROM = 120
-local preferredInputChanged = UserInputService:GetPropertyChangedSignal("PreferredInput")
+-- Of a two-pane body, the share of what is for sale.
+local GOODS_SHARE = 0.6
+local PORTRAIT_BRANCH_COLUMNS = 3
 
-local TAB_LABELS = {
-	tree = Text.t("tree.tab.tree"),
-	ability = Text.t("tree.tab.ability"),
-	perk = Text.t("tree.tab.perk"),
-	feat = Text.t("tree.tab.feat"),
-} :: { [ProgressionStore.Tab]: string }
+local TABS: { Kit.Tab } = {}
+for _, tab in ProgressionStore.TABS do
+	table.insert(TABS, { id = tab, label = Text.t(`tree.tab.{tab}`) })
+end
+-- A phone held upright has no room for the longest name beside the shoulders' glyphs, which only a gamepad shows.
+local PORTRAIT_TABS = table.clone(TABS)
+for index, tab in TABS do
+	if tab.id == "ability" then
+		PORTRAIT_TABS[index] = { id = tab.id, label = Text.t("tree.tab.ability.short") }
+	end
+end
 
 local PURCHASES_FLAG = Flags.attribute("PROGRESSION_PURCHASES")
 
@@ -108,53 +107,12 @@ local function buy(item: Items.Item)
 	if not ProgressionStore.beginPurchase(item.kind, item.id, os.clock()) then
 		return
 	end
-	SoundPlayer.play("uiClick")
 	if item.kind == "node" then
 		Remotes.BuyTreeNode:FireServer(item.id)
 	elseif item.kind == "ability" then
 		Remotes.BuyUnlockable:FireServer(item.id)
 	else
 		Remotes.BuyPerk:FireServer(item.id)
-	end
-end
-
-local function click<T>(act: (T) -> ()): (T) -> ()
-	return function(value: T)
-		SoundPlayer.play("uiClick")
-		act(value)
-	end
-end
-
-local function stepTab(delta: number)
-	SoundPlayer.play("uiClick")
-	ProgressionStore.stepTab(delta)
-end
-
--- Bound for as long as the screen is open, and unbound with it.
-local function bindGamepad(onClose: () -> (), isCovered: () -> boolean): () -> ()
-	local function bind(name: string, key: Enum.KeyCode, act: () -> ())
-		ContextActionService:BindActionAtPriority(name, function(_, state: Enum.UserInputState)
-			-- The unbinding comes a render after the store closes.
-			if not ProgressionStore.open() then
-				return Enum.ContextActionResult.Pass
-			end
-			if state == Enum.UserInputState.Begin and not isCovered() then
-				act()
-			end
-			return Enum.ContextActionResult.Sink
-		end, false, ACTION_PRIORITY, key)
-	end
-	bind("SkillTreePreviousTab", Enum.KeyCode.ButtonL1, function()
-		stepTab(-1)
-	end)
-	bind("SkillTreeNextTab", Enum.KeyCode.ButtonR1, function()
-		stepTab(1)
-	end)
-	bind("SkillTreeClose", Enum.KeyCode.ButtonB, onClose)
-	return function()
-		ContextActionService:UnbindAction("SkillTreePreviousTab")
-		ContextActionService:UnbindAction("SkillTreeNextTab")
-		ContextActionService:UnbindAction("SkillTreeClose")
 	end
 end
 
@@ -177,186 +135,11 @@ local function closeOnDeath(): () -> ()
 	end
 end
 
-local function closeButton(sizes: Parts.Sizes, onClose: () -> ())
-	-- On touch the target reaches into the window's padding, so that it is a full one in a short
-	-- header.
-	local target = if sizes.touch then 60 else CLOSE_VISUAL
-	local overhang = if sizes.touch then sizes.pad else 0
-	return React.createElement("TextButton", {
-		Name = "CloseButton",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, overhang, 0, if sizes.touch then -overhang else (Parts.HEADER_HEIGHT - target) / 2),
-		Size = UDim2.fromOffset(target, target),
-		BackgroundTransparency = 1,
-		Text = "",
-		ZIndex = 7,
-		[React.Event.Activated] = onClose,
-	}, {
-		Visual = React.createElement("TextLabel", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(CLOSE_VISUAL, CLOSE_VISUAL),
-			BackgroundColor3 = ui.STEEL,
-			BorderSizePixel = 0,
-			Font = ui.MONO_FONT,
-			TextSize = 14,
-			TextColor3 = ui.TEXT,
-			Text = "X",
-			ZIndex = 8,
-		}, {
-			Corner = React.createElement(ui.Round),
-			Edge = React.createElement(ui.Outline),
-			Prompt = React.createElement(ui.InputGlyph, {
-				action = "back",
-				isGamepadOnly = true,
-				size = 16,
-				anchorPoint = Vector2.new(1, 1),
-				position = UDim2.new(1, 4, 1, 4),
-				zIndex = 9,
-			}),
-		}),
-	})
-end
-
-local function header(sizes: Parts.Sizes, profile: Progression.Profile?, onClose: () -> ())
-	local amount = if profile then Text.number(profile.currency) else "—"
-	return React.createElement("Frame", {
-		Size = UDim2.new(1, 0, 0, Parts.HEADER_HEIGHT),
-		BackgroundTransparency = 1,
-		ZIndex = 6,
-	}, {
-		Row = React.createElement("Frame", {
-			Size = UDim2.new(1, -(60 + Parts.TOUCH_GAP), 1, 0),
-			BackgroundTransparency = 1,
-			ZIndex = 6,
-		}, {
-			Title = Parts.label({
-				text = Text.t("tree.title"),
-				font = ui.DISPLAY_FONT,
-				textSize = if sizes.compact then 24 else 28,
-				color = ui.GOLD_OLD,
-				size = UDim2.new(1, -176, 1, 0),
-			}),
-			Balance = Parts.label({
-				text = Text.t("tree.balance", { amount = amount, currency = Text.upper(Text.t("currency.name")) }),
-				font = ui.MONO_FONT,
-				anchorPoint = Vector2.new(1, 0),
-				position = UDim2.fromScale(1, 0),
-				size = UDim2.new(0, 172, 1, 0),
-				alignX = Enum.TextXAlignment.Right,
-			}),
-		}),
-		Close = closeButton(sizes, onClose),
-	})
-end
-
--- Equal, unless the longest name would not fit: then each takes the room its own needs.
-local function tabWidths(width: number): { number }
-	local count = #ProgressionStore.TABS
-	local room = width - Parts.TOUCH_GAP * (count - 1)
-	local letters: { number } = {}
-	local total = 0
-	for index, tab in ipairs(ProgressionStore.TABS) do
-		letters[index] = (utf8.len(TAB_LABELS[tab :: any]) or 0) + 2
-		total += letters[index]
+-- A window on its way out is still there to be pressed.
+local function select(id: string, scroll: number)
+	if ProgressionStore.open() then
+		ProgressionStore.select(id, scroll)
 	end
-	local widths: { number } = {}
-	for index in ipairs(letters) do
-		local share = if room / count >= EQUAL_TABS_FROM then 1 / count else letters[index] / total
-		widths[index] = math.floor(room * share)
-	end
-	return widths
-end
-
-local function tabBar(sizes: Parts.Sizes, rect: Parts.Rect, current: ProgressionStore.Tab)
-	local tabs = ProgressionStore.TABS
-	local widths = tabWidths(rect.width)
-	local children: { [string]: any } = {
-		Row = React.createElement("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, Parts.TOUCH_GAP),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	}
-	for index, value in ipairs(tabs) do
-		local tab: ProgressionStore.Tab = value :: any
-		local active = tab == current
-		children[`Tab_{tab}`] = React.createElement("TextButton", {
-			LayoutOrder = index,
-			Size = UDim2.fromOffset(widths[index], rect.height),
-			BackgroundColor3 = if active then ui.BRONZE_DARK else ui.STEEL,
-			BorderSizePixel = 0,
-			Font = ui.TITLE_FONT,
-			TextSize = if sizes.compact then 14 else 16,
-			TextColor3 = if active then ui.TEXT else ui.PARCHMENT,
-			Text = TAB_LABELS[tab],
-			ZIndex = 6,
-			[React.Event.Activated] = function()
-				SoundPlayer.play("uiClick")
-				ProgressionStore.selectTab(tab)
-			end,
-		}, {
-			Corner = React.createElement(ui.Round),
-			Edge = React.createElement(ui.Outline, { color = if active then ui.HAZARD else ui.BRONZE }),
-			Marker = if active
-				then React.createElement("Frame", {
-					AnchorPoint = Vector2.new(0.5, 1),
-					Position = UDim2.new(0.5, 0, 1, -2),
-					Size = UDim2.new(1, -8, 0, 3),
-					BackgroundColor3 = ui.HAZARD,
-					BorderSizePixel = 0,
-					ZIndex = 7,
-				})
-				else nil,
-			Previous = if index == 1
-				then React.createElement(ui.InputGlyph, {
-					action = "tabPrevious",
-					isGamepadOnly = true,
-					size = 16,
-					position = UDim2.fromOffset(-4, -4),
-					zIndex = 8,
-				})
-				else nil,
-			Next = if index == #tabs
-				then React.createElement(ui.InputGlyph, {
-					action = "tabNext",
-					isGamepadOnly = true,
-					size = 16,
-					anchorPoint = Vector2.new(1, 0),
-					position = UDim2.new(1, 4, 0, -4),
-					zIndex = 8,
-				})
-				else nil,
-		})
-	end
-	return React.createElement("Frame", {
-		Position = Parts.position(rect),
-		Size = Parts.size(rect),
-		BackgroundTransparency = 1,
-		ZIndex = 5,
-	}, children)
-end
-
-local function windowFrame(window: Parts.Window, pad: number, inset: number, content: { [string]: any })
-	content.Pad = React.createElement(ui.Pad, { amount = pad })
-	return React.createElement("Frame", {
-		Name = "SkillTreePanel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, math.floor(inset / 2)),
-		Size = UDim2.fromOffset(window.width, window.height),
-		BackgroundTransparency = 1,
-		Active = true,
-	}, {
-		Surface = React.createElement(Gothic.StoneSurface, { zIndex = 1 }),
-		Edge = React.createElement(ui.Outline, { color = ui.BRONZE }),
-		Corners = React.createElement(Gothic.CornerSpikes, { size = 9, zIndex = 4 }),
-		Content = React.createElement("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			ClipsDescendants = true,
-			ZIndex = 3,
-		}, content),
-	})
 end
 
 local function itemsOf(tab: ProgressionStore.Tab, branchId: string, profile: Progression.Profile?): { Items.Item }
@@ -379,59 +162,143 @@ local function findItem(items: { Items.Item }, id: string?): Items.Item?
 	return nil
 end
 
-local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean }): any
+-- What to say about a profile that is not there, and nil when it is.
+local function notLoadedText(values: { [string]: any }, isLoaded: boolean, unsaved: string): string?
+	if isLoaded then
+		return nil
+	end
+	return Text.t(if values[Attr.Player.ProfileStatus] == "unsaved" then unsaved else "tree.loading")
+end
+
+local function branchOptions(profile: Progression.Profile?): { Kit.Tab }
+	local options: { Kit.Tab } = {}
+	for _, id in ProgressionStore.branchIds() do
+		table.insert(options, {
+			id = id,
+			label = Text.t(`branch.{id}.name`),
+			detail = Items.branchCount(id, profile),
+		})
+	end
+	return options
+end
+
+local function isPortrait(metrics: Layout.Metrics): boolean
+	return metrics.compact and metrics.room.X < metrics.room.Y
+end
+
+-- The tree's pane in design units, which its nodes are placed by: the window less all that is around it.
+local function treeRoom(metrics: Layout.Metrics, beside: number, above: number): Vector2
+	local plan = Kit.windowPlan(metrics, Layout.inset())
+	local gap = Theme.SPACE.S
+	local header = plan.header + gap + Theme.HAIRLINE + gap
+	local tabs = plan.control + gap
+	local width, height = plan.size.X - 2 * plan.pad, plan.size.Y - 2 * plan.pad - header - tabs - above
+	if plan.isCompact then
+		return Vector2.new(width - beside, height)
+	end
+	return Vector2.new((width - Theme.SPACE.L) * GOODS_SHARE, height - plan.control - gap)
+end
+
+type Body = {
+	tab: ProgressionStore.Tab,
+	branchId: string,
+	profile: Progression.Profile?,
+	items: { Items.Item },
+	item: Items.Item?,
+	-- Where the focus starts: what is selected, or was before going back.
+	focusId: string?,
+	focusRef: any,
+	startAt: number,
+	showsGoods: boolean,
+	showsDetail: boolean,
+}
+
+-- What is for sale and its detail, under the branches on the tree's tab.
+local function sellingBody(metrics: Layout.Metrics, body: Body): { [string]: any }
+	local isCompact = metrics.compact
+	local children: { [string]: any } = {}
+	-- What the branches take from the tree: a rail at its left on a phone held sideways, lines over it on
+	-- every other screen.
+	local beside, above = 0, 0
+	if body.tab == "tree" and body.showsGoods then
+		local options = branchOptions(body.profile)
+		if isCompact and not isPortrait(metrics) then
+			beside = BranchRail.WIDTH + Theme.SPACE.S
+			children.Branches = React.createElement(BranchRail.Rail, {
+				branches = options,
+				selected = body.branchId,
+				height = treeRoom(metrics, beside, above).Y,
+				onSelect = ProgressionStore.selectBranch,
+			})
+		else
+			local columns = if isCompact then PORTRAIT_BRANCH_COLUMNS else #options
+			above = math.ceil(#options / columns) * (Kit.buttonHeight(metrics.touch) + Theme.SPACE.S)
+			children.Branches = React.createElement(Kit.Choices, {
+				name = "Branches",
+				options = options,
+				selected = body.branchId,
+				onSelect = ProgressionStore.selectBranch,
+				columns = columns,
+			})
+		end
+	end
+
+	local gap = Theme.SPACE.L
+	local position = UDim2.fromOffset(beside, above)
+	local size = if isCompact
+		then UDim2.new(1, -beside, 1, -above)
+		else UDim2.new(GOODS_SHARE, -gap * GOODS_SHARE, 1, -above)
+	if body.showsGoods and body.tab == "tree" then
+		children.Tree = React.createElement(TreePane, {
+			branchId = body.branchId,
+			items = body.items,
+			selected = if body.item then body.item.id else nil,
+			focusId = body.focusId,
+			focusRef = body.focusRef,
+			position = position,
+			size = size,
+			startAt = body.startAt,
+			room = treeRoom(metrics, beside, above),
+			onSelect = select,
+		})
+	elseif body.showsGoods then
+		-- One per tab, so each starts from its top.
+		children[`Goods_{body.tab}`] = React.createElement(CardPane.Goods, {
+			items = body.items,
+			selected = if body.item then body.item.id else nil,
+			focusId = body.focusId,
+			focusRef = body.focusRef,
+			startAt = body.startAt,
+			size = size,
+			onSelect = select,
+		})
+	end
+	if body.showsDetail then
+		local share = 1 - GOODS_SHARE
+		children.Detail = React.createElement(DetailPane, {
+			item = body.item,
+			invite = Text.t(`tree.invite.{body.tab}`),
+			balance = if body.profile then body.profile.currency else nil,
+			position = if isCompact then nil else UDim2.new(GOODS_SHARE, gap * share, 0, above),
+			size = if isCompact then UDim2.fromScale(1, 1) else UDim2.new(share, -gap * share, 1, -above),
+		})
+	end
+	return children
+end
+
+-- Mounted only while the tree is open (`Kit.Station`).
+local function TreeWindow(props: Kit.ScreenProps): any
 	local metrics = Scaled.useLayout()
-	local isOpen = hooks.useAtom(ProgressionStore.open)
+	local isGamepad = Scaled.useInput().mode == "gamepad"
 	local tab: ProgressionStore.Tab = hooks.useAtom(ProgressionStore.tab) :: any
 	local branchId = hooks.useAtom(ProgressionStore.branch)
 	local selected = hooks.useAtom(ProgressionStore.selected)
 	local pending = hooks.useAtom(ProgressionStore.pending)
 	local failed = hooks.useAtom(ProgressionStore.failed)
+	local bought = hooks.useAtom(ProgressionStore.bought)
 	local values = hooks.useAttributes(Players.LocalPlayer, PLAYER_ATTRIBUTES)
-	local pulse, setPulse = React.useBinding(0)
-	local scroll, setScroll = React.useBinding(0)
-	local firstItemRef = React.useRef(nil :: GuiObject?)
 
-	local onDismiss, isCovered = props.onDismiss, props.isCovered
-	local covered = hooks.useAtom(isCovered)
-	local close = React.useCallback(function()
-		SoundPlayer.play("uiClick")
-		onDismiss()
-	end, { onDismiss })
-
-	React.useEffect(function(): (() -> ())?
-		return if isOpen then bindGamepad(close, isCovered) else nil
-	end, { isOpen :: any, close, isCovered })
-
-	React.useEffect(function(): (() -> ())?
-		return if isOpen then closeOnDeath() else nil
-	end, { isOpen })
-
-	local focusFirst = React.useCallback(function()
-		-- `start` releases it when the store closes.
-		if
-			ProgressionStore.open()
-			and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
-			and not isCovered()
-		then
-			GuiService.SelectedObject = firstItemRef.current
-		end
-	end, { isCovered })
-
-	React.useEffect(function()
-		setScroll(0)
-		focusFirst()
-	end, { isOpen :: any, tab })
-
-	-- It opened under the settings window, which has just closed.
-	React.useEffect(function()
-		if not GuiService.SelectedObject then
-			focusFirst()
-		end
-	end, { covered })
-
-	-- A gamepad picked up with the screen already open.
-	hooks.useSignal(preferredInputChanged, focusFirst)
+	React.useEffect(closeOnDeath, {})
 
 	-- Again on every change of what is owned, so a purchase that went through settles at once.
 	React.useEffect(function(): (() -> ())?
@@ -450,100 +317,79 @@ local function SkillTree(props: { onDismiss: () -> (), isCovered: () -> boolean 
 		end
 	end, { pending :: any, values })
 
-	hooks.useSignal(RunService.Heartbeat, function()
-		if ProgressionStore.open() then
-			setPulse(0.5 + 0.4 * math.sin(os.clock() * 2 * math.pi / PULSE_SECONDS))
-		end
-	end)
-
-	if not isOpen then
-		return nil
-	end
-
-	local inset = Layout.inset()
-	local sizes = Parts.sizes(metrics)
-	local window = Parts.window(metrics, sizes, inset, tab == "tree")
+	local isCompact = metrics.compact
+	local sells = tab ~= "feat"
 	local profile = profileOf(values)
 	local items = itemsOf(tab, branchId, profile)
 	local item = findItem(items, selected)
-	local notLoaded: string? = nil
-	if not profile then
-		notLoaded = if values[Attr.Player.ProfileStatus] == "unsaved"
-			then Text.t("tree.unsavedBuy")
-			else Text.t("tree.loading")
-	end
-	local function onScroll(frame: ScrollingFrame)
-		-- `CanvasPosition` is in pixels and the rows are in design units.
-		setScroll(frame.CanvasPosition.Y / metrics.scale)
-	end
+	-- A compact screen shows one pane: what there is, then the detail of what was pressed.
+	local isStep = isCompact and item ~= nil
+	local showsDetail = sells and (not isCompact or isStep)
+	local listRef = if isStep then nil else props.focusRef
 
-	local content: { [string]: any } = {
-		Header = header(sizes, profile, close),
-		Tabs = tabBar(sizes, window.tabs, tab),
-	}
-	if tab == "feat" then
-		local isUnsaved = values[Attr.Player.ProfileStatus] == "unsaved"
-		local saved = featsOf(values)
-		content.Feats = FeatPane.List({
-			rect = window.whole,
-			sizes = sizes,
-			items = Items.ofFeats(saved),
-			notLoaded = if saved then nil elseif isUnsaved then Text.t("tree.unsaved") else Text.t("tree.loading"),
-			scroll = scroll,
-			onScroll = onScroll,
-			firstItemRef = firstItemRef,
+	local children: { [string]: any }
+	local isLoaded = profile ~= nil
+	if sells then
+		children = sellingBody(metrics, {
+			tab = tab,
+			branchId = branchId,
+			profile = profile,
+			items = items,
+			item = item,
+			focusId = selected or ProgressionStore.last(),
+			focusRef = listRef,
+			startAt = ProgressionStore.lastScroll(),
+			showsGoods = not isStep,
+			showsDetail = showsDetail,
 		})
 	else
-		content.Detail = DetailPane.Detail({
-			rect = window.detail,
-			sizes = sizes,
-			tab = tab,
+		local saved = featsOf(values)
+		isLoaded = saved ~= nil
+		children = {
+			Feats = React.createElement(CardPane.Feats, { items = Items.ofFeats(saved), focusRef = listRef }),
+		}
+	end
+
+	local status = notLoadedText(values, isLoaded, "tree.unsaved")
+	-- The first step of a compact screen has nothing to buy yet, so it keeps the room.
+	local footer: Kit.Footer? = if showsDetail
+		then Offer({
 			item = item,
-			standing = if item then ProgressionStore.standing(pending, failed, item.kind, item.id) else "none",
+			standing = if item then ProgressionStore.standing(pending, failed, bought, item.kind, item.id) else "none",
 			balance = if profile then profile.currency else 0,
-			notLoaded = notLoaded,
+			notLoaded = notLoadedText(values, profile ~= nil, "tree.unsavedBuy"),
 			-- Not known yet is not switched off: the server decides either way.
 			paused = values[PURCHASES_FLAG] == false,
 			onBuy = buy,
 		})
-	end
-	if window.branches then
-		content.Branches = TreePane.Branches({
-			rect = window.branches,
-			columns = window.branchColumns,
-			sizes = sizes,
-			branchId = branchId,
-			profile = profile,
-			onSelect = click(ProgressionStore.selectBranch),
-		})
-		content.Tree = TreePane.Tree({
-			rect = window.items,
-			sizes = sizes,
-			branchId = branchId,
-			items = items,
-			selected = selected,
-			pulse = pulse,
-			scroll = scroll,
-			onScroll = onScroll,
-			firstItemRef = firstItemRef,
-			onSelect = click(ProgressionStore.select),
-		})
-	elseif tab ~= "feat" then
-		-- One list per tab, so each starts from its top.
-		content[`List_{tab}`] = ListPane.List({
-			rect = window.items,
-			sizes = sizes,
-			items = items,
-			selected = selected,
-			scroll = scroll,
-			onScroll = onScroll,
-			firstItemRef = firstItemRef,
-			onSelect = click(ProgressionStore.select),
-		})
-	end
+		else nil
 
 	return React.createElement(Scaled.Frame, nil, {
-		Panel = windowFrame(window, sizes.pad, inset, content),
+		Window = React.createElement(Kit.Window, {
+			name = "SkillTreePanel",
+			title = Text.t("tree.title"),
+			-- Said once: beside the button when that is why it is disabled.
+			subtitle = if footer and footer.reason == status then nil else status,
+			onClose = props.onClose,
+			onBack = if isStep then ProgressionStore.deselect else nil,
+			isCovered = props.isCovered,
+			focusRef = props.focusRef,
+			currency = React.createElement(Kit.Currency, {
+				name = "Balance",
+				amount = if profile then Text.number(profile.currency) else Items.WORDS.unknown,
+				isOff = profile == nil,
+			}),
+			tabs = if isStep
+				then nil
+				else React.createElement(Kit.Tabs, {
+					name = "SkillTree",
+					tabs = if isGamepad and isPortrait(metrics) then PORTRAIT_TABS else TABS,
+					selected = tab :: string,
+					onSelect = ProgressionStore.selectTab :: any,
+					isActive = not props.isCovered,
+				}),
+			footer = footer,
+		}, children),
 	})
 end
 
@@ -553,18 +399,15 @@ local screen = {}
 -- `ProgressionStore.setOpen(false)`. `isCovered` says whether the settings window is open over this
 -- screen: the focus and the keys are then that window's.
 function screen.start(deps: { onDismiss: () -> (), isCovered: () -> boolean }): UI.Screen
-	local mounted = UI.mount("SkillTree", function()
-		return React.createElement(SkillTree, { onDismiss = deps.onDismiss, isCovered = deps.isCovered })
-	end, { displayOrder = DISPLAY_ORDER })
-
-	-- However it closes, and before React takes the focused button away.
-	Charm.subscribe(ProgressionStore.open, function(isOpen: boolean)
-		local focused = GuiService.SelectedObject
-		if not isOpen and focused and focused:IsDescendantOf(mounted.gui) then
-			GuiService.SelectedObject = nil
-		end
-	end)
-	return mounted
+	return UI.mount("SkillTree", function()
+		return React.createElement(Kit.Station, {
+			name = "SkillTree",
+			open = ProgressionStore.open,
+			onClose = deps.onDismiss,
+			isCovered = deps.isCovered,
+			screen = TreeWindow,
+		})
+	end, { layer = "STATION" })
 end
 
 return screen

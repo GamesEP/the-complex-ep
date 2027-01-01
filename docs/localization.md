@@ -62,7 +62,8 @@ The reason Roblox gives for a failed teleport is passed on as it comes: it is Ro
 ## The two exceptions
 
 - **The curtain** (`src/first/Curtain.luau`) has its own few words in both languages. It is drawn before
-  ReplicatedStorage has arrived, so the tables are not there to read.
+  ReplicatedStorage has arrived, so the tables are not there to read. Its colours and fonts come from
+  `src/first/Tokens.luau` for the same reason.
 - **Text in a place file** is replaced when the client meets it. Today that is only the Lobby's prompts:
   `HubZones` writes `prompt.<stand>.action` and `.object` over what Studio saved. No sign or label in
   `places/`, `assets/kits/` or `assets/models/` has words.

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Resultado de la run · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules. Only the facts give way: they scroll, and the squad, the blessings and the buttons
+     stay. The script below sets --middle, --facts and --bar with the sums of shared/features/run/ResultPlan.luau. */
+  .k-moment.group { --w: var(--window-width); }
+  .k-moment-words { min-height: 0; }
+  .k-moment-words > * { flex: none; }
+  .middle { display: flex; gap: var(--space-xl); height: var(--middle); text-align: left; }
+  .facts-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
+  .facts { position: relative; flex: none; height: var(--facts); }
+  .lists { display: flex; gap: var(--space-xl); height: 100%; overflow-y: auto; scrollbar-width: none; }
+  .column { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-s); }
+  /* What scrolls shows its bar, and what was earned stands under it. */
+  .bar, .pinned { display: none; }
+  .scrolls .bar { display: block; position: absolute; top: 0; right: 0; width: var(--space-xs); height: var(--bar); background: var(--bronze); }
+  .scrolls .lists { padding-right: calc(var(--space-xs) + var(--space-s)); }
+  .pinned { flex-direction: column; gap: var(--space-xs); align-self: flex-end; margin-right: calc(var(--space-xs) + var(--space-s)); width: calc((100% - var(--space-xs) - var(--space-s) - var(--space-xl)) / 2); }
+  .scrolls.pins .pinned { display: flex; }
+  .scrolls.pins .lists .total { display: none; }
+  .is-compact .group .pinned, .is-portrait .pinned { width: calc(100% - var(--space-xs) - var(--space-s)); }
+  .is-wide .group .facts-side { flex: 2 1 var(--space-xl); }
+  .is-wide .group .squad { flex: 1 1 0; }
+  .squad { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-s); }
+  /* As wide as its own words: a short status never cuts a title. */
+  .squad > .k-row { --trail: max-content; }
+  .line-row { display: none; }
+  /* A phone: no eyebrow, no subtitle, and a teammate is one line. */
+  .is-compact :is(.k-moment-eyebrow, .subtitle, .group .summary-head, .squad > .k-section, .squad > .k-row) { display: none; }
+  .is-compact .squad { gap: var(--space-xs); }
+  .is-compact .is-tight .squad { gap: var(--space-xxs); }
+  .is-compact .line-row { display: grid; grid-template-columns: 32% 40% 28%; flex: none; }
+  .line-row > span { padding-right: var(--space-s); }
+  .line-row > span:last-child { padding-right: 0; text-align: right; }
+  /* Beside the squad the two lists are one under the other, and on a phone held upright they always are. */
+  .is-compact .group .lists, .is-portrait .lists { flex-direction: column; gap: var(--space-l); }
+  .is-compact .group .lists > .column, .is-portrait .lists > .column { flex: none; }
+  .is-portrait .middle { flex-direction: column; gap: var(--space-l); }
+  .is-portrait .middle > * { flex: none; }
+  .next { display: flex; flex-direction: column; gap: var(--space-s); text-align: left; }
+  .next .k-grid { --cell: var(--control-row); }
+  .next .k-grid > .k-row { height: 100%; }
+  .next-head { display: none; }
+  .is-compact:not(.is-portrait) .next { flex-direction: row; align-items: center; gap: var(--space-l); }
+  .is-compact:not(.is-portrait) .next > .k-section { display: none; }
+  .is-compact:not(.is-portrait) .next > .next-head { display: block; flex: none; width: 128px; }
+  .is-compact:not(.is-portrait) .next > .k-grid { flex: 1 1 0; }
+  .is-portrait .next .k-grid { --columns: 2 !important; }
+  /* Kit.Toast of RunNotice goes where the kit says (.at-fight, .at-cards, .at-dialog). */
+  /* What a fight has under it: the vitals with three teammates, the sector, the style rank and the settings. */
+  .ghost { position: absolute; display: grid; place-items: center; color: var(--muted); border-radius: var(--corner); box-shadow: 0 0 0 var(--hairline) var(--iron-light); top: calc(var(--inset) + var(--margin)); }
+  .ghost { --vitals: 214px; --rank: 112px; --right: calc(var(--margin) + var(--control-hit) + var(--space-s)); }
+  .is-compact .ghost { --vitals: min(176px, calc(var(--room-w) * .34)); }
+  .is-portrait .ghost { --rank: 72px; }
+  .ghost.vitals { left: var(--margin); width: var(--vitals); height: 145px; }
+  .ghost.sector { left: 50%; width: 320px; height: calc(var(--space-s) + var(--leading-data) + var(--leading-label)); transform: translateX(-50%); }
+  .is-portrait .ghost.sector { left: calc(var(--margin) + var(--vitals) + var(--space-s)); width: calc(var(--room-w) - var(--vitals) - var(--margin) - var(--right) - var(--rank) - 2 * var(--space-s)); transform: none; }
+  .ghost.rank { right: var(--right); width: var(--rank); height: 69px; }
+  .ghost.menu { right: var(--margin); width: var(--control-hit); height: var(--control-hit); }
+</style>
+</head>
+<!-- Built as: src/client/features/run/ui/{RunResult,ResultRead,RunSummary,RunEarnings,ReplayPanel,NextBlessings,RunNotice}.luau and src/shared/features/run/ResultPlan.luau -->
+<body data-screen="Resultado de la run · diseño" data-source="src/client/features/run/ui/"
+      data-backdrop="run" data-home="../index.html">
+
+<script>
+(function () {
+  var ES = {
+    win: "Fortaleza purgada", loss: "Caída en combate", winBadge: "Planta 05/05  ·  Santuario purgado", lossBadge: "Planta 03/05  ·  Compañía caída",
+    winLine: "Has vencido a OhMyGon y purgado las 5 plantas de la fortaleza.", lossLine: "Vuelve a intentarlo con una nueva senda de reliquias y dones.",
+    summary: "Resumen", ashes: "Cenizas", squad: "Escuadrón", next: "Para la próxima run",
+    facts: ["Salas purgadas", "Tiempo de incursión", "Enemigos abatidos", "Dificultad", "Estilo (media · mejor)"],
+    earned: { enemies: "Enemigos", rooms: "Salas", floors: "Plantas", bosses: "Jefes", protocols: "Protocolos", blessing: "Fortuna", boost: "Impulso", trial: "Reto semanal" },
+    total: "Cenizas ganadas", wallet: "Saldo", unsaved: "Esta partida no se pudo guardar: no suma Cenizas.", tiers: ["Normal", "Difícil"],
+    status: { "": "Eligiendo…", again: "Listo", leave: "Al Lobby" },
+    again: "Otra vez", solo: "Reintentar run", leave: "Ir al Lobby", now: "Salir ya", loading: "Cargando…", travelling: "Viajando…",
+    waiting: "Esperando a que los demás vuelvan al Lobby…", failed: "No se pudo volver al Lobby. Inténtalo de nuevo.",
+    covered: "COMBATE: YA LO CUBRE OTRO, TU CARGA NO SE GASTA", bless: { edge: "Filo", bulwark: "Baluarte", wind: "Viento", fortune: "Fortuna" },
+    titles: ["Azote de Jefes", "Muro Vivo", "Testigo de la Purga", "Lealtad de Hierro"], own: "Danza de Acero · El estilo más alto",
+  };
+  var EN = {
+    win: "Fortress purged", loss: "Fallen in battle", winBadge: "Floor 05/05  ·  Sanctuary purged", lossBadge: "Floor 03/05  ·  Company fallen",
+    winLine: "You defeated OhMyGon and purged the fortress's 5 floors.", lossLine: "Try again down a new path of relics and gifts.",
+    summary: "Summary", ashes: "Ashes", squad: "Squad", next: "For the next run",
+    facts: ["Rooms purged", "Run time", "Enemies slain", "Difficulty", "Style (average · best)"],
+    earned: { enemies: "Enemies", rooms: "Rooms", floors: "Floors", bosses: "Bosses", protocols: "Protocols", blessing: "Fortune", boost: "Boost", trial: "Weekly trial" },
+    total: "Ashes earned", wallet: "Balance", unsaved: "This run could not be saved: it adds no Ashes.", tiers: ["Normal", "Hard"],
+    status: { "": "Choosing…", again: "Ready", leave: "To Lobby" },
+    again: "Again", solo: "Retry run", leave: "To Lobby", now: "Leave now", loading: "Loading…", travelling: "Travelling…",
+    waiting: "Waiting for the others to return to the Lobby…", failed: "Could not return to the Lobby. Try again.",
+    covered: "COMBAT: ALREADY COVERED, YOUR CHARGE IS KEPT", bless: { edge: "Edge", bulwark: "Bulwark", wind: "Wind", fortune: "Fortune" },
+    titles: ["Bane of Bosses", "Living Wall", "Witness of the Purge", "Iron Loyalty"], own: "Dance of Steel · The highest style",
+  };
+  var WIN = { rooms: "25 / 25", time: "31:42", kills: "412", style: "A · SS" }, LOSS = { rooms: "12 / 25", time: "14:08", kills: "187", style: "B · S" };
+  var PAID = { enemies: "412", rooms: "375", floors: "250", bosses: "500", total: "1.537", wallet: "2.431" };
+  var PAID_LOSS = { enemies: "187", rooms: "243", floors: "135", bosses: "270", total: "835", wallet: "1.729" };
+  var PAID_ALL = { enemies: "412", rooms: "375", floors: "250", bosses: "500", protocols: "307", blessing: "769", boost: "1.537", trial: "300", total: "4.450", wallet: "6.881" };
+  var NAMES = ["Ana", "Bruno", "CaroLaGuardiana", "Dani"];
+  var ALL = [["edge", 2, true], ["bulwark", 1], ["wind", 3], ["fortune", 1, true]];
+
+  function fact(name, label, value, tone) {
+    return '<div class="k-fact ' + (/^earned/.test(name) ? "source" : name) + '" data-m="Fact_' + name + '"><span class="k-fact-label">' + label + "</span><span" + (tone ? ' style="--tone: var(' + tone + '); color: var(--text-tone)"' : "") + ">" + value + "</span></div>";
+  }
+  function summary(s, t) {
+    var run = s.win ? WIN : LOSS;
+    return '<div class="column" data-m="Summary"><div class="k-section summary-head">' + t.summary + '</div><div class="k-facts">' +
+      fact("rooms", t.facts[0], run.rooms, s.win ? "--vital" : "--danger") + fact("time", t.facts[1], run.time) + fact("kills", t.facts[2], run.kills) +
+      fact("difficulty", t.facts[3], t.tiers[s.win ? 0 : 1].toUpperCase(), s.win ? "--focus" : "--ember") + fact("style", t.facts[4], run.style) +
+      (s.credits || []).map(function (c, i) { return '<span class="t-body c-gold truncate credit" data-m="Credit_' + (i + 1) + '">' + c + "</span>"; }).join("") + "</div></div>";
+  }
+  function ashes(s, t) {
+    var e = s.earned;
+    var inside = e ? '<div class="k-facts">' + Object.keys(t.earned).filter(function (k) { return e[k]; }).map(function (k) {
+      return fact("earned_" + k, t.earned[k], "+" + e[k], k === "trial" ? "--gold-old" : "");
+    }).join("") + '<div class="k-divider"></div>' + fact("total", t.total, "+" + e.total, "--vital") +
+      '<div class="k-fact" data-m="Fact_wallet"><span class="k-fact-label">' + t.wallet + '</span><span class="k-currency">' + e.wallet + "</span></div></div>"
+      : '<span class="t-body" data-m="Unsaved">' + t.unsaved + "</span>";
+    return '<div class="column" data-m="Ashes"><div class="k-section">' + t.ashes + "</div>" + inside + "</div>";
+  }
+  function pinned(s, t) {
+    return s.earned ? '<div class="pinned"><div class="k-divider"></div>' + fact("total", t.total, "+" + s.earned.total, "--vital") + "</div>" : "";
+  }
+  function squad(s, t) {
+    return '<div class="squad" data-m="Squad"><div class="k-section">' + t.squad + "</div>" + s.votes.map(function (v, i) {
+      var tone = v === "again" ? "--vital" : "--muted", name = "Member_" + (i + 1);
+      return '<div class="k-row is-static" data-m="' + name + '"><span class="k-row-text"><span class="k-row-title">' + NAMES[i] + '</span><span class="k-row-label" style="--tone: var(--gold-old)">' + t.titles[i] + "</span></span>" +
+        '<span class="k-row-trailing"><span class="k-tag" style="--tone: var(' + tone + ')">' + t.status[v] + "</span></span></div>" +
+        '<div class="line-row" data-m="' + name + '"><span class="t-body truncate">' + NAMES[i] + '</span><span class="t-body c-gold truncate">' + t.titles[i] + '</span><span class="t-label upper truncate" style="color: var(' + tone + ')">' + t.status[v] + "</span></div>";
+    }).join("") + "</div>";
+  }
+  function next(s, t) {
+    if (!s.options) return "";
+    var columns = Math.max(s.options.length, 2);
+    return '<div class="next" data-m="NextBlessings"><div class="k-section">' + t.next + '</div><span class="next-head t-label c-gold upper">' + t.next + '</span><div class="k-grid" style="--columns: ' + columns + '">' +
+      s.options.map(function (o) {
+        return '<button class="k-row" data-m="Bless_' + o[0] + '"><span class="k-check' + (o[2] ? " is-on" : "") + '"></span><span class="k-row-text"><span class="k-row-title">' + t.bless[o[0]] + " ×" + o[1] + "</span></span></button>";
+      }).join("") + "</div></div>" + (s.covered ? '<span class="t-label c-muted covered" data-m="Covered">' + t.covered + "</span>" : "");
+  }
+  function result(s) {
+    var t = s.en ? EN : ES, isGroup = !!s.votes, tone = s.win ? "--vital" : "--danger", again = s.again || [isGroup ? t.again + " · " + s.left + " s" : t.solo];
+    var leave = s.leave || [t.leave];
+    return '<div class="k-scrim modal"></div><div class="k-moment stone' + (isGroup ? " group" : "") + '" data-m="RunResult"><i class="spikes"></i><i class="skull-crest" style="--accent: var(' + tone + ')"></i>' +
+      '<div class="k-moment-words"><span class="k-moment-eyebrow" data-m="Eyebrow">' + (s.win ? t.winBadge : t.lossBadge) + '</span><h1 class="k-moment-title" style="--tone: var(' + tone + ')" data-m="Title">' + (s.win ? t.win : t.loss) + "</h1>" +
+      (isGroup ? "" : '<span class="t-body c-gold truncate own" data-m="OwnTitle">' + t.own + "</span>") +
+      '<span class="t-body c-parchment truncate subtitle" data-m="Subtitle">' + (s.win ? t.winLine : t.lossLine) + "</span>" +
+      '<div class="middle" data-m="Middle"><div class="facts-side"><div class="facts" data-m="Facts"><div class="lists">' + summary(s, t) + ashes(s, t) + '</div><i class="bar"></i></div>' + pinned(s, t) + "</div>" + (isGroup ? squad(s, t) : "") + "</div>" + next(s, t) + "</div>" +
+      '<div class="k-actions">' + (s.reason ? '<span class="k-reason" style="--tone: var(' + (s.reason === "failed" ? "--ember" : "--muted") + ')" data-m="Reason">' + t[s.reason] + "</span>" : "") +
+      '<button class="k-btn' + (leave[1] ? " is-busy" : "") + '" data-m="ReturnHubButton">' + leave[0] + "</button>" +
+      '<button class="k-btn primary is-focus' + (again[1] ? " is-busy" : "") + '" data-m="RetryButton">' + again[0] + (isGroup ? "" : '<span class="k-glyph" data-action="confirm" data-keyboard-only></span>') + "</button></div></div>";
+  }
+  function toast(name, text, tone, action, over) {
+    return '<div class="k-panel k-toast ' + (over ? "at-dialog" : "at-fight") + '" data-m="' + name + '" style="--tone: var(' + tone + ')">' + text + (action ? '<div class="line"><button class="k-btn inline" data-m="Retry">' + action + "</button></div>" : "") + "</div>";
+  }
+  // Named as the HUD's own instances are.
+  var HUD = [["vitals", "VitalsColumn", "VIDA"], ["sector", "Sector", "SECTOR"], ["rank", "StyleBadge", "S"], ["menu", "SettingsButton", "≡"]].map(function (g) {
+    return '<div class="ghost t-label ' + g[0] + '" data-m="' + g[1] + '">' + g[2] + "</div>";
+  }).join("");
+  var FEAT = toast("RunNews", "Hazaña: Primer Descenso · +50 Cenizas", "--kinetic", "", true);
+  var SOLO_WIN = { win: true, earned: PAID }, CREDITS = ["Bendición del Filo, de Ana", "Bendición de la Fortuna, de Ana"];
+  var STATES = [
+    ["victory", "Victoria", result(SOLO_WIN)],
+    ["defeat", "Derrota", result({ earned: PAID_LOSS })],
+    ["earnings-full", "Todas las líneas", result({ win: true, earned: PAID_ALL, credits: CREDITS, options: [["bulwark", 2, true], ["fortune", 1]] })],
+    ["unsaved", "Sin guardar", result({})],
+    ["solo-failed", "Viaje fallido, en solitario", result({ earned: PAID_LOSS, reason: "failed" })],
+    ["loading", "Empieza otra", result({ win: true, earned: PAID, again: [ES.loading, 1] })],
+    ["group", "En grupo", result({ win: true, earned: PAID, votes: ["", "again", "leave", ""], left: 27 })],
+    ["group-voted", "Votó otra vez", result({ win: true, earned: PAID, votes: ["again", "again", "", "again"], again: [ES.again + " · 18 s", 1] })],
+    ["group-leave", "Salir ya", result({ earned: PAID_LOSS, votes: ["leave", "again", "", "leave"], left: 21, leave: [ES.now] })],
+    ["waiting", "Esperando a los que se van", result({ win: true, earned: PAID, votes: ["again", "again", "leave", "again"], again: [ES.loading, 1], reason: "waiting" })],
+    ["travelling", "Viajando", result({ earned: PAID_LOSS, votes: ["leave", "again", "leave", ""], again: [ES.travelling, 1], leave: [ES.travelling, 1] })],
+    ["travel-failed", "Viaje fallido", result({ earned: PAID_LOSS, votes: ["", "again", "", ""], left: 9, reason: "failed", options: ALL })],
+    ["covered", "Bendición cubierta", result({ win: true, earned: PAID_ALL, credits: CREDITS, votes: ["", "again", "", "again"], left: 24, options: ALL, covered: true })],
+    ["en-solo", "Inglés", result({ en: true, earned: PAID_LOSS, options: [["bulwark", 2, true]] })],
+    ["en-group", "Inglés, en grupo", result({ en: true, win: true, earned: PAID_ALL, votes: ["", "again", "leave", ""], left: 27, options: ALL, covered: true })],
+    ["notice-returning", "Aviso: volviendo", HUD + toast("ReturnNotice", "Volviendo al Lobby…", "--kinetic")],
+    ["notice-failed", "Aviso: el viaje falló", HUD + toast("ReturnNotice", "No pudimos llevarte al Lobby. Sigues en la run.", "--ember", "Reintentar")],
+    ["notice-warning", "Aviso: protocolos", HUD + toast("RunNews", "Protocolos desactivados: el progreso de Bruno aún no carga.", "--ember")],
+    ["notice-cards", "Aviso con cartas por elegir", HUD + toast("RunNews", "Tu revivir queda guardado: úsalo gratis en otra caída.", "--kinetic").replace("at-fight", "at-cards")],
+    ["notice-result", "Aviso sobre el resultado", result(SOLO_WIN) + FEAT],
+  ];
+  document.body.insertAdjacentHTML("beforeend", STATES.map(function (s) { return '<section data-state="' + s[0] + '" data-label="' + s[1] + '">' + s[2] + "</section>"; }).join(""));
+
+  // ResultPlan.of. A screen too low for the squad also loses the subtitle and the line under the blessings, and then
+  // these scroll with the facts; no device of the stage is that low.
+  document.addEventListener("mk:render", function (event) {
+    var moment = document.querySelector("section.is-active .k-moment");
+    if (!moment) return;
+    var m = event.detail.metrics, portrait = m.compact && m.roomW < m.roomH, style = getComputedStyle(moment);
+    function token(name) { return parseFloat(style.getPropertyValue("--" + name)); }
+    function find(selector) { return moment.querySelector(selector); }
+    function count(selector) { return moment.querySelectorAll(selector).length; }
+    var xs = token("space-xs"), s = token("space-s"), line = token("leading-body"), label = token("leading-label"), number = token("leading-data");
+    var button = event.detail.touch ? 60 : 40, row = event.detail.touch ? 60 : 44, head = label + xs + 1 + s;
+    var members = count(".squad > .k-row"), options = count(".next .k-row"), earned = count(".lists .total") > 0;
+    var stacked = m.compact && (members > 0 || portrait), beside = m.compact && !portrait;
+
+    // Kit.momentRoom
+    var height = m.roomH - 58 / m.scale - 2 * (m.compact ? 12 : 20) - 3 * token("space-xl") - token("leading-hero") - s;
+    height -= m.compact ? 2 * button + s : button + label + s;
+    if (find(".k-reason")) height -= (portrait ? 2 : 1) * label + s;
+    height = Math.floor(height);
+    // What is around the middle
+    if (find(".own")) height -= line + s;
+    if (!m.compact) height -= line + s;
+    if (options) {
+      var rows = Math.ceil(options / (portrait ? 2 : Math.max(options, 2)));
+      height -= s + (beside ? row : head + rows * row + (rows - 1) * token("space-m"));
+      if (find(".covered")) height -= s + (portrait ? 2 : 1) * label;
+    }
+    var squad = !members ? 0 : m.compact ? members * line + (members - 1) * xs : head + members * row + (members - 1) * s;
+    moment.classList.toggle("is-tight", m.compact && height < (portrait ? 0 : squad));
+    if (moment.classList.contains("is-tight")) squad -= (members - 1) * token("space-xxs");
+    var under = portrait && members ? token("space-l") + squad : 0, side = portrait ? 0 : squad;
+
+    function lists(pins) {
+      function add(lines, top, heights) {
+        heights.forEach(function (h, i) { top += i ? xs : 0; lines.push([top, h]); top += h; });
+        return top;
+      }
+      function many(n) { return Array(n).fill(number); }
+      var first = [], second = [];
+      var end = add(first, m.compact && members ? 0 : head, many(5 + count(".lists .credit")));
+      var ashes = earned ? many(count(".lists .source")).concat([1], many(pins ? 1 : 2)) : [2 * line];
+      if (stacked) return { lines: first, end: add(first, end + token("space-l") + head, ashes) };
+      var other = add(second, head, ashes);
+      return { lines: other > end ? second : first, end: Math.max(end, other) };
+    }
+    var all = lists(false), most = Math.max(height - under, side), scrolls = all.end > most, pin = scrolls && earned ? 2 * xs + 1 + number : 0;
+    var facts = all.end;
+    if (scrolls) {
+      all = lists(earned);
+      facts = Math.max.apply(null, all.lines.map(function (l) { var at = Math.floor(l[0] + l[1] / 2); return at <= most - pin && l[1] > 1 ? at : 0; }));
+    }
+    moment.classList.toggle("scrolls", scrolls);
+    moment.classList.toggle("pins", pin > 0);
+    moment.style.setProperty("--middle", under + Math.max(side, facts + pin) + "px");
+    moment.style.setProperty("--facts", facts + "px");
+    moment.style.setProperty("--bar", facts * facts / all.end + "px");
+  });
+})();
+</script>
+</body>
+</html>

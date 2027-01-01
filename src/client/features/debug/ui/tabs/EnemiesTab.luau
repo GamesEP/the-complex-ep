@@ -1,3 +1,4 @@
+--!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Packages = ReplicatedStorage:WaitForChild("Packages")
@@ -10,9 +11,11 @@ local DebugCommands = require(Shared.features.debug.DebugCommands)
 
 local Client = script:FindFirstAncestor("Client")
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local DevPrimitives = require(script.Parent.Parent.DevPrimitives)
+
+local Theme = Kit.Theme
 
 local WORLD_ATTRS = {
 	Attr.World.DebugAiMode,
@@ -33,7 +36,7 @@ local function buildCatalogButtons(
 		buttons[`Enemy_{i}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = entry.label,
 			active = i == selectedIdx,
-			accent = if entry.isBoss then ui.STRIKE else ui.HAZARD,
+			tone = if entry.isBoss then Theme.DANGER else nil,
 			order = i,
 			onActivated = function()
 				onSelect(i)
@@ -49,7 +52,6 @@ local function buildCountButtons(spawnCount: number, onSelect: (number) -> ()): 
 		buttons[`Count_{n}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = `x{n}`,
 			active = spawnCount == n,
-			accent = ui.KINETIC,
 			order = i,
 			onActivated = function()
 				onSelect(n)
@@ -63,8 +65,7 @@ local function buildSpawnButtons(selected: DebugCommands.EnemyCatalogEntry?, spa
 	return {
 		Spawn = React.createElement(DevPrimitives.ChipButton, {
 			text = `Spawn {spawnCount}x {if selected then selected.label else "Enemy"}`,
-			active = true,
-			accent = ui.HAZARD,
+			tone = Theme.VITAL,
 			order = 1,
 			onActivated = function()
 				if selected then
@@ -78,7 +79,6 @@ local function buildSpawnButtons(selected: DebugCommands.EnemyCatalogEntry?, spa
 		}),
 		Dummy = React.createElement(DevPrimitives.ChipButton, {
 			text = "Spawn Dummy (9999 HP)",
-			accent = ui.VITAL,
 			order = 2,
 			onActivated = function()
 				DevPrimitives.send("spawnDummy", {})
@@ -86,7 +86,7 @@ local function buildSpawnButtons(selected: DebugCommands.EnemyCatalogEntry?, spa
 		}),
 		KillAll = React.createElement(DevPrimitives.ChipButton, {
 			text = "Kill All",
-			accent = ui.STRIKE,
+			tone = Theme.DANGER,
 			order = 3,
 			onActivated = function()
 				DevPrimitives.send("killAllEnemies", {})
@@ -108,7 +108,6 @@ local function buildAiModeButtons(aiMode: string): { [string]: any }
 		NoAttack = React.createElement(DevPrimitives.ChipButton, {
 			text = "Sin Ataques",
 			active = aiMode == "noAttack",
-			accent = ui.HEAVY,
 			order = 2,
 			onActivated = function()
 				DevPrimitives.send("setAiMode", { mode = "noAttack" })
@@ -117,7 +116,6 @@ local function buildAiModeButtons(aiMode: string): { [string]: any }
 		Frozen = React.createElement(DevPrimitives.ChipButton, {
 			text = "Congelada",
 			active = aiMode == "frozen",
-			accent = ui.KINETIC,
 			order = 3,
 			onActivated = function()
 				DevPrimitives.send("setAiMode", { mode = "frozen" })
@@ -137,7 +135,7 @@ local function buildSpecialButtons(): { [string]: any }
 		}),
 		Cone = React.createElement(DevPrimitives.ChipButton, {
 			text = "Oh: Cono",
-			accent = ui.STRIKE,
+			tone = Theme.DANGER,
 			order = 2,
 			onActivated = function()
 				DevPrimitives.send("forceSpecial", { move = "cone" })
@@ -145,7 +143,7 @@ local function buildSpecialButtons(): { [string]: any }
 		}),
 		Leap = React.createElement(DevPrimitives.ChipButton, {
 			text = "Oh: Salto",
-			accent = ui.STRIKE,
+			tone = Theme.DANGER,
 			order = 3,
 			onActivated = function()
 				DevPrimitives.send("forceSpecial", { move = "leap" })
@@ -153,7 +151,7 @@ local function buildSpecialButtons(): { [string]: any }
 		}),
 		Nova = React.createElement(DevPrimitives.ChipButton, {
 			text = "Oh: Pulso",
-			accent = ui.STRIKE,
+			tone = Theme.DANGER,
 			order = 4,
 			onActivated = function()
 				DevPrimitives.send("forceSpecial", { move = "nova" })
@@ -167,7 +165,7 @@ local function buildBossHpButtons(): { [string]: any }
 	for i, pct in ipairs(BOSS_HP_STEPS) do
 		buttons[`BossHp_{i}`] = React.createElement(DevPrimitives.ChipButton, {
 			text = `{math.floor(pct * 100)}%`,
-			accent = ui.STRIKE,
+			tone = Theme.DANGER,
 			order = i,
 			onActivated = function()
 				DevPrimitives.send("setBossHpPercent", { percent = pct })
@@ -186,56 +184,65 @@ local function EnemiesTab(props: { world: Instance })
 	local aiMode = world.DebugAiMode or "normal"
 	local selected = catalog[selectedIdx] or catalog[1]
 
-	return React.createElement("Frame", {
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, {
-		Layout = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Status = React.createElement(ui.Title, {
+	return React.createElement(Kit.Stack, { name = "EnemiesTab" }, {
+		Status = React.createElement(DevPrimitives.Line, {
+			name = "Status",
 			text = `Activos: {world.EnemiesLeft or 0}/{Config.DEBUG_MAX_SPAWN_COUNT} · IA: {tostring(aiMode):upper()}`,
-			font = ui.MONO_FONT,
-			textSize = 11,
-			color = ui.KINETIC,
-			order = 1,
+			color = Theme.DEV_ACCENT,
+			layoutOrder = 1,
 		}),
 
 		CatalogHeader = React.createElement(
 			DevPrimitives.SectionHeader,
-			{ text = "Tipo y Variante de Arma", order = 2 }
+			{ name = "CatalogHeader", text = "Tipo y Variante de Arma", order = 2 }
 		),
 		CatalogRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 3 },
+			{ name = "CatalogRow", order = 3 },
 			buildCatalogButtons(catalog, selectedIdx, setSelectedIdx)
 		),
 
-		CountHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Cantidad y Spawn", order = 4 }),
+		CountHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "CountHeader", text = "Cantidad y Spawn", order = 4 }
+		),
 		CountRow = React.createElement(
 			DevPrimitives.WrapRow,
-			{ order = 5 },
+			{ name = "CountRow", order = 5 },
 			buildCountButtons(spawnCount, setSpawnCount)
 		),
-		SpawnRow = React.createElement(DevPrimitives.WrapRow, { order = 6 }, buildSpawnButtons(selected, spawnCount)),
+		SpawnRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "SpawnRow", order = 6 },
+			buildSpawnButtons(selected, spawnCount)
+		),
 
-		AiHeader = React.createElement(DevPrimitives.SectionHeader, { text = "Modo de IA", order = 7 }),
-		AiRow = React.createElement(DevPrimitives.WrapRow, { order = 8 }, buildAiModeButtons(aiMode)),
+		AiHeader = React.createElement(
+			DevPrimitives.SectionHeader,
+			{ name = "AiHeader", text = "Modo de IA", order = 7 }
+		),
+		AiRow = React.createElement(DevPrimitives.WrapRow, { name = "AiRow", order = 8 }, buildAiModeButtons(aiMode)),
 
 		SpecialHeader = React.createElement(
 			DevPrimitives.SectionHeader,
-			{ text = "Forzar Especial / Boss Oh", order = 9 }
+			{ name = "SpecialHeader", text = "Forzar Especial / Boss Oh", order = 9 }
 		),
-		SpecialRow = React.createElement(DevPrimitives.WrapRow, { order = 10 }, buildSpecialButtons()),
+		SpecialRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "SpecialRow", order = 10 },
+			buildSpecialButtons()
+		),
 
 		BossHpHeader = React.createElement(DevPrimitives.SectionHeader, {
+			name = "BossHpHeader",
 			text = `Vida del Jefe ({math.floor(world.BossHealth or 0)}/{math.floor(world.BossMaxHealth or 0)})`,
 			order = 11,
 		}),
-		BossHpRow = React.createElement(DevPrimitives.WrapRow, { order = 12 }, buildBossHpButtons()),
+		BossHpRow = React.createElement(
+			DevPrimitives.WrapRow,
+			{ name = "BossHpRow", order = 12 },
+			buildBossHpButtons()
+		),
 	})
 end
 

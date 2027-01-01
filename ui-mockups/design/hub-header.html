@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cabecera del vestíbulo · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: the title, the toasts under it, and the settings button in its corner. The toasts
+     are on a layer over every station: with one open the title is hidden and they take its place, or go
+     under the line with the close button on a phone held upright, where a toast is as wide as the screen.
+     Built as src/client/features/party/ui/HubPartyUi/HubHeader.luau. */
+  .header { position: absolute; left: var(--margin); right: var(--margin); top: calc(var(--inset) + var(--margin)); display: flex; flex-direction: column; align-items: center; gap: var(--space-s); }
+  .news { --under: calc(var(--pill-size) + var(--space-s)); --pill-size: var(--pill); top: calc(var(--inset) + var(--margin) + var(--under)); }
+  .is-compact .news { --pill-size: var(--pill-compact); }
+  .is-portrait .news { --under: var(--control-hit); }
+  .news.over { --under: 0px; }
+  .is-portrait .news.over { --under: calc(var(--space-m) + var(--control-sheet-header) + var(--space-s)); }
+  .settings { position: absolute; right: var(--margin); top: calc(var(--inset) + var(--margin)); }
+  .k-toast { align-self: center; }
+  .k-toast > .k-btn, .k-toast > .line > .k-btn { flex: none; }
+</style>
+</head>
+<!-- Built as: src/client/features/party/ui/HubPartyUi/HubHeader.luau -->
+<body data-screen="Cabecera del vestíbulo · diseño" data-source="src/client/features/party/ui/HubPartyUi/HubHeader.luau"
+      data-backdrop="lobby" data-home="../index.html">
+
+<script>
+(function () {
+  var INVITE = '<div class="k-panel k-toast" data-m="InviteToast" style="--tone: var(--ember)">Bruno te convoca a su escuadrón' +
+    '<div class="line"><button class="k-btn quiet inline" data-m="Decline">Rechazar</button><button class="k-btn inline" data-m="Accept">Aceptar</button></div>' +
+    '<div class="k-bar" style="--v: .7; --tone: var(--ember)"></div></div>';
+  function notice(text, tone) { return '<div class="k-panel k-toast" data-m="NoticeToast" style="--tone: var(' + tone + ')">' + text + "</div>"; }
+
+  // PartyStore.invites and PartyStore.notice. With the portal open the window says both (hub-party.html).
+  var STATES = [
+    ["rest", "Sin novedades", ""],
+    ["invite", "Invitación recibida", INVITE],
+    ["info", "Aviso", notice("Te uniste al grupo.", "--kinetic")],
+    ["warn", "Aviso de un problema", notice("Ese grupo ya está entrando en una run.", "--ember")],
+    ["error", "Error", notice("Runs en pausa. Prueba en unos minutos.", "--danger")],
+    ["both", "Invitación y aviso", INVITE + notice("El líder salió. Ahora lideras el grupo.", "--kinetic")],
+    ["long", "Aviso largo", notice("Protocolos desactivados: falta la primera victoria de Bruno y Caro.", "--ember")],
+    ["over-station", "Con una estación abierta", INVITE + notice("Invitación enviada a Elena.", "--kinetic"), true],
+  ];
+  var TITLE = '<div class="header" data-m="HubHeader"><span class="k-pill" data-m="HubTitlePill" style="--tone: var(--gold-old)">EL COMPLEJO  ·  VESTÍBULO DEL SANTUARIO</span></div>';
+  // Any station, for what the toasts cover of it.
+  var STATION = '<div class="k-scrim"></div><div class="k-window stone"><i class="spikes"></i><div class="k-window-header"><div class="k-window-words"><h1 class="k-window-title">Mercader</h1></div>' +
+    '<button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button></div><div class="k-divider"></div><div class="k-window-body"><div class="k-pane detail"></div></div></div>';
+  document.body.insertAdjacentHTML("beforeend", STATES.map(function (s) {
+    var button = '<button class="k-btn icon settings" data-m="SettingsButton"><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span><span class="k-glyph" data-action="settings"></span></span></button>';
+    return '<section data-state="' + s[0] + '" data-label="' + s[1] + '"' + (s[3] ? ' data-touch-controls="off"' : "") + ">" + (s[3] ? button + STATION : TITLE + button) + (s[2] ? '<div class="header news' + (s[3] ? " over" : "") + '" data-m="HubNews">' + s[2] + "</div>" : "") + "</section>";
+  }).join(""));
+})();
+</script>
+</body>
+</html>

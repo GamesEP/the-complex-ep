@@ -73,6 +73,16 @@ jobs:
       - name: Check models match their generators
         run: make models-check
 
+      # The game's UI tokens and the HTML designs' come from one file, the designs stay inside what
+      # Roblox can draw, and a screen never gains a colour, size or layer literal. See
+      # docs/ui-design-system.md, "Designing a screen".
+      - name: Check UI tokens, designs and literals
+        run: |
+          make ui-tokens-check
+          make ui-selftest
+          make ui-lint
+          make ui-audit-check
+
       # The list of content the Lobby preloads for the Run is derived from the Run's models and
       # maps; a map pulled from Studio without it being rebuilt preloads the wrong set.
       - name: Check the Run content list is current

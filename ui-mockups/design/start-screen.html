@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio de run · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules. On a compact screen what is between the headline and the button scrolls where it
+     does not fit, and a phone held sideways loses the headings and the advice. Built as StartScreen.luau. */
+  .k-moment-words, .body { min-height: 0; }
+  .body { display: flex; flex-direction: column; gap: var(--space-s); }
+  .body > * { flex: none; }
+  .is-compact .body { overflow-y: auto; scrollbar-width: none; }
+  .is-compact:not(.is-portrait) .roomy { display: none; }
+  .is-portrait .k-choices { --columns: 2; }
+  .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-s); }
+  /* Where the HUD and the Lobby have it. On a compact screen that corner is the panel's. */
+  .settings { position: absolute; z-index: 9; right: var(--margin); top: calc(var(--inset) + var(--margin)); }
+  /* Room for the borders and the focus ring, which the scrolling would cut. */
+  .is-compact .body { padding: 0 var(--space-s); }
+</style>
+</head>
+<!-- Built as: src/client/features/run/ui/StartScreen.luau -->
+<body data-screen="Inicio de run · diseño" data-source="src/client/features/run/ui/StartScreen.luau"
+      data-backdrop="run" data-home="../index.html">
+
+<script>
+(function () {
+  // Config.DIFFICULTIES, to two figures as Difficulty.figures gives them. The game takes the colour from there.
+  var TIERS = {
+    easy: ["--vital", ["0,72", "0,6", "0,82", "0,75"]], normal: ["--focus", ["1", "1", "1", "1"]],
+    hard: ["--ember", ["1,4", "1,2", "1,1", "1,2"]], deadzone: ["--danger", ["1,7", "1,6", "1,2", "1,4"]],
+  };
+  var ES = {
+    eyebrow: "5 plantas · 5 salas por planta", title: "El Complejo",
+    intro: "Todos inician iguales con la Espada Base. Al entrar elegirás tu primera habilidad y mejorarás tu build tras cada sala.",
+    difficulty: "Dificultad", names: { easy: "Fácil", normal: "Normal", hard: "Difícil", deadzone: "Zona Muerta" },
+    words: { easy: "Menos enemigos, más lentos y con daño reducido.", normal: "Equilibrio estándar de la fortaleza.", hard: "Hordas más densas, rápidos y golpes duros.", deadzone: "Extremo: oleadas masivas, enemigos veloces y daño letal." },
+    figures: ["Enemigos", "Daño", "Velocidad", "Vida"], kit: "Equipo inicial",
+    stats: "Vida 100  ·  Velocidad 28  ·  Espada Base (Combo 3 golpes + Ataque Pesado)  ·  Dash  ·  Bloqueo / Parry",
+    tips: "Sin regeneración pasiva: cúrate con drops, Santuario o mejoras de Vida. Limpia cada sala y cruza la Puerta Norte para derrotar al jefe de cada planta.",
+    go: "Iniciar run", going: "Iniciando…",
+  };
+  var EN = {
+    eyebrow: "5 floors · 5 rooms per floor", title: "The Complex",
+    intro: "Everyone starts equal with the Base Sword. You choose your first ability on entry and improve your build after each room.",
+    difficulty: "Difficulty", names: { easy: "Easy", normal: "Normal", hard: "Hard", deadzone: "Dead Zone" },
+    words: { normal: "The fortress as it was meant to be.", deadzone: "Extreme: massive waves, fast enemies, lethal damage." },
+    figures: ["Enemies", "Damage", "Speed", "Health"], kit: "Starting kit",
+    stats: "HP 100  ·  Speed 28  ·  Base Sword (3-hit combo + Heavy Attack)  ·  Dash  ·  Block / Parry",
+    tips: "No passive regeneration: heal with drops, Sanctuary or HP upgrades. Clear each room and take the North Gate to defeat the boss of each floor.",
+    go: "Start run", going: "Starting…",
+  };
+  function panel(s) {
+    var t = s.en ? EN : ES, tier = TIERS[s.tier], ids = ["count", "damage", "speed", "health"];
+    return '<div class="k-scrim modal"></div><div class="k-moment stone has-corner" data-m="StartPanel"><i class="spikes"></i><i class="skull-crest"></i>' +
+      '<div class="k-moment-words"><span class="k-moment-eyebrow" data-m="Eyebrow">' + t.eyebrow + '</span><h1 class="k-moment-title" data-m="Title">' + t.title + "</h1>" +
+      '<div class="body" data-m="StartBody"><span class="t-body c-parchment" data-m="Intro">' + t.intro + "</span>" +
+      '<div class="k-section roomy" data-m="DifficultyHead">' + t.difficulty + "</div>" +
+      '<div class="k-choices" data-m="Difficulty">' + Object.keys(TIERS).map(function (id) {
+        return '<button class="k-tab' + (id === s.tier ? " is-selected" : "") + (s.focus === id ? " is-focus" : "") + '" data-m="Tab_' + id + '">' + t.names[id] + "</button>";
+      }).join("") + "</div>" +
+      '<span class="t-body" data-m="DifficultyWords">' + t.words[s.tier] + "</span>" +
+      '<div class="figures" data-m="Figures">' + ids.map(function (id, i) {
+        return '<div class="k-stat" style="--tone: var(' + tier[0] + ')" data-m="Figure_' + id + '"><b>×' + (s.en ? tier[1][i].replace(",", ".") : tier[1][i]) + "</b><span>" + t.figures[i] + "</span></div>";
+      }).join("") + "</div>" +
+      '<div class="k-section roomy" data-m="KitHead">' + t.kit + "</div>" +
+      '<span class="t-body" data-m="KitStats">' + t.stats + "</span>" +
+      '<span class="t-body c-muted roomy" data-m="KitTips">' + t.tips + "</span></div></div>" +
+      '<div class="k-actions"><button class="k-btn primary' + (s.busy ? " is-busy" : "") + (s.focus === "go" ? " is-focus" : "") + '" data-m="StartRunButton">' + (s.busy ? t.going : t.go) +
+      '<span class="k-glyph" data-action="confirm" data-keyboard-only></span></button></div></div>' +
+      '<button class="k-btn icon settings" data-m="SettingsButton"><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span><span class="k-glyph" data-action="settings"></span></span></button>';
+  }
+  document.body.insertAdjacentHTML("beforeend", [
+    ["normal", "Normal", { tier: "normal", focus: "go" }],
+    ["easy", "Fácil", { tier: "easy" }],
+    ["hard", "Difícil", { tier: "hard" }],
+    ["deadzone", "Zona Muerta", { tier: "deadzone", focus: "deadzone" }],
+    ["starting", "Iniciando", { tier: "normal", busy: true }],
+    ["en", "Inglés", { tier: "deadzone", en: true, focus: "go" }],
+  ].map(function (s) { return '<section data-state="' + s[0] + '" data-label="' + s[1] + '">' + panel(s[2]) + "</section>"; }).join(""));
+})();
+</script>
+</body>
+</html>

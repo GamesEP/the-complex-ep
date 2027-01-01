@@ -27,12 +27,15 @@ export type Slot = {
 export type Teammate = { userId: number, name: string, saved: number }
 
 RevivePurchase.phase = Charm.atom("idle" :: Phase)
+-- The last window of this wipe closed without a purchase: cancelled, or Roblox could not open it.
+RevivePurchase.isFailed = Charm.atom(false)
 
 -- Which purchase is the current one: a window can outlive the wipe it was opened in.
 local current = 0
 
 function RevivePurchase.begin(): number
 	current += 1
+	RevivePurchase.isFailed(false)
 	RevivePurchase.phase("window")
 	return current
 end
@@ -42,6 +45,7 @@ function RevivePurchase.finish(id: number, isAccepted: boolean): boolean
 	if id ~= current then
 		return false
 	end
+	RevivePurchase.isFailed(not isAccepted)
 	RevivePurchase.phase(if isAccepted then "bought" else "idle")
 	return not isAccepted
 end
@@ -49,6 +53,7 @@ end
 -- The wipe is over.
 function RevivePurchase.reset()
 	current += 1
+	RevivePurchase.isFailed(false)
 	RevivePurchase.phase("idle")
 end
 
@@ -83,7 +88,9 @@ local function testPurchase()
 	local first = RevivePurchase.begin()
 	assert(phase() == "window", "open")
 	assert(RevivePurchase.finish(first, false) and phase() == "idle", "cancelled: the countdown goes on")
+	assert(RevivePurchase.isFailed(), "and the screen says so")
 	local second = RevivePurchase.begin()
+	assert(not RevivePurchase.isFailed(), "until the next try")
 	assert(not RevivePurchase.finish(second, true) and phase() == "bought", "bought: stopped until it arrives")
 	RevivePurchase.reset()
 	assert(phase() == "idle", "the wipe is over")
@@ -104,12 +111,12 @@ local function testSlot()
 		assert((slot and slot.label) == label and (slot and slot.action) == action, name)
 	end
 	check("nothing to offer: no button", 0, none, "idle", nil, nil)
-	check("the price is Roblox's", 0, offer, "idle", "REVIVIR AL GRUPO · 10 R$", "buy")
-	check("a saved one goes first", 2, offer, "idle", "USAR REVIVIR GUARDADO (2)", "use")
-	check("and works with no offer", 1, none, "idle", "USAR REVIVIR GUARDADO (1)", "use")
-	check("one window at a time", 0, offer, "window", "COMPRANDO…", "none")
-	check("not bought twice while it arrives", 0, offer, "bought", "ENTREGANDO…", "none")
-	check("one that could not be used at once", 1, offer, "bought", "USAR REVIVIR GUARDADO (1)", "use")
+	check("the price is Roblox's", 0, offer, "idle", "Revivir al grupo · 10 R$", "buy")
+	check("a saved one goes first", 2, offer, "idle", "Usar revivir guardado (2)", "use")
+	check("and works with no offer", 1, none, "idle", "Usar revivir guardado (1)", "use")
+	check("one window at a time", 0, offer, "window", "Comprando…", "none")
+	check("not bought twice while it arrives", 0, offer, "bought", "Entregando…", "none")
+	check("one that could not be used at once", 1, offer, "bought", "Usar revivir guardado (1)", "use")
 end
 
 local function testTeammate()
@@ -117,7 +124,7 @@ local function testTeammate()
 	local beto = { userId = 2, name = "Beto", saved = 1 }
 	local caro = { userId = 3, name = "Caro", saved = 2 }
 	local text = RevivePurchase.teammateText
-	assert(text(0, { caro, ana, beto }) == "Beto TIENE UN REVIVIR GUARDADO", "one name, whatever the order")
+	assert(text(0, { caro, ana, beto }) == "Beto tiene un revivir guardado.", "one name, whatever the order")
 	assert(text(1, { beto }) == nil, "with one of your own, yours is the button")
 	assert(text(0, { ana }) == nil and text(0, {}) == nil, "nobody has one")
 end

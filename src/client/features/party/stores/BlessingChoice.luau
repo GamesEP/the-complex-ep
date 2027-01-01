@@ -61,6 +61,10 @@ export type Row = {
 	held: number,
 	arm: Arm?,
 	buy: Buy?,
+	-- In Robux; nil while there is none to show.
+	price: number?,
+	-- Where its purchase is, or why it has no price.
+	note: string?,
 }
 
 export type View = {
@@ -159,6 +163,8 @@ local function rowsOf(situation: Situation, options: { [string]: Blessings.Optio
 		end
 		if owned or purchase or (offer and LISTED[offer.status]) then
 			local option = options[id]
+			local buy = buyOf(offer, purchase, isWindowOpen)
+			local price = if not purchase and offer and offer.status == "offered" then offer.price else nil
 			table.insert(rows, {
 				id = id,
 				title = Text.t(`product.{id}.title`),
@@ -168,7 +174,9 @@ local function rowsOf(situation: Situation, options: { [string]: Blessings.Optio
 				arm = if option
 					then { slot = option.slot, id = if option.isArmed then "" else id, isArmed = option.isArmed }
 					else nil,
-				buy = buyOf(offer, purchase, isWindowOpen),
+				buy = buy,
+				price = price,
+				note = if buy and not price then buy.label else nil,
 			})
 		end
 	end
@@ -315,24 +323,26 @@ end
 local function testShop()
 	local view = testView({ offers = allOffers("offered", 15) })
 	assert(#view.rows == #Config.PRODUCT_ORDER, "every product")
-	assert(buyLabel(view, "edge") == "COMPRAR\n15 R$", "at Roblox's price")
+	assert(buyLabel(view, "edge") == "Comprar · 15 R$", "at Roblox's price")
 	assert(rowOf(view, "edge").arm == nil and rowOf(view, "edge").owned == nil, "no charges, nothing to prepare")
-	assert(view.status == "CADA CARGA DURA UNA RUN Y NO CADUCA", "what a charge is")
+	assert(view.status == "Cada carga dura una run y no caduca", "what a charge is")
 	assert(
 		rowOf(view, "ashBoost").detail[2] == "El tiempo corre aunque no estés conectado.",
 		"the boost says so before it is bought"
 	)
 
-	assert(buyLabel(testView({ offers = allOffers("loading") }), "edge") == "-CARGANDO…", "no price yet")
+	assert(buyLabel(testView({ offers = allOffers("loading") }), "edge") == "-Cargando…", "no price yet")
 	local failed = testView({ offers = allOffers("failed") })
-	assert(buyLabel(failed, "edge") == "-SIN PRECIO", "no price at all")
+	assert(buyLabel(failed, "edge") == "-Sin precio", "no price at all")
+	assert(rowOf(failed, "edge").note == "Sin precio" and rowOf(failed, "edge").price == nil, "told on its row")
+	assert(rowOf(view, "edge").price == 15 and rowOf(view, "edge").note == nil, "which has the price when there is one")
 	assert(rowOf(failed, "edge").detail[1] == Text.t("blessings.detail.failed"), "and the row says why")
 
 	local waiting = testView({ offers = allOffers("waiting"), profileStatus = "loading" })
 	assert(waiting.isVisible and buyLabel(waiting, "edge") == "", "nothing is sold before the profile is there")
-	assert(waiting.status == "CARGANDO TU PROGRESO…", "which it says")
+	assert(waiting.status == "Cargando tu progreso…", "which it says")
 	local lost = testView({ offers = allOffers("waiting"), profileStatus = "unsaved" })
-	assert(string.find(lost.status, "NO PUEDES COMPRAR", 1, true), "nor when it could not be loaded")
+	assert(string.find(lost.status, "no puedes comprar", 1, true), "nor when it could not be loaded")
 end
 
 local function testPurchases()
@@ -342,20 +352,20 @@ local function testPurchases()
 			purchases = { edge = { phase = phase } },
 		})
 	end
-	assert(buyLabel(during("window"), "edge") == "-COMPRANDO…", "the window is open")
-	assert(buyLabel(during("window"), "wind") == "-COMPRAR\n15 R$", "and no other can be opened")
-	assert(buyLabel(during("paid"), "edge") == "-CONFIRMANDO…", "accepted: not promised yet")
+	assert(buyLabel(during("window"), "edge") == "-Comprando…", "the window is open")
+	assert(buyLabel(during("window"), "wind") == "-Comprar · 15 R$", "and no other can be opened")
+	assert(buyLabel(during("paid"), "edge") == "-Confirmando…", "accepted: not promised yet")
 	assert(rowOf(during("paid"), "edge").owned == nil, "nor counted")
-	assert(buyLabel(during("paid"), "wind") == "COMPRAR\n15 R$", "the others are for sale meanwhile")
-	assert(buyLabel(during("late"), "edge") == "-SIN CONFIRMAR", "it is taking too long")
+	assert(buyLabel(during("paid"), "wind") == "Comprar · 15 R$", "the others are for sale meanwhile")
+	assert(buyLabel(during("late"), "edge") == "-Sin confirmar", "it is taking too long")
 	local hidden = testView({ purchases = { edge = { phase = "paid" } } })
 	assert(hidden.isVisible and #hidden.rows == 1, "one on its way is shown even if the shop closes")
 end
 
 local function testSlots()
 	local empty = testView({}, { charges = { edge = 1 } })
-	assert(empty.slots[1].text == "VACÍO" and empty.slots[2].text == "VACÍO", "two slots, both free")
-	assert(empty.summary == "" and empty.status == "ELIGE CUÁLES USAR EN LA PRÓXIMA RUN", "charges to choose from")
+	assert(empty.slots[1].text == "Vacío" and empty.slots[2].text == "Vacío", "two slots, both free")
+	assert(empty.summary == "" and empty.status == "Elige cuáles usar en la próxima run", "charges to choose from")
 
 	local mine = { charges = { edge = 1, fortune = 1 }, armed = { combat = "edge" } }
 	local armed = testView({}, mine)

@@ -1,15 +1,11 @@
 --!strict
 --[[
-	The fight's HUD under the Hazard Arc design system (docs/ui-design-system.md):
-	- Top-left: sharp architectural Vitals plate + active timed drop buff chips with live countdowns.
-	- Top-center: Sector Hazard wave/hostiles pill (enemy Grabber / Paso Fantasma telegraphs appear
-	  diegetically as overhead `!` triangles rather than invasive text banners).
-	- Bottom-center: urgent Heavy Charge, Stun, and Grab Escape progress plates (same zone reserved
-	  for future Boss HP bars so nothing collides with top-center UpgradeChoice banners).
-	- Bottom-right: machined circular Hazard Arc actuators for Attack, Dash, Block and the 3
-	  switchable ability slots the player has drafted (docs/abilities.md) — read-only +
-	  click-to-select on PC/console, one-tap interactive touch buttons wrapping Roblox's jump
-	  corner on mobile. An empty slot has no actuator.
+	The fight's HUD (docs/ui-design-system.md, "HUD zones"; ui-mockups/design/combat-hud.html):
+	- Top-left: the player's health, the squad's, the passives, and the timed buffs and debuffs.
+	- Top-center: where the run is. Enemy telegraphs are marks over the enemies, never here.
+	- Top-right: the style letter and the settings button.
+	- Bottom-center: what has to be answered now, over the boss's bar.
+	- Bottom-right: the actuators (`HazardArc`).
 
 	Everything it shows is replicated state the server owns — health and cooldowns as attributes
 	on the player, the wave as attributes on the World folder — plus client-owned active slot
@@ -18,8 +14,9 @@
 
 	This module is the root component and the mount; each zone is a child module. Every hook the
 	HUD calls is called from `CombatHud` below, in a fixed order — the zone modules are hook-free
-	apart from the two custom hooks the root calls (`Common.useTimerBinding`,
-	`SquadVitals.useSquadVitals`).
+	apart from the custom hooks the root calls (`Common.useTimerBinding`, `Common.useCooling`,
+	`SquadVitals.useSquadVitals`) and the strip of buffs, what gives way to it and the stun, which render
+	alone as one starts or ends.
 ]]
 
 local Players = game:GetService("Players")
@@ -39,12 +36,13 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 
+local Kit = require(Client.ui.kit)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local SettingsButton = require(Client.ui.SettingsButton)
+local TouchArc = require(Client.ui.TouchArc)
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
 
 local AbilityStore = require(script.Parent.Parent.stores.AbilityStore)
 
@@ -85,12 +83,13 @@ local ROOM_ATTRIBUTES = {
 	Attr.World.BlessingFortuneBy,
 }
 
--- How far the urgent plates lift to sit above the boss bar when one is showing.
-local BOSS_BAR_CLEARANCE = 62
-local SETTINGS_GAP = 8
+local Theme = Kit.Theme
+
+-- The plates of the bottom-center stack, on a wide and on a compact screen.
+local URGENT_WIDTH = { wide = 360, compact = 320 }
+local BOSS_WIDTH = { wide = 520, compact = 320 }
 -- How long the style letter's climb kick lasts.
 local STYLE_KICK_SECONDS = 0.35
-local SMOKE_BLIND_COLOR = Color3.fromRGB(28, 12, 42)
 local SMOKE_BLIND_INDEX: number? = nil
 for idx, spec in ipairs(Buffs.SPECS) do
 	if spec.attribute == Attr.Player.SmokeBlindUntil then
@@ -99,11 +98,30 @@ for idx, spec in ipairs(Buffs.SPECS) do
 	end
 end
 
+-- What a smoke bomb leaves of the screen, under everything else here.
+local function smokeVeil(charge: any): any
+	return React.createElement("Frame", {
+		Name = "SmokeBlindVeil",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.SMOKE,
+		BackgroundTransparency = charge:map(function(value: number)
+			return 1 - math.clamp(value, 0, 1) * Theme.OPACITY.SMOKE
+		end),
+		Visible = charge:map(function(value: number)
+			return value > 0.01
+		end),
+		BorderSizePixel = 0,
+		Active = false,
+		ZIndex = 0,
+	})
+end
+
 local function CombatHud(props: any): any
 	local player = Players.LocalPlayer
 	local metrics = Scaled.useLayout()
 	local input = Scaled.useInput()
 	local takenActions = hooks.useAtom(props.takenActions)
+	local isTouchHidden = hooks.useAtom(Kit.isTouchHidden)
 
 	local health = hooks.useAttribute(player, Attr.Player.Health) or 0
 	local maxHealth = hooks.useAttribute(player, Attr.Player.MaxHealth) or Config.PLAYER_MAX_HEALTH
@@ -148,25 +166,28 @@ local function CombatHud(props: any): any
 	-- Per frame, so bindings: React writes progress fills and countdown strings without
 	-- re-rendering the screen (docs/ui-architecture.md). Every call is fixed and unconditional.
 	local dashCharge, setDashCharge = React.useBinding(1)
-	local dashSubLabel, setDashSubLabel = React.useBinding("")
+	local dashIsCooling = Common.useCooling(dashCharge)
+	local dashSeconds, setDashSeconds = React.useBinding("")
+	local dashCharges, setDashCharges = React.useBinding("")
 	local blockCharge, setBlockCharge = React.useBinding(1)
 	local slotTimers = {
-		Common.useTimerBinding(1),
-		Common.useTimerBinding(1),
-		Common.useTimerBinding(1),
+		Common.useTimerBinding(1, Common.abilitySeconds),
+		Common.useTimerBinding(1, Common.abilitySeconds),
+		Common.useTimerBinding(1, Common.abilitySeconds),
 	}
 	-- Fixed length driven by `Buffs.SPECS` (module-level constant) so adding a buff/debuff chip
 	-- never drifts out of sync with the hook count.
 	local buffTimers: { Common.TimerBinding } = {}
 	for _ = 1, #Buffs.SPECS do
-		table.insert(buffTimers, Common.useTimerBinding(0))
+		table.insert(buffTimers, Common.useTimerBinding(0, Common.buffSeconds))
 	end
 	local heavyCharge, setHeavyCharge = React.useBinding(0)
 	local stunRemaining, setStunRemaining = React.useBinding(0)
 
 	local sinks: Clock.Sinks = {
 		setDashCharge = setDashCharge,
-		setDashSubLabel = setDashSubLabel,
+		setDashSeconds = setDashSeconds,
+		setDashCharges = setDashCharges,
 		setBlockCharge = setBlockCharge,
 		slotTimers = slotTimers,
 		buffTimers = buffTimers,
@@ -189,23 +210,31 @@ local function CombatHud(props: any): any
 		setStyleKick(if since < STYLE_KICK_SECONDS then 1 - since / STYLE_KICK_SECONDS else 0)
 	end)
 
-	local topOffset = ui.MARGIN + Layout.inset()
+	local margin = if metrics.compact then Theme.MARGIN_COMPACT else Theme.MARGIN
+	local top = Layout.inset() + margin
+	local isPortrait = metrics.compact and metrics.room.X < metrics.room.Y
 	local settingsSize = SettingsButton.size(metrics.touch)
-	local displayHealth = if downed then 0 else health
-	local hpRatio = math.clamp(displayHealth / math.max(maxHealth, 1), 0, 1)
-	local hpTone = Common.healthColor(hpRatio)
-	local sectorText, sectorAccent = SectorHeader.roomLabel(room, metrics.compact)
+	local shownHealth = if downed then 0 else health
+	local healthShare = math.clamp(shownHealth / math.max(maxHealth, 1), 0, 1)
 
-	local isSmall = metrics.compact or metrics.touch
-	local vitalsWidth = ui.vitalsWidth(metrics.compact, metrics.room.X)
-	local urgentWidth = math.min(if metrics.touch then 250 else 340, metrics.room.X - 2 * ui.MARGIN)
-	local urgentBottom = if metrics.touch then -(ui.MARGIN + 12) else -(ui.MARGIN + 10)
+	local vitalsWidth = Theme.vitalsWidth(metrics.compact, metrics.room.X)
+	local badgeWidth = StyleBadge.width(isPortrait)
+	-- Where the platform has no image for a gamepad's button the prompt is its name, longer than what it is on.
+	local settingsGap = if input.mode == "gamepad" then Theme.SPACE.XXL + Theme.SPACE.S else Theme.SPACE.S
+	local badgeRight = margin + settingsSize + settingsGap
+	local form: SectorHeader.Form = if isPortrait then "portrait" elseif metrics.compact then "compact" else "wide"
+	local sectorText, sectorTone = SectorHeader.roomLabel(room, form)
+	local sectorLeft = margin + vitalsWidth + Theme.SPACE.S
 
-	local boss = BossHealthBar.read(room)
-	local bossWidth =
-		math.min(if metrics.compact then (if metrics.touch then 240 else 280) else 440, metrics.room.X - 2 * ui.MARGIN)
-	local urgentOffset = if boss then urgentBottom - BOSS_BAR_CLEARANCE else urgentBottom
 	local jumpClear = if metrics.touch then Layout.jumpClearance() else 0
+	-- Held upright, the arc takes the middle of the bottom too: the plates go over it.
+	local bottom = if isPortrait and metrics.touch
+		then Theme.SPACE.L - TouchArc.rects(Vector2.zero, jumpClear).Slot2.Min.Y
+		else margin
+	local isArcHidden = metrics.touch and isTouchHidden
+	local plateRoom = metrics.room.X - 2 * margin
+	local size = if metrics.compact then "compact" else "wide"
+	local boss = BossHealthBar.read(room)
 
 	local smokeBlindTimer = if SMOKE_BLIND_INDEX then buffTimers[SMOKE_BLIND_INDEX] else nil
 	-- The style plate only means something while a run is being fought.
@@ -220,72 +249,55 @@ local function CombatHud(props: any): any
 	end
 
 	return React.createElement(Scaled.Frame, nil, {
-		SmokeVeil = if smokeBlindTimer
-			then React.createElement("Frame", {
-				Name = "SmokeBlindVeil",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundColor3 = SMOKE_BLIND_COLOR,
-				BackgroundTransparency = smokeBlindTimer.charge:map(function(v: number)
-					return 1 - math.clamp(v, 0, 1) * 0.62
-				end),
-				Visible = smokeBlindTimer.charge:map(function(v: number)
-					return v > 0.01
-				end),
-				BorderSizePixel = 0,
-				Active = false,
-				ZIndex = 0,
-			})
-			else nil,
+		SmokeVeil = if smokeBlindTimer then smokeVeil(smokeBlindTimer.charge) else nil,
 		Vitals = React.createElement(VitalsPanel, {
-			topOffset = topOffset,
+			position = UDim2.fromOffset(margin, top),
 			width = vitalsWidth,
-			displayHealth = displayHealth,
+			maxHeight = metrics.room.Y - Layout.band() - top,
+			health = shownHealth,
 			maxHealth = maxHealth,
-			hpRatio = hpRatio,
-			hpTone = hpTone,
+			healthShare = healthShare,
+			healthTone = Common.healthColor(healthShare, Theme.VITAL),
 			squadMates = squadMates,
+			labelLine = Kit.textLine("LABEL", metrics),
+			bodyLine = Kit.textLine("BODY", metrics),
 			blessings = Blessings.credits(room),
-			hasDoubleJump = hasDoubleJump,
-			hasDoubleDash = hasDoubleDash,
-			hasDashBoost = hasDashBoost,
-			hasSwiftDash = hasSwiftDash,
+			passives = {
+				doubleJump = hasDoubleJump,
+				doubleDash = hasDoubleDash,
+				dashBoost = hasDashBoost,
+				swiftDash = hasSwiftDash,
+			},
 			buffTimers = buffTimers,
-			small = isSmall,
+			isSmall = metrics.compact or metrics.touch,
 		}),
 		Style = if inRun
-			then React.createElement(StyleBadge, {
+			then React.createElement(StyleBadge.StyleBadge, {
 				rank = styleRank,
 				meter = styleMeter,
 				squadRank = squadRank,
 				kick = styleKick,
-				topOffset = topOffset,
-				rightOffset = ui.MARGIN + settingsSize + SETTINGS_GAP,
-				compact = metrics.compact,
-				small = isSmall,
+				position = UDim2.new(1, -badgeRight, 0, top),
+				isPortrait = isPortrait,
+				letterLine = Kit.textLine("HERO", metrics),
+				squadLine = Kit.textLine("LABEL", metrics),
 			})
 			else nil,
 		Sector = React.createElement(SectorHeader.SectorHeader, {
-			topOffset = topOffset,
-			compact = metrics.compact,
+			top = top,
 			text = sectorText,
-			protocols = SectorHeader.protocolsLabel(room, metrics.compact),
-			accent = sectorAccent,
+			tone = sectorTone,
+			protocols = SectorHeader.protocolsLabel(room, form),
+			slot = if isPortrait
+				then {
+					left = sectorLeft,
+					width = metrics.room.X - sectorLeft - badgeRight - badgeWidth - Theme.SPACE.S,
+				}
+				else nil,
 		}),
-		BossBar = if boss
-			then React.createElement(BossHealthBar.BossHealthBar, {
-				kind = boss.kind,
-				health = boss.health,
-				maxHealth = boss.maxHealth,
-				phase = boss.phase,
-				compact = metrics.compact,
-				width = bossWidth,
-				bottomOffset = urgentBottom,
-			})
-			else nil,
-		Urgent = React.createElement(UrgentOverlays, {
-			width = urgentWidth,
-			bottomOffset = urgentOffset,
-			compact = metrics.compact,
+		BottomCenter = React.createElement(UrgentOverlays, {
+			width = math.min(URGENT_WIDTH[size], plateRoom),
+			bottom = bottom,
 			downed = downed and room.WipeReviveActive ~= true,
 			reviveProgress = reviveProgress,
 			chargingHeavy = chargingHeavy,
@@ -295,32 +307,46 @@ local function CombatHud(props: any): any
 			grabProgress = grabProgress,
 			grabGoal = grabGoal,
 			stunRemaining = stunRemaining,
+			boss = if boss
+				then React.createElement(BossHealthBar.BossHealthBar, {
+					boss = boss,
+					width = math.min(BOSS_WIDTH[size], plateRoom),
+					isCompact = metrics.compact,
+					layoutOrder = 5,
+				})
+				else nil,
 		}),
-		ActionArc = React.createElement(HazardArc, {
-			touch = metrics.touch,
-			jumpClear = jumpClear,
-			grabbed = grabbed,
-			grabProgress = grabProgress,
-			grabGoal = grabGoal,
-			chargingHeavy = chargingHeavy,
-			blocking = blocking,
-			heavyCharge = heavyCharge,
-			dashCharge = dashCharge,
-			dashSubLabel = dashSubLabel,
-			blockCharge = blockCharge,
-			activeSlot = activeSlot,
-			slotAbility = slotAbility,
-			slotLevel = slotLevel,
-			slotTimers = slotTimers,
-			input = input,
-			taken = takenActions,
-		}),
+		-- Put away with Roblox's touch controls, under a dialog that covers both. A readout stays.
+		Actuators = if isArcHidden
+			then nil
+			else React.createElement(HazardArc.HazardArc, {
+				isTouch = metrics.touch,
+				margin = margin,
+				jumpClear = jumpClear,
+				grabbed = grabbed,
+				grabProgress = grabProgress,
+				grabGoal = grabGoal,
+				chargingHeavy = chargingHeavy,
+				blocking = blocking,
+				heavyCharge = heavyCharge,
+				dashCharge = dashCharge,
+				dashIsCooling = dashIsCooling,
+				dashSeconds = dashSeconds,
+				dashCharges = dashCharges,
+				blockCharge = blockCharge,
+				activeSlot = activeSlot,
+				slotAbility = slotAbility,
+				slotLevel = slotLevel,
+				slotTimers = slotTimers,
+				input = input,
+				taken = takenActions,
+			}),
 		-- In the corner, with the style plate moved in: any lower on the right is the upgrade cards'.
 		Settings = if props.onOpenControls
 			then React.createElement(SettingsButton.Button, {
 				size = settingsSize,
-				anchorPoint = Vector2.new(1, 0),
-				position = UDim2.new(1, -ui.MARGIN, 0, topOffset),
+				anchorPoint = Vector2.xAxis,
+				position = UDim2.new(1, -margin, 0, top),
 				onActivated = props.onOpenControls,
 			})
 			else nil,
@@ -347,7 +373,7 @@ function screen.start(deps: Dependencies)
 			onOpenControls = deps.onOpenControls,
 			takenActions = deps.takenActions,
 		})
-	end)
+	end, { layer = "HUD" })
 	return mounted
 end
 

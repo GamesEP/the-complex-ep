@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mercader del Santuario · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: which pane a compact screen shows, and the detail pane's own layout.
+     Everything else is a kit class. Built as src/client/features/shop/ui/{HubShopUi,ShopDetail}.luau. */
+  .shop { --w: 960px; --h: 540px; }
+  /* The list takes 45% of a two-pane body: room for the longest name beside its price. */
+  .shop .k-pane.list { flex: none; width: calc((100% - var(--space-l)) * .45); }
+  .shop .k-pane.detail { flex: 1 1 0; }
+  .is-compact .shop .k-pane.list { width: 100%; }
+  /* Room for ADQUIRIDO at the label size of the screen. */
+  .shop .k-row { --trail: 96px; }
+  .is-compact .shop .k-row, .is-touch .shop .k-row { --trail: 112px; }
+
+  /* A compact screen shows one pane: the list, then the detail of what was pressed. */
+  .shop .back { display: none; }
+  .is-compact .shop.has-selection .back { display: inline-flex; }
+  .is-compact .shop.has-selection .k-tabs,
+  .is-compact .shop.has-selection .k-pane.list,
+  .is-compact .shop:not(.has-selection) .k-pane.detail,
+  .is-compact .shop:not(.has-selection) .k-window-footer { display: none; }
+
+  .shop .k-pane.detail { gap: var(--space-m); }
+  .detail-head { display: flex; gap: var(--space-m); flex: none; height: var(--icon-card); }
+  .detail-head > .words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-s); padding-top: var(--space-xs); }
+  .detail-head .tags { display: flex; gap: var(--space-s); }
+  .detail-body { flex: 1 1 0; min-height: 0; margin: 0; overflow: hidden; }
+</style>
+</head>
+<!-- Built as: src/client/features/shop/ui/HubShopUi.luau, ShopDetail.luau, ShopEmblems.luau -->
+<body data-screen="Mercader del Santuario · diseño" data-source="src/client/features/shop/ui/HubShopUi.luau"
+      data-backdrop="lobby" data-home="../index.html">
+
+<script>
+(function () {
+  // Config.SHOP_ITEMS and the `shop.*` strings (src/shared/core/Strings/es.luau).
+  var ITEMS = [
+    { id: "elixir_carmesi", category: "consumibles", price: 45, name: "Elixir Carmesí", badge: "POCIÓN",
+      text: "Frasco sellado con cera de altar; restaura vigor entre salas del Abismo." },
+    { id: "piedra_runica", category: "consumibles", price: 60, name: "Piedra de Afilar Rúnica", badge: "FORJA",
+      text: "Grava un filo dorado sobre tu hoja para castigar la guardia enemiga." },
+    { id: "sello_ceniza", category: "reliquias", price: 110, name: "Sello de Ceniza", badge: "RELIQUIA",
+      text: "Medallón forjado en hierro negro que resguarda el espíritu en la oscuridad." },
+    { id: "tomo_relicario", category: "reliquias", price: 140, name: "Tomo del Relicario", badge: "RELIQUIA",
+      text: "Códice encuadernado en bronce antiguo con cantos de la Primera Orden." },
+    { id: "bendicion_albor", category: "bendiciones", price: 95, name: "Bendición del Albor", badge: "ALTAR",
+      text: "Consagra tu entrada al ascensor con llama dorada y temple inquebrantable." },
+    { id: "voto_centinela", category: "bendiciones", price: 175, name: "Voto del Centinela", badge: "ALTAR",
+      text: "Juramento antiguo grabado en acero; templa el pulso frente a la horda." },
+  ];
+  var TABS = [["todas", "TODAS"], ["consumibles", "CONSUMIBLES"], ["reliquias", "RELIQUIAS"], ["bendiciones", "BENDICIONES"]];
+
+  var STATES = [
+    { id: "browse", label: "Nada elegido", coins: 250 },
+    { id: "selected", label: "Elegido, alcanza", coins: 250, selected: "elixir_carmesi" },
+    { id: "poor", label: "Elegido, no alcanza", coins: 120, selected: "voto_centinela" },
+    { id: "owned", label: "Ya adquirido", coins: 140, selected: "sello_ceniza", owned: ["sello_ceniza"] },
+    { id: "bought", label: "Recién comprado", coins: 205, selected: "elixir_carmesi", owned: ["elixir_carmesi"],
+      notice: "Elixir Carmesí guardado en tu relicario." },
+    { id: "category", label: "Pestaña Reliquias", coins: 250, category: "reliquias" },
+    { id: "empty", label: "Pestaña vacía", coins: 250, category: "vacia" },
+    { id: "focus", label: "Foco de mando", coins: 250, selected: "piedra_runica", focus: "tomo_relicario" },
+  ];
+
+  // ShopEmblems.luau: one emblem for each category, drawn by shared/kit.js.
+  function emblem(category, size) {
+    return '<span class="k-emblem" data-emblem="' + category + '" data-size="' + size + '"></span>';
+  }
+  function currency(n, isShort, name) {
+    return '<span class="k-currency' + (isShort ? " short" : "") + '"' + (name ? ' data-m="' + name + '"' : "") + ">" + n + "</span>";
+  }
+  function ownedTag(name) {
+    return '<span class="k-tag" style="--tone: var(--text)"' + (name ? ' data-m="' + name + '"' : "") + ">ADQUIRIDO</span>";
+  }
+
+  function row(item, state) {
+    var owned = (state.owned || []).indexOf(item.id) >= 0;
+    var cls = "k-row" + (state.selected === item.id ? " is-selected" : "") + (state.focus === item.id ? " is-focus" : "");
+    return '<button class="' + cls + '" data-m="ShopItem_' + item.id + '">' + emblem(item.category, "chip") +
+      '<span class="k-row-text"><span class="k-row-title">' + item.name + '</span><span class="k-row-label">' + item.badge + "</span></span>" +
+      '<span class="k-row-trailing">' + (owned ? ownedTag() : currency(item.price, state.coins < item.price)) + "</span></button>";
+  }
+
+  function detail(item, state) {
+    if (!item) return '<div class="k-pane detail" data-m="DetailPane"><p class="k-empty">Elige un objeto de la lista para ver qué hace.</p></div>';
+    var owned = (state.owned || []).indexOf(item.id) >= 0;
+    return '<div class="k-pane detail" data-m="DetailPane"><div class="detail-head">' + emblem(item.category, "card") +
+      '<div class="words"><span class="t-panel-title c-gold upper truncate" data-m="Name">' + item.name + "</span>" +
+      '<span class="tags"><span class="k-tag" data-m="KindTag">' + item.badge + "</span>" + (owned ? ownedTag("OwnedTag") : "") + "</span></div></div>" +
+      '<p class="detail-body t-body c-parchment" data-m="Description">' + item.text + "</p>" +
+      // What is already theirs has no price any more.
+      (owned ? "" : '<div class="k-divider"></div><div class="k-facts">' +
+      '<div class="k-fact" data-m="PriceFact"><span class="k-fact-label">PRECIO</span>' + currency(item.price, state.coins < item.price) + "</div>" +
+      '<div class="k-fact" data-m="BalanceFact"><span class="k-fact-label">TIENES</span>' + currency(state.coins) + "</div></div>") + "</div>";
+  }
+
+  // HubShopUi.footerOf
+  function footer(item, state) {
+    var label = "ADQUIRIR", reason = "Elige un objeto", tone = "", off = true;
+    if (item) {
+      var owned = (state.owned || []).indexOf(item.id) >= 0;
+      if (owned) {
+        label = "ADQUIRIDO"; reason = state.notice || "Ya está en tu relicario";
+        tone = state.notice ? ' style="--tone: var(--vital)"' : "";
+      } else {
+        label = "ADQUIRIR · " + item.price;
+        if (state.coins < item.price) reason = "Faltan " + (item.price - state.coins) + " monedas";
+        else { reason = ""; off = false; }
+      }
+    }
+    return '<div class="k-window-footer" data-m="Footer">' + (reason ? '<span class="k-reason" data-m="Reason"' + tone + ">" + reason + "</span>" : "") +
+      '<button class="k-btn primary' + (off ? " is-disabled" : "") + '" data-m="Primary">' + label + "</button></div>";
+  }
+
+  function section(state) {
+    var category = state.category || "todas";
+    var item = ITEMS.filter(function (i) { return i.id === state.selected; })[0];
+    var tabs = TABS.map(function (t) {
+      return '<button class="k-tab' + (t[0] === category ? " is-selected" : "") + '" data-m="Tab_' + t[0] + '">' + t[1] + "</button>";
+    }).join("");
+    var rows = ITEMS.filter(function (i) { return category === "todas" || i.category === category; })
+      .map(function (i) { return row(i, state); }).join("");
+    return '<section data-state="' + state.id + '" data-label="' + state.label + '" data-touch-controls="off">' +
+      '<div class="k-scrim"></div>' +
+      '<div class="k-window stone shop' + (item ? " has-selection" : "") + '" data-m="HubShopPanel"><i class="spikes"></i>' +
+      '<div class="k-window-header" data-m="Header">' +
+      '<button class="k-btn icon back" data-m="Back"><span class="face">' + emblem("back", "glyph-s") + '</span></button>' +
+      '<div class="k-window-words"><h1 class="k-window-title" data-m="Title">MERCADER DEL SANTUARIO</h1></div>' + currency(state.coins, false, "Balance") +
+      '<button class="k-btn icon" data-m="Close"><span class="face">' + emblem("close", "glyph-s") + '</span></button></div>' +
+      '<div class="k-divider"></div>' +
+      '<div class="k-tabs" data-m="TabsSlot"><span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>' + tabs + '<span class="k-glyph" data-action="tabNext" data-gamepad-only></span></div>' +
+      '<div class="k-window-body" data-m="Body"><div class="k-pane list" data-m="ListPane">' + (rows || '<p class="k-empty">El mercader no tiene nada de esto hoy.</p>') + "</div>" + detail(item, state) + "</div>" +
+      footer(item, state) + "</div></section>";
+  }
+
+  document.body.insertAdjacentHTML("beforeend", STATES.map(section).join(""));
+})();
+</script>
+</body>
+</html>

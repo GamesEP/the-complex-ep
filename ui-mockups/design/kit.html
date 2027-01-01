@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Kit v2 · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: the sheet the specimens sit on, two columns on every device. */
+  .sheet { position: absolute; left: var(--margin); right: var(--margin); top: calc(var(--inset) + var(--margin)); bottom: var(--margin);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: max-content; gap: var(--space-m); padding: var(--space-xs); overflow: auto; }
+  .is-portrait .sheet { grid-template-columns: minmax(0, 1fr); }
+  .cap { font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-m); }
+  /* A glyph hangs under its button. */
+  .hanging { padding-bottom: var(--space-s); }
+  /* What a node says under it needs its room. */
+  .nodes { padding-bottom: var(--space-xl); gap: var(--space-xl); }
+  .loose { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-m); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-m); }
+  .links { position: relative; height: var(--space-xxl); }
+</style>
+</head>
+<!-- Built as: src/client/ui/kit/. One section for each family, one specimen for each state: hover,
+     pressed and busy are pinned with .is-…; the focus ones show with the gamepad input. -->
+<body data-screen="Kit v2 · diseño" data-source="src/client/ui/kit/" data-backdrop="dark" data-home="../index.html">
+
+<section data-state="text" data-label="Texto" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Text · papeles</span>
+    <span class="t-hero c-gold upper">Hero</span>
+    <span class="t-screen-title c-gold upper">Screen title</span>
+    <span class="t-panel-title c-gold upper">Panel title</span>
+    <span class="t-title c-text">Title · Piedra de Afilar</span>
+    <span class="t-body c-parchment">Body · Frasco sellado con cera.</span>
+    <span class="t-label c-muted upper">Label · reliquia</span>
+    <div class="line">
+      <span class="t-data-l c-text">1 250</span>
+      <span class="t-data c-text">Data 175</span>
+      <span class="t-key c-text">KEY</span>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Cortado en una línea · recortado en dos</span>
+    <span class="t-title c-text truncate">Juramento antiguo grabado en el acero del último centinela del Santuario</span>
+    <span class="t-body c-parchment clipped">Juramento antiguo grabado en acero; templa el pulso frente a la horda y no deja que la guardia ceda antes de que termine la sala, aunque el jefe ya haya cambiado de fase.</span>
+    <span class="cap">Kit.Section</span>
+    <div class="k-section">Ajustes de sonido</div>
+    <div class="k-section">Equipo <span>2 de 4</span></div>
+    <span class="cap">Kit.Divider</span>
+    <div class="k-divider"></div>
+    <span class="cap">Kit.Steps</span>
+    <div class="k-steps"><span class="is-past">Arma</span><span class="is-here">Equipo</span><span>Listo</span></div>
+  </div>
+</div>
+</section>
+
+<section data-state="buttons" data-label="Botones" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Secundario · reposo, encima, pulsado, elegido, apagado, ocupado, foco</span>
+    <div class="line">
+      <button class="k-btn">Reposo</button>
+      <button class="k-btn is-hover">Encima</button>
+      <button class="k-btn is-pressed">Pulsado</button>
+      <button class="k-btn is-selected">Elegido</button>
+      <button class="k-btn is-disabled">Apagado</button>
+      <button class="k-btn is-busy">Guardando…</button>
+      <button class="k-btn is-focus">Foco</button>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Primario</span>
+    <div class="line">
+      <button class="k-btn primary">Reposo</button>
+      <button class="k-btn primary is-hover">Encima</button>
+      <button class="k-btn primary is-pressed">Pulsado</button>
+      <button class="k-btn primary is-disabled">Apagado</button>
+      <button class="k-btn primary is-busy">Guardando…</button>
+      <button class="k-btn primary is-focus">Foco</button>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="buttons2" data-label="Peligro y discreto" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Peligro</span>
+    <div class="line">
+      <button class="k-btn danger">Reposo</button>
+      <button class="k-btn danger is-hover">Encima</button>
+      <button class="k-btn danger is-pressed">Pulsado</button>
+      <button class="k-btn danger is-disabled">Apagado</button>
+      <button class="k-btn danger is-busy">Guardando…</button>
+      <button class="k-btn danger is-focus">Foco</button>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Discreto</span>
+    <div class="line">
+      <button class="k-btn quiet">Reposo</button>
+      <button class="k-btn quiet is-hover">Encima</button>
+      <button class="k-btn quiet is-pressed">Pulsado</button>
+      <button class="k-btn quiet is-disabled">Apagado</button>
+      <button class="k-btn quiet is-busy">Guardando…</button>
+      <button class="k-btn quiet is-focus">Foco</button>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="buttons3" data-label="Botones con icono" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Con emblema · con entrada · a todo el ancho</span>
+    <div class="line">
+      <button class="k-btn"><span class="k-emblem" data-emblem="reroll" data-size="chip"></span> Repetir</button>
+      <button class="k-btn primary">Confirmar<span class="k-glyph" data-action="confirm"></span></button>
+      <button class="k-btn inline">En línea</button>
+    </div>
+    <button class="k-btn primary block">Entrar al Abismo</button>
+    <button class="k-btn block is-disabled"><span class="k-emblem" data-emblem="lock" data-size="chip"></span> Apagado</button>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.IconButton · reposo, encima, pulsado, elegido, apagado, foco</span>
+    <div class="line">
+      <button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button>
+      <button class="k-btn icon is-hover"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button>
+      <button class="k-btn icon is-pressed"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button>
+      <button class="k-btn icon is-selected"><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span></span></button>
+      <button class="k-btn icon is-disabled"><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span></span></button>
+      <button class="k-btn icon is-focus"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button>
+    </div>
+    <span class="cap">Con su entrada</span>
+    <div class="line hanging">
+      <button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span><span class="k-glyph" data-action="settings"></span></span></button>
+      <button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span><span class="k-glyph" data-action="confirm"></span></span></button>
+    </div>
+    <span class="cap">Elegido junto al que tiene el foco</span>
+    <div class="line">
+      <button class="k-btn is-selected">Elegido</button>
+      <button class="k-btn is-focus">Foco</button>
+      <button class="k-btn is-selected is-focus">Ambos</button>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="rows" data-label="Filas" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Row · reposo, encima, pulsada</span>
+    <button class="k-row"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Sello de Ceniza</span><span class="k-row-label">Reliquia</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button>
+    <button class="k-row is-hover"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Sello de Ceniza</span><span class="k-row-label">Encima</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button>
+    <button class="k-row is-pressed"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Sello de Ceniza</span><span class="k-row-label">Pulsada</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button>
+    <div class="k-row is-static" style="--tone: var(--vital)"><span class="k-emblem" data-emblem="person" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Gabo-div</span><span class="k-row-label">Listo</span></span></div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Elegida · foco · elegida encima · apagada</span>
+    <button class="k-row is-selected"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Tomo del Relicario</span><span class="k-row-label">Elegida</span></span><span class="k-row-trailing"><span class="k-currency short">140</span></span></button>
+    <button class="k-row is-focus"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Voto del Centinela</span><span class="k-row-label">Foco</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button>
+    <button class="k-row is-selected is-hover"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Tomo del Relicario</span><span class="k-row-label">Elegida, encima</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button>
+    <button class="k-row is-disabled"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Apagada</span><span class="k-row-label">Con icono</span></span><span class="k-row-trailing"><span class="k-tag is-off">Adquirido</span></span></button>
+  </div>
+</div>
+</section>
+
+<section data-state="toggles" data-label="Interruptores" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.ToggleRow · Kit.Switch</span>
+    <button class="k-row"><span class="k-row-text"><span class="k-row-title">Temblor de cámara</span><span class="k-row-label">Encendido</span></span><span class="k-row-trailing"><span class="k-switch is-on"></span></span></button>
+    <button class="k-row"><span class="k-row-text"><span class="k-row-title">Números de daño</span><span class="k-row-label">Apagado</span></span><span class="k-row-trailing"><span class="k-switch"></span></span></button>
+    <button class="k-row is-disabled"><span class="k-row-text"><span class="k-row-title">Vibración</span><span class="k-row-label">No disponible</span></span><span class="k-row-trailing"><span class="k-switch"></span></span></button>
+    <button class="k-row is-focus"><span class="k-row-text"><span class="k-row-title">Pantalla completa</span><span class="k-row-label">Foco</span></span><span class="k-row-trailing"><span class="k-switch is-on"></span></span></button>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.CheckRow · Kit.Check</span>
+    <button class="k-row"><span class="k-check is-on"></span><span class="k-row-text"><span class="k-row-title">Marcada</span></span></button>
+    <button class="k-row"><span class="k-check"></span><span class="k-row-text"><span class="k-row-title">Sin marcar</span></span></button>
+    <button class="k-row is-hover"><span class="k-check"></span><span class="k-row-text"><span class="k-row-title">Encima</span></span></button>
+    <button class="k-row is-disabled"><span class="k-check"></span><span class="k-row-text"><span class="k-row-title">Apagada</span></span></button>
+  </div>
+</div>
+</section>
+
+<section data-state="sliders" data-label="Deslizador y opciones" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Slider</span>
+    <div class="k-slider" style="--v: .6"><span class="k-slider-label">Música</span><span class="k-slider-value">60 %</span><div class="track"><span class="knob"></span></div></div>
+    <div class="k-slider is-hover" style="--v: 1"><span class="k-slider-label">Efectos</span><span class="k-slider-value">100 %</span><div class="track"><span class="knob"></span></div></div>
+    <div class="k-slider is-focus" style="--v: 0"><span class="k-slider-label">Interfaz</span><span class="k-slider-value">0 %</span><div class="track"><span class="knob"></span></div></div>
+    <div class="k-slider is-disabled" style="--v: .4"><span class="k-slider-label">Apagado</span><span class="k-slider-value">40 %</span><div class="track"><span class="knob"></span></div></div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.Choices</span>
+    <div class="k-choices"><button class="k-tab is-selected">Alta</button><button class="k-tab">Media</button><button class="k-tab is-focus">Baja</button><button class="k-tab is-disabled">Auto</button></div>
+    <span class="cap">Con detalle</span>
+    <div class="k-choices" style="--columns: 3"><button class="k-tab">Fácil<span class="k-tab-detail">×0,8</span></button><button class="k-tab is-selected">Normal<span class="k-tab-detail">×1</span></button><button class="k-tab">Brutal<span class="k-tab-detail">×1,6</span></button></div>
+  </div>
+</div>
+</section>
+
+<section data-state="tabs" data-label="Pestañas" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Tabs · elegida y foco</span>
+    <div class="k-tabs">
+      <span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>
+      <button class="k-tab is-selected">Todas</button><button class="k-tab is-focus">Pociones</button><button class="k-tab">Reliquias</button>
+      <span class="k-glyph" data-action="tabNext" data-gamepad-only></span>
+    </div>
+    <span class="cap">Encima · elegida encima · apagada</span>
+    <div class="k-tabs">
+      <span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>
+      <button class="k-tab is-hover">Todas</button><button class="k-tab is-selected is-hover">Pociones</button><button class="k-tab is-disabled">Reliquias</button>
+      <span class="k-glyph" data-action="tabNext" data-gamepad-only></span>
+    </div>
+    <span class="cap">Nombres largos</span>
+    <div class="k-tabs">
+      <span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>
+      <button class="k-tab">Consumibles</button><button class="k-tab is-selected">Bendiciones del altar</button><button class="k-tab">Armas del relicario</button><button class="k-tab">Ofrendas</button>
+      <span class="k-glyph" data-action="tabNext" data-gamepad-only></span>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.Facts</span>
+    <div class="k-facts"><div class="k-fact"><span class="k-fact-label">Precio</span><span class="k-currency">45</span></div><div class="k-fact"><span class="k-fact-label">Tienes</span><span class="k-currency">250</span></div><div class="k-fact" style="--tone: var(--vital)"><span class="k-fact-label">Daño</span>+12 %</div><div class="k-fact"><span class="k-fact-label">Un nombre que llega hasta donde empieza su número y ahí se corta, sin pisarlo</span>B+ · SS</div></div>
+    <span class="cap">Kit.Empty · con acción</span>
+    <div class="k-empty"><span>No se pudo cargar la lista.</span><button class="k-btn inline">Reintentar</button></div>
+  </div>
+</div>
+</section>
+
+<section data-state="cards" data-label="Cartas" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Card · reposo, encima, pulsada</span>
+    <div class="line">
+      <button class="k-card"><span class="k-medallion"><span class="k-emblem" data-emblem="runicBlade"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Común</span><span class="k-card-title">Filo runario</span><span class="k-card-body">+12 % de daño.</span></span></button>
+      <button class="k-card is-hover" style="--tone: var(--kinetic)"><span class="k-medallion"><span class="k-emblem" data-emblem="swiftFlux"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Rara</span><span class="k-card-title">Flujo veloz</span><span class="k-card-body">+8 % de velocidad.</span></span></button>
+      <button class="k-card is-pressed" style="--tone: var(--arcane-purple)"><span class="k-medallion"><span class="k-emblem" data-emblem="whirlwind"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Épica</span><span class="k-card-title">Torbellino</span><span class="k-card-body">Giras y golpeas a todos.</span></span></button>
+      <button class="k-card" style="--tone: var(--gold-old)"><span class="k-medallion"><span class="k-emblem" data-emblem="duoConvergence"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Dúo</span><span class="k-card-title">Convergencia</span><span class="k-card-body">Con tu aliado.</span></span><span class="k-card-corner"><span class="k-glyph" data-action="card1"></span></span></button>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Elegida · foco · ambas · apagada</span>
+    <div class="line">
+      <button class="k-card is-selected"><span class="k-medallion"><span class="k-emblem" data-emblem="runicBlade"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Común</span><span class="k-card-title">Filo runario</span><span class="k-card-body">+12 % de daño.</span></span></button>
+      <button class="k-card is-focus" style="--tone: var(--kinetic)"><span class="k-medallion"><span class="k-emblem" data-emblem="swiftFlux"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Rara</span><span class="k-card-title">Flujo veloz</span><span class="k-card-body">+8 % de velocidad.</span></span></button>
+      <button class="k-card is-selected is-focus" style="--tone: var(--arcane-purple)"><span class="k-medallion"><span class="k-emblem" data-emblem="whirlwind"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Épica</span><span class="k-card-title">Torbellino</span><span class="k-card-body">Giras y golpeas.</span></span></button>
+      <button class="k-card is-disabled" style="--tone: var(--gold-old)"><span class="k-medallion"><span class="k-emblem" data-emblem="duoConvergence"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Dúo</span><span class="k-card-title">Convergencia</span><span class="k-card-body">Con tu aliado.</span></span></button>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Con resplandor: épica y legendaria, sin tocarse</span>
+    <div class="line">
+      <button class="k-card is-glowing" style="--tone: var(--arcane-purple)"><span class="k-medallion"><span class="k-emblem" data-emblem="whirlwind"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Épica</span><span class="k-card-title">Torbellino</span><span class="k-card-body">Giras y golpeas a todos.</span></span></button>
+      <button class="k-card is-glowing" style="--tone: var(--ember-core)"><span class="k-medallion"><span class="k-emblem" data-emblem="runicBlade"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Legendaria</span><span class="k-card-title">Filo runario</span><span class="k-card-body">+30 % de daño.</span></span></button>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="grid" data-label="Rejilla y pila" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Grid · dos por línea, con pie y sin icono</span>
+    <div class="k-grid" style="--columns: 2; --cell: var(--card-height)">
+      <div class="k-card is-static"><span class="k-medallion"><span class="k-emblem" data-emblem="whirlwind"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Hazaña</span><span class="k-card-title">Sin rasguños</span><span class="k-card-body">Supera 3 salas sin daño.</span></span><span class="k-card-footer"><span class="k-bar" style="--v: .66; --tone: var(--ember)"></span></span></div>
+      <button class="k-card" style="--tone: var(--kinetic); --corner-width: var(--icon-actuator)"><span class="k-card-text"><span class="k-card-title">Flujo veloz y constante</span><span class="k-card-body">Sin línea de tipo: el nombre deja sitio al precio.</span></span><span class="k-card-corner"><span class="k-currency">110</span></span></button>
+      <button class="k-card is-disabled"><span class="k-medallion"><span class="k-emblem" data-emblem="inf_frost_dash"></span></span><span class="k-card-text"><span class="k-card-eyebrow">Apagada</span><span class="k-card-title">Estela helada</span><span class="k-card-body">Sin su tecla.</span></span><span class="k-card-corner"><span class="k-glyph" data-action="card1"></span></span></button>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.Stack · columna y línea</span>
+    <div class="k-stack">
+      <span class="t-title">Escuadra</span>
+      <span class="t-body c-parchment">Una cosa bajo otra, a un paso fijo.</span>
+      <div class="k-stack line"><span class="k-tag">Líder</span><span class="k-tag" style="--tone: var(--vital)">Listo</span><span class="k-currency">250</span></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="marks" data-label="Marcas" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Tag</span>
+    <div class="line">
+      <span class="k-tag">Poción</span>
+      <span class="k-tag" style="--tone: var(--text)">Adquirido</span>
+      <span class="k-tag" style="--tone: var(--danger)">Peligro</span>
+      <span class="k-tag is-off">Apagada</span>
+    </div>
+    <span class="cap">Kit.Currency</span>
+    <div class="line">
+      <span class="k-currency">250</span>
+      <span class="k-currency short">175</span>
+      <span class="k-currency is-off">90</span>
+    </div>
+    <span class="cap">Kit.Badge · Kit.Pips</span>
+    <div class="line">
+      <span class="k-badge">3</span>
+      <span class="k-badge wide">12</span>
+      <span class="k-pips"><i class="is-on"></i><i class="is-on"></i><i></i></span>
+      <span class="k-pips" style="--tone: var(--vital)"><i class="is-on"></i><i></i></span>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.Stat</span>
+    <div class="stats"><div class="k-stat"><b>1 250</b><span>Daño</span></div><div class="k-stat" style="--tone: var(--vital)"><b>84</b><span>Bajas</span></div><div class="k-stat" style="--tone: var(--danger)"><b>3</b><span>Caídas</span></div></div>
+    <span class="cap">Kit.Medallion</span>
+    <div class="line">
+      <span class="k-medallion" style="--tone: var(--ember)"><span class="k-emblem" data-emblem="whirlwind"></span></span>
+      <span class="k-medallion" style="--tone: var(--kinetic); --m: var(--icon-actuator)"><span class="k-emblem" data-emblem="frostCrystal"></span></span>
+      <span class="k-medallion is-off"><span class="k-emblem" data-emblem="lance"></span></span>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="emblems" data-label="Emblemas" data-backdrop="dark">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Planos · EmblemParts y *Emblems</span>
+    <div class="line">
+      <span class="k-emblem" data-emblem="attack" data-size="button"></span>
+      <span class="k-emblem" data-emblem="dash" data-size="button"></span>
+      <span class="k-emblem" data-emblem="block" data-size="button"></span>
+      <span class="k-emblem" data-emblem="menu" data-size="button"></span>
+      <span class="k-emblem" data-emblem="close" data-size="button"></span>
+      <span class="k-emblem" data-emblem="back" data-size="button"></span>
+      <span class="k-emblem" data-emblem="check" data-size="button"></span>
+      <span class="k-emblem" data-emblem="plus" data-size="button"></span>
+      <span class="k-emblem" data-emblem="lock" data-size="button"></span>
+      <span class="k-emblem" data-emblem="alert" data-size="button"></span>
+      <span class="k-emblem" data-emblem="down" data-size="button"></span>
+      <span class="k-emblem" data-emblem="target" data-size="button"></span>
+      <span class="k-emblem" data-emblem="skull" data-size="button"></span>
+      <span class="k-emblem" data-emblem="crown" data-size="button"></span>
+      <span class="k-emblem" data-emblem="heart" data-size="button"></span>
+      <span class="k-emblem" data-emblem="person" data-size="button"></span>
+      <span class="k-emblem" data-emblem="door" data-size="button"></span>
+      <span class="k-emblem" data-emblem="reroll" data-size="button"></span>
+      <span class="k-emblem" data-emblem="ash" data-size="button"></span>
+      <span class="k-emblem" data-emblem="consumibles" data-size="button"></span>
+      <span class="k-emblem" data-emblem="reliquias" data-size="button"></span>
+      <span class="k-emblem" data-emblem="bendiciones" data-size="button"></span>
+    </div>
+    <span class="cap">En una ficha, y apagado</span>
+    <div class="line">
+      <span class="k-emblem" data-emblem="attack" data-size="chip"></span>
+      <span class="k-emblem" data-emblem="dash" data-size="chip"></span>
+      <span class="k-emblem" data-emblem="block" data-size="chip"></span>
+      <span class="k-emblem" data-emblem="menu" data-size="chip"></span>
+      <span class="k-emblem" data-emblem="close" data-size="chip"></span>
+      <span class="k-emblem" data-emblem="back" data-size="chip"></span>
+      <span class="k-emblem is-off" data-emblem="reliquias" data-size="button"></span>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Esculpidos · CardEmblems</span>
+    <div class="line">
+      <span class="k-emblem" data-emblem="bloodChalice" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="critCrosshair" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="cuirass" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="doubleWings" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="duoConvergence" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="frostCrystal" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="frostSigil" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="hourglass" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="lance" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="overchargeBolt" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="parryCrest" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="plagueFlask" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="plagueScythe" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="relicSun" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="roar" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="runicBlade" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="sanctuary" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="shadowStride" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="stainedDome" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="stormNova" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="sunLance" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="swiftFlux" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="tripleSlash" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="twinChevrons" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="twinDaggers" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="warhammer" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="whirlwind" data-size="button" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="wingedBoot" data-size="button" style="--tone: var(--gold-old)"></span>
+    </div>
+    <div class="line">
+      <span class="k-emblem" data-emblem="warhammer" data-size="card" style="--tone: var(--ember)"></span>
+      <span class="k-emblem" data-emblem="sunLance" data-size="card" style="--tone: var(--gold-old)"></span>
+      <span class="k-emblem" data-emblem="doubleWings" data-size="card" style="--tone: var(--ally)"></span>
+      <span class="k-emblem" data-emblem="bloodChalice" data-size="card" style="--tone: var(--danger)"></span>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="bars" data-label="Barras" data-backdrop="run">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Bar own · llena, golpe reciente, en peligro</span>
+    <div class="k-bar own" style="--v: 1"><span class="k-bar-label">250 / 250</span></div>
+    <div class="k-bar own" style="--v: .55; --lost: .75"><span class="k-bar-label">138 / 250</span></div>
+    <div class="k-bar own is-danger" style="--v: .2"><span class="k-bar-label">50 / 250</span></div>
+    <span class="cap">ally</span>
+    <div class="k-bar ally" style="--v: .7; --tone: var(--ally)"></div>
+    <span class="cap">boss · con fases</span>
+    <div class="k-bar boss" style="--v: .62; --tone: var(--blood-bright); --lost: .7"><i class="notch" style="--at: .33"></i><i class="notch" style="--at: .66"></i></div>
+    <span class="cap">meter</span>
+    <div class="k-bar meter" style="--v: .4; --tone: var(--focus)"></div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.Buff</span>
+    <div class="line">
+      <span class="k-buff" style="--tone: var(--buff-damage); --v: 1"><span class="k-emblem" data-emblem="runicBlade" data-size="glyph"></span>12</span>
+      <span class="k-buff" style="--tone: var(--buff-speed); --v: .5"><span class="k-emblem" data-emblem="swiftFlux" data-size="glyph"></span>6</span>
+      <span class="k-buff" style="--tone: var(--buff-defense); --v: .2"><span class="k-emblem" data-emblem="cuirass" data-size="glyph"></span>2</span>
+      <span class="k-buff is-harmful" style="--tone: var(--arcane-cyan); --v: .7"><span class="k-emblem" data-emblem="frostSigil" data-size="glyph"></span>3</span>
+    </div>
+    <span class="cap">Kit.Marker</span>
+    <div class="line">
+      <span class="k-marker" style="--tone: var(--danger)"><span class="k-emblem" data-emblem="alert" data-size="glyph-s"></span></span>
+      <span class="k-marker" style="--tone: var(--ally)"><span class="k-emblem" data-emblem="heart" data-size="glyph-s"></span></span>
+      <span class="k-marker" style="--tone: var(--gold-old)"><span class="k-emblem" data-emblem="door" data-size="glyph-s"></span></span>
+      <span class="k-marker" style="--tone: var(--focus)"><span class="k-emblem" data-emblem="target" data-size="glyph-s"></span></span>
+    </div>
+  </div>
+</div>
+</section>
+
+<section data-state="hud" data-label="Sobre la pelea" data-backdrop="run">
+<div class="sheet">
+  <div class="loose">
+    <div class="line"><span class="k-pill">SALA 3 · 02:41</span><span class="k-pill" style="--tone: var(--danger)">JEFE</span></div>
+    <div class="k-panel"><span class="t-label c-muted upper">Kit.Panel</span><div class="k-bar own" style="--v: .8"></div></div>
+    <div class="k-panel toned" style="--tone: var(--ally)"><span class="t-title">Gabo-div</span><div class="k-bar ally" style="--v: .6; --tone: var(--ally)"></div></div>
+    <div class="k-panel k-prompt"><span class="line"><span class="k-glyph" data-action="ability"></span>Libérate</span><div class="k-bar meter" style="--v: .4; --tone: var(--focus)"></div></div>
+  </div>
+  <div class="loose">
+    <div class="k-panel k-toast" style="--tone: var(--kinetic)">Gabo-div entró al grupo.</div>
+    <div class="k-panel k-toast" style="--tone: var(--ember)">Gabo-div te invita a su grupo.<span class="line"><button class="k-btn quiet inline">Rechazar</button><button class="k-btn inline">Aceptar</button></span><div class="k-bar meter" style="--v: .6"></div></div>
+    <div class="line"><span class="k-hint"><span class="k-glyph" data-action="confirm"></span>Confirmar</span><span class="k-hint"><span class="k-glyph" data-action="reroll"></span>Repetir</span></div>
+  </div>
+</div>
+</section>
+
+<section data-state="actuators" data-label="Actuadores y nodos" data-backdrop="run">
+<div class="sheet">
+  <div class="k-pane">
+    <span class="cap">Kit.Actuator · listo, enfriando, mantenido, elegido con mando, apagado, cargando sin atenuar, pulsado</span>
+    <div class="line">
+      <button class="k-actuator main" style="--tone: var(--text); --v: 1"><span class="k-emblem" data-emblem="attack"></span></button>
+      <button class="k-actuator" style="--tone: var(--ability-1); --v: 1"><span class="k-emblem" data-emblem="whirlwind"></span><span class="k-glyph" data-action="slot1"></span></button>
+      <button class="k-actuator is-cooling" style="--tone: var(--ability-2); --v: .4"><span class="k-emblem" data-emblem="frostSigil"></span><span class="k-seconds">4</span></button>
+      <button class="k-actuator is-held" style="--tone: var(--kinetic); --v: 1"><span class="k-emblem" data-emblem="dash"></span></button>
+      <button class="k-actuator is-selected" style="--tone: var(--ember-core); --v: 1"><span class="k-emblem" data-emblem="whirlwind"></span><i class="k-selected"></i></button>
+      <button class="k-actuator is-off" style="--tone: var(--guard); --v: 1"><span class="k-emblem" data-emblem="block"></span></button>
+      <button class="k-actuator" style="--tone: var(--ability-3); --v: 1"><span class="k-emblem" data-emblem="lance"></span><span class="k-pips" style="--tone: var(--ability-3)"><i class="is-on"></i><i></i></span></button>
+      <button class="k-actuator" style="--tone: var(--ember); --v: .5"><span class="k-emblem" data-emblem="warhammer"></span></button>
+      <button class="k-actuator is-pressed" style="--tone: var(--text); --v: 1"><span class="k-emblem" data-emblem="attack"></span></button>
+    </div>
+  </div>
+  <div class="k-pane">
+    <span class="cap">Kit.Node · cerrado, falta, alcanza, adquirido</span>
+    <div class="line">
+      <button class="k-node is-locked"><span class="disc"><span class="k-emblem" data-emblem="lance" data-size="button"></span></span></button>
+      <button class="k-node is-short"><span class="disc"><span class="k-emblem" data-emblem="warhammer" data-size="button"></span></span></button>
+      <button class="k-node is-affordable"><span class="disc"><span class="k-emblem" data-emblem="whirlwind" data-size="button"></span></span></button>
+      <button class="k-node is-owned"><span class="disc"><span class="k-emblem" data-emblem="cuirass" data-size="button"></span></span></button>
+    </div>
+    <span class="cap">Encima · elegido · foco · ambos</span>
+    <div class="line">
+      <button class="k-node is-short is-hover"><span class="disc"><span class="k-emblem" data-emblem="warhammer" data-size="button"></span></span></button>
+      <button class="k-node is-affordable is-selected"><span class="disc"><span class="k-emblem" data-emblem="whirlwind" data-size="button"></span></span></button>
+      <button class="k-node is-owned is-focus"><span class="disc"><span class="k-emblem" data-emblem="cuirass" data-size="button"></span></span></button>
+      <button class="k-node is-locked is-selected is-focus"><span class="disc"><span class="k-emblem" data-emblem="lance" data-size="button"></span></span></button>
+    </div>
+    <span class="cap">Pulsado · apagado · con precio, alcance y nivel</span>
+    <div class="line nodes">
+      <button class="k-node is-short is-pressed"><span class="disc"><span class="k-emblem" data-emblem="warhammer" data-size="button"></span></span></button>
+      <button class="k-node is-affordable is-disabled"><span class="disc"><span class="k-emblem" data-emblem="whirlwind" data-size="button"></span></span></button>
+      <button class="k-node is-short"><span class="disc"><span class="k-emblem" data-emblem="warhammer" data-size="button"></span></span><span class="k-node-under"><span class="k-currency short">300</span></span></button>
+      <button class="k-node is-affordable"><span class="disc"><span class="k-emblem" data-emblem="whirlwind" data-size="button"></span></span><span class="k-node-under"><span class="k-currency">120</span></span></button>
+      <button class="k-node is-owned"><span class="disc"><span class="k-emblem" data-emblem="cuirass" data-size="button"></span></span><span class="k-node-under">2 / 3</span></button>
+    </div>
+    <span class="cap">Kit.Connector</span>
+    <div class="links"><i class="k-connector is-owned" style="--x1: 8px; --y1: 8px; --x2: 120px; --y2: 8px"></i><i class="k-connector" style="--x1: 120px; --y1: 8px; --x2: 120px; --y2: 24px"></i></div>
+  </div>
+</div>
+</section>
+
+<section data-state="window" data-label="Ventana" data-backdrop="lobby" data-touch-controls="off">
+<div class="k-scrim"></div>
+<div class="k-window stone"><i class="spikes"></i><div class="k-window-header"><div class="k-window-words"><h1 class="k-window-title">Un título demasiado largo para la cabecera de una ventana</h1><span class="k-window-subtitle">Subtítulo · lo que la ventana trata</span></div><span class="k-currency">1 250</span><button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button></div><div class="k-divider"></div><div class="k-tabs">
+      <span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>
+      <button class="k-tab is-selected">Todas</button><button class="k-tab">Pociones</button><button class="k-tab">Reliquias</button>
+      <span class="k-glyph" data-action="tabNext" data-gamepad-only></span>
+    </div>
+<div class="k-window-body"><div class="k-pane list"><button class="k-row is-selected"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Sello de Ceniza</span><span class="k-row-label">Reliquia</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button><button class="k-row is-focus"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Tomo del Relicario</span><span class="k-row-label">Reliquia</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button><button class="k-row"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Voto del Centinela</span><span class="k-row-label">Altar</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button><button class="k-row"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Elixir Carmesí</span><span class="k-row-label">Poción</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button><button class="k-row"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Piedra Rúnica</span><span class="k-row-label">Forja</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button><button class="k-row"><span class="k-emblem" data-emblem="reliquias" data-size="chip"></span><span class="k-row-text"><span class="k-row-title">Bendición</span><span class="k-row-label">Altar</span></span><span class="k-row-trailing"><span class="k-currency">110</span></span></button></div><div class="k-pane detail only-wide"><p class="k-empty">Elige un objeto de la lista.</p></div></div>
+<div class="k-window-footer"><button class="k-btn danger tertiary">Abandonar</button><span class="k-reason">Faltan 55 monedas</span><button class="k-btn">Cancelar</button><button class="k-btn primary is-disabled">Adquirir</button></div></div>
+</section>
+
+<section data-state="step" data-label="Paso y guardando" data-backdrop="lobby" data-touch-controls="off">
+<div class="k-scrim"></div>
+<div class="k-window stone" style="--w: 720px; --h: 420px"><i class="spikes"></i><div class="k-window-header"><button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="back" data-size="glyph-s"></span></span></button><div class="k-window-words"><h1 class="k-window-title">Detalle</h1></div><span class="k-currency">250</span><button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button></div><div class="k-divider"></div><div class="k-window-body"><div class="k-pane detail"><p class="k-empty">Cargando…</p></div></div>
+<div class="k-window-footer"><span class="k-reason" style="--tone: var(--vital)">Guardando tu elección</span><button class="k-btn primary is-busy">Adquirir</button></div></div>
+</section>
+
+<section data-state="aside" data-label="Ventana sobre la run" data-backdrop="run">
+<div class="k-scrim"></div>
+<div class="k-window aside stone" style="--w: 800px" data-m="Aside"><i class="spikes"></i><div class="k-window-header"><div class="k-window-words"><h1 class="k-window-title">Sobre la run</h1></div><button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button></div><div class="k-divider"></div><div class="k-window-body"><div class="k-pane list"><p class="k-empty">En una pantalla compacta no es una hoja: deja a la vista la vida y los controles táctiles.</p></div></div></div>
+</section>
+
+<section data-state="modal" data-label="Modal" data-backdrop="run" data-touch-controls="off">
+<div class="k-scrim modal"></div>
+<div class="k-modal stone"><i class="spikes"></i><h2 class="k-modal-title">Abandonar</h2><button class="k-btn icon"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button><p class="k-modal-body">Pierdes el progreso de esta incursión y las monedas que llevas. Tu grupo sigue sin ti.</p><div class="k-actions"><button class="k-btn danger block">Abandonar</button><button class="k-btn primary block is-focus">Seguir</button></div></div>
+</section>
+
+<section data-state="moment" data-label="Momento" data-backdrop="run" data-touch-controls="off">
+<div class="k-scrim modal"></div>
+<div class="k-moment stone"><i class="spikes"></i><div class="k-moment-words"><span class="k-moment-eyebrow">Sala 12 · 24:10</span><h1 class="k-moment-title">Victoria</h1></div><div class="stats"><div class="k-stat"><b>1 250</b><span>Daño</span></div><div class="k-stat"><b>84</b><span>Bajas</span></div><div class="k-stat"><b>3</b><span>Caídas</span></div></div><div class="k-actions"><button class="k-btn">Salir</button><button class="k-btn primary">Otra vez</button></div></div>
+</section>
+
+</body>
+</html>

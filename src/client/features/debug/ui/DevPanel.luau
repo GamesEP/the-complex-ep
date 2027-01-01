@@ -1,10 +1,11 @@
 --!strict
 --[[
-	In-game Admin Dev Panel (Hazard Arc styled collapsible drawer + quick-action strip).
+	The staff's dev tools on screen (docs/debug-tools.md, design: ui-mockups/design/dev-panel.html): the
+	launcher, its quick bar, the drawer with its tabs, and the column of overlays.
 
-	Mounted only in non-production environments by `Bootstrap.client.luau` (matching `BuildStamp`),
-	and additionally gated on `LocalPlayer:GetAttribute("IsAdmin")` (or `Environment.isStudio()`).
-	Toggled with `Config.DEBUG_TOGGLE_KEY` (`F4`) on PC or via the bottom-left `DEV` pill on touch/mouse.
+	Mounted only in non-production environments by the places' wiring, as `BuildStamp` is, and gated again on
+	`LocalPlayer:GetAttribute("IsAdmin")` (or `Environment.isStudio()`). `Config.DEBUG_TOGGLE_KEY` (F4) opens
+	the drawer, and so does the launcher's `DEV`.
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -24,8 +25,9 @@ local Client = script:FindFirstAncestor("Client")
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
+local TopStrip = require(Client.ui.TopStrip)
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
 
 local DebugStore = require(script.Parent.Parent.stores.DebugStore)
 local CombatRecorder = require(script.Parent.Parent.CombatRecorder)
@@ -34,6 +36,7 @@ local HitboxVisualizer = require(script.Parent.Parent.HitboxVisualizer)
 local CombatLogPanel = require(script.Parent.CombatLogPanel)
 local DebugMetrics = require(script.Parent.DebugMetrics)
 local RecorderStrip = require(script.Parent.RecorderStrip)
+local DevLayout = require(script.Parent.DevLayout)
 local DevPrimitives = require(script.Parent.DevPrimitives)
 local RunTab = require(script.Parent.tabs.RunTab)
 local EnemiesTab = require(script.Parent.tabs.EnemiesTab)
@@ -42,14 +45,19 @@ local CheatsTab = require(script.Parent.tabs.CheatsTab)
 local PresetsTab = require(script.Parent.tabs.PresetsTab)
 local OverlaysTab = require(script.Parent.tabs.OverlaysTab)
 
+local Theme = Kit.Theme
+local SPACE = Theme.SPACE
+
 local TAB_META = {
 	{ id = "run", label = "Run" },
 	{ id = "enemies", label = "Enem" },
 	{ id = "build", label = "Build" },
 	{ id = "cheats", label = "Cheats" },
-	{ id = "presets", label = "Presets" },
-	{ id = "overlays", label = "Overlay" },
+	{ id = "presets", label = "Preset" },
+	{ id = "overlays", label = "Capas" },
 }
+-- Two lines of them: six in one are narrower than a thumb on the smallest phone.
+local TAB_COLUMNS = 3
 
 local QUICK_WORLD_ATTRS = { Attr.World.DebugSandbox }
 local QUICK_PLAYER_ATTRS = { Attr.Player.IsAdmin, Attr.Player.DebugGodMode, Attr.Player.DebugNoCooldowns }
@@ -63,41 +71,55 @@ export type StartOptions = {
 
 local optionsRef: StartOptions = {}
 
-local function QuickActionStrip(props: { world: Instance, player: Player, room: Vector2 })
+-- One line of chips, which scrolls when it has less room than they need.
+local function QuickBar(props: { world: Instance, player: Player, most: number, position: UDim2? })
+	local metrics = Scaled.useLayout()
+	local content, setContent = React.useBinding(0)
 	local worldAttrs = hooks.useAttributes(props.world, QUICK_WORLD_ATTRS)
 	local playerAttrs = hooks.useAttributes(props.player, QUICK_PLAYER_ATTRS)
 	local god = playerAttrs.DebugGodMode == true
 	local noCd = playerAttrs.DebugNoCooldowns == true
 	local sandbox = worldAttrs.DebugSandbox == true
 
-	-- Bottom-center sits in open space between bottom-left BuildStamp/pills and bottom-right combat
-	-- actuators, keeping the top-left HP Vitals bar and top-center SectorBar/UpgradeChoice clear.
-	-- Never pass `zIndex > 1` on `ui.Panel`: ScreenGuis here use ZIndexBehavior.Global, so a
-	-- parent Panel with ZIndex > 1 draws its dark background ON TOP OF all ZIndex = 1 children.
-	return React.createElement(ui.Panel, {
-		name = "DevQuickBar",
-		automaticSize = Enum.AutomaticSize.XY,
-		padding = 6,
-		transparency = 0.10,
-		accentColor = ui.HAZARD,
-		accent = "left",
-		anchorPoint = Vector2.new(0.5, 1),
-		position = UDim2.fromOffset(math.floor(props.room.X * 0.5), props.room.Y - ui.MARGIN),
+	return React.createElement("ScrollingFrame", {
+		Name = "DevQuickBar",
+		-- As wide as its chips, up to the room there is.
+		Size = content:map(function(width: number)
+			return UDim2.fromOffset(
+				math.min(width + 2 * Theme.HAIRLINE, props.most),
+				DevLayout.hit(metrics) + 2 * Theme.HAIRLINE
+			)
+		end),
+		Position = props.position,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Active = true,
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		CanvasSize = UDim2.new(),
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		-- Only drawn while there is more than fits.
+		ScrollBarThickness = SPACE.XS,
+		ScrollBarImageColor3 = Theme.DEV_ACCENT,
+		LayoutOrder = 1,
+		ZIndex = Kit.useLayer(),
 	}, {
-		MaxWidth = React.createElement("UISizeConstraint", {
-			MaxSize = Vector2.new(math.max(props.room.X - 2 * ui.MARGIN, 220), math.huge),
+		-- A hairline of room for the borders, which are drawn outside and would be cut.
+		Pad = React.createElement("UIPadding", {
+			PaddingLeft = UDim.new(0, Theme.HAIRLINE),
+			PaddingRight = UDim.new(0, Theme.HAIRLINE),
 		}),
-		Layout = React.createElement("UIListLayout", {
+		Line = React.createElement("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			Wraps = true,
-			Padding = UDim.new(0, 5),
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, DevLayout.gap(metrics)),
 			SortOrder = Enum.SortOrder.LayoutOrder,
+			[React.Change.AbsoluteContentSize] = function(layout: UIListLayout)
+				setContent(layout.AbsoluteContentSize.X / metrics.scale)
+			end,
 		}),
 		God = React.createElement(DevPrimitives.ChipButton, {
 			text = "God",
 			active = god,
-			accent = ui.VITAL,
-			height = 24,
 			order = 1,
 			onActivated = function()
 				DevPrimitives.send("setGodMode", { enabled = not god })
@@ -106,8 +128,6 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 		NoCd = React.createElement(DevPrimitives.ChipButton, {
 			text = "NoCD",
 			active = noCd,
-			accent = ui.KINETIC,
-			height = 24,
 			order = 2,
 			onActivated = function()
 				DevPrimitives.send("setNoCooldowns", { enabled = not noCd })
@@ -115,8 +135,7 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 		}),
 		KillAll = React.createElement(DevPrimitives.ChipButton, {
 			text = "Kill All",
-			accent = ui.STRIKE,
-			height = 24,
+			tone = Theme.DANGER,
 			order = 3,
 			onActivated = function()
 				DevPrimitives.send("killAllEnemies", {})
@@ -124,8 +143,7 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 		}),
 		ClearRoom = React.createElement(DevPrimitives.ChipButton, {
 			text = "Clear",
-			accent = ui.VITAL,
-			height = 24,
+			tone = Theme.VITAL,
 			order = 4,
 			onActivated = function()
 				DevPrimitives.send("clearRoom", {})
@@ -133,8 +151,7 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 		}),
 		BossOh = React.createElement(DevPrimitives.ChipButton, {
 			text = "Boss Oh",
-			accent = ui.STRIKE,
-			height = 24,
+			tone = Theme.DANGER,
 			order = 5,
 			onActivated = function()
 				DevPrimitives.send("jumpRoom", { floor = 2, room = 5 })
@@ -142,8 +159,6 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 		}),
 		Offer = React.createElement(DevPrimitives.ChipButton, {
 			text = "+Offer",
-			accent = ui.HAZARD,
-			height = 24,
 			order = 6,
 			onActivated = function()
 				DevPrimitives.send("pushUpgradeOffer", { count = 1, isStarter = false })
@@ -152,50 +167,71 @@ local function QuickActionStrip(props: { world: Instance, player: Player, room: 
 		Sandbox = React.createElement(DevPrimitives.ChipButton, {
 			text = "Sandbox",
 			active = sandbox,
-			accent = ui.KINETIC,
-			height = 24,
 			order = 7,
 			onActivated = function()
 				DevPrimitives.send("setSandbox", { enabled = not sandbox })
 			end,
 		}),
-		CloseBtn = React.createElement(DevPrimitives.ChipButton, {
-			text = "×",
-			width = 24,
-			height = 24,
-			padX = 0,
-			accent = ui.STRIKE,
-			order = 8,
-			onActivated = function()
-				DebugStore.setQuickBarVisible(false)
-			end,
-		}),
 	})
 end
 
-local function buildTabButtons(activeTab: string): { [string]: any }
-	local tabButtons: { [string]: any } = {
-		Grid = React.createElement("UIGridLayout", {
-			CellSize = UDim2.new(1 / 3, -3, 0, 24),
-			CellPadding = UDim2.fromOffset(4, 4),
-			SortOrder = Enum.SortOrder.LayoutOrder,
+-- In the band of Roblox's own buttons, at its right end. Upright a phone's has no room for the quick bar,
+-- which goes over the boss's plate there; sideways it is away while a toast is in that band.
+local function DevLauncher(props: { isOpen: boolean, quickVisible: boolean, world: Instance, player: Player })
+	local metrics = Scaled.useLayout()
+	local isKeyboard = Scaled.useInput().mode == "keyboard"
+	local barEnd = TopStrip.useBarEnd(metrics)
+	local isStripTaken = hooks.useAtom(TopStrip.isTaken)
+	local box = DevLayout.launcher(metrics, barEnd)
+	local isAlone = DevLayout.isPortrait(metrics)
+	local alone = DevLayout.quickAlone(metrics)
+	local pill = UDim2.fromOffset(TopStrip.PILL, DevLayout.hit(metrics))
+
+	return React.createElement(React.Fragment, nil, {
+		Launcher = React.createElement(Kit.Stack, {
+			name = "DevLauncher",
+			isHorizontal = true,
+			gap = DevLayout.gap(metrics),
+			horizontal = Enum.HorizontalAlignment.Right,
+			position = UDim2.fromOffset(box.position.X, box.position.Y),
+			size = UDim2.fromOffset(box.size.X, box.size.Y),
+		}, {
+			Quick = if props.quickVisible
+					and not isAlone
+					and not isStripTaken
+				then React.createElement(QuickBar, {
+					world = props.world,
+					player = props.player,
+					most = DevLayout.quickWidth(metrics, barEnd),
+				})
+				else nil,
+			DevPill = React.createElement(DevPrimitives.ChipButton, {
+				text = if isKeyboard then `DEV [{Config.DEBUG_TOGGLE_KEY.Name}]` else "DEV",
+				active = props.isOpen,
+				size = pill,
+				order = 2,
+				onActivated = DebugStore.toggleOpen,
+			}),
+			QuickPill = React.createElement(DevPrimitives.ChipButton, {
+				text = "QUICK",
+				active = props.quickVisible,
+				size = pill,
+				order = 3,
+				onActivated = DebugStore.toggleQuickBar,
+			}),
 		}),
-	}
-	for i, meta in ipairs(TAB_META) do
-		tabButtons[`Tab_{meta.id}`] = React.createElement(DevPrimitives.ChipButton, {
-			text = meta.label,
-			active = activeTab == meta.id,
-			accent = ui.HAZARD,
-			height = 24,
-			textSize = 11,
-			padX = 4,
-			order = i,
-			onActivated = function()
-				DebugStore.setTab(meta.id)
-			end,
-		})
-	end
-	return tabButtons
+		-- Not with the drawer, which leaves it no room there.
+		QuickAlone = if props.quickVisible
+				and isAlone
+				and not props.isOpen
+			then React.createElement(QuickBar, {
+				world = props.world,
+				player = props.player,
+				most = alone.size.X,
+				position = UDim2.fromOffset(alone.position.X, alone.position.Y),
+			})
+			else nil,
+	})
 end
 
 local function renderTabContent(activeTab: string, world: Instance, player: Player): any
@@ -219,163 +255,143 @@ local function renderTabContent(activeTab: string, world: Instance, player: Play
 	return nil
 end
 
-local function TogglePills(props: { isOpen: boolean, quickVisible: boolean, metrics: any })
-	-- Desktop places pills beside bottom-left BuildStamp; on touch screens move them to top-right
-	-- directly beneath BuildStamp so the bottom-left thumbstick stays completely unobstructed.
-	local touch = props.metrics.touch
-	local room = props.metrics.room
-	local pillAnchor = if touch then Vector2.new(1, 0) else Vector2.new(0, 1)
-	local pillPos = if touch
-		then UDim2.fromOffset(room.X - ui.MARGIN, Layout.inset() + ui.MARGIN + 48)
-		else UDim2.fromOffset(math.min(ui.MARGIN + 198, room.X - 140), room.Y - ui.MARGIN)
-
-	return React.createElement("Frame", {
-		Size = UDim2.fromOffset(0, 0),
-		AutomaticSize = Enum.AutomaticSize.XY,
-		AnchorPoint = pillAnchor,
-		Position = pillPos,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, {
-		Layout = React.createElement("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		DevPill = React.createElement(DevPrimitives.ChipButton, {
-			text = "DEV [F4]",
-			active = props.isOpen,
-			accent = ui.HAZARD,
-			height = 28,
-			order = 1,
-			onActivated = DebugStore.toggleOpen,
-		}),
-		QuickPill = React.createElement(DevPrimitives.ChipButton, {
-			text = "QUICK",
-			active = props.quickVisible,
-			accent = ui.KINETIC,
-			height = 28,
-			order = 2,
-			onActivated = DebugStore.toggleQuickBar,
-		}),
-	})
-end
-
-local function DrawerHeader()
-	return React.createElement("Frame", {
-		Size = UDim2.new(1, 0, 0, 24),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, {
-		Title = React.createElement(ui.Title, {
-			text = "THE COMPLEX // ADMIN DEV PANEL",
-			font = ui.DISPLAY_FONT,
-			textSize = 13,
-			color = ui.HAZARD,
-			size = UDim2.new(1, -30, 1, 0),
-			automaticSize = Enum.AutomaticSize.None,
-		}),
-		CloseWrap = React.createElement("Frame", {
-			Size = UDim2.fromOffset(24, 22),
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromScale(1, 0),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-		}, {
-			CloseBtn = React.createElement(DevPrimitives.ChipButton, {
-				text = "×",
-				width = 24,
-				height = 22,
-				padX = 0,
-				accent = ui.STRIKE,
-				onActivated = function()
-					DebugStore.setOpen(false)
-				end,
-			}),
-		}),
-	})
-end
-
-local function DrawerFooter(props: { status: any })
-	local status = props.status
-	return React.createElement("Frame", {
-		Size = UDim2.new(1, 0, 0, 18),
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-	}, {
-		Footer = React.createElement(ui.Title, {
-			text = if status
-				then `{if status.ok then "OK" else "ERR"} · {status.action}{if status.message
-						and status.message ~= ""
-					then `: {status.message}`
-					else ""}`
-				else "Listo · F4 abre/cierra el panel",
-			font = ui.MONO_FONT,
-			textSize = 11,
-			color = if status and not status.ok then ui.STRIKE else ui.MUTED,
+local function DrawerHeader(props: { activeTab: string, height: number })
+	local metrics = Scaled.useLayout()
+	local hit = DevLayout.hit(metrics)
+	local tabs: { [string]: any } = {}
+	for i, meta in ipairs(TAB_META) do
+		tabs[`Tab_{meta.id}`] = React.createElement(DevPrimitives.ChipButton, {
+			text = meta.label,
+			active = props.activeTab == meta.id,
 			size = UDim2.fromScale(1, 1),
-			automaticSize = Enum.AutomaticSize.None,
-			wrapped = false,
+			order = i,
+			onActivated = function()
+				DebugStore.setTab(meta.id)
+			end,
+		})
+	end
+	return React.createElement(Kit.Stack, {
+		name = "Header",
+		isHorizontal = true,
+		vertical = Enum.VerticalAlignment.Top,
+		size = UDim2.new(1, 0, 0, props.height),
+		layoutOrder = 1,
+	}, {
+		Tabs = React.createElement(Kit.Grid, {
+			name = "Tabs",
+			columns = TAB_COLUMNS,
+			cellHeight = hit,
+			gap = DevLayout.gap(metrics),
+			width = UDim.new(1, -SPACE.S - hit),
+			layoutOrder = 1,
+		}, tabs),
+		DrawerClose = React.createElement(DevPrimitives.CloseButton, {
+			name = "DrawerClose",
+			order = 2,
+			onActivated = function()
+				DebugStore.setOpen(false)
+			end,
 		}),
 	})
 end
 
-local function DevDrawer(props: { world: Instance, player: Player, activeTab: string, status: any, metrics: any })
-	-- Compact 316px drawer stays cleanly to the left of the top-center UpgradeChoice 3-card strip,
-	-- and starts below the top-left Vitals HP plate so the player's own HP stays readable at all times.
-	local panelWidth = math.min(316, props.metrics.room.X - 2 * ui.MARGIN)
-	local drawerTop = Layout.inset() + 86
-	local drawerHeight = math.clamp(props.metrics.room.Y - drawerTop - 76, 220, 480)
+local function Rule(props: { order: number })
+	return React.createElement("Frame", {
+		Size = UDim2.new(1, 0, 0, Theme.HAIRLINE),
+		BackgroundColor3 = Theme.DEV_LINE,
+		BorderSizePixel = 0,
+		LayoutOrder = props.order,
+		ZIndex = Kit.useLayer(),
+	})
+end
 
-	return React.createElement(ui.Panel, {
-		name = "DevDrawer",
-		size = UDim2.fromOffset(panelWidth, drawerHeight),
-		automaticSize = Enum.AutomaticSize.None,
-		padding = 10,
-		transparency = 0.06,
-		accentColor = ui.HAZARD,
-		accent = "top",
-		position = UDim2.fromOffset(ui.MARGIN, drawerTop),
+local function DrawerBody(props: { height: UDim, children: any? })
+	return React.createElement("ScrollingFrame", {
+		Name = "Body",
+		Size = UDim2.new(UDim.new(1, 0), props.height),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		-- Sinks the drag that scrolls it, which would turn the camera too.
+		Active = true,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = SPACE.XS,
+		ScrollBarImageColor3 = Theme.DEV_ACCENT,
+		LayoutOrder = 3,
+		ZIndex = Kit.useLayer(),
 	}, {
-		Header = React.createElement(DrawerHeader),
-		Tabs = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 52),
-			Position = UDim2.fromOffset(0, 28),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ClipsDescendants = true,
-		}, buildTabButtons(props.activeTab)),
-		Divider = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 1),
-			Position = UDim2.fromOffset(0, 84),
-			BackgroundColor3 = ui.BORDER,
-			BorderSizePixel = 0,
+		-- A hairline of room for the borders, which are drawn outside and would be cut.
+		Pad = React.createElement("UIPadding", {
+			PaddingTop = UDim.new(0, Theme.HAIRLINE),
+			PaddingLeft = UDim.new(0, Theme.HAIRLINE),
+			PaddingRight = UDim.new(0, SPACE.XS + SPACE.S),
+			PaddingBottom = UDim.new(0, SPACE.S),
 		}),
-		-- Active = true sinks pointer/touch drags so scrolling the Dev Panel never rotates IsoCamera.
-		Body = React.createElement("ScrollingFrame", {
-			Size = UDim2.new(1, 0, 1, -116),
-			Position = UDim2.fromOffset(0, 90),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Active = true,
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			CanvasSize = UDim2.new(0, 0, 0, 0),
-			ScrollBarThickness = 4,
-			ScrollBarImageColor3 = ui.HAZARD,
-		}, {
-			Pad = React.createElement(ui.Pad, { right = 6, top = 2, bottom = 8 }),
-			Content = renderTabContent(props.activeTab, props.world, props.player),
+		Content = React.createElement(React.Fragment, nil, props.children),
+	})
+end
+
+local function statusLine(status: DebugStore.CommandStatus?, isKeyboard: boolean): string
+	if not status then
+		return if isKeyboard then `Listo · {Config.DEBUG_TOGGLE_KEY.Name} abre/cierra` else "Listo"
+	end
+	local detail = if status.message and status.message ~= "" then `: {status.message}` else ""
+	return `{if status.ok then "OK" else "ERR"} · {status.action}{detail}`
+end
+
+local function DevDrawer(props: { world: Instance, player: Player, activeTab: string })
+	local metrics = Scaled.useLayout()
+	local isKeyboard = Scaled.useInput().mode == "keyboard"
+	local status = hooks.useAtom(DebugStore.lastCommandStatus)
+	local box = DevLayout.drawer(metrics)
+
+	local rows = math.ceil(#TAB_META / TAB_COLUMNS)
+	local header = rows * DevLayout.hit(metrics) + (rows - 1) * DevLayout.gap(metrics)
+	local others = header + 2 * Theme.HAIRLINE + Kit.textLine("LABEL", metrics) + 4 * SPACE.S
+
+	local parts: { [string]: any } = {
+		Header = React.createElement(DrawerHeader, { activeTab = props.activeTab, height = header }),
+		HeadRule = React.createElement(Rule, { order = 2 }),
+		-- Keyed by its tab, so that another one starts at its top.
+		[`Body_{props.activeTab}`] = React.createElement(
+			DrawerBody,
+			{ height = UDim.new(1, -others) },
+			renderTabContent(props.activeTab, props.world, props.player)
+		),
+		FootRule = React.createElement(Rule, { order = 4 }),
+		Status = React.createElement(DevPrimitives.Line, {
+			name = "Status_Line",
+			text = statusLine(status, isKeyboard),
+			color = if status and not status.ok then Theme.DANGER else Theme.DEV_MUTED,
+			layoutOrder = 5,
 		}),
-		FooterDivider = React.createElement("Frame", {
-			Size = UDim2.new(1, 0, 0, 1),
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 0, 1, -22),
-			BackgroundColor3 = ui.BORDER,
-			BorderSizePixel = 0,
-		}),
-		FooterWrap = React.createElement(DrawerFooter, { status = props.status }),
+	}
+	return React.createElement(DevPrimitives.Panel, {
+		name = "DevDrawer",
+		size = UDim2.fromOffset(box.size.X, box.size.Y),
+		position = UDim2.fromOffset(box.position.X, box.position.Y),
+	}, parts)
+end
+
+local function DevOverlays(props: { world: Instance, player: Player, overlays: DebugStore.OverlayFlags })
+	local metrics = Scaled.useLayout()
+	local overlays = props.overlays
+	local box = DevLayout.overlays(metrics)
+	return React.createElement(Kit.Stack, {
+		name = "DevOverlays",
+		position = UDim2.fromOffset(box.position.X, box.position.Y),
+		size = UDim2.fromOffset(box.size.X, box.size.Y),
+	}, {
+		Metrics = if overlays.metrics
+			then React.createElement(DebugMetrics, { world = props.world, player = props.player })
+			else nil,
+		Recorder = if overlays.recorder then React.createElement(RecorderStrip) else nil,
+		CombatLog = if overlays.combatLog
+			then React.createElement(CombatLogPanel, {
+				visible = DevLayout.logLines(metrics, overlays.metrics, overlays.recorder),
+			})
+			else nil,
 	})
 end
 
@@ -385,7 +401,6 @@ local function DevPanelApp(props: { world: Instance, player: Player }): any
 	local activeTab = hooks.useAtom(DebugStore.activeTab)
 	local quickVisible = hooks.useAtom(DebugStore.quickBarVisible)
 	local overlays = hooks.useAtom(DebugStore.overlays)
-	local status = hooks.useAtom(DebugStore.lastCommandStatus)
 	local isAdminAttr = hooks.useAttribute(props.player, Attr.Player.IsAdmin)
 
 	local allowed = Environment.isStudio() or isAdminAttr == true
@@ -394,46 +409,26 @@ local function DevPanelApp(props: { world: Instance, player: Player }): any
 	end
 
 	return React.createElement(Scaled.Frame, nil, {
-		TogglePills = React.createElement(TogglePills, {
+		Launcher = React.createElement(DevLauncher, {
 			isOpen = isOpen,
 			quickVisible = quickVisible,
-			metrics = metrics,
+			world = props.world,
+			player = props.player,
 		}),
-
-		QuickBar = if quickVisible
-			then React.createElement(QuickActionStrip, {
+		-- A compact screen has no room for both.
+		Overlays = if (overlays.metrics or overlays.recorder or overlays.combatLog)
+				and not (isOpen and metrics.compact)
+			then React.createElement(DevOverlays, {
 				world = props.world,
 				player = props.player,
-				room = metrics.room,
+				overlays = overlays,
 			})
 			else nil,
-
-		MetricsOverlay = if overlays.metrics
-			then React.createElement(DebugMetrics, {
-				world = props.world,
-				player = props.player,
-			})
-			else nil,
-
-		RecorderOverlay = if overlays.recorder
-			then React.createElement(RecorderStrip, {
-				topY = Layout.inset() + (if overlays.metrics then 116 else 12),
-			})
-			else nil,
-
-		CombatLogOverlay = if overlays.combatLog
-			then React.createElement(CombatLogPanel, {
-				topY = Layout.inset() + (if overlays.metrics then 116 else 12) + (if overlays.recorder then 110 else 0),
-			})
-			else nil,
-
 		Drawer = if isOpen
 			then React.createElement(DevDrawer, {
 				world = props.world,
 				player = props.player,
 				activeTab = activeTab,
-				status = status,
-				metrics = metrics,
 			})
 			else nil,
 	})
@@ -495,7 +490,7 @@ function DevPanel.start(options: StartOptions?)
 				world = world,
 				player = localPlayer,
 			})
-		end, { displayOrder = 90 })
+		end, { layer = "DEV" })
 	end)
 	return nil
 end

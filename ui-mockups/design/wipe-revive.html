@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cartel de revivir · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: the column between the title and the actions. Everything else is a kit class.
+     Built as src/client/features/revive/ui/WipeReviveParts.luau. */
+  .offer { align-items: center; gap: var(--space-m); }
+  .offer > :not(.k-tag) { width: 100%; }
+  .offer > p { margin: 0; }
+  .countdown { display: flex; flex-direction: column; gap: var(--space-xxs); text-align: center; }
+  .countdown > .t-label { text-transform: uppercase; }
+</style>
+</head>
+<!-- Sources: src/client/features/revive/ui/, src/client/features/revive/stores/, docs/revive.md -->
+<body data-screen="WipeReviveModal" data-source="src/client/features/revive/ui/WipeReviveModal.luau" data-backdrop="run" data-home="../index.html">
+
+<section data-state="paid" data-label="Revivir de pago" data-squad="4" data-secs="14" data-slot="buy" data-votes="1" data-note="precio de ejemplo: el real es el de Roblox. V abre su ventana; Enter no hace nada"></section>
+<section data-state="saved" data-label="Revivir guardado" data-squad="4" data-secs="17" data-slot="use" data-votes="0" data-note="V lo usa; con mando, el foco empieza en él"></section>
+<section data-state="none-solo" data-label="Sin revivir · solo" data-squad="1" data-secs="11" data-votes="0"></section>
+<section data-state="none-group" data-label="Sin revivir · grupo" data-squad="3" data-secs="8" data-votes="2"></section>
+<section data-state="someone-paying" data-label="Alguien está pagando" data-squad="4" data-secs="12" data-slot="buy" data-votes="1" data-paused="1"></section>
+<section data-state="buying" data-label="Comprando (yo)" data-squad="4" data-secs="12" data-slot="window" data-votes="0" data-paused="1" data-note="la ventana de Roblox está abierta encima"></section>
+<section data-state="delivering" data-label="Entregando" data-squad="4" data-secs="12" data-slot="bought" data-votes="0" data-paused="1"></section>
+<section data-state="failed" data-label="Compra no completada" data-squad="4" data-secs="10" data-slot="buy" data-votes="0" data-failed="1"></section>
+<section data-state="teammate" data-label="Compañero con revivir" data-squad="4" data-secs="15" data-slot="buy" data-votes="0" data-teammate="Bruno"></section>
+<section data-state="surrendered" data-label="Rendido · esperando" data-squad="4" data-secs="9" data-slot="buy" data-votes="2" data-voted="1"></section>
+<section data-state="surrendered-solo" data-label="Rindiéndose · solo" data-squad="1" data-secs="16" data-votes="1" data-voted="1"></section>
+<section data-state="question" data-label="¿Rendirse? · grupo" data-squad="4" data-secs="13" data-votes="1" data-question="1" data-note="el foco y Enter están en seguir esperando"></section>
+<section data-state="question-last" data-label="¿Rendirse? · último voto" data-squad="4" data-secs="6" data-votes="3" data-question="1" data-note="con su voto la run termina, y se lee"></section>
+<section data-state="question-solo" data-label="¿Rendirse? · solo" data-squad="1" data-secs="13" data-votes="0" data-question="1"></section>
+<section data-state="full-en" data-label="Inglés · todo a la vez" data-lang="en" data-squad="4" data-secs="12" data-slot="window" data-votes="0" data-paused="1" data-teammate="Bruno"></section>
+<section data-state="failed-en" data-label="Inglés · no completada" data-lang="en" data-squad="4" data-secs="10" data-slot="buy" data-votes="0" data-failed="1"></section>
+<section data-state="question-en" data-label="Inglés · ¿rendirse?" data-lang="en" data-squad="4" data-secs="13" data-votes="1" data-question="1"></section>
+
+<script>
+(function () {
+  "use strict";
+  var DURATION = 20; // Config.WIPE_REVIVE_SECONDS
+  var PRICE = 25;    // a sample: the real one is Roblox's
+  // Strings/es.luau and Strings/en.luau, revive.*
+  var WORDS = {
+    es: {
+      heading: "¿Continuar la run?", badge: "Escuadrón caído · última oportunidad", badgeSolo: "Caído · última oportunidad",
+      seconds: "segundos", rule: "Si llega a 0, la run termina.", paused: "Alguien está pagando: la cuenta atrás espera.",
+      failed: "La compra no se completó.", teammate: "{name} tiene un revivir guardado.",
+      buy: "Revivir al grupo · " + PRICE + " R$", use: "Usar revivir guardado (2)", window: "Comprando…", bought: "Entregando…",
+      surrender: "Rendirse", voted: "Esperando al escuadrón", surrenderSolo: "Rendirse", votedSolo: "Rindiéndose…",
+      paying: "No puedes rendirte con una compra en curso.",
+      ask: "¿Rendirse?", askBody: "La run termina cuando se rinde todo el escuadrón ({n}/{max}).", askBodySolo: "La run termina ahora.",
+      keep: "Seguir esperando", confirm: "Rendirse",
+    },
+    en: {
+      heading: "Continue the run?", badge: "Squad down · last chance", badgeSolo: "Down · last chance",
+      seconds: "seconds", rule: "At 0, the run ends.", paused: "Someone is paying: the countdown is waiting.",
+      failed: "The purchase was not completed.", teammate: "{name} has a saved revive.",
+      buy: "Revive the group · " + PRICE + " R$", use: "Use saved revive (2)", window: "Buying…", bought: "Delivering…",
+      surrender: "Give up", voted: "Waiting for squad", surrenderSolo: "Give up", votedSolo: "Giving up…",
+      paying: "You cannot give up during a purchase.",
+      ask: "Give up?", askBody: "The run ends once the whole squad gives up ({n}/{max}).", askBodySolo: "The run ends now.",
+      keep: "Keep waiting", confirm: "Give up",
+    },
+  };
+  // `action`: of Prompts.luau, whose key presses it. A gamepad presses what has the focus.
+  function button(name, cls, text, action) {
+    var glyph = action ? '<span class="k-glyph" data-action="' + action + '" data-keyboard-only></span>' : "";
+    return '<button class="k-btn block ' + cls + '" data-m="' + name + '">' + text + glyph + "</button>";
+  }
+
+  // What both steps show: how long is left, and why it stands still.
+  function countdown(d, t) {
+    var status = d.paused ? t.paused : d.failed ? t.failed : t.rule;
+    return '<div class="countdown" data-m="Countdown"><b class="t-hero" data-m="Seconds">' + d.secs + '</b><span class="t-label c-muted" data-m="Unit">' + t.seconds + "</span></div>" +
+      '<div class="k-bar meter" data-m="TimeLeft" style="--v: ' + d.secs / DURATION + "; --tone: var(" + (d.paused ? "--ember" : "--danger") + ')"></div>' +
+      '<p class="t-body ' + (d.paused || d.failed ? "" : "c-parchment") + '" data-m="Status">' + status + "</p>";
+  }
+
+  function offer(d, t) {
+    var isSolo = d.squad === "1", slot = d.slot, isBusy = slot === "window" || slot === "bought";
+    var label = d.voted ? (isSolo ? t.votedSolo : t.voted) : (isSolo ? t.surrenderSolo : t.surrender);
+    if (!isSolo) label += " (" + d.votes + "/" + d.squad + ")";
+    var isOff = d.voted || isBusy;
+    return '<div class="k-modal stone" data-m="WipeRevivePlate"><i class="spikes"></i><h2 class="k-modal-title" data-m="Title">' + t.heading + "</h2>" +
+      '<div class="k-stack offer" data-m="Offer"><span class="k-tag" data-m="SquadTag" style="--tone: var(--danger)">' + (isSolo ? t.badgeSolo : t.badge) + "</span>" +
+      countdown(d, t) +
+      (d.teammate ? '<p class="t-body" data-m="Teammate">' + t.teammate.replace("{name}", d.teammate) + "</p>" : "") +
+      '</div><div class="k-actions" data-m="Actions">' + (isBusy ? '<span class="k-reason" data-m="Reason">' + t.paying + "</span>" : "") +
+      button("SurrenderButton", "danger" + (isOff ? " is-disabled" : "") + (slot === "use" ? "" : " is-focus"), label) +
+      (slot ? button("ReviveButton", "primary" + (isBusy ? " is-busy" : "") + (slot === "use" ? " is-focus" : ""), t[slot], "revive") : "") + "</div></div>";
+  }
+
+  function question(d, t) {
+    // The last one to give up ends the run, as somebody alone does.
+    var body = +d.votes >= +d.squad - 1 ? t.askBodySolo : t.askBody.replace("{n}", d.votes).replace("{max}", d.squad);
+    return '<div class="k-modal stone" data-m="SurrenderQuestion"><i class="spikes"></i><h2 class="k-modal-title" data-m="Title">' + t.ask + "</h2>" +
+      '<button class="k-btn icon" data-m="Close"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button>' +
+      '<p class="k-modal-body" data-m="Body">' + body + "</p>" +
+      '<div class="k-stack offer" data-m="Offer">' + countdown(d, t) + "</div>" +
+      '<div class="k-actions" data-m="Actions">' + button("ConfirmSurrenderButton", "danger", t.confirm) + button("KeepWaitingButton", "primary is-focus", t.keep, "confirm") + "</div></div>";
+  }
+
+  document.querySelectorAll("section[data-state]").forEach(function (section) {
+    var d = section.dataset, t = WORDS[d.lang || "es"];
+    section.innerHTML = '<div class="k-scrim modal"></div>' + (d.question ? question(d, t) : offer(d, t));
+  });
+})();
+</script>
+</body>
+</html>

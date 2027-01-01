@@ -16,9 +16,9 @@ How 1–4 player downed state, 5-second proximity ally revives, the 20-second wi
 ## Server & Client Integration
 
 - **Server (`ReviveService.luau`, `WipeOffer.luau` for the wipe countdown, and `GroupReturn.luau` for the members a group revive gives a new body):** Wired into `CombatService.hurt` via `onLethalDamage`, into `RunDirector` via `isWipeOfferActive` / `onPlayerDied`, and into `Dispatcher` via `SurrenderWipe`, `ReviveWindow` and `UseGroupRevive`. Replicates `World.WipeReviveActive`, `WipeReviveEndsAt`, `WipePausedUntil`, `WipeSurrenderCount`, `WipeSquadCount`, and per-player `Downed`, `ReviveProgress`, `ReviveSeconds`, `WipeSurrendered` and `GroupRevives` attributes. `GroupRevives` has two writers, for one number of the profile: `ReviveService` when it spends one or gives it back, and `BlessingService` when the profile loads or a purchase lands, because the Lobby has no `ReviveService` and shows them too. While `WipeReviveActive == true`, `RunDirector.isPaused()` returns `true` so enemies and drops freeze cleanly.
-- **Client wipe countdown modal (`WipeReviveModal.luau`):** Mounted at `displayOrder = 52` (below `RunResult` at `55`). Drives the 20 s timer and depleting bar with React bindings (no per-frame re-renders), shows the group revive button when there is something to use or buy, and provides a `RENDIRSE` button firing `Remotes.SurrenderWipe`.
-- **Client visuals & animation (`ReviveVisuals.luau`, `PlayerAnimator.luau`, `CombatInput/Status.luau`):** `ReviveVisuals` renders an 8-stud diegetic ground ring and overhead `BillboardGui` (`CAÍDO` / `REANIMANDO X.Xs`) over every downed player; `PlayerAnimator` applies `CombatAnim.downedPose` while `Downed == true` and yields completely to Roblox's death animation once `Humanoid.Health <= 0`; `CombatInput`'s `Status.syncMovementPolicy` locks locomotion (`WalkSpeed = 0`, `JumpPower = 0`, `AutoRotate = false`) while `Downed`, `WipeReviveActive`, or `RunState == "defeat"`.
-- **HUD (`CombatHud/SquadVitals.luau`, `CombatHud/UrgentOverlays.luau`):** Displays compact **Co-op Squad Vitals** strips beneath top-left `Vitals` whenever teammates are present (showing HP bars and `CAÍDO` / `REAN. XX%` / `ATRAPADO` badges) plus a bottom-center `DownedBanner` when the local player is downed (hidden while `WipeReviveModal` is open).
+- **Client wipe countdown modal (`WipeReviveModal.luau`):** A `Kit.Modal` on the `MODAL` layer, under the settings window, built from [`design/wipe-revive.html`](../ui-mockups/design/wipe-revive.html); its two steps are drawn by `WipeReviveParts.luau`. Drives the 20 s timer and depleting bar with React bindings (no per-frame re-renders), shows the group revive button when there is something to use or buy, and a give-up button that asks before firing `Remotes.SurrenderWipe`. It is mounted only while the offer is open; the gate around it keeps the price loaded from the start.
+- **Client visuals & animation (`ReviveVisuals.luau`, `PlayerAnimator.luau`, `CombatInput/Status.luau`):** `ReviveVisuals` renders an 8-stud diegetic ground ring and overhead `BillboardGui` over every downed player (their name and `CAÍDO`, then `REANIMANDO` and the seconds left; [design](../ui-mockups/design/world-markers.html)); `PlayerAnimator` applies `CombatAnim.downedPose` while `Downed == true` and yields completely to Roblox's death animation once `Humanoid.Health <= 0`; `CombatInput`'s `Status.syncMovementPolicy` locks locomotion (`WalkSpeed = 0`, `JumpPower = 0`, `AutoRotate = false`) while `Downed`, `WipeReviveActive`, or `RunState == "defeat"`.
+- **HUD (`CombatHud/SquadVitals.luau`, `CombatHud/UrgentOverlays.luau`):** One plate beneath the top-left `Vitals` while there are teammates, with the name, the health bar and the status of each (`CAÍDO` / `REAN. XX%` / `ATRAPADO`), plus a bottom-center `DownedBanner` when the local player is downed (hidden while `WipeReviveModal` is open).
 
 **The immunity after a revive is `ReviveImmuneUntil`, on the character**, for the ally revive and the group
 one alike. No attack goes through it, not even one that ignores the Dash's i-frames (`canDodge = false`,
@@ -107,19 +107,36 @@ says so with `ReviveWindow(open)`. That remote gives nothing, so lying in it is 
 
 | Shows | When |
 |---|---|
-| `USAR REVIVIR GUARDADO (n)` | The player has one. It goes first, and works with the flag off |
-| `REVIVIR AL GRUPO · {price} R$` | `Products.useOffer` offers it |
-| `COMPRANDO…`, `ENTREGANDO…` | Their window is open, or accepted and waiting for the receipt |
+| `Usar revivir guardado (n)` | The player has one. It goes first, and works with the flag off |
+| `Revivir al grupo · {price} R$` | `Products.useOffer` offers it |
+| `Comprando…`, `Entregando…` | Their window is open, or accepted and waiting for the receipt |
 | No button | None of these |
 
-- While the countdown is stopped everyone reads `ALGUIEN ESTÁ PAGANDO…`.
-- The player who is paying cannot surrender.
-- **If a teammate has a saved revive and the player has none**, a line says so: `{name} TIENE UN REVIVIR
-  GUARDADO` (`RevivePurchase.teammateText`, from the `GroupRevives` of the others). The buy button stays.
+The strings are in their natural case; the kit's buttons draw them in capitals.
+
+- While the countdown is stopped everyone reads `Alguien está pagando: la cuenta atrás espera.`
+- The player who is paying cannot surrender, and reads why.
+- A purchase that was cancelled or could not open leaves `La compra no se completó.` until the next try
+  (`RevivePurchase.isFailed`).
+- **Surrendering asks first** (`SurrenderVote`, a store with a `selfTest`): `¿Rendirse?`, with the countdown
+  still running in it. The vote is sent from there. It says what the press does (`SurrenderVote.consequence`):
+  alone, or as the last one left to vote, `La run termina ahora.`; otherwise that the whole squad has to, and
+  how many have.
+- **If a teammate has a saved revive and the player has none**, a line says so: `{name} tiene un revivir
+  guardado.` (`RevivePurchase.teammateText`, from the `GroupRevives` of the others). The buy button stays.
 - **Presses do nothing for the first 0.6 s** (`Config.UI_ARM_SECONDS`, the result screen's too): whoever just
-  fell is still pressing attack.
-- A gamepad, or the `keyboardOnly` scheme, starts with the first button focused. Return presses the
-  focused button; with none focused it surrenders, and so does the gamepad's B.
+  fell is still pressing attack. The offer and the question each count their own, so a double press on
+  `Rendirse` does not go through the question. So does an offer whose revive changes (a saved one that is gone
+  leaves a price): it is another modal, and the focus starts again. The buttons are held back by the kit's
+  `armSeconds`, and the key by the screen (`Kit.useArmed`).
+- **`V` revives, in every control scheme** (`Prompts`' `revive`): it uses the saved one, or opens Roblox's own
+  purchase window, which still asks. It is bound only while that button can be pressed and the settings window
+  is not over the screen.
+- **Enter never pays and never gives up.** It does nothing on the offer; on the question it keeps waiting,
+  which is that modal's primary. With the keyboard alone, giving up is letting the countdown run out.
+- **A gamepad's focus** starts on a saved revive, or on `Rendirse` when there is none, never on a price: the
+  player walks to it. After the question it stays on `Rendirse`, and in the question it starts on
+  `Seguir esperando`. B goes back from the question and does nothing outside it.
 
 ## Co-op Scaling & Abandonment Rescaling
 
@@ -130,5 +147,6 @@ says so with `ReviveWindow(open)`. That remote gives nothing, so lying in it is 
 
 - With 2–4 clients: the `Downed` pose, the 20 s `WipeReviveModal` countdown and the `SurrenderWipe` vote. And, with any number: the real Roblox death animation on countdown expiry, zero auto-respawn on `RunResult`, and clean `LoadCharacter()` on `RetryRun` / `ReturnToHub`.
 - `LoadCharacterAsync` failing or never returning: only seen with a fake player.
-- The group revive with two clients, with a gamepad, and where the focus goes when Roblox's purchase window closes. A real purchase needs the product created in Creator Hub. With one player it has been seen: the room and the boss go on, a member who died gets a new body, and the screen works with the keyboard alone and fits at 844x390.
-- The teammate's line, the two-line badge of a phone held upright, and the notice of a revive that was only saved.
+- The group revive with two clients, with a gamepad, and where the focus goes when Roblox's purchase window closes. A real purchase needs the product created in Creator Hub. With one player it has been seen: the room and the boss go on, a member who died gets a new body, and the screen fits at 844x390, before its last redesign.
+- Reviving with the keyboard alone (`V`), for a saved revive and for a purchase, and that neither the key nor a double press on `Rendirse` does anything in the first 0.6 s of each step.
+- The teammate's line, the question before surrendering, `La compra no se completó.`, and the notice of a revive that was only saved.

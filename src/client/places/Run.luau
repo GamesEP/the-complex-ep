@@ -1,3 +1,4 @@
+--!strict
 --[[
 	The Run place's client, as wiring: combat input, the HUD, and every screen of a run.
 	Everything with behaviour lives in a feature; this decides what starts, and in what order —
@@ -52,11 +53,15 @@ local UpgradeStore = require(Client.features.upgrades.stores.UpgradeStore)
 
 local Run = {}
 
+local function isOfferOpen(): boolean
+	return UpgradeStore.offer() ~= nil
+end
+
 function Run.start()
 	-- Before anything builds a ScreenGui: every panel asks Layout how much room it has and mounts
 	-- inside the UIScale it hands out, so it has to know the screen first.
 	Layout.start()
-	ProfileNotice.start()
+	ProfileNotice.start({ isOfferOpen = isOfferOpen })
 	GothicCursor.start()
 	LoadingCurtain.start()
 
@@ -120,7 +125,10 @@ function Run.start()
 	})
 	WipeReviveModal.start({ isCovered = ControlStore.isOpen })
 	RunResult.start({ isCovered = ControlStore.isOpen })
-	RunNotice.start()
+	RunNotice.start({
+		isOfferOpen = isOfferOpen,
+		isCovered = ControlStore.isOpen,
+	})
 end
 
 return Run

@@ -38,7 +38,7 @@ player list, although both places hide it: it sits over the `≡` button and tak
 | `client/features/combat/Effects/CursorAimIndicator` | Pooled ground reticle + foot chevron in Mouse Aim |
 | `client/features/controls/stores/` | `ControlStore`: open or closed, and on which tab. `PreferenceDraft`: what the player moved and the server has not confirmed |
 | `client/features/controls/PreferencesApplier` | Applies the preferences through the setters the place wiring gives it, and saves what was previewed |
-| `client/features/controls/ui/` | `ControlsModal` is the window and holds every hook; `ControlsPanel` is the first tab and `PreferencesPanel` the other two, `ToggleRow` their switch, `ControlsFocus` the gamepad |
+| `client/features/controls/ui/` | `ControlsModal` is the window and holds every hook; `ControlsPanel` is the first tab and `PreferencesPanel` the other two, `ControlsFocus` the gamepad. Built from `ui-mockups/design/settings.html` |
 | `client/core/VfxBudget` | How many sparks, lights and flames to draw, and whether ground zones have their extras |
 | `client/features/enemies/EnemyAnimator/EnemyShadows` | Whether the enemies cast shadows |
 | `client/ui/InputMode` | The device in hand, from `PreferredInput` |
@@ -92,7 +92,7 @@ laptop of `RP-16` (`plans/roadmap.md`): 1.5–4 ms of a frame without the scene'
 character do not ask `VfxBudget`. The halo and the light of a ground zone are part of its warning until the hit, and only
 go off from there on; its pool or seal, which shows where it hurts, never does. Outside the budget: the emitters and lights that a single ability makes for itself.
 
-A slider **previews** while it moves (`PreferencesApplier.preview`) and saves one patch when it is let go
+A setter is only called when its own value changes. A slider **previews** while it moves (`PreferencesApplier.preview`) and saves one patch when it is let go
 (`commit`). The preview lives in `PreferenceDraft`, over the attributes and never instead of them, until the
 attribute comes back with the same value; otherwise the slider would jump back between the two. With a
 gamepad the patch waits `PREFERENCE_SEND_DELAY` after the last press, and two patches are never closer than
@@ -135,15 +135,29 @@ Gamepad bindings are part of every scheme's action map.
 ## The settings window
 
 One `≡` button opens it on every input mode: top right in the Lobby and in the HUD, with the style plate
-to its left, and beside **INICIAR RUN** on the start screen. So do `T` and the gamepad's `ButtonSelect`. With
+to its left, and in the top right corner of the start screen. So do `T` and the gamepad's `ButtonSelect`. With
 touch it opens on the second tab, because a scheme changes nothing there.
+
+It is a `Kit.Window` in a layer of its own (`SETTINGS`), over every other screen, and nothing in it waits for a
+button: each press applies at once. With a gamepad or a finger in use, CONTROLES starts by saying that the schemes are
+for a keyboard and a mouse. The keys are at the end of its only pane.
+
+**It never costs the player their health or their movement** (`isAside` of `Kit.Window`,
+[Station](ui-design-system.md#station)): it is `800` wide, clear of the HUD's column, and on a phone a narrow window
+between that column and the action arc. The thumbstick and the jump button stay out. A press outside it closes it and
+never reaches what is behind, except in `Layout.band()` while those controls are out, which is theirs. Over a sheet or a
+modal, which have put them away, all of the outside closes it.
+
+It closes by itself when the offer to revive the squad starts (`WipeReviveActive`), which lasts seconds and would be
+under it. While it is closed it is not mounted, so nothing of it listens to anything.
 
 ### With a gamepad
 
 It opens over any other screen, so [`ControlsFocus`](../src/client/features/controls/ui/ControlsFocus.luau)
 keeps the focus inside it and binds B, L1 and R1 above the menus it covers (`High + 80` against their `+55`): B
 closes this window and leaves the one behind open, L1 and R1 change its tab. The focus then goes back to what
-had it. On a slider, the D-pad's left and right move it one step.
+had it. On a slider, the D-pad's left and right move it one step. The right stick scrolls the list: the keys at its
+end are only read, so the focus never reaches them.
 
 - **A menu that takes the focus by itself has to be told that it is covered** (`isCovered`), as the party
   menu, both shops, the skill tree, the start screen, the wipe screen and the result are.
@@ -152,8 +166,8 @@ had it. On a slider, the D-pad's left and right move it one step.
   card. The keyboard's keys go on working.
 - **`ButtonSelect` is sunk.** Roblox uses it to start a selection of its own in whatever is on screen, so
   every menu has to set its own focus. The two mock shops did not and could only be used that way; they use
-  [`MenuFocus`](../src/client/ui/MenuFocus.luau) now. The retry button of `RunNotice`, over a fight, still
-  has no focus and cannot be pressed with a gamepad: that player can ask again on the result screen.
+  [`MenuFocus`](../src/client/ui/MenuFocus.luau) now. The retry button of `RunNotice`, over a fight, has
+  no focus: the D-pad's down presses it, and it only shows to a gamepad while there is no upgrade to pick.
 
 The start screen's keys (start, and the difficulty to each side) and the tree's `L1` / `R1` do nothing while
 the window covers them, and a gamepad still moves and presses inside it.
@@ -167,7 +181,7 @@ Seen in Studio with the keyboard, before the tabs; not yet with a real gamepad.
 touch. A screen names the action and never the key.
 
 - **A prompt follows the binding, and nothing checks that it does.** The bindings are in `InputBindings`,
-  `UpgradeChoice` and each menu; a key that moves there has to move in `Prompts` too.
+  `UpgradeChoice`, `WipeReviveModal` and each menu; a key that moves there has to move in `Prompts` too.
 - **One subscription per screen.** `Scaled.Provider` reads the mode and the scheme and hands them down;
   `Scaled.useInput()` gives them to whatever is inside.
 - **The mode is not the layout.** `InputMode` is `PreferredInput` alone, and `ScreenMetrics` has a rule of
@@ -178,6 +192,11 @@ touch. A screen names the action and never the key.
   replaces an ability; no key). `UpgradeStore.takenActions` says which, the wiring gives it to `CombatHud`, and
   `Prompts.unless` leaves the actuator without a prompt rather than with one that would pick a card.
 - **`isGamepadOnly` is for what a keyboard has no key for**: the tabs of a window and its way back.
+- **The keyboard's `back` is Backspace** (`BKSP` on a prompt), never Esc, which is Roblox's. Only the view that
+  replaces an ability has it.
+- **`V` revives the group on the wipe offer** (`revive`), in every scheme, and its button shows it. `Enter` does
+  nothing there, so it can never pay. The binding is `WipeReviveModal`'s, live only while that button can be
+  pressed ([revive.md](revive.md#the-screen)). A gamepad has no button for it: it presses what has the focus.
 - `GetImageForKeyCode` answers `""` where the platform has no image. The glyph is then a keycap with the
   name of the button.
 

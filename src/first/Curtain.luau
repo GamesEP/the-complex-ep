@@ -6,12 +6,19 @@
 	anything else has replicated: `Loader` puts it up on the first frame of a join, the travel
 	feature hands one to `TeleportService:SetTeleportGui` so it stays up *across* the place change,
 	and `LoadingCurtain` fades it out once the room is ready. One builder, so the three are the
-	same picture and the hand-over between them has no visible seam. See docs/places.md.
+	same picture and the hand-over between them has no visible seam. See docs/places.md, and
+	ui-mockups/design/curtains.html for the picture.
+
+	Real pixels, with no UIScale: the screen's size is not known yet on the first frame, and a curtain
+	that arrives with a teleport was built by the other place. So everything in it fits the narrowest phone.
 
 	No scripts inside: Roblox does not run scripts in a teleport GUI.
 ]]
 
 local Players = game:GetService("Players")
+
+-- Waited for: nothing promises that what is beside a script in ReplicatedFirst arrived with it.
+local Tokens = require(script.Parent:WaitForChild("Tokens"))
 
 local Curtain = {}
 
@@ -42,19 +49,26 @@ Curtain.JOINING = words.joining
 Curtain.TO_RUN = words.toRun
 Curtain.TO_LOBBY = words.toLobby
 
-local BACKDROP = Color3.fromRGB(10, 9, 14)
-local ACCENT = Color3.fromRGB(185, 34, 46)
-local TITLE_COLOR = Color3.fromRGB(244, 238, 226)
-local SUBTITLE_COLOR = Color3.fromRGB(218, 174, 72)
-local DISPLAY_ORDER = 950
+local LINE_WIDTH = 220
 
-local function label(name: string, text: string, font: Enum.Font, size: number, color: Color3): TextLabel
+-- One line across the screen, `y` from its middle.
+local function label(
+	name: string,
+	text: string,
+	role: typeof(Tokens.CURTAIN),
+	color: Color3,
+	anchorY: number,
+	y: number
+): TextLabel
 	local item = Instance.new("TextLabel")
 	item.Name = name
+	item.AnchorPoint = Vector2.new(0, anchorY)
+	item.Position = UDim2.new(0, 0, 0.5, y)
+	item.Size = UDim2.new(1, 0, 0, role.line)
 	item.BackgroundTransparency = 1
-	item.Font = font
+	item.Font = role.font
 	item.Text = text
-	item.TextSize = size
+	item.TextSize = role.size
 	item.TextColor3 = color
 	return item
 end
@@ -62,39 +76,31 @@ end
 function Curtain.build(subtitleText: string): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = Curtain.NAME
-	gui.DisplayOrder = DISPLAY_ORDER
+	gui.DisplayOrder = Tokens.LAYER.CURTAIN
 	gui.IgnoreGuiInset = true
 	gui.AutoLocalize = false
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
+	-- `LoadingCurtain` finds the four by their names and fades them.
 	local backdrop = Instance.new("Frame")
 	backdrop.Name = "Backdrop"
 	backdrop.Size = UDim2.fromScale(1, 1)
-	backdrop.BackgroundColor3 = BACKDROP
+	backdrop.BackgroundColor3 = Tokens.INK
 	backdrop.BorderSizePixel = 0
 	backdrop.Parent = gui
 
 	local accentLine = Instance.new("Frame")
 	accentLine.Name = "AccentLine"
 	accentLine.AnchorPoint = Vector2.new(0.5, 0.5)
-	accentLine.Position = UDim2.new(0.5, 0, 0.5, 4)
-	accentLine.Size = UDim2.fromOffset(220, 2)
-	accentLine.BackgroundColor3 = ACCENT
+	accentLine.Position = UDim2.fromScale(0.5, 0.5)
+	accentLine.Size = UDim2.fromOffset(LINE_WIDTH, Tokens.SPACE.XXS)
+	accentLine.BackgroundColor3 = Tokens.BLOOD_BRIGHT
 	accentLine.BorderSizePixel = 0
 	accentLine.Parent = backdrop
 
-	local title = label("Title", words.title, Enum.Font.Merriweather, 32, TITLE_COLOR)
-	title.AnchorPoint = Vector2.new(0.5, 1)
-	title.Position = UDim2.new(0.5, 0, 0.5, -6)
-	title.Size = UDim2.fromOffset(420, 42)
-	title.Parent = backdrop
-
-	local subtitle = label("Subtitle", subtitleText, Enum.Font.GothamBold, 13, SUBTITLE_COLOR)
-	subtitle.AnchorPoint = Vector2.new(0.5, 0)
-	subtitle.Position = UDim2.new(0.5, 0, 0.5, 14)
-	subtitle.Size = UDim2.fromOffset(360, 24)
-	subtitle.Parent = backdrop
+	label("Title", words.title, Tokens.CURTAIN, Tokens.GOLD_OLD, 1, -Tokens.SPACE.S).Parent = backdrop
+	label("Subtitle", subtitleText, Tokens.DATA, Tokens.PARCHMENT, 0, Tokens.SPACE.M).Parent = backdrop
 
 	return gui
 end

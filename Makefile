@@ -52,7 +52,7 @@ SOURCEMAP_CMD = rojo sourcemap $(ANALYSIS_PROJECT) --output $(SOURCEMAP)
 PORT ?= 34872
 
 .DEFAULT_GOAL := help
-.PHONY: help publish-dev smoke-teleport place-version setup plugin plugin-win dev serve place places build packages sourcemap watch-sourcemap fmt check test test-list audit studio-probe globals types models models-check run-content run-content-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset pull pull-dry logs stamp kits kits-check kits-lint kits-watch kit-refresh studio
+.PHONY: help publish-dev smoke-teleport place-version setup plugin plugin-win dev serve place places build packages sourcemap watch-sourcemap fmt check test test-list audit studio-probe globals types models models-check ui-tokens ui-tokens-check ui-lint ui-lint-update ui-audit ui-audit-check ui-audit-update ui-selftest run-content run-content-check style style-check analyze lsp-defs clean upload sync-assets check-assets upload-asset pull pull-dry logs stamp kits kits-check kits-lint kits-watch kit-refresh studio
 
 ## help: List available targets
 help:
@@ -232,6 +232,41 @@ models:
 models-check:
 	lune run scripts/build-models.luau --check
 
+## ui-tokens: Rewrite the UI tokens of the game and the designs from tokens.json, and the emblems the designs draw
+ui-tokens:
+	lune run scripts/build-ui-tokens.luau
+	lune run scripts/build-ui-kit-data.luau
+
+## ui-tokens-check: Fail when the tokens no longer match tokens.json, or the designs' emblems the game's
+ui-tokens-check:
+	lune run scripts/build-ui-tokens.luau --check
+	lune run scripts/build-ui-kit-data.luau --check
+
+## ui-lint: Fail when an HTML design uses what Roblox cannot draw or the tokens do not name
+ui-lint:
+	lune run scripts/lint-ui-designs.luau
+
+## ui-lint-update: Lower scripts/ui-lint-baseline.json to what the designs still have from before a rule
+ui-lint-update:
+	lune run scripts/lint-ui-designs.luau --update
+
+## ui-audit: List what each screen writes by hand where a token belongs, and every waiver
+ui-audit:
+	lune run scripts/audit-ui-literals.luau
+
+## ui-audit-check: Fail when a screen has more of them than scripts/ui-literal-baseline.json allows
+ui-audit-check:
+	lune run scripts/audit-ui-literals.luau --check
+
+## ui-audit-update: Lower that baseline to what the screens carry now
+ui-audit-update:
+	lune run scripts/audit-ui-literals.luau --update
+
+## ui-selftest: Run the rules of ui-lint and ui-audit against code they must and must not flag
+ui-selftest:
+	lune run scripts/lint-ui-designs.luau --selftest
+	lune run scripts/audit-ui-literals.luau --selftest
+
 ## run-content: Rewrite the list of content the Lobby preloads for the Run
 ##              From assets/models/, assets/kits/ and places/run/. `make pull` and `make kits` run it.
 run-content:
@@ -279,8 +314,8 @@ studio:
 
 ## check: What CI runs — the offline suites pass, every file is formatted, no undefined globals,
 ##        no new type errors, symbol-graph invariants hold, the models match their generators, the
-##        kits match their locks, the Run content list is current, and both places build
-check: test style-check models-check kits-check run-content-check globals types audit build
+##        UI tokens match their source, the HTML designs stay buildable, the kits match their locks, the Run content list is current, and both places build
+check: test style-check models-check ui-tokens-check ui-selftest ui-lint ui-audit-check kits-check run-content-check globals types audit build
 	@echo "OK — both places build."
 
 ## clean: Remove build outputs

@@ -74,8 +74,8 @@ holds every ability to exactly one of the two. What follows from that:
 - **Level.** No damage or cooldown to scale: each level above 1 fills the meter
   `OVERCHARGE_LEVEL_METER_STEP` faster and lasts `OVERCHARGE_LEVEL_SECONDS_STEP` longer, and its
   level-up card says so (`card.levelOvercharge`).
-- **HUD.** `CombatHud/Clock.slotTimer` fills the tile with the meter, and while the burst runs keeps
-  it lit and counts the burst down.
+- **HUD.** `CombatHud/Clock.slotTimer` fills the actuator with the meter, undimmed, so its level reads while it charges.
+  While the burst runs the ring and the fill stay whole and the emblem dims under the seconds left.
 
 ## Not verified
 

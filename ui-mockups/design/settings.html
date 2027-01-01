@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajustes · diseño · The Complex</title>
+<link rel="stylesheet" href="../shared/reliquia.css">
+<link rel="stylesheet" href="../shared/kit.css">
+<script src="../shared/stage.js" defer></script>
+<script src="../shared/kit-data.js" defer></script>
+<script src="../shared/kit.js" defer></script>
+<style>
+  /* Page-only rules: which panes a screen shows, and the list of keys. Everything else is a kit class.
+     Built as src/client/features/controls/ui/{ControlsModal,ControlsPanel,PreferencesPanel}.luau. */
+  /* ControlsModal.WINDOW_WIDTH: at 1280 it leaves the HUD's column free. Compact, the kit's .aside does. */
+  .settings { --w: 800px; }
+  .settings .k-pane.list { flex: 1 1 0; }
+  .settings .schemes { --columns: 3; }
+  .is-compact .settings .schemes { --columns: 1; }
+  /* A finger has no keys to list. */
+  .in-touch .settings .keys { display: none; }
+  .settings .keys { flex: none; }
+  .settings .key-rows { gap: var(--space-xs); }
+  .settings .key-rows > .k-row { --trail: 184px; height: var(--row-read); }
+  .settings .ways { gap: var(--space-xs); }
+  .settings .note { flex: none; margin: 0; }
+  .in-kbm .settings .note { display: none; }
+  /* SettingsButton.luau, where the Lobby and the HUD put it. */
+  .settings-button { position: absolute; right: var(--margin); top: calc(var(--inset) + var(--margin)); }
+</style>
+</head>
+<!-- Built as: src/client/features/controls/ui/, src/client/ui/SettingsButton.luau -->
+<body data-screen="Ajustes · diseño" data-source="src/client/features/controls/ui/ControlsModal.luau"
+      data-backdrop="run" data-home="../index.html">
+
+<script>
+(function () {
+  // The `settings.*` strings (src/shared/core/Strings/es.luau) and the defaults of Config/Controls.luau.
+  var TABS = [["controls", "CONTROLES"], ["audio", "AUDIO"], ["graphics", "GRÁFICOS"]];
+  var SCHEMES = [
+    ["movement", "Movimiento (Clásico)", "Apuntas según te mueves"],
+    ["mouseAim", "Apuntado con ratón", "Apuntas con el cursor"],
+    ["keyboardOnly", "Solo teclado", "Cada habilidad tiene su tecla"],
+  ];
+  var MOUSE = [
+    ["mouseAimAssist", "Asistencia de cursor", "Engancha al enemigo bajo el cursor"],
+    ["mouseDashToCursor", "Dash hacia el cursor", "Si no, sigue tus teclas de movimiento"],
+    ["cursorReticle", "Indicador de mira en el suelo", "Marca en el suelo y flecha a tus pies"],
+  ];
+  // PreferencesPanel.GROUPS
+  var GROUPS = {
+    audio: [{ id: "VolumeSection", title: "Volumen", sliders: [["musicVolume", "Música"], ["sfxVolume", "Efectos"]], switches: [] }],
+    graphics: [
+      { id: "CameraSection", title: "Cámara", sliders: [["screenShake", "Temblor de cámara"]], switches: [] },
+      { id: "PerformanceSection", title: "Rendimiento", sliders: [], switches: [
+        ["sceneShadows", "Sombras del escenario", "Más fluido sin ellas, y el suelo más claro"],
+        ["enemyShadows", "Sombras de enemigos", "Algo más fluido sin ellas"],
+        ["reducedGround", "Zonas de suelo ligeras", "Sin halo, humo ni luz. Mismo borde"],
+        ["reducedVfx", "Efectos ligeros", "Menos chispas. Los avisos no cambian"],
+      ] },
+    ],
+  };
+  var DEFAULTS = {
+    mouseAimAssist: true, mouseDashToCursor: false, cursorReticle: true, musicVolume: 1, sfxVolume: 1, screenShake: 1,
+    sceneShadows: true, enemyShadows: true, reducedGround: false, reducedVfx: false,
+  };
+
+  var STATES = [
+    { id: "closed", label: "Cerrada · botón ≡" },
+    { id: "controls-movement", label: "Controles · Movimiento", tab: "controls", scheme: "movement" },
+    { id: "controls-mouseaim", label: "Controles · Apuntado con ratón", tab: "controls", scheme: "mouseAim", backdrop: "lobby" },
+    { id: "controls-options", label: "Controles · opciones al revés", tab: "controls", scheme: "mouseAim",
+      values: { mouseAimAssist: false, mouseDashToCursor: true, cursorReticle: false } },
+    { id: "controls-keyboard", label: "Controles · Solo teclado", tab: "controls", scheme: "keyboardOnly" },
+    { id: "controls-end", label: "Controles · final de la lista", tab: "controls", scheme: "mouseAim", scroll: true },
+    { id: "controls-focus", label: "Controles · foco al abrir", tab: "controls", scheme: "mouseAim", focus: "controls" },
+    { id: "controls-focus-scheme", label: "Controles · foco en un esquema", tab: "controls", scheme: "mouseAim", focus: "movement" },
+    { id: "controls-focus-option", label: "Controles · foco en una opción", tab: "controls", scheme: "mouseAim", focus: "mouseAimAssist" },
+    { id: "audio", label: "Audio", tab: "audio", backdrop: "lobby", values: { musicVolume: .6 } },
+    { id: "audio-drag", label: "Audio · arrastrando", tab: "audio", hover: "musicVolume", values: { musicVolume: .35 } },
+    { id: "audio-mute", label: "Audio · a cero", tab: "audio", values: { musicVolume: 0, sfxVolume: 0 } },
+    { id: "audio-focus", label: "Audio · foco en un deslizador", tab: "audio", focus: "musicVolume", values: { musicVolume: .6 } },
+    { id: "graphics", label: "Gráficos", tab: "graphics" },
+    { id: "graphics-light", label: "Gráficos · todo ligero", tab: "graphics",
+      values: { screenShake: 0, sceneShadows: false, enemyShadows: false, reducedGround: true, reducedVfx: true } },
+    { id: "graphics-end", label: "Gráficos · final de la lista", tab: "graphics", scroll: true },
+    { id: "graphics-focus", label: "Gráficos · foco en un interruptor", tab: "graphics", focus: "sceneShadows" },
+  ];
+
+  // Prompts.rows: for each way to do it, its inputs; a string is a note instead.
+  var LMB = "MouseButton1", RMB = "MouseButton2";
+  function keyRows(scheme) {
+    var only = scheme === "keyboardOnly";
+    var rows = [["Moverse / Saltar", [["W", "A", "S", "D"], ["ESPACIO"]]]];
+    if (!only) rows.push(["Dirección de ataque", scheme === "mouseAim" ? "Cursor del ratón" : "Movimiento"]);
+    return rows.concat([
+      ["Ataque / Pesado (mantener)", [[only ? "J" : LMB]]],
+      ["Bloqueo / Parry", only ? [["K"]] : [[RMB], ["F"]]],
+      ["Dash", only ? [["L"], ["SHIFT"]] : [["SHIFT"]]],
+      ["Habilidades 1 / 2 / 3", [only ? ["U", "I", "O"] : ["Q", "E", "R"]]],
+      ["Mejoras 1-de-3", [["1", "2", "3"]]],
+      ["Abrir / cerrar Ajustes", [["T"]]],
+    ]);
+  }
+  var PAD_ROWS = [
+    ["Moverse / Saltar", [["LS"], ["A"]]], ["Dirección de ataque", "Movimiento"], ["Ataque / Pesado (mantener)", [["X"], ["R2"]]],
+    ["Bloqueo / Parry", [["L1"]]], ["Dash", [["B"], ["L2"]]], ["Cambiar de habilidad", [["←", "→"]]],
+    ["Lanzar habilidad", [["Y"], ["R1"]]], ["Mejoras 1-de-3", [["←", "↑", "→"]]], ["Abrir / cerrar Ajustes", [["SELECT"]]],
+  ];
+
+  // What kit.js draws for an action, for inputs that are no action's first.
+  function glyph(input, isPad) {
+    var face;
+    if (isPad) face = '<i class="pad ' + (/^[ABXY]$/.test(input) ? input.toLowerCase() : input.length > 1 ? "wide" : "") + '">' + input + "</i>";
+    else if (input === LMB || input === RMB) face = '<i class="mouse' + (input === RMB ? " right" : "") + '"></i>';
+    else face = '<kbd class="key' + (input.length > 1 ? " long" : "") + '">' + input + "</kbd>";
+    return '<span class="k-glyph"><span>' + face + "</span></span>";
+  }
+  function keyList(rows, isPad) {
+    return '<div class="k-stack key-rows ' + (isPad ? "only-gamepad" : "only-kbm") + '">' + rows.map(function (row, index) {
+      var ways = typeof row[1] === "string" ? '<span class="t-label">' + row[1] + "</span>"
+        : row[1].map(function (way) { return way.map(function (input) { return glyph(input, isPad); }).join(""); }).join('<span class="t-label">/</span>');
+      return '<div class="k-row is-static" data-m="Key_' + (index + 1) + '"><span class="k-row-text"><span class="k-row-title">' + row[0] +
+        '</span></span><span class="k-row-trailing"><span class="k-stack line ways">' + ways + "</span></span></div>";
+    }).join("") + "</div>";
+  }
+  function keys(scheme) {
+    return '<div class="k-stack keys" data-m="Keys">' + heading("KeysSection", "Atajos activos") +
+      keyList(keyRows(scheme), false) + keyList(PAD_ROWS, true) + "</div>";
+  }
+
+  function heading(name, title) { return '<div class="k-section" data-m="' + name + '">' + title + "</div>"; }
+  function pin(state, id) { return (state.focus === id ? " is-focus" : "") + (state.hover === id ? " is-hover" : ""); }
+  function valueOf(state, field) { return state.values && field in state.values ? state.values[field] : DEFAULTS[field]; }
+
+  function toggle(state, spec) {
+    return '<button class="k-row' + pin(state, spec[0]) + '" data-m="' + spec[0] + '"><span class="k-row-text"><span class="k-row-title">' + spec[1] +
+      '</span><span class="k-row-label">' + spec[2] + '</span></span><span class="k-row-trailing"><span class="k-switch' +
+      (valueOf(state, spec[0]) ? " is-on" : "") + '"></span></span></button>';
+  }
+  function slider(state, spec) {
+    var value = valueOf(state, spec[0]);
+    return '<div class="k-slider' + pin(state, spec[0]) + '" style="--v: ' + value + '" data-m="' + spec[0] + '"><span class="k-slider-label">' + spec[1] +
+      '</span><span class="k-slider-value">' + Math.round(value * 100) + ' %</span><div class="track"><span class="knob"></span></div></div>';
+  }
+
+  // ControlsPanel
+  function controls(state) {
+    var html = '<div class="k-pane list" data-m="ControlsPane">' +
+      '<p class="note t-body c-parchment" data-m="Note">El mando y el táctil apuntan siempre hacia donde te mueves: el esquema es para teclado y ratón.</p>' +
+      heading("SchemeSection", "Esquema de control") + '<div class="k-choices schemes" data-m="Schemes">' + SCHEMES.map(function (s) {
+        return '<button class="k-tab' + (s[0] === state.scheme ? " is-selected" : "") + pin(state, s[0]) + '" data-m="Tab_' + s[0] + '">' + s[1] +
+          '<span class="k-tab-detail">' + s[2] + "</span></button>";
+      }).join("") + "</div>";
+    if (state.scheme === "mouseAim") {
+      html += heading("MouseSection", "Opciones de apuntado con ratón") + MOUSE.map(function (s) { return toggle(state, s); }).join("");
+    }
+    return html + keys(state.scheme) + "</div>";
+  }
+
+  // PreferencesPanel
+  function preferences(state) {
+    return '<div class="k-pane list" data-m="' + (state.tab === "audio" ? "AudioPane" : "GraphicsPane") + '">' + GROUPS[state.tab].map(function (group) {
+      return heading(group.id, group.title) + group.sliders.map(function (s) { return slider(state, s); }).join("") +
+        group.switches.map(function (s) { return toggle(state, s); }).join("");
+    }).join("") + "</div>";
+  }
+
+  function settingsButton(isMeasured) {
+    return '<button class="k-btn icon settings-button"' + (isMeasured ? ' data-m="SettingsButton"' : "") +
+      '><span class="face"><span class="k-emblem" data-emblem="menu" data-size="glyph-s"></span><span class="k-glyph" data-action="settings"></span></span></button>';
+  }
+
+  function section(state) {
+    var head = '<section data-state="' + state.id + '" data-label="' + state.label + '" data-backdrop="' + (state.backdrop || "run") + '"';
+    if (!state.tab) return head + ">" + settingsButton(true) + "</section>";
+    var tabs = TABS.map(function (t) {
+      return '<button class="k-tab' + (t[0] === state.tab ? " is-selected" : "") + pin(state, t[0]) + '" data-m="Tab_' + t[0] + '">' + t[1] + "</button>";
+    }).join("");
+    return head + (state.scroll ? " data-scroll" : "") + '>' + settingsButton(false) + '<div class="k-scrim"></div>' +
+      '<div class="k-window aside stone settings" data-m="SettingsPanel"><i class="spikes"></i>' +
+      '<div class="k-window-header" data-m="Header"><div class="k-window-words"><h1 class="k-window-title" data-m="Title">Ajustes</h1></div>' +
+      '<button class="k-btn icon" data-m="Close"><span class="face"><span class="k-emblem" data-emblem="close" data-size="glyph-s"></span></span></button></div>' +
+      '<div class="k-divider"></div>' +
+      '<div class="k-tabs" data-m="TabsSlot"><span class="k-glyph" data-action="tabPrevious" data-gamepad-only></span>' + tabs +
+      '<span class="k-glyph" data-action="tabNext" data-gamepad-only></span></div>' +
+      '<div class="k-window-body" data-m="Body">' + (state.tab === "controls" ? controls(state) : preferences(state)) + "</div></div></section>";
+  }
+
+  document.body.insertAdjacentHTML("beforeend", STATES.map(section).join(""));
+  document.addEventListener("mk:render", function () {
+    document.querySelectorAll("section.is-active[data-scroll] .k-pane").forEach(function (pane) { pane.scrollTop = pane.scrollHeight; });
+  });
+})();
+</script>
+</body>
+</html>

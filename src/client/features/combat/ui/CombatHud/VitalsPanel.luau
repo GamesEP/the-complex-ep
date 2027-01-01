@@ -1,7 +1,7 @@
 --!strict
 --[[
-	Top-left column: the local player's vitals plate, squadmates' rows, passive badges, who brought the
-	run's blessings and the timed buff chips, stacked by one UIListLayout.
+	Top-left column: the local player's health, the squad's, the passives owned, who brought the run's
+	blessings and the timed buffs.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,192 +13,140 @@ local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
 
-local ui = require(Client.ui.theme.Widgets)
+local Kit = require(Client.ui.kit)
+local hooks = require(Client.ui.hooks)
 
+local BuffStore = require(script.Parent.Parent.Parent.stores.BuffStore)
 local Buffs = require(script.Parent.Buffs)
-local ProgressTrack = require(script.Parent.ProgressTrack)
 local SquadVitals = require(script.Parent.SquadVitals)
 
-local COLUMN_GAP = 6
-local PLATE_PADDING = 8
-local HEADER_HEIGHT = 16
-local HEALTH_BAR_HEIGHT = 10
-local HEALTH_TICKS = 3
-local BADGE_HEIGHT = 20
-local BADGE_GAP = 6
+local Theme = Kit.Theme
 
-local function PassiveBadge(props: any)
-	return React.createElement("Frame", {
-		LayoutOrder = props.order,
-		Size = UDim2.fromOffset(0, BADGE_HEIGHT),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = ui.PANEL,
-		BackgroundTransparency = 0.08,
-		BorderSizePixel = 0,
+-- Not the middle one, which would run through the number.
+local QUARTERS = { 0.25, 0.75 }
+
+type Passive = { id: string, tone: Color3 }
+
+local PASSIVES: { Passive } = {
+	{ id = "doubleJump", tone = Theme.KINETIC },
+	{ id = "doubleDash", tone = Theme.BUFF_SPEED },
+	{ id = "dashBoost", tone = Theme.FOCUS },
+	{ id = "swiftDash", tone = Theme.VITAL },
+}
+
+export type Props = {
+	position: UDim2,
+	width: number,
+	-- From its top to what it must stay over: the thumbstick, or the bottom of the room.
+	maxHeight: number,
+	health: number,
+	maxHealth: number,
+	healthShare: number,
+	healthTone: Color3,
+	squadMates: { SquadVitals.Mate },
+	-- The height of a line of LABEL.
+	labelLine: number,
+	bodyLine: number,
+	blessings: { string },
+	-- By the ids of `PASSIVES`.
+	passives: { [string]: boolean },
+	buffTimers: { any },
+	-- Compact or touch.
+	isSmall: boolean,
+}
+
+local function ownVitals(props: Props): any
+	return React.createElement(Kit.Panel, {
+		name = "Vitals",
+		layoutOrder = 1,
+		width = UDim.new(1, 0),
+		tone = props.healthTone,
 	}, {
-		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Stroke = React.createElement(ui.Outline, { color = props.color, thickness = 1 }),
-		Pad = React.createElement("UIPadding", {
-			PaddingLeft = UDim.new(0, 6),
-			PaddingRight = UDim.new(0, 6),
-		}),
-		Label = React.createElement("TextLabel", {
-			Size = UDim2.fromOffset(0, BADGE_HEIGHT),
-			AutomaticSize = Enum.AutomaticSize.X,
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = ui.labelSize(props.small),
-			TextColor3 = props.color,
-			Text = props.text,
+		HealthBar = React.createElement(Kit.Bar, {
+			name = "HealthBar",
+			kind = "own",
+			value = props.healthShare,
+			tone = props.healthTone,
+			label = `{math.ceil(props.health)} / {props.maxHealth}`,
+			notches = QUARTERS,
+			showsLost = true,
 		}),
 	})
+end
+
+-- The passives owned, and how many.
+local function passivesRow(owned: { [string]: boolean }): (any, number)
+	local tags: { [string]: any } = {}
+	local count = 0
+	for index, passive in PASSIVES do
+		if owned[passive.id] then
+			count += 1
+			tags[passive.id] = React.createElement(Kit.Tag, {
+				name = passive.id,
+				layoutOrder = index,
+				tone = passive.tone,
+				text = Text.t(`hud.passive.{passive.id}`),
+			})
+		end
+	end
+	local row = React.createElement(Kit.Stack, {
+		name = "PassivesRow",
+		layoutOrder = 3,
+		width = UDim.new(1, 0),
+		isHorizontal = true,
+		wraps = true,
+		gap = Theme.SPACE.XS,
+	}, tags)
+	return row, count
 end
 
 -- It wraps rather than cutting the name, which is what it is there to say.
--- Under the buff chips on a small screen, so a full column loses this and not a chip.
-local function BlessingCredits(props: any)
-	return React.createElement("TextLabel", {
-		Name = "BlessingCredits",
-		LayoutOrder = if props.small then 99 else 3,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = ui.PANEL,
-		BackgroundTransparency = 0.08,
-		BorderSizePixel = 0,
-		Font = ui.BODY_FONT,
-		TextSize = ui.labelSize(props.small),
-		TextWrapped = true,
-		TextColor3 = ui.PARCHMENT,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = table.concat(props.blessings, "\n"),
-	}, {
-		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Pad = React.createElement(ui.Pad, { left = 6, right = 6, top = 3, bottom = 3 }),
+local function credits(props: Props): any
+	return React.createElement(Kit.Text, {
+		name = "BlessingCredits",
+		layoutOrder = if props.isSmall then 6 else 4,
+		role = "BODY",
+		text = table.concat(props.blessings, "\n"),
+		color = Theme.PARCHMENT,
+		isOutlined = true,
+		size = UDim2.fromScale(1, 0),
+		automaticSize = Enum.AutomaticSize.Y,
 	})
 end
 
-local function VitalsPanel(props: any)
-	local squadStripChildren = SquadVitals.strip(props.squadMates, props.small)
+-- What gives way when the column is full, the credits first and then the passives: health and what is
+-- running never do. A component, for its hook: a buff that starts renders this, and not the HUD.
+local function Spare(props: Props): any
+	local running = BuffStore.count(hooks.useAtom(BuffStore.running))
+	local left = props.maxHeight
+		- (2 * Theme.SPACE.S + Theme.BAR.OWN)
+		- SquadVitals.height(#props.squadMates, props.labelLine)
+		- Buffs.height(running, props.width)
+	local passives, count = passivesRow(props.passives)
+	-- The most each takes: two tags to a line, and a credit in two lines.
+	local passivesHeight = math.ceil(count / 2) * (Theme.TAG + Theme.SPACE.XS) + Theme.SPACE.S - Theme.SPACE.XS
+	local hasPassives = count > 0 and passivesHeight <= left
+	if hasPassives then
+		left -= passivesHeight
+	end
+	local named = #props.blessings
+	local hasCredits = named > 0 and (count == 0 or hasPassives) and 2 * named * props.bodyLine + Theme.SPACE.S <= left
+	return React.createElement(React.Fragment, nil, {
+		Passives = if hasPassives then passives else nil,
+		Blessings = if hasCredits then credits(props) else nil,
+	})
+end
 
-	-- Top-left: sharp Sector Hazard vitals plate + timed drop buffs stacked underneath so
-	-- both bottom-left BuildStamp (dev) and the mobile thumbstick stay 100% clear.
-	return React.createElement("Frame", {
-		Name = "VitalsColumn",
-		Position = UDim2.fromOffset(ui.MARGIN, props.topOffset),
-		Size = UDim2.fromOffset(props.width, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
+local function VitalsPanel(props: Props)
+	return React.createElement(Kit.Stack, {
+		name = "VitalsColumn",
+		position = props.position,
+		width = UDim.new(0, props.width),
 	}, {
-		List = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, COLUMN_GAP),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Vitals = React.createElement(ui.Panel, {
-			name = "Vitals",
-			order = 0,
-			size = UDim2.new(1, 0, 0, 0),
-			padding = PLATE_PADDING,
-			accentColor = props.hpTone,
-			accent = "left",
-			strokeColor = if props.hpRatio <= 0.25 then ui.STRIKE else ui.BORDER,
-		}, {
-			Stack = React.createElement("UIListLayout", {
-				Padding = UDim.new(0, 5),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-			Header = React.createElement("Frame", {
-				Size = UDim2.new(1, 0, 0, HEADER_HEIGHT),
-				BackgroundTransparency = 1,
-				LayoutOrder = 1,
-			}, {
-				Unit = React.createElement("TextLabel", {
-					Size = UDim2.fromScale(0.6, 1),
-					BackgroundTransparency = 1,
-					Font = ui.MONO_FONT,
-					TextSize = ui.labelSize(props.small),
-					TextColor3 = ui.HAZARD,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					Text = Text.t("hud.knight"),
-				}),
-				Value = React.createElement("TextLabel", {
-					AnchorPoint = Vector2.new(1, 0),
-					Position = UDim2.fromScale(1, 0),
-					Size = UDim2.fromScale(0.4, 1),
-					BackgroundTransparency = 1,
-					Font = ui.MONO_FONT,
-					TextSize = ui.labelSize(props.small),
-					TextColor3 = ui.TEXT,
-					TextXAlignment = Enum.TextXAlignment.Right,
-					Text = `{math.ceil(props.displayHealth)} / {props.maxHealth}`,
-				}),
-			}),
-			HealthBar = React.createElement(ProgressTrack, {
-				name = "HealthBar",
-				order = 2,
-				height = HEALTH_BAR_HEIGHT,
-				color = props.hpTone,
-				fill = UDim2.fromScale(props.hpRatio, 1),
-				ticks = HEALTH_TICKS,
-			}),
-		}),
-		SquadVitals = if squadStripChildren
-			then React.createElement("Frame", {
-				Name = "SquadVitals",
-				LayoutOrder = 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-			}, squadStripChildren)
-			else nil,
-		PassivesRow = if props.hasDoubleJump
-				or props.hasDoubleDash
-				or props.hasDashBoost
-				or props.hasSwiftDash
-			then React.createElement("Frame", {
-				Name = "PassivesRow",
-				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				BackgroundTransparency = 1,
-			}, {
-				Row = React.createElement("UIListLayout", {
-					FillDirection = Enum.FillDirection.Horizontal,
-					Padding = UDim.new(0, BADGE_GAP),
-					Wraps = true,
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				DoubleJumpBadge = if props.hasDoubleJump
-					then React.createElement(
-						PassiveBadge,
-						{ small = props.small, order = 1, color = ui.KINETIC, text = Text.t("hud.passive.doubleJump") }
-					)
-					else nil,
-				DoubleDashBadge = if props.hasDoubleDash
-					then React.createElement(PassiveBadge, {
-						small = props.small,
-						order = 2,
-						color = ui.BUFF_SPEED,
-						text = Text.t("hud.passive.doubleDash"),
-					})
-					else nil,
-				DashBoostBadge = if props.hasDashBoost
-					then React.createElement(
-						PassiveBadge,
-						{ small = props.small, order = 3, color = ui.HAZARD, text = Text.t("hud.passive.dashBoost") }
-					)
-					else nil,
-				SwiftDashBadge = if props.hasSwiftDash
-					then React.createElement(
-						PassiveBadge,
-						{ small = props.small, order = 4, color = ui.VITAL, text = Text.t("hud.passive.swiftDash") }
-					)
-					else nil,
-			})
-			else nil,
-		Blessings = if #props.blessings > 0 then React.createElement(BlessingCredits, props) else nil,
-		-- Its chips are ordered from 4 on.
-		Buffs = React.createElement(Buffs.BuffStrip, { timers = props.buffTimers, small = props.small }),
+		Vitals = ownVitals(props),
+		SquadVitals = SquadVitals.panel(props.squadMates, props.labelLine, 2),
+		Spare = React.createElement(Spare, props),
+		Buffs = React.createElement(Buffs.BuffStrip, { timers = props.buffTimers, layoutOrder = 5 }),
 	})
 end
 

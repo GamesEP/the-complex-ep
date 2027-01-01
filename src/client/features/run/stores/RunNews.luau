@@ -10,14 +10,18 @@ local Charm = require(ReplicatedStorage:WaitForChild("Packages").charm)
 
 local RunNews = {}
 
-export type News = { text: string, isWarning: boolean }
+-- `id` is its own, so two in a row that read the same are still two.
+export type News = { id: number, text: string, isWarning: boolean }
+
+local lastId = 0
 
 local none: { News } = {}
 RunNews.waiting = Charm.atom(none)
 
 function RunNews.add(text: string, isWarning: boolean)
 	local after = table.clone(RunNews.waiting())
-	table.insert(after, { text = text, isWarning = isWarning })
+	lastId += 1
+	table.insert(after, { id = lastId, text = text, isWarning = isWarning })
 	RunNews.waiting(after)
 end
 

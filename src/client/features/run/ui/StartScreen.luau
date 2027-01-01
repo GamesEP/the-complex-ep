@@ -1,9 +1,8 @@
 --!strict
 --[[
-	The start screen (plans/gdd/ui.md, plans/roadmap.md VS-01 / VS-13):
-	Difficulty selector (Fácil, Normal, Difícil, Zona Muerta) paired with the universal Pillar 1
-	loadout summary and a bold INICIAR RUN button, all contained inside one centered Gothic panel.
-	Everyone starts identical with the base sword and drafts their build from 1-of-3 upgrades during the run.
+	The start screen (plans/gdd/ui.md; ui-mockups/design/start-screen.html): the difficulty, what it
+	multiplies, what everyone starts with, and the button that begins the run. A `Kit.Moment`, which takes
+	Enter and the gamepad's focus for that button.
 
 	Visible only while `World.RunState == "preparing"`.
 ]]
@@ -15,468 +14,264 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Attr = require(Shared.core.Attr)
 local Config = require(Shared.core.Config)
-local Remotes = require(Shared.core.Net.Remotes)
 local Difficulty = require(Shared.core.Difficulty)
+local Remotes = require(Shared.core.Net.Remotes)
 local Text = require(Shared.core.Text)
 
 local React = require(ReplicatedStorage:WaitForChild("Packages").react)
 
 local Client = script:FindFirstAncestor("Client")
-
+local MomentParts = require(Client.features.run.ui.MomentParts)
 local SoundPlayer = require(Client.core.SoundPlayer)
 local UI = require(Client.ui.Mount)
 local Layout = require(Client.ui.ScreenMetrics)
 local Scaled = require(Client.ui.DesignScale)
 local SettingsButton = require(Client.ui.SettingsButton)
 local hooks = require(Client.ui.hooks)
-local ui = require(Client.ui.theme.Widgets)
+local Keys = require(Client.ui.kit.Keys)
+local Kit = require(Client.ui.kit)
 
-local Gothic = ui.Gothic
-local CONTENT_Z = 5
-local FOOTER_HEIGHT = 48
-local FOOTER_GAP = 8
+local Theme = Kit.Theme
+local create = React.createElement
 
-type DifficultyBarProps = {
-	currentId: string,
-	compact: boolean,
-	touch: boolean,
-}
+-- How long the button waits for the server before it can be pressed again.
+local PENDING_SECONDS = 6
+-- Over everything the moment draws.
+local SETTINGS_ABOVE = 20
 
-local function DifficultyBar(props: DifficultyBarProps)
-	local currentId = props.currentId
-	local currentDef = Difficulty.get(currentId)
-	local count = math.max(#Config.DIFFICULTY_ORDER, 1)
-	local gap = 6
-	local buttons: { [string]: any } = {
-		List = React.createElement("UIListLayout", {
-			FillDirection = Enum.FillDirection.Horizontal,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, gap),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	}
-	for idx, diffId in ipairs(Config.DIFFICULTY_ORDER) do
-		local def = Config.DIFFICULTIES[diffId]
-		if def then
-			local selected = diffId == currentId
-			buttons[diffId] = React.createElement("TextButton", {
-				Name = `Diff_{diffId}`,
-				LayoutOrder = idx,
-				Size = UDim2.new(1 / count, -math.ceil(gap * (count - 1) / count), 1, 0),
-				BackgroundColor3 = if selected then def.color else ui.STEEL,
-				BorderSizePixel = 0,
-				AutoButtonColor = false,
-				Font = ui.DISPLAY_FONT,
-				TextSize = 14,
-				TextColor3 = if selected then ui.INK else ui.TEXT,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Text = Text.t(`difficulty.{diffId}.short`),
-				ZIndex = CONTENT_Z + 1,
-				[React.Event.Activated] = function()
-					SoundPlayer.play("uiClick")
-					Remotes.ChooseDifficulty:FireServer(diffId)
-				end,
-			}, {
-				Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-				Stroke = React.createElement(ui.Outline, {
-					color = if selected then ui.TEXT else def.color,
-					thickness = if selected then 2 else 1.5,
-				}),
-			})
-		end
+local FIGURES = { "count", "damage", "speed", "health" }
+
+type Body = { tier: string, metrics: Layout.Metrics, isPortrait: boolean }
+
+local function words(name: string, order: number, text: string, color: Color3?): any
+	return create(Kit.Text, {
+		name = name,
+		role = "BODY",
+		text = text,
+		color = color,
+		alignment = Enum.TextXAlignment.Center,
+		size = UDim2.fromScale(1, 0),
+		automaticSize = Enum.AutomaticSize.Y,
+		layoutOrder = order,
+	})
+end
+
+local function choose(id: string)
+	Remotes.ChooseDifficulty:FireServer(id)
+end
+
+local function difficultyChoices(body: Body): any
+	local options: { Kit.Tab } = {}
+	for _, id in Config.DIFFICULTY_ORDER do
+		table.insert(options, { id = id, label = Text.t(`difficulty.{id}.short`) })
 	end
-
-	local summary = Difficulty.summary(currentId)
-
-	return React.createElement("Frame", {
-		Name = "DifficultySelector",
-		LayoutOrder = 3,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = ui.OBSIDIAN,
-		BackgroundTransparency = 0.14,
-		BorderSizePixel = 0,
-		ZIndex = CONTENT_Z,
-	}, {
-		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Stroke = React.createElement(ui.Outline, { color = currentDef.color, thickness = 1.4 }),
-		Pad = React.createElement(ui.Pad, { amount = 12 }),
-		List = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 8),
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Title = React.createElement("TextLabel", {
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 16),
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = ui.labelSize(props.compact or props.touch),
-			TextColor3 = ui.MUTED,
-			Text = Text.t("start.difficulty", {
-				floors = Config.FLOORS_PER_RUN,
-				rooms = Config.ROOMS_PER_FLOOR,
-			}),
-			ZIndex = CONTENT_Z + 1,
-		}),
-		Row = React.createElement("Frame", {
-			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, if props.touch then 48 else 36),
-			BackgroundTransparency = 1,
-			ZIndex = CONTENT_Z + 1,
-		}, buttons),
-		Summary = React.createElement("TextLabel", {
-			LayoutOrder = 3,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = ui.labelSize(props.compact or props.touch),
-			TextColor3 = currentDef.color,
-			TextWrapped = true,
-			Text = summary,
-			ZIndex = CONTENT_Z + 1,
-		}),
+	return create(Kit.Choices, {
+		name = "Difficulty",
+		options = options,
+		selected = body.tier,
+		onSelect = choose,
+		columns = if body.isPortrait then 2 else nil,
+		layoutOrder = 3,
 	})
 end
 
-local function BaseLoadoutPanel()
-	local labelSize = Scaled.useLabelSize()
-	return React.createElement("Frame", {
-		Name = "BaseLoadout",
-		LayoutOrder = 4,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = ui.OBSIDIAN,
-		BackgroundTransparency = 0.14,
-		BorderSizePixel = 0,
-		ZIndex = CONTENT_Z,
-	}, {
-		Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-		Stroke = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 1.2 }),
-		Pad = React.createElement(ui.Pad, { amount = 12 }),
-		Stack = React.createElement("UIListLayout", {
-			Padding = UDim.new(0, 6),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Title = React.createElement("TextLabel", {
-			LayoutOrder = 1,
-			Size = UDim2.new(1, 0, 0, 18),
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = labelSize,
-			TextColor3 = ui.HAZARD,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = Text.t("start.kit", {
-				floors = Config.FLOORS_PER_RUN,
-				rooms = Config.ROOMS_PER_FLOOR,
-			}),
-			ZIndex = CONTENT_Z + 1,
-		}),
-		Stats = React.createElement("TextLabel", {
-			LayoutOrder = 2,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			Font = ui.BODY_FONT,
-			TextSize = 14,
-			TextColor3 = ui.TEXT,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			Text = Text.t("start.kit.stats", { health = Config.PLAYER_MAX_HEALTH, speed = Config.MOVE_SPEED }),
-			ZIndex = CONTENT_Z + 1,
-		}),
-		Progression = React.createElement("TextLabel", {
-			LayoutOrder = 3,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			Font = ui.MONO_FONT,
-			TextSize = labelSize,
-			TextColor3 = ui.MUTED,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-			Text = Text.t("start.kit.tips"),
-			ZIndex = CONTENT_Z + 1,
-		}),
-	})
+local function figures(body: Body): any
+	local values = Difficulty.figures(body.tier)
+	-- On numbers this large the colour can be read; the sentence over them is too small for the red one.
+	local tone = Difficulty.get(body.tier).color
+	local children: { [string]: any } = {}
+	for index, id in FIGURES do
+		children[id] = create(Kit.Stat, {
+			name = `Figure_{id}`,
+			value = `×{Text.number((values :: any)[id])}`,
+			label = Text.t(`start.figure.{id}`),
+			tone = tone,
+			layoutOrder = index,
+		})
+	end
+	return create(Kit.Grid, {
+		name = "Figures",
+		columns = #FIGURES,
+		gap = Theme.SPACE.S,
+		cellHeight = Kit.textLine("DATA_L", body.metrics) + Theme.SPACE.XXS + Kit.textLine("LABEL", body.metrics),
+		layoutOrder = 5,
+	}, children)
 end
 
-type StartFooterProps = {
-	color: Color3,
-	pending: boolean,
-	onActivate: () -> (),
-	onOpenControls: (() -> ())?,
-}
-
-local function StartFooter(props: StartFooterProps)
-	local settingsW = if props.onOpenControls then FOOTER_HEIGHT + FOOTER_GAP else 0
-
-	return React.createElement("Frame", {
-		Name = "StartFooter",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, FOOTER_HEIGHT),
-		BackgroundTransparency = 1,
-		ZIndex = CONTENT_Z,
-	}, {
-		Settings = if props.onOpenControls
-			then React.createElement(SettingsButton.Button, {
-				size = FOOTER_HEIGHT,
-				zIndex = CONTENT_Z + 1,
-				onActivated = props.onOpenControls,
-			})
+-- A phone held sideways has no room for the headings nor the advice.
+local function startBody(body: Body): { [string]: any }
+	local isRoomy = not body.metrics.compact or body.isPortrait
+	return {
+		Intro = words("Intro", 1, Text.t("start.intro"), Theme.PARCHMENT),
+		DifficultyHead = if isRoomy
+			then create(Kit.Section, { name = "DifficultyHead", title = Text.t("start.difficulty"), layoutOrder = 2 })
 			else nil,
-		StartButton = React.createElement("TextButton", {
-			Name = "StartRunButton",
-			Position = UDim2.fromOffset(settingsW, 0),
-			Size = UDim2.new(1, -settingsW, 1, 0),
-			BackgroundColor3 = props.color,
-			BorderSizePixel = 0,
-			AutoButtonColor = false,
-			Font = ui.DISPLAY_FONT,
-			TextSize = 18,
-			TextColor3 = ui.INK,
-			Text = Text.t(if props.pending then "start.going" else "start.go"),
-			ZIndex = CONTENT_Z + 1,
-			[React.Event.Activated] = props.onActivate,
-		}, {
-			Corner = React.createElement(ui.Round, { radius = ui.CORNER }),
-			Stroke = React.createElement(ui.Outline, { color = ui.TEXT, thickness = 1.5 }),
-			Prompt = if props.pending
-				then nil
-				else React.createElement(ui.InputGlyph, {
-					action = "confirm",
-					size = 24,
-					anchorPoint = Vector2.new(1, 0.5),
-					position = UDim2.new(1, -12, 0.5, 0),
-					zIndex = CONTENT_Z + 2,
-				}),
-		}),
-	})
+		Difficulty = difficultyChoices(body),
+		DifficultyWords = words("DifficultyWords", 4, Text.t(`difficulty.{body.tier}.description`)),
+		Figures = figures(body),
+		KitHead = if isRoomy
+			then create(Kit.Section, { name = "KitHead", title = Text.t("start.kit"), layoutOrder = 6 })
+			else nil,
+		KitStats = words(
+			"KitStats",
+			7,
+			Text.t("start.kit.stats", { health = Config.PLAYER_MAX_HEALTH, speed = Config.MOVE_SPEED })
+		),
+		KitTips = if isRoomy then words("KitTips", 8, Text.t("start.kit.tips"), Theme.MUTED) else nil,
+	}
 end
 
-type StartRunScreenProps = {
-	world: Instance,
-	onOpenControls: (() -> ())?,
-}
+local function cycle(world: Instance, delta: number)
+	local order = Config.DIFFICULTY_ORDER
+	local index = table.find(order, world:GetAttribute(Attr.World.Difficulty))
+		or table.find(order, Config.DEFAULT_DIFFICULTY)
+		or 1
+	choose(order[(index - 1 + delta) % #order + 1])
+end
 
-local function StartRunScreen(props: StartRunScreenProps): any
-	local metrics = Scaled.useLayout()
-	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
-	local diffAttr = hooks.useAttribute(props.world, Attr.World.Difficulty)
-	local currentDifficulty = if Difficulty.isValid(diffAttr) then diffAttr else Config.DEFAULT_DIFFICULTY
-	local currentDef = Difficulty.get(currentDifficulty)
-	local pending, setPending = React.useState(false)
-
-	React.useEffect(function()
-		if runState ~= "preparing" then
-			setPending(false)
-		end
-	end, { runState })
-
+-- The D-pad changes the difficulty from the start button, which has nothing at its sides. From anywhere
+-- else it moves the focus.
+local function useDpad(world: Instance, isLive: boolean, startRef: any)
 	React.useEffect(function(): (() -> ())?
-		if not pending then
+		if not isLive then
 			return nil
 		end
-		local active = true
-		task.delay(6, function()
-			if active then
-				setPending(false)
-			end
-		end)
+		local function bind(name: string, key: Enum.KeyCode, delta: number)
+			ContextActionService:BindActionAtPriority(name, function(_, state: Enum.UserInputState)
+				local focused = GuiService.SelectedObject
+				if focused and focused ~= startRef.current then
+					return Enum.ContextActionResult.Pass
+				end
+				if state == Enum.UserInputState.Begin then
+					SoundPlayer.play("uiClick")
+					cycle(world, delta)
+				end
+				return Enum.ContextActionResult.Sink
+			end, false, Keys.MODAL, key)
+		end
+		bind("StartRunPadPrevious", Enum.KeyCode.DPadLeft, -1)
+		bind("StartRunPadNext", Enum.KeyCode.DPadRight, 1)
 		return function()
-			active = false
+			ContextActionService:UnbindAction("StartRunPadPrevious")
+			ContextActionService:UnbindAction("StartRunPadNext")
 		end
-	end, { pending })
+	end, { isLive })
+end
 
-	if runState ~= nil and runState ~= "preparing" then
-		return nil
-	end
+type Props = { world: Instance, onOpenControls: () -> (), isCovered: () -> boolean }
 
-	local panelW = math.min(metrics.room.X - 2 * ui.MARGIN, 660)
-	local maxH = math.max(metrics.room.Y - Layout.inset() - 2 * ui.MARGIN, 280)
-	local panelH = math.min(maxH, if metrics.compact then 456 else 520)
-	local footerClear = FOOTER_HEIGHT + 18
+local function StartMoment(props: Props)
+	local world = props.world
+	local metrics = Scaled.useLayout()
+	local input = Scaled.useInput()
+	local difficulty = hooks.useAttribute(world, Attr.World.Difficulty)
+	local isCovered: boolean = hooks.useAtom(props.isCovered)
+	local isPending, setPending = React.useState(false)
+	local startRef = React.useRef(nil :: GuiObject?)
 
-	local function startRun()
-		if pending then
-			return
+	React.useEffect(function(): (() -> ())?
+		if not isPending then
+			return nil
 		end
+		local thread = task.delay(PENDING_SECONDS, setPending, false)
+		return function()
+			if coroutine.status(thread) == "suspended" then
+				task.cancel(thread)
+			end
+		end
+	end, { isPending })
+
+	local start = React.useCallback(function()
 		setPending(true)
-		SoundPlayer.play("uiClick")
 		Remotes.StartRun:FireServer()
-	end
+	end, {})
+	local isLive = not isCovered
+	-- Held while the settings window is over this screen too: they are not the fight's yet.
+	Keys.use("StartRunAttackKey", Enum.KeyCode.J, Keys.MODAL, if isLive and not isPending then start else nil, true)
+	Keys.use(
+		"StartRunPrevious",
+		Enum.KeyCode.Left,
+		Keys.MODAL,
+		if isLive
+			then function()
+				cycle(world, -1)
+			end
+			else nil,
+		true
+	)
+	Keys.use(
+		"StartRunNext",
+		Enum.KeyCode.Right,
+		Keys.MODAL,
+		if isLive
+			then function()
+				cycle(world, 1)
+			end
+			else nil,
+		true
+	)
+	useDpad(world, isLive, startRef)
 
-	return React.createElement(Scaled.Frame, nil, {
-		-- Input-sinking backdrop while the pre-run screen is open.
-		Backdrop = React.createElement("TextButton", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = ui.INK,
-			BackgroundTransparency = 0.24,
-			BorderSizePixel = 0,
-			AutoButtonColor = false,
-			Text = "",
-			Active = true,
-		}),
-		Panel = React.createElement("Frame", {
-			Name = "StartPanel",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(0.5, 0, 0.5, math.floor(Layout.inset() * 0.5)),
-			Size = UDim2.fromOffset(panelW, panelH),
-			BackgroundTransparency = 1,
-			Active = true,
-			ZIndex = 2,
+	local children = startBody({
+		tier = Difficulty.get(difficulty).id,
+		metrics = metrics,
+		isPortrait = metrics.compact and metrics.room.X < metrics.room.Y,
+	})
+	local margin = if metrics.compact then Theme.MARGIN_COMPACT else Theme.MARGIN
+	return create(Scaled.Frame, nil, {
+		Moment = create(Kit.Moment, {
+			name = "StartPanel",
+			eyebrow = Text.t("start.eyebrow", { floors = Config.FLOORS_PER_RUN, rooms = Config.ROOMS_PER_FLOOR }),
+			title = Text.t("start.title"),
+			hasCrest = true,
+			cornerRoom = SettingsButton.size(metrics.touch),
+			isCovered = isCovered,
+			startRef = startRef,
+			primary = {
+				name = "StartRunButton",
+				text = Text.t(if isPending then "start.going" else "start.go"),
+				isBusy = isPending,
+				glyph = if input.mode == "keyboard" then "confirm" :: "confirm" else nil,
+				buttonRef = startRef,
+				onActivated = start,
+			} :: Kit.ButtonProps,
 		}, {
-			Glow = React.createElement(Gothic.GlowAura, { color = ui.EMBER, transparency = 0.68, zIndex = 0 }),
-			Surface = React.createElement(Gothic.StoneSurface, { innerRimColor = ui.GOLD_OLD, zIndex = 1 }),
-			Edge = React.createElement(ui.Outline, { color = ui.BRONZE, thickness = 2 }),
-			Corners = React.createElement(Gothic.CornerSpikes, { size = 9, zIndex = 8 }),
-			Inner = React.createElement("Frame", {
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-				ZIndex = CONTENT_Z,
-			}, {
-				Pad = React.createElement(ui.Pad, { amount = if metrics.compact then 14 else 18 }),
-				Body = React.createElement("ScrollingFrame", {
-					Size = UDim2.new(1, 0, 1, -footerClear),
-					BackgroundTransparency = 1,
-					BorderSizePixel = 0,
-					Active = true,
-					ScrollBarThickness = 4,
-					ScrollBarImageColor3 = ui.BRONZE,
-					CanvasSize = UDim2.fromScale(0, 0),
-					AutomaticCanvasSize = Enum.AutomaticSize.Y,
-					ZIndex = CONTENT_Z,
-				}, {
-					List = React.createElement("UIListLayout", {
-						Padding = UDim.new(0, 12),
-						HorizontalAlignment = Enum.HorizontalAlignment.Center,
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-					Heading = React.createElement("TextLabel", {
-						LayoutOrder = 1,
-						Size = UDim2.new(1, 0, 0, 32),
-						BackgroundTransparency = 1,
-						Font = ui.DISPLAY_FONT,
-						TextSize = if metrics.compact then 22 else 28,
-						TextColor3 = ui.GOLD_OLD,
-						Text = Text.t("start.title"),
-						ZIndex = CONTENT_Z + 1,
-					}),
-					Subheading = React.createElement("TextLabel", {
-						LayoutOrder = 2,
-						Size = UDim2.new(1, 0, 0, 0),
-						AutomaticSize = Enum.AutomaticSize.Y,
-						BackgroundTransparency = 1,
-						Font = ui.BODY_FONT,
-						TextSize = 14,
-						TextColor3 = ui.PARCHMENT,
-						TextWrapped = true,
-						Text = Text.t("start.intro"),
-						ZIndex = CONTENT_Z + 1,
-					}),
-					Difficulty = React.createElement(DifficultyBar, {
-						currentId = currentDifficulty,
-						compact = metrics.compact,
-						touch = metrics.touch,
-					}),
-					Loadout = React.createElement(BaseLoadoutPanel),
-				}),
-				FooterDivider = React.createElement("Frame", {
-					AnchorPoint = Vector2.new(0, 1),
-					Position = UDim2.new(0, 0, 1, -(FOOTER_HEIGHT + 10)),
-					Size = UDim2.new(1, 0, 0, 1),
-					BackgroundColor3 = ui.BRONZE,
-					BackgroundTransparency = 0.4,
-					BorderSizePixel = 0,
-					ZIndex = CONTENT_Z,
-				}),
-				Footer = React.createElement(StartFooter, {
-					color = currentDef.color,
-					pending = pending,
-					onActivate = startRun,
-					onOpenControls = props.onOpenControls,
-				}),
-			}),
+			Body = if metrics.compact
+				then create(MomentParts.Scroll, {
+					name = "StartBody",
+					height = Kit.momentRoom(metrics, Layout.inset(), { hasEyebrow = true }).Y,
+					sidePad = Theme.SPACE.S,
+				}, { Lines = create(Kit.Stack, nil, children) })
+				else create(Kit.Stack, { name = "StartBody" }, children),
+		}),
+		-- Where the HUD and the Lobby have it.
+		Settings = create(SettingsButton.Button, {
+			size = SettingsButton.size(metrics.touch),
+			anchorPoint = Vector2.xAxis,
+			position = UDim2.new(1, -margin, 0, Layout.inset() + margin),
+			zIndex = SETTINGS_ABOVE,
+			onActivated = props.onOpenControls,
 		}),
 	})
+end
+
+local function StartScreen(props: Props): any
+	local runState = hooks.useAttribute(props.world, Attr.World.RunState)
+	return if runState == nil or runState == "preparing" then create(StartMoment, props) else nil
 end
 
 local screen = {}
 
 -- `isCovered` says whether the settings window is open over this screen: the keys are then that window's.
-function screen.start(deps: { onOpenControls: () -> (), isCovered: () -> boolean })
+function screen.start(deps: { onOpenControls: () -> (), isCovered: () -> boolean }): UI.Screen
 	local world = workspace:WaitForChild("World")
-	local onOpenControls = deps.onOpenControls
-
-	local function isStartScreenActive(): boolean
-		local rs = world:GetAttribute(Attr.World.RunState)
-		return rs == nil or rs == "preparing"
-	end
-
-	-- What to do with a key instead of acting on it, or nil. While covered, a gamepad still moves and
-	-- presses inside the window, which Roblox does by itself.
-	local function notOurs(): Enum.ContextActionResult?
-		if not isStartScreenActive() then
-			return Enum.ContextActionResult.Pass
-		elseif deps.isCovered() then
-			return if GuiService.SelectedObject then Enum.ContextActionResult.Pass else Enum.ContextActionResult.Sink
-		end
-		return nil
-	end
-
-	ContextActionService:BindActionAtPriority("StartRunConfirm", function(_, inputState: Enum.UserInputState)
-		local result = notOurs()
-		if result then
-			return result
-		end
-		if inputState == Enum.UserInputState.Begin then
-			SoundPlayer.play("uiClick")
-			Remotes.StartRun:FireServer()
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.Return, Enum.KeyCode.J, Enum.KeyCode.ButtonA)
-
-	local function cycleDifficulty(delta: number)
-		local order = Config.DIFFICULTY_ORDER
-		if #order == 0 then
-			return
-		end
-		local current = world:GetAttribute(Attr.World.Difficulty)
-		local idx = table.find(order, current) or table.find(order, Config.DEFAULT_DIFFICULTY) or 1
-		local nextIdx = ((idx - 1 + delta) % #order) + 1
-		SoundPlayer.play("uiClick")
-		Remotes.ChooseDifficulty:FireServer(order[nextIdx])
-	end
-
-	ContextActionService:BindActionAtPriority("StartRunDiffPrev", function(_, inputState: Enum.UserInputState)
-		local result = notOurs()
-		if result then
-			return result
-		end
-		if inputState == Enum.UserInputState.Begin then
-			cycleDifficulty(-1)
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadLeft, Enum.KeyCode.Left)
-
-	ContextActionService:BindActionAtPriority("StartRunDiffNext", function(_, inputState: Enum.UserInputState)
-		local result = notOurs()
-		if result then
-			return result
-		end
-		if inputState == Enum.UserInputState.Begin then
-			cycleDifficulty(1)
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, Enum.ContextActionPriority.High.Value + 60, Enum.KeyCode.DPadRight, Enum.KeyCode.Right)
-
-	-- Above every other screen while open.
 	return UI.mount("StartScreen", function()
-		return React.createElement(StartRunScreen, { world = world, onOpenControls = onOpenControls })
-	end, { displayOrder = 50 })
+		return create(StartScreen, {
+			world = world,
+			onOpenControls = deps.onOpenControls,
+			isCovered = deps.isCovered,
+		})
+	end, { layer = "MOMENT" })
 end
 
 return screen

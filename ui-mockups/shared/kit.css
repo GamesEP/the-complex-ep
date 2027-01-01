@@ -1,0 +1,464 @@
+/*
+  The v2 components (docs/ui-design-system.md, "Components"), one class per component of
+  src/client/ui/kit/. A design page is built from these and from tokens.css, and the Luau screen
+  is built from the matching kit modules. AUTHORING.md lists every class with its module.
+
+  Only what Roblox can draw: boxes, solid strokes, straight gradients, flex and grid. No colour,
+  font size, radius or gap that is not a token. `make ui-lint` enforces both.
+
+  States. The pseudo-classes are the live ones; `.is-hover`, `.is-pressed`, `.is-focus`,
+  `.is-selected`, `.is-disabled` and `.is-busy` pin one for a specimen or a state of a page.
+*/
+
+/* ---------------------------------------------------------------- Kit.Text */
+.upper { text-transform: uppercase; }
+.truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* isClipped: it wraps, and what does not fit in --lines is cut. */
+.clipped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); overflow: hidden; }
+.c-text { color: var(--text); } .c-parchment { color: var(--parchment); } .c-muted { color: var(--muted); }
+/* Theme.textTone: what a tone is in text under DATA_L's size. Three of them are too dark on stone to be read that small. */
+[style*="--tone:"] { --text-tone: var(--tone); }
+[style*="--tone: var(--danger)"] { --text-tone: var(--danger-text); }
+[style*="--tone: var(--grab)"] { --text-tone: var(--grab-text); }
+[style*="--tone: var(--arcane-purple)"], [style*="--tone: var(--ability-3)"] { --text-tone: var(--arcane-purple-text); }
+.c-gold { color: var(--gold-old); } .c-danger { color: var(--danger-text); } .c-vital { color: var(--vital); }
+.c-focus { color: var(--focus); } .c-ink { color: var(--ink); }
+
+/* ---------------------------------------------------------------- Kit.Interact */
+/* Every pressable surface: a gradient from --top to --surface, a border of --edge. Hover lays TEXT
+   over it and a press INK; what is selected has a marker on one side; the gamepad's focus is a pale
+   ring held off by an INK gap. None of the three is told by its colour alone. */
+.k-btn, .k-btn.icon > .face, .k-tab, .k-row, .k-card, .k-node > .disc, .k-slider > .track > .knob {
+  --over: var(--text); --share: 0%; --line: var(--stroke);
+  box-shadow: 0 0 0 var(--line) var(--edge), 0 0 0 calc(var(--line) + var(--focus-gap)) var(--gap-ink, transparent);
+  transition: box-shadow var(--motion-fast) var(--ease-enter);
+}
+.k-btn, .k-btn.icon > .face, .k-tab, .k-row, .k-card {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--top), var(--over) var(--share)), color-mix(in srgb, var(--surface), var(--over) var(--share)));
+  border-radius: var(--corner);
+}
+:root { --ease-enter: cubic-bezier(.5, 1, .89, 1); }
+/* The engine's own reduced motion: nothing travels or pulses, and colours still fade. */
+body.is-still * { animation: none; }
+
+.in-kbm :is(.k-btn, .k-tab, .k-row, .k-card):not(.is-disabled, .is-busy, .is-static):hover, :is(.k-btn, .k-tab, .k-row, .k-card).is-hover { --share: var(--opacity-hover); }
+:is(.k-btn, .k-tab, .k-row, .k-card):not(.is-disabled, .is-busy, .is-static):active, :is(.k-btn, .k-tab, .k-row, .k-card).is-pressed { --over: var(--ink); --share: var(--opacity-pressed); }
+.in-gamepad :is(.k-btn:not(.icon), .k-tab, .k-row, .k-card).is-focus, .in-gamepad .k-btn.icon.is-focus > .face, .in-gamepad .k-node.is-focus > .disc {
+  --gap-ink: var(--ink); outline: var(--focus-stroke) solid var(--focus-ring); outline-offset: calc(var(--line) + var(--focus-gap));
+}
+.in-gamepad :is(.k-btn, .k-tab, .k-row, .k-card, .k-node).is-focus { position: relative; z-index: 1; }
+/* Short of the corners, which it would square off. */
+:is(.k-btn:not(.icon), .k-tab).is-selected::before, .k-btn.icon.is-selected > .face::before { content: ""; position: absolute; left: var(--corner); right: var(--corner); bottom: 0; height: var(--accent-width); background: var(--focus); }
+:is(.k-row, .k-card).is-selected::before { content: ""; position: absolute; top: var(--corner); bottom: var(--corner); left: 0; width: var(--accent-width); background: var(--focus); }
+
+/* ---------------------------------------------------------------- Kit.Button */
+.k-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  flex: none; height: var(--control-button); padding: 0 var(--space-l); border: 0; cursor: pointer;
+  font: 400 var(--type-title) / var(--leading-title) var(--font-title); text-transform: uppercase; white-space: nowrap;
+  --top: var(--steel-top); --surface: var(--steel); --edge: var(--bronze); color: var(--text);
+}
+.k-btn.primary { --top: var(--focus); --surface: var(--focus); --edge: var(--focus); color: var(--ink); }
+.k-btn.danger { --top: var(--blood-steel); --edge: var(--danger); }
+.k-btn.quiet { background: none; box-shadow: none; color: var(--muted); }
+.k-btn.block { display: flex; width: 100%; }
+.k-btn.inline { height: var(--control-hit); }
+.in-kbm .k-btn:not(.is-disabled, .is-busy):hover, .k-btn.is-hover { --edge: var(--gold-old); }
+.in-kbm .k-btn.primary:not(.is-disabled, .is-busy):hover, .k-btn.primary.is-hover { --edge: var(--ember-core); }
+.in-kbm .k-btn.danger:not(.is-disabled, .is-busy):hover, .k-btn.danger.is-hover { --edge: var(--danger); }
+.in-kbm .k-btn.quiet:not(.is-disabled, .is-busy):hover, .k-btn.quiet.is-hover { text-decoration: underline; }
+/* No surface to darken: the words take the INK, more of it than a surface does. */
+.k-btn.quiet:not(.is-disabled, .is-busy):active, .k-btn.quiet.is-pressed { text-decoration: underline; color: color-mix(in srgb, var(--muted), var(--ink) calc(3 * var(--opacity-pressed))); }
+/* The words go down with the press. */
+.k-btn:not(.is-disabled, .is-busy, .icon):active, .k-btn.is-pressed:not(.icon) { padding-top: var(--space-xxs); }
+.k-btn.is-selected { --edge: var(--focus); color: var(--focus); }
+/* Flat and grey, and as readable as any label: it says what cannot be done yet. */
+.k-btn:is(.is-disabled, .is-busy) { --top: var(--steel); --surface: var(--steel); --edge: var(--iron-dark); color: var(--muted); cursor: default; }
+/* An emblem at the left edge and the input glyph at the right, each with its room. */
+.k-btn:not(.icon):has(> .k-emblem) { padding-left: calc(var(--space-l) + var(--icon-chip) + var(--space-s)); }
+.k-btn:not(.icon) > .k-emblem { position: absolute; left: var(--space-m); top: 50%; margin-top: calc(var(--icon-chip) / -2); --tone: currentColor; }
+body:not(.in-touch) .k-btn:not(.icon):has(> .k-glyph) { padding-right: calc(var(--space-l) + var(--icon-glyph) + var(--space-s)); }
+/* A key with a name, such as ENTER, takes more. */
+.in-kbm .k-btn:not(.icon):has(> .k-glyph .only-kbm .long) { padding-right: calc(var(--icon-card) + 2 * var(--space-s)); }
+/* A prompt for Enter alone: a gamepad presses what has the focus, and the ring says it. */
+body:not(.in-kbm) .k-btn:not(.icon):has(> .k-glyph[data-keyboard-only]) { padding-right: var(--space-l); }
+body:not(.in-kbm) .k-glyph[data-keyboard-only] { display: none; }
+.k-btn > .k-glyph { position: absolute; right: var(--space-s); top: 50%; transform: translateY(-50%); }
+.k-btn:is(.is-disabled, .is-busy) .k-glyph { display: none; }
+.k-btn.primary > .k-glyph { --kc: var(--ink); }
+.k-btn.primary > .k-glyph kbd.key { background: none; box-shadow: none; }
+/* Kit.IconButton: a 36 square to look at, inside a hit area that is the floor for the device. */
+.k-btn.icon { width: var(--control-hit); height: var(--control-hit); padding: 0; background: none; box-shadow: none; }
+.k-btn.icon > .face { position: relative; display: grid; place-items: center; width: var(--icon-face); height: var(--icon-face); }
+/* Its right edge is the face's: a long key grows inwards, and not over the edge of the screen. */
+.k-btn.icon > .face > .k-glyph { position: absolute; right: 0; top: 100%; transform: translateY(-50%); }
+
+/* ---------------------------------------------------------------- Kit.Emblem, Kit.Medallion */
+/* Boxes and circles placed in fractions, from kit-data.js by kit.js: the numbers the Luau draws.
+   --e is its size (an icon token), --tone its one colour. Over a chip's size, each part has an INK rim. */
+.k-emblem {
+  position: relative; display: block; flex: none; --e: var(--icon-chip); width: var(--e); height: var(--e); color: var(--text);
+  --rim: clamp(0px, (var(--e) - var(--icon-chip)) * 99, var(--hairline));
+}
+.k-emblem > i, .k-emblem > b { position: absolute; display: block; }
+/* No emblem has that id: the game draws the same and reports it. */
+.k-emblem.is-unknown { display: grid; place-items: center; font: 700 var(--type-data) / 1 var(--font-data); color: var(--tone, var(--text)); }
+.k-emblem > i { background: var(--tone, var(--text)); box-shadow: 0 0 0 var(--rim) var(--ink); }
+.k-emblem > i.ink { background: var(--ink); }
+.k-emblem > i.ring { background: none; box-shadow: 0 0 0 calc(var(--e) * .09) var(--tone, var(--text)); }
+.k-emblem > i.round, .k-emblem > i.ring { border-radius: var(--corner-round); }
+.k-emblem.is-off, .is-disabled > .k-emblem, .k-medallion.is-off, .is-disabled > .k-medallion { --tone: var(--muted) !important; }
+.k-medallion {
+  display: grid; place-items: center; flex: none; --m: var(--icon-card); width: var(--m); height: var(--m);
+  background: var(--obsidian); border-radius: var(--corner-round); box-shadow: 0 0 0 var(--stroke) color-mix(in srgb, var(--tone, var(--text)) 65%, transparent);
+}
+.k-medallion > .k-emblem { --e: calc(var(--m) * .86); }
+
+/* ---------------------------------------------------------------- Kit.Glyph, Kit.Hint */
+/* The input for an action on the device in hand: kit.js draws both, and the stage shows one. */
+.k-glyph { display: inline-flex; flex: none; --s: var(--icon-glyph); }
+.k-glyph > span { display: flex; }
+.k-glyph.small, .k-hint > .k-glyph, .k-btn.icon .k-glyph, .k-actuator > .k-glyph { --s: var(--icon-glyph-s); }
+body.in-touch .k-glyph { display: none; }
+.k-hint { display: inline-flex; align-items: center; gap: var(--space-xs); font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); text-transform: uppercase; white-space: nowrap; }
+body.in-touch .k-hint { display: none; }
+
+/* ---------------------------------------------------------------- Kit.Tag, Badge, Pips, Currency, Stat */
+.k-tag {
+  display: inline-flex; align-items: center; flex: none; height: var(--tag); padding: 0 var(--space-xs);
+  font: 700 var(--type-label) / 1 var(--font-data); text-transform: uppercase; white-space: nowrap;
+  color: var(--text-tone, var(--muted)); background: var(--ink); border-radius: var(--corner-tight);
+  box-shadow: 0 0 0 var(--hairline) var(--iron-dark);
+}
+.k-tag.is-off { color: var(--muted); }
+.k-badge {
+  display: inline-grid; place-items: center; flex: none; width: var(--badge); height: var(--badge);
+  font: 700 var(--type-key) / 1 var(--font-data); color: var(--text); background: var(--ink);
+  border-radius: var(--corner-round); box-shadow: 0 0 0 var(--stroke) var(--tone, var(--danger));
+}
+.k-badge.wide { width: calc(var(--badge) + var(--space-s)); }
+.k-pips { display: inline-flex; gap: var(--space-xs); flex: none; }
+.k-pips > i { width: var(--pip); height: var(--pip); border-radius: var(--corner-round); background: var(--iron-light); }
+.k-pips > i.is-on { background: var(--tone, var(--focus)); }
+/* The amount, and its coin in the padding before it. */
+.k-currency { position: relative; display: inline-block; flex: none; padding-left: calc(var(--icon-glyph-s) + var(--space-xs)); font: 700 var(--type-data) / var(--leading-data) var(--font-data); color: var(--text); white-space: nowrap; }
+.k-currency.short { color: var(--danger-text); }
+.k-currency.is-off { color: var(--muted); }
+.k-currency::before {
+  content: ""; position: absolute; left: calc((var(--icon-glyph-s) - var(--coin)) / 2); top: calc(50% - var(--coin) / 2); width: var(--coin); height: var(--coin);
+  transform: rotate(45deg); background: var(--gold-old); box-shadow: 0 0 0 var(--stroke) var(--bronze-dark);
+}
+.k-currency.is-off::before { background: var(--muted); }
+.k-stat { display: flex; flex-direction: column; gap: var(--space-xxs); min-width: 0; text-align: center; }
+.k-stat > b { font: 700 var(--type-data-l) / var(--leading-data-l) var(--font-data); color: var(--tone, var(--text)); white-space: nowrap; }
+.k-stat > span { font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------- Kit.Tabs, Kit.Choices */
+.k-tabs { display: flex; gap: var(--space-xs); align-items: center; flex: none; --s: var(--icon-chip); }
+.k-tabs > .k-glyph { --s: var(--icon-chip); }
+/* A glyph only a gamepad has takes no room, and no gap, for anyone else: Kit.Tabs does not mount it. */
+body:not(.in-gamepad) .k-glyph[data-gamepad-only] { display: none; }
+.k-tab {
+  position: relative; flex: 1 1 0; min-width: 0; height: var(--control-button); padding: 0 var(--space-s); border: 0; cursor: pointer;
+  font: 700 var(--type-label) / var(--leading-label) var(--font-data); text-transform: uppercase; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  --top: var(--steel-top); --surface: var(--steel); --edge: var(--bronze); color: var(--text);
+}
+.in-kbm .k-tab:not(.is-disabled):hover, .k-tab.is-hover { --edge: var(--gold-old); }
+.k-tab.is-selected { --edge: var(--focus) !important; color: var(--focus); }
+.k-tab.is-disabled { --top: var(--steel); --edge: var(--iron-dark); color: var(--muted); cursor: default; }
+.k-tab > .k-tab-detail { display: block; text-transform: none; color: var(--text-tone, var(--muted)); overflow: hidden; text-overflow: ellipsis; }
+/* Two to four values of one setting. --columns to a line: all of them, unless it is set. */
+.k-choices { display: grid; grid-template-columns: repeat(var(--columns, var(--all, 1)), minmax(0, 1fr)); gap: var(--space-s); flex: none; }
+.k-choices:has(> :nth-child(2)) { --all: 2; } .k-choices:has(> :nth-child(3)) { --all: 3; } .k-choices:has(> :nth-child(4)) { --all: 4; }
+.k-choices:has(> :nth-child(5)) { --all: 5; } .k-choices:has(> :nth-child(6)) { --all: 6; }
+
+/* ---------------------------------------------------------------- Kit.Row, ToggleRow, CheckRow */
+.k-row {
+  position: relative; display: flex; align-items: center; gap: var(--space-s); flex: none; width: 100%;
+  height: var(--control-row); padding: 0 var(--space-m); border: 0; cursor: pointer; text-align: left;
+  --top: var(--stone-slot-top); --surface: var(--stone-slot); --edge: var(--iron-dark); color: var(--text);
+}
+.k-row > .k-row-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xxs); }
+.k-row .k-row-title { font: 400 var(--type-title) / var(--leading-title) var(--font-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-row .k-row-label { font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--text-tone, var(--muted)); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.in-kbm .k-row:not(.is-disabled, .is-static):hover, .k-row.is-hover { --edge: var(--bronze); }
+.k-row.is-selected { --edge: var(--focus) !important; }
+.k-row.is-disabled { --top: var(--stone-slot); color: var(--muted); cursor: default; }
+.k-row.is-static { cursor: default; }
+/* What a row costs or is, in a box of a known width so the words beside it truncate the same everywhere. */
+.k-row > .k-row-trailing { flex: none; width: var(--trail, 96px); display: flex; align-items: center; justify-content: flex-end; gap: var(--space-s); }
+.k-row > .k-row-trailing:has(> .k-switch) { width: var(--switch-width); }
+
+.k-switch { position: relative; display: block; flex: none; width: var(--switch-width); height: var(--switch-height); background: var(--ink); border-radius: var(--corner); box-shadow: 0 0 0 var(--stroke) var(--iron-light); transition: box-shadow var(--motion-fast) var(--ease-enter); }
+.k-switch::after { content: ""; position: absolute; top: calc((var(--switch-height) - var(--check)) / 2); left: calc((var(--switch-height) - var(--check)) / 2); width: var(--check); height: var(--check); border-radius: var(--corner); background: var(--muted); transition: left var(--motion-fast) var(--ease-enter); }
+.k-switch.is-on { background: var(--focus); box-shadow: 0 0 0 var(--stroke) var(--focus); }
+.k-switch.is-on::after { left: calc(var(--switch-width) - (var(--switch-height) + var(--check)) / 2); background: var(--ink); }
+.k-switch.is-disabled, .is-disabled .k-switch { background: var(--ink); box-shadow: 0 0 0 var(--stroke) var(--iron-dark); }
+.k-switch.is-disabled::after, .is-disabled .k-switch::after { background: var(--iron-light); }
+.k-check { position: relative; display: block; flex: none; width: var(--check); height: var(--check); background: var(--ink); box-shadow: 0 0 0 var(--stroke) var(--gold-old); }
+.is-disabled .k-check, .k-check.is-disabled { box-shadow: 0 0 0 var(--stroke) var(--iron-light); }
+.k-check.is-on { box-shadow: 0 0 0 var(--stroke) var(--ember-core); }
+.k-check.is-on::after { content: ""; position: absolute; inset: var(--space-xxs); background: var(--ember-core); }
+
+/* ---------------------------------------------------------------- Kit.Slider */
+/* --v is the value, 0..1. The track is the hit area. */
+.k-slider { display: grid; grid-template-columns: 7fr 3fr; row-gap: var(--space-s); flex: none; }
+.k-slider > .k-slider-label { font: 700 var(--type-label) / var(--leading-label) var(--font-data); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-slider > .k-slider-value { font: 700 var(--type-data) / 1 var(--font-data); color: var(--gold-old); text-align: right; }
+.k-slider > .track { position: relative; grid-column: 1 / -1; height: var(--control-hit); cursor: pointer; --at: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--v, .5)); }
+.k-slider > .track::before { content: ""; position: absolute; left: calc(var(--knob) / 2); right: calc(var(--knob) / 2); top: calc(50% - var(--rail) / 2); height: var(--rail); background: linear-gradient(90deg, var(--gold-old) calc(var(--v, .5) * 100%), var(--ink) 0); box-shadow: 0 0 0 var(--hairline) var(--iron-dark); }
+.k-slider > .track > .knob { position: absolute; left: var(--at); top: 50%; width: var(--knob); height: var(--knob); transform: translate(-50%, -50%); background: var(--bronze); border-radius: var(--corner); --edge: var(--gold-old); }
+.in-kbm .k-slider > .track:hover > .knob, .k-slider.is-hover > .track > .knob { --edge: var(--ember-core); }
+.in-gamepad .k-slider.is-focus > .track { outline: var(--focus-stroke) solid var(--focus-ring); outline-offset: calc(var(--stroke) + var(--focus-gap)); border-radius: var(--corner); box-shadow: 0 0 0 calc(var(--stroke) + var(--focus-gap)) var(--ink); }
+
+.k-slider.is-disabled :is(.k-slider-label, .k-slider-value) { color: var(--muted); }
+.k-slider.is-disabled > .track { cursor: default; }
+.k-slider.is-disabled > .track::before { background: linear-gradient(90deg, var(--iron-light) calc(var(--v, .5) * 100%), var(--ink) 0); }
+.k-slider.is-disabled > .track > .knob { background: var(--iron-light); --edge: var(--iron-dark) !important; }
+
+/* ---------------------------------------------------------------- Kit.Card */
+/* --tone is its rarity's or its ability's. A common card has none: its edge is bronze, its eyebrow muted
+   and its medallion gold. */
+.k-card {
+  position: relative; display: flex; align-items: center; gap: var(--space-m); flex: none; width: var(--card-width); height: var(--card-height);
+  padding: 0 var(--space-s); border: 0; cursor: pointer; text-align: left;
+  --top: var(--stone-slot-top); --surface: var(--stone-slot); --edge: var(--tone, var(--bronze)); color: var(--text);
+}
+.k-card:not(:has(> .k-medallion)) { padding-left: var(--space-m); }
+.is-compact .k-card:not(:has(> .k-card-footer)) { height: var(--card-height-compact); }
+.is-compact .k-card > .k-medallion { --m: var(--icon-button); }
+.k-card:not([style*="--tone"]) > .k-medallion { --tone: var(--gold-old); }
+.k-card > .k-card-text { flex: 1 1 0; min-width: 0; align-self: flex-start; padding-top: var(--space-s); display: flex; flex-direction: column; gap: var(--space-xxs); }
+.k-card .k-card-eyebrow { font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--text-tone, var(--muted)); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The first line, whichever it is, leaves the corner its room: --corner-width, or a glyph's. */
+body:not(.in-touch) .k-card:has(> .k-card-corner) > .k-card-text > :first-child, .k-card:has(> .k-card-corner > :not(.k-glyph)) > .k-card-text > :first-child { margin-right: calc(var(--corner-width, var(--icon-glyph)) + var(--space-s)); }
+.k-card .k-card-title { font: 400 var(--type-title) / var(--leading-title) var(--font-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-card .k-card-body { font: 400 var(--type-body) / var(--leading-body) var(--font-body); color: var(--parchment); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.is-compact .k-card .k-card-body { -webkit-line-clamp: 1; }
+.k-card:has(> .k-card-footer) .k-card-body { -webkit-line-clamp: 1; }
+.k-card > .k-card-corner { position: absolute; right: var(--space-s); top: var(--space-xs); }
+.k-card > .k-card-corner:has(> .k-glyph) { right: var(--space-xs); }
+.k-card.is-disabled > .k-card-corner > .k-glyph { display: none; }
+/* Along the bottom, as wide as the words: a meter, pips, a tag. */
+.k-card > .k-card-footer { position: absolute; left: var(--space-m); right: var(--space-s); bottom: var(--space-s); display: flex; align-items: center; }
+.k-card:has(> .k-medallion) > .k-card-footer { left: calc(var(--space-s) + var(--icon-card) + var(--space-m)); }
+.is-compact .k-card:has(> .k-medallion) > .k-card-footer { left: calc(var(--space-s) + var(--icon-button) + var(--space-m)); }
+.in-kbm .k-card:not(.is-disabled, .is-static):hover, .k-card.is-hover { --edge: var(--gold-old); }
+/* Epic and legendary. Less than half the gap between two cards, so their glows never meet. */
+.k-card.is-glowing:not(.is-disabled) { box-shadow: 0 0 0 var(--line) var(--edge), 0 0 0 calc(var(--line) + var(--focus-gap)) var(--gap-ink, transparent), 0 0 0 var(--space-xs) color-mix(in srgb, var(--tone, transparent) var(--opacity-charge), transparent); }
+.k-card.is-selected { --edge: var(--focus) !important; }
+.k-card.is-disabled { --top: var(--stone-slot); --edge: var(--iron-dark); cursor: default; }
+.k-card.is-disabled, .k-card.is-disabled :is(.k-card-eyebrow, .k-card-body) { color: var(--muted); }
+
+/* ---------------------------------------------------------------- Kit.Bar */
+/* --v is the value and --lost what it was, 0..1. */
+.k-bar { position: relative; flex: none; width: 100%; height: var(--bar-meter); background: var(--ink); border-radius: var(--corner-tight); box-shadow: 0 0 0 var(--hairline) var(--iron-dark); }
+.k-bar.own { height: var(--bar-own); } .k-bar.ally { height: var(--bar-ally); } .k-bar.boss { height: var(--bar-boss); }
+.k-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--lost, 0) * 100%); background: color-mix(in srgb, var(--parchment) var(--opacity-lost), transparent); }
+.k-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--v, 1) * 100%); background: var(--tone, var(--vital)); }
+.k-bar.is-danger { --tone: var(--danger); }
+.k-bar > .notch { position: absolute; z-index: 1; top: 0; bottom: 0; left: calc(var(--at) * 100% - var(--space-xxs) / 2); width: var(--space-xxs); background: var(--ink); }
+.k-bar > .k-bar-label { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; font: 700 var(--type-data) / 1 var(--font-data); color: var(--text); white-space: nowrap; -webkit-text-stroke: var(--space-xxs) var(--ink); paint-order: stroke fill; }
+
+/* ---------------------------------------------------------------- Kit.Stack, Fact, Section, Steps, Divider, Empty */
+.k-stack { display: flex; flex-direction: column; gap: var(--space-s); min-width: 0; }
+.k-stack.line { flex-direction: row; align-items: center; }
+/* Cards in lines of --columns, each as wide as its share and --cell high: a card's height without it. */
+.k-grid { display: grid; grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr)); grid-auto-rows: var(--cell, var(--card-height)); gap: var(--space-m); flex: none; }
+.is-compact .k-grid { grid-auto-rows: var(--cell, var(--card-height-compact)); }
+.k-grid > .k-card { width: auto; height: auto !important; }
+.k-divider { flex: none; height: var(--hairline); background: var(--iron-dark); }
+.k-facts { display: flex; flex-direction: column; gap: var(--space-xs); flex: none; }
+.k-fact { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); font: 700 var(--type-data) / var(--leading-data) var(--font-data); color: var(--text-tone, var(--text)); }
+/* Cut where the number starts. */
+.k-fact > .k-fact-label { flex: 1 1 0; min-width: 0; font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-section { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); flex: none; padding-bottom: var(--space-xs); font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--gold-old); text-transform: uppercase; box-shadow: inset 0 calc(var(--hairline) * -1) 0 0 var(--iron-dark); }
+.k-section > span { color: var(--muted); text-transform: none; }
+.k-steps { display: flex; gap: var(--space-xs); flex: none; counter-reset: step; }
+.k-steps > span { flex: 1 1 0; min-width: 0; padding-top: calc(var(--accent-width) + var(--space-xs)); counter-increment: step; font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 var(--accent-width) 0 0 var(--iron-dark); }
+/* `1 · ARMA`: the number is the kit's. */
+.k-steps > span::before { content: counter(step) " · "; }
+.k-steps > .is-past { box-shadow: inset 0 var(--accent-width) 0 0 var(--bronze); }
+.k-steps > .is-here { color: var(--text); box-shadow: inset 0 var(--accent-width) 0 0 var(--focus); }
+/* Empty, loading and failed: where the content would be. */
+.k-empty { margin: auto; width: 100%; max-width: var(--empty-width); display: flex; flex-direction: column; align-items: center; gap: var(--space-m); text-align: center; font: 400 var(--type-body) / var(--leading-body) var(--font-body); color: var(--muted); }
+
+/* ---------------------------------------------------------------- Kit.Window */
+/* INK over the world. A frame, not a button: in the hub the player still walks away. */
+.k-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) var(--opacity-scrim), transparent); animation: k-fade var(--motion-base) var(--ease-enter); }
+/* Kit.Modal's and Kit.Moment's. */
+.k-scrim.modal { background: color-mix(in srgb, var(--ink) var(--opacity-scrim-modal), transparent); }
+@keyframes k-fade { from { opacity: 0; } }
+@keyframes k-enter { from { translate: 0 var(--space-l); } }
+
+/* Wide: a centred window, at most --w by --h. Compact: a sheet under Roblox's bar, a margin in. */
+.k-window, .k-modal, .k-moment {
+  position: absolute; left: 50%; top: calc(var(--inset) + (var(--room-h) - var(--inset)) / 2); transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; box-shadow: 0 0 0 var(--stroke) var(--oc, var(--bronze));
+  animation: k-enter var(--motion-base) var(--ease-enter);
+}
+.k-window {
+  width: min(var(--w, var(--window-width)), var(--window-width), calc(var(--room-w) - 2 * var(--margin)));
+  /* Above the thumbstick and the jump button, which a tablet keeps. A sheet covers them. */
+  top: calc(var(--inset) + (var(--room-h) - var(--inset) - var(--band)) / 2);
+  height: min(var(--h, var(--window-height)), var(--window-height), calc(var(--room-h) - var(--inset) - var(--band) - 2 * var(--margin)));
+  gap: var(--space-s); padding: var(--space-l);
+}
+.is-compact .k-window {
+  top: calc(var(--inset) + (var(--room-h) - var(--inset)) / 2);
+  width: calc(var(--room-w) - 2 * var(--margin)); height: calc(var(--room-h) - var(--inset) - 2 * var(--margin));
+  padding: var(--space-m);
+}
+/* Over a live run (`isAside`) no sheet: between the HUD's column and the action arc, and on a phone
+   held upright under the health plate and over the touch controls. */
+.is-compact .k-window.aside { --side: var(--aside-side); width: min(var(--aside-width), calc(var(--room-w) - 2 * var(--side))); }
+.is-portrait .k-window.aside {
+  --side: var(--margin); --over: calc(var(--inset) + var(--margin) + var(--aside-top)); --under: calc(var(--band) + var(--margin));
+  top: calc((var(--room-h) + var(--over) - var(--under)) / 2); height: calc(var(--room-h) - var(--over) - var(--under));
+}
+.k-window > .k-window-header { display: flex; align-items: center; gap: var(--space-m); flex: none; height: var(--control-window-header); }
+.is-compact .k-window > .k-window-header { height: var(--control-sheet-header); }
+/* Takes what the rest leaves: a long title is cut before the balance. */
+.k-window-header > .k-window-words { flex: 1 1 0; min-width: 0; }
+.k-window-title { margin: 0; font: 400 var(--type-screen-title) / var(--leading-screen-title) var(--font-display); color: var(--gold-old); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-window-subtitle { display: block; font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The close and back buttons are as tall as their hit area; on touch that is taller than the header. */
+.k-window-header > .k-btn.icon { margin: 0 calc((var(--icon-face) - var(--control-hit)) / 2); }
+.k-window > .k-window-body { flex: 1 1 0; min-height: 0; display: flex; gap: var(--space-l); }
+/* In order: what leaves or destroys (.tertiary), the reason, the secondary, the primary. */
+.k-window > .k-window-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-m); flex: none; }
+/* Fixed widths, so the reason beside them has a known room. */
+.k-window > .k-window-footer > .k-btn { width: var(--footer-secondary); }
+.k-window > .k-window-footer > .k-btn.primary { width: var(--footer-primary); }
+.k-window > .k-window-footer > .k-btn.tertiary { margin-right: auto; }
+/* A sheet: the primary at the bottom, the other two on one line above it, the reason over them. */
+.is-compact .k-window > .k-window-footer { flex-wrap: wrap; gap: var(--space-s); }
+.is-compact .k-window > .k-window-footer > .k-btn { flex: 1 1 0; width: auto; }
+.is-compact .k-window > .k-window-footer > .k-btn.primary { flex: none; width: 100%; }
+/* Why a disabled primary is disabled. A sentence in its own case, on one line. */
+.k-reason { flex: 1 1 0; min-width: 0; font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--text-tone, var(--muted)); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* As tall as the footer's buttons, its words in the middle: the label is that in the game. On a sheet it is its own line. */
+.is-wide .k-window-footer > .k-reason { height: var(--control-button); line-height: var(--control-button); }
+.is-compact .k-window-footer > .k-reason { text-align: center; flex: none; width: 100%; order: -1; }
+
+/* ---------------------------------------------------------------- Kit.Pane, Kit.List */
+/* A recessed well inside a window, with the stone's bronze hairline. `list` is 40% of a two-pane
+   body and scrolls, `detail` is the rest and clips. */
+.k-pane {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-s); padding: var(--space-m); overflow: hidden;
+  background: var(--obsidian); border-radius: var(--corner); box-shadow: 0 0 0 var(--stroke) var(--iron-dark);
+  outline: var(--hairline) solid color-mix(in srgb, var(--bronze-dark) var(--opacity-rim), transparent); outline-offset: calc(var(--accent-width) * -1);
+}
+.k-pane.list { flex: 2 1 0; overflow-y: auto; scrollbar-width: none; }
+.k-pane.detail { flex: 3 1 0; }
+.is-compact .k-pane { flex: 1 1 0; }
+
+/* ---------------------------------------------------------------- Kit.Modal, Kit.Moment */
+.k-modal { width: min(var(--w, var(--modal-width)), var(--modal-max), calc(var(--room-w) - 2 * var(--margin))); gap: var(--space-m); padding: var(--space-l); text-align: center; }
+.is-compact .k-modal { padding: var(--space-m); }
+.k-modal > .k-modal-title { margin: 0; font: 400 var(--type-panel-title) / var(--icon-face) var(--font-display); color: var(--gold-old); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Clear of the close button on both sides, so it stays centred. */
+.k-modal:has(> .k-btn.icon) > .k-modal-title { padding: 0 calc(var(--icon-face) + var(--space-s)); }
+.k-modal > .k-btn.icon { position: absolute; top: calc(var(--space-l) + (var(--icon-face) - var(--control-hit)) / 2); right: calc(var(--space-l) + (var(--icon-face) - var(--control-hit)) / 2); }
+.is-compact .k-modal > .k-btn.icon { top: calc(var(--space-m) + (var(--icon-face) - var(--control-hit)) / 2); right: calc(var(--space-m) + (var(--icon-face) - var(--control-hit)) / 2); }
+.k-modal-body { margin: 0; font: 400 var(--type-body) / var(--leading-body) var(--font-body); color: var(--parchment); }
+/* The close button's hit area is taller than the title under a finger. */
+.is-touch .k-modal:has(> .k-btn.icon) > .k-modal-title { padding-bottom: var(--space-s); }
+/* One over the other, the primary last. */
+.k-actions { display: flex; flex-direction: column; gap: var(--space-s); }
+.k-actions > .k-reason { flex: none; text-align: center; white-space: normal; }
+
+.k-moment { --oc: var(--gold-old); width: min(var(--w, var(--moment-width)), calc(var(--room-w) - 2 * var(--margin))); gap: var(--space-xl); padding: var(--space-xl) var(--space-xxl); text-align: center; animation-duration: var(--motion-slow); }
+.is-compact .k-moment { width: calc(var(--room-w) - 2 * var(--margin)); height: calc(var(--room-h) - var(--inset) - 2 * var(--margin)); padding: var(--space-xl) var(--space-l); justify-content: space-between; }
+.k-moment-words { display: flex; flex-direction: column; gap: var(--space-s); }
+/* `cornerRoom`: what something of the screen's takes of the panel's upper corners, which on a compact screen are
+   the screen's too. */
+.is-compact .k-moment.has-corner > .k-moment-words > :is(.k-moment-eyebrow, .k-moment-title) { margin-inline: calc(var(--control-hit) + var(--space-s) - var(--space-l)); }
+.k-moment-eyebrow { font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); text-transform: uppercase; }
+.k-moment-title { margin: 0; font: 400 var(--type-hero) / var(--leading-hero) var(--font-display); color: var(--tone, var(--gold-old)); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-wide .k-moment > .k-actions { flex-flow: row wrap; justify-content: center; column-gap: var(--space-m); }
+.is-wide .k-moment > .k-actions > .k-reason { width: 100%; }
+.is-wide .k-moment > .k-actions > .k-btn { width: var(--footer-secondary); }
+.is-wide .k-moment > .k-actions > .k-btn.primary { width: var(--footer-primary); }
+
+/* ---------------------------------------------------------------- over the fight: no ornament */
+/* Kit.Panel: as large as what it holds. --tone with .toned is the stripe of whose or what it is. */
+.k-panel { position: relative; display: inline-flex; flex-direction: column; gap: var(--space-s); padding: var(--space-s); color: var(--text); background: color-mix(in srgb, var(--panel) var(--opacity-plate), transparent); border-radius: var(--corner); box-shadow: 0 0 0 var(--stroke) var(--iron-dark); }
+.k-panel.line { flex-direction: row; align-items: center; }
+.k-panel.toned, .k-prompt, .k-toast { padding-left: calc(var(--space-s) + var(--accent-width)); }
+.k-panel.toned::before, .k-prompt::before, .k-toast::before { content: ""; position: absolute; left: 0; top: var(--corner); bottom: var(--corner); width: var(--accent-width); background: var(--tone, var(--focus)); }
+.k-pill { display: inline-flex; align-items: center; flex: none; height: var(--pill); padding: 0 var(--space-l); font: 700 var(--type-data) / 1 var(--font-data); color: var(--text-tone, var(--text)); white-space: nowrap; background: color-mix(in srgb, var(--panel) var(--opacity-plate), transparent); border-radius: var(--corner); box-shadow: 0 0 0 var(--stroke) var(--iron-dark); }
+.is-compact .k-pill { height: var(--pill-compact); }
+/* What to press now: a k-panel too. */
+.k-prompt { gap: var(--space-xs); font: 400 var(--type-title) / var(--leading-title) var(--font-title); white-space: nowrap; }
+.k-prompt > .line { display: flex; align-items: center; gap: var(--space-s); }
+/* A k-panel too. --most is `maxWidth`. */
+.k-toast { max-width: min(var(--toast-width), calc(var(--room-w) - 2 * var(--margin)), var(--most, var(--room-w))); text-align: center; padding: var(--space-m) var(--space-m) var(--space-m) calc(var(--space-m) + var(--accent-width)); align-items: center; font: 400 var(--type-body) / var(--leading-body) var(--font-body); animation: k-toast var(--motion-fast) var(--ease-enter); }
+.k-toast > .line { display: flex; gap: var(--space-s); }
+/* Where one goes over a whole screen (src/client/ui/Toasts.luau): over a fight, over one with upgrade cards to pick
+   (.lobby: over a station, where no vitals are beside it), and over a dialog or a moment. --bar-end is where
+   Roblox's own buttons end, and 68 how wide each of the dev tools' two is (TopStrip.luau). */
+.k-toast.at-fight, .k-toast.at-cards, .k-toast.at-dialog { position: absolute; z-index: 9; left: 50%; width: max-content; transform: translateX(-50%); --vitals: min(176px, calc(var(--room-w) * .34)); }
+.k-toast.at-fight { top: calc(var(--inset) + 82px); }
+.k-toast.at-cards { top: calc(var(--inset) + 251px); }
+.k-toast.at-dialog { top: calc(var(--inset) + var(--margin)); }
+.is-compact .k-toast.at-fight { top: calc(var(--inset) + 62px); --most: calc(var(--room-w) - 2 * (var(--margin) + var(--vitals) + var(--space-s))); }
+.is-compact .k-toast.at-cards, .is-compact .k-toast.at-dialog { top: var(--margin); --most: calc(var(--room-w) - 2 * (max(var(--bar-end, calc(106px / var(--scale))), calc(var(--margin) + 2 * 68px + var(--space-s))) + var(--space-s))); }
+.is-portrait .k-toast.at-fight, .is-portrait .k-toast.at-cards { --most: calc(var(--room-w) - var(--vitals) - 2 * var(--margin) - var(--space-s)); left: calc(var(--room-w) - var(--margin) - var(--most) / 2); }
+.is-portrait .k-toast.at-fight { top: calc(var(--inset) + 92px); }
+.is-portrait .k-toast.at-cards { top: calc(var(--inset) + 393px); }
+.is-portrait .k-toast.at-cards.lobby { left: 50%; --most: var(--room-w); }
+.is-portrait .k-toast.at-dialog { top: calc(var(--inset) + var(--margin) + var(--space-xl) + var(--leading-hero) + var(--space-s)); --most: var(--room-w); }
+@keyframes k-toast { from { translate: 0 calc(var(--space-s) * -1); } }
+.k-marker { display: inline-grid; place-items: center; flex: none; width: var(--marker); height: var(--marker); background: color-mix(in srgb, var(--ink) var(--opacity-plate), transparent); border-radius: var(--corner-round); box-shadow: 0 0 0 var(--focus-stroke) var(--tone, var(--text)); }
+/* --v is what is left: its border empties downwards. */
+.k-buff { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: space-between; flex: none; width: var(--chip); height: var(--chip); padding-top: var(--space-xxs); font: 700 var(--type-data) / 1 var(--font-data); color: var(--text); background: color-mix(in srgb, var(--panel) var(--opacity-plate), transparent); border-radius: var(--corner); box-shadow: 0 0 0 var(--stroke) var(--iron-dark); }
+.k-buff::after { content: ""; position: absolute; inset: calc(var(--focus-stroke) * -1); border: var(--focus-stroke) solid transparent; border-image: linear-gradient(0deg, var(--tone, var(--text)) calc(var(--v, 1) * 100%), transparent 0) 2; }
+
+/* Against the player: its tone is its own, and may be a good one's too. */
+.k-buff.is-harmful::before, .k-actuator > .k-selected { content: ""; position: absolute; z-index: 2; width: var(--coin); height: var(--coin); transform: translate(-50%, -50%) rotate(45deg); box-shadow: 0 0 0 var(--focus-gap) var(--ink); }
+.k-buff.is-harmful::before { left: calc(100% - var(--space-xs)); top: var(--space-xs); background: var(--danger); }
+
+/* ---------------------------------------------------------------- Kit.Actuator */
+/* --tone its identity, --v its charge, 0..1. */
+.k-actuator { position: relative; display: grid; place-items: center; flex: none; --d: var(--control-actuator); width: var(--d); height: var(--d); padding: 0; border: 0; border-radius: var(--corner-round); background: linear-gradient(180deg, var(--steel-top), var(--ink)); box-shadow: 0 0 0 var(--ring-width, var(--actuator-stroke)) var(--ring, var(--tone)); }
+.k-actuator.main { --d: var(--control-actuator-main); }
+.k-actuator::before { content: ""; position: absolute; inset: 0; border-radius: var(--corner-round); background: linear-gradient(0deg, color-mix(in srgb, var(--tone) var(--opacity-charge), transparent) calc(var(--v, 1) * 100%), transparent 0); }
+.k-actuator > .k-emblem { --e: calc(var(--d) / 2); --tone: var(--text); }
+/* Pressed, the light comes from below: it has sunk. */
+button.k-actuator:not(.is-off):active, .k-actuator.is-pressed, .k-node:not(.is-disabled):active > .disc, .k-node.is-pressed > .disc { background: linear-gradient(180deg, var(--ink), var(--steel-top)); }
+.k-actuator.is-cooling::after { content: ""; position: absolute; inset: 0; border-radius: var(--corner-round); background: color-mix(in srgb, var(--ink) var(--opacity-cooling), transparent); }
+.k-actuator.is-held { --ring: var(--focus); --ring-width: calc(var(--actuator-stroke) + var(--hairline)); }
+/* The one a gamepad casts: in the focus's own colour, since --focus is also an ability's. */
+.k-actuator.is-selected { --ring: var(--focus-ring); --ring-width: calc(var(--actuator-stroke) + var(--hairline)); }
+.k-actuator > .k-selected { left: 50%; top: 100%; background: var(--focus-ring); }
+.k-actuator.is-off { --ring: var(--iron-dark); } .k-actuator.is-off > .k-emblem { --tone: var(--muted); } .k-actuator.is-off::before { background: none; }
+.k-actuator > .k-seconds { position: absolute; z-index: 1; font: 700 var(--type-data-l) / 1 var(--font-data); color: var(--text); -webkit-text-stroke: var(--space-xxs) var(--ink); paint-order: stroke fill; }
+.k-actuator > .k-pips { position: absolute; z-index: 1; left: 50%; top: 0; transform: translate(-50%, -50%); }
+.k-actuator > .k-glyph { position: absolute; z-index: 1; right: calc(var(--space-xs) * -1); bottom: calc(var(--space-xs) * -1); }
+
+/* ---------------------------------------------------------------- Kit.Node, Kit.Connector */
+.k-node { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--icon-actuator); height: var(--icon-actuator); padding: 0; border: 0; background: none; cursor: pointer; }
+.is-touch .k-node { width: var(--control-hit); height: var(--control-hit); }
+.k-node > .disc { position: relative; display: grid; place-items: center; width: var(--icon-actuator); height: var(--icon-actuator); border-radius: var(--corner-round); background: linear-gradient(180deg, var(--steel-top), var(--ink)); --line: var(--actuator-stroke); --edge: var(--iron-dark); }
+.k-node > .disc > .k-emblem { --e: var(--icon-button); }
+.k-node.is-locked .k-emblem { --tone: var(--muted); }
+.k-node.is-short > .disc { --edge: var(--bronze); }
+.k-node.is-affordable > .disc { --edge: var(--focus); animation: k-pulse var(--motion-pulse) ease-in-out infinite; }
+.k-node.is-owned > .disc { --edge: var(--vital); }
+.k-node.is-disabled { cursor: default; }
+.k-node.is-disabled > .disc { --edge: var(--iron-dark) !important; animation: none; }
+.k-node.is-disabled .k-emblem { --tone: var(--muted) !important; }
+/* What it costs (a k-currency, short when it cannot be paid) or how far along it is. */
+.k-node > .k-node-under { position: absolute; left: 50%; top: calc(50% + var(--icon-actuator) / 2 + var(--coin)); transform: translateX(-50%); font: 700 var(--type-label) / var(--leading-label) var(--font-data); color: var(--muted); white-space: nowrap; }
+.in-kbm .k-node:not(.is-owned):hover > .disc, .k-node.is-hover > .disc { --edge: var(--gold-old); }
+.k-node.is-selected > .disc { animation: none; }
+/* A notch under it: the selected one is not told by a second ring. */
+.k-node.is-selected > .disc::after { content: ""; position: absolute; left: calc(50% - var(--coin) / 2); top: calc(100% - var(--coin) / 2); width: var(--coin); height: var(--coin); transform: rotate(45deg); background: var(--focus); box-shadow: 0 0 0 var(--focus-gap) var(--ink); }
+/* A second ring that fades in and out around the first. The focus covers it. */
+.in-gamepad .k-node.is-focus > .disc { animation: none; }
+@keyframes k-pulse { 50% { box-shadow: 0 0 0 var(--line) var(--edge), 0 0 0 calc(var(--line) + var(--stroke)) var(--edge); } }
+/* One straight piece, centre to centre: --x1 --y1 to --x2 --y2, the first the nearer to the top left. */
+.k-connector { position: absolute; left: calc(var(--x1) - var(--accent-width) / 2); top: calc(var(--y1) - var(--accent-width) / 2); width: calc(var(--x2) - var(--x1) + var(--accent-width)); height: calc(var(--y2) - var(--y1) + var(--accent-width)); background: var(--iron-dark); }
+.k-connector.is-owned { background: var(--bronze); }
